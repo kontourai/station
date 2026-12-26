@@ -215,8 +215,9 @@ starting another assignment. The assignment does not change the GitHub issue.
 
 ### How execution works
 
-**Add a remote computer** — this Station reaches another Station and can
-**delegate execution** there. Enrolled peers use a scoped outbound credential;
+A task connection lets this Station reach another Station and
+**delegate execution** there. People set it up under **Station → Other
+Stations** with **Connect for tasks**. Enrolled peers use a scoped outbound credential;
 an SSH tunnel is another transport for those authenticated requests.
 Delegating a task posts the canonical Environment + Agent target to the remote
 Station's delegation API over the selected authenticated route — the work runs on that machine, with *that machine's*

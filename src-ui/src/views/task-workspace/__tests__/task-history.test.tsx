@@ -14,6 +14,18 @@ const mocks = vi.hoisted(() => ({
   history: undefined as unknown,
   limits: [] as number[],
   remove: vi.fn(),
+  navigate: vi.fn(),
+  openChat: vi.fn(async () => true),
+  openPullRequest: vi.fn(),
+}));
+vi.mock('../../../contexts/NavigationContext', () => ({
+  useNavigationActions: () => ({ navigate: mocks.navigate }),
+}));
+vi.mock('../../../contexts/open-chats-store', () => ({
+  openChatsStore: { openConversation: mocks.openChat },
+}));
+vi.mock('../../project-page/useTaskPullRequestOpen', () => ({
+  useTaskPullRequestOpen: () => mocks.openPullRequest,
 }));
 vi.mock('@kontourai/station-sdk/task-relationships', () => ({
   useTaskHistoryQuery: (_task: unknown, _scope: unknown, limit: number) => {
@@ -416,6 +428,60 @@ describe('the section', () => {
       expect(dialog.includes('a version kept for a review')).toBe(said);
     },
   );
+
+  test('names what was linked, and opens it', () => {
+    show(
+      history({
+        entries: [
+          entry({
+            by: MAYA,
+            texts: [
+              {
+                field: 'kept_pull_request',
+                after: 'github.com/harbor/plan#482',
+              },
+              {
+                field: 'chat',
+                link: 'added',
+                opens: {
+                  kind: 'chat',
+                  conversationId: 'chat-1',
+                  title: 'Moorings',
+                },
+              },
+              {
+                field: 'parent',
+                link: 'added',
+                opens: { kind: 'task', taskId: 'task-2', title: 'Regatta' },
+              },
+              { field: 'chat', link: 'taken_off' },
+            ],
+          }),
+        ],
+      }),
+    );
+    expect(screen.getByText('Maya').closest('p')?.textContent).toContain(
+      'Maya linked pull request #482, linked the chat “Moorings”, made it part of “Regatta” and unlinked a chat',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'pull request #482' }));
+    expect(mocks.openPullRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        host: 'github.com',
+        repository: { owner: 'harbor', name: 'plan' },
+        ref: '482',
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'the chat “Moorings”' }),
+    );
+    expect(mocks.openChat).toHaveBeenCalledWith('chat-1', undefined, {
+      revealDock: true,
+    });
+    fireEvent.click(screen.getByRole('button', { name: '“Regatta”' }));
+    expect(mocks.navigate).toHaveBeenCalledWith('/tasks/task-2');
+    // What this reader may not open has no button.
+    expect(screen.queryByRole('button', { name: 'a chat' })).toBeNull();
+  });
 
   test('offers no removal where no text is shown', () => {
     show(

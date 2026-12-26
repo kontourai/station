@@ -107,9 +107,16 @@
   inline-size: 12px;
   block-size: 12px;
 }
+/* The mark is a tile of its own, so it needs none around it. */
+.task-history__station {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--k-brand);
+}
 .task-history__station svg {
-  inline-size: 70%;
-  block-size: 70%;
+  inline-size: 100%;
+  block-size: 100%;
 }
 
 .task-history__what {
@@ -139,12 +146,13 @@
   font-variant-numeric: tabular-nums;
 }
 .task-history__arrow {
-  color: var(--k-active);
-  vertical-align: middle;
+  color: var(--text-muted);
 }
+/* The arrow points at the next name: the three stay on one line. */
 .task-history__to {
   --room-avatar-size: 24px;
   display: inline-flex;
+  max-inline-size: 100%;
   align-items: center;
   gap: var(--k-space-1);
   vertical-align: middle;
@@ -199,16 +207,12 @@
   font-weight: 600;
 }
 
-/* On a phone the parts keep their words; who has it is said in the lines. */
 @container (max-width: 34rem) {
   .task-history__stage {
     padding: var(--k-space-2) var(--k-space-1);
   }
   .task-history__stage-name {
     font-size: var(--st-meta);
-  }
-  .task-history__stage-time .task-room-avatar {
-    display: none;
   }
 }
 /* Five or more parts, or a very narrow page: two rows of them. */

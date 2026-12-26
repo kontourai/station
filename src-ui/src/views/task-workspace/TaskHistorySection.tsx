@@ -26,16 +26,22 @@ import { roomDayLabel, roomShortTime } from '../../components/room/groupRows';
 import { RoomAvatar } from '../../components/room/RoomAvatar';
 import { ErrorState, SkeletonList } from '../../components/state';
 import { useAuth } from '../../contexts/AuthContext';
+import { useNavigationActions } from '../../contexts/NavigationContext';
+import { openChatsStore } from '../../contexts/open-chats-store';
+import { toastStore } from '../../contexts/ToastContext';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { useTaskPullRequestOpen } from '../project-page/useTaskPullRequestOpen';
 import { changedWords } from './changed-words';
 import {
   type HistoryLine,
   type HistoryMark,
   type HistoryStage,
+  type HistoryTarget,
   type HistoryWho,
   historyLine,
   historyStages,
 } from './task-history-model';
+import '../../components/InlineLink.css';
 import './TaskHistorySection.css';
 
 const FIRST = 6;
@@ -57,10 +63,13 @@ const MARKS: Record<HistoryMark, ComponentType> = {
 /** Where a Task was, who had it, and who changed what. */
 export function TaskHistorySection({
   task,
+  projectId,
   scope,
   agents,
 }: {
   task: Pick<TaskRecord, 'id' | 'createdAt' | 'status'>;
+  /** Where its pull requests are looked up. */
+  projectId?: string;
   scope: TaskRelationshipScope;
   agents: readonly { slug: string; name: string }[];
 }) {
@@ -73,6 +82,21 @@ export function TaskHistorySection({
     () => new Map(agents.map(({ slug, name }) => [slug, name])),
     [agents],
   );
+  const { navigate } = useNavigationActions();
+  const openPullRequest = useTaskPullRequestOpen(projectId);
+  async function open(target: HistoryTarget) {
+    if (target.kind === 'pull_request') openPullRequest(target);
+    else if (target.kind === 'task')
+      navigate(`/tasks/${encodeURIComponent(target.taskId)}`);
+    else if (
+      !(await openChatsStore.openConversation(
+        target.conversationId,
+        undefined,
+        { revealDock: true },
+      ))
+    )
+      toastStore.show('This chat could not be opened.');
+  }
   const data = history.data;
   const days = useMemo(() => {
     const grouped: { day: string; lines: HistoryLine[] }[] = [];
@@ -123,6 +147,7 @@ export function TaskHistorySection({
                     key={line.id}
                     line={line}
                     onRemove={() => setRemoving(line)}
+                    onOpen={(target) => void open(target)}
                   />
                 ))}
               </ol>
@@ -231,7 +256,38 @@ function Avatar({ who }: { who: HistoryWho }) {
   );
 }
 
-function Line({ line, onRemove }: { line: HistoryLine; onRemove(): void }) {
+function Words({
+  words,
+  onOpen,
+}: {
+  words: HistoryLine['words'];
+  onOpen(target: HistoryTarget): void;
+}) {
+  return words.map((word, index) =>
+    typeof word === 'string' ? (
+      word
+    ) : (
+      <button
+        key={index}
+        type="button"
+        className="inline-link"
+        onClick={() => onOpen(word.opens)}
+      >
+        {word.text}
+      </button>
+    ),
+  );
+}
+
+function Line({
+  line,
+  onRemove,
+  onOpen,
+}: {
+  line: HistoryLine;
+  onRemove(): void;
+  onOpen(target: HistoryTarget): void;
+}) {
   const Mark = MARKS[line.mark];
   return (
     <li className="task-history__line">
@@ -246,19 +302,18 @@ function Line({ line, onRemove }: { line: HistoryLine; onRemove(): void }) {
           <strong>{line.who.name}</strong>{' '}
           {line.to ? (
             <>
-              <span className="task-history__arrow" aria-hidden="true">
-                <ArrowRightGlyph />
-              </span>
               <span className="sr-only">handed it over to </span>
               <span className="task-history__to">
+                <span className="task-history__arrow" aria-hidden="true">
+                  <ArrowRightGlyph />
+                </span>
                 <Avatar who={line.to} />
                 <strong>{line.to.name}</strong>
               </span>
-              {line.did && ` and ${line.did}`}
+              {line.did && ' and '}
             </>
-          ) : (
-            line.did
-          )}
+          ) : null}
+          <Words words={line.words} onOpen={onOpen} />
           <span className="sr-only"> at </span>
         </p>
         <div className="task-history__side">

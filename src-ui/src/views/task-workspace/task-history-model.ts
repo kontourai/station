@@ -76,12 +76,25 @@ export type HistoryMark =
   | 'clock'
   | 'agent';
 
+/** What a word in a line opens. */
+export type HistoryTarget =
+  | NonNullable<TaskHistoryText['opens']>
+  | {
+      kind: 'pull_request';
+      host: string;
+      repository: { owner: string; name: string };
+      ref: string;
+    };
+export type HistoryWord = string | { text: string; opens: HistoryTarget };
+
 export interface HistoryLine {
   id: string;
   at: string;
   who: HistoryWho;
   /** What they did, after their name: "renamed it". */
   did: string;
+  /** The same, with what can be opened from it. */
+  words: readonly HistoryWord[];
   mark: HistoryMark;
   /** Handed over to this agent; drawn as a picture, said in words. */
   to?: HistoryWho;
@@ -107,10 +120,17 @@ const groupLabel = (status: TaskStatus) => taskBoardGroupLabel(group(status));
 
 /** Long texts, shown as what changed in them. */
 const SHOWN_TEXTS = new Set(['title', 'description', 'plan']);
-const pullRequest = (text: string | undefined) =>
-  text?.includes('#')
-    ? `pull request ${text.slice(text.lastIndexOf('#'))}`
+/** "github.com/harbor/plan#482", which a GitLab group can make longer. */
+function pullRequest(reference: string | undefined): HistoryWord {
+  const [, host, owner, name, ref] =
+    reference?.match(/^([^/]+)\/(.+)\/([^/#]+)#(.+)$/) ?? [];
+  return host && owner && name && ref
+    ? {
+        text: `pull request #${ref}`,
+        opens: { kind: 'pull_request', host, repository: { owner, name }, ref },
+      }
     : 'a pull request';
+}
 
 function movedTo(status: TaskStatus, back: boolean): string {
   if (back) return `put it back to ${groupLabel(status)}`;
@@ -139,7 +159,7 @@ export function historyLine(
   if (entry.kind === 'restored')
     return {
       ...line,
-      did: 'found an older copy of this Task',
+      ...spoken(['found an older copy of this Task']),
       note: 'A backup was restored. What was changed after it is gone.',
       mark: 'back',
       removable: false,
@@ -147,16 +167,16 @@ export function historyLine(
   if (entry.kind === 'gap')
     return {
       ...line,
-      did: 'found an older copy of this history',
+      ...spoken(['found an older copy of this history']),
       note: 'Earlier changes were not recorded.',
       mark: 'back',
       removable: false,
     };
 
-  const said: string[] = [];
+  const said: HistoryWord[][] = [];
   let mark: HistoryMark | undefined;
-  const say = (words: string, as: HistoryMark) => {
-    said.push(words);
+  const say = (words: string | HistoryWord[], as: HistoryMark) => {
+    said.push(typeof words === 'string' ? [words] : words);
     mark ??= as;
   };
   const text = (field: string) =>
@@ -215,14 +235,37 @@ export function historyLine(
       const added = change.after !== undefined || change.link === 'added';
       if (change.field === 'kept_pull_request')
         say(
-          `${added ? 'linked' : 'unlinked'} ${pullRequest(change.after ?? change.before)}`,
+          [
+            added ? 'linked ' : 'unlinked ',
+            pullRequest(change.after ?? change.before),
+          ],
           'pull-request',
         );
       else if (change.field === 'chat')
-        say(added ? 'linked a chat' : 'unlinked a chat', 'link');
+        say(
+          [
+            added ? 'linked ' : 'unlinked ',
+            change.opens?.kind === 'chat'
+              ? {
+                  text: change.opens.title
+                    ? `the chat “${change.opens.title}”`
+                    : 'a chat',
+                  opens: change.opens,
+                }
+              : 'a chat',
+          ],
+          'link',
+        );
       else if (change.field === 'parent')
         say(
-          added ? 'made it part of another Task' : 'took it out of its Task',
+          change.opens?.kind === 'task'
+            ? [
+                added ? 'made it part of ' : 'took it out of ',
+                { text: `“${change.opens.title}”`, opens: change.opens },
+              ]
+            : added
+              ? 'made it part of another Task'
+              : 'took it out of its Task',
           'link',
         );
       else if (change.field === 'work_item')
@@ -276,7 +319,9 @@ export function historyLine(
   return {
     ...line,
     texts,
-    did: listed(said) || (handedOver ? '' : 'changed this Task'),
+    ...spoken(
+      said.length ? listed(said) : handedOver ? [] : ['changed this Task'],
+    ),
     mark: mark ?? 'state',
     ...(handedOver ? { to: handedOver } : {}),
     ...(notes.length ? { note: notes.join(' · ') } : {}),
@@ -300,11 +345,19 @@ const tooLongToKeep = (plan: TaskHistoryText | undefined) =>
 
 const lowerYou = (name: string) => (name === 'You' ? 'you' : name);
 
-function listed(said: readonly string[]): string {
-  return said.length < 2
-    ? (said[0] ?? '')
-    : `${said.slice(0, -1).join(', ')} and ${said.at(-1)}`;
-}
+const spoken = (words: readonly HistoryWord[]) => ({
+  words,
+  did: words
+    .map((word) => (typeof word === 'string' ? word : word.text))
+    .join(''),
+});
+
+/** "renamed it, linked a chat and asked for a review" */
+const listed = (said: readonly HistoryWord[][]): HistoryWord[] =>
+  said.flatMap((words, index) => [
+    ...(index === 0 ? [] : [index === said.length - 1 ? ' and ' : ', ']),
+    ...words,
+  ]);
 
 export interface HistoryStage {
   key: TaskBoardLane | TaskBoardShelf;

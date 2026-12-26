@@ -160,6 +160,33 @@ describe('environment CLI commands', () => {
     },
   );
 
+  test('names the given address and the folder when that folder has no identity', async () => {
+    const service = makeService();
+    vi.mocked(service.readExistingRecord).mockRejectedValue(
+      new Error('missing'),
+    );
+    const request = vi.fn();
+
+    // A Station may well run there, with another data folder.
+    const listed = runEnvironmentCommand(
+      ['access', 'list', '--api-base=http://127.0.0.1:18141'],
+      {
+        createService: () => service,
+        projectHome: '/tmp/another-station-home',
+        request,
+        stdout,
+        stderr,
+        isInteractive: false,
+      },
+    );
+    await expect(listed).rejects.toThrow(
+      /to http:\/\/127\.0\.0\.1:18141 .*\/tmp\/another-station-home has none.*STATION_HOME=<folder>/,
+    );
+    await expect(listed).rejects.not.toThrow('Start it, then run this again');
+    expect(service.initialize).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
+  });
+
   test('reveals the credential only for the explicit credential show command', async () => {
     await runEnvironmentCommand(['credential', 'show'], {
       createService: () => makeService(),

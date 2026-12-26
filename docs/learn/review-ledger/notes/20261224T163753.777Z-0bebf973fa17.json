@@ -1,0 +1,7 @@
+{
+  "revision": "a1f0ac95eeab9af577aa0711081b6298600031dd",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"The registry paragraph now states in the reviewed form that installing a plugin always needs a person who approved its preview; the test's list of permitted sentences was updated on purpose. The rule itself is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/__tests__/station-docs-mcp-server.test.ts","src-server/tools/station-docs-content.ts"]}
+  ]
+}

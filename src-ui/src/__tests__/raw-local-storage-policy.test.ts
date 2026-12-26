@@ -44,6 +44,7 @@ const ALLOWED_RAW_LOCAL_STORAGE_KEYS = [
   'station-layout-tabs', // Per-layout navigation memory.
   'station:chat-drafts:v1', // Draft message content, not a setting.
   'station:pane-relations:v1', // Pane relationships side record (docs/design/pane-relationships.md): which pane opened which related pane, its target and Keep. Navigation/display state beside the arrangement, written only under an exclusive Web Lock; never a setting, a grant or a credential.
+  'station:played-notification-sounds', // The last 20 notification ids whose sound this browser already played, so several open tabs do not play one twice (lib/notification-sounds.ts). Ids only, never sent, not a setting; the person's sound choices are saved elsewhere.
   'theme', // Read-only first-paint compatibility path; migrated and deleted by the envelope.
   'station-accent-color', // Read-only first-paint compatibility path; migrated and deleted by the envelope.
   'station-branding-theme-v1', // Validated branding cache for first paint; re-validated on read. Server data, not a device setting.

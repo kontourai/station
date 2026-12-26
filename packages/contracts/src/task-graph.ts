@@ -1534,6 +1534,10 @@ export interface TaskHistoryText {
    * to keep.
    */
   link?: 'added' | 'taken_off';
+  /** What was linked, for a reader who may open it. */
+  opens?:
+    | { kind: 'chat'; conversationId: string; title?: string }
+    | { kind: 'task'; taskId: string; title: string };
 }
 
 /** One save of a Task. */

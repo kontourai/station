@@ -81,6 +81,32 @@ describe('plugin CLI API authority', () => {
     process.exitCode = undefined;
   });
 
+  test.each([
+    [
+      401,
+      { error: { code: 'authentication_required' } },
+      'authentication_required',
+    ],
+    [
+      200,
+      { valid: false, error: { message: 'Manifest unavailable' } },
+      'Manifest unavailable',
+    ],
+  ] as const)(
+    'reports the structured preview refusal (HTTP %s) without installing',
+    async (status, body, message) => {
+      authenticatedFetch.mockResolvedValueOnce(Response.json(body, { status }));
+      const { install } = await import('../commands/install.js');
+      await expect(install(PLUGIN_SOURCE, [], parsed, approve)).rejects.toThrow(
+        message,
+      );
+      expect(authenticatedFetch).toHaveBeenCalledTimes(1);
+      expect(authenticatedFetch.mock.calls[0]?.[0]).toMatch(
+        /plugins\/preview$/,
+      );
+    },
+  );
+
   test.each(['parent', 'dependency'])(
     'refuses a preview with a missing %s permission revision before installation',
     async (missing) => {

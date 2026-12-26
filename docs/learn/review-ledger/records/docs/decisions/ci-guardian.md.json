@@ -1,0 +1,21 @@
+{
+  "path": "docs/decisions/ci-guardian.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "CI Guardian ownership and criteria for a future queue trial.",
+
+  "limits": "The hosted exercise uses synthetic CI in a private repository. Autonomous repair and a queue-free trial remain future work.",
+
+  "sources": [
+    ".github/workflows/main-guardian.yml",
+
+    "scripts/main-guardian-incident.mjs",
+
+    "scripts/__tests__/main-guardian-incident.test.ts"
+  ],
+
+  "checks": []
+}
