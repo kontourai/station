@@ -719,7 +719,7 @@ describe('post-to-thread action + closeOn + human-promoted hold lift', () => {
       },
       eventStore: {
         listEvents: (sessionId) =>
-          (sessionId ? eventsByThread.get(sessionId) ?? [] : []) as never,
+          (sessionId ? (eventsByThread.get(sessionId) ?? []) : []) as never,
         conversationForSession: (id) =>
           id && existingThreads.has(id)
             ? {
