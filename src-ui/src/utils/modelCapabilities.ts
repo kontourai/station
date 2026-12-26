@@ -133,7 +133,12 @@ export function modelOptionLabel(
 ): string {
   const route = model.catalogRoute;
   if (!route) return offeredName(model.name, model.id, model.originalId);
-  const label = offeredName(route.displayName, route.modelId);
+  // A name of the form `route/model` is the route's selector, not a name.
+  const label = offeredName(
+    route.displayName ?? (model.name.includes('/') ? undefined : model.name),
+    route.modelId,
+    model.id,
+  );
   return showProvider ? `${label} (${route.providerId})` : label;
 }
 

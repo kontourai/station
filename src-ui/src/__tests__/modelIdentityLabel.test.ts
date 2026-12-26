@@ -134,6 +134,14 @@ describe('an offered name and the same id read alike', () => {
     ],
     ['an empty name', offered('scripted-long', ''), 'Scripted Long'],
     ['a name of its own', offered('claude-opus-5', 'Shop Opus'), 'Shop Opus'],
+    [
+      'a name of its own beside a route',
+      {
+        ...offered('zai/glm-5.3', 'Shop GLM'),
+        catalogRoute: { providerId: 'zai', modelId: 'glm-5.3' },
+      },
+      'Shop GLM',
+    ],
     // A tag is part of which model it is, so the id is its most honest name.
     ['a tag', offered('harbor-helper:latest'), 'harbor-helper:latest'],
   ])('%s', (_case, model, expected) => {
