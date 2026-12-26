@@ -1,3 +1,4 @@
+import { isCodingApp } from '@kontourai/station-contracts/agent-identity';
 import { curatedModelIdentityByCanonicalId } from '@kontourai/station-contracts/model-inventory';
 import {
   type KeyboardEvent,
@@ -155,7 +156,9 @@ export function AgentModelPicker({
     value: string | number | boolean | null | undefined,
   ) => void;
 }) {
-  const [rail, setRail] = useState<RailSelection>(agentSlug);
+  const [viewedSlug, setViewedSlug] = useState(agentSlug);
+  const [collections, setCollections] = useState(false);
+  const rail = collections ? COLLECTIONS : viewedSlug;
   const [railFocus, setRailFocus] = useState<RailSelection>(agentSlug);
   const [query, setQuery] = useState('');
   const [showHidden, setShowHidden] = useState(false);
@@ -214,12 +217,14 @@ export function AgentModelPicker({
     capabilities
   );
   const hasOptions = !!(hasExpandableOptions || autopilot);
-  const viewed =
-    rail === COLLECTIONS
-      ? undefined
-      : entries.find((entry) => entry.slug === rail);
+  const profile = entries.find((entry) => entry.slug === viewedSlug);
+  const viewed = collections ? undefined : profile;
   const viewedReason = viewed && agentUnavailableReason(viewed);
-  const candidates = viewed?.models ?? entries.flatMap((entry) => entry.models);
+  const candidates = !profile
+    ? []
+    : collections && !isCodingApp(profile)
+      ? entries.flatMap((entry) => entry.models)
+      : profile.models;
   const hiddenCount = candidates.filter((model) =>
     preferences.hidden.includes(modelChoiceKey(model)),
   ).length;
@@ -409,7 +414,8 @@ export function AgentModelPicker({
     navigationStore.navigate(path);
   };
   const pickRail = (next: RailSelection) => {
-    setRail(next);
+    setCollections(next === COLLECTIONS);
+    if (next !== COLLECTIONS) setViewedSlug(next);
     setRailFocus(next);
     setQuery('');
     setShowHidden(false);
@@ -629,7 +635,11 @@ export function AgentModelPicker({
             <Empty
               variant="compact"
               label={
-                query.trim() ? 'No matching models' : 'No models available'
+                !query.trim()
+                  ? 'No models available'
+                  : profile && isCodingApp(profile)
+                    ? `No model called “${query.trim()}” in ${profile.name}.`
+                    : 'No matching models'
               }
               description={query.trim() ? undefined : viewedReason}
               action={

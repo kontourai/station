@@ -571,6 +571,10 @@ reported": a row with a model catalog but no reported model offers **Choose
 model**, and one with neither shows no model control. A row that cannot start
 keeps its Model control, so a choice made before its repair carries through it.
 The Model picker offers search, Favorites, Recent and provider collections.
+For a coding app, the picker and `/model` offer only that app’s models.
+Favorites and Recent follow the app being browsed. Choose a different app
+by name to see its models. An Agent you created can still use compatible
+engines.
 Filter by capability and adjust the current model's supported settings beside
 the list; on phones, **Models** and **Settings** are separate views. Effort and
 speed remain separate controls. Speed uses reported tier ids and names, so a

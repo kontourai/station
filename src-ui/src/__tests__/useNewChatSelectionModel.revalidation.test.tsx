@@ -258,7 +258,7 @@ describe('returned New Chat uses current canonical rows within caller scope', ()
     expect(view.result.current.modelFor(profile).id).toBe('configured-default');
   });
 
-  test('offered cross-engine routes refuse known profile capability loss while leaving unknown support undecided', () => {
+  test('only authored profiles offer cross-engine routes and refuse known capability loss', () => {
     const profile: AgentData = {
       slug: agentId('reviewer'),
       name: 'Reviewer',
@@ -274,6 +274,17 @@ describe('returned New Chat uses current canonical rows within caller scope', ()
       executionDefault: true,
       unsupportedProfileCapabilities: ['toolSelection'],
       execution: { agentConnectionId: engineConnectionId('codex') },
+    };
+    const detected: AgentData = {
+      ...profile,
+      slug: agentId('claude-code'),
+      name: 'Claude Code',
+      executionDefault: true,
+      provenance: {
+        origin: 'engine-detection',
+        engineId: 'claude',
+        detectedAt: '2026-11-23T00:00:00Z',
+      },
     };
     let binding = initialBinding;
     const connection = (id: string): AgentConnectionView => ({
@@ -299,11 +310,16 @@ describe('returned New Chat uses current canonical rows within caller scope', ()
     };
     const view = renderHook(() =>
       useNewChatSelectionModel({
-        agents: [profile, binding],
+        agents: [profile, binding, detected],
         projects: [],
         selectedContext: GLOBAL_CONTEXT,
       }),
     );
+    for (const app of [binding, detected]) {
+      expect(view.result.current.executionModelsForAgent(app)).toMatchObject([
+        { id: 'model', providerId: app.execution?.agentConnectionId },
+      ]);
+    }
     const blocked = view.result.current
       .executionModelsForAgent(profile)
       .find((model) => model.executionAgentId === binding.slug);

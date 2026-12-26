@@ -80,10 +80,6 @@ vi.mock('../components/chat/FileAttachmentInput', () => ({
   FileAttachmentInput: () => null,
 }));
 
-vi.mock('../components/ModelSelector', () => ({
-  ModelSelectorAutocomplete: () => null,
-}));
-
 vi.mock('@kontourai/station-sdk/coding-file-mentions-query', () => ({
   useCodingFileMentionCandidatesQuery: () => ({
     data: {
@@ -1984,6 +1980,31 @@ describe('ChatInputArea', () => {
       true,
     );
   }, 7_500);
+
+  test('/model offers only the selected coding app’s models', async () => {
+    renderChatInputArea({
+      input: '/model ',
+      modelQuery: '',
+      modelAgentSlug: 'codex',
+      modelAgents: () => [
+        {
+          slug: 'codex',
+          name: 'Codex',
+          engineDefault: true,
+          models: [{ id: 'gpt', name: 'GPT-5' }],
+        },
+        {
+          slug: 'claude',
+          name: 'Claude Code',
+          engineDefault: true,
+          models: [{ id: 'sonnet', name: 'Sonnet' }],
+        },
+      ],
+    });
+    const list = within(await screen.findByRole('listbox'));
+    expect(list.getByRole('option', { name: /GPT-5/ })).toBeTruthy();
+    expect(list.queryByRole('option', { name: /Sonnet/ })).toBeNull();
+  });
 
   test('renders the direct picker without replacing the draft with /model', async () => {
     renderChatInputArea({

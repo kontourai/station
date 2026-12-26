@@ -133,14 +133,14 @@ test('puts coding agents ahead of Station Assistant and keeps override routes in
   expect(
     orderAgentModelEntries(entries, 'kiro').map((entry) => entry.slug),
   ).toEqual(['kiro', 'codex', 'station']);
-  const codex = entries[1]!;
+  const agent = entries[0]!;
   const switched = {
     ...main,
     executionAgentId: 'claude',
     engineName: 'Claude Code',
   };
   expect(
-    agentModelSections({ ...codex, models: [...codex.models, switched] }).map(
+    agentModelSections({ ...agent, models: [main, alternate, switched] }).map(
       (section) => section.label,
     ),
   ).toEqual(['local', 'cliproxy', 'Claude Code']);
@@ -222,7 +222,7 @@ test('favorites and recent can browse across agents and expose hidden rows on de
     recents: [modelChoiceKey(main)],
     hidden: [modelChoiceKey(alternate)],
   }));
-  mount();
+  mount({ agentSlug: 'station' });
   fireEvent.click(screen.getByRole('button', { name: /Favorites/ }));
   expect(
     screen.getByRole('button', { name: /Remote model Station Assistant/ }),
@@ -238,6 +238,31 @@ test('favorites and recent can browse across agents and expose hidden rows on de
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Kiro' }));
   expect(screen.getAllByText('Install Kiro first.').length).toBeGreaterThan(0);
+});
+
+test('a coding app keeps favorites, recent models and keyboard search on that app', () => {
+  updateModelPickerPreferences((current) => ({
+    ...current,
+    favorites: [modelChoiceKey(remote), modelChoiceKey(main)],
+    recents: [modelChoiceKey(remote), modelChoiceKey(alternate)],
+  }));
+  const { onSelect } = mount({ agentSlug: 'station' });
+  fireEvent.click(screen.getByRole('button', { name: 'Codex' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Favorites' }));
+  expect(screen.getByRole('button', { name: /Main model Codex/ })).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: /Alternate model Codex/ }),
+  ).toBeTruthy();
+  expect(screen.queryByText('Remote model')).toBeNull();
+  const search = screen.getByRole('searchbox');
+  fireEvent.change(search, { target: { value: 'Remote' } });
+  expect(screen.getByText('No model called “Remote” in Codex.')).toBeTruthy();
+  fireEvent.keyDown(search, {
+    key: '1',
+    metaKey: /MAC/i.test(navigator.platform),
+    ctrlKey: !/MAC/i.test(navigator.platform),
+  });
+  expect(onSelect).not.toHaveBeenCalled();
 });
 
 test('an engine that only needs enabling is described plainly in the picker', () => {
