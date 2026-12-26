@@ -7,7 +7,7 @@ import {
 } from '../person-wait.js';
 import { PERSON_WAIT_STOP_REQUESTED_CODE } from '../person-wait-stop.js';
 import {
-  readScheduledTurnTerminal,
+  readStoredScheduledTurnTerminal,
   ScheduledConversationRuns,
   type ScheduledTurnTerminal,
   scheduledRunPlacementRefusal,
@@ -214,37 +214,48 @@ test('the queue sends no run an earlier Station left there too long ago', async 
   );
 });
 
-const asked = {
-  method: 'runtime.warning',
-  code: PERSON_WAIT_STOP_REQUESTED_CODE,
-};
-const NOBODY = {
-  kind: 'failed',
-  reason: 'Nobody answered within 12 hours, so this run was stopped.',
-};
-test.each([
-  [{ method: 'turn.aborted', reason: 'interrupted' }],
-  [{ method: 'turn.completed', finishReason: 'cancelled' }],
-  [{ method: 'session.stop-settled' }],
-])('a run stopped because nobody answered says so (%o)', (end) => {
-  expect(readScheduledTurnTerminal([asked, end])).toEqual(NOBODY);
-  // Without the request, or with a person's own Stop, it says something else.
-  expect(readScheduledTurnTerminal([end])).not.toEqual(NOBODY);
+test('a run stopped because nobody answered says so, and only then', () => {
+  const at = (hour: number) =>
+    new Date(Date.UTC(2026, 11, 26) + hour * HOUR).toISOString();
+  const event = (hour: number, method: string, rest: object = {}) => ({
+    payload: { method, turnId: 'turn', createdAt: at(hour), ...rest },
+    sequence: hour,
+  });
+  const read = (events: ReturnType<typeof event>[]) =>
+    readStoredScheduledTurnTerminal(
+      {
+        listTurnEventsByMethods: (_session, _turn, methods) =>
+          events.filter(({ payload }) => methods.includes(payload.method)),
+        listEventsByMethods: (_session, methods) =>
+          events.filter(({ payload }) => methods.includes(payload.method)),
+      } as Parameters<typeof readStoredScheduledTurnTerminal>[0],
+      'chat',
+      'turn',
+    );
+  const waited = [
+    event(0, 'turn.started'),
+    event(1, 'request.opened', { requestId: 'one' }),
+    event(13, 'runtime.warning', { code: PERSON_WAIT_STOP_REQUESTED_CODE }),
+  ];
+  expect(read(waited)).toBeUndefined();
+  for (const end of [
+    event(13, 'turn.aborted', { reason: 'interrupted' }),
+    event(13, 'turn.completed', { finishReason: 'cancelled' }),
+    event(13, 'session.stop-settled'),
+  ])
+    expect(read([...waited, end])).toMatchObject({
+      kind: 'failed',
+      reason: 'Nobody answered within 12 hours, so this run was stopped.',
+    });
+  // That stop failed, somebody answered, and it was stopped hours later.
   expect(
-    readScheduledTurnTerminal([
-      asked,
-      end,
-      { method: 'session.stop-settled', byPerson: true },
+    read([
+      ...waited,
+      event(14, 'request.resolved', { requestId: 'one', status: 'approved' }),
+      event(20, 'turn.aborted', { reason: 'interrupted' }),
     ]),
-  ).not.toEqual(NOBODY);
-});
-
-test('an answer that finished after all counts, and the request alone ends nothing', () => {
+  ).toMatchObject({ reason: 'The run’s turn stopped: interrupted.' });
   expect(
-    readScheduledTurnTerminal([
-      asked,
-      { method: 'turn.completed', finishReason: 'stop' },
-    ]),
+    read([...waited, event(13, 'turn.completed', { finishReason: 'stop' })]),
   ).toEqual({ kind: 'completed' });
-  expect(readScheduledTurnTerminal([asked])).toBeUndefined();
 });

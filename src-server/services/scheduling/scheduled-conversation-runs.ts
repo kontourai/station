@@ -51,7 +51,7 @@ import {
   foldPersonWait,
   type PersonWait,
 } from './person-wait.js';
-import { PERSON_WAIT_STOP_REQUESTED_CODE } from './person-wait-stop.js';
+import { endedUnanswered, UNANSWERED_END_METHODS } from './person-wait-stop.js';
 
 export type ScheduledConversationRunOutcome =
   | { kind: 'completed'; output: string; conversationId: string }
@@ -115,6 +115,8 @@ export type ScheduledTurnTerminal =
       kind: 'failed';
       reason: string;
       failureCode?: SchedulerLogEntry['failureCode'];
+      /** When it was stopped, if it didn't end by itself. */
+      stoppedAt?: string;
     };
 
 export interface ScheduledConversationRunsPorts {
@@ -637,8 +639,6 @@ export const SCHEDULED_TURN_TERMINAL_METHODS: readonly string[] = [
   'session.stop-settled',
   'runtime.error',
   'session.state-changed',
-  // Not an ending: says why the one after it came.
-  'runtime.warning',
 ];
 
 /** How many of a turn's terminal-method events `turnTerminal` reads. */
@@ -651,7 +651,7 @@ export const SCHEDULED_TURN_TERMINAL_READ_LIMIT = 50;
 export function readStoredScheduledTurnTerminal(
   store: Pick<
     import('../orchestration/event-store.js').EventStore,
-    'listTurnEventsByMethods'
+    'listTurnEventsByMethods' | 'listEventsByMethods'
   >,
   sessionId: string,
   turnId: string,
@@ -668,6 +668,18 @@ export function readStoredScheduledTurnTerminal(
       cursor,
     );
     const terminal = readScheduledTurnTerminal(rows.map((row) => row.payload));
+    if (
+      terminal?.kind === 'failed' &&
+      terminal.stoppedAt &&
+      endedUnanswered(
+        store
+          .listEventsByMethods(sessionId, UNANSWERED_END_METHODS)
+          .map(({ payload }) => payload),
+        turnId,
+        terminal.stoppedAt,
+      )
+    )
+      return { ...terminal, reason: NOBODY_ANSWERED };
     if (terminal && terminal.kind !== 'unknown') return terminal;
     lost ||= terminal !== undefined;
     if (rows.length < SCHEDULED_TURN_TERMINAL_READ_LIMIT)
@@ -687,7 +699,7 @@ type TurnTerminalEvent = {
   provider?: string;
   retriable?: boolean;
   code?: string;
-  byPerson?: boolean;
+  createdAt?: string;
   turnObservationLost?: unknown;
 };
 
@@ -701,34 +713,27 @@ type TurnTerminalEvent = {
 export function readScheduledTurnTerminal(
   events: readonly TurnTerminalEvent[],
 ): ScheduledTurnTerminal | undefined {
-  // The stop is asked for just before it happens; a person's own Stop counts.
-  const unanswered = (index: number) =>
-    events
-      .slice(0, index)
-      .some((event) => event.code === PERSON_WAIT_STOP_REQUESTED_CODE) &&
-    !events.some((event) => event.byPerson === true);
-  const nobodyAnswered: ScheduledTurnTerminal = {
-    kind: 'failed',
-    reason: NOBODY_ANSWERED,
-  };
-  for (const [index, event] of events.entries()) {
+  for (const event of events) {
     if (event.method === 'turn.completed')
-      return event.finishReason !== 'cancelled'
-        ? { kind: 'completed' }
-        : unanswered(index)
-          ? nobodyAnswered
-          : { kind: 'failed', reason: 'The run’s turn was cancelled.' };
-    if (event.method === 'turn.aborted')
-      return unanswered(index)
-        ? nobodyAnswered
-        : {
+      return event.finishReason === 'cancelled'
+        ? {
             kind: 'failed',
-            reason: `The run’s turn stopped: ${event.reason ?? 'aborted'}.`,
-          };
+            reason: 'The run’s turn was cancelled.',
+            stoppedAt: event.createdAt,
+          }
+        : { kind: 'completed' };
+    if (event.method === 'turn.aborted')
+      return {
+        kind: 'failed',
+        reason: `The run’s turn stopped: ${event.reason ?? 'aborted'}.`,
+        stoppedAt: event.createdAt,
+      };
     if (event.method === 'session.stop-settled')
-      return unanswered(index)
-        ? nobodyAnswered
-        : { kind: 'failed', reason: 'The run’s turn was stopped.' };
+      return {
+        kind: 'failed',
+        reason: 'The run’s turn was stopped.',
+        stoppedAt: event.createdAt,
+      };
     if (
       event.method === 'runtime.error' &&
       !isDeferredRetriableTurnError(
