@@ -149,8 +149,8 @@ export function UsageNumbersCard({
           {/* Below the answers, so that nothing moves under the finger. */}
           {showContents && counts && (
             <div className="usage-numbers-card__contents">
-              <DailyReportContents counts={counts} />
               {question.includes('kontour') && <KontourAddressNote />}
+              <DailyReportContents counts={counts} />
             </div>
           )}
         </>
