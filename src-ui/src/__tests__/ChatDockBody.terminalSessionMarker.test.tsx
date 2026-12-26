@@ -634,7 +634,7 @@ describe('ChatDockBody terminal-session marker (station#1827)', () => {
     ).toBeTruthy();
     expect(screen.getByText(/Check it before sending again\.$/)).toBeTruthy();
     // The marker is durable: nothing on this path restored the composer.
-    expect(screen.queryByText(/back in the composer/)).toBeNull();
+    expect(screen.queryByText(/in the box below/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Switch agent' })).toBeNull();
   });

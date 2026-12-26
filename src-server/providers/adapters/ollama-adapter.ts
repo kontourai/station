@@ -27,6 +27,7 @@ import type {
   ProviderSessionStartInput,
   ProviderTurnStartResult,
 } from '../adapter-shape.js';
+import { settledStartFailure } from '../adapter-shape.js';
 import { reportedModelMetadata } from '../llm/effective-model-metadata.js';
 import type {
   LLMMessage,
@@ -213,7 +214,10 @@ export class OllamaAdapter implements ProviderAdapterShape {
     const bound = await this.steppedModelProvider?.(input.threadId);
     const model = bound
       ? bound.modelId
-      : await this.resolveModelId(input.modelId);
+      : await this.resolveModelId(input.modelId).catch((error) => {
+          // Nothing was started: this engine runs in Station's own process.
+          throw settledStartFailure(error);
+        });
     const now = new Date().toISOString();
     const systemPrompt = bound
       ? bound.systemPrompt

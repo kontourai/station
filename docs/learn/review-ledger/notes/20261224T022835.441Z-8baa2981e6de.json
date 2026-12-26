@@ -1,0 +1,19 @@
+{
+  "revision": "8eb60f353b9570532c735c77a464e5045d2e2877",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Re-read the passages on a refused send, notices and Start again against useChatInput.resend and the refusal card. Corrected 'still in the box' to 'back in the box' and added that Retry and Start again take out only that message.","inputs":["docs/design/chat-composer.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the sentence that a refused message offers Retry and Edit. Both are still offered; Retry now leaves newer text in the box, which the page does not describe.","inputs":["docs/user/getting-started.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read the two passages on an explicit retry and a live retry of a waiting entry. They describe the SDK's request and key, not the message box; nothing changes.","inputs":["docs/reference/sdk.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched for refused messages, Retry and the message box: no claim about them. useChatInput gained a resend for text a refusal put back.","inputs":["docs/architecture/module-map.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Searched for refused messages, Retry and the message box: no claim about them. useChatInput gained a resend for text a refusal put back.","inputs":["docs/guides/browser-workspace.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Searched for refused messages, Retry and the message box: no claim about them. useChatInput gained a resend for text a refusal put back.","inputs":["docs/guides/visual-assistance.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Searched for refused messages, Retry and the message box: no claim about them. useChatInput gained a resend for text a refusal put back.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useChatInput.ts"]}
+  ]
+}

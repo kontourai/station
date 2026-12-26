@@ -894,6 +894,8 @@ export class ActiveChatsStore {
       action?: {
         label: string;
         handler: () => void;
+        /** One short line under the button: what pressing it does. */
+        note?: string;
         /** Ask first with the shared unconfirmed-message discard. */
         confirm?: 'unconfirmed-discard';
       };

@@ -50,6 +50,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['turn_start_busy', 'busy', true],
     ['conversation_predecessor_engine_live', 'busy', true],
     ['turn_start_held_until_restart', 'conflict', false],
+    ['session_start_held', 'conflict', false],
     ['peer_conversation_handoff_refused', 'conflict', false],
     ['peer_conversation_handoff_access_refused', 'permission_denied', false],
     ['peer_conversation_handoff_pairing_required', 'permission_denied', false],

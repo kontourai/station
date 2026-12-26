@@ -25,6 +25,7 @@ import type {
   ProviderSessionStartInput,
   ProviderTurnStartResult,
 } from '../adapter-shape.js';
+import { settledStartFailure } from '../adapter-shape.js';
 import { checkBedrockCredentials } from '../llm/bedrock.js';
 import { BedrockLLMProvider } from '../llm/bedrock-llm-provider.js';
 import { BedrockModelCatalog } from '../llm/bedrock-models.js';
@@ -198,8 +199,10 @@ export class BedrockAdapter implements ProviderAdapterShape {
   ): Promise<ProviderSession> {
     const requestedModel = input.modelId?.trim() ?? '';
     if (!requestedModel) {
-      throw new Error(
-        'Bedrock adapter requires an evidence-backed model selector.',
+      throw settledStartFailure(
+        new Error(
+          'Bedrock adapter requires an evidence-backed model selector.',
+        ),
       );
     }
     // #5869: a stepped run's Session takes its model and its system
@@ -209,7 +212,12 @@ export class BedrockAdapter implements ProviderAdapterShape {
     const bound = await this.steppedModelProvider?.(input.threadId);
     let model = bound
       ? bound.modelId
-      : await this.requireModelCatalog().resolveModelId(requestedModel);
+      : await this.requireModelCatalog()
+          .resolveModelId(requestedModel)
+          .catch((error) => {
+            // Nothing was started: this engine runs in Station's own process.
+            throw settledStartFailure(error);
+          });
     const resolvedInput = { ...input, modelId: model };
     const now = new Date().toISOString();
     const callbackResult = bound

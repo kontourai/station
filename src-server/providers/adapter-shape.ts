@@ -54,6 +54,7 @@ import type {
   SessionGoalRead,
 } from '@kontourai/station-contracts/session-goal';
 import type { ModelOption } from '@kontourai/station-contracts/tool';
+import { errorMessage } from '../utils/error-message.js';
 import { ProviderRefusalError } from './provider-failure.js';
 
 /** The provider's live turn ended before mid-turn input could be enqueued. */
@@ -176,9 +177,50 @@ export class SessionStartRefusedError extends Error {
   constructor(
     message: string,
     readonly code: ProviderFailureCode,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
     this.name = 'SessionStartRefusedError';
+  }
+}
+
+/**
+ * A failed start of which nothing is left running, as the settled refusal
+ * that lets the chat start another engine. Its words and any known failure
+ * code are kept; an unclassified one is `provider_session_start_failed`.
+ *
+ * Call it ONLY where the adapter knows that: before it launched anything, or
+ * after the whole process tree it launched is confirmed gone. A stop that
+ * timed out, or that saw only the engine's own process end, is not that: let
+ * the original error through, and the start stays uncertain.
+ */
+export function settledStartFailure(error: unknown): SessionStartRefusedError {
+  if (error instanceof SessionStartRefusedError) return error;
+  const code =
+    error instanceof Error && 'code' in error ? error.code : undefined;
+  return new SessionStartRefusedError(
+    errorMessage(error),
+    typeof code === 'string' && Object.hasOwn(PROVIDER_FAILURE_KINDS, code)
+      ? (code as ProviderFailureCode)
+      : PROVIDER_SESSION_START_FAILED_CODE,
+    { cause: error },
+  );
+}
+
+/**
+ * Runs an adapter's start, settling a failure that comes before it calls
+ * `launching`: nothing was launched, so nothing can be left running.
+ */
+export async function settleUnlaunchedStart<T>(
+  start: (launching: () => void) => Promise<T>,
+): Promise<T> {
+  let launched = false;
+  try {
+    return await start(() => {
+      launched = true;
+    });
+  } catch (error) {
+    throw launched ? error : settledStartFailure(error);
   }
 }
 

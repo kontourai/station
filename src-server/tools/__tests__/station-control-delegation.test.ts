@@ -3935,7 +3935,7 @@ describe('Station Control canonical Environment + Agent execution', () => {
           },
           service as never,
         ),
-      ).rejects.toThrow('no provider call was made');
+      ).rejects.toThrow('agent stopped after it failed to start');
       expect(stationAgent.startSession).toHaveBeenCalledTimes(1);
       // Production observes terminal evidence only after its append commits;
       // a failed exit is retryable, while exit code 0 would mark this child completed.

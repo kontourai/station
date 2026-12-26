@@ -102,7 +102,9 @@ acceptance and its durability; a provider boundary records possible execution;
 canonical events record what Station observed. A successful command or completed
 turn does not by itself prove a Task or review passed. Start failure can occur
 after engine creation or during later binding work, and an indeterminate start may have no returned
-Session object. Inspect the recorded state before deciding whether to retry.
+Session object. Inspect the recorded state before deciding whether to retry. A start is indeterminate
+only while something it launched may still be running; an adapter that knows nothing is left says so,
+and the chat may start another. A failed start was never given a message.
 
 Delegation carries parent identity, depth, tool restrictions, and approval policy.
 Which restrictions reach the engine depends on its capability and tool-policy
@@ -1193,7 +1195,30 @@ conversation, never the failed Session's native cursor, and a stopped
 redelivery is redelivered the same way. So is either one whose start the
 engine refused (`session.exited` with `start-refused`, not started since, and no
 turn): nothing carried its seed. An open or uncertain seed turn, a
-failed boundary seed and a failed fork seed stay refused. These refusals carry the closed
+failed boundary seed and a failed fork seed stay refused, except the reset a
+person's **Start again** records, which is redelivered like a plain
+continuation.
+
+A start that failed and may have left its engine running holds the chat
+(`heldSessionStart`): every send is refused with `session_start_held`, before
+the inbox, so waiting messages stay in order and the person learns why.
+`ConversationLineage.continuePastHeldStart` is the only way on. A Session that
+never existed gives up its place in the lineage (`releaseUnstartedReservation`),
+taking any reset or handoff reserved for it along, and the chat then continues
+through the ordinary `continue-from-history` reset: a new Session, never the
+engine's saved conversation. `OrchestrationService.startChatAgain` first stops
+the old engine if its adapter still has it, and drops whatever it reports later.
+Start again works only for a chat Station has a record of. One whose first start
+failed has none, and its message begins another chat instead.
+An unstarted reset opens as the chat did, also when its start failed. One left
+`indeterminate` takes no send, so it opens only while Start again can move past
+it.
+
+A plain continuation's reserved Session has no marker. The transcript reads
+through its predecessor only while that Session has recorded no start,
+configuration or turn. One that did needs its own authorization.
+
+The context-delivery refusals above carry the closed
 `conversation-context-unavailable` code. Deliberate empty context and the
 framework's native memory companion retain their separate contracts.
 

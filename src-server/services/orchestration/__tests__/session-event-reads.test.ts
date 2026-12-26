@@ -246,27 +246,82 @@ describe('SessionEventReads conversation boundary hydration', () => {
     },
   );
 
-  test('fails closed for a latest unmaterialized child without exact active lineage evidence', async () => {
-    const store = createStore();
-    const rootId = 'event-reads-unrelated';
-    try {
-      seedRoot(store, rootId);
-      store.reserveNextConversationSession({
-        conversationId: rootId,
-        predecessorSessionId: rootId,
-        proposedSessionId: `${rootId}:missing`,
-        createdAt: '2026-08-25T00:01:00.000Z',
-      });
-
-      await expect(
-        readsFor(store, rootId).readConversationEventWindow(rootId, {
+  describe('a latest unmaterialized child with no boundary or handoff', () => {
+    const rootId = 'event-reads-plain';
+    const childId = `${rootId}:child`;
+    const read = async (
+      seed: (store: EventStore) => void = () => {},
+      overrides?: Parameters<typeof readsFor>[3],
+      readSession?: Parameters<typeof readsFor>[2],
+    ) => {
+      const store = createStore();
+      try {
+        seedRoot(store, rootId);
+        store.reserveNextConversationSession({
+          conversationId: rootId,
+          predecessorSessionId: rootId,
+          proposedSessionId: childId,
+          createdAt: '2026-08-25T00:01:00.000Z',
+        });
+        seed(store);
+        return await readsFor(
+          store,
+          rootId,
+          readSession,
+          overrides,
+        ).readConversationEventWindow(rootId, {
           authority: INTERNAL_SESSION_READ_SCOPE,
           turnLimit: 10,
+        });
+      } finally {
+        store.close();
+      }
+    };
+
+    test('folds through its predecessor while it has never started', async () => {
+      expect(await read()).toMatchObject({
+        conversationId: rootId,
+        currentSessionId: childId,
+        session: { threadId: rootId },
+      });
+    });
+
+    test.each(['session.started', 'session.configured', 'turn.started'])(
+      'fails closed once it recorded %s, though its Session row is gone',
+      async (method) => {
+        const window = await read((store) => {
+          store.appendEvent({
+            eventId: `${childId}:${method}`,
+            provider: 'claude',
+            threadId: childId,
+            sessionId: childId,
+            createdAt: '2026-08-25T00:02:00.000Z',
+            method,
+            ...(method === 'turn.started'
+              ? { turnId: 'turn-1', prompt: 'someone else asked this' }
+              : { metadata: { userId: 'somebody-else' } }),
+          } as never);
+          store['db']
+            .prepare('DELETE FROM provider_session_state WHERE thread_id = ?')
+            .run(childId);
+          expect(store.readSessionByThread(childId)).toBeUndefined();
+        });
+        expect(window).toBeNull();
+      },
+    );
+
+    test('fails closed when its live Session is denied', async () => {
+      expect(
+        await read(undefined, {
+          loadedSessionForThread: (threadId) =>
+            threadId === childId ? ({ threadId } as never) : undefined,
         }),
-      ).resolves.toBeNull();
-    } finally {
-      store.close();
-    }
+      ).toBeNull();
+    });
+
+    test('fails closed when the predecessor is denied too', async () => {
+      expect(await read(undefined, undefined, async () => null)).toBeNull();
+    });
   });
 });
 

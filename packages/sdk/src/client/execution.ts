@@ -72,6 +72,12 @@ export type ForegroundMessageInput = ForegroundMessageFields &
 interface ForegroundMessageFields extends CoordinatorForegroundTurnContext {
   /** Hold an eligible follow-up in the server inbox if the conversation is busy. */
   whenBusy?: 'queue';
+  /**
+   * Only for a person who chose to, after a `session_start_held` refusal of
+   * this same message: continue the chat in a new Session. Keep the
+   * `clientTurnId`, so the message is sent once.
+   */
+  startAgain?: true;
   expectedInputRequest?: AttentionRequestReference;
   /**
    * The person's personal per-engine approval default on a chat's first

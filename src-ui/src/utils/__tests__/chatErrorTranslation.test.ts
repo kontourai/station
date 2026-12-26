@@ -37,6 +37,95 @@ describe('translateChatError', () => {
     );
   });
 
+  describe('an agent that could not start', () => {
+    const HELD =
+      "Station couldn't confirm that this chat's agent stopped after it failed to start. Your message wasn't sent.";
+    const SAID =
+      'Harbor stopped before it finished starting. It said: cannot read its settings file';
+
+    it('names the cause once and says to send again when nothing is left of it', () => {
+      expect(
+        translateChatError({
+          code: 'provider_session_start_failed',
+          message: SAID,
+          agentName: 'Harbor',
+        }),
+      ).toEqual({
+        title: 'Harbor couldn’t start',
+        body: 'It said: cannot read its settings file.',
+        hint: 'Once that’s fixed, send it again.',
+      });
+    });
+
+    it('leaves the next step to the button when the chat is blocked', () => {
+      expect(
+        translateChatError({
+          code: 'session_start_held',
+          message: `${SAID}. ${HELD}`,
+          agentName: 'Harbor',
+        }),
+      ).toEqual({
+        title: 'Harbor couldn’t start',
+        body: 'It said: cannot read its settings file. Part of it may still be running. Your message wasn’t sent.',
+        retryable: false,
+      });
+      expect(
+        // A chat restored after a reload has a blank name.
+        translateChatError({
+          code: 'session_start_held',
+          message: HELD,
+          agentName: '',
+        }),
+      ).toMatchObject({
+        title: 'The agent couldn’t start',
+        body: 'Part of it may still be running. Your message wasn’t sent.',
+      });
+    });
+
+    it('says to sign in when that is the cause', () => {
+      // The sign-in card's title names the cause. Its body is not borrowed:
+      // a start that failed sent nothing, so the card says that instead.
+      const translation = translateChatError({
+        code: 'session_start_held',
+        message: `OAuth session expired and could not be refreshed. ${HELD}`,
+        agentName: 'Harbor',
+      });
+      expect(translation.title).toBe('This engine’s sign-in has expired');
+      expect(translation.body).toBe(
+        'Part of it may still be running. Your message wasn’t sent.',
+      );
+      expect(translation.signIn).toBe(true);
+      expect(translation.retryable).toBe(false);
+    });
+
+    it('keeps the sign-in card’s hint when the start failed outright', () => {
+      expect(
+        translateChatError({
+          code: 'provider_session_start_failed',
+          message: 'OAuth session expired and could not be refreshed.',
+          agentName: 'Harbor',
+        }),
+      ).toEqual({
+        title: 'This engine’s sign-in has expired',
+        body: 'Your message wasn’t sent.',
+        hint: 'Sign in, then send it again here.',
+        signIn: true,
+      });
+    });
+
+    it('keeps output out of the card and offers it in Details', () => {
+      expect(
+        translateChatError({
+          code: 'provider_session_start_failed',
+          message: 'Error: {\n  "stack": "at start (engine.js:1:1)"\n}',
+        }),
+      ).toMatchObject({
+        body: 'Your message wasn’t sent.',
+        disclosureRaw: true,
+      });
+    });
+  });
+
   // #2269: a Station-owned deadline is not a transient engine failure, so
   // the fallback's retry hint must not appear, and the headline names the
   // deadline rather than a generic "Error". The codes come from the same

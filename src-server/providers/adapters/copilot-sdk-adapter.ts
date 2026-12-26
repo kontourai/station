@@ -114,6 +114,7 @@ import {
   SendTurnRefusedError,
   SessionRewindingError,
   SessionStartRefusedError,
+  settleUnlaunchedStart,
 } from '../adapter-shape.js';
 import {
   buildCliRuntimePrerequisites,
@@ -589,14 +590,21 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
       );
     this.starting.add(threadId);
     try {
-      return await this.startSessionOnce(input);
+      return await settleUnlaunchedStart((launching) =>
+        this.startSessionOnce(input, launching),
+      );
     } finally {
       this.starting.delete(threadId);
     }
   }
 
+  /**
+   * Once the CLI has run, a failed start stays uncertain: the SDK's `stop`
+   * confirms the CLI's own process, never the processes that one started.
+   */
   private async startSessionOnce(
     input: ProviderSessionStartInput,
+    launching: () => void,
   ): Promise<ProviderSession> {
     await this.preflightStart(input);
     const threadId = input.threadId;
@@ -620,9 +628,9 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
     const realCwd = copilotRealPath(cwd, cwd);
     // The session's own TMPDIR, as for every Station-launched engine.
     const sessionTmpDir = engineSessionTmpDir(threadId);
-    const client = await this.clientFactory(
-      this.runtimeLaunch(cliPath, cwd, sessionTmpDir),
-    );
+    const launch = this.runtimeLaunch(cliPath, cwd, sessionTmpDir);
+    launching();
+    const client = await this.clientFactory(launch);
     const requestedMode = readApprovalMode(input.modelOptions);
     const mode = copilotAppliedApprovalMode(requestedMode, input.confinement);
     // Minted once the runtime is up, and revoked below unless the runtime

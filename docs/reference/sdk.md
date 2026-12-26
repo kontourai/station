@@ -7027,6 +7027,13 @@ adapter refusals preserve their original actionable error envelope even when
 the key has closed. A subsequent authorized lookup or same-key retry reports
 the retained closed-key `409`. Never retry a settled key or generate a
 replacement key automatically. A deliberate new user request requires a new key.
+
+`session_start_held` means the chat is blocked by an engine start that failed.
+When the person chooses to continue, send the same input and `clientTurnId`
+again with `startAgain: true`; see
+[Start a blocked chat again](session-api.md#start-a-blocked-chat-again).
+Never set it automatically.
+
 `listConversationInbox(apiBase, conversationId)` lists the held messages and
 `cancelConversationInboxEntry(apiBase, conversationId, clientTurnId)` withdraws
 one, or dismisses one that is `unconfirmed` or `refused`.

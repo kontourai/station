@@ -39,6 +39,49 @@
     background-color var(--motion-fast) var(--ease-standard);
 }
 
+/* A message at the end was not sent: the same corner says so in words. The
+   button keeps the arrow's height as its target; what is drawn is one line
+   tall, so it covers no more lines than the arrow. */
+.chat-scroll-to-bottom[data-notice] {
+  isolation: isolate;
+  gap: var(--k-space-1);
+  width: auto;
+  padding-inline: var(--k-space-2);
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chat-scroll-to-bottom[data-notice]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  height: min(100%, var(--k-space-6));
+  margin-block: auto;
+  border: var(--k-border-thin) solid var(--st-warning-line);
+  border-radius: var(--k-radius-md);
+  background: color-mix(in oklab, var(--k-caution) 14%, var(--k-panel-raised));
+  box-shadow: var(--st-elev-2);
+}
+
+.chat-scroll-to-bottom[data-notice]:hover::before {
+  background: color-mix(in oklab, var(--k-caution) 22%, var(--k-panel-raised));
+}
+
+.chat-scroll-to-bottom[data-notice] > svg {
+  flex: none;
+  width: var(--st-icon);
+  height: var(--st-icon);
+}
+
+.chat-scroll-to-bottom[data-notice] > svg:first-child {
+  color: var(--st-warning-ink);
+}
+
 .chat-scroll-to-bottom[data-leaving] {
   opacity: 0;
   transform: scale(0.9);
@@ -177,6 +220,30 @@
   );
 }
 
+/* A send that failed wears the shared warning line and ink (`WarningNote`) on
+   the card's own opaque panel, with its icon on the first line. */
+.message.system.ephemeral-message--failure {
+  padding-inline-start: calc(var(--k-space-3) + 1lh + var(--k-space-2));
+  border-color: var(--st-warning-line);
+  background: color-mix(in oklab, var(--k-caution) 14%, var(--k-panel));
+}
+
+.ephemeral-message__icon {
+  position: absolute;
+  inset-block-start: var(--ephemeral-pad-block);
+  inset-inline-start: var(--k-space-3);
+  display: grid;
+  place-items: center;
+  width: 1lh;
+  height: 1lh;
+  color: var(--st-warning-ink);
+}
+
+.ephemeral-message__icon > svg {
+  width: var(--st-icon);
+  height: var(--st-icon);
+}
+
 /* The words end the card or stand one gap above its action: the paragraph
    margin under them was a second gap. */
 .message.ephemeral-message p:last-of-type {
@@ -217,6 +284,25 @@
 .ephemeral-message .ephemeral-message__action {
   min-height: max(var(--st-control-h-sm), var(--touch-target-min, 0px));
   margin-top: var(--k-space-3);
+}
+
+/* The line that says what the action does stands beside it, and under it
+   where there is no room. */
+.ephemeral-message__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1) var(--k-space-3);
+  margin-top: var(--k-space-3);
+}
+
+.ephemeral-message .ephemeral-message__actions > .ephemeral-message__action {
+  margin-top: 0;
+}
+
+.ephemeral-message__action-note {
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
 }
 
 .ephemeral-message.removing {

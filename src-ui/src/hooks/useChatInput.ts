@@ -65,7 +65,10 @@ import {
 } from './composer-outgoing';
 import { clearLastChosenModel } from './lastChosenModel';
 import { readPendingEngineStart } from './orchestration/engineStartWaits';
-import { describeStopTurnOutcome } from './useActiveChatSessionMessaging';
+import {
+  describeStopTurnOutcome,
+  type TakenComposerText,
+} from './useActiveChatSessionMessaging';
 import { useCancelMessage, useSendMessage } from './useActiveChatSessions';
 import { useAutocompleteState } from './useAutocompleteState';
 import { useComposerAttachments } from './useComposerAttachments';
@@ -897,6 +900,64 @@ export function useChatInput({
       };
       options?.onPrepared?.(text.trim(), connection);
       let left = false;
+      /**
+       * Whether the text is somewhere else now: it left (a refusal after that
+       * gives it back itself) or waits in the chat's queue or the outbox.
+       * Anything else, a send that ended without an answer included, was not
+       * sent.
+       */
+      const isElsewhere = (hasLeft: boolean, sent: unknown) => {
+        const after = chatNow();
+        return (
+          hasLeft ||
+          sent === true ||
+          (sent !== false &&
+            (after?.status === 'queued' ||
+              !!after?.queuedMessages?.includes(text.trim())))
+        );
+      };
+      const resend: TakenComposerText['resend'] = async (send) => {
+        // The refusal put it at the front, before anything typed since. A box
+        // that starts otherwise was edited: nothing is taken out of it.
+        const box = chatNow()?.input ?? '';
+        const again = takeText(sessionId, typed);
+        if (box === typed || box.startsWith(`${typed}\n`))
+          updateChat(sessionId, { input: box.slice(typed.length + 1) });
+        saveBox();
+        const handOff = () => {
+          again.release();
+          saveBox();
+        };
+        const giveBackAgain = () => {
+          updateChat(sessionId, {
+            input: again.giveBack(chatNow()?.input ?? ''),
+          });
+          saveBox();
+        };
+        await again.previousAnswered;
+        if (!again.isHeld()) return undefined;
+        let hasLeft = false;
+        try {
+          const sent = await send({
+            onDurable: handOff,
+            takenText: {
+              left: () => {
+                hasLeft = true;
+              },
+              giveBack: giveBackAgain,
+              resend,
+            },
+          });
+          if (!isElsewhere(hasLeft, sent)) giveBackAgain();
+          else if (again.isHeld()) handOff();
+          return sent;
+        } catch (error) {
+          giveBackAgain();
+          throw error;
+        } finally {
+          again.answered();
+        }
+      };
       const sending = sendMessageAction(
         sessionId,
         agentSlug,
@@ -926,6 +987,7 @@ export function useChatInput({
                     left = true;
                   },
                   giveBack,
+                  resend,
                 },
               }
             : {}),
@@ -947,17 +1009,7 @@ export function useChatInput({
         throw error;
       }
       if (taken) {
-        // It is somewhere else once it left (a refusal after that gives it back
-        // itself) or waits in the chat's queue or the outbox. Anything else,
-        // a send that ended without an answer included, was not sent.
-        const after = chatNow();
-        const elsewhere =
-          left ||
-          sent === true ||
-          (sent !== false &&
-            (after?.status === 'queued' ||
-              after?.queuedMessages?.includes(text.trim())));
-        if (!elsewhere) giveBack();
+        if (!isElsewhere(left, sent)) giveBack();
         else if (taken.isHeld()) handOffDraft();
         taken.answered();
         const result = typeof sent === 'boolean' ? sent : undefined;

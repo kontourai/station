@@ -720,6 +720,23 @@ test.each([
             parseFloat(style.marginBottom),
         );
       });
+      // What the composer's own copy of the notice needs once it shows. Hidden,
+      // it takes no room, so the fit above does not count it.
+      const noticeRoom = await dock.evaluate((body) => {
+        const composer = body.querySelector('.chat-input') as HTMLElement;
+        const saved = composer.style.cssText;
+        composer.style.minHeight = '';
+        composer.style.flexShrink = '0';
+        composer.style.transition = 'none';
+        const without = composer.getBoundingClientRect().height;
+        body.setAttribute('data-composer-priority', 'keep-failure');
+        const shown = composer.getBoundingClientRect().height;
+        body.removeAttribute('data-composer-priority');
+        composer.style.cssText = saved;
+        return Math.ceil(shown - without);
+      });
+      if (withNotice) expect(noticeRoom).toBeGreaterThan(0);
+      else expect(noticeRoom).toBe(0);
       const resize = (height: number) =>
         dock.evaluate((body, height) => {
           body.style.flex = 'none';
@@ -730,7 +747,7 @@ test.each([
       // the whole closed failure banner and the draft floor fit together.
       const floor = await draft.evaluate((field) => field.style.minHeight);
       expect(parseFloat(floor)).toBeGreaterThan(0);
-      for (const height of [fit + 26, fit + 2]) {
+      for (const height of [fit + noticeRoom + 26, fit + 2]) {
         await resize(height);
         if (withNotice && height === fit + 2) {
           await dock

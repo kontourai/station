@@ -63,6 +63,8 @@ type ForegroundInput = {
   attachmentStages?: ComposerAttachmentStageSnapshot[];
   ambientContext?: string;
   clientTurnId: string;
+  /** The person pressed Start again on this message's refusal. */
+  startAgain?: true;
   automaticBackground?: boolean;
   initialChatMemoryMode?: import('@kontourai/station-contracts/knowledge-memory').InitialChatMemoryMode;
   skillExperience?: SkillExperienceStartInputV1;
@@ -243,6 +245,7 @@ async function foregroundRequest(input: ForegroundInput) {
     ambientContext: input.ambientContext,
     clientTurnId: input.clientTurnId,
     automaticBackground: input.automaticBackground,
+    ...(input.startAgain ? { startAgain: true as const } : {}),
     ...(input.initialChatMemoryMode !== undefined
       ? { initialChatMemoryMode: input.initialChatMemoryMode }
       : {}),

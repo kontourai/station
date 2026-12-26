@@ -6494,8 +6494,8 @@ describe('Orchestration Routes', () => {
       },
     );
 
-    test('returns 404 for an unrelated latest missing child', async () => {
-      const rootId = 'route-unrelated-missing-child';
+    test('opens a chat whose next Session has not started, for its owner only', async () => {
+      const rootId = 'route-plain-reserved-child';
       eventStore.upsertSession({
         provider: 'claude',
         threadId: rootId,
@@ -6518,15 +6518,17 @@ describe('Orchestration Routes', () => {
         proposedSessionId: `${rootId}:missing`,
         createdAt: '2026-08-25T00:00:02.000Z',
       });
-      const app = createOrchestrationRoutes(service, {
-        eventBus,
-        logger: { debug: vi.fn() },
-        getUserId: () => 'owner-user',
-      });
+      const statusFor = async (userId: string) =>
+        (
+          await createOrchestrationRoutes(service, {
+            eventBus,
+            logger: { debug: vi.fn() },
+            getUserId: () => userId,
+          }).request(`/conversations/${rootId}/event-window?turnLimit=10`)
+        ).status;
 
-      await expect(
-        app.request(`/conversations/${rootId}/event-window?turnLimit=10`),
-      ).resolves.toMatchObject({ status: 404 });
+      expect(await statusFor('owner-user')).toBe(200);
+      expect(await statusFor('other-user')).toBe(404);
     });
 
     test.each(['boundary', 'handoff'] as const)(

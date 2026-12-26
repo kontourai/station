@@ -30585,8 +30585,9 @@ describe('OrchestrationService', () => {
     },
   );
 
-  test('fails closed for a missing latest child without an exact boundary or handoff', async () => {
-    const rootId = 'conversation-window-unrelated-child';
+  // #764: a plain continuation reserves its child with no marker of its own.
+  test('reads a plain reserved child that has not started through its predecessor', async () => {
+    const rootId = 'conversation-window-plain-child';
     eventStore.upsertSession({
       provider: 'claude',
       threadId: rootId,
@@ -30600,6 +30601,44 @@ describe('OrchestrationService', () => {
       proposedSessionId: `${rootId}:missing`,
       createdAt: '2026-08-25T00:00:01.000Z',
     });
+
+    await expect(
+      service.readConversationEventWindow(rootId, {
+        authority: INTERNAL_SESSION_READ_SCOPE,
+        turnLimit: 10,
+      }),
+    ).resolves.toMatchObject({
+      conversationId: rootId,
+      currentSessionId: `${rootId}:missing`,
+      session: { threadId: rootId },
+    });
+  });
+
+  test('fails closed for a missing latest child whose boundary says it started', async () => {
+    const rootId = 'conversation-window-consumed-child';
+    eventStore.upsertSession({
+      provider: 'claude',
+      threadId: rootId,
+      status: 'closed',
+      createdAt: '2026-08-25T00:00:00.000Z',
+      updatedAt: '2026-08-25T00:00:00.000Z',
+    });
+    eventStore.reserveConversationContextBoundary({
+      boundaryId: 'boundary-window-consumed',
+      conversationId: rootId,
+      predecessorSessionId: rootId,
+      successorSessionId: `${rootId}:missing`,
+      idempotencyKey: 'boundary-window-consumed',
+      policy: 'empty-next-cold-start',
+      status: 'reserved',
+      actorId: 'owner-user',
+      createdAt: '2026-08-25T00:00:01.000Z',
+    });
+    eventStore['db']
+      .prepare(
+        "UPDATE orchestration_conversation_context_boundaries SET status = 'consumed' WHERE conversation_id = ?",
+      )
+      .run(rootId);
 
     await expect(
       service.readConversationEventWindow(rootId, {

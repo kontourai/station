@@ -362,7 +362,11 @@ describe('#1942: a serve host runs under the credential profile', () => {
         threadId: THREAD,
         credentialProfileRef: 'work',
       }),
-    ).rejects.toBeInstanceOf(CredentialProfileEnvironmentError);
+    ).rejects.toMatchObject({
+      // Nothing was launched, so the start is settled.
+      name: 'SessionStartRefusedError',
+      cause: expect.any(CredentialProfileEnvironmentError),
+    });
     expect(h.hosts).toHaveLength(0);
     expect(h.execSpawns).toHaveLength(0);
   });
@@ -5024,7 +5028,20 @@ describe('Muse parity: a serve session resumes after a Station restart', () => {
     );
     expect(h.execSpawns).toEqual([]);
     expect(await h.adapter.hasSession(THREAD)).toBe(false);
-    expect(of(h.events, 'session.started')).toEqual([]);
+    // Announced and ended around the cause: the next message has a Session
+    // it can follow, not one that never started.
+    expect(
+      h.events
+        .filter((event) => /^session\.|^runtime\.error/.test(event.method))
+        .map((event) => [
+          event.method,
+          (event as { reason?: string }).reason ?? null,
+        ]),
+    ).toEqual([
+      ['session.started', null],
+      ['runtime.error', null],
+      ['session.exited', 'start-refused'],
+    ]);
   });
 
   test('muse answering a resume with another session is a dead binding too, never adopted', async () => {
@@ -5082,12 +5099,37 @@ describe('Muse parity: a serve session resumes after a Station restart', () => {
         return host;
       },
     });
-    await expect(resumeSession(h)).rejects.toThrow(
-      /could not resume this conversation's session/,
-    );
+    // The host is confirmed gone, so the chat may start another.
+    await expect(resumeSession(h)).rejects.toMatchObject({
+      name: 'SessionStartRefusedError',
+      code: 'provider_session_start_failed',
+      message: expect.stringMatching(
+        /could not resume this conversation's session/,
+      ),
+    });
     expect(h.execSpawns).toEqual([]);
     expect(of(h.events, 'runtime.error')).toEqual([]);
     expect(of(h.events, 'session.started')).toEqual([]);
+  });
+});
+
+describe('a Muse start that fails without confirmed termination', () => {
+  test('is not settled when the host exits but what it started may be running', async () => {
+    const h = harness({
+      spawnHost: (args) => {
+        const host = new FakeMuseServeHost(args);
+        setImmediate(() => host.exit(2));
+        return host;
+      },
+      terminateHost: async () => {
+        throw new Error('Process tree did not confirm exit after SIGKILL.');
+      },
+    });
+    const failure = await resumeSession(h).catch((error: unknown) => error);
+    expect(failure).toMatchObject({
+      message: expect.stringMatching(/could not resume/),
+    });
+    expect((failure as Error).name).not.toBe('SessionStartRefusedError');
   });
 });
 

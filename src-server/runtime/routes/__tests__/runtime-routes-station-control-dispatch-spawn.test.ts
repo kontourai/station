@@ -34,6 +34,7 @@ import { STATION_DEFAULT_ORCHESTRATION_TOOLS } from '@kontourai/station-contract
 import { CLIENT_ORIGIN_HEADER } from '@kontourai/station-contracts/client-origin';
 import {
   DELEGATION_PROVENANCE_METADATA_KEY,
+  ENGINE_SIGN_IN_REQUIRED_CODE,
   STATION_SESSION_TOOLS_METADATA_KEY,
   STATION_TOOLS_START_PARAMETER_METADATA_KEY,
 } from '@kontourai/station-contracts/provider';
@@ -52,12 +53,14 @@ import {
 } from '../../../knowledge-store/__tests__/memory-claim-fixtures.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
 import { readMemoryPitfall } from '../../../knowledge-store/memory-pitfall.js';
-import type {
-  ProviderAdapterMetadata,
-  ProviderAdapterShape,
-  ProviderSendTurnInput,
-  ProviderSession,
-  ProviderSessionStartInput,
+import {
+  type ProviderAdapterMetadata,
+  type ProviderAdapterShape,
+  type ProviderSendTurnInput,
+  type ProviderSession,
+  type ProviderSessionStartInput,
+  SendTurnRefusedError,
+  SessionStartRefusedError,
 } from '../../../providers/adapter-shape.js';
 import { acpConnectionDefaultCwd } from '../../../providers/adapters/acp-adapter.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
@@ -240,8 +243,14 @@ class RecordingAcpAdapter implements ProviderAdapterShape {
   /** Every start this engine was asked for, with the directory it ran in. */
   readonly starts: { input: ProviderSessionStartInput; cwd?: string }[] = [];
   readonly turns: ProviderSendTurnInput[] = [];
+  /** Leave a turn running, so the next one is refused as every engine does. */
+  holdTurns = false;
+  /** Refuse the next Session start, or the next turn, with this. */
+  refuseNextStart?: Error;
+  refuseNextTurn?: Error;
   constructor(private readonly recordedOwner?: string) {}
   private readonly sessions = new Map<string, ProviderSession>();
+  private readonly running = new Set<string>();
 
   async startSession(
     input: ProviderSessionStartInput,
@@ -253,6 +262,9 @@ class RecordingAcpAdapter implements ProviderAdapterShape {
         ...(support.connectionCwd ? { cwd: support.connectionCwd } : {}),
       });
     this.starts.push({ input, ...(cwd ? { cwd } : {}) });
+    const refused = this.refuseNextStart;
+    this.refuseNextStart = undefined;
+    if (refused) throw refused;
     const now = new Date().toISOString();
     const session: ProviderSession = {
       provider: this.provider,
@@ -287,6 +299,14 @@ class RecordingAcpAdapter implements ProviderAdapterShape {
   }
 
   async sendTurn(input: ProviderSendTurnInput) {
+    const refused = this.refuseNextTurn;
+    this.refuseNextTurn = undefined;
+    if (refused) throw refused;
+    if (this.running.has(input.threadId))
+      throw new SendTurnRefusedError(
+        'This session already has an active turn.',
+        'busy',
+      );
     this.turns.push(input);
     // Unique across a restart: a repeated turn id reads as a duplicate.
     const turnId = `acp-turn-${randomUUID()}`;
@@ -297,8 +317,13 @@ class RecordingAcpAdapter implements ProviderAdapterShape {
       createdAt: new Date().toISOString(),
       method: 'turn.started',
       turnId,
+      ...(input.invocationId ? { invocationId: input.invocationId } : {}),
       prompt: input.displayInput ?? input.input,
     });
+    if (this.holdTurns) {
+      this.running.add(input.threadId);
+      return { threadId: input.threadId, turnId };
+    }
     // The turn ends at once, so a later follow-up finds no turn in flight.
     queueMicrotask(() =>
       this.events.push({
@@ -308,6 +333,7 @@ class RecordingAcpAdapter implements ProviderAdapterShape {
         createdAt: new Date().toISOString(),
         method: 'turn.completed',
         turnId,
+        ...(input.invocationId ? { invocationId: input.invocationId } : {}),
       } as unknown as CanonicalRuntimeEvent),
     );
     return { threadId: input.threadId, turnId };
@@ -316,6 +342,7 @@ class RecordingAcpAdapter implements ProviderAdapterShape {
   /** The engine process ends: the session is over, its conversation is not. */
   exit(threadId: string): void {
     this.sessions.delete(threadId);
+    this.running.delete(threadId);
     this.events.push({
       eventId: randomUUID(),
       provider: this.provider,
@@ -2136,6 +2163,115 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
         ),
       ).toBe(true);
     });
+  });
+
+  describe('a parent whose follow-up its delegated task refuses is told in the answer', () => {
+    async function delegated(hold: boolean) {
+      const composed = await setup();
+      const { folder } = layout();
+      composed.adapter.holdTurns = hold;
+      const request = DISPATCH['POST /delegations']({
+        kind: 'directory',
+        cwd: folder,
+      });
+      const response = await post(
+        composed.base,
+        request.path,
+        as('delegated-custody', 'op-caller-global'),
+        request.body,
+      );
+      expect(response.status, response.detail).toBe(200);
+      const taskId = String(response.data?.taskId);
+      await waitFor(
+        () =>
+          composed.eventStore
+            .listEvents(taskId)
+            .map((event) => event.payload.method),
+        (methods) =>
+          methods.includes('session.configured') &&
+          methods.includes(hold ? 'turn.started' : 'turn.completed'),
+      );
+      return { ...composed, taskId };
+    }
+    const waiting = (eventStore: EventStore, taskId: string) =>
+      eventStore.threadInboxStore().list(taskId);
+
+    const parentTools = [
+      [
+        'continue_task',
+        (taskId: string) => ({
+          path: `/api/orchestration/delegations/${encodeURIComponent(taskId)}/continue`,
+          body: { message: 'and then' },
+        }),
+      ],
+      [
+        'send_to_session',
+        (taskId: string) => ({
+          path: '/api/orchestration/session-control/send',
+          body: {
+            sessionId: taskId,
+            requestKey: 'follow-up-1',
+            mode: 'start',
+            text: 'and then',
+          },
+        }),
+      ],
+    ] as const;
+
+    const ask = (
+      base: string,
+      { path, body }: { path: string; body: Record<string, unknown> },
+    ) => post(base, path, as('delegated-custody', 'op-caller-global'), body);
+
+    test.each(parentTools)(
+      '%s to a task still working',
+      async (_tool, request) => {
+        const { base, adapter, eventStore, taskId } = await delegated(true);
+        const response = await ask(base, request(taskId));
+        expect(response.status, response.detail).not.toBe(200);
+        expect(response.detail).toMatch(/active turn|running a turn/);
+        expect(adapter.turns).toHaveLength(1);
+        expect(waiting(eventStore, taskId)).toEqual([]);
+      },
+    );
+
+    test.each(parentTools)(
+      '%s to a task whose engine refuses the turn',
+      async (_tool, request) => {
+        const { base, adapter, eventStore, taskId } = await delegated(false);
+        adapter.refuseNextTurn = new SendTurnRefusedError(
+          'The engine is signed out.',
+          'provider_error',
+        );
+        const response = await ask(base, request(taskId));
+        expect(response.status, response.detail).not.toBe(200);
+        expect(response.detail).toContain('The engine is signed out.');
+        expect(adapter.turns).toHaveLength(1);
+        expect(waiting(eventStore, taskId)).toEqual([]);
+      },
+    );
+
+    test.each(parentTools)(
+      '%s to a task whose engine stopped and refuses to start again',
+      async (_tool, request) => {
+        const { base, adapter, eventStore, taskId } = await delegated(false);
+        adapter.exit(taskId);
+        await waitFor(
+          () =>
+            eventStore.listEvents(taskId).map((event) => event.payload.method),
+          (methods) => methods.includes('session.exited'),
+        );
+        adapter.refuseNextStart = new SessionStartRefusedError(
+          'The engine is signed out.',
+          ENGINE_SIGN_IN_REQUIRED_CODE,
+        );
+        const response = await ask(base, request(taskId));
+        expect(response.status, response.detail).not.toBe(200);
+        expect(response.detail).toContain('signed out');
+        expect(adapter.turns).toHaveLength(1);
+        expect(waiting(eventStore, taskId)).toEqual([]);
+      },
+    );
   });
 
   describe('a dispatch with no workspace on an ACP connection that sets a working directory', () => {

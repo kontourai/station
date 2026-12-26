@@ -660,6 +660,7 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
         takenText: {
           left: expect.any(Function),
           giveBack: expect.any(Function),
+          resend: expect.any(Function),
         },
       },
     );
