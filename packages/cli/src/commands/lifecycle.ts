@@ -1755,6 +1755,8 @@ export interface StartOptions extends InstanceSelector {
   readinessFile?: string;
   /** Present only for `station service run`, never ordinary `station start`. */
   supervisorPid?: number;
+  /** With `supervisorPid`: whether another Station uses the home; it knows its own entry. */
+  homeIsTaken?: () => boolean;
   /**
    * With `supervisorPid`: that launcher's own process start fingerprint,
    * resolved by the launcher on its own-process budget and asked for only
@@ -4848,7 +4850,9 @@ export async function start(requested: StartOptions = {}): Promise<void> {
   // has the last word; a Station from before that lock is in the registry.
   if (
     !runningMatch &&
-    (homeIsLocked(projectHome) || stationRunningOn(projectHome))
+    (opts.homeIsTaken
+      ? opts.homeIsTaken()
+      : homeIsLocked(projectHome) || stationRunningOn(projectHome))
   )
     throw new Error(describeHomeInUse(projectHome, homeSource === 'default'));
 

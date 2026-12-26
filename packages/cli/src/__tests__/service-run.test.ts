@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   claimHostOwner,
+  type InstanceConfig,
   readInstanceRegistry,
   removeInstance,
   upsertInstance,
@@ -32,6 +33,7 @@ import type {
   InstanceStateRecord,
   StartOptions,
 } from '../commands/lifecycle.js';
+import type { ServiceLauncherLink } from '../commands/service-launcher-link.js';
 import { superviseService } from '../commands/service-run.js';
 
 // The real reader, observable: one test leaves `hostPressure` uninjected to
@@ -1530,42 +1532,91 @@ describe('supervised service liveness (station#3064)', () => {
     expect(entry.env).toEqual({ ALLOWED_ORIGINS: 'https://paired.example' });
   });
 
-  test('waits for an older Station that holds no lock, then starts', async () => {
-    const home = mkdtempSync(join(tmpdir(), 'station-svc-older-'));
-    upsertInstance(
-      'default',
-      {
-        port: 3242,
-        type: 'inline',
-        status: 'running',
-        pid: process.ppid,
-        birth: lookupProcessBirthFingerprint(process.ppid)!,
-      },
-      home,
-    );
+  const live = (type: InstanceConfig['type'], more = {}) => ({
+    port: 3242,
+    type,
+    status: 'running',
+    pid: process.ppid,
+    birth: lookupProcessBirthFingerprint(process.ppid)!,
+    ...more,
+  });
+  const launcher = () =>
+    ({
+      context: {},
+      onReady: vi.fn(),
+      tick: vi.fn(),
+    }) as unknown as ServiceLauncherLink;
+
+  /** How often it looked before it started; the entry goes with the third. */
+  async function looksBeforeStart(
+    id: string,
+    entry: InstanceConfig,
+    launcherLink: ServiceLauncherLink | null = null,
+  ) {
+    const home = makeTempDir('station-svc-whose-');
+    upsertInstance(id, entry, home);
     vi.spyOn(console, 'log').mockImplementation(() => {});
     let looks = 0;
-    let looksAtStart: number | undefined;
+    let started: { looks: number; homeIsTaken: boolean } | undefined;
     await superviseService(serviceLifecycle(home), {
       collect: readyCollect() as never,
       exit: vi.fn(),
+      launcherLink,
+      needsBuildForInstance: () => false,
       onSignal: vi.fn(),
       processIsAlive: () => true,
       setTimer: (callback) => {
-        if (looksAtStart === undefined) {
+        if (!started) {
           looks += 1;
-          if (looks === 3) removeInstance('default', home);
+          if (looks === 3) removeInstance(id, home);
           queueMicrotask(callback);
         }
         return 1 as never;
       },
-      start: vi.fn(async () => {
-        looksAtStart = looks;
-      }),
+      start: async (opts) => {
+        // What the start itself asks before it opens the home.
+        started = { looks, homeIsTaken: opts!.homeIsTaken!() };
+      },
       stop: vi.fn(),
     });
-    expect(looksAtStart).toBe(3);
-  });
+    return started;
+  }
+
+  test.each([
+    ['one started by hand', 'default', live('inline')],
+    ['an earlier process of this service', 'service-test', live('service')],
+  ])(
+    'waits for an older Station that holds no lock: %s',
+    async (_, id, entry) => {
+      expect(await looksBeforeStart(id, entry)).toEqual({
+        looks: 3,
+        homeIsTaken: false,
+      });
+    },
+  );
+
+  test.each([
+    [
+      'the installer that reserved it',
+      live('service', { status: 'installing' }),
+      null,
+    ],
+    ['the launcher that started it', live('service'), launcher()],
+    [
+      'a process that is gone',
+      live('service', { birth: 'another start' }),
+      null,
+    ],
+    ['nobody that can be proven', live('service', { birth: undefined }), null],
+  ])(
+    'takes its own entry over at once: it names %s',
+    async (_, entry, link) => {
+      expect(await looksBeforeStart('service-test', entry, link)).toEqual({
+        looks: 0,
+        homeIsTaken: false,
+      });
+    },
+  );
 
   test('retracts liveness on shutdown without disturbing policy', async () => {
     const home = mkdtempSync(join(tmpdir(), 'station-svc-live-'));
