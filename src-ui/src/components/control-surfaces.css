@@ -355,6 +355,7 @@
 .app-toolbar__conn-notice {
   display: inline-flex;
   flex: 0 0 7px;
+  min-width: 0;
   justify-content: center;
   color: var(--warning-text);
 }

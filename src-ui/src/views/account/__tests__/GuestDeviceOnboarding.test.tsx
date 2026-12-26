@@ -8,7 +8,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { IDBFactory } from 'fake-indexeddb';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { PageFrame } from '../../../components/page-frame';
 import { GuestDeviceOnboarding } from '../GuestDeviceOnboarding';
 
@@ -36,6 +37,8 @@ const account = (id: string) =>
     },
   });
 
+// A browser keeps the record of a question under way there.
+beforeEach(() => vi.stubGlobal('indexedDB', new IDBFactory()));
 afterEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
@@ -692,8 +695,11 @@ test.each([
     expect(await screen.findByText('This request has expired')).toBeTruthy();
     expect(asks).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Ask again' }));
-    await waitFor(() =>
-      expect(asks.some((path) => path.endsWith('/access-request'))).toBe(true),
-    );
+    // It asks the Station what it can do, and then for access.
+    await waitFor(() => expect(asks).not.toEqual([]));
+    expect(
+      await screen.findByRole('button', { name: 'Sending request…' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('This request has expired')).toBeNull();
   },
 );

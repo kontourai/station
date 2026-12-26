@@ -377,7 +377,8 @@ describe.skipIf(!chromiumAvailable)(
                 chip
                   .querySelector('.app-toolbar__conn-notice')
                   ?.getClientRects().length ?? 0,
-              marks: chip.querySelectorAll('[role="img"]').length,
+              // The dot or the notice, whatever stands before the name.
+              marks: Array.from(chip.children).indexOf(nameLabel),
               accessibleName: chip.getAttribute('aria-label'),
             };
           });

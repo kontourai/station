@@ -905,7 +905,9 @@ describe('a signed-in guest waits for approval', () => {
   test('a dropped connection is waited out', async () => {
     const exchange = vi
       .fn<ExchangePendingPairing>()
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Failed to fetch'), { transport: true }),
+      )
       .mockResolvedValue(pairedResult());
     const progress = vi.fn();
     const { complete } = harness(exchange);
