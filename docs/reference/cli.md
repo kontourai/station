@@ -3280,9 +3280,15 @@ there. Run this installer again afterwards.
 An update runs under the launcher and restore that were there before it, so the
 update to a release with a fix to either still runs without that fix. Once the
 new version is committed, it puts its own launcher beside the one before, and
-that one runs from the service's next start on. When no Station comes to serve
-under it in two starts, or it cannot be loaded, the launcher before takes over
-by itself. `station service install` sets the installed version's launcher anew.
+that one runs from the service's next start on. A version that an installer
+switched to while the service stood still does the same once it serves. When no
+Station comes to serve under the new launcher in two starts of the service, or
+it cannot be loaded, the launcher before takes over by itself. On Windows a
+launcher that ends gives way at once, but one that runs on without Station ever
+serving uses up one start each time the task starts, so the one before runs
+from the third. The next update gives a launcher that was given up its two
+starts again. `station service install` sets the installed version's launcher
+anew.
 
 Releases before this one replaced the launcher only at `station service
 install`. The update from such a release still has 240 seconds in all to come up,

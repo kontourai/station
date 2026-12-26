@@ -15,7 +15,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, delimiter, dirname, join } from 'node:path';
-import { fsyncDirectorySync } from '@kontourai/station-shared/fs-windows-compat';
+import {
+  fsyncDirectorySync,
+  renamePathSyncRetrying,
+} from '@kontourai/station-shared/fs-windows-compat';
 import {
   compareStationReleaseVersions,
   installerInheritedEnv,
@@ -505,6 +508,21 @@ export function createServiceLauncherLink(
     pendingRequestId = undefined;
   };
 
+  const bringLauncher = (committed: boolean): void => {
+    try {
+      replaceServiceLauncher(
+        context.installRoot,
+        join(context.installRoot, 'versions', context.version),
+        { committed, env: dependencies.env },
+      );
+    } catch (error) {
+      // This version stands; the launcher that runs it stays.
+      log(
+        `Station could not bring its service launcher: ${(error as Error).message}`,
+      );
+    }
+  };
+
   dependencies.onMessage((raw) => {
     const message = raw as LauncherMessage | null;
     if (!message || typeof message !== 'object') return;
@@ -533,17 +551,7 @@ export function createServiceLauncherLink(
     }
     if (message.type === 'committed') {
       role = 'active';
-      try {
-        replaceServiceLauncher(
-          context.installRoot,
-          join(context.installRoot, 'versions', context.version),
-        );
-      } catch (error) {
-        // The update stands; the launcher that carried it out stays.
-        log(
-          `Station could not bring its service launcher: ${(error as Error).message}`,
-        );
-      }
+      bringLauncher(true);
     }
   });
   dependencies.onDisconnect(() => {
@@ -564,6 +572,9 @@ export function createServiceLauncherLink(
           `Station could not note that its service launcher works: ${(error as Error).message}`,
         );
       }
+      // An update cut off right after its commit, or one an installer made
+      // while the service stood still, told nobody to bring it.
+      bringLauncher(false);
     },
     onProgress(limitMs) {
       if (role === 'trial' && context.updateId)
@@ -791,12 +802,28 @@ function readLauncherChoice(runtime: string): LauncherChoice | null {
   }
 }
 
+const launcherName = (bytes: Buffer): string =>
+  `station-launcher-${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}.mjs`;
+
+/** The launchers beside the entry, the newest first. */
+function launchersBeside(runtime: string): string[] {
+  return readdirSync(runtime)
+    .filter((name) => LAUNCHER_NAME.test(name))
+    .map((name) => ({ name, at: statSync(join(runtime, name)).mtimeMs }))
+    .sort((a, b) => b.at - a.at)
+    .map(({ name }) => name);
+}
+
 /**
- * Brings this version's launcher once an update to it is committed: the
- * launcher is the only part that an update did not replace, so a fix to it
- * reached nobody who only updates. The running launcher is not touched; the
- * new one runs from the service's next start, and the one before stays beside
- * it for when it does not work.
+ * Brings the launcher of the version that serves: the launcher is the only
+ * part that an update did not replace, so a fix to it reached nobody who only
+ * updates. The running launcher is not touched; the new one runs from the
+ * service's next start, and the one that runs now, under which this version
+ * came to serve, stays beside it for when the new one does not work.
+ *
+ * Only a commit gives a launcher that was given up its starts again: they can
+ * have been used up by a slow computer or two restarts, and without a commit
+ * between it would come back at every start.
  *
  * Every file is written whole and to the disk before the one step that makes
  * it count, so a power cut leaves the launcher from before or the new one.
@@ -804,50 +831,78 @@ function readLauncherChoice(runtime: string): LauncherChoice | null {
 export function replaceServiceLauncher(
   installRoot: string,
   versionRoot: string,
+  {
+    committed = true,
+    env = process.env,
+  }: { committed?: boolean; env?: NodeJS.ProcessEnv } = {},
 ): void {
   const runtime = join(installRoot, 'runtime');
   const entry = join(runtime, 'station-launcher.mjs');
   const place = (bytes: Buffer): string => {
-    const name = `station-launcher-${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}.mjs`;
+    const name = launcherName(bytes);
     writeFileDurably(join(runtime, name), bytes, 0o644);
     return name;
   };
-  const select = readFileSync(
-    join(versionRoot, 'bin', 'station-launcher-select.mjs'),
-  );
-  const current = place(
-    readFileSync(join(versionRoot, 'bin', 'station-launcher.mjs')),
-  );
-  // Until the entry chooses, it is a launcher itself, and it just carried out
-  // this update; a choice beside it is what a power cut left.
-  const running = readFileSync(entry);
-  const before = running.includes(LAUNCHER_CHOICE_FILE)
-    ? readLauncherChoice(runtime)
-    : null;
-  if (before?.current === current) return;
-  const previous = before
-    ? before.proven
-      ? before.current
-      : before.previous
-    : place(running);
-  if (previous === current) return;
-  const choice: LauncherChoice = {
-    schema: 1,
-    current,
-    previous,
-    proven: false,
-    tries: 0,
-  };
+  const bytes = readFileSync(join(versionRoot, 'bin', 'station-launcher.mjs'));
+  const current = launcherName(bytes);
+  // Until the entry chooses, it is a launcher itself, and the one that runs;
+  // a choice beside it is what a power cut left.
+  const entryBytes = readFileSync(entry);
+  const chooses = entryBytes.includes(LAUNCHER_CHOICE_FILE);
+  if (!chooses && launcherName(entryBytes) === current) return;
+  const before = chooses ? readLauncherChoice(runtime) : null;
+  const running = chooses
+    ? runningLauncher(runtime, before, env)
+    : place(entryBytes);
+
+  const choice: LauncherChoice =
+    running === current
+      ? {
+          schema: 1,
+          current,
+          previous: before?.current === current ? before.previous : null,
+          proven: true,
+          tries: 0,
+        }
+      : {
+          schema: 1,
+          current,
+          previous: running,
+          proven: false,
+          tries: 0,
+        };
+  if (before?.current === current && (before.proven || !committed)) return;
+  place(bytes);
   writeFileDurably(
     join(runtime, LAUNCHER_CHOICE_FILE),
     Buffer.from(JSON.stringify(choice)),
     0o600,
   );
   // From here on it never changes, so that no update can break the way back.
-  if (!before) writeFileDurably(entry, select, 0o644);
-  for (const name of readdirSync(runtime))
-    if (LAUNCHER_NAME.test(name) && name !== current && name !== previous)
-      rmSync(join(runtime, name), { force: true });
+  if (!chooses)
+    writeFileDurably(
+      entry,
+      readFileSync(join(versionRoot, 'bin', 'station-launcher-select.mjs')),
+      0o644,
+    );
+  // The one that runs starts its own file again while a home copy goes on.
+  const kept = [current, choice.previous, running];
+  for (const name of launchersBeside(runtime))
+    if (!kept.includes(name)) rmSync(join(runtime, name), { force: true });
+}
+
+/** Which launcher Station serves under now, once the entry only chooses. */
+function runningLauncher(
+  runtime: string,
+  choice: LauncherChoice | null,
+  env: NodeJS.ProcessEnv,
+): string | null {
+  const named = env[LAUNCHER_FILE_ENV];
+  if (named && LAUNCHER_NAME.test(named) && existsSync(join(runtime, named)))
+    return named;
+  // Not named: the first one still runs, from before the entry chose.
+  if (choice) return choice.proven ? choice.current : choice.previous;
+  return launchersBeside(runtime)[0] ?? null;
 }
 
 /** A Station serves under the launcher that runs: it may stay. */
@@ -876,7 +931,8 @@ function writeFileDurably(target: string, bytes: Buffer, mode: number): void {
   } finally {
     closeSync(handle);
   }
-  renameSync(temp, target);
+  // Windows refuses it for a moment while a virus scanner reads either file.
+  renamePathSyncRetrying(temp, target);
   fsyncDirectorySync(dirname(target));
 }
 

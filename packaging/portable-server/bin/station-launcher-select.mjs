@@ -12,19 +12,28 @@
 // has served under it once (`proven`), it gets MAX_TRIES starts; after that,
 // or when it cannot be loaded, `previous` runs, under which the update to
 // that version went through. So a launcher that does not work never keeps
-// the service from starting.
+// the service from starting. A start is one start by the service manager: on
+// Windows a launcher that runs on without Station ever serving uses up one
+// each time the task starts, not one each time it tries Station again.
+//
+// Only a launcher whose contents still match its name counts as there. When
+// the choice is missing, damaged or of a kind this file does not know, the
+// launchers that are there make a new one, the newest first.
 //
 // This is what never changes now, so it does as little as it can: Node.js
 // built-ins only, and the chosen launcher runs in this same process, whose
 // number the service manager watches.
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   closeSync,
   fsyncSync,
   openSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
+  statSync,
   writeSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -36,11 +45,40 @@ const file = join(runtime, 'station-launcher.json');
 const NAME = /^station-launcher-[0-9a-f]{16}\.mjs$/;
 const log = (message) => console.error(`[station-launcher] ${message}`);
 
+/** Whole: its name is what its contents hash to. */
+function isThere(name) {
+  try {
+    if (!NAME.test(name)) return false;
+    const bytes = readFileSync(join(runtime, name));
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    return name === `station-launcher-${hash.slice(0, 16)}.mjs`;
+  } catch {
+    return false;
+  }
+}
+
 function readChoice() {
-  const choice = JSON.parse(readFileSync(file, 'utf8'));
-  if (choice?.schema !== 1 || !NAME.test(choice.current))
-    throw new Error(`${file} names no launcher`);
-  return NAME.test(choice.previous) ? choice : { ...choice, previous: null };
+  let choice;
+  try {
+    choice = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    log(`could not read ${file}: ${error.message}`);
+  }
+  if (choice?.schema === 1) {
+    const previous = isThere(choice.previous) ? choice.previous : null;
+    if (isThere(choice.current)) return { ...choice, previous };
+    if (previous) return { ...choice, current: previous, previous: null };
+  }
+  const [current, previous = null] = readdirSync(runtime)
+    .filter(isThere)
+    .map((name) => ({ name, at: statSync(join(runtime, name)).mtimeMs }))
+    .sort((a, b) => b.at - a.at)
+    .map(({ name }) => name);
+  if (!current)
+    throw new Error(
+      `${runtime} has no service launcher left. Run \`station service install\` to set it up again.`,
+    );
+  return { schema: 1, current, previous, proven: false, tries: 0 };
 }
 
 /** Counted before the start, so that a launcher that ends at once counts. */
