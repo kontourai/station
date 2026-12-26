@@ -1,0 +1,77 @@
+{
+  "revision": "6dca79490e0674c772b88b6e4b3793062b14f2c4",
+
+  "notes": [
+    {"path":"deploy/telemetry-worker/README.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["deploy/telemetry-worker/README.md","deploy/telemetry-worker/src/receiver.ts","deploy/telemetry-worker/src/worker.ts","deploy/telemetry-worker/test/ingest.test.ts","deploy/telemetry-worker/test/lifecycle.test.ts","deploy/telemetry-worker/wrangler.jsonc"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/decisions/telemetry-tiers.md"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Receiver keeps nothing that comes from a network address; the pages that describe its storage were rewritten with it.","inputs":["deploy/telemetry-worker/README.md"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Receiver keeps nothing that comes from a network address; the pages that describe its storage were rewritten with it.","inputs":["deploy/telemetry-worker/src/receiver.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Receiver keeps nothing that comes from a network address; the pages that describe its storage were rewritten with it.","inputs":["deploy/telemetry-worker/src/worker.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Receiver keeps nothing that comes from a network address; the pages that describe its storage were rewritten with it.","inputs":["deploy/telemetry-worker/src/worker.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Receiver keeps nothing that comes from a network address; the pages that describe its storage were rewritten with it.","inputs":["deploy/telemetry-worker/test/ingest.test.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["deploy/telemetry-worker/test/lifecycle.test.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Receiver keeps nothing that comes from a network address; the pages that describe its storage were rewritten with it.","inputs":["deploy/telemetry-worker/wrangler.jsonc"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Receiver keeps nothing that comes from a network address; the pages that describe its storage were rewritten with it.","inputs":["deploy/telemetry-worker/wrangler.jsonc"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/decisions/telemetry-tiers.md"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-ui/src/components/UsageNumbersCard.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-ui/src/components/UsageSharingChoices.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/OfflineReadingSection.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/SettingDescription.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/privacy/UsageNumbersSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/privacy/UsageNumbersSection.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}
