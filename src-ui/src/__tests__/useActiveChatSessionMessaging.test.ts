@@ -3933,7 +3933,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     });
   });
 
-  it('fails loudly when a network-level failure cannot be durably queued', async () => {
+  it('gives the words back when neither Station nor this browser can take them', async () => {
     sendExecutionMessageMock.mockRejectedValueOnce(new TypeError('offline'));
     enqueueOutboundTurnMock.mockRejectedValueOnce(
       new Error('Persistent outbound queue requires IndexedDB'),
@@ -3945,8 +3945,16 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     });
 
     expect(activeChatsStore.getSnapshot()[sessionId]).toMatchObject({
-      status: 'error',
-      error: 'Try again in a moment.',
+      status: 'idle',
+      input: 'cannot save',
+      ephemeralMessages: [
+        expect.objectContaining({
+          sendFailure: true,
+          content: expect.stringMatching(
+            /^Not (sent|confirmed)\. .*Your words are back in the box\.$/,
+          ),
+        }),
+      ],
     });
   });
 

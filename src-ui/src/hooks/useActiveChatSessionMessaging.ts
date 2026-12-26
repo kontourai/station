@@ -80,6 +80,7 @@ import type {
   OutboundDispatchClaim,
   OutboundDispatchTransportResult,
 } from '../lib/outboundQueue';
+import { loadSendPart, SendPartMissingError } from '../lib/send-parts';
 import type { SkillExperienceDraft } from '../lib/skill-experience-draft';
 import { TASK_SHAPING_INSTRUCTION } from '../lib/task-shaping';
 import type { ComposerAttachmentStageSnapshot, FileAttachment } from '../types';
@@ -976,7 +977,7 @@ export function useSendMessage(
             throw new Error('Station authority changed.');
           failureMessage =
             'Station could not save the steer on this device. Try again.';
-          const { outboundDispatch } = await import('../lib/outboundQueue');
+          const { outboundDispatch } = await loadSendPart.queue();
           const durable = outboundDispatch.beginLive({
             clientTurnId: clientInputId,
             sessionId,
@@ -1280,6 +1281,39 @@ export function useSendMessage(
         durableClientTurnId: undefined,
       });
 
+      /** The words go back to the box, with why and what helps. */
+      const notSentAfterAll = (reason: string, reload = false): false => {
+        options?.takenText?.giveBack();
+        updateChat(sessionId, {
+          ...rejectedSendRollback(
+            transaction,
+            activeChatsStore.getSnapshot()[sessionId],
+          ),
+          status: 'idle',
+          error: undefined,
+          abortController: undefined,
+          pendingClientTurnId: undefined,
+          sendAwaitingTurnStart: undefined,
+        });
+        clearStreamingMessage(sessionId);
+        addEphemeralMessage(sessionId, {
+          role: 'system',
+          endsWhen: 'next-send',
+          sendFailure: true,
+          content: `${requestMade ? 'Not confirmed.' : 'Not sent.'} ${reason} Your words are back in the box.`,
+          ...(reload
+            ? {
+                action: {
+                  label: 'Reload',
+                  handler: () => window.location.reload(),
+                },
+              }
+            : {}),
+        });
+        options?.onAdmission?.(requestMade ? 'indeterminate' : 'not-invoked');
+        return false;
+      };
+
       // Durable BEFORE the request: from here until Station answers, the
       // text lives in the outbox as `invoking`, so closing the app cannot lose
       // it, and a relaunch asks Station what became of this key instead of
@@ -1296,7 +1330,7 @@ export function useSendMessage(
         (preserveComposer || !currentState?.attachmentStages?.length)
       ) {
         try {
-          const { outboundDispatch } = await import('../lib/outboundQueue');
+          const { outboundDispatch } = await loadSendPart.queue();
           const durable = outboundDispatch.beginLive({
             clientTurnId: resolvedTurnId,
             station,
@@ -1415,31 +1449,40 @@ export function useSendMessage(
           }
         }
       }
-      // A slow answer: ask Station whether it has this send. Reports only.
-      const stopDeliveryWatch = options?.dispatch
-        ? undefined
-        : await import('../lib/deliveryLookup').then(
-            ({ watchInFlightDelivery }) =>
-              watchInFlightDelivery({
-                apiBase,
-                requestScope,
-                conversationId: sentConversationId,
-                clientTurnId: resolvedTurnId,
-                projectSlug: currentState?.projectSlug,
-                onAnswer: (outcome) => {
-                  if (connection && !connection.isCurrent()) return;
-                  updateChat(
-                    sessionId,
-                    withDeliveryCheck(
-                      activeChatsStore.getSnapshot()[sessionId],
-                      resolvedTurnId,
-                      outcome,
-                    ),
-                  );
-                  void live?.observed(outcome);
-                },
-              }),
-          );
+      // A slow answer: ask Station whether it has this send. Reports only, so
+      // the send neither waits for this part nor fails without it.
+      let watching = !options?.dispatch;
+      let stopWatching: (() => void) | undefined;
+      const stopDeliveryWatch = () => {
+        watching = false;
+        stopWatching?.();
+      };
+      if (watching)
+        void loadSendPart.delivery().then(
+          ({ watchInFlightDelivery }) => {
+            if (!watching) return;
+            stopWatching = watchInFlightDelivery({
+              apiBase,
+              requestScope,
+              conversationId: sentConversationId,
+              clientTurnId: resolvedTurnId,
+              projectSlug: currentState?.projectSlug,
+              onAnswer: (outcome) => {
+                if (connection && !connection.isCurrent()) return;
+                updateChat(
+                  sessionId,
+                  withDeliveryCheck(
+                    activeChatsStore.getSnapshot()[sessionId],
+                    resolvedTurnId,
+                    outcome,
+                  ),
+                );
+                void live?.observed(outcome);
+              },
+            });
+          },
+          () => undefined,
+        );
 
       try {
         const {
@@ -1449,7 +1492,7 @@ export function useSendMessage(
           dispatchQueuedForeground,
           publishConversationInboxReceipt,
           refreshPatchReviews,
-        } = await import('../lib/composerForegroundDispatch');
+        } = await loadSendPart.dispatch();
         // #2436: the server applies the conversation's recorded posture to
         // this turn. The only posture this send carries is a pick the server
         // has not received yet (no session yet, or picked offline); it is
@@ -1585,7 +1628,7 @@ export function useSendMessage(
               'Start Autopilot from the original Station in a new chat.',
             );
           }
-          const { armStartAutopilot } = await import('../lib/startAutopilot');
+          const { armStartAutopilot } = await loadSendPart.autopilot();
           await armStartAutopilot(
             apiBase,
             sentConversationId,
@@ -1619,7 +1662,7 @@ export function useSendMessage(
           refreshPatchComments(
             currentState?.currentSessionId ?? sentConversationId,
           );
-          stopDeliveryWatch?.();
+          stopDeliveryWatch();
           publishConversationInboxReceipt(
             queryClient,
             requestScope,
@@ -1680,7 +1723,7 @@ export function useSendMessage(
           ? queuedResult.receipt
           : await dispatchForeground(dispatchInput);
 
-        stopDeliveryWatch?.();
+        stopDeliveryWatch();
         refreshPatchComments(receipt.sessionId);
         // Station answered with the turn: the transcript holds it now.
         await live?.accepted();
@@ -1847,7 +1890,30 @@ export function useSendMessage(
             } satisfies OutboundDispatchTransportResult)
           : true;
       } catch (error) {
-        stopDeliveryWatch?.();
+        stopDeliveryWatch();
+        if (error instanceof SendPartMissingError) {
+          // Nothing was requested. A replay waits in its row for the next pass,
+          // or says there what this page can't do.
+          if (options?.dispatch) {
+            clearStreamingMessage(sessionId);
+            updateChat(sessionId, {
+              status: latestBeforeSend?.status ?? 'idle',
+              abortController: undefined,
+              pendingClientTurnId: undefined,
+              sendAwaitingTurnStart: undefined,
+            });
+            const reason = error.message;
+            return error.needsReload
+              ? { kind: 'refused' as const, reason }
+              : { kind: 'deferred' as const, reason };
+          }
+          // This page can't send any more, so its queue couldn't either. And a
+          // start with Autopilot must not go out later without it.
+          if (error.needsReload || startAutopilot) {
+            await live?.refused();
+            return notSentAfterAll(error.message, error.needsReload);
+          }
+        }
         if (connection && !connection.isCurrent()) {
           await live?.unanswered();
           return options?.dispatch ? { kind: 'unanswered' as const } : false;
@@ -2134,7 +2200,7 @@ export function useSendMessage(
         // notice, and no rollback into the composer.
         if ((undeliverableCause || liveAwaitsLookup) && !options?.dispatch) {
           try {
-            const { outboundDispatch } = await import('../lib/outboundQueue');
+            const { outboundDispatch } = await loadSendPart.queue();
             // A live send already has its outbox row, settled by the outcome
             // branch above (with no answer, `live.unanswered()` released it
             // for Station's delivery lookup), so it is not queued again.
@@ -2224,12 +2290,12 @@ export function useSendMessage(
               );
               return false;
             }
-            updateChat(sessionId, {
-              status: 'error',
-              error: describeStationFailure(queueError, connection).body,
-              abortController: undefined,
-            });
-            return false;
+            // Neither Station nor this browser holds it, so the box does.
+            return notSentAfterAll(
+              requestMade
+                ? 'Station didn’t confirm it, and this browser couldn’t keep it. Check the chat before you send it again.'
+                : `${describeStationFailure(error, connection).body} This browser couldn’t keep it for later either.`,
+            );
           }
           // A turn can arrive while the durable claim above is released.
           if (deliveryWasObserved()) return settleObservedDelivery();

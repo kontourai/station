@@ -1778,6 +1778,11 @@ settles that row. If a later delivery lookup finds it queued, the local row
 remains for inspection. A message with attachments or a visual skill keeps its draft
 until Station answers instead.
 
+You can go on writing while Station restarts for an update. A text message waits in the
+chat and goes out once, by itself, when Station is back. A message that needs a part this
+page never loaded, such as one with a quote, returns to the box and says so. If the update
+replaced the page itself, the words stay in the box and the notice offers **Reload**.
+
 If Station cannot confirm delivery after three automatic checks, the row shows
 **May have reached the agent** and pauses those checks. **Check** asks what
 happened and shows the result without resending. If Station confirms it never
