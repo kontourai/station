@@ -354,7 +354,8 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
         'src-ui/src/pages/NotificationInbox.tsx',
         'src-ui/src/pages/NotificationsPage.css',
         'src-ui/src/pages/NotificationsPage.tsx',
-        'src-ui/src/pages/notificationHistoryFilters.ts',
+        'src-ui/src/pages/PreviewFilters.tsx',
+        'src-ui/src/pages/previewHistoryFilters.ts',
         'src-ui/src/pages/notificationRows.ts',
         // Shared approval and alert parts these surfaces draw.
         'src-ui/src/components/ActionOverflowMenu.css',
