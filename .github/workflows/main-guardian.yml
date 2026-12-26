@@ -19,6 +19,7 @@ permissions:
 
 concurrency:
   group: main-guardian-main
+  queue: max
   cancel-in-progress: false
 
 jobs:
@@ -83,12 +84,12 @@ jobs:
         name: "Check for open Main: Guardian incident issues"
         env:
           GH_TOKEN: ${{ github.token }}
-          GUARDIAN_INCIDENT_LABEL: ci:red
+          GUARDIAN_INCIDENT_LABEL: plumb:ci-incident
         run: |
           node --input-type=module <<'EOF'
             import { appendFileSync } from "node:fs";
             const repo = process.env.GITHUB_REPOSITORY;
-            const label = process.env.GUARDIAN_INCIDENT_LABEL || "ci:red";
+            const label = process.env.GUARDIAN_INCIDENT_LABEL || "plumb:ci-incident";
             let nextUrl = `https://api.github.com/repos/${repo}/issues?state=open&labels=${encodeURIComponent(label)}&per_page=100`;
             let hasOpen = false;
             for (let page = 0; page < 10 && nextUrl && !hasOpen; page += 1) {

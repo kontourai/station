@@ -754,15 +754,24 @@ test.
   `escalateCiIncident`) to collect a bounded `ci-incident/v1` packet (failed
   jobs and steps, token-redacted log tails, last green `main` SHA, suspect
   commits and PR numbers), upload it as a 14-day workflow artifact, and
-  open/update one durable GitHub Issue lease keyed by `episodeKey` under
-  Station's existing `ci:red`, `bug`, and `P1` labels. Because the lease state
-  and `ci-incident/v1` marker live entirely on the GitHub Issue without any
-  local server dependency, a local Station plugin worker, a headless CI runner,
-  or a human can discover, claim, and resolve the episode cleanly.
-- On `success`, `record-green` checks for any open `ci-incident/v1` issue for
-  `PR: CI` on `main` (fast no-op without dependency install when none exist)
-  and closes matching episodes as `verified-green`. `Main: Health` trackers
-  lack `ci-incident/v1` markers and remain unaffected.
+  maintain the issue under Plumb's default `plumb:ci-incident` label.
+  Station also applies `ci:red`, `bug`, and `P1`. Manual dispatch checks the
+  source run's identity, repository, event, branch and conclusion before
+  publishing evidence. The intake waits for the issue to appear in GitHub's
+  label index before releasing its lease. A failed readback fails the workflow.
+- On `success`, `record-green` looks for matching open episodes. It requires
+  the current main tip, a verified Nightly source receipt for that exact SHA,
+  non-provisional fast checks, a successful job for each failed job name and
+  proof that the failed commit is an ancestor. Skipped, unrelated or older
+  successes leave the issue open. A changed job name or inconclusive proof
+  requires operator review. A matching job name alone cannot prove that an
+  individual failing test ran again.
+
+The [Guardian decision](../decisions/ci-guardian.md) describes the
+observation period and the evidence required before changing the queue.
+The [official plugin](https://github.com/kontourai/station-plugins/tree/main/plugins/ci-guardian)
+can discover the issue with its default settings. The workflow records
+evidence and recovery. A person still owns remediation.
 
 The sidebar names below describe the primary trigger or delivery family.
 `PR:` checks can also run on main pushes or a main schedule; `Main:` qualification runs every six hours or by manual dispatch. `Repo:` identifies housekeeping even when scheduled

@@ -10,19 +10,28 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   collectGitHubCiIncident,
   extractCiIncidentFromText,
   formatCiIncidentMarker,
 } from '@kontourai/plumb/incident';
 import {
+  DEFAULT_GITHUB_INCIDENT_LABEL,
   escalateCiIncident,
   GitHubIssueLeaseStore,
 } from '@kontourai/plumb/lease';
+import { githubRequest } from './ci-merge-group-verdict.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
+import { findSourceGateReceipt } from './nightly-source-gate-receipt.mjs';
+import { FAST_CHECKS_PROVISIONAL_STEP } from './source-verification-policy.mjs';
 
-export const DEFAULT_INCIDENT_LABEL = 'ci:red';
-export const DEFAULT_CLASSIFICATION_LABELS = Object.freeze(['bug', 'P1']);
+export const DEFAULT_INCIDENT_LABEL = DEFAULT_GITHUB_INCIDENT_LABEL;
+export const DEFAULT_CLASSIFICATION_LABELS = Object.freeze([
+  'ci:red',
+  'bug',
+  'P1',
+]);
 export const DEFAULT_WORKFLOW_PATH = '.github/workflows/ci.yml';
 export const DEFAULT_BRANCH = 'main';
 export const DEFAULT_WORKER_ID = 'main-guardian';
@@ -342,6 +351,28 @@ export async function recordFailure(options) {
   const workerId = options.workerId ?? DEFAULT_WORKER_ID;
   const nowFn = options.now ?? (() => new Date());
 
+  // workflow_dispatch supplies an arbitrary ID. Re-read the run even for
+  // workflow_run, where a newer attempt can supersede the triggering event.
+  const request = githubRequest({
+    token: options.token,
+    fetchImpl,
+    apiUrl: apiBaseUrl,
+  });
+  const run = await request(
+    `repos/${options.repository}/actions/runs/${options.runId}`,
+  );
+  if (
+    run?.id !== options.runId ||
+    run.path !== DEFAULT_WORKFLOW_PATH ||
+    run.event !== 'push' ||
+    run.head_branch !== DEFAULT_BRANCH ||
+    run.repository?.full_name !== options.repository ||
+    run.head_repository?.full_name !== options.repository ||
+    run.status !== 'completed' ||
+    !['failure', 'timed_out'].includes(run.conclusion)
+  ) {
+    throw new Error('Expected a canonical failed or timed-out CI push on main');
+  }
   const incident = await collectGitHubCiIncident({
     repository: options.repository,
     runId: options.runId,
@@ -355,6 +386,15 @@ export async function recordFailure(options) {
       ? { createdAt: options.createdAt }
       : {}),
   });
+
+  if (
+    incident.runAttempt !== run.run_attempt ||
+    incident.headSha !== run.head_sha ||
+    incident.branch !== DEFAULT_BRANCH ||
+    incident.workflowPath !== DEFAULT_WORKFLOW_PATH
+  ) {
+    throw new Error('CI attempt changed during collection');
+  }
 
   // Validate marker serialization fits within Plumb's hard marker budget.
   const marker = formatCiIncidentMarker(incident);
@@ -378,12 +418,8 @@ export async function recordFailure(options) {
     ...(options.generateToken ? { generateToken: options.generateToken } : {}),
   });
 
-  // Publish or update the tracking issue via Plumb's escalation contract.
-  // When unclaimed, the short intake lease is immediately released in `finally`
-  // with `recordOutcome: false`, leaving the issue open and claimable by any
-  // local Station plugin worker, headless CI runner, or human. When another
-  // worker holds an active lease, `ensureTrackingIssue` still refreshes the
-  // incident body while preserving the active lease (`claimed-by-other`).
+  // A newly created issue can be absent from GitHub's label index for
+  // several seconds. Retry reads only, never the creation or release write.
   const escalation = await escalateCiIncident(incident, {
     leaseStore,
     workerId,
@@ -391,14 +427,33 @@ export async function recordFailure(options) {
     ttlSeconds: DEFAULT_INTAKE_LEASE_TTL_SECONDS,
     now: nowFn,
     recordOutcome: false,
-    executor: async () => ({
-      outcome: 'inconclusive',
-      summary: 'CI incident packet recorded; ready for worker claim.',
-    }),
   });
-
-  const leaseStatus = await leaseStore.status(incident.episodeKey, nowFn());
-  if (leaseStatus.issueNumber !== undefined && extraLabels.length > 0) {
+  const intake = escalation.lease;
+  const readStatus = () => leaseStore.status(incident.episodeKey, nowFn());
+  let leaseStatus = await readStatus();
+  for (const ms of [250, 500, 1000, 2000, 4000, 8000]) {
+    if (leaseStatus.issueNumber !== undefined) break;
+    await delay(ms);
+    leaseStatus = await readStatus();
+  }
+  if (leaseStatus.issueNumber === undefined)
+    throw new Error('Cannot verify the published incident issue');
+  if (intake && leaseStatus.lease?.leaseToken === intake.leaseToken) {
+    const result = await leaseStore.release({
+      episodeKey: incident.episodeKey,
+      leaseToken: intake.leaseToken,
+      now: nowFn(),
+    });
+    if (!result.released)
+      throw new Error('Intake lease release was not confirmed');
+    leaseStatus = await readStatus();
+    if (
+      leaseStatus.issueNumber === undefined ||
+      leaseStatus.lease?.leaseToken === intake.leaseToken
+    )
+      throw new Error('Intake lease still visible after release');
+  }
+  if (extraLabels.length > 0) {
     await applyExtraLabels({
       fetchImpl,
       apiBaseUrl,
@@ -506,14 +561,87 @@ export async function recordGreen(options) {
     now: nowFn,
   });
 
+  const request = githubRequest({
+    token: options.token,
+    fetchImpl,
+    apiUrl: apiBaseUrl,
+  });
+  const repository = options.repository;
+  const held = (reason) => ({
+    mode: 'record-green',
+    repository,
+    branch,
+    workflowPath,
+    greenSha,
+    matchedCount: matched.length,
+    closed: [],
+    reason,
+  });
+  if (
+    branch !== DEFAULT_BRANCH ||
+    workflowPath !== DEFAULT_WORKFLOW_PATH ||
+    (await request(`repos/${repository}/commits/main`)).sha !== greenSha
+  )
+    return held('not-current-main');
+  // A queue-verified push commonly skips the heavy lane. Use exactly the
+  // same queue or push evidence as Nightly, then require the affected jobs.
+  const receipt = await findSourceGateReceipt({
+    sha: greenSha,
+    repository,
+    request,
+  });
+  if (!receipt.accepted) return held(receipt.reason);
+  const attempt = await request(
+    `repos/${repository}/actions/runs/${receipt.runId}/attempts/${receipt.runAttempt}/jobs?per_page=100`,
+  );
+  if (
+    !Array.isArray(attempt.jobs) ||
+    attempt.total_count !== attempt.jobs.length
+  )
+    return held('incomplete-jobs');
+  const passed = (name) => {
+    const jobs = attempt.jobs.filter((job) => job.name === name);
+    const [job] = jobs;
+    return (
+      jobs.length === 1 &&
+      job.run_id === receipt.runId &&
+      job.run_attempt === receipt.runAttempt &&
+      job.head_sha === greenSha &&
+      job.status === 'completed' &&
+      job.conclusion === 'success'
+    );
+  };
+  const aggregate = attempt.jobs.find((job) => job.name === 'fast-checks');
+  if (
+    !passed('fast-checks') ||
+    !aggregate.steps?.some(
+      (step) =>
+        step.name === FAST_CHECKS_PROVISIONAL_STEP &&
+        step.conclusion === 'skipped',
+    )
+  )
+    return held('unverified-fast-checks');
   const closed = [];
   for (const { issue, incident } of matched) {
+    if (
+      !incident.failedJobs.length ||
+      !incident.failedJobs.every((job) => passed(job.name))
+    )
+      continue;
+    const comparison = await request(
+      `repos/${repository}/compare/${incident.headSha}...${greenSha}`,
+    );
+    if (
+      comparison.status !== 'ahead' ||
+      comparison.merge_base_commit?.sha !== incident.headSha
+    )
+      continue;
     const summaryParts = [
       `Verified green on \`${branch}\` for \`${workflowPath}\` at \`${greenSha.slice(0, 12)}\`.`,
     ];
-    if (options.runUrl) {
-      summaryParts.push(`Run: ${options.runUrl}`);
-    }
+    summaryParts.push(
+      `Proof: https://github.com/${repository}/actions/runs/${receipt.runId}/attempts/${receipt.runAttempt}`,
+    );
     const outcome = await leaseStore.recordOutcome({
       episodeKey: incident.episodeKey,
       outcome: {

@@ -56,6 +56,9 @@ interface FakeRunFixture {
   name: string;
   path: string;
   headBranch: string;
+  event?: string;
+  conclusion?: string;
+  headRepo?: string;
   headSha: string;
   runAttempt: number;
   createdAt: string;
@@ -146,6 +149,11 @@ function createFakeGitHubApi(options: {
       return jsonResponse({
         id: run.id,
         workflow_id: run.workflowId,
+        event: run.event ?? 'push',
+        status: 'completed',
+        conclusion: run.conclusion ?? 'failure',
+        repository: { full_name: REPOSITORY },
+        head_repository: { full_name: run.headRepo ?? REPOSITORY },
         name: run.name,
         path: run.path,
         head_branch: run.headBranch,
@@ -164,11 +172,16 @@ function createFakeGitHubApi(options: {
       const run = runs[Number(jobsMatch[1])];
       if (!run) return jsonResponse({ message: 'Not Found' }, 404);
       return jsonResponse({
+        total_count: run.jobs.length,
         jobs: run.jobs.map((job) => ({
+          run_id: run.id,
+          run_attempt: run.runAttempt,
+          head_sha: run.headSha,
+          status: 'completed',
           id: job.id,
           name: job.name,
           conclusion: job.conclusion,
-          steps: job.steps,
+          steps: job.steps.map((step) => ({ ...step, status: 'completed' })),
         })),
       });
     }
@@ -184,6 +197,22 @@ function createFakeGitHubApi(options: {
       });
     }
 
+    if (route === '/commits/main') return jsonResponse({ sha: RECOVERED_SHA });
+    if (route === '/actions/workflows/ci.yml/runs') {
+      const selected = Object.values(runs).filter(
+        (run) =>
+          run.headSha === url.searchParams.get('head_sha') &&
+          url.searchParams.get('event') === 'push',
+      );
+      const workflow_runs = await Promise.all(
+        selected.map(async (run) =>
+          (
+            await fetchImpl(new URL(`${prefix}/actions/runs/${run.id}`, url))
+          ).json(),
+        ),
+      );
+      return jsonResponse({ total_count: selected.length, workflow_runs });
+    }
     // GET /actions/workflows/:workflowId/runs
     const wfRunsMatch = /^\/actions\/workflows\/(\d+)\/runs$/.exec(route);
     if (method === 'GET' && wfRunsMatch) {
@@ -206,6 +235,12 @@ function createFakeGitHubApi(options: {
         (run) => run.headSha === headSha,
       );
       return jsonResponse({
+        status: matchingRun?.compareCommits.some(
+          (c) => c.sha === compareMatch[1],
+        )
+          ? 'behind'
+          : 'ahead',
+        merge_base_commit: { sha: compareMatch[1] },
         commits: (matchingRun?.compareCommits ?? []).map((commit) => ({
           sha: commit.sha,
           commit: { message: commit.message },
@@ -459,6 +494,35 @@ describe('main-guardian-incident', () => {
     expect(artifact).toEqual(parsedFromIssue);
   });
 
+  it('waits for the issue label index before releasing the intake lease without duplicating the issue', async () => {
+    const fake = createFakeGitHubApi({
+      runs: { 9001: createRunFixture({ id: 9001, headSha: FAILED_SHA_1 }) },
+    });
+    let staleReads = 0;
+    const result = await recordFailure({
+      repository: REPOSITORY,
+      runId: 9001,
+      token: TEST_TOKEN,
+      fetch: async (input, init) => {
+        if (
+          fake.issues.length &&
+          String(input).includes('/issues?') &&
+          staleReads++ < 2
+        )
+          return jsonResponse([]);
+        return fake.fetch(input, init);
+      },
+    });
+    expect(result.issueNumber).toBe(1);
+    expect(fake.issues).toHaveLength(1);
+    expect(fake.issues[0].labels.map((l) => l.name)).toContain('ci:red');
+    expect(fake.comments.get(1)?.map((c) => c.body.split(' ')[0])).toEqual([
+      'Claiming',
+      'Released',
+    ]);
+    expect(result.leaseState).toBe('unclaimed');
+  });
+
   it('refreshes an existing open issue on repeat failures while preserving another worker active lease', async () => {
     const fake = createFakeGitHubApi({
       runs: {
@@ -489,7 +553,6 @@ describe('main-guardian-incident', () => {
       repository: REPOSITORY,
       token: TEST_TOKEN,
       fetch: fake.fetch,
-      label: DEFAULT_INCIDENT_LABEL,
       now: () => new Date(FIXED_EPOCH.getTime() + 60_000),
       generateToken: () => 'station-worker-token-1',
     });
@@ -530,10 +593,75 @@ describe('main-guardian-incident', () => {
     expect(status.lease?.workerId).toBe('station-local-plugin');
   });
 
+  it.each([
+    { conclusion: 'success' },
+    { conclusion: 'cancelled' },
+    { event: 'merge_group' },
+    { headBranch: 'feature' },
+    { headRepo: 'fork/station' },
+    { path: '.github/workflows/other.yml' },
+  ])(
+    'rejects a manual non-incident before creating any issue %o',
+    async (overrides) => {
+      const fake = createFakeGitHubApi({
+        runs: {
+          9001: createRunFixture({
+            id: 9001,
+            headSha: FAILED_SHA_1,
+            ...overrides,
+          }),
+        },
+      });
+      await expect(
+        recordFailure({
+          repository: REPOSITORY,
+          runId: 9001,
+          token: TEST_TOKEN,
+          fetch: fake.fetch,
+        }),
+      ).rejects.toThrow(/canonical/);
+      expect(fake.issues).toHaveLength(0);
+    },
+  );
+
   it('closes matching open incident issues as verified-green, leaves unrelated ci:red trackers open, and no-ops when clean', async () => {
+    const recovery = createRunFixture({
+      id: 9009,
+      headSha: RECOVERED_SHA,
+      conclusion: 'success',
+      jobs: [
+        {
+          id: 41,
+          name: 'fast-checks statics',
+          conclusion: 'success',
+          logBody: '',
+          steps: [
+            'Run fast CI lane',
+            'Verify critical browser journeys before merge',
+          ].map((name) => ({ name, conclusion: 'success' })),
+        },
+        {
+          id: 42,
+          name: 'fast-checks',
+          conclusion: 'success',
+          logBody: '',
+          steps: [
+            { name: 'Mark fast-checks provisional', conclusion: 'skipped' },
+          ],
+        },
+        {
+          id: 43,
+          name: 'Fast checks (shard 2)',
+          conclusion: 'success',
+          logBody: '',
+          steps: [],
+        },
+      ],
+    });
     const fake = createFakeGitHubApi({
       runs: {
         9001: createRunFixture({ id: 9001, headSha: FAILED_SHA_1 }),
+        9009: recovery,
       },
       initialIssues: [
         {
@@ -557,6 +685,32 @@ describe('main-guardian-incident', () => {
     });
     expect(recorded.issueNumber).toBe(51);
 
+    const verify = (greenSha = RECOVERED_SHA) =>
+      recordGreen({
+        repository: REPOSITORY,
+        greenSha,
+        token: TEST_TOKEN,
+        fetch: fake.fetch,
+      });
+    const writes = () => fake.requests.filter((r) => r.method !== 'GET').length;
+    const intakeWrites = writes();
+    expect((await verify(GREEN_SHA)).closed).toEqual([]);
+    recovery.jobs[0].conclusion = 'skipped';
+    expect((await verify()).closed).toEqual([]);
+    recovery.jobs[0].conclusion = 'success';
+    recovery.jobs[1].steps[0].conclusion = 'success';
+    expect((await verify()).closed).toEqual([]);
+    recovery.jobs[1].steps[0].conclusion = 'skipped';
+    recovery.jobs[2].conclusion = 'skipped';
+    expect((await verify()).closed).toEqual([]);
+    recovery.jobs[2].conclusion = 'success';
+    recovery.compareCommits.push({
+      sha: FAILED_SHA_1,
+      message: 'simulate divergent history',
+    });
+    expect((await verify()).closed).toEqual([]);
+    recovery.compareCommits.pop();
+    expect(writes()).toBe(intakeWrites);
     const closed = await recordGreen({
       repository: REPOSITORY,
       greenSha: RECOVERED_SHA,
@@ -712,6 +866,7 @@ describe('.github/workflows/main-guardian.yml contract', () => {
     });
     expect(workflow.concurrency).toEqual({
       group: 'main-guardian-main',
+      queue: 'max',
       'cancel-in-progress': false,
     });
 

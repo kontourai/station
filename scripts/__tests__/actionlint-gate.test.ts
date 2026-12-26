@@ -24,6 +24,22 @@ import {
   WINDOWS_PR_EVIDENCE_UPLOAD_ACTION,
 } from '../actionlint-gate.mjs';
 
+test('preserves pending Guardian reconciliations and rejects cancellation', () => {
+  const entry = readWorkflowDocuments().find(
+    ({ file }) => file === '.github/workflows/main-guardian.yml',
+  );
+  if (!entry) throw new Error('Missing Guardian workflow');
+  const [lint] = legacyActionlintSources([entry]);
+  expect(lint.source).not.toContain('queue: max');
+  const unsafe = structuredClone(entry);
+  (unsafe.document as { concurrency: Record<string, unknown> }).concurrency[
+    'cancel-in-progress'
+  ] = true;
+  expect(() => legacyActionlintSources([unsafe])).toThrow(
+    /Unreviewed FIFO concurrency/,
+  );
+});
+
 test('only adapts the reviewed Gallery capture queue for legacy actionlint', () => {
   const entry = readWorkflowDocuments().find(
     ({ file }) => file === '.github/workflows/gallery-pr-check.yml',
