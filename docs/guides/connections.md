@@ -1360,7 +1360,7 @@ opens on that entry's first step.
    New chat uses the dock's current Project, or no Project when none is open.
    Choose **Done** to finish without opening a chat.
 
-An engine's page names the engine once, in the page header, and the eyebrow is the way back to Engines.
+An engine's page names the engine once, in the page header. The way back to Engines is in the top bar on a computer and above the name on a phone.
 The main column holds **Runs through**, the account and its **Activity**, **Sign-in**,
 installation, **Models**, **Knowledge and docs**, **About** and **Advanced**, where applicable.
 The aside shows **Details**, including **Used by**, and what happens when an account runs out. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the installer printed** and
