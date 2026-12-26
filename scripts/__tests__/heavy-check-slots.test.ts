@@ -96,6 +96,7 @@ function poolEnv(
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
   delete env.CI;
+  delete env.STATION_HEAVY_CHECK_MAX_LOAD;
   delete env.GITHUB_ACTIONS;
   delete env[HEAVY_CHECK_HELD_ENV];
   // A push that runs this file exports its own arrival.
@@ -174,6 +175,7 @@ describe('heavy-check slot count', () => {
     expect(count(4, 15.6)).toBe(1);
     expect(count(8, 16)).toBe(2);
     expect(count(16, 16)).toBe(2);
+    expect(count(15, 48)).toBe(3);
     expect(count(16, 48)).toBe(4);
     expect(count(64, 256)).toBe(4);
     expect(count(2, 4)).toBe(1);
@@ -182,6 +184,128 @@ describe('heavy-check slot count', () => {
       expect(() => count(4, 16, { STATION_HEAVY_CHECK_SLOTS: bad })).toThrow(
         /STATION_HEAVY_CHECK_SLOTS/,
       );
+  });
+});
+
+describe('heavy-check host pressure', () => {
+  test('keeps the original ticket and no slot through high load and memory pressure, then admits', async () => {
+    const { slotDir } = workspace();
+    const queue = join(slotDir, 'queue');
+    const logs: string[] = [];
+    const tickets: string[] = [];
+    let tick = 0;
+    const slot = await acquireHeavyCheckSlot({
+      env: poolEnv(slotDir),
+      host: {
+        platform: 'darwin',
+        cpus: 15,
+        load: () => (tick === 0 ? 45 : 44),
+        memoryPressure: () => (tick === 1 ? 2 : 1),
+      },
+      now: () => tick * 1000,
+      log: (line) => logs.push(line),
+      sleep: async () => {
+        expect(existsSync(slotPath(slotDir, 0))).toBe(false);
+        const queued = readdirSync(queue);
+        expect(queued).toHaveLength(1);
+        tickets.push(queued[0]);
+        tick++;
+      },
+    });
+    try {
+      expect(tick).toBe(2);
+      expect(tickets[1]).toBe(tickets[0]);
+      expect(slot.index).toBe(0);
+      expect(existsSync(slotPath(slotDir, 0))).toBe(true);
+      expect(readdirSync(queue)).toEqual([]);
+      expect(logs[0]).toContain('one-minute load 45.00 must be below 45');
+    } finally {
+      slot.release();
+    }
+  });
+
+  test.each([
+    [5, 1, 'one-minute load 5.00 must be below 4'],
+    [2, 4, 'memory pressure must be normal (now critical)'],
+    [2, NaN, 'memory pressure must be normal (now unknown)'],
+  ] as const)(
+    'expires under sustained pressure (load %s, memory %s)',
+    async (load, memory, reason) => {
+      const { slotDir } = workspace();
+      const logs: string[] = [];
+      let now = 0;
+      await expect(
+        acquireHeavyCheckSlot({
+          env: poolEnv(slotDir, {
+            STATION_HEAVY_CHECK_MAX_LOAD: '4',
+            STATION_HEAVY_CHECK_SLOT_WAIT_MS: '2000',
+          }),
+          label: 'fixture',
+          host: {
+            platform: 'darwin',
+            cpus: 15,
+            load: () => load,
+            memoryPressure: () => memory,
+          },
+          now: () => now,
+          sleep: async () => {
+            now += 1000;
+          },
+          log: (message) => logs.push(message),
+        }),
+      ).rejects.toThrow(
+        `FAIL: waited 2s for a heavy-check slot for fixture; ${reason}`,
+      );
+      expect(logs[0]).toContain(reason);
+      expect(readdirSync(join(slotDir, 'queue'))).toEqual([]);
+      expect(existsSync(slotPath(slotDir, 0))).toBe(false);
+    },
+  );
+
+  test('a three-slot caller counts a live fourth slot without disturbing its owner', async () => {
+    const { slotDir } = workspace();
+    const env = poolEnv(slotDir, {
+      STATION_HEAVY_CHECK_SLOTS: '3',
+      STATION_HEAVY_CHECK_SLOT_WAIT_MS: '0',
+    });
+    holdSlot(slotDir);
+    const record = readFileSync(slotPath(slotDir, 0));
+    for (const index of [1, 3]) writeFileSync(slotPath(slotDir, index), record);
+    const host = { platform: 'win32' as const };
+    await expect(acquireHeavyCheckSlot({ env, host })).rejects.toThrow(
+      'all 3 are held',
+    );
+    expect(readFileSync(slotPath(slotDir, 3))).toEqual(record);
+    rmSync(slotPath(slotDir, 3));
+    const slot = await acquireHeavyCheckSlot({ env, host });
+    slot.release();
+    expect(slot.index).toBe(2);
+  });
+
+  test('Linux opts in to load only and GitHub Actions bypasses admission', async () => {
+    const { slotDir } = workspace();
+    const env = poolEnv(slotDir, {
+      STATION_HEAVY_CHECK_MAX_LOAD: '12',
+      STATION_HEAVY_CHECK_SLOT_WAIT_MS: '0',
+    });
+    const host = {
+      platform: 'linux' as const,
+      load: () => 16,
+      memoryPressure: () => {
+        throw new Error('macOS probe on Linux');
+      },
+    };
+    await expect(acquireHeavyCheckSlot({ env, host })).rejects.toThrow(
+      'one-minute load 16.00 must be below 12',
+    );
+    const hosted = await acquireHeavyCheckSlot({
+      env: { ...env, GITHUB_ACTIONS: 'true' },
+      host,
+    });
+    expect(hosted.skipped).toBe(true);
+    const local = await acquireHeavyCheckSlot({ env: poolEnv(slotDir), host });
+    local.release();
+    expect(local.index).toBe(0);
   });
 });
 
