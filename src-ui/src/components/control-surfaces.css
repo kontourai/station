@@ -349,13 +349,10 @@
   color: var(--k-negative);
 }
 
-/* The warning triangle, as large as the bar's other marks. It stands on the
-   dot's 7px and reaches into the space around it, so the chip keeps its
-   width. */
+/* The warning triangle, as large as the bar's other marks. */
 .app-toolbar__conn-notice {
   display: inline-flex;
-  flex: 0 0 7px;
-  min-width: 0;
+  flex: none;
   justify-content: center;
   color: var(--warning-text);
 }
@@ -2089,6 +2086,12 @@
   }
   .app-toolbar__conn .app-toolbar__conn-label {
     display: none;
+  }
+  /* With no word beside it, the triangle stands on the dot's 7px and reaches
+     into the space around it, so the row keeps its width. */
+  .app-toolbar__conn-notice--alone {
+    flex: 0 0 7px;
+    min-width: 0;
   }
   /* index.css hides a state's word on a phone; these states are said. The row
      keeps its height: the wordmark gives up its place, then the words shorten,

@@ -518,7 +518,7 @@ export function HeaderActions({
             "look here" at once. */}
         {stationConditions.length > 0 ? (
           <span
-            className={`app-toolbar__conn-notice${connState === 'error' ? ' app-toolbar__conn-notice--danger' : ''}`}
+            className={`app-toolbar__conn-notice${connSaid ? '' : ' app-toolbar__conn-notice--alone'}${connState === 'error' ? ' app-toolbar__conn-notice--danger' : ''}`}
             role="img"
             aria-label={`${stationConditions.length} Station notices`}
           >
