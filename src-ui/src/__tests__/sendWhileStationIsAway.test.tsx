@@ -77,6 +77,7 @@ import { activeChatsStore } from '../contexts/active-chats-store';
 import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { useChatInput } from '../hooks/useChatInput';
 import { useOutboundQueueFlush } from '../hooks/useOutboundQueueFlush';
+import { recheckOutboundTurn } from '../lib/deliveryLookup';
 import {
   _resetOutboundQueueStorage,
   _setOutboundQueueStorage,
@@ -227,6 +228,28 @@ test('a message sent while Station is away stays in the chat, and goes out once 
   // Gone and back once more: it doesn't go out a second time.
   await page.station(false);
   await page.station(true);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(station.received).toHaveLength(1);
+  page.unmount();
+}, 20_000);
+
+test('the note under a waiting message may ask first: it still goes out by itself, once', async () => {
+  const page = open();
+  await page.station(false);
+  await page.send('Please hold two bike spaces.');
+  await waitFor(() => expect(chatNow()?.status).toBe('queued'));
+  const [row] = await outboundDispatch.snapshot();
+  // Station is back, and the note looks before the queue has noticed.
+  station.up = true;
+  await act(async () => {
+    expect(
+      await recheckOutboundTurn(row!.clientTurnId, undefined, true),
+    ).toBeUndefined();
+  });
+  await page.station(true);
+  await waitFor(() =>
+    expect(station.received).toEqual(['Please hold two bike spaces.']),
+  );
   await new Promise((resolve) => setTimeout(resolve, 500));
   expect(station.received).toHaveLength(1);
   page.unmount();

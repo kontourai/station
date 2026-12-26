@@ -142,6 +142,7 @@ export async function recheckOutboundTurn(
     requestScope: ApiRequestScope;
     conversationId?: string;
   },
+  byItself?: boolean,
 ): Promise<TurnDeliveryOutcome | undefined> {
   const { outboundDispatch, currentOutboundStation } = await import(
     './outboundQueue'
@@ -153,6 +154,7 @@ export async function recheckOutboundTurn(
     lookupTurnDelivery(station.apiBase, owner?.requestScope),
     station,
     owner?.conversationId,
+    byItself,
   );
 }
 
