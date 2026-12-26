@@ -8,6 +8,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { createTaskHistoryRoutes } from '../../../routes/orchestration/task-history.js';
 import { createTaskRelationshipRoutes } from '../../../routes/orchestration/task-relationships.js';
 import { createTaskRoutes } from '../../../routes/orchestration/tasks.js';
 import { DeploymentAuthenticationService } from '../../../services/identity/deployment-authentication-service.js';
@@ -188,6 +189,73 @@ test('mounted composition uses real Conversation open/read authority, prepares l
   });
   h.seed('child');
   expect((await h.link('child')).status).toBe(404);
+});
+
+test('the history names each reader the linked chats they may open, and no other', async () => {
+  const h = await fixture();
+  const { task } = h;
+  for (const [id, principal] of [
+    ['chat', 'owner'],
+    ['private', 'other'],
+  ] as const) {
+    const linked = await h.app.request(`/api/tasks/${task.id}/work-chats`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', principal },
+      body: JSON.stringify({
+        operationId: `link-${id}`,
+        task: { taskId: task.id, taskCreatedAt: task.createdAt },
+        conversationId: id,
+        expectedRevision: 0,
+      }),
+    });
+    expect(linked.status, await linked.text()).toBe(200);
+  }
+  const record = h.store.recordedChangesStore();
+  record.finish(
+    record.begin('station-1', [
+      {
+        projectId: h.project.id,
+        task: { id: task.id, createdAt: task.createdAt },
+        texts: [
+          { field: 'chat', after: 'chat' },
+          { field: 'chat', after: 'private' },
+        ],
+        author: TEST_AUTHOR,
+      },
+    ]),
+  );
+  const app = new Hono().route(
+    '/api/tasks',
+    createTaskHistoryRoutes({
+      graph: h.graph,
+      store: record,
+      access: h.adapters,
+      chatTitle: (id) => `Title of ${id}`,
+      canReadSession: () => false,
+      readerId: () => 'owner',
+      operatorId: 'human:local:operator',
+      authorOf: () => TEST_AUTHOR,
+    }),
+  );
+  const read = async (principal: string) => {
+    const response = await app.request(
+      `/api/tasks/${task.id}/history?taskCreatedAt=${encodeURIComponent(task.createdAt)}`,
+      { headers: { principal } },
+    );
+    const text = await response.text();
+    expect(response.status, text).toBe(200);
+    return { text, texts: JSON.parse(text).data.entries[0].texts };
+  };
+  const named = (id: string) => ({
+    field: 'chat',
+    link: 'added',
+    opens: { kind: 'chat', conversationId: id, title: `Title of ${id}` },
+  });
+  const unnamed = { field: 'chat', link: 'added' };
+  const owners = await read('owner');
+  expect(owners.texts).toEqual([named('chat'), unnamed]);
+  expect(owners.text).not.toContain('private');
+  expect((await read('other')).texts).toEqual([unnamed, named('private')]);
 });
 
 test.each([
