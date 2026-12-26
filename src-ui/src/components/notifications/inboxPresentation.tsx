@@ -18,9 +18,9 @@ import {
   ReturnGlyph,
   SettingsGlyph,
   ShieldGlyph,
-  TargetGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
+import { NeedsYouGlyph } from '../status/LiveStatusGlyph';
 import './inboxPresentation.css';
 
 /**
@@ -30,7 +30,12 @@ import './inboxPresentation.css';
  * always neutral: a stored notification's category names where it came from,
  * not whether anything went wrong, and its tone must not claim otherwise.
  */
-export type InboxTone = 'caution' | 'negative' | 'active' | 'neutral';
+export type InboxTone =
+  | 'caution'
+  | 'negative'
+  | 'active'
+  | 'decision'
+  | 'neutral';
 
 export interface InboxMark {
   Glyph: ComponentType<{ className?: string }>;
@@ -63,12 +68,12 @@ export function attentionKindMark(kind: AttentionItem['kind']): InboxMark {
       return { Glyph: SettingsGlyph, tone: 'caution' };
     case 'pull-request-feedback':
       return { Glyph: PullRequestGlyph, tone: 'caution' };
-    case 'automation-stopped':
-      return { Glyph: WarningGlyph, tone: 'caution' };
     case 'gate-route-back':
       return { Glyph: ReturnGlyph, tone: 'caution' };
+    // Both are "Needs a decision": the work waits until a person decides.
+    case 'automation-stopped':
     case 'gate-exception':
-      return { Glyph: TargetGlyph, tone: 'caution' };
+      return { Glyph: NeedsYouGlyph, tone: 'decision' };
     case 'session-failed':
       return { Glyph: WarningGlyph, tone: 'negative' };
     case 'gate-blocked':
