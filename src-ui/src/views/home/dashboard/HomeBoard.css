@@ -160,7 +160,7 @@
   grid-template:
     "name days" auto
     "tasks tasks" auto
-    "last last" minmax(0, 1fr) / minmax(0, 1fr) 7rem;
+    "last last" minmax(0, 1fr) / minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--k-space-1) var(--k-space-3);
   block-size: var(--home-project-row);
@@ -198,12 +198,21 @@
   grid-area: days;
   align-items: flex-end;
   gap: calc(var(--k-space-1) / 2);
+  inline-size: 7rem;
   block-size: 1.625rem;
+}
+/* Half the days are half as wide, so each stands under its own day. */
+.home-projects__days[data-days="7"] {
+  inline-size: calc(3.5rem - var(--k-space-1) / 4);
+}
+.home-projects__days[data-days="0"] {
+  inline-size: 0;
 }
 /* Words where the bars would be: no bars would read as no activity. */
 span.home-projects__days {
   align-items: center;
   justify-content: flex-end;
+  inline-size: auto;
   color: var(--k-text-muted);
   font-size: var(--st-body);
   white-space: nowrap;
@@ -338,6 +347,7 @@ span.home-projects__days {
     font-size: var(--st-body);
   }
   .home-projects__row > :nth-child(n) {
+    inline-size: auto;
     grid-area: auto;
     padding-inline-start: 0;
   }
@@ -406,6 +416,25 @@ span.home-projects__days {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* This name says nothing in part. Its links take a line of their own when
+     they don't fit beside it; nothing on the page stands below that card. */
+  .home-board__stats > .home-board__heading {
+    flex-wrap: wrap;
+    row-gap: 0;
+    block-size: auto;
+    min-block-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+  }
+  .home-board__stats > .home-board__heading > h2 {
+    flex: none;
+  }
+  .home-board__stats .home-board__heading-actions {
+    gap: var(--k-space-3);
+    /* Lined up by their letters they are a pixel higher than the heading. */
+    block-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+  }
+  .home-board__heading > .info-tip {
+    margin-inline-start: 0;
   }
   .home-board__heading > p:not(.home-board__aside) {
     display: none;

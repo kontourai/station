@@ -759,11 +759,98 @@ test("a Project's three lines start at one edge on a phone, half a row each to t
 });
 
 for (const [width, scale] of [
+  [320, 1.3],
+  [375, 1.15],
+  [390, 1],
+] as const)
+  test(`names and headings stay whole, and the bars give way: ${Math.round(scale * 100)}% at ${width}px`, async ({
+    page,
+  }) => {
+    await openHome(page, {
+      width,
+      projects: ['Web', 'Data pipeline', 'Customer portal 2'].map((name) => ({
+        id: `project-${name}`,
+        // The app reads the first one's layouts; the fixture knows this one's.
+        slug: name === 'Web' ? 'station' : name.replaceAll(' ', '-'),
+        name,
+        hasWorkingDirectory: true,
+        layoutCount: 0,
+        hasKnowledge: false,
+        agents: ['codex-agent'],
+        createdAt: SESSIONS[0].createdAt,
+        updatedAt: SESSIONS[0].updatedAt,
+      })),
+    });
+    await chartsDrawn(page);
+    await page.evaluate(
+      (factor) =>
+        document.documentElement.style.setProperty(
+          '--st-font-scale',
+          `${factor}`,
+        ),
+      scale,
+    );
+    const rows = part(page, /^Your projects$/).getByRole('listitem');
+    await expect(rows.first().locator('.sr-only').first()).toHaveText(
+      /in the last \d+ days/,
+    );
+    const look = () =>
+      page.evaluate(() => {
+        const cut = (node: Element) => node.scrollWidth > node.clientWidth;
+        const names = [
+          ...document.querySelectorAll('.home-projects__title'),
+        ].map((node) => cut(node) && node.textContent);
+        const days = [
+          ...document.querySelectorAll('div.home-projects__days'),
+        ].map((node) => {
+          const said = node
+            .querySelector('.sr-only')
+            ?.textContent?.match(/last (\d+) days/)?.[1];
+          return [
+            node.querySelectorAll('[aria-hidden]').length,
+            Number(said ?? 0),
+          ];
+        });
+        const heading = document.querySelector(
+          '.home-board__stats .home-board__heading',
+        ) as Element;
+        const edge = heading.getBoundingClientRect().right + 1;
+        return {
+          names: names.filter(Boolean),
+          untrue: days.filter(([drawn, said]) => drawn !== said),
+          shown: days.map(([drawn]) => drawn),
+          heading: [...document.querySelectorAll('.home-board__heading h2')]
+            .filter(cut)
+            .map((node) => node.textContent),
+          uneven: [...heading.querySelectorAll('.home-board__link')]
+            .map((node) => {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              return [...range.getClientRects()].filter(
+                ({ width: wide }) => wide > 1,
+              )[0].bottom;
+            })
+            .filter((bottom, _, [first]) => Math.abs(bottom - first) >= 0.75),
+          links: [...heading.querySelectorAll('.home-board__link')]
+            .map((node) => node.getBoundingClientRect())
+            .filter(({ height, right }) => height < 44 || right > edge).length,
+        };
+      });
+    const whole = { names: [], untrue: [], heading: [], links: 0, uneven: [] };
+    await expect.poll(look).toMatchObject(whole);
+    // The newest seven, or none, only where fourteen have no room.
+    const { shown } = await look();
+    expect(shown.every((days) => [0, 7, 14].includes(days))).toBe(true);
+    if (width === 320) expect(shown).toContain(7);
+    else expect(shown).toEqual([14, 14, 14]);
+  });
+
+for (const [width, scale] of [
   [320, 0.85],
   [320, 1.3],
   [1440, 1.3],
 ] as const)
-  test(`rows follow the size of the text: ${scale * 100}% at ${width}px`, async ({
+  test(`rows follow the size of the text: ${Math.round(scale * 100)}% at ${width}px`, async ({
     page,
   }) => {
     await page.addInitScript(() => localStorage.clear());

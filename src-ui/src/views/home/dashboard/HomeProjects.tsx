@@ -1,6 +1,7 @@
 import type { useTasksQuery } from '@kontourai/station-sdk';
 import { useApiQuery } from '@kontourai/station-sdk';
 import { fetchUsageRollup } from '@kontourai/station-sdk/usage-rollup-query';
+import { useRef } from 'react';
 import { Button } from '../../../components/Button';
 import { InlineLink } from '../../../components/InlineLink';
 import { ArrowDownGlyph, WarningGlyph } from '../../../components/icons/Glyph';
@@ -19,6 +20,7 @@ import { HomeHeading, HomeRest, HomeRows, roomFor } from './HomeListCard';
 import { CardNotice, USAGE_READ } from './HomeStats';
 import type { HomeProject } from './home-board-model';
 import { DASHBOARD_DAYS } from './home-dashboard-model';
+import { useBarDays } from './useBarDays';
 import { useOwnReadFailure } from './useOwnReadFailure';
 import type { Fit } from './useStanding';
 
@@ -99,6 +101,8 @@ export function HomeProjects({
     .slice(0, HOME_LIST_ROWS)
     .flatMap(({ slug }) => (slug ? [slug] : []));
   const turns = useProjectTurns(slugs);
+  const card = useRef<HTMLDivElement>(null);
+  const daysOf = useBarDays(card, rows.map(({ slug }) => slug).join());
   const tasksFailure = useOwnReadFailure(tasks, { held: true });
   const turnsFailed = useOwnFailure(turns.isError);
   useKeepTrying(tasksFailure?.retryable === true, () => void tasks.refetch());
@@ -142,6 +146,7 @@ export function HomeProjects({
         )}
       </HomeHeading>
       <div
+        ref={card}
         className="home-board__card home-projects"
         data-list={expected > 0 ? 'projects' : undefined}
         style={roomFor(expected)}
@@ -184,7 +189,12 @@ export function HomeProjects({
                         fallback="initials"
                       />
                     </span>
-                    <span className="home-projects__title">{row.name}</span>
+                    <span
+                      className="home-projects__title"
+                      data-project-name={row.slug}
+                    >
+                      {row.name}
+                    </span>
                   </InlineLink>
                 ) : (
                   <span>
@@ -199,7 +209,11 @@ export function HomeProjects({
                     Activity not loaded
                   </span>
                 ) : (
-                  <Turns byDay={turns.data?.get(row.slug)} now={now} />
+                  <Turns
+                    byDay={turns.data?.get(row.slug)}
+                    now={now}
+                    count={daysOf(row.slug)}
+                  />
                 )
               ) : (
                 <span className="home-projects__days" />
@@ -248,19 +262,25 @@ export function HomeProjects({
 function Turns({
   byDay,
   now,
+  count,
 }: {
   byDay?: ReadonlyMap<string, number>;
   now: number;
+  /** The newest days there is room for. */
+  count: number;
 }) {
-  const days = lastDays(now).map((day) => [day, byDay?.get(day) ?? 0] as const);
+  if (count === 0) return <div className="home-projects__days" data-days={0} />;
+  const days = lastDays(now)
+    .slice(-count)
+    .map((day) => [day, byDay?.get(day) ?? 0] as const);
   const peak = Math.max(1, ...days.map(([, turns]) => turns));
   const total = days.reduce((sum, [, turns]) => sum + turns, 0);
   return (
-    <div className="home-projects__days">
+    <div className="home-projects__days" data-days={count}>
       {byDay && (
         <span className="sr-only">
           {total.toLocaleString()} {total === 1 ? 'turn' : 'turns'} in the last{' '}
-          {DASHBOARD_DAYS} days
+          {count} days
         </span>
       )}
       {days.map(([day, turns]) => (
