@@ -680,7 +680,7 @@ and need registry access; a local catalog does not promise a network-free build.
 
 Releases using the default catalog also show **Kontour AI** in
 **Apps → Discover**. This separate source is a [local copy](../../examples/registry/kontour.json)
-of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/437fbdbede7c087ed9385c7f6f7497d0d898573f/distributions/kontour-default/manifest.json).
+of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/beca5cd566dc7ce53df61a8ec14385b8254b88cf/distributions/kontour-default/manifest.json).
 Browsing works offline. Desktop and portable server releases include the
 Project Board package for offline installation. Other listings and source
 checkouts use Git tags and may need npm access. Review each installation
@@ -728,6 +728,13 @@ A configured `registryUrl` replaces both default catalogs.
   shows Builder tasks in a read-only Project layout. After installation, add
   it to a Project. Choose a stage or **Needs attention** to find blocked work.
   The original Board and its saved placements stay available.
+- [CI Guardian](https://github.com/kontourai/station-plugins/tree/ci-guardian-v1.2.0)
+  shows checks on main and tracks recovery. Add its pane to a Project and
+  follow the plugin setup guide to connect GitHub for selected repositories.
+  Choose a check for its steps or search past incidents. **Open agent session**
+  returns to the chat you started for that incident in this tab. A passing
+  workflow can skip a failed check, so look for [verified recovery](../decisions/ci-guardian.md)
+  before treating an incident as resolved.
 - [Drops](https://github.com/kontourai/drops) helps prepare for timed product
   releases. Checkout stays manual.
 
