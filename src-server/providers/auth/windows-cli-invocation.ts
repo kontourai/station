@@ -21,11 +21,18 @@ const LAUNCHERS = {
   program: /^"%dp0%\\(node_modules\\[^"\r\n]+\.exe)"\s+%\*\s*$/imu,
   /** Cursor's launcher, whose script starts the newest version beside it. */
   cursor: /-File "%SCRIPT_DIR%\\cursor-agent\.ps1" %\*\s*$/imu,
+  /** Junie's own mark, and the one program its launcher starts. */
+  junie: /^:: JUNIE_MANAGED_SHIM\s*$/mu,
+  junieProgram:
+    /^set "JUNIE_EXE=%VERSIONS_DIR%\\%RESOLVED_VERSION%\\junie\\junie\.exe"\s*$/mu,
 };
 
 /** Cursor's version folders: `2026.12.23-045d656`, some with a build time. */
 const CURSOR_VERSION =
   /^(\d{4})\.(\d{1,2})\.(\d{1,2})(-\d{2}-\d{2}-\d{2})?-[a-f0-9]+$/u;
+
+/** What Junie writes into its `current` file: `4327.12`. */
+const JUNIE_VERSION = /^\d+(?:\.\d+)+$/u;
 
 /** The file a launcher names, below the launcher's own folder. */
 function besideLauncher(launcher: string, relative: string): string | null {
@@ -67,11 +74,17 @@ export function newestCursorVersion(names: readonly string[]): string | null {
 export function windowsLauncherTarget(
   launcher: string,
   text: string,
-  /** The folders in a folder; a seam for tests on other systems. */
-  foldersIn: (path: string) => string[] = (path) =>
-    readdirSync(path, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map(({ name }) => name),
+  /** What lies beside it; a seam for tests on other systems. */
+  disk: {
+    foldersIn: (path: string) => string[];
+    read: (path: string) => string;
+  } = {
+    foldersIn: (path) =>
+      readdirSync(path, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map(({ name }) => name),
+    read: (path) => readFileSync(path, 'utf8'),
+  },
 ): WindowsLauncherTarget | null {
   const script = text.match(LAUNCHERS.script);
   if (script?.[1]) {
@@ -90,7 +103,7 @@ export function windowsLauncherTarget(
     // Not through PowerShell: without a console it does not hand the engine's
     // input and output on, and the connection closes at once.
     const versions = win32.join(win32.dirname(launcher), 'versions');
-    const version = newestCursorVersion(foldersIn(versions));
+    const version = newestCursorVersion(disk.foldersIn(versions));
     if (!version) return null;
     const entry = win32.join(versions, version, 'index.js');
     return {
@@ -98,6 +111,15 @@ export function windowsLauncherTarget(
       args: [entry],
       entry,
     };
+  }
+  if (LAUNCHERS.junie.test(text) && LAUNCHERS.junieProgram.test(text)) {
+    // `.local\bin\junie.bat` starts what `.local\share\junie` calls current.
+    // The program itself takes `--acp=true`; a batch file would split it.
+    const data = win32.join(win32.dirname(launcher), '..', 'share', 'junie');
+    const version = disk.read(win32.join(data, 'current')).trim();
+    if (!JUNIE_VERSION.test(version)) return null;
+    const entry = win32.join(data, 'versions', version, 'junie', 'junie.exe');
+    return { command: entry, args: [], entry };
   }
   return null;
 }
@@ -115,7 +137,7 @@ export function cliInvocation(
   const start = windowsLauncherTarget(command, readFileSync(command, 'utf8'));
   if (!start)
     throw new Error(
-      'This Windows CLI launcher is not a supported npm Node shim. Configure a native executable or reinstall the CLI with npm.',
+      `Station can’t start ${win32.basename(command)} on Windows yet. If its maker offers the engine through npm or as a program (.exe), use that.`,
     );
   if (!statSync(start.entry).isFile())
     throw new Error('The Windows npm CLI entry point is not a regular file.');

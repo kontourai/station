@@ -55,11 +55,10 @@ describe('the program behind a Windows launcher', () => {
 
   test('Cursor: the newest version beside its launcher, without PowerShell', () => {
     const start = (names: string[]) =>
-      windowsLauncherTarget(
-        'C:\\cursor-agent\\cursor-agent.cmd',
-        CURSOR,
-        () => names,
-      );
+      windowsLauncherTarget('C:\\cursor-agent\\cursor-agent.cmd', CURSOR, {
+        foldersIn: () => names,
+        read: () => '',
+      });
     const newest = 'C:\\cursor-agent\\versions\\2026.12.23-045d656';
     expect(
       start([
@@ -74,6 +73,42 @@ describe('the program behind a Windows launcher', () => {
       entry: `${newest}\\index.js`,
     });
     expect(start(['extract-1'])).toBeNull();
+  });
+
+  test('Junie: the version its installer calls current, with its own arguments', () => {
+    // The lines of JetBrains' launcher that say what it starts, 2026-12-26.
+    const shim = [
+      '@echo off',
+      ':: JUNIE_MANAGED_SHIM',
+      'set "VERSIONS_DIR=%JUNIE_DATA%\\versions"',
+      'set "JUNIE_EXE=%VERSIONS_DIR%\\%RESOLVED_VERSION%\\junie\\junie.exe"',
+      '"%JUNIE_EXE%" %* & set "JUNIE_EXIT_CODE=!ERRORLEVEL!"',
+      '',
+    ].join('\r\n');
+    const asked: string[] = [];
+    const start = (current: string, text = shim) =>
+      windowsLauncherTarget('C:\\Users\\Zoë B\\.local\\bin\\junie.bat', text, {
+        foldersIn: () => [],
+        read: (path) => {
+          asked.push(path);
+          return current;
+        },
+      });
+    const data = 'C:\\Users\\Zoë B\\.local\\share\\junie';
+    const program = `${data}\\versions\\4327.12\\junie\\junie.exe`;
+    expect(start('4327.12\r\n')).toEqual({
+      command: program,
+      args: [],
+      entry: program,
+    });
+    expect(asked).toEqual([`${data}\\current`]);
+    for (const version of ['', '..', '..\\..\\other', '1.2 & calc', '4327'])
+      expect(start(version)).toBeNull();
+    // Without JetBrains' mark, or starting something else, it is any launcher.
+    expect(start('4327.12', shim.replace('JUNIE_MANAGED', 'MY'))).toBeNull();
+    expect(
+      start('4327.12', shim.replace('junie\\junie.exe', 'other.exe')),
+    ).toBeNull();
   });
 
   test.each([

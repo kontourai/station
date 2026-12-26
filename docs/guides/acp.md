@@ -1807,8 +1807,9 @@ which kiro-cli
 If the binary is installed but not on the server's PATH, use an absolute path in `command`.
 
 On Windows npm installs a program as a `.cmd`. Station reads which program is
-behind it and starts that one, never a shell. It knows npm's launchers and
-Cursor's; for any other it says so, and `command` needs the program itself.
+behind it and starts that one, never a shell. It knows npm's launchers,
+Cursor's and Junie's; for any other it says so, and `command` needs the program
+itself.
 
 ### Probe does not establish availability
 
