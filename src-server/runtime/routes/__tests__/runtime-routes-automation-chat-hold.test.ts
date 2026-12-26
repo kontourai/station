@@ -21,7 +21,10 @@ import {
   AUTOMATION_CHAT_HELD_READ_MESSAGE,
   AUTOMATION_CHAT_HELD_SEND_MESSAGE,
 } from '@kontourai/station-contracts/automation';
-import { PAIRING_SCOPES } from '@kontourai/station-contracts/environment-security';
+import {
+  PAIRING_SCOPES,
+  PUBLIC_STATION_HANDSHAKE_PATH,
+} from '@kontourai/station-contracts/environment-security';
 import { CONVERSATION_FORK_REFUSAL_CODES } from '@kontourai/station-contracts/orchestration';
 import { STATION_TASK_BASIS_COLLECTION_VERSION } from '@kontourai/station-contracts/task-basis';
 import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
@@ -35,6 +38,7 @@ import {
 } from '../../../security/runtime-request-security.js';
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
+import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { PeerCredentialStore } from '../../../services/peers/peer-credential-store.js';
 import { sharedUntrustedContentLedger } from '../../../services/plugins/untrusted-content-policy.js';
@@ -59,14 +63,35 @@ vi.mock('../../../security/station-connection-calls.js', async (original) => {
       stationGate.open || actual.stationMayCall(call),
   };
 });
-// No Station answers the loopback handshake here. Without an address of its own
-// the test would ask the default port, where a developer's Station may answer.
+/**
+ * A send that goes past the hold first asks its own Station who it is. That
+ * one question is answered here, and counted: the addresses it could go to
+ * (`STATION_API_BASE`, a bound port, `STATION_PORT`, `PORT`, the default) can
+ * all belong to a Station that really runs on this computer.
+ */
+const OWN_STATION = 'http://own-station.invalid';
+const handshake = { asked: 0, answers: false };
 beforeEach(() => {
-  vi.stubEnv('STATION_API_BASE', 'http://127.0.0.1:1');
+  handshake.asked = 0;
+  handshake.answers = false;
+  vi.stubEnv('STATION_API_BASE', OWN_STATION);
+  const fetchElsewhere = globalThis.fetch;
+  vi.stubGlobal('fetch', async (...call: Parameters<typeof fetch>) => {
+    const [input, init] = call;
+    if (
+      input !== OWN_STATION + PUBLIC_STATION_HANDSHAKE_PATH ||
+      (init?.method ?? 'GET') !== 'GET'
+    )
+      return fetchElsewhere(...call);
+    handshake.asked += 1;
+    if (!handshake.answers) throw new TypeError('fetch failed');
+    return Response.json({ environmentId: 'own-environment' });
+  });
 });
 afterEach(() => {
-  stationGate.open = false;
+  vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  stationGate.open = false;
 });
 
 vi.mock('../../bootstrap/runtime-http.js', async (importOriginal) => ({
@@ -300,7 +325,10 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
   // Created first, so its directories go after the stores below close.
   const makeTempDir = trackTempDirs();
   const stores: EventStore[] = [];
-  afterEach(() => {
+  const rooms: { close(): Promise<void> }[] = [];
+  afterEach(async () => {
+    // Windows removes no directory that holds an open database.
+    await Promise.all(rooms.splice(0).map((room) => room.close()));
     for (const store of stores.splice(0)) store.close();
     sharedUntrustedContentLedger.attachDurableMarks(undefined);
     basisSession.current = RULE;
@@ -439,6 +467,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
     const context = deepStub({
       deploymentAuthentication: undefined,
       app,
+      eventBus: new EventBus(),
       port: 4321,
       appConfig: {},
       featurePreviews,
@@ -619,6 +648,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
     const result = configureRuntimeRoutes(
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
+    rooms.push(result.projectRoomRuntime);
     await result.kitLifecycleReady;
     await featurePreviews.setEnabled('github-automation-new-items', previewOn);
     expect(
@@ -677,6 +707,7 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
       code: AUTOMATION_CHAT_HELD_CODE,
       error,
     });
+    expect(handshake.asked, `${label}: nothing was asked for it`).toBe(0);
   };
   /**
    * The fork went past the hold. This composition carries no native fork
@@ -690,14 +721,19 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
     });
   };
   /**
-   * The send went past the hold to delivery, which this composition does
-   * not run (no Station answers the loopback handshake).
+   * The send went past the hold to delivery: it asked its own Station who it
+   * is, once. Nobody answers, so it ends there. Where a Station answers, the
+   * next check refuses it, since these Sessions recorded no Agent.
    */
   const expectDelivery = async (response: Response, label: string) => {
     expect(response.status, label).toBe(400);
     expect(await readJson(response), label).toMatchObject({
-      error: 'Current Station environment is unavailable',
+      error: handshake.answers
+        ? 'The requested conversation has no verified local Environment and Agent binding'
+        : 'Current Station environment is unavailable',
     });
+    expect(handshake.asked, `${label}: asked its own Station`).toBe(1);
+    handshake.asked = 0;
   };
   const PREVIEW_STATES = [
     ['on', true],
@@ -1034,6 +1070,48 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
         await (await request(path, undefined, 'stranger')).text(),
         path,
       ).not.toContain(AUTOMATION_CHAT_HELD_CODE);
+  });
+
+  test('where a Station answers, the hold refuses the same sends, and the binding check stops the others', async () => {
+    const { request } = await compose(false);
+    handshake.answers = true;
+    const send = (sessionId: string, caller: CallerName) =>
+      request(
+        '/api/orchestration/session-control/send',
+        {
+          sessionId,
+          text: 'Summarise what you found.',
+          mode: 'auto',
+          requestKey: `answered-${sessionId}-${caller}`,
+        },
+        caller,
+      );
+    const resume = (conversationId: string, caller: CallerName) =>
+      request(
+        `/api/orchestration/chat/${conversationId}/continue`,
+        {
+          message: 'Summarise what you found.',
+          clientTurnId: `answered-${conversationId}-${caller}`,
+        },
+        caller,
+      );
+    for (const [how, call] of [
+      ['send', send],
+      ['resume', resume],
+    ] as const) {
+      await expectHeld(
+        await call(RULE, 'other'),
+        AUTOMATION_CHAT_HELD_READ_MESSAGE,
+        `${how} into the held chat`,
+      );
+      await expectHeld(
+        await call(QUIET, 'own'),
+        AUTOMATION_CHAT_HELD_SEND_MESSAGE,
+        `${how} out of the held chat`,
+      );
+      await expectDelivery(await call(QUIET, 'other'), `${how} elsewhere`);
+      await expectDelivery(await call(RULE, 'delegate'), `${how} within`);
+    }
   });
 
   test("another chat's Agent sends a held chat no work; the held chat's Agent sends work only within its chat and delegates", async () => {
