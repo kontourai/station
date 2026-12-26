@@ -1,0 +1,11 @@
+{
+  "revision": "59d6bc5148f8178af1f2039f22c251c852723d54",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"One more test file is selected when a workflow changes. The rules, the other edges and the scan lists as documented are unchanged.","inputs":["scripts/test-impact-manifest.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"The independent list of workflow readers gained the same file. The evidence the documents cite this test for is still in it.","inputs":["scripts/__tests__/changed-verification.test.ts"]},
+
+    {"path":"scripts/__tests__/fixtures/changed-verification/README.md","note":"The independent list of workflow readers gained the same file. The evidence the documents cite this test for is still in it.","inputs":["scripts/__tests__/changed-verification.test.ts"]}
+  ]
+}

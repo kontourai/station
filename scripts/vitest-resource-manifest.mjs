@@ -1006,6 +1006,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // bash against disposable Git repositories (merge, worktree, judge child,
   // a fake npm standing in for the capture).
   'scripts/__tests__/gallery-pr-composition.test.ts',
+  // Starts the wrapper and a stand-in runner, once through a bash pipe.
+  'scripts/__tests__/e2e-public-log.test.ts',
   // Launches one headless Chromium for the gallery audit's fixture pages.
   'scripts/__tests__/gallery-ui-audit.browser.test.ts',
   // Launches one headless Chromium for the gallery error-surface probe's
@@ -1467,6 +1469,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Executes the Station three-state readiness boundary as a real child so
   // its JSON and 0/1/2 process contract cannot be mistaken for a unit mock.
   'scripts/__tests__/veritas-readiness-evidence.test.ts',
+  'scripts/__tests__/veritas-repo-map.test.ts',
   'scripts/__tests__/verification-stress.test.ts',
   'scripts/__tests__/verify-desktop-clean-checkout.test.ts',
   // Vite's real page/worker fixture owns an esbuild service child.

@@ -128,6 +128,7 @@ const EXPECTED_GOVERNED_READERS = {
     'scripts/__tests__/android-network-policy.test.ts',
     'scripts/__tests__/backlog-priority-policy.test.ts',
     'scripts/__tests__/ci-event-environment.test.ts',
+    'scripts/__tests__/ci-fast-checks-job-graph.test.ts',
     'scripts/__tests__/ci-workflow-contract.test.ts',
     'scripts/__tests__/ci-workflow-governance.test.ts',
     'scripts/__tests__/container-release.test.ts',

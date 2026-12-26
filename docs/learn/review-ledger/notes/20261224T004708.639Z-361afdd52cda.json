@@ -1,0 +1,11 @@
+{
+  "revision": "c91b6e7b800ad9513e5a57ae9c729cea31bd14c3",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Read again after a check that bind and unbind shared moved into one helper. Refusals, their order for a caller, the store, ownership, grants and visibility as documented are unchanged.","inputs":["src-server/services/secrets/secret-binding-administration.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Read again after a check that bind and unbind shared moved into one helper. Refusals, their order for a caller, the store, ownership, grants and visibility as documented are unchanged.","inputs":["src-server/services/secrets/secret-binding-administration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Read again after a constant lost its export. Read limits, the ready signal, isolation and the two seconds to end as documented are unchanged.","inputs":["src-server/services/search/owned-search-read-worker.ts"]}
+  ]
+}
