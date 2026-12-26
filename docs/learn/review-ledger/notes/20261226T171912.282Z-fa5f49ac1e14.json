@@ -1,0 +1,27 @@
+{
+  "revision": "769714b3efd5d60e1bdc3105f8fa2981c61fe571",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Followed the Task handoff and requirement guide links. Both still open the documented Details workflows.","inputs":["docs/README.md","docs/user/away.md"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"The reviewer menu still selects one independent agent by slug. Request recovery, immutable revision scope, exact commits and advisory receipts remain unchanged.","inputs":["docs/architecture/modules/verification-and-evidence.md","src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The settings change explains the personal checkout row. The linked Coordinator in #general preview and shared Task handoff are unchanged.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the checkpoint option in Details, wake limit and coordinator preview. The separate fixed-plan guide now describes returning to the prior report. Original delivery lookup remains read-only.","inputs":["docs/guides/agent-efficiency.md","docs/user/away.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Task review and coordinator prerequisites against the settings change. The expanded checkout row has no effect on registration, access checks or preview defaults.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Measured title and refresh centers, content edges, wrapped disclosures and mobile hit targets in both themes. The parent owns the inset and the trailing action stays within it.","inputs":["docs/patterns/frontend.md","src-ui/src/components/detail-layout.css"]},
+
+    {"path":"docs/user/away.md","note":"Walked from Details through plan and limits to start and stop. New handoff opens the current plan, Back to report restores the saved result, and the browser observed no extra mutation.","inputs":["docs/user/away.md","src-ui/src/__tests__/ContextEfficiencyControls.test.tsx","src-ui/src/__tests__/TaskAway.browser.test.tsx","src-ui/src/views/task-workspace/TaskAway.tsx","src-ui/src/views/task-workspace/TaskSupervisionPanel.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the folded checkout, independent reviewer choice and request recovery against Task review. Dirty changes remain excluded and history still distinguishes findings from a verdict.","inputs":["docs/user/concepts.md","src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Opened the checkout disclosure next to the branch and inspected the base commit. The menu selects an independent reviewer, the cost note remains visible and the handoff link still targets the current guide.","inputs":["docs/user/settings.md","docs/user/away.md","src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/user/task-acceptance.md","note":"Inspected Check requirements beside the reviewer menu and its receipt in Verification evidence. The geometry checks cover the chosen name and request button. The eight-line limit, command details and commit comparisons are unchanged.","inputs":["docs/user/task-acceptance.md","src-server/services/evidence/__tests__/task-acceptance.browser.test.ts","src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Inspected the dated 4e6e41b7 capture and its caption. Unknown delivery, no resend, pause and stop remain accurate. The current panel uses a different frame, a Limits and activity disclosure and local time. The screenshot retains its original revision.","inputs":["docs/learn/media/agent-efficiency-supervision.png","src-ui/src/views/task-workspace/TaskSupervisionPanel.tsx"]}
+  ]
+}
