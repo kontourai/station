@@ -484,7 +484,7 @@
     "@changesets/should-skip-package": "1.0.1",
     "@cyclonedx/cyclonedx-npm": "6.0.1",
     "@kontourai/console": "^2.9.0",
-    "@kontourai/plumb": "0.3.2",
+    "@kontourai/plumb": "0.3.3",
     "@kontourai/station-supervisor": "^0.1.0",
     "@noble/curves": "2.5.0",
     "@noble/hashes": "2.5.0",
