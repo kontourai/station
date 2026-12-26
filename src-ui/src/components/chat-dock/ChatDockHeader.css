@@ -207,6 +207,16 @@
   background: var(--accent-primary);
 }
 
+/* Beside a kept place for the turning mark the button is wider than its icon,
+   and higher for a finger; the dot stays at the icon's lower corner. */
+.chat-dock__inbox-toggle[data-unread]:not(.chats-back):has(
+  > .working-mark
+)::after {
+  right: auto;
+  bottom: calc(50% - 11px);
+  left: calc(4px + 1em);
+}
+
 /* A working chat's row in the More menu, and a phone's Back to Chats while a
    chat behind the one on screen is working: the same green as the badge. */
 .chat-dock__working-glyph {
