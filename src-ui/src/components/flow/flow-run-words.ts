@@ -1,7 +1,7 @@
 import {
-  FLOW_EXCEPTION_ACCEPTED_BY,
   flowRunDisplayIdentity,
   isRetiredFlowDefinition,
+  stationChecksException,
 } from '@kontourai/station-contracts';
 import type {
   FlowConsoleGateVM,
@@ -144,11 +144,11 @@ export function exceptionOutcome(
     'run' | 'current_step' | 'exceptions' | 'transitions' | 'gates'
   >,
 ): ExceptionOutcome | null {
-  // Station checks what was accepted here; another tool goes on with its own.
+  const accepted = data.exceptions.at(-1);
   if (data.run.status === 'accepted_by_exception')
     return {
       kind:
-        data.exceptions.at(-1)?.authority === FLOW_EXCEPTION_ACCEPTED_BY
+        accepted && stationChecksException(accepted, Date.now())
           ? 'checking'
           : 'waiting',
     };

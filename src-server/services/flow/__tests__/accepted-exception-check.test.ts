@@ -1,6 +1,6 @@
 import { acceptException, loadRun } from '@kontourai/flow';
 import { FLOW_EXCEPTION_ACCEPTED_BY } from '@kontourai/station-contracts';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FlowRunService } from '../flow-run-service.js';
 import { listStoppedFlowRuns } from '../stopped-flow-runs.js';
@@ -54,6 +54,9 @@ describe('a run whose exception was accepted', () => {
   beforeEach(() => {
     checksFail = false;
   });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   test('goes on at once', async () => {
     const { cwd, flow, standing, readInbox } = await stoppedRun();
@@ -95,6 +98,20 @@ describe('a run whose exception was accepted', () => {
     expect(await standing()).toEqual(ACCEPTED);
     await readInbox();
     expect(await standing()).toEqual(GOES_ON);
+  });
+
+  test('is not brought back to life days later', async () => {
+    const { cwd, standing, readInbox } = await stoppedRun();
+    await acceptException('run-1', {
+      cwd,
+      ...decision(FLOW_EXCEPTION_ACCEPTED_BY),
+    });
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: Date.now() + 2 * 24 * 60 * 60 * 1000,
+    });
+    await readInbox();
+    expect(await standing()).toEqual(ACCEPTED);
   });
 
   test('is left alone when another tool accepted it', async () => {

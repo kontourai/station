@@ -100,12 +100,25 @@ describe('what came of an accepted exception', () => {
   const said = (
     status: string,
     step: string | null,
-    { moved = ['tests-gate'], missing = [] as string[], by = 'the owner' } = {},
+    {
+      moved = ['tests-gate'],
+      missing = [] as string[],
+      by = 'the owner',
+      daysAgo = 0,
+    } = {},
   ) => {
     const outcome = exceptionOutcome({
       run: { status },
       current_step: step,
-      exceptions: [{ gate_id: 'tests-gate', authority: by }],
+      exceptions: [
+        {
+          gate_id: 'tests-gate',
+          authority: by,
+          accepted_at: new Date(
+            Date.now() - daysAgo * 86_400_000,
+          ).toISOString(),
+        },
+      ],
       transitions: moved.map((gate_id) => ({ gate_id })),
       gates: [{ id: 'next-gate', step_id: 'publish', missing }],
     } as never);
@@ -133,7 +146,10 @@ describe('what came of an accepted exception', () => {
     );
   });
 
-  test('promises no check for an exception another tool accepted', () => {
+  test('promises no check for an old exception, or another tool’s', () => {
+    expect(said('accepted_by_exception', 'tests', { daysAgo: 2 })).toBe(
+      'An exception was accepted. The run goes on the next time it is checked.',
+    );
     expect(said('accepted_by_exception', 'tests', { by: 'release-bot' })).toBe(
       'An exception was accepted. The run goes on the next time it is checked.',
     );

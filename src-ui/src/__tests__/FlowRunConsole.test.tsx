@@ -1027,7 +1027,7 @@ describe('the words on the run’s page', () => {
           gate_id: 'implement-gate',
           reason: 'Known',
           authority: 'the owner',
-          accepted_at: null,
+          accepted_at: new Date().toISOString(),
         },
       ],
     };

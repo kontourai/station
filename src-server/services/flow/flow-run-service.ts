@@ -21,7 +21,7 @@ import type {
 } from '@kontourai/flow';
 import type { GateEvaluationRef } from '@kontourai/flow/gate-evaluation-contract';
 import type { GateEvaluationReadResult } from '@kontourai/flow/gate-evaluation-reader';
-import { FLOW_EXCEPTION_ACCEPTED_BY } from '@kontourai/station-contracts';
+import { stationChecksException } from '@kontourai/station-contracts';
 import type { FlowGateReevaluationDetails } from '@kontourai/station-contracts/runtime-events';
 import { spawnChildWorkload } from '@kontourai/station-shared/child-workload';
 import { createStationTempDir } from '@kontourai/station-shared/temp-dir';
@@ -1135,8 +1135,8 @@ export class FlowRunService {
 
   /**
    * Checks a run whose exception was accepted in Station and has not counted
-   * yet, because that check failed or Station stopped in between. A run another
-   * tool accepted it for is that tool's to go on with.
+   * yet, because that check failed or Station stopped in between. See
+   * `stationChecksException` for the runs it leaves alone.
    */
   async settleAcceptedException(cwd: string, runId: string): Promise<void> {
     const workspace = await realpath(cwd);
@@ -1148,7 +1148,7 @@ export class FlowRunService {
         if (state.status !== 'accepted_by_exception') return;
         const waiting = state.exceptions.find(
           (exception) =>
-            exception.authority === FLOW_EXCEPTION_ACCEPTED_BY &&
+            stationChecksException(exception, Date.now()) &&
             !state.gate_outcomes.some(
               (outcome) =>
                 outcome.gate_id === exception.gate_id &&

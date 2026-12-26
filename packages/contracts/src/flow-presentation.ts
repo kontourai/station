@@ -21,3 +21,20 @@ export function flowRunDisplayIdentity(
  * the Project's folder, which can end up in a repository.
  */
 export const FLOW_EXCEPTION_ACCEPTED_BY = 'the owner';
+
+const EXCEPTION_CHECK_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether Station still checks a run by itself for an exception that has not
+ * counted yet. Only one accepted here, and only for a day: a run somebody gave
+ * up long ago must not come back to life unasked.
+ */
+export function stationChecksException(
+  exception: { authority?: string | null; accepted_at?: string | null },
+  now: number,
+): boolean {
+  return (
+    exception.authority === FLOW_EXCEPTION_ACCEPTED_BY &&
+    now - Date.parse(exception.accepted_at ?? '') < EXCEPTION_CHECK_WINDOW_MS
+  );
+}
