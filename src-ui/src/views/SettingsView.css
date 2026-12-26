@@ -759,7 +759,7 @@
 }
 
 /* ── Floating Save Pill ── */
-.settings__save-pill {
+.settings__save-bar {
   position: fixed;
   /* archive#1831: the pill must clear the chat dock at ANY dock height — the
      dock is resizable, so a fixed offset cannot work. `--dock-slot-size` is
@@ -772,6 +772,21 @@
   bottom: calc(1.5rem + var(--safe-bottom, 0px) + var(--dock-slot-size, 0px));
   left: 50%;
   transform: translateX(-50%);
+  z-index: var(--layer-floating-action);
+  display: flex;
+  justify-content: center;
+  width: min(34rem, calc(100vw - 2 * var(--k-space-3)));
+  /* The empty bar lets presses through, and never takes the veil that a scene
+     lays behind each part of a page. */
+  pointer-events: none;
+  background: none;
+}
+/* A refused save says so on the bar, and grows up over the page. */
+.settings__save-bar .attached-notice {
+  inset-block-end: calc(100% + var(--k-space-2));
+}
+.settings__save-pill {
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -780,17 +795,16 @@
   border: 1px solid var(--border-primary);
   border-radius: 2rem;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
-  z-index: var(--layer-floating-action);
   animation: settings-pill-in var(--motion-base) var(--ease-out);
 }
 @keyframes settings-pill-in {
   from {
     opacity: 0;
-    transform: translateX(-50%) translateY(8px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translateX(-50%) translateY(0);
+    transform: translateY(0);
   }
 }
 .settings__save-pill-text {
@@ -821,8 +835,8 @@
   font-size: var(--k-text-md);
   font-weight: 600;
   font-family: var(--font-sans);
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
   border: none;
   border-radius: 1rem;
   cursor: pointer;
@@ -832,7 +846,9 @@
   opacity: 0.4;
   cursor: default;
 }
+/* The global button hover would turn it white under its white label. */
 .settings__save-pill-btn:hover:not(:disabled) {
+  background: var(--st-accent);
   opacity: 0.85;
 }
 
@@ -1157,16 +1173,9 @@
      edges. Span (almost) the full width and let the label flex/truncate while
      the action buttons stay tappable. */
   .settings__save-pill {
-    left: 0.75rem;
-    right: 0.75rem;
-    transform: none;
-    max-width: none;
+    flex: 1;
     box-sizing: border-box;
     justify-content: flex-end;
-    /* The shared entrance keyframe slides in via translateX(-50%); that conflicts
-       with the full-width left/right anchoring used on mobile, so drop the
-       animation here and let the pill simply appear in place. */
-    animation: none;
   }
   .settings__save-pill-text {
     flex: 1;
@@ -1305,6 +1314,19 @@
 }
 .settings > .section-nav-rail {
   gap: var(--k-space-6);
+}
+/* The rail scrolls, so it cuts off a focus ring at its edge. It gets that room
+   outside the page's left edge; everything in it starts on that edge. */
+.settings > .section-nav-rail > .section-navigation {
+  flex-basis: calc(200px + var(--k-space-1));
+  margin-inline-start: calc(-1 * var(--k-space-1));
+  padding-inline-start: var(--k-space-1);
+}
+.settings
+  > .section-nav-rail
+  > .section-navigation
+  > .section-navigation__tools {
+  padding-inline-start: 0;
 }
 .settings__help-details {
   margin-top: var(--k-space-1);

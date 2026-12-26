@@ -1022,13 +1022,14 @@ adapter instead of the create action.
 
 **Connecting an Obsidian Kit store.** For ordinary notes, use [Markdown folders](#search-a-live-folder-or-obsidian-vault). For a writable Kit store, connect a vault
 you already keep in Obsidian, via **Connect a writable Obsidian store** (with Scoped recall off, **Connect an existing Obsidian vault instead**). This is only
-offered until you have a writable personal store. Enter the vault's path, then run "Validate" before "Connect" becomes available. Validation
-checks that the path exists, is a directory, and looks like a real vault (it has an `.obsidian/`
+offered until you have a writable personal store. Enter the vault's path, then choose **Check folder** before **Connect** becomes available. The check
+confirms that the path exists, is a directory, and looks like a real vault (it has an `.obsidian/`
 folder, or is simply non-empty). An honest failure — a missing path, a path that isn't a directory,
 or an empty directory with no `.obsidian/` marker — is shown as a named error with the real reason
-(e.g. "storeRoot is an empty directory with no .obsidian/ vault marker"), never a generic "something
-went wrong" message and never silently creates a fresh store instead. Only once
-validation reports success does "Connect" register the vault as your personal knowledge store.
+(e.g. "This folder is empty. Choose your Obsidian vault."), never a generic "something
+went wrong" message and never silently creates a fresh store instead. The answer
+takes the place of the hint under the path. Only after a good check does **Connect** register the
+vault as your personal knowledge store.
 
 **Changing a registered store is not migration.** The current registry contract has separate
 create and deregister operations but no atomic replace operation. Settings therefore does not offer

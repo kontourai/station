@@ -1,0 +1,27 @@
+{
+  "revision": "7e36e7a9a2d492e94999a7eb640f04af11eaef28",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The fixed list of tests that need a Station to themselves now names tests/appearing-messages.spec.ts with its reason. Lanes, counts and rules this page describes are unchanged.","inputs":["scripts/__tests__/e2e-manifest.test.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"The fixed list of tests that need a Station to themselves now names tests/appearing-messages.spec.ts with its reason. Lanes, counts and rules this page describes are unchanged.","inputs":["scripts/__tests__/e2e-manifest.test.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Only a comment was added: why tests/appearing-messages.spec.ts needs a Station to itself. No test moved to another lane.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Only a comment was added: why tests/appearing-messages.spec.ts needs a Station to itself. No test moved to another lane.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Only a comment was added: why tests/appearing-messages.spec.ts needs a Station to itself. No test moved to another lane.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Only a comment was added: why tests/appearing-messages.spec.ts needs a Station to itself. No test moved to another lane.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Only a comment was added: why tests/appearing-messages.spec.ts needs a Station to itself. No test moved to another lane.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"The check that a retried brief is saved now names the Saved status, because a second, silent status line stands beside it. What the test proves is unchanged.","inputs":["tests/project-task-room-collaboration.spec.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The check that a retried brief is saved now names the Saved status, because a second, silent status line stands beside it. What the test proves is unchanged.","inputs":["tests/project-task-room-collaboration.spec.ts"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"The wait for Saved now names that status, because a second, silent status line stands beside it. Measured phases, samples and limits are unchanged.","inputs":["tests/interactive-workspace-performance-bridge.spec.ts"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"The check for Saved now names that status, because a second, silent status line stands beside it. Measured phases, samples and limits are unchanged.","inputs":["src-ui/src/performance/__tests__/interactive-workspace-performance-bridge.test.ts"]}
+  ]
+}

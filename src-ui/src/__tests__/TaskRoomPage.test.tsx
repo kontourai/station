@@ -497,9 +497,7 @@ test.each([
   (_, read) => {
     mocks.briefError = read;
     mount(<TaskRoomRail task={task} onBrief={() => {}} />);
-    expect(screen.getByRole('alert').textContent).toContain(
-      "Couldn't load the plan.",
-    );
+    expect(screen.getByText("Couldn't load the plan.")).toBeTruthy();
     expect(screen.queryByText(/^Add /)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(mocks.rereadBrief).toHaveBeenCalledOnce();
@@ -528,9 +526,7 @@ test('a Task whose proposed plan was never saved says so, and opens its chat', a
   const { unmount } = mount(
     <TaskRoomRail task={task} onBrief={() => {}} planChatId="chat-1" />,
   );
-  expect(screen.getByRole('alert').textContent).toContain(
-    "The plan wasn't saved.",
-  );
+  expect(screen.getByText(/^The plan wasn't saved\./)).toBeTruthy();
   expect(screen.queryByText('Add a checklist in the plan.')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
   expect(open).toHaveBeenCalledWith('chat-1');
@@ -539,7 +535,7 @@ test('a Task whose proposed plan was never saved says so, and opens its chat', a
   // Saved after all, and only the confirmation was lost.
   mocks.brief = '# Goal\nSaved.';
   mount(<TaskRoomRail task={task} onBrief={() => {}} planChatId="chat-1" />);
-  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByText(/^The plan wasn't saved\./)).toBeNull();
   open.mockRestore();
 });
 
@@ -560,7 +556,5 @@ test('a plan already on screen stays there while a later read fails', () => {
   rerender(page());
   const box = screen.getByRole('checkbox', { name: 'Answers return here' });
   expect((box as HTMLInputElement).disabled).toBe(true);
-  expect(screen.getByRole('alert').textContent).toContain(
-    "Couldn't load the plan.",
-  );
+  expect(screen.getByText("Couldn't load the plan.")).toBeTruthy();
 });

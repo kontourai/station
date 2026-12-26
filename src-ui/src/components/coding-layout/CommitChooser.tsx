@@ -13,6 +13,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
 import { PageCallout } from '../PageCallout';
+import { LastingState } from '../state';
 import { AttachedNotice } from '../state/AttachedNotice';
 import { useCommitChoices } from './commit-choices';
 import './CommitChooser.css';
@@ -426,12 +427,14 @@ export function CommitChooser({
           }
         />
       </div>
-      {changes.data && revision === null && (
-        <PageCallout calloutId="commit-station-old" ariaLabel="Commit">
-          This Station is too old to commit chosen files. Update it, or commit
-          from a terminal.
-        </PageCallout>
-      )}
+      <LastingState>
+        {changes.data && revision === null && (
+          <PageCallout calloutId="commit-station-old" ariaLabel="Commit">
+            This Station is too old to commit chosen files. Update it, or commit
+            from a terminal.
+          </PageCallout>
+        )}
+      </LastingState>
     </section>
   );
 }

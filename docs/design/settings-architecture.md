@@ -199,7 +199,9 @@ failure. A conflicting composite save names the other-device change and offers
 a reload. Offline mutations wait in memory and say they are not saved yet;
 closing the page can lose those pending changes. Errors belong to the authority
 that initiated the save. The client refreshes on activation, focus and reconnect.
-It reports loading and save failure separately from saved values. Account changes retire
+It reports loading and save failure separately from saved values. The row that
+was changed shows the failure; a toast does when that page is gone or the change
+was made elsewhere. Account changes retire
 the in-memory overlay; late responses cannot populate the replacement authority.
 Only the rendered appearance (mode, color theme, density and motion) outlives it: it is held
 for that account until it answers again, a different account binds, or a

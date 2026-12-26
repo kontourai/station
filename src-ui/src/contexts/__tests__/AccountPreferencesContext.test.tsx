@@ -205,7 +205,7 @@ test('a real preference control saves account scope and preserves device storage
   fireEvent.change(screen.getByLabelText('New Codex chats approval mode'), {
     target: { value: 'auto' },
   });
-  await screen.findByRole('alert');
+  await screen.findByText('This choice may not be saved.');
   expect(
     (
       screen.getByLabelText(
@@ -465,7 +465,7 @@ test.each(['local recovery', 'another control'] as const)(
         expect(
           screen.getByRole('region', { name: 'Account preference recovery' }),
         ).toBe(recovery);
-        expect(within(recovery).getByRole('status').textContent).toBe(
+        expect(recovery.textContent).toBe(
           'Your devices share these preferences on this Station.',
         );
       }

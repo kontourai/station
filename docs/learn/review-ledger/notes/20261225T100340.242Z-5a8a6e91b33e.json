@@ -1,0 +1,7 @@
+{
+  "revision": "f4b622808912dc61a641215901e7d074a6c18293",
+
+  "notes": [
+    {"path":"docs/architecture/modules/knowledge.md","note":"The changed test expects the new sentence for an empty folder. Read the page's statements on the built-in and Obsidian adapters and their recovery: which adapters exist, what they write and refuse is unchanged.","inputs":["docs/architecture/modules/knowledge.md","src-server/knowledge-store/__tests__/knowledge-store-provider.test.ts"]}
+  ]
+}

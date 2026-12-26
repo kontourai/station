@@ -64,14 +64,15 @@ Panes use published `@kontourai/station-sdk` exports and subpaths, `@kontourai/u
 
 | Pattern | Shell (`src-ui`) | Pane packages |
 | --- | --- | --- |
-| Standard action | `Button` (`components/Button`) | `ActionControl` from `@kontourai/station-sdk/action-control`; not the SDK barrel `Button`, which defaults to `type="submit"` |
-| Error with retry | `ErrorState` (`components/state`) with an `action`; `variant="compact"` inline | `ErrorState` from `@kontourai/station-sdk/error-state`, same props |
-| Empty | `Empty`; `FilteredEmpty` when a filter hides results | `Empty` from `@kontourai/ui/react` (shell-only `FilteredEmpty`: give `Empty` a clear-filter action) |
-| Loading | `SkeletonList` (rows), `SkeletonBlock` (region); a conversation's first load uses `ConversationLoadingStage` | `Skeleton` from `@kontourai/ui/react` |
+| Standard action | `Button` (`components/Button`) | `ActionControl` from `@kontourai/station-sdk/action-control`; not the SDK barrel `Button` (defaults to `type="submit"`) |
+| Error with retry | `ErrorState` (`components/state`) with `action`; inline `variant="compact"` | `ErrorState` from `@kontourai/station-sdk/error-state`, same props |
+| Message after an action | `AttachedNotice` on its control; `WriteOutcome` by its button | Ask first |
+| Empty | `Empty`; `FilteredEmpty` when a filter hides results | `Empty` from `@kontourai/ui/react` (filtered: with a clear-filter action) |
+| Loading | `SkeletonList` (rows), `SkeletonBlock` (region); a conversation's first load: `ConversationLoadingStage` | `Skeleton` from `@kontourai/ui/react` |
 | State, kind or count | `StatusChip`, `Tag`, `Count` (`components/`) | `StatusBadge` or `Badge` from `@kontourai/ui/react` |
-| Dialog | `Dialog`; `ConfirmModal` for a confirmation | `host.confirm(...)` for a confirmation; no pane dialog owner yet, so ask before adding one |
-| Disclosure | `DisclosureToggle` for a folded list section | No published primitive; a native `button` with `aria-expanded` |
-| Key/value, table | No primitive; semantic `dl`/`table` with `--k-*` tokens | Same |
+| Dialog | `Dialog`; `ConfirmModal` for a confirmation | `host.confirm(...)` to confirm; ask before adding another |
+| Disclosure | `DisclosureToggle` for a folded list section | A native `button` with `aria-expanded` |
+| Key/value, table | Semantic `dl`/`table` with `--k-*` tokens | Same |
 
 `ui-css-slop:ratchet` caps literal spacing, uppercase, tracking, reduced type sizes and chip roots. `lint:component-style` caps alert roles outside state owners, including in Connect. Use `ReadFailure` or `ErrorState`.
 

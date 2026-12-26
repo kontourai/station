@@ -53,7 +53,7 @@ import {
 import { usePaneHeadSlots } from '../../workspace-panes/PaneHeadSlots';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { ArrowDownGlyph } from '../icons/Glyph';
-import { SkeletonBlock } from '../state';
+import { LastingState, SkeletonBlock } from '../state';
 import { type PanelDiffFile, parseDiffFiles } from './diff-files';
 import {
   CollapseAllGlyph,
@@ -1058,11 +1058,13 @@ export function ObservedDiffPanel({
           </p>
         )}
         {hasDiff && codeView}
-        {!loading && !error && undrawn.length > 0 && (
-          <p className="diff-panel__note">
-            {`New but not shown here (it may hold a secret, be a link, or be too large): ${undrawn.slice(0, 5).join(', ')}${undrawn.length > 5 ? ` and ${undrawn.length - 5} more` : ''}`}
-          </p>
-        )}
+        <LastingState>
+          {!loading && !error && undrawn.length > 0 && (
+            <p className="diff-panel__note">
+              {`New but not shown here (it may hold a secret, be a link, or be too large): ${undrawn.slice(0, 5).join(', ')}${undrawn.length > 5 ? ` and ${undrawn.length - 5} more` : ''}`}
+            </p>
+          )}
+        </LastingState>
         {!loading && !error && !hasDiff && undrawn.length === 0 && (
           <p className="diff-panel__note">
             {hasPatchText ? 'Unable to parse diff.' : 'No changes'}

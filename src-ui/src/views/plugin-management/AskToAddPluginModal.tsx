@@ -2,8 +2,11 @@ import { useAskToAddPluginMutation } from '@kontourai/station-sdk';
 import { useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
-import { ErrorState } from '../../components/state';
-import { userFacingErrorMessage } from '../../utils/errorText';
+import { AttachedNotice } from '../../components/state/AttachedNotice';
+import {
+  describeFailedAction,
+  describeStationFailure,
+} from '../../utils/stationFailure';
 import '../../components/modals/PromptModal.css';
 
 /**
@@ -24,10 +27,12 @@ export function AskToAddPluginModal({
   const sourceRef = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState('');
   const [reason, setReason] = useState('');
+  const [tries, setTries] = useState(0);
   const ask = useAskToAddPluginMutation();
   const ready = source.trim() !== '' && reason.trim() !== '';
   const send = () => {
     if (!ready || ask.isPending) return;
+    setTries((count) => (ask.error ? count + 1 : 1));
     ask.mutate(
       { source: source.trim(), rationale: reason.trim() },
       {
@@ -87,13 +92,21 @@ export function AskToAddPluginModal({
         maxLength={2000}
         onChange={(event) => setReason(event.target.value)}
       />
-      {ask.error && (
-        <ErrorState
-          variant="compact"
-          title="Couldn't send the request"
-          description={userFacingErrorMessage(ask.error)}
-        />
-      )}
+      <AttachedNotice
+        place="line"
+        notice={
+          ask.error
+            ? {
+                tone: 'warning',
+                text: describeFailedAction(
+                  'The request wasn’t sent.',
+                  describeStationFailure(ask.error),
+                ),
+                attempt: tries,
+              }
+            : null
+        }
+      />
     </Dialog>
   );
 }

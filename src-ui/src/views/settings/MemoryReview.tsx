@@ -21,6 +21,7 @@ import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { toastStore } from '../../contexts/ToastContext';
 import { MemoryDraft } from './MemoryDraft';
 import { MemorySkillDraft } from './MemorySkillDraft';
 import './MemoryReview.css';
@@ -129,6 +130,7 @@ function QueueCard({
   const [open, setOpen] = useState(false);
   const [correcting, setCorrecting] = useState(false);
   const [value, setValue] = useState('');
+  const card = useRef<HTMLLIElement>(null);
   const decided = item.status === 'decided';
   const warn = item.reasons.some(
     (reason) =>
@@ -136,12 +138,19 @@ function QueueCard({
       reason.rule === 'contradicted-by-verification',
   );
   return (
-    <li className="memory-review__card" aria-label={item.question}>
+    <li
+      ref={card}
+      className="memory-review__card"
+      aria-label={item.question}
+      tabIndex={-1}
+    >
       <div className="memory-review__card-head">
         {!open && !decided && (
           <Button
             onClick={() => {
               setOpen(true);
+              // This button goes away; the choices are in the card.
+              card.current?.focus();
               onOpen();
             }}
           >
@@ -302,6 +311,11 @@ function MemoryReviewAccess({ scope }: { scope: ReviewScope }) {
   );
 }
 
+/** The card a decision is about leaves the list, so its place is gone. */
+function announce(message: string, tone: 'success' | 'info' = 'success') {
+  toastStore.show(message, undefined, 4000, undefined, undefined, tone);
+}
+
 function MemoryReviewPanel({
   scope,
   onFailure,
@@ -360,7 +374,7 @@ function MemoryReviewPanel({
       cancelWhenInactive: true,
     },
   );
-  const [lastNote, setLastNote] = useState<string | null>(null);
+  const section = useRef<HTMLElement>(null);
   // The host may have recorded a decision even when its reply was lost.
   // Keep retries local to this owner and discard them on acknowledgement.
   const unconfirmed = useRef(
@@ -393,7 +407,9 @@ function MemoryReviewPanel({
           : result.reviewerKind === 'agent'
             ? 'Saved as a note. Decide this directly on your Station to change your memory.'
             : null;
-        setLastNote(message);
+        if (message) announce(message);
+        // The decided card leaves the list, and its buttons with it.
+        section.current?.focus();
       },
       invalidateKeys: [['memory']],
     },
@@ -419,7 +435,12 @@ function MemoryReviewPanel({
   );
   const routines = decidedItems?.filter((item) => item.canDraftSkill) ?? [];
   return (
-    <section aria-label="Review memory" className="memory-review">
+    <section
+      ref={section}
+      aria-label="Review memory"
+      className="memory-review"
+      tabIndex={-1}
+    >
       <div className="memory-review__card-head">
         <h3>Your saved memories</h3>
         {supported && support.isSuccess && (
@@ -434,7 +455,7 @@ function MemoryReviewPanel({
           onFailure={onFailure}
           onStale={(latest) => {
             setSkill(null);
-            setLastNote('This routine has changed.');
+            announce('This routine has changed.', 'info');
             cache.setQueryData(['memory', 'queue', ...scopeKey], latest);
           }}
           onClose={() => setSkill(null)}
@@ -448,7 +469,7 @@ function MemoryReviewPanel({
           onClose={() => setDraft(undefined)}
           onProposed={() => {
             setDraft(undefined);
-            setLastNote('Ready for review.');
+            announce('Ready for review.');
           }}
         />
       )}
@@ -460,16 +481,11 @@ function MemoryReviewPanel({
       )}
       {supported && (
         <>
-          {lastNote && (
-            <p className="memory-review__note" role="status">
-              {lastNote}
-            </p>
-          )}
           {queue.isFetching && !queue.data && <SkeletonList count={2} />}
           {missing && <Empty label="Nothing saved yet" />}
           {queue.isError && !missing && (
             <ErrorState
-              title="Couldn't load the queue"
+              title="Couldn't load your memories"
               action={
                 <Button onClick={() => void queue.refetch()}>Retry</Button>
               }
@@ -486,7 +502,6 @@ function MemoryReviewPanel({
                   item={item}
                   busy={decide.isPending}
                   onOpen={() => {
-                    setLastNote(null);
                     void client.open(item.itemId).catch(onFailure);
                   }}
                   onDecide={(outcome, correctedValue) =>

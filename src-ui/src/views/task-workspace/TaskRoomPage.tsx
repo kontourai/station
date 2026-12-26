@@ -38,6 +38,10 @@ import { PageSection } from '../../components/PageSection';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
+import {
+  AttachedNotice,
+  triesFrom,
+} from '../../components/state/AttachedNotice';
 import { Tag } from '../../components/Tag';
 import { WriteOutcome } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -47,7 +51,6 @@ import { copyToClipboard } from '../../lib/clipboard';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { ProjectTaskRoomPresence } from '../../workspace-panes/ProjectTaskRoomPresence';
 import { ProjectTaskRoomPresenceNotice } from '../../workspace-panes/ProjectTaskRoomPresenceNotice';
-import { TaskPlanNotice } from '../../workspace-panes/TaskPlanNotice';
 import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
 import { ProjectTaskSharingControl } from '../project-page/ProjectTaskSharingControl';
 import { TaskAgentLine } from '../project-page/TaskAgentLine';
@@ -537,6 +540,8 @@ export function TaskRoomRail({
   const cache = useQueryClient();
   const [editingChecklist, setEditingChecklist] = useState(false);
   const [checklistNotice, setChecklistNotice] = useState('');
+  /** The failures so far when the person first pressed Retry. */
+  const [retriedAt, setRetriedAt] = useState<number>();
   const current = document.data;
   const planDocument =
     current?.kind === 'snapshot' || current?.kind === 'delta'
@@ -697,51 +702,56 @@ export function TaskRoomRail({
         ) : null;
       })}
       {/* Last, so it never changes how the sections above are laid out. */}
-      {unread ? (
-        <TaskPlanNotice
-          title={checklistNotice || "Couldn't load the plan."}
-          attempt={document.errorUpdateCount}
-          action={
-            <Button
-              size="sm"
-              disabled={document.isFetching}
-              onClick={() => void document.refetch()}
-            >
-              Retry
-            </Button>
-          }
-        />
-      ) : checklistNotice ? (
-        <TaskPlanNotice
-          title={checklistNotice}
-          action={
-            <Button
-              size="sm"
-              onClick={() => {
-                setChecklistNotice('');
-                onBrief();
-              }}
-            >
-              Open plan
-            </Button>
-          }
-        />
-      ) : unsavedPlanChat ? (
-        <TaskPlanNotice
-          title="The plan wasn't saved. Create it again from the chat."
-          action={
-            <Button
-              size="sm"
-              onClick={async () => {
-                if (!(await openChatsStore.openConversation(unsavedPlanChat)))
-                  setChecklistNotice("Couldn't open the chat. Try again.");
-              }}
-            >
-              Open chat
-            </Button>
-          }
-        />
-      ) : null}
+      <AttachedNotice
+        place="over"
+        notice={
+          unread
+            ? {
+                tone: 'warning',
+                text: checklistNotice || "Couldn't load the plan.",
+                attempt: triesFrom(retriedAt, document.errorUpdateCount),
+                action: {
+                  label: 'Retry',
+                  pending: document.isFetching,
+                  onClick: () => {
+                    setRetriedAt((at) => at ?? document.errorUpdateCount);
+                    void document.refetch();
+                  },
+                },
+              }
+            : checklistNotice
+              ? {
+                  tone: 'warning',
+                  text: checklistNotice,
+                  action: {
+                    label: 'Open plan',
+                    onClick: () => {
+                      setChecklistNotice('');
+                      onBrief();
+                    },
+                  },
+                }
+              : unsavedPlanChat
+                ? {
+                    tone: 'warning',
+                    text: "The plan wasn't saved. Create it again from the chat.",
+                    action: {
+                      label: 'Open chat',
+                      onClick: async () => {
+                        if (
+                          !(await openChatsStore.openConversation(
+                            unsavedPlanChat,
+                          ))
+                        )
+                          setChecklistNotice(
+                            "Couldn't open the chat. Try again.",
+                          );
+                      },
+                    },
+                  }
+                : null
+        }
+      />
     </PageSection>
   );
 }

@@ -20,7 +20,6 @@ vi.mock('@kontourai/station-sdk', () => ({
   useUpdateConfigMutation: () => state.update,
 }));
 
-import { describeStationFailure } from '../../../utils/stationFailure';
 import { StationNameControl } from '../StationNameControl';
 
 function renderControl(onDone?: () => void) {
@@ -92,9 +91,8 @@ it('says so when the Station refuses the rename, rather than closing as if it sa
   state.update.error = refusal;
   const done = vi.fn();
   renderControl(done);
-  expect(screen.getByRole('alert').textContent).toBe(
-    describeStationFailure(refusal).body,
-  );
+  // The Station gave no reason, so the line says what did not happen.
+  expect(screen.getByRole('status').textContent).toBe('The name wasn’t saved.');
   expect(done).not.toHaveBeenCalled();
 });
 

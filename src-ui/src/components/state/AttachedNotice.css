@@ -44,6 +44,7 @@
   --tone: var(--st-warning);
   --tone-line: var(--st-warning-line);
   box-sizing: border-box;
+  flex-wrap: wrap;
   isolation: isolate;
   gap: var(--st-space-label);
   min-block-size: max(100%, var(--attached-notice-line));
@@ -79,7 +80,10 @@
 }
 
 .attached-notice__text {
-  flex: 0 1 auto;
+  /* Keeps a readable measure: where the buttons leave less, on a phone with
+     large text, they go under it. */
+  flex: 1 1 min(9rem, 100% - 2rem);
+  max-inline-size: max-content;
   min-width: 0;
   padding-block: var(--k-space-1);
   overflow-wrap: anywhere;

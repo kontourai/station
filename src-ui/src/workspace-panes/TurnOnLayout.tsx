@@ -1,7 +1,13 @@
 import { useRegistryLayoutActionMutation } from '@kontourai/station-sdk';
+import { useState } from 'react';
 import { Button } from '../components/Button';
 import { ResponsiveSurfaceActions } from '../components/ResponsiveDialogSurface';
-import { userFacingErrorMessage } from '../utils/errorText';
+import { AttachedNotice } from '../components/state/AttachedNotice';
+import {
+  describeFailedAction,
+  describeStationFailure,
+} from '../utils/stationFailure';
+import './TurnOnLayout.css';
 import { usePluginManagementAuthority } from '../views/plugin-management/usePluginManagementAuthority';
 
 /**
@@ -18,20 +24,36 @@ export function TurnOnLayout({
   layout: { id: string; name: string };
 }) {
   const action = useRegistryLayoutActionMutation();
+  const [tries, setTries] = useState(0);
   if (usePluginManagementAuthority() !== true) return null;
   return (
-    <>
+    <div className="turn-on-layout">
       <ResponsiveSurfaceActions>
         <Button
           pending={action.isPending}
-          onClick={() => action.mutate({ id: layout.id, action: 'enable' })}
+          onClick={() => {
+            setTries((count) => (action.error ? count + 1 : 1));
+            action.mutate({ id: layout.id, action: 'enable' });
+          }}
         >
           Turn on {layout.name}
         </Button>
       </ResponsiveSurfaceActions>
-      {action.error && (
-        <p role="status">{userFacingErrorMessage(action.error)}</p>
-      )}
-    </>
+      <AttachedNotice
+        place="over"
+        notice={
+          action.error
+            ? {
+                tone: 'warning',
+                text: describeFailedAction(
+                  `${layout.name} wasn’t turned on.`,
+                  describeStationFailure(action.error),
+                ),
+                attempt: tries,
+              }
+            : null
+        }
+      />
+    </div>
   );
 }

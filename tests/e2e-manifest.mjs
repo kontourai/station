@@ -572,6 +572,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/connections-computers-ssh.spec.ts',
   ],
   sharedInstanceExclusive: [
+    // Starts two real chats, and measures pages that other specs' data would move.
+    'tests/appearing-messages.spec.ts',
     // #5869: retains the held automation chat captures.
     'tests/automation-chat-held-visual.spec.ts',
     'tests/station-connection-chat.spec.ts',
@@ -1752,6 +1754,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       '#2441: the shared Toggle track clears WCAG 1.4.11 3:1 non-text contrast against every surface it renders on (page, panels, modal, elevated and hover fills), off and on, both sizes, both themes — computed colours after the cascade and both theme blocks resolve, which jsdom cannot compute. Also proves the states differ by more than colour (outlined vs filled track, thumb moves), that the track keeps its 36x20/28x16 size so consumers do not reflow, and that the Browser pane switch keeps its state word, fits and has a 44px hit area at 390px. Same real-source-bundled-with-esbuild technique as banner-stack-bound.spec.ts, with the real index.css token layers bundled alongside; no live instance or server.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/appearing-messages.spec.ts',
+    bucket: 'product',
+    surface: 'Shell',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'A message that appears after an action moves nothing outside its control, at 1440px and 390px: a setting that is refused, a form that is refused and a chat message over the limit. The Station and screens are real and only the refused writes are answered by the test. Screens that still push their page are asserted to do so, so fixing one turns its case red until it is held to the rule.',
     exceptions: [],
   },
   {

@@ -1,0 +1,7 @@
+{
+  "revision": "173aeb18b312499cae3eab2a80991328e1ea6483",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"DiffPanel.tsx only wraps its note about new files that are not drawn in LastingState, a marker for the message check that renders its children unchanged. Read this page's statements on the diff and Changes surfaces against it: which files are shown, how panes are owned and what the panel offers are as described.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/components/coding-layout/DiffPanel.tsx"]}
+  ]
+}

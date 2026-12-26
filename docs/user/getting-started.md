@@ -399,7 +399,9 @@ new-chat approval mode returns it to the Agent, Station or engine setting.
 
 While offline, changes wait on this page and are not saved yet. Keep the page
 open until saving finishes. If another device changed a composite preference,
-**Reload saved preferences** shows the current choice before you try again.
+**Reload saved preferences** shows the current choice before you try again. A
+choice in Settings that may not be saved says so on its own row, with **Reload**
+beside it.
 
 Microphone/output providers, push permission, haptics, keyboard behavior and
 shortcuts, screen layout and device access stay on the device. Settings labels

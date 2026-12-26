@@ -934,14 +934,20 @@ vi.mock('../views/settings/CoreUpdateCheck', () => ({
 }));
 
 /**
- * The save error's own Retry. A settings section that failed to load shows a
- * Retry of its own on the same page, so the save one is asked for by its alert.
+ * Saving again after a refusal: the bar that says so also holds Save.
  */
 const saveRetry = () =>
-  within(screen.getByRole('alert', { name: 'Settings save error' })).getByRole(
+  within(screen.getByRole('group', { name: 'Save settings' })).getByRole(
     'button',
-    { name: 'Retry' },
+    { name: 'Save' },
   );
+
+/** Rows keep an empty status region ready, so the page has several. */
+const statusText = () =>
+  screen
+    .getAllByRole('status')
+    .map((region) => region.textContent)
+    .join(' ');
 
 describe('settings catalog completeness', () => {
   beforeEach(() => {
@@ -3153,7 +3159,7 @@ describe('settings catalog completeness', () => {
       await renderSettings();
       const filter = screen.getByRole('searchbox', { name: 'Filter settings' });
       fireEvent.change(filter, { target: { value: title } });
-      expect(screen.getByRole('status').textContent).toContain(reason);
+      expect(statusText()).toContain(reason);
       fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
       expect(document.activeElement).toBe(filter);
       expect(
@@ -3234,9 +3240,7 @@ describe('settings catalog completeness', () => {
       screen.getByRole('searchbox', { name: 'Filter settings' }),
       { target: { value: 'nothing-matches-this-setting' } },
     );
-    expect(screen.getByRole('status').textContent).toContain(
-      'No settings match',
-    );
+    expect(statusText()).toContain('No settings match');
     const picker = screen.getByRole('combobox', {
       name: 'Settings section',
     }) as HTMLSelectElement;

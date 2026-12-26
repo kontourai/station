@@ -1824,16 +1824,20 @@ export const kitObsidianStoreAdapterDescriptor: KnowledgeAdapterDescriptor = {
   /**
    * K4 onboarding hook (built now so K4 doesn't need to touch this adapter later):
    * a real vault-shaped directory (has `.obsidian/` or is non-empty) is `ok: true`; a
-   * missing path or an empty/garbage directory is `ok: false` with a named reason.
+   * missing path or an empty/garbage directory is `ok: false` with a named reason,
+   * which Settings shows to the person as it is.
    */
   validateRoot: async (storeRoot: string) => {
     const resolved = resolve(storeRoot);
     if (!existsSync(resolved)) {
-      return { ok: false, reason: 'storeRoot does not exist' };
+      return { ok: false, reason: 'There is no folder at this path.' };
     }
     const stat = statSync(resolved);
     if (!stat.isDirectory()) {
-      return { ok: false, reason: 'storeRoot is not a directory' };
+      return {
+        ok: false,
+        reason: 'This is a file. Choose the folder of your vault.',
+      };
     }
     if (existsSync(join(resolved, '.obsidian'))) {
       return { ok: true };
@@ -1844,7 +1848,7 @@ export const kitObsidianStoreAdapterDescriptor: KnowledgeAdapterDescriptor = {
     }
     return {
       ok: false,
-      reason: 'storeRoot is an empty directory with no .obsidian/ vault marker',
+      reason: 'This folder is empty. Choose your Obsidian vault.',
     };
   },
 };
