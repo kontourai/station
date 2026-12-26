@@ -61,6 +61,12 @@ async function waitForDockToSettle(page: import('@playwright/test').Page) {
   await expect(dock.getByLabel('Loading Chat', { exact: true })).toHaveCount(0);
 }
 
+/** The runs on an automation's own page. */
+const runList = (page: import('@playwright/test').Page) =>
+  page.getByRole('list', { name: 'Runs', exact: true });
+/** A run's button says which run it belongs to: "…, worked, output". */
+const OUTPUT = { name: /, output$/ };
+
 async function mockScheduleRunsApi(
   page: import('@playwright/test').Page,
   runOverrides: Record<string, unknown> = {},
@@ -339,17 +345,21 @@ test.describe('Schedule run history', () => {
         again.y + again.height / 2,
       );
       await expect(page).toHaveURL(/\/automations\/daily-report$/);
-      const runs = page.getByRole('table');
+      const runs = runList(page);
       await expect(runs).toBeVisible();
       await waitForDockToSettle(page);
       const attempt = runs.locator(`[data-run-id="${runId}"]`);
       await attempt.scrollIntoViewIfNeeded();
-      // The sticky Output cell used to hide Type and part of Missed on a
-      // phone, even though the table and the button were both visible.
-      await expect(attempt.getByRole('cell')).toHaveCount(6);
+      // On a phone, too, all of the run is in view: how it ended, that a
+      // person started it, how long it took, and its output.
       await expect(attempt).toBeInViewport({ ratio: 0.99 });
-      await expect(attempt.getByText('manual')).toBeInViewport({ ratio: 0.99 });
-      await runs.getByRole('button', { name: 'Output' }).click();
+      for (const fact of ['Worked · run now', '3 sec'])
+        await expect(attempt.getByText(fact, { exact: true })).toBeInViewport({
+          ratio: 0.99,
+        });
+      const step = attempt.getByRole('button', OUTPUT);
+      await expect(step).toBeInViewport({ ratio: 0.99 });
+      await step.click();
       const output = page.getByRole('dialog', {
         name: 'Run output',
         exact: true,
@@ -367,7 +377,7 @@ test.describe('Schedule run history', () => {
 
   test('deep-links to the exact run and opens its output', async ({ page }) => {
     await mockScheduleRunsApi(page);
-    const runs = page.getByRole('table');
+    const runs = runList(page);
     await openScheduleRoute(
       page,
       `/schedule?run=${encodeURIComponent(runId)}`,
@@ -379,7 +389,7 @@ test.describe('Schedule run history', () => {
     const focusedRun = runs.locator(`[data-run-id="${runId}"]`);
     await expect(focusedRun).toBeFocused();
     await waitForDockToSettle(page);
-    await focusedRun.getByRole('button', { name: 'Output' }).click();
+    await focusedRun.getByRole('button', OUTPUT).click();
     const output = page.getByRole('dialog', {
       name: 'Run output',
       exact: true,
@@ -405,7 +415,7 @@ test.describe('Schedule run history', () => {
     await openScheduleRoute(
       page,
       `/automations?run=${encodeURIComponent(runId)}`,
-      page.getByRole('table'),
+      runList(page),
     );
     await expect(page).toHaveURL(/\/automations\/daily-report\?run=/);
     // The redirect replaced the qualified entry: Back leaves, and stays left
@@ -453,7 +463,7 @@ test.describe('Schedule run history', () => {
       const draft = dock.getByRole('textbox', {
         name: 'What would you like done?',
       });
-      const row = page.getByRole('table').locator(`[data-run-id="${runId}"]`);
+      const row = runList(page).locator(`[data-run-id="${runId}"]`);
       try {
         await page.goto('/automations/daily-report?run=log-1&dock=open');
         await Promise.all([requested, loading]);
@@ -480,7 +490,7 @@ test.describe('Schedule run history', () => {
         return;
       }
       await expect(row).toBeFocused();
-      const output = row.getByRole('button', { name: 'Output' });
+      const output = row.getByRole('button', OUTPUT);
       await expect(output).toBeInViewport({ ratio: 1 });
       const bounds = await row.boundingBox();
       const dockBounds = await dock.boundingBox();
@@ -509,12 +519,12 @@ test.describe('Schedule run history', () => {
     page,
   }) => {
     await mockScheduleRunsApi(page);
-    const runs = page.getByRole('table');
+    const runs = runList(page);
     await openScheduleRoute(page, '/automations/daily-report?run=log-1', runs);
     const focusedRun = runs.locator(`[data-run-id="${runId}"]`);
     await expect(focusedRun).toBeFocused();
     await waitForDockToSettle(page);
-    await focusedRun.getByRole('button', { name: 'Output' }).click();
+    await focusedRun.getByRole('button', OUTPUT).click();
     await expect(
       page.getByText('Daily report output from opaque run ref'),
     ).toBeVisible();
@@ -663,7 +673,7 @@ test.describe('Schedule run history', () => {
     expect(restarts).toEqual(['?jobId=observed-job']);
   });
 
-  test('renders a failed run reason and keeps Output enabled without an artifact', async ({
+  test('says in the run why it failed, and offers no output there is none of', async ({
     page,
   }) => {
     await mockScheduleRunsApi(page, {
@@ -679,29 +689,13 @@ test.describe('Schedule run history', () => {
     await waitForDockToSettle(page);
     await row.getByRole('link', { name: 'daily-report', exact: true }).click();
     await expect(page).toHaveURL(/\/automations\/daily-report$/);
-    const runs = page.getByRole('table');
-    const runRow = runs.locator(`[data-run-id="${runId}"]`);
+    const run = runList(page).locator(`[data-run-id="${runId}"]`);
     await expect(
-      runRow.getByRole('cell', { name: 'Failed', exact: true }),
+      run.getByText('Failed · run now', { exact: true }),
     ).toBeVisible();
     await expect(
-      runRow.locator('xpath=following-sibling::tr[1]').getByRole('cell', {
-        name: 'Agent connection was refused',
-        exact: true,
-      }),
+      run.getByText('Agent connection was refused', { exact: true }),
     ).toBeVisible();
-    const output = runRow.getByRole('button', { name: 'Output', exact: true });
-    await expect(output).toBeEnabled();
-    await output.click();
-    const dialog = page.getByRole('dialog', {
-      name: 'Run output',
-      exact: true,
-    });
-    await expect(
-      dialog.getByText('daily-report', { exact: true }),
-    ).toBeVisible();
-    await expect(
-      dialog.getByText('Agent connection was refused', { exact: true }),
-    ).toBeVisible();
+    await expect(run.getByRole('button')).toHaveCount(0);
   });
 });
