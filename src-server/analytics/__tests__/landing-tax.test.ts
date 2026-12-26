@@ -13,6 +13,7 @@ const createdAt = '2026-12-01T01:00:00Z';
 const closedAt = '2026-12-01T02:00:00Z';
 const receipt = {
   id: 'a',
+  pricing: { status: 'unpriced' as const },
   stationId: 'local',
   provider: 'claude',
   taskId: 'task',
