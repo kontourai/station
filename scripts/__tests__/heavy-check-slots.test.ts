@@ -226,8 +226,8 @@ describe('heavy-check host pressure', () => {
 
   test.each([
     [5, 1, 'one-minute load 5.00 must be below 4'],
-    [2, 4, 'memory pressure must be normal (now critical)'],
-    [2, NaN, 'memory pressure must be normal (now unknown)'],
+    [2, 4, 'macOS memory pressure must be normal (now critical)'],
+    [2, NaN, 'macOS memory pressure must be normal (now unknown)'],
   ] as const)(
     'expires under sustained pressure (load %s, memory %s)',
     async (load, memory, reason) => {
@@ -349,6 +349,12 @@ describe('heavy-check slot runner (child processes)', () => {
     );
     expect(result.status, result.stderr).toBe(0);
     expect(w.lines()).toEqual(['C start', 'C end']);
+    // On Windows the parent releases the claim after its Job exits.
+    // POSIX exec replaces the holder and leaves the new record for reclaim.
+    if (process.platform === 'win32') {
+      expect(existsSync(slotPath(w.slotDir, 0))).toBe(false);
+      return;
+    }
     expect(
       JSON.parse(readFileSync(slotPath(w.slotDir, 0), 'utf8')).nonce,
     ).not.toBe('dead-holder');
