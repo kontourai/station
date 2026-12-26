@@ -58,7 +58,14 @@ export interface StationHomeSchemaMigration {
   migrate(homeDir: string): void;
 }
 
-/** Intentionally empty until Station has a v1 -> v2 migration to declare. */
+/**
+ * Intentionally empty until Station has a migration to declare.
+ *
+ * Before the first one ships, one home may have only one running Station: an
+ * older Station that is let in just before a migration goes on writing to the
+ * old home, and the swap loses what it wrote. The version check cannot stop
+ * that, because it lets go before its caller writes.
+ */
 export const STATION_HOME_SCHEMA_MIGRATIONS: readonly StationHomeSchemaMigration[] =
   [];
 
