@@ -303,19 +303,17 @@ export const REVIEWED_CAPACITY_REUSABLE_WORKFLOW_REF = `kontourai/.github/.githu
  * this value was restated in two test files, so the gate and the suite
  * asserting it could disagree while both stayed green.
  *
- * Bumped to 28deabbf2 to pick up kontourai/.github#43, which adds
- * `--retry-all-errors` to the gitleaks download. A single TLS reset from the
- * release-asset CDN was failing the job before the fixture ran, turning a
- * caller's `main` red from a network blip with nothing to attribute it to
- * (#1337). `--retry` alone does not cover curl exit 35.
+ * Station run 52011528781 spent the job budget fetching history before
+ * Gitleaks ran. kontourai/.github#82 lets checkout retry a stalled HTTP
+ * fetch while still requiring complete history.
  *
- * Note this is deliberately NOT the same value as
- * `REVIEWED_REUSABLE_CAPACITY_WORKFLOW_SHA` any more. They pin different files
- * in the same repository and shared a commit only because that was its HEAD
- * when both were last reviewed; the capacity workflow is unchanged by #43 and
- * stays at its own reviewed revision. */
+ * Keep the download retries from kontourai/.github#43 too. A TLS reset
+ * from the release CDN can cause curl exit 35, which needs
+ * `--retry-all-errors` (#1337).
+ *
+ * The capacity workflow has its own reviewed revision. */
 export const REVIEWED_SECRET_SCAN_REUSABLE_WORKFLOW_SHA =
-  '28deabbf24f0ab55911d311df5372d30bea0dba4';
+  '79510e42bbb03d08a910b55a48e1fe713656d704';
 const SECRET_SCAN_WORKFLOW = '.github/workflows/secret-scan.yml';
 const AGENT_CONTEXT_BUDGET_WORKFLOW =
   '.github/workflows/agent-context-budget.yml';
