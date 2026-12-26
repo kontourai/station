@@ -10,20 +10,20 @@ import { retryableUiChunk } from './retryableUiChunk';
  */
 const PART_WAIT_MS = 5_000;
 
+const WHY = {
+  away: 'Station isn’t answering right now.',
+  slow: 'Loading took too long.',
+  /** Station answers, but no longer has this page's file. */
+  gone: 'This page has to be reloaded first.',
+};
+
 /** A part didn't arrive in time, or not at all. Nothing was sent. */
 export class SendPartMissingError extends TypeError {
   override readonly name = 'SendPartMissingError';
-  constructor(
-    /** Station answers, but no longer has this page's file. */
-    readonly needsReload: boolean,
-    options?: ErrorOptions,
-  ) {
-    super(
-      needsReload
-        ? 'This page has to be reloaded first.'
-        : 'Station isn’t answering right now.',
-      options,
-    );
+  readonly needsReload: boolean;
+  constructor(why: keyof typeof WHY, options?: ErrorOptions) {
+    super(WHY[why], options);
+    this.needsReload = why === 'gone';
   }
 }
 
@@ -36,29 +36,34 @@ const stationAnswers = () =>
     () => false,
   );
 
+/**
+ * @param file The part's file name, to ask for it under another address once
+ * it failed. Left out for a part that remembers something: a second copy of it
+ * would know nothing of the first, and could send a message twice.
+ */
 function sendPart<Module extends object>(
-  file: string,
   load: () => Promise<Module>,
+  file?: string,
 ): () => Promise<Module> {
-  const chunk = retryableUiChunk(file, load, () => true);
+  const chunk = file ? retryableUiChunk(file, load, () => true) : { load };
   const fetched = async () => {
     try {
       return await chunk.load();
     } catch (cause) {
       if (!(await stationAnswers()))
-        throw new SendPartMissingError(false, { cause });
+        throw new SendPartMissingError('away', { cause });
     }
-    // It is back. A browser keeps a failed file as failed, so this asks under
-    // another address; failing again, the file is gone.
+    // It is back. A browser may keep a failed file as failed, so this asks
+    // under another address; failing again, only a new page has it.
     return chunk.load().catch((cause: unknown) => {
-      throw new SendPartMissingError(true, { cause });
+      throw new SendPartMissingError('gone', { cause });
     });
   };
   return () =>
     new Promise((resolve, reject) => {
       // One that hangs goes on, and is there for a later message.
       const timer = setTimeout(
-        () => reject(new SendPartMissingError(false)),
+        () => reject(new SendPartMissingError('slow')),
         PART_WAIT_MS,
       );
       fetched()
@@ -69,21 +74,21 @@ function sendPart<Module extends object>(
 
 export const loadSendPart = {
   quotes: sendPart(
-    'quote-composition',
     () => import('../utils/quote-composition'),
+    'quote-composition',
   ),
   mentions: sendPart(
-    'composer-mention-wire',
     () => import('../components/chat/composer-mention-wire'),
+    'composer-mention-wire',
   ),
-  citations: sendPart('citations', () => import('../utils/citations')),
-  queue: sendPart('outboundQueue', () => import('./outboundQueue')),
-  delivery: sendPart('deliveryLookup', () => import('./deliveryLookup')),
+  citations: sendPart(() => import('../utils/citations'), 'citations'),
+  queue: sendPart(() => import('./outboundQueue')),
+  delivery: sendPart(() => import('./deliveryLookup'), 'deliveryLookup'),
   dispatch: sendPart(
-    'composerForegroundDispatch',
     () => import('./composerForegroundDispatch'),
+    'composerForegroundDispatch',
   ),
-  autopilot: sendPart('startAutopilot', () => import('./startAutopilot')),
+  autopilot: sendPart(() => import('./startAutopilot'), 'startAutopilot'),
 };
 
 /** Fetches them ahead of the first message. One that fails is asked for again at Send. */

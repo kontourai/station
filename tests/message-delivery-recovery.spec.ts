@@ -721,9 +721,9 @@ test.describe('A send whose app closed before Station answered', () => {
     });
   }
 
-  /** What a send needs that this page didn't download when it opened. */
+  /** What only a send needs, so a page has shown its chat without it. */
   const SEND_PARTS =
-    /\/assets\/(quote-composition|composer-mention-wire|citations|deliveryLookup|composerForegroundDispatch)-[^/]+\.js/;
+    /\/assets\/(quote-composition|composerForegroundDispatch)-[^/]+\.js/;
 
   test('a message sent while Station is away waits in the chat, and goes out once by itself', async ({
     page,
@@ -736,6 +736,9 @@ test.describe('A send whose app closed before Station answered', () => {
     // A fresh tab that never got them, as one whose first message comes just
     // when Station restarts for an update.
     await page.route(SEND_PARTS, (route) => route.abort());
+    // As it was first seen: on a phone, in the dark, right after the restart.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: 'dark' });
     const conversationId = await openFixtureChat(
       page,
       authenticatedRequest,

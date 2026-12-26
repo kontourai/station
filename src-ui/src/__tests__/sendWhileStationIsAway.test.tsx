@@ -18,6 +18,9 @@ type Download = 'arrives' | 'fails' | 'hangs';
 const parts = vi.hoisted(() => ({
   quotes: 'arrives' as Download,
   dispatch: 'arrives' as Download,
+  /** The files asked for, and those that may be asked for as a new copy. */
+  asked: [] as string[],
+  renewable: [] as string[],
 }));
 const station = vi.hoisted(() => ({
   /** Whether it answers this page at all. */
@@ -36,7 +39,9 @@ const download = vi.hoisted(
 );
 vi.mock('../lib/retryableUiChunk', () => ({
   retryableUiChunk: (file: string, load: () => Promise<object>) => ({
+    file: parts.renewable.push(file),
     load: async () => {
+      parts.asked.push(file);
       if (file === 'quote-composition') await download('quotes')();
       if (file === 'composerForegroundDispatch') await download('dispatch')();
       return load();
@@ -304,6 +309,10 @@ test('a download that hangs counts as failed after a few seconds, and the next m
   parts.quotes = 'hangs';
   await page.send('with a quote');
   await waitFor(() => expect(box()).toBe('with a quote'), { timeout: 8_000 });
+  // Station answers here, so it must not say otherwise.
+  expect(notices()).toEqual([
+    'Not sent. Loading took too long. Your words are still here.',
+  ]);
   act(() => chatDraftsStore.removeQuote(CHAT, 0));
   await page.send('without one');
   await waitFor(() => expect(station.received).toEqual(['without one']));
@@ -357,3 +366,25 @@ test('a file returns to the box with its words', async () => {
   expect(await outboundDispatch.snapshot()).toEqual([]);
   page.unmount();
 }, 20_000);
+
+test('where data costs, the parts are fetched only once somebody writes', async () => {
+  vi.stubGlobal('navigator', {
+    ...window.navigator,
+    userAgent: window.navigator.userAgent,
+    onLine: true,
+    connection: Object.assign(new EventTarget(), { saveData: true }),
+  });
+  parts.asked.length = 0;
+  const page = open();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(parts.asked).not.toContain('quote-composition');
+  act(() => page.result.current.handleInputChange('H'));
+  await waitFor(() => expect(parts.asked).toContain('quote-composition'));
+  page.unmount();
+});
+
+test('the browser’s queue is never loaded a second time beside itself', async () => {
+  // Two copies would not know of each other's messages on their way.
+  expect(parts.renewable).not.toContain('outboundQueue');
+  expect(parts.renewable).toContain('quote-composition');
+});

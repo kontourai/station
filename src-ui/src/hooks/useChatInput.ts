@@ -40,6 +40,7 @@ import {
   SendPartMissingError,
 } from '../lib/send-parts';
 import { resolveTurnModel } from '../lib/turnModel';
+import { useConstrainedNetwork } from '../platform/networkCost';
 import { isUsageCommand, usageSlashCommand } from '../slashCommands/usage';
 import type { FileAttachment } from '../types';
 import type { DraftQuote } from '../utils/answer-quotes';
@@ -620,7 +621,13 @@ export function useChatInput({
   );
 
   // Before the first message, so that none has to fetch anything on its way.
-  useEffect(() => idleAfterFirstView(preloadSendParts), []);
+  // Where data costs, only once somebody writes.
+  const constrained = useConstrainedNetwork();
+  const writing = input !== '';
+  useEffect(() => {
+    if (!constrained) return idleAfterFirstView(preloadSendParts);
+    if (writing) preloadSendParts();
+  }, [constrained, writing]);
 
   // Assigned below, once the attachment scheduler exists.
   const stageFilesRef = useRef<
