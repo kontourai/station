@@ -24,6 +24,9 @@ export interface ChangedTask {
   readonly createdAt: string;
 }
 
+/** What people write themselves. The rest is chosen from a list: "normal". */
+const TYPED: ReadonlySet<string> = new Set(['title', 'description', 'plan']);
+
 export interface ChangeText {
   readonly field: string;
   readonly before?: string;
@@ -164,8 +167,9 @@ export interface RecordedChangesStore {
   texts(id: string): ChangeText[];
   /**
    * Takes the old and new text of one change away for good, and the same text
-   * wherever else it stands in this Task's history, in any field: what one
-   * change wrote is what the next one replaced, or what somebody copied. `false` when that change is not this Task's.
+   * wherever else it stands in this Task's history, in any field people write
+   * in: what one change wrote is what the next one replaced, or what somebody
+   * copied. `false` when that change is not this Task's.
    */
   removeTexts(id: string, task: ChangedTask, author: ChangeAuthor): boolean;
   names(id: string): Readonly<Record<string, string>>;
@@ -671,14 +675,14 @@ export function createSqliteRecordedChangesStore(
         if (chosen.length === 0) return false;
         // Whatever field it was copied into: somebody removes a password.
         const affected = new Map([[id, chosen.map(({ field }) => field)]]);
-        for (const { before, after } of chosen)
-          for (const text of [before, after])
+        for (const { field: from, before, after } of chosen)
+          for (const text of TYPED.has(from) ? [before, after] : [])
             if (text)
               for (const { change_id, field } of db
                 .prepare(
-                  `SELECT change_id, field FROM recorded_change_texts WHERE (before = ? OR after = ?) AND ${inTask}`,
+                  `SELECT change_id, field FROM recorded_change_texts WHERE (before = ? OR after = ?) AND field IN (${[...TYPED].map(() => '?').join(', ')}) AND ${inTask}`,
                 )
-                .all(text, text, taskChain(task)) as {
+                .all(text, text, ...TYPED, taskChain(task)) as {
                 change_id: string;
                 field: string;
               }[])
