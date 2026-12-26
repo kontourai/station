@@ -124,7 +124,8 @@ export function HomeBoard({
   }, [apiBase, elsewhereKnown, elsewhere.length]);
   const [full, setFull] = useState('');
   // The rows the list has room for until every read has answered.
-  const expected = answered ? 0 : Math.max(waiting, held.needs);
+  // A bell that could not be read says nothing about how many there are.
+  const expected = sizesKnown ? 0 : Math.max(waiting, held.needs);
   const expectedWorking = sessionsPending ? held.working : 0;
   const expectedFinished = unreadPending
     ? finishedRoom(held, lanes, workFacts)
