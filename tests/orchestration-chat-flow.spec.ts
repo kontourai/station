@@ -1459,6 +1459,106 @@ test.describe('Orchestration Chat Flow', () => {
     expect(typography.features).toContain('"liga" 0');
   });
 
+  test('the chat shortcut shows the chat ready to type, and hides it again', async ({
+    page,
+  }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    await page.goto('/?dock=open&chat=conv-1');
+    const box = page.locator('#chat-dock .chat-input textarea');
+    await expect(box).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    const toggle = page.getByRole('button', {
+      name: 'Bottom region',
+      exact: true,
+    });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('ControlOrMeta+d');
+    await expect(box).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+d');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('a hidden chat list stays hidden after a reload', async ({ page }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    await page.goto('/chats/conv-1');
+    const list = page.locator('.chats-split__list');
+    await expect(list).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    await page.getByRole('button', { name: /Hide chats/ }).click();
+    await expect(list).toBeHidden();
+    await page.reload();
+    await expect(page.getByRole('button', { name: /Show chats/ })).toBeVisible({
+      timeout: FIRST_RENDER_TIMEOUT_MS,
+    });
+    await expect(list).toBeHidden();
+  });
+
+  test('the draft and the open tool survive a window as narrow as a phone', async ({
+    page,
+  }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/projects/dev?dock=open&chat=conv-1');
+    const box = page.locator('#chat-dock .chat-input textarea');
+    await expect(box).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    const right = page.locator('.app__main > [data-region="right"]');
+    await page
+      .getByRole('button', { name: 'Right region', exact: true })
+      .click();
+    await right.getByRole('button', { name: /^Changes/ }).click();
+    const tab = right.getByRole('tab', { name: 'Changes', exact: true });
+    await expect(tab).toBeVisible();
+    await box.fill('Refund order 1042');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(tab).toBeHidden();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(tab).toBeVisible();
+    await expect(box).toHaveValue('Refund order 1042');
+  });
+
+  for (const [device, viewport] of [
+    ['a desktop, with a tool beside it', { width: 1440, height: 900 }],
+    ['a phone', { width: 390, height: 844 }],
+  ] as const)
+    test(`a page with an open chat comes to rest on ${device}`, async ({
+      page,
+    }) => {
+      await serveDevConversation(page);
+      await enableChatWorkspacePreview(page);
+      await page.setViewportSize(viewport);
+      await page.goto('/projects/dev?dock=open&chat=conv-1');
+      await expect(page.getByText('Ready.', { exact: true })).toBeVisible({
+        timeout: FIRST_RENDER_TIMEOUT_MS,
+      });
+      if (viewport.width > 768) {
+        const right = page.locator('.app__main > [data-region="right"]');
+        await page
+          .getByRole('button', { name: 'Right region', exact: true })
+          .click();
+        await right.getByRole('button', { name: /^Changes/ }).click();
+      }
+      // The old fault redrew 7,000 times in two seconds and never stopped.
+      const redrawn = () =>
+        page.evaluate(async () => {
+          let count = 0;
+          const observer = new MutationObserver((records) => {
+            count += records.length;
+          });
+          observer.observe(document.body, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            characterData: true,
+          });
+          await new Promise((done) => setTimeout(done, 2_000));
+          observer.disconnect();
+          return count;
+        });
+      await expect.poll(redrawn, { timeout: 20_000 }).toBeLessThanOrEqual(60);
+    });
+
   test.describe('on a wide touch tablet', () => {
     test.use({
       viewport: { width: 1440, height: 1000 },

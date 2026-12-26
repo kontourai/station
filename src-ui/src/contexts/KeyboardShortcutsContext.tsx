@@ -405,7 +405,9 @@ export function shouldIgnoreShortcut(
         !targetElement.closest(
           // The boxes a message is written in: a chat's, and a page's own.
           '[data-chat-workspace] [data-surface=composer], .start-composer',
-        )),
+        )) &&
+      // The press that showed the chat put the cursor there; the next hides it.
+      (shortcut.id !== 'dock.toggle' || !targetElement.closest('#chat-dock')),
   );
 }
 

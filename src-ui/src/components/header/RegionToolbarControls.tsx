@@ -12,7 +12,7 @@ import {
   useShortcutDisplayLookup,
 } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
-import { panelHasFocus } from '../../regions/leave-panel';
+import { focusChat, focusPage, panelHasFocus } from '../../regions/leave-panel';
 import { usePanelChat, usePanelNotice } from '../../regions/panel-marks';
 import type { RegisteredSurface } from '../../regions/region-model';
 import { LazyBoundary } from '../LazyBoundary';
@@ -38,8 +38,6 @@ export const loadFoldedRegionMenu = () =>
   import('./FoldedRegionMenu').then((module) => ({
     default: module.FoldedRegionMenu,
   }));
-
-const DOCK_WHEN = { not: 'composerFocused' } as const;
 
 /**
  * How a region's edge is drawn inside the frame — the three states a toggle
@@ -106,9 +104,6 @@ function RegionShortcut({
     [...shortcut.modifiers],
     `Toggle ${surface.title} region`,
     onToggle,
-    true,
-    0,
-    DOCK_WHEN,
   );
   return null;
 }
@@ -287,9 +282,19 @@ function ConnectedRegionToolbarControls() {
             // workbench mounts to answer: toggling would persist a visible
             // Chat region that renders nothing on this route.
             requestCenterChatPage();
+            focusPage();
             return;
           }
+          // The press that shows the chat is a wish to write in it.
+          const dock = document.getElementById('chat-dock');
+          const writing = dock?.contains(document.activeElement);
+          const shown = dock
+            ?.querySelector('textarea')
+            ?.getClientRects().length;
           toggleSurface(surface);
+          if (surface.id !== 'chat') return;
+          if (!shown) focusChat();
+          else if (writing) focusPage();
         }}
       />
     ) : (

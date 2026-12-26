@@ -9,9 +9,10 @@ export function panelHasFocus(region: DockRegionId): boolean {
 }
 
 /** Loaded when it is needed: nothing at the start asks for it. */
-export function focusPage(): void {
+const focus = (where: 'focusPage' | 'focusChat') => () =>
   void import('./focus-page').then(
-    (module) => module.focusPage(),
+    (module) => module[where](),
     () => undefined,
   );
-}
+export const focusPage = focus('focusPage');
+export const focusChat = focus('focusChat');

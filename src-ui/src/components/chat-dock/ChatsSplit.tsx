@@ -18,13 +18,32 @@ import { Keycap } from '../Keycap';
 /** The list at its width and a chat whose message box shows every control. */
 const LIST_AND_CHAT = 700;
 
+/** The list stays hidden on this device until somebody shows it again. */
+const HIDDEN_KEY = 'station:chats-list-hidden:v1';
+function readHidden(): boolean {
+  try {
+    return localStorage.getItem(HIDDEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function writeHidden(hidden: boolean) {
+  try {
+    if (hidden) localStorage.setItem(HIDDEN_KEY, '1');
+    else localStorage.removeItem(HIDDEN_KEY);
+  } catch {
+    /* Storage is optional presentation state. */
+  }
+}
+
 export function ChatsSplit(props: ChatDockInboxPanelProps) {
   // Beside a side panel in a small window the list gives way to the chat. Asked
   // for, it takes the chat's place until one is picked.
   const { workspaceWidth } = useChatWorkspacePreview();
   const narrow = workspaceWidth > 0 && workspaceWidth < LIST_AND_CHAT;
   const [choice, setChoice] = useState<{ narrow: boolean; open: boolean }>();
-  const open = choice?.narrow === narrow ? choice.open : !narrow;
+  const open =
+    choice?.narrow === narrow ? choice.open : !narrow && !readHidden();
   const active = props.activeChatSessionId;
   const shownFor = useRef(active);
   useEffect(() => {
@@ -38,6 +57,7 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
   const toggle = () => {
     const restoreFocus = listRef.current?.contains(document.activeElement);
     setChoice({ narrow, open: !open });
+    if (!narrow) writeHidden(open);
     if (restoreFocus) requestAnimationFrame(() => toggleRef.current?.focus());
   };
 
