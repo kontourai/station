@@ -438,6 +438,16 @@ describe('the chat details card', () => {
     await waitFor(() => expect(card.action?.label).toBe('Open in Review room'));
   });
 
+  // Owner's drawing (2026-12-26): with Chat workspace a line about a folder
+  // opens the folder (Open files) and nothing else; the Project is one press
+  // away in Details' first line.
+  test('with the Chat workspace preview, the folder line offers no page to open', async () => {
+    previews.ids = ['chat-workspace'];
+    await renderPane();
+    await waitFor(() => expect(card.rendered).toBe(true));
+    expect(card.action).toBeUndefined();
+  });
+
   test("without the chat's id, offers the project rather than Chats", async () => {
     await renderPane({ conversationId: undefined, id: '' });
     await waitFor(() => expect(card.rendered).toBe(true));

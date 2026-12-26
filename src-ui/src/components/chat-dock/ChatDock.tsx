@@ -5101,7 +5101,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   onSelect: () =>
                     actions().openLayout(projectSlug, sessionContextLayoutSlug),
                 }
-            : projectSlug
+            : // A line about a folder opens the folder: with Chat workspace
+              // it offers only Open files, and the Project is one press away
+              // in Details' first line (owner's drawing, 2026-12-26).
+              projectSlug && !chatWorkspace
               ? {
                   label: 'Open project',
                   onSelect: () => actions().setProject(projectSlug),
@@ -5159,6 +5162,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     sessionContextOpensChats,
     sessionContextChatId,
     sessionContextLayoutName,
+    chatWorkspace,
     gitStatus,
     backgroundTasksRunningCount,
     backgroundTasksFinishedCount,
