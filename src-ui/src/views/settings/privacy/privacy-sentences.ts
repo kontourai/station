@@ -105,7 +105,7 @@ export function linksLine(
 }
 
 /** A past moment: the time today, the date and time before that. */
-export function pastTime(at: number, now: number): string {
+function pastTime(at: number, now: number): string {
   return new Date(at).toDateString() === new Date(now).toDateString()
     ? clockTime(at, now)
     : formatDateTime(new Date(at).toISOString(), 'an unknown time');

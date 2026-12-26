@@ -20,9 +20,9 @@ const SUMMARIES: Readonly<Record<string, string>> = {
   distributionProfile:
     'Choose the layout sources offered to Projects. Changes apply after restarting Station.',
   otelTelemetryEndpoint:
-    'Where your collector listens, for example https://otel.example.com. Without one, Station uses OTEL_EXPORTER_OTLP_ENDPOINT if it is set.',
+    'Where your collector listens, for example https://otel.example.com.',
   productTelemetryEndpoint:
-    'The full address your receiver takes reports at. Without one, Station uses STATION_PRODUCT_TELEMETRY_ENDPOINT if it is set.',
+    'The full address at which your receiver takes reports.',
   registryUrl:
     'Source for installable resources. Applies after restarting Station.',
   terminalShell: 'Choose the shell used by Station terminals on the host.',

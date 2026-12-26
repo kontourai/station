@@ -89,3 +89,7 @@
 .privacy-counts + .privacy-note {
   margin-top: var(--k-space-2);
 }
+/* A custom row stands alone in its fieldset, but not alone in the list. */
+.privacy-fields .setting-managed-fieldset .page-row {
+  padding-block-start: var(--k-space-4);
+}

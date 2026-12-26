@@ -7,8 +7,7 @@ import { PageRow } from '../../../components/PageRow';
 import { ErrorState, SkeletonBlock } from '../../../components/state';
 import { useApiBase } from '../../../contexts/ApiBaseContext';
 import type { UsageReceiver } from '../../../hooks/useUsageSharing';
-import { formatDateTime } from '../../../utils/relativeTime';
-import { pastTime } from './privacy-sentences';
+import { clockTime, formatDateTime } from '../../../utils/relativeTime';
 
 const LIMIT = 50;
 
@@ -24,6 +23,14 @@ const NOT_SENT: Partial<Record<TelemetryOutboxEntry['reason'], string>> = {
   rejected: 'The receiver refused it',
   invalid: 'Not sent: it was not valid',
 };
+
+function sentWhen(recordedAt: string): string {
+  const at = new Date(recordedAt);
+  const now = new Date();
+  return at.toDateString() === now.toDateString()
+    ? `Today, ${clockTime(at.getTime(), now.getTime())}`
+    : formatDateTime(recordedAt);
+}
 
 const isSent = (entry: TelemetryOutboxEntry) => entry.outcome === 'sent';
 
@@ -58,7 +65,7 @@ export function SentReports({ receiver }: { receiver: UsageReceiver }) {
           : !entries
             ? 'Reading this Station’s record.'
             : last
-              ? pastTime(Date.parse(last.recordedAt), Date.now())
+              ? sentWhen(last.recordedAt)
               : 'Nothing has been sent.'
       }
       control={
