@@ -1700,6 +1700,47 @@ test('a Project this Station does not have reads as missing, not as an unavailab
   expect(screen.queryByRole('button', { name: 'Open room' })).toBeNull();
 });
 
+test('a Project whose setup was cut off finishes and opens by itself, channels included', async () => {
+  const original = vi.mocked(fetch).getMockImplementation()!;
+  let finished = false;
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    const { pathname } = new URL(String(input));
+    if (pathname === '/api/projects/team/identity/prepare') {
+      finished = true;
+      return Response.json({
+        success: true,
+        data: {
+          identity: {
+            schemaVersion: 1,
+            id: 'prj_team',
+            repos: [{ kind: 'local-only', id: 'local:team' }],
+            createdAt: at,
+            updatedAt: at,
+          },
+          association: {
+            portableProjectId: 'prj_team',
+            localProjectId: 'project',
+            localProjectSlug: 'team',
+          },
+        },
+      });
+    }
+    if (
+      !finished &&
+      (pathname === '/api/projects/team/room' ||
+        pathname === '/api/projects/team/channels')
+    )
+      return Response.json(
+        { error: { code: 'project_identity_not_prepared' } },
+        { status: 409 },
+      );
+    return original(input, init);
+  });
+  mount();
+  await screen.findByRole('textbox', { name: 'Message the project' });
+  expect(screen.queryByText('Channels unavailable')).toBeNull();
+});
+
 // #4855 round 3: a coarse clock, and a late Agent acknowledgement.
 test('a thread seek keeps paging when successive reads share a timestamp', async () => {
   // A privacy-rounded clock gives quick reads the same `dataUpdatedAt`; the

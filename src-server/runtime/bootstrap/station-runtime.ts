@@ -5777,6 +5777,7 @@ export class StationRuntime {
                 this.projectService,
                 this.repositoryAcquisitions,
               ),
+              (slug) => this.projectService.completeProject(slug),
             ),
           validateProjectTools: async (slug, spec, input) => {
             this.assertAgentMayWork(slug);

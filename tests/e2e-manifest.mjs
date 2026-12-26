@@ -449,6 +449,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
       'Read-only live shell and new-project form; writes only this browser context’s device-local inbox scope and theme.',
     'tests/chat-history-reopen.spec.ts':
       'Owns a unique temporary SQLite directory; shell requests are page-scoped fixtures and the store is closed and removed in finally.',
+    'tests/left-panel.spec.ts':
+      'Page-scoped Project, chat and request fixtures; opens the Chats page and the dock list in the browser only.',
     'tests/sidebar-geometry.spec.ts':
       'Page-scoped Project and layout fixtures, browser-local workspace map collapse and keyboard focus.',
     'tests/mobile-dock-clearance.spec.ts':
@@ -504,6 +506,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/diagnostics-bundle.spec.ts',
     'tests/monitoring-and-chrome.spec.ts',
     'tests/keyboard-shortcuts.spec.ts',
+    'tests/left-panel.spec.ts',
     'tests/sidebar-geometry.spec.ts',
     'tests/project-lifecycle.spec.ts',
     'tests/project-forms.spec.ts',
@@ -1097,6 +1100,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'Global ⌘/ shortcuts cheatsheet: opens, derives friendly categories + kbd hints from the registry, Esc closes.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/left-panel.spec.ts',
+    bucket: 'product',
+    surface: 'Shell',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'The left panel lists no chats on desktop and phone; its Chats row counts what needs the person and leads to every chat, and a search finds an old chat in a folded section of the Chats page and the dock list.',
     exceptions: [],
   },
   {

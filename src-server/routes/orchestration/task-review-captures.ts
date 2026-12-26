@@ -52,6 +52,8 @@ export function createTaskReviewCaptureRoutes(deps: {
   localProjectIdFor(identity: string): string | undefined;
   authorizeProject: BrowserProjectAuthorizer;
   isStationInternalRequest(request: Request): boolean;
+  /** Whether a request may be an agent's; see the browser pane's routes. */
+  isAgentRequest(request: Request): boolean;
   isRequestPrincipalCurrent(request: Request): boolean;
 }) {
   const app = new Hono();
@@ -82,6 +84,15 @@ export function createTaskReviewCaptureRoutes(deps: {
   app.use('/:taskId/review/captures/*', captureBoundary);
   app.use('/:taskId/review/walkthroughs', captureBoundary);
   app.use('/:taskId/review/walkthroughs/*', captureBoundary);
+  // Listing live browser sessions, or taking a picture of one, is a person's
+  // here. An agent has its own tool, which knows its chat.
+  const peopleOnly = async (c: Context, next: () => Promise<void>) =>
+    (c.req.method === 'POST' || c.req.path.endsWith('/capture-sessions')) &&
+    deps.isAgentRequest(c.req.raw)
+      ? c.json({ success: false, code: 'not-found', error: 'Not found.' }, 404)
+      : next();
+  app.use('/:taskId/review/capture-sessions', peopleOnly);
+  app.use('/:taskId/review/captures', peopleOnly);
   app.onError((error, c) => {
     if (error instanceof FeaturePreviewDisabledError)
       return c.json(error.refusal, 404);

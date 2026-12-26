@@ -46,7 +46,10 @@ beforeEach(() => {
   db.exec(RECORDED_CHANGES_MIGRATION);
 });
 
-afterEach(() => rmSync(home, { recursive: true, force: true }));
+afterEach(() => {
+  db.close();
+  rmSync(home, { recursive: true, force: true });
+});
 
 describe('who changed a Task', () => {
   test('records what changed, by whom, and keeps the sign-in out of it', async () => {

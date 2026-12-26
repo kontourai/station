@@ -4,6 +4,7 @@ import type {
   ProjectMembershipScope,
 } from '@kontourai/station-contracts/project-membership';
 import type { ProjectRoomActor } from '@kontourai/station-contracts/project-room';
+import { ProjectIdentityNotPreparedError } from '../../domain/project-file-transactions.js';
 import { parseProjectPortableIdentity } from '../../domain/project-identity-record.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { assertSafeLayoutPathSegment } from '../../domain/storage-adapter.js';
@@ -109,7 +110,10 @@ export function createProjectRoomAccess(
     const result = await revision.withCurrentRead(async (project) => {
       try {
         const record = deps.manifests.readRecord(slug);
-        if (!record) throw new ProjectMembershipRefusal('conflict');
+        if (!record)
+          throw new ProjectIdentityNotPreparedError(
+            `Project '${slug}' has no identity yet`,
+          );
         const identity = parseProjectPortableIdentity(record);
         const scope: ProjectMembershipScope = {
           stationId: deps.stationId,
@@ -142,7 +146,8 @@ export function createProjectRoomAccess(
       } catch (error) {
         if (
           error instanceof ProjectMembershipRefusal ||
-          error instanceof ProjectRoomRefusal
+          error instanceof ProjectRoomRefusal ||
+          error instanceof ProjectIdentityNotPreparedError
         )
           return { ok: false as const, error };
         throw error;

@@ -59,6 +59,7 @@ describe('reviewed GitHub FIFO schema compatibility', () => {
       'github',
       'matrix',
       'endsWith',
+      'startsWith',
       'format',
       `return (${expression});`,
     );
@@ -68,6 +69,8 @@ describe('reviewed GitHub FIFO schema compatibility', () => {
       );
     const endsWith = (value: unknown, suffix: string) =>
       String(value).endsWith(suffix);
+    const startsWith = (value: unknown, prefix: string) =>
+      String(value).startsWith(prefix);
     const groups = new Set<string>();
     for (let number = 10; number < 20; number++) {
       for (let shard = 1; shard <= 16; shard++) {
@@ -83,7 +86,13 @@ describe('reviewed GitHub FIFO schema compatibility', () => {
           ref: 'ref',
           sha: 'sha',
         };
-        const group = evaluate(github, { shard }, endsWith, format) as string;
+        const group = evaluate(
+          github,
+          { shard },
+          endsWith,
+          startsWith,
+          format,
+        ) as string;
         // Independent restatement of ci.yml's table, not read from it.
         const slot = ['even', 'odd', 'third', 'fourth', 'fifth'][
           (((number % 10) % 5) + shard - 1) % 5
@@ -111,7 +120,7 @@ describe('reviewed GitHub FIFO schema compatibility', () => {
       ref: 'candidate',
       sha: 'abc',
     };
-    expect(evaluate(github, { shard: 1 }, endsWith, format)).toBe(
+    expect(evaluate(github, { shard: 1 }, endsWith, startsWith, format)).toBe(
       'ci-fast-shard-1-merge_group-candidate-abc-',
     );
     const releaseBot = (login: string, repo: string) => ({
@@ -138,6 +147,7 @@ describe('reviewed GitHub FIFO schema compatibility', () => {
           releaseBot('station-automation[bot]', 'kontourai/station'),
           { shard },
           endsWith,
+          startsWith,
           format,
         ),
       ).toBe('ci-pr-release-bot');
@@ -146,6 +156,7 @@ describe('reviewed GitHub FIFO schema compatibility', () => {
           releaseBot('station-automation[bot]', 'someone/station'),
           { shard },
           endsWith,
+          startsWith,
           format,
         ),
       ).toMatch(/^ci-pr-shards-(even|odd|third|fourth|fifth)$/);
@@ -154,6 +165,7 @@ describe('reviewed GitHub FIFO schema compatibility', () => {
           releaseBot('octocat', 'kontourai/station'),
           { shard },
           endsWith,
+          startsWith,
           format,
         ),
       ).toMatch(/^ci-pr-shards-(even|odd|third|fourth|fifth)$/);

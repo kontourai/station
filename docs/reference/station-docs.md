@@ -389,13 +389,8 @@ action name for its description; approvals sit beside selected actions.
 controls source availability across all Projects on this Station. External sources
 also offer **Check for new tools** and **Edit connection**; built-in sources do not. Station-classified reads
 default to Always allow; changes and unknown actions default to Ask me on
-Station and Claude. An engine's own tool servers have their own section, as do
-**Station's instructions** and **Browser tools**. Browser delivery currently connects
-Claude Code to Station's Project browser; other engines show its unavailability. Changes apply to new chats.
-Claude and Codex can keep their configured harness MCP integrations while adding
-Station's selections. Claude also offers native on-demand tool loading. Generic
-connected engines receive whole integrations and disclose unsupported restrictions.
-The [Agent guide](../guides/agent-configuration.md#mcp-tool-configuration) owns setup and limits.
+Station and Claude: the action waits for your approval.
+Changes apply to new chats.
 
 Mutating tools remain subject to their authorization and approval rules.
 Inspect the specific tool result and the approval or execution evidence
@@ -403,6 +398,16 @@ available for that operation. A successful tool response alone does not prove
 that a Flow receipt was persisted or that a gate passed. See the
 [Session API](session-api.md) for the current request, decision, and evidence
 surfaces.
+
+### What each engine receives
+
+An engine's own tool servers have their own section, as do
+**Station's instructions** and **Browser tools**. Browser delivery currently connects
+Claude Code to Station's Project browser; other engines show its unavailability.
+Claude and Codex can keep their configured harness MCP integrations while adding
+Station's selections. Claude also offers native on-demand tool loading. Generic
+connected engines receive whole integrations and disclose unsupported restrictions.
+The [Agent guide](../guides/agent-configuration.md#mcp-tool-configuration) owns setup and limits.
 
 ## Trust, gates, evidence, and receipts
 

@@ -352,3 +352,24 @@ test('a Project this Station does not have lists nothing and offers no retry', a
   expect(screen.queryByText("Couldn't load channels")).toBeNull();
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 });
+
+test('a Project whose setup was cut off leads to where it can be finished', async () => {
+  const fetchMock = vi.mocked(fetch);
+  const real = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (input, init) =>
+    new URL(String(input)).pathname === '/api/projects/team/channels'
+      ? Response.json(
+          { error: { code: 'project_identity_not_prepared' } },
+          { status: 409 },
+        )
+      : real(input, init),
+  );
+  const onOpenChannel = vi.fn();
+  renderList({ onOpenChannel }, { sidebar: true });
+  await userEvent
+    .setup()
+    .click(await screen.findByRole('button', { name: 'Finish setup…' }));
+  expect(onOpenChannel).toHaveBeenCalledWith(undefined);
+  expect(screen.queryByText("Couldn't load channels")).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+});
