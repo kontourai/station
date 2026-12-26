@@ -4,7 +4,6 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
 import { Button } from '../Button';
-import { EngineInstallHint } from '../engine-install/EngineInstallHint';
 import {
   LookingForEngine,
   SETTINGS_UNREADABLE_LINE,
@@ -15,6 +14,12 @@ import { LazyBoundary } from '../LazyBoundary';
 import './EngineChoice.css';
 import './HomeSlotNarrow.css';
 import { type InstallCheckState, useWatchInstall } from './install-check';
+
+/** Only for a device that may not install: it shows what to run instead. */
+const loadEngineInstallHint = () =>
+  import('../engine-install/EngineInstallHint').then((module) => ({
+    default: module.EngineInstallHint,
+  }));
 
 /** Only after an install that ended well and left nothing to find. */
 const loadInstalledButNotFound = () =>
@@ -176,10 +181,12 @@ function NativeCard({
         </p>
       )}
       {viewer && recipe ? (
-        <EngineInstallHint
-          name={engine.name}
-          recipe={recipe}
-          devicePresentation={devicePresentation}
+        <LazyBoundary
+          load={loadEngineInstallHint}
+          surface={{ id: 'engine-install-hint', label: 'how to install it' }}
+          pending={null}
+          shareAcrossMounts
+          componentProps={{ name: engine.name, recipe, devicePresentation }}
         />
       ) : viewer ? (
         <p className="engine-choice__line">

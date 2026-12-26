@@ -218,7 +218,7 @@ describe('the three engine cards', () => {
     expect(screen.getByText('Needs Node.js')).toBeTruthy();
   });
 
-  test('a person who is not the operator gets the command to run on the computer, not a button', () => {
+  test('a person who is not the operator gets the command to run on the computer, not a button', async () => {
     host.installer = {
       claude: { data: null, isSuccess: true },
       codex: { data: null, isSuccess: true },
@@ -226,7 +226,7 @@ describe('the three engine cards', () => {
     host.presentation = { deviceClass: 'paired', hostName: 'Studio Mac' };
     mount();
     expect(screen.queryByRole('button', { name: /^Install / })).toBeNull();
-    expect(screen.getByText(CLAUDE.command)).toBeTruthy();
+    expect(await screen.findByText(CLAUDE.command)).toBeTruthy();
     expect(screen.getByText(CODEX.command)).toBeTruthy();
     // The shared host instruction, with the command and Copy, on each card.
     expect(
@@ -237,7 +237,7 @@ describe('the three engine cards', () => {
     ).toHaveLength(2);
   });
 
-  test('a viewer’s card names the computer once: the host line and the Node.js line give way to the instruction that carries them', () => {
+  test('a viewer’s card names the computer once: the host line and the Node.js line give way to the instruction that carries them', async () => {
     host.installer = {
       claude: { data: null, isSuccess: true },
       codex: { data: null, isSuccess: true },
@@ -248,6 +248,9 @@ describe('the three engine cards', () => {
       const card = screen
         .getByRole('heading', { name })
         .closest('li') as HTMLElement;
+      await within(card).findByText(
+        /Install it on Studio Mac\. Engines run there/,
+      );
       expect(
         (card.textContent ?? '').match(/Studio Mac/g),
         `${name} names the computer once`,
@@ -288,7 +291,7 @@ describe('the three engine cards', () => {
     expect(screen.queryByText(CLAUDE.command)).toBeNull();
   });
 
-  test('once the host answers, the operator’s Install works and a viewer’s copy-only card replaces it', () => {
+  test('once the host answers, the operator’s Install works and a viewer’s copy-only card replaces it', async () => {
     host.installer = {
       claude: { data: undefined, isSuccess: false },
       codex: { data: undefined, isSuccess: false },
@@ -307,7 +310,7 @@ describe('the three engine cards', () => {
       name: 'Claude Code',
     });
     expect(screen.queryByRole('button', { name: 'Install Codex' })).toBeNull();
-    expect(screen.getByText(CODEX.command)).toBeTruthy();
+    expect(await screen.findByText(CODEX.command)).toBeTruthy();
   });
 
   test('when the installer read failed, each card says it could not check and offers Try again instead of Install', () => {
@@ -346,16 +349,16 @@ describe('the three engine cards', () => {
     expect(onInstall).not.toHaveBeenCalled();
   });
 
-  test('a refusal is not a failed read: the viewer’s card has the command and no could-not-check line', () => {
+  test('a refusal is not a failed read: the viewer’s card has the command and no could-not-check line', async () => {
     host.installer = {
       claude: { data: null, isSuccess: true },
       codex: { data: null, isSuccess: true },
     };
     host.presentation = { deviceClass: 'paired', hostName: 'Studio Mac' };
     mount();
+    expect(await screen.findByText(CLAUDE.command)).toBeTruthy();
     expect(screen.queryByText(/couldn’t check this install/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
-    expect(screen.getByText(CLAUDE.command)).toBeTruthy();
   });
 
   test('while the read is only loading, Install stays inert and no line shows', () => {
