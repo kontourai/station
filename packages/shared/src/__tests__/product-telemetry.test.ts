@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import {
+  agreedToEarlierLiteWording,
   FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION,
   hasCurrentLiteTelemetryNotice,
   LITE_TELEMETRY_INVENTORY_REVISION,
@@ -10,6 +11,7 @@ import {
   parseProductTelemetryBatch,
   parseStationDailyPing,
   parseTelemetryFeedback,
+  renderLiteTelemetryInventory,
 } from '../product-telemetry.js';
 
 const batch = () => ({
@@ -473,6 +475,46 @@ test('feedback skip is a local dismissal and cannot be submitted', () => {
     action: 'tier-lowered',
     reason: 'privacy',
   });
+});
+
+test('new words for the daily report ask again without changing its fields', async () => {
+  vi.resetModules();
+  vi.doMock(
+    '@kontourai/station-contracts/product-telemetry',
+    async (importOriginal) => {
+      const original =
+        await importOriginal<
+          typeof import('@kontourai/station-contracts/product-telemetry')
+        >();
+      return {
+        ...original,
+        LITE_DISCLOSURE_WORDING_REVISION:
+          original.LITE_DISCLOSURE_WORDING_REVISION + 1,
+      };
+    },
+  );
+  try {
+    const revised = await import('../product-telemetry.js');
+    expect(revised.renderLiteTelemetryInventory()).toBe(
+      renderLiteTelemetryInventory(),
+    );
+    const daily = {
+      confirmations: {
+        kontour: {
+          publisher: 'kontour',
+          tier: 'lite',
+          inventoryRevision: LITE_TELEMETRY_INVENTORY_REVISION,
+          confirmedAt: '2026-10-12T10:00:00.000Z',
+          via: 'settings',
+        },
+      },
+    };
+    expect(agreedToEarlierLiteWording(daily, 'kontour')).toBe(false);
+    expect(revised.agreedToEarlierLiteWording(daily, 'kontour')).toBe(true);
+  } finally {
+    vi.doUnmock('@kontourai/station-contracts/product-telemetry');
+    vi.resetModules();
+  }
 });
 
 test('Lite notice scopes throughput to conversations run in Station and excludes outside CLI use', () => {

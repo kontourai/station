@@ -9,7 +9,18 @@ export const PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_CAPABILITY =
   'productTelemetryAcknowledgement';
 
 // Revision 2 corrects the disclosure's earlier overstatement of anonymity.
-export const FULL_DISCLOSURE_WORDING_REVISION = 2;
+// Revision 3 calls the daily part of it a report, no longer "anonymous".
+export const FULL_DISCLOSURE_WORDING_REVISION = 3;
+
+/**
+ * The words the daily report was agreed to under. Raise it when they change in
+ * a way that matters to the answer: Station then asks everybody who said yes
+ * once more, and sends nothing for them until they answer. It is part of the
+ * consent only, never of what is sent.
+ *
+ * Revision 2 no longer calls the report "anonymous".
+ */
+export const LITE_DISCLOSURE_WORDING_REVISION = 2;
 
 export const TELEMETRY_TIERS = ['off', 'lite', 'full'] as const;
 export type TelemetryTier = (typeof TELEMETRY_TIERS)[number];

@@ -21,6 +21,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { withOperatorPrincipal } from '../../__test-utils__/operator-principal.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../domain/config-loader.js';
+import { mergeAppConfigUpdate } from '../../domain/config-loader-app.js';
 import { createUsageTelemetryDisclosureRoutes } from '../../routes/operations/usage-telemetry-disclosure.js';
 import { createConfigRoutes } from '../../routes/system/config.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
@@ -1034,6 +1035,172 @@ test('sharing that was already on goes on without a gap after an update and a ch
   vi.setSystemTime('2026-10-15T10:00:00Z');
   await updated.live.flushDaily();
   expect(enginesSent(sink.payloads)).toEqual([['claude'], ['codex']]);
+});
+
+/** The settings file, as far as the sharing choice reads and writes it. */
+function settingsStore(initial: AppConfig) {
+  const store = {
+    saved: initial,
+    fail: false,
+    loadAppConfig: async () => store.saved,
+    mutateAppConfig: async (
+      mutate: (
+        current: Readonly<AppConfig>,
+      ) => Partial<AppConfig> | Promise<Partial<AppConfig>>,
+    ) => {
+      if (store.fail) throw new Error('The settings are read-only');
+      store.saved = mergeAppConfigUpdate(
+        store.saved,
+        await mutate(store.saved),
+      );
+      return store.saved;
+    },
+  };
+  return store;
+}
+/** A home whose saved choice an earlier version of Station confirmed. */
+async function answeredUnderEarlierWords(
+  endpoint: string,
+  telemetryTier: AppConfig['telemetryTier'],
+  receipts: 'earlier' | 'none' = 'earlier',
+  env: NodeJS.ProcessEnv = {},
+) {
+  const before = await service(endpoint, { telemetryTier }, env);
+  await before.live.stationStarted();
+  await countUse(before.live, '2026-10-13', 'claude');
+  await before.live.shutdown();
+  const path = join(before.home, 'config', 'telemetry-daily.json');
+  const state = JSON.parse(await readFile(path, 'utf8'));
+  if (receipts === 'none') {
+    delete state.confirmations;
+    delete state.sharingSince;
+  } else
+    for (const receipt of Object.values(state.confirmations) as Array<{
+      inventoryRevision: string;
+    }>)
+      receipt.inventoryRevision = 'the words that said anonymous';
+  await writeFile(path, JSON.stringify(state));
+  const store = settingsStore(before.config);
+  const start = async () => {
+    const live = new UsageTelemetryService({
+      homeDir: before.home,
+      appConfig: store.saved,
+      configStore: store,
+      version: '1.2.4',
+      env: { STATION_STDOUT_HANDSHAKE: '1', ...env },
+      logger: { warn: vi.fn() },
+    });
+    services.push(live);
+    await live.stationStarted();
+    return live;
+  };
+  return { store, start };
+}
+
+test.each(['earlier', 'none'] as const)(
+  'a yes given under earlier words is asked about once more, and sends nothing until then (%s receipts)',
+  async (receipts) => {
+    const sink = await receiver();
+    const { store, start } = await answeredUnderEarlierWords(
+      sink.endpoint,
+      { kontour: 'lite', operator: 'lite' },
+      receipts,
+    );
+    vi.setSystemTime('2026-10-14T10:00:00Z');
+    const live = await start();
+    // As open as on a new Station: no saved choice, no confirmation.
+    expect(store.saved.telemetryTier).toEqual({});
+    const status = await live.telemetryStatus();
+    expect(status.publishers.operator.userChoice).toBeUndefined();
+    expect(status.publishers.operator.confirmationTier).toBeUndefined();
+    expect(status.liteConfirmations).toEqual({});
+    expect(status.askedAgain).toBe(true);
+    await live.flushDaily();
+    await countUse(live, '2026-10-14', 'codex');
+    vi.setSystemTime('2026-10-15T10:00:00Z');
+    await live.flushDaily();
+    expect(sink.payloads).toEqual([]);
+
+    // The same yes, now to the words shown today: only later days are sent.
+    await choose(live, store.saved, { operator: 'lite' }, 'onboarding');
+    expect((await live.telemetryStatus()).askedAgain).toBeUndefined();
+    store.saved = { ...store.saved, telemetryTier: { operator: 'lite' } };
+    await countUse(live, '2026-10-15', 'codex');
+    await countUse(live, '2026-10-16', 'ollama');
+    await live.shutdown();
+    vi.setSystemTime('2026-10-17T10:00:00Z');
+    const again = await start();
+    expect(store.saved.telemetryTier).toEqual({ operator: 'lite' });
+    await again.flushDaily();
+    expect(enginesSent(sink.payloads)).toEqual([['ollama']]);
+  },
+);
+
+test('a no given under earlier words stands and is not asked about again', async () => {
+  const sink = await receiver();
+  const { store, start } = await answeredUnderEarlierWords(sink.endpoint, {
+    kontour: 'lite',
+    operator: 'off',
+  });
+  vi.setSystemTime('2026-10-14T10:00:00Z');
+  const live = await start();
+  expect(store.saved.telemetryTier).toEqual({ operator: 'off' });
+  const { publishers, liteConfirmations } = await live.telemetryStatus();
+  expect(publishers.operator).toMatchObject({ tier: 'off', userChoice: 'off' });
+  expect(liteConfirmations.operator).toMatchObject({ tier: 'off' });
+  expect(liteConfirmations.kontour).toBeUndefined();
+});
+
+test('Detailed chosen under earlier words is asked about once more too', async () => {
+  const sink = await receiver();
+  const { store, start } = await answeredUnderEarlierWords(sink.endpoint, {
+    kontour: 'off',
+    operator: 'full',
+  });
+  vi.setSystemTime('2026-10-14T10:00:00Z');
+  const live = await start();
+  expect(store.saved.telemetryTier).toEqual({ kontour: 'off' });
+  await flush(live);
+  expect(sink.payloads).toEqual([]);
+});
+
+test('while the settings cannot be written, an earlier yes still sends nothing', async () => {
+  const sink = await receiver();
+  const { store, start } = await answeredUnderEarlierWords(sink.endpoint, {
+    operator: 'lite',
+    kontour: 'lite',
+  });
+  store.fail = true;
+  vi.setSystemTime('2026-10-14T10:00:00Z');
+  const live = await start();
+  expect(store.saved.telemetryTier).toEqual({
+    operator: 'lite',
+    kontour: 'lite',
+  });
+  await countUse(live, '2026-10-14', 'codex');
+  vi.setSystemTime('2026-10-15T10:00:00Z');
+  await live.flushDaily();
+  await live.shutdown();
+  expect(sink.payloads).toEqual([]);
+  // The next start asks.
+  store.fail = false;
+  await (await start()).flushDaily();
+  expect(store.saved.telemetryTier).toEqual({});
+  expect(sink.payloads).toEqual([]);
+});
+
+test('a choice made in the environment is not a person to ask again', async () => {
+  const sink = await receiver();
+  const { start } = await answeredUnderEarlierWords(
+    sink.endpoint,
+    undefined,
+    'earlier',
+    { STATION_TELEMETRY_TIER: 'lite' },
+  );
+  vi.setSystemTime('2026-10-14T10:00:00Z');
+  const live = await start();
+  await live.flushDaily();
+  expect(enginesSent(sink.payloads)).toEqual([['claude']]);
 });
 
 test('Detailed keeps nothing from before it was confirmed', async () => {

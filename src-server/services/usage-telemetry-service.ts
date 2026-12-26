@@ -976,6 +976,8 @@ export class UsageTelemetryService {
       fullInventoryRevision: string;
       /** This host takes a choice and its receipts in one request. */
       bundledConsent: true;
+      /** An earlier yes was taken back because its words changed. */
+      askedAgain?: true;
     }
   > {
     await this.recoverPendingConsent();
@@ -1018,6 +1020,7 @@ export class UsageTelemetryService {
       },
       liteConfirmations: daily?.confirmations ?? {},
       liteNotices: daily?.notices ?? {},
+      ...(daily?.askedAgain ? { askedAgain: true as const } : {}),
       liteInventoryRevision: LITE_TELEMETRY_INVENTORY_REVISION,
       liteInventory: STATION_DAILY_FIELDS,
       fullInventoryRevision: FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION,
@@ -1551,8 +1554,44 @@ export class UsageTelemetryService {
     }
     return resume;
   }
+  /**
+   * Asks once more after the words of the daily report changed: the saved yes
+   * is taken back out of the settings, so the choice stands as open as on a
+   * new Station and nothing is sent until somebody answers. A no is kept. If
+   * the settings cannot be written, the old yes still sends nothing (its
+   * receipt is not renewed), and the next start tries again.
+   */
+  private async askAgainAfterNewWording(): Promise<void> {
+    const store = this.options.configStore;
+    if (this.publisher !== 'operator' || !store || this.consentPending())
+      return;
+    if (this.publishers.answersToAskAgain().length === 0) return;
+    try {
+      await this.withChoiceWriteLock(async (recoveryPending) => {
+        if (recoveryPending) throw recoveryPending;
+        // Read again under the lock: an answer given meanwhile stands.
+        const open = this.publishers.answersToAskAgain();
+        if (open.length === 0) return;
+        const updated = await store.mutateAppConfig((current) => ({
+          telemetryTier: Object.fromEntries(
+            open
+              .filter((id) => (current.telemetryTier?.[id] ?? 'off') !== 'off')
+              .map((id) => [id, undefined]),
+          ) as AppConfig['telemetryTier'],
+        }));
+        this.reconfigure(updated);
+        await this.publishers.rememberAskedAgain();
+      });
+    } catch (error) {
+      this.warn(
+        'The usage-sharing question could not be asked again; nothing is sent until it is answered.',
+        error,
+      );
+    }
+  }
   async stationStarted(): Promise<void> {
     await this.recoverPendingConsent();
+    await this.askAgainAfterNewWording();
     await this.pluginPublishers?.notice(
       (this.options.env ?? process.env).STATION_STDOUT_HANDSHAKE !== '1',
     );

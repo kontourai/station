@@ -2930,7 +2930,7 @@ describe('lifecycle instance state', () => {
 
   /** Starts an instance in `state` and returns what its banner wrote to stderr. */
   async function printedTelemetryGuidance(
-    state: 'fresh' | 'shown' | 'saved' | 'unfinished',
+    state: 'fresh' | 'shown' | 'saved' | 'unfinished' | 'earlier words',
     host?: string,
   ): Promise<string[]> {
     ensureDir(TEST_CWD);
@@ -2957,7 +2957,23 @@ describe('lifecycle instance state', () => {
         }),
       );
     if (state === 'shown') receipt('2020-01-01T00:00:00.000Z');
-    if (state === 'saved' || state === 'unfinished')
+    // A yes given under earlier words is asked about once more.
+    if (state === 'earlier words')
+      writeFileSync(
+        join(TEST_ALT_HOME, 'config', 'telemetry-daily.json'),
+        JSON.stringify({
+          confirmations: {
+            kontour: {
+              publisher: 'kontour',
+              tier: 'lite',
+              inventoryRevision: 'the words that said anonymous',
+              confirmedAt: '2020-01-01T00:00:00.000Z',
+              via: 'settings',
+            },
+          },
+        }),
+      );
+    if (state !== 'fresh' && state !== 'shown')
       writeFileSync(
         join(TEST_ALT_HOME, 'config', 'app.json'),
         JSON.stringify({
@@ -3003,7 +3019,7 @@ describe('lifecycle instance state', () => {
     return stderr.mock.calls.map(([message]) => String(message));
   }
 
-  it.each(['fresh', 'shown', 'saved', 'unfinished'] as const)(
+  it.each(['fresh', 'shown', 'saved', 'unfinished', 'earlier words'] as const)(
     'prints confirmation instructions only for an outstanding telemetry choice (%s)',
     async (state) => {
       const printed = await printedTelemetryGuidance(state);
