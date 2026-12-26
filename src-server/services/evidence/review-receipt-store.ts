@@ -84,6 +84,9 @@ interface FileReviewReceiptStoreOptions {
   beforeReceiptCommit?: () => void | Promise<void>;
 }
 
+/** The stores of this process: what tells them from a former one's. */
+const liveOwnerIds = new Set<string>();
+
 /** Immutable, content-addressed repository-local review receipt authority. */
 export class FileReviewReceiptStore
   implements ReviewReceiptStore, ReviewSubmissionStore
@@ -99,6 +102,7 @@ export class FileReviewReceiptStore
     private readonly projects: ReviewProjectWorkspaceResolver,
     options: FileReviewReceiptStoreOptions,
   ) {
+    liveOwnerIds.add(this.#ownerId);
     this.#maxReceiptsPerProject =
       options.maxReceiptsPerProject ?? DEFAULT_MAX_RECEIPTS_PER_PROJECT;
     this.#coordinationDirectory = resolve(options.coordinationDirectory);
@@ -550,7 +554,7 @@ export class FileReviewReceiptStore
         record.phase === 'invoking' &&
         !currentOwnerActive;
       const deadForeignOwner =
-        record.ownerId !== this.#ownerId && !processIsAlive(record.ownerPid);
+        record.ownerId !== this.#ownerId && !ownerIsAlive(record);
       if (
         record.state === 'running' &&
         (lostSameOwnerInvocation || deadForeignOwner)
@@ -1166,6 +1170,15 @@ function validStoredCleanup(value: unknown): boolean {
     typeof input.reason === 'string' &&
     input.reason.length > 0
   );
+}
+
+/** Our own pid proves nothing: in a container every start gets the same one. */
+function ownerIsAlive(
+  record: Pick<StoredSubmission, 'ownerId' | 'ownerPid'>,
+): boolean {
+  return record.ownerPid === process.pid
+    ? liveOwnerIds.has(record.ownerId)
+    : processIsAlive(record.ownerPid);
 }
 
 function processIsAlive(pid: number): boolean {

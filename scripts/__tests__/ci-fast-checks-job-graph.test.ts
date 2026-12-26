@@ -63,6 +63,7 @@ type Job = {
 type Context = {
   event: string;
   action?: string;
+  prState?: 'open' | 'closed';
   /** Repository variables; unset ones read as ''. */
   vars?: Record<string, string>;
   retarget?: boolean;
@@ -227,6 +228,24 @@ function simulate(
     outputs: new Map(),
     shards: new Map(),
   };
+  const isPr = context.event === 'pull_request_target';
+  const github = new Map<string, unknown>([
+    ['event_name', context.event],
+    ['event.action', context.action ?? 'synchronize'],
+    [
+      'event.pull_request.state',
+      isPr ? (context.prState ?? 'open') : undefined,
+    ],
+    [
+      'event.pull_request.head.repo.full_name',
+      isPr ? context.headRepository : undefined,
+    ],
+    [
+      'event.changes.base',
+      context.retarget ? { ref: { from: 'release' } } : undefined,
+    ],
+    ['repository', context.repository],
+  ]);
   const pending = new Set(Object.keys(jobs));
   while (pending.size) {
     const ready = [...pending].find((id) =>
@@ -250,15 +269,7 @@ function simulate(
       const [head, ...rest] = path;
       if (head === 'github') {
         const key = rest.join('.');
-        if (key === 'event_name') return context.event;
-        if (key === 'event.action') return context.action ?? 'synchronize';
-        if (key === 'event.changes.base')
-          return context.retarget ? { ref: { from: 'release' } } : undefined;
-        if (key === 'repository') return context.repository;
-        if (key === 'event.pull_request.head.repo.full_name')
-          return context.event === 'pull_request_target'
-            ? context.headRepository
-            : undefined;
+        if (github.has(key)) return github.get(key);
         throw new Error(`unmodelled github context ${key}`);
       }
       if (head === 'vars' && rest.length === 1)
@@ -635,6 +646,16 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
       expect(state.shards.size).toBe(0);
     },
   );
+
+  test('a metadata edit after merge cannot overwrite the source title status', () => {
+    const state = simulate(readJobs(), {
+      ...sameRepositoryPr,
+      action: 'edited',
+      prState: 'closed',
+    });
+    expect(state.results.get('pr-title')).toBe('skipped');
+    expect(new Set(state.results.values())).toEqual(new Set(['skipped']));
+  });
 
   test('merge queue emits the independent title context without source dependencies', () => {
     const state = simulate(readJobs(), {

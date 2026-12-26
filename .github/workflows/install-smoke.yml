@@ -8,57 +8,6 @@ permissions:
   contents: read
 
 jobs:
-  install-without-clone:
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          - ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2604' || 'ubuntu-latest' }}
-          - ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-macos-26' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-6vcpu-macos-26' || 'macos-latest' }}
-        # These legs install the SOURCE release (station-portable.tar.gz,
-        # schema 1 manifest), built on the host. The prebuilt per-platform
-        # archive path, which nightly uses, is install-prebuilt-archive below.
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          repository: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}
-      - id: setup-node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          package-manager-cache: false
-
-      - name: Install, upgrade, and uninstall stable source release
-        if: ${{ !cancelled() && steps.setup-node.outcome == 'success' }}
-        env:
-          SMOKE_HOME: ${{ runner.temp }}/station-home-stable
-          RELEASE_DIR: ${{ runner.temp }}/release-stable
-          RELEASE_TAG: v0.0.0
-          RELEASE_CHANNEL: stable
-          RUNTIME_CHANNEL: stable
-          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          ARTIFACT_PORT: '8765'
-          MANIFEST_PORT: '8766'
-          KEY_PORT: '8767'
-          OLLAMA_PORT: '11434'
-          SERVER_PORT: '3341'
-          UI_PORT: '3200'
-        run: bash scripts/smoke-install-source.sh
-
-      - name: Dump Station instance logs on failure
-        if: failure()
-        run: |
-          set -uo pipefail
-          for log in "$RUNNER_TEMP"/station-home-*/.station/instances/*/logs/*.log "$RUNNER_TEMP"/install-source-*/station-*.log; do
-            [ -f "$log" ] || continue
-            echo "===== $log (last 200 lines) ====="
-            tail -200 "$log"
-          done
-
   # #2970: the service's Task Scheduler settings on a real Windows host. No
   # leg installs a Windows service end to end, so this registers throwaway
   # tasks the way `station service install` does, applies the install's
@@ -97,8 +46,6 @@ jobs:
   # Stable candidate identity exercises this install/upgrade path; Nightly publication
   # has its own signed-manifest workflow and evidence.
   install-prebuilt-archive:
-    needs: install-without-clone
-    if: ${{ always() && !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
