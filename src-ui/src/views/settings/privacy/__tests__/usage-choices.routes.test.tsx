@@ -1,10 +1,7 @@
 /** @vitest-environment jsdom */
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import {
-  DEFAULT_GRANT_PAIRING_SCOPE,
-  pairingScopePresetString,
-} from '@kontourai/station-contracts';
+import { pairingScopePresetString } from '@kontourai/station-contracts';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -400,7 +397,7 @@ test.each([
   },
   {
     caller: 'standard',
-    callerScope: DEFAULT_GRANT_PAIRING_SCOPE,
+    callerScope: pairingScopePresetString('standard'),
     enabled: { off: true, lite: true, full: false },
     limit:
       'This device can keep the choice or send less. Sending more is chosen on the computer Station runs on.',

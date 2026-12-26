@@ -174,10 +174,10 @@ describe('buildStationResetPlan', () => {
       'disableDefaultSkillRegistries',
       'distributionProfile',
       // Telemetry destinations and credential references are Station settings.
-      'productTelemetryEndpoint',
-      'productTelemetryKeyRef',
       'otelTelemetryEndpoint',
       'otelTelemetryKeyRef',
+      'productTelemetryEndpoint',
+      'productTelemetryKeyRef',
       // Permissions
       'defaultApprovalMode',
       'approvalGuardian',
