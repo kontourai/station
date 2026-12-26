@@ -3,12 +3,8 @@ import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { ACPStatus } from '@kontourai/station-contracts/acp';
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
-import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origin';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
-import {
-  type CanonicalRuntimeEvent,
-  SERVER_EVENTS,
-} from '@kontourai/station-contracts/runtime-events';
+import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { SCHEDULER_TOOL_NOT_ALLOWED_CODE } from '@kontourai/station-contracts/scheduler';
 import type { HomeRecoveryDisclosure } from '@kontourai/station-contracts/system-status';
 import { readStationHomeRecovery } from '@kontourai/station-shared/station-home-archive';
@@ -42,11 +38,6 @@ import {
 } from '../../services/automation/automation-ledger.js';
 import { AutomationStore } from '../../services/automation/automation-store.js';
 import { composeGitHubAutomationObservation } from '../../services/automation/github-poll.js';
-import { GitHubWebhookIntake } from '../../services/automation/github-webhook-intake.js';
-import {
-  observeGitHubWatch,
-  ReactiveWatchService,
-} from '../../services/automation/reactive-watch-service.js';
 import { IsolatedRepairController } from '../../services/automation/repair-controller.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { createStationRoutesResolver } from '../../services/connections/station-routes.js';
@@ -134,6 +125,7 @@ import {
   resolveManagedChatBinding,
 } from '../plugins/runtime-provider-resolution.js';
 import { createAgentActivitySessionReader } from './agent-activity-session-reader.js';
+import { configureGitHubWatches } from './github-watch-composition.js';
 import { wireNotificationDelivery } from './notification-delivery-wiring.js';
 import type { PullRequestFeedbackRuntime } from './runtime-pull-request-feedback.js';
 import type { ConfigureRuntimeRoutesContext } from './runtime-routes.js';
@@ -1420,95 +1412,5 @@ export function configureRuntimeSupportServices(
     agentActivityPublisher,
     /** #4508: the follow-up lead wake, for the inbox's placement re-check. */
     taskFollowUpWake,
-  };
-}
-
-export function configureGitHubWatches(
-  context: ConfigureRuntimeRoutesContext,
-  options: NonNullable<Parameters<typeof configureRuntimeSupportServices>[2]>,
-  automationStore: AutomationStore,
-  automationLedger: SharedAutomationLedger,
-  tickActions?: () => void,
-) {
-  const automationHome = context.configLoader.getProjectHomeDir();
-  const reactiveWatches = !isHostedTenantExecutionRequired()
-    ? new ReactiveWatchService({
-        dbPath: join(automationHome, 'automation', 'reactive-watches.sqlite'),
-        preview: options.automationActionsPreview,
-        observePullRequest: (input) =>
-          observeGitHubWatch(options.pullRequestProviders?.() ?? [], input),
-        deliverWake: (payload) => {
-          const inbox = options.threadInbox?.();
-          if (!inbox) {
-            return { status: 'retry', reason: 'thread_inbox_unavailable' };
-          }
-          const submission = inbox.submit({
-            conversationId: payload.watch.conversationId,
-            clientTurnId: payload.deliveryKey,
-            payload: {
-              message: payload.message,
-              actor: {
-                userId: payload.ownerUserId,
-                ownerAttribution: UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION,
-              },
-              clientOrigin: {
-                ...UNKNOWN_CLIENT_ORIGIN,
-                actor: { kind: 'internal' },
-              },
-            },
-          });
-          if (submission.outcome === 'queued') {
-            return { status: 'accepted' };
-          }
-          if (submission.outcome === 'capacity') {
-            return { status: 'retry', reason: 'inbox_capacity' };
-          }
-          return {
-            status: 'rejected',
-            reason: `inbox_${submission.outcome}`,
-          };
-        },
-      })
-    : undefined;
-  const unsubscribeReactiveWatchFlush = reactiveWatches
-    ? context.eventBus.subscribe((frame) => {
-        if (frame.event !== SERVER_EVENTS.ORCHESTRATION_EVENT) return;
-        const event = frame.data?.event as CanonicalRuntimeEvent | undefined;
-        if (
-          !event ||
-          (event.method !== 'turn.completed' &&
-            event.method !== 'turn.aborted' &&
-            event.method !== 'session.state-changed')
-        ) {
-          return;
-        }
-        const conversationId =
-          context.orchestrationEventStore?.conversationForSession(
-            event.threadId,
-          )?.conversationId ?? event.threadId;
-        void reactiveWatches.flushPendingWakes(conversationId).catch(() => {
-          context.logger.warn('Reactive watch pending wake flush failed', {
-            conversationId,
-          });
-        });
-      })
-    : undefined;
-  const githubWebhookIntake = !isHostedTenantExecutionRequired()
-    ? new GitHubWebhookIntake({
-        store: automationStore,
-        ledger: automationLedger,
-        logger: context.logger,
-        preview: options.automationObservationsPreview,
-        newItemsPreview: options.automationNewItemsPreview,
-        onEvent: async (event) => {
-          await reactiveWatches?.handleEvent(event);
-          tickActions?.();
-        },
-      })
-    : undefined;
-  return {
-    reactiveWatches,
-    githubWebhookIntake,
-    unsubscribeReactiveWatchFlush,
   };
 }

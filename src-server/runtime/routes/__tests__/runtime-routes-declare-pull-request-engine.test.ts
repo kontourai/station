@@ -88,9 +88,10 @@ const support = vi.hoisted(() => ({
     | undefined,
 }));
 
-vi.mock('../runtime-route-support.js', async (importOriginal) => {
-  const { configureGitHubWatches } =
-    await importOriginal<typeof import('../runtime-route-support.js')>();
+vi.mock('../runtime-route-support.js', async () => {
+  const { configureGitHubWatches } = await import(
+    '../github-watch-composition.js'
+  );
 
   const stub = new Proxy({}, { get: () => () => undefined });
   return {

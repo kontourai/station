@@ -55,7 +55,7 @@ const MAX_ACTIVE_TOTAL = 256;
 const SHA_PATTERN = /^[0-9a-f]{40}$/i;
 const PASSING_CHECK_CONCLUSIONS = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
 
-export const REACTIVE_WATCH_CLIENT_TURN_PREFIX = 'reactive-watch:';
+const REACTIVE_WATCH_CLIENT_TURN_PREFIX = 'reactive-watch:';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS reactive_watches (
@@ -1059,6 +1059,7 @@ export class ReactiveWatchService {
   }
 
   close(): void {
+    if (this.closed) return;
     this.closed = true;
     this.db.close();
   }

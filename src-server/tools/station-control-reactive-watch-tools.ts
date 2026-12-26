@@ -20,77 +20,42 @@ const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
 const HEAD_SHA_PATTERN = /^[0-9a-f]{40}$/;
 
 const WATCH_PULL_REQUEST_DESCRIPTION =
-  'Register a durable event-driven watch on a GitHub pull request for your own conversation. End your turn after arming so you sleep at 0 tokens; Station wakes your conversation automatically when matching check/workflow or PR merge/close events arrive via Telltale webhooks, and cleans up automatically on terminal state. Never use polling loops.';
+  'Watch a GitHub PR in this conversation. End your turn after arming. Webhooks wake you on matching events. Do not poll.';
 
 const WATCH_WORKFLOW_RUN_DESCRIPTION =
-  'Register a durable event-driven watch on a GitHub Actions workflow run for your own conversation. End your turn after arming so you sleep at 0 tokens; Station wakes your conversation automatically when a matching `workflow_run.completed` event arrives via Telltale webhooks, and cleans up automatically on completion. Never use polling loops.';
+  'Watch GitHub Actions completions in this conversation. End your turn after arming. Webhooks wake you on a match. Do not poll.';
 
+const repository = z.string().regex(REPOSITORY_PATTERN).describe('owner/repo');
 const watchPullRequestShape = {
-  repository: z
-    .string()
-    .regex(REPOSITORY_PATTERN)
-    .describe('GitHub repository in "owner/repo" format.'),
-  pullRequestNumber: z
-    .number()
-    .int()
-    .positive()
-    .describe('Pull request number to watch.'),
+  repository,
+  pullRequestNumber: z.number().int().positive(),
   until: z
     .enum(REACTIVE_PR_WATCH_UNTIL)
     .optional()
-    .describe(
-      'Terminal condition: "merged" (default), "checks" (wake and clean up on check settlement), or "closed".',
-    ),
+    .describe('Defaults to merged.'),
   headSha: z
     .string()
     .regex(HEAD_SHA_PATTERN)
     .optional()
-    .describe(
-      'Optional 40-char commit SHA to also wake on matching check_suite/workflow_run completion events.',
-    ),
+    .describe('Also wake on checks for this SHA.'),
 };
 
 const watchWorkflowRunShape = {
-  repository: z
-    .string()
-    .regex(REPOSITORY_PATTERN)
-    .describe('GitHub repository in "owner/repo" format.'),
-  workflowPath: z
-    .string()
-    .min(1)
-    .max(256)
-    .optional()
-    .describe('Optional workflow path, e.g. ".github/workflows/ci.yml".'),
+  repository,
+  workflowPath: z.string().min(1).max(256).optional(),
   runId: z
     .string()
     .regex(/^[1-9]\d{0,15}$/)
-    .optional()
-    .describe('Optional exact numeric GitHub workflow run id.'),
+    .optional(),
   headBranch: z
     .string()
     .min(1)
     .max(256)
     .optional()
-    .describe('Optional same-repository head branch name.'),
-  headSha: z
-    .string()
-    .regex(HEAD_SHA_PATTERN)
-    .optional()
-    .describe('Optional 40-char head commit SHA.'),
-  conclusions: z
-    .array(z.string().min(1).max(64))
-    .min(1)
-    .max(16)
-    .optional()
-    .describe(
-      'Optional conclusions filter, e.g. ["failure", "timed_out", "success"].',
-    ),
-  oneShot: z
-    .boolean()
-    .optional()
-    .describe(
-      'Auto-cleanup after the first matching completion (default true).',
-    ),
+    .describe('Same repository only.'),
+  headSha: z.string().regex(HEAD_SHA_PATTERN).optional(),
+  conclusions: z.array(z.string().min(1).max(64)).min(1).max(16).optional(),
+  oneShot: z.boolean().optional().describe('Defaults to true.'),
 };
 
 export function registerReactiveWatchTools(
