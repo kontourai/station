@@ -66,12 +66,13 @@ speaks the Agent Client Protocol can be added. See the
 ## Inspect the receipt
 
 An agent can say “I’m done. Tests passed.” For recorded evidence, enable
-**Task review** and open **Overview → Verification evidence** on the Task.
+**Task review** and open **Details → Verification evidence** on the Task.
 
 | Open a recorded check | What you can inspect |
 | --- | --- |
 | Kept Flow gate | The original verdict and the standing of the evaluation and its evidence. A route-back can name the step to revisit. A blocked gate can require a human-accepted exception. |
 | Independent review | The exact base and HEAD commits reviewed. Zero findings with an unfinished reviewer displays **Review incomplete**. Findings are advisory. |
+| [Requirement check](docs/user/task-acceptance.md) | The plan lines you chose, the commit, and what the reviewer observed, reproduced or could not verify. |
 
 Station’s own contributor checks also produce
 [verification receipts](docs/reference/verification-receipts.md) pinned to a
