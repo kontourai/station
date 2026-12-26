@@ -6,6 +6,7 @@ import { inspectServiceSchedulingPolicy } from '../commands/service-scheduling.j
 import {
   installWindowsService,
   quoteWindowsArgument,
+  registerWindowsTask,
   renderWindowsServiceCommand,
   startWindowsService,
   stopWindowsService,
@@ -78,7 +79,7 @@ function isWindowsUtility(command: string, utility: string): boolean {
 }
 
 function taskXml(wrapperPath: string, user = WINDOWS_SID): string {
-  return `<Task><Principals><Principal><UserId>${user}</UserId></Principal></Principals><Actions><Exec><Command>C:\\Windows\\System32\\cmd.exe</Command><Arguments>/d /c &quot;${wrapperPath}&quot;</Arguments></Exec></Actions></Task>`;
+  return `<Task><Triggers><LogonTrigger><UserId>${WINDOWS_ACCOUNT}</UserId></LogonTrigger></Triggers><Principals><Principal><UserId>${user}</UserId></Principal></Principals><Actions><Exec><Command>C:\\Windows\\System32\\cmd.exe</Command><Arguments>/d /c &quot;${wrapperPath}&quot;</Arguments></Exec></Actions></Task>`;
 }
 
 function powerShellProgram(args: string[]): string {
@@ -294,6 +295,23 @@ describe('Windows Task Scheduler service backend', () => {
     });
   });
 
+  test('says what to do when Windows refuses to replace an administrator task', () => {
+    const fs = windowsFs();
+    const baseDir = `\\tmp\\station-win-refused-${process.pid}`;
+    const registration = windowsRegistration('agent', lifecycle(baseDir));
+    fs.mkdirSync(win32.dirname(registration.unitPath), { recursive: true });
+    const run = vi.fn((command: string, args: string[]) => {
+      if (isWindowsUtility(command, 'whoami')) return whoamiIdentity();
+      return args[0] === '/Create'
+        ? { status: 1, stderr: 'FEHLER: Zugriff verweigert\r\n' }
+        : { status: 0, stdout: '{"trusted":true}' };
+    });
+    expect(() => registerWindowsTask(registration, { fs, run })).toThrow(
+      'schtasks create failed: FEHLER: Zugriff verweigert\nIf this service was installed from an administrator terminal, run this command from one too.',
+    );
+    expect(fs.readdirSync(win32.dirname(registration.unitPath))).toEqual([]);
+  });
+
   test('installs a no-admin limited on-logon task and manages its lifecycle', () => {
     const fs = windowsFs();
     const baseDir = `\\tmp\\station-win-${process.pid}`;
@@ -301,6 +319,7 @@ describe('Windows Task Scheduler service backend', () => {
     let installed = false;
     let settings = schtasksDefaultSettings();
     let running = false;
+    const definitions: { path: string; text: string }[] = [];
     const run = vi.fn((command: string, args: string[]) => {
       if (isWindowsUtility(command, 'whoami')) return whoamiIdentity();
       if (args[0] === '/Query' && args.includes('/XML')) {
@@ -327,6 +346,11 @@ describe('Windows Task Scheduler service backend', () => {
       }
       if (args[0] === '/Create') {
         // /Create /F registers a new definition with schtasks defaults.
+        const path = args[args.indexOf('/XML') + 1] as string;
+        definitions.push({
+          path,
+          text: (fs.readFileSync(path) as Buffer).toString('utf16le'),
+        });
         installed = true;
         settings = schtasksDefaultSettings();
         return { status: 0 };
@@ -359,15 +383,23 @@ describe('Windows Task Scheduler service backend', () => {
     });
     const create = run.mock.calls.find(([, args]) => args[0] === '/Create');
     expect(create?.[1]).toEqual(
-      expect.arrayContaining([
-        '/SC',
-        'ONLOGON',
-        '/RL',
-        'LIMITED',
-        '/RU',
-        WINDOWS_ACCOUNT,
-      ]),
+      expect.arrayContaining(['/TN', '\\KontourStation-agent', '/XML', '/F']),
     );
+    // Its own user's sign-in: anybody's sign-in needs an administrator, and
+    // `/SC ONLOGON` can say nothing else.
+    expect(create?.[1]).not.toContain('/SC');
+    const definition = definitions[0]?.text ?? '';
+    expect(definition.startsWith('\ufeff<?xml')).toBe(true);
+    expect(definition).toContain(
+      `<LogonTrigger><Enabled>true</Enabled><UserId>${WINDOWS_SID}</UserId></LogonTrigger>`,
+    );
+    expect(definition).toContain('<LogonType>InteractiveToken</LogonType>');
+    expect(definition).toContain('<RunLevel>LeastPrivilege</RunLevel>');
+    expect(definition).toContain(
+      `<Arguments>/d /c &quot;${registration.unitPath}&quot;</Arguments>`,
+    );
+    // The file that carried it does not stay behind.
+    expect(fs.existsSync(definitions[0]?.path as string)).toBe(false);
     expect(create?.[1]).not.toContain('/RP');
     expect(create?.[1]?.join(' ')).not.toContain('sc.exe');
     // The test double starts at the schtasks defaults (priority 7, a 72-hour

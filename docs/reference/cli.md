@@ -3261,6 +3261,9 @@ stops anything left by record. For a Windows archive service, `service uninstall
 completes the same stop sequence before removing the task and its wrapper.
 If the launcher process itself is killed, nothing starts it again until the
 next logon or `service start`.
+A service installed from an administrator's terminal can only be changed from
+one. Over SSH into Windows, `station` can fail after an update with "untrusted
+mount point"; run the command in a terminal on that computer instead.
 `station service status` shows the update (`update` in `--json`), names
 `station service recover` when a decision is needed, and lists kept copies with
 their size and how to remove them. While an update is unfinished, the service's
@@ -3498,7 +3501,7 @@ origins on an `origins` line.
 | --- | --- | --- | --- |
 | macOS | LaunchAgent in `~/Library/LaunchAgents/` | after reboot and login | `<STATION_HOME>/logs/*-service.{out,err}.log` |
 | Linux | systemd user unit in `~/.config/systemd/user/` | user-manager startup, including reboot without login | `journalctl --user -u station-<instance>.service` |
-| Windows | Task Scheduler task, `ONLOGON`, `LIMITED`, no time limit, no battery rules | installing user's logon | `<STATION_HOME>\logs\*-service.{out,err}.log` |
+| Windows | Task Scheduler task at your own sign-in, `LIMITED`, no time limit, no battery rules; needs no administrator | installing user's logon | `<STATION_HOME>\logs\*-service.{out,err}.log` |
 | No service manager (container, or Linux without a systemd user session) | foreground `service run` with an atomic home claim | when invoked after winning the claim; waits while another live owner holds the home | supervisor stdout/stderr and `<STATION_HOME>/logs/<instance>.log` |
 
 `service status` reports the OS unit, lifecycle instance/processes, and both
