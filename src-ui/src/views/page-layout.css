@@ -98,13 +98,11 @@
   background: var(--bg-secondary);
 }
 
+/* Opening a section puts the focus here, so that a screen reader goes on from
+   there. Nobody types into it or tabs to it, so it shows no ring; the controls
+   inside keep theirs. */
 .page-section:focus {
   outline: none;
-}
-
-.page-section:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
 }
 
 .page-section__header {
