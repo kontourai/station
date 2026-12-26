@@ -261,7 +261,9 @@ describe('the launcher an update brings', () => {
     commit(version('2', launcher('second')));
     const second = serve();
     writeFileSync(join(runtime, second), 'half of it');
-    expect(start().said).toMatch(/^first service run /);
+    const { said, stderr } = start();
+    expect(said).toMatch(/^first service run /);
+    expect(stderr).toContain(`${second} is missing or damaged`);
   });
 
   it('says what to do when no launcher is left', () => {
