@@ -1,0 +1,11 @@
+.awaited-text {
+  border-radius: var(--k-radius-sm, 4px);
+  background: color-mix(in oklab, var(--st-text) 9%, var(--st-surface));
+  color: transparent;
+  user-select: none;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.awaited-text::before {
+  content: attr(data-likely);
+}

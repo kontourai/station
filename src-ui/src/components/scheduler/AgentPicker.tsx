@@ -71,7 +71,7 @@ export function AgentPicker({
     // Still arriving. The control itself is what is waiting, so the shared
     // placeholder stands in for it — labelled rather than spelled out in a
     // bespoke sentence (SHELL-13; enforced by `check-prepush-static-gates`).
-    return <SkeletonList count={1} label="Loading agents" />;
+    return <SkeletonList count={1} compact label="Loading agents" />;
   }
 
   if (!agentsLoaded && !eligible.length) {

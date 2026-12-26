@@ -279,10 +279,16 @@ fieldset.schedule-mode-editor__presets {
   inline-size: 6rem;
 }
 
-/* Why Create is disabled, at the start of the footer's action row. */
-.schedule__submit-hint {
+/* What became of a press on Create, or why it is disabled, at the start of the
+   footer's action row. */
+.schedule__submit-lead {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  min-width: 0;
   margin-inline-end: auto;
-  align-self: center;
+}
+.schedule__submit-hint {
   color: var(--text-muted);
   font-size: var(--k-text-sm);
 }
@@ -386,6 +392,13 @@ fieldset.schedule-mode-editor__presets {
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  /* A row of its own above the buttons, also while it is empty, so that the
+     buttons stay where they are. */
+  .schedule__submit-lead {
+    flex-basis: 100%;
+    min-height: var(--st-chip-h);
+  }
+
   /* Small editable text makes iOS zoom the dialog beyond its viewport. */
   .schedule__field input,
   .schedule__field textarea,
