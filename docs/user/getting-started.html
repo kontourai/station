@@ -131,7 +131,7 @@ Station shows the answer, stop, or failure
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table><thead><tr><th>Path</th><th>Platforms</th><th>Use it when</th></tr></thead><tbody><tr><td>Run from source</td><td>macOS, Linux</td><td>You want the current <code>main</code> branch and are comfortable with a Node.js checkout. Follow the <a href="https://github.com/kontourai/station/blob/main/docs/guides/development.md#local-runtime">developer guide</a>.</td></tr>
 <tr><td>Nightly server install</td><td>macOS, Linux, Windows (x64)</td><td>You want the newest signed <code>main</code> build as a local server you open in a browser. Use the one-line <a href="#install-nightly">Nightly install</a>.</td></tr>
 <tr><td>Nightly desktop build</td><td>macOS (Apple silicon), Windows (x64), Linux (x64)</td><td>You want a native app for testing. Download it from the <a href="https://github.com/kontourai/station/releases/tag/nightly-desktop">Nightly desktop pre-release</a>; see <a href="#nightly-desktop-downloads">Nightly desktop downloads</a>.</td></tr></tbody></table></div>
-<p>When a signed Stable portable release is available, <a href="#install-or-upgrade">Install Or Upgrade</a> is the macOS/Linux installer path. The remaining sections cover that install and the first-run UI.</p>
+<p>From the first Stable release on, <a href="#install-or-upgrade">Install Or Upgrade</a> is the one-command install for macOS, Linux and Windows. The remaining sections cover that install and the first-run UI.</p>
 <h2 id="install-nightly">Install Nightly</h2>
 <p>Nightly is built from <code>main</code> and published as signed prebuilt server archives. On macOS or Linux:</p>
 <pre><code>
@@ -170,26 +170,43 @@ $env:STATION_CHANNEL = 'nightly'; irm https://raw.githubusercontent.com/kontoura
 <p>The release also carries the same builds under versioned names (<code>station-&lt;version&gt;-…</code>), and versioned downloads of earlier builds; older ones may be removed once 30 newer builds have been published. Its <code>SHA256SUMS</code> lists the newest build's downloads under both names. Download it next to the installer and check it, for example <code>shasum -a 256 --ignore-missing -c SHA256SUMS</code> on macOS, <code>sha256sum --ignore-missing -c SHA256SUMS</code> on Linux, or compare <code>(Get-FileHash &lt;file&gt;).Hash</code> on Windows. A mismatch right after a new build is published means the two files are from different builds; download both again.</p>
 <p>The Windows installer is not publisher-signed yet (<a href="https://github.com/kontourai/station/issues/3591">#3591</a>). This applies to the Nightly installer and to the Windows MSI on tagged <a href="https://github.com/kontourai/station/releases">releases</a> (<code>station-v&lt;version&gt;-windows-x86_64.msi</code>), whose release records it as unsigned. When you run the downloaded installer, Microsoft Defender SmartScreen therefore shows &quot;Windows protected your PC&quot; with an unknown publisher; choose <strong>More info</strong>, then <strong>Run anyway</strong>. On Windows 11 with Smart App Control turned on, Windows can block the unsigned installer with no such option. The app's own updates are verified with Station's updater signing key.</p>
 <h2 id="before-you-install">Before You Install</h2>
-<p>You need:</p>
+<p>The installer needs <code>curl</code> and <code>tar</code> on macOS and Linux, and nothing beyond Windows itself on Windows. Station brings its own Node.js 24.x. You need no GitHub account, no developer tools and no build.</p>
+<p>Station runs on macOS and Linux (x64 and arm64) and on Windows (x64). On Linux it needs glibc, so Alpine is not supported.</p>
+<h2 id="install-or-upgrade">Install Or Upgrade</h2>
+<p>On macOS or Linux:</p>
+<pre><code>
+curl -fsSL https://raw.githubusercontent.com/kontourai/station/main/install.sh | sh
+</code></pre>
+<p>On Windows, in PowerShell:</p>
+<pre><code>
+irm https://raw.githubusercontent.com/kontourai/station/main/install.ps1 | iex
+</code></pre>
+<p>This installs the newest Stable release and starts it. The installer reads the release's signed manifest, checks its signature against the keys inside the script, and checks the size and SHA-256 of the download. Nothing unsigned is installed. Until the first Stable release is published, it says so and installs nothing; it never installs Nightly instead. <a href="#install-nightly">Nightly</a> is a separate choice.</p>
+<p>If something is missing, such as the network or a download for your computer, the installer ends with one sentence that says what to do.</p>
+<p>Stable installs under <code>~/.station/installs/stable</code>, keeps its data in <code>~/.station/instances/stable</code>, and owns the <code>station</code> launcher in <code>~/.local/bin</code> (<code>station.cmd</code> on Windows). Open <code>http://localhost:18000</code> after the command completes. Run the same command again, or <code>station upgrade</code>, to get the next release.</p>
+<p>To install an exact version, put it in front of <code>sh</code>:</p>
+<pre><code>
+curl -fsSL https://raw.githubusercontent.com/kontourai/station/main/install.sh | STATION_VERSION=v0.2.0 sh
+</code></pre>
+<p>A later upgrade moves on to newer releases from there. Going back to an older version also needs <code>STATION_INSTALL_ALLOW_ROLLBACK=1</code>.</p>
+<p>Stable and Nightly are the supported channels. The installer refuses the retired <code>STATION_CHANNEL=beta</code> and <code>STATION_CHANNEL=preview</code> values. To try a release candidate, use <code>STATION_VERSION=vX.Y.Z-rc.N</code>; it installs as Stable with the base version. See the <a href="https://github.com/kontourai/station/blob/main/docs/guides/release-rings.md#publish-a-release-candidate">release-candidate procedure</a> and the <a href="https://github.com/kontourai/station/blob/main/docs/guides/release-channel-ports.md#prebuilt-archives">archive install guide</a> for upgrades and service limits.</p>
+<h3 id="stable-desktop-downloads">Stable desktop downloads</h3>
+<p>From the first Stable release on, these links always serve the newest one:</p>
 <ul>
-<li>Node.js 24.x
+<li>macOS, Apple silicon: <code>https://github.com/kontourai/station/releases/download/stable-desktop/station-macos-aarch64.dmg</code>
 </li>
-<li>npm 10 or newer
+<li>macOS, Intel: <code>https://github.com/kontourai/station/releases/download/stable-desktop/station-macos-x86_64.dmg</code>
 </li>
-<li>git, curl, and tar
+<li>Windows (x64): <code>https://github.com/kontourai/station/releases/download/stable-desktop/station-windows-x86_64.msi</code>
 </li>
-<li><a href="https://cli.github.com/">GitHub CLI</a> authenticated with <code>gh auth login</code>
+<li>Ubuntu or Debian (x64): <code>https://github.com/kontourai/station/releases/download/stable-desktop/station-linux-x86_64.deb</code>
+</li>
+<li>Fedora and other RPM distributions (x64): <code>https://github.com/kontourai/station/releases/download/stable-desktop/station-linux-x86_64.rpm</code>
+</li>
+<li>Other Linux (x64), AppImage: <code>https://github.com/kontourai/station/releases/download/stable-desktop/station-linux-x86_64.AppImage</code>
 </li>
 </ul>
-<p>Authentication is used for GitHub release metadata and attestation checks. There is no unsigned fallback.</p>
-<p>Optional, Linux only: a C++ toolchain (<code>g++</code>, <code>make</code>, <code>python3</code>) to compile the <code>node-pty</code> native module that powers interactive terminal panes. macOS and Windows use shipped prebuilds. Without a toolchain on Linux, Station still installs and runs, but terminal panes are unavailable and <code>station doctor</code> reports the degraded terminal capability with the remediation (<code>npm run dependencies:install</code> after installing the toolchain, then restart — that runs the reviewed lifecycle path, unlike a direct <code>npm rebuild</code>). Agent execution does not use <code>node-pty</code> and works either way.</p>
-<h2 id="install-or-upgrade">Install Or Upgrade</h2>
-<pre><code>
-sh -c 'set -eu; file=$(mktemp &quot;${TMPDIR:-/tmp}/station-install.XXXXXX&quot;); trap '\''rm -f &quot;$file&quot;'\'' EXIT HUP INT TERM; curl -fsSL https://raw.githubusercontent.com/kontourai/station/main/install.sh &gt;&quot;$file&quot;; chmod 600 &quot;$file&quot;; GH_TOKEN=$(gh auth token) sh &quot;$file&quot;'
-</code></pre>
-<p>For an available signed release, the installer verifies its GitHub OIDC attestation and SHA-256 receipt before it builds and starts Station. The stable channel installs under <code>~/.station/installs/stable</code>, writes runtime data to <code>~/.station/instances/stable</code>, and owns the <code>station</code> launcher in <code>~/.local/bin</code>. Open <code>http://localhost:18000</code> after the command completes.</p>
-<p>Stable and Nightly are the supported distribution channels. The installer refuses the retired <code>STATION_CHANNEL=beta</code> and <code>STATION_CHANNEL=preview</code> values. An operator accepting a release candidate can pin <code>STATION_VERSION=vX.Y.Z-rc.N</code>; it installs with Stable identity and the base product version. Follow the <a href="https://github.com/kontourai/station/blob/main/docs/guides/release-rings.md#publish-a-release-candidate">release-candidate procedure</a> for acceptance and manual candidate replacement.</p>
-<p>An operator can instead supply <code>STATION_INSTALL_PUBLIC_MANIFEST_URL</code> for a signed platform-v2 prebuilt archive. That macOS/Linux path uses bundled Node.js without building Station on the host; it may download a pinned Node.js to verify the first install. It requires a published manifest for the requested channel. See the <a href="https://github.com/kontourai/station/blob/main/docs/guides/release-channel-ports.md#prebuilt-archives-and-source-releases">archive install guide</a> for this separate path and its upgrade and service limits.</p>
+<p><code>SHA256SUMS</code> on the same release lists all of them.</p>
 <h2 id="choose-a-provider-or-engine">Choose A Provider Or Engine</h2>
 <p>Two kinds of connection can power an agent. A <strong>Provider</strong> is a local or hosted model service that Station's own engine runs inference on. An <strong>Engine</strong> is an installed agent CLI, or a custom engine you connected, that runs its own agent loop.</p>
 <ol>
