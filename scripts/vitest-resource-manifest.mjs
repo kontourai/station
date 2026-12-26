@@ -848,8 +848,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/heavy-check-slots.test.ts',
   // Drives verification CLI admission without launching compilers.
   'scripts/__tests__/live-service-verification.process.test.ts',
-  // Real loopback file-server CLI with owned child cleanup and artifact replacement.
-  'scripts/__tests__/install-smoke-file-server.test.ts',
+  // Runs the package-release script as a real child against a stand-in `gh`
+  // on PATH, to see the exact commands it gives it. Single-shot children.
+  'scripts/__tests__/publish-package-releases.test.ts',
   // Asks git (`check-ignore`, `ls-files`) whether the generated Basis MCP app
   // bundles are ignored and untracked, because .gitignore's text cannot say
   // whether a rule still matches or a file was force-added. Two single-shot
@@ -885,10 +886,6 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // paths' EXIT STATUS and printed verdicts are proven, not just the pure
   // evaluation functions.
   'scripts/__tests__/codeql-sarif-policy.cli.test.ts',
-  // Runs the security-analysis gate-change job's real bash/git script as a
-  // child process against throwaway fixture repositories (partial fetch,
-  // merge base, .github/ diff). Single-shot spawns, no wall-clock assertion.
-  'scripts/__tests__/security-analysis-gate-change.test.ts',
   // station#1312: same shape again — the issue-lifecycle module graph is
   // loaded in fresh node children, one entry module per case, because only a
   // cold import proves the graph has no evaluation-order cycle; in-process
@@ -957,6 +954,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/shared/src/__tests__/workspace-package.test.ts',
   // Spawns one real Node child per case to prove a child receives the env Station normalized.
   'packages/shared/src/__tests__/git-no-global-config.test.ts',
+  // Opens one real terminal whose first shells are missing.
+  'src-server/services/terminal/__tests__/terminal-shells.test.ts',
+  // Starts a git that is not there, to prove how it fails.
+  'packages/shared/src/__tests__/git-command.test.ts',
   // Builds real repositories and worktrees with `git` to prove Browse agrees with `git rev-parse`.
   'src-server/routes/projects/__tests__/fs.routes.test.ts',
   // Real git children prove the hardened launcher drops inherited configuration in every spelling.
@@ -1770,6 +1771,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #4771: the settlement route through the production runtime route
   // composition, discarding a real worktree with real git.
   'src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts',
+  // Pull requests of a chat's separate copy through the production route
+  // composition, over a real repository and worktree, spawning real git.
+  'src-server/runtime/routes/__tests__/runtime-routes-pull-request-chat-copy.test.ts',
+  // Reads which copy of a Project a folder is, from real git worktrees.
+  'src-server/services/pull-requests/__tests__/pull-request-repository-context-resolver.test.ts',
   // station#3278: builds the real watchdog bundle and spawns it through
   // symlinked paths to prove the entrypoint guard fires; the esbuild step and
   // child spawns keep it out of ordinary workers.
@@ -1848,6 +1854,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/cli/src/__tests__/windows-process-identity.process.test.ts',
   // The same, for Station's permission program under foreign module paths.
   'packages/shared/src/__tests__/windows-powershell-modules.process.test.ts',
+  // On Windows, starts a short program through the npm launcher reader.
+  'src-server/providers/auth/__tests__/windows-cli-invocation.process.test.ts',
   'src-server/services/ssh/__tests__/openssh-worker-probe.test.ts',
   // Timing-sensitive responsive-UI suites: no child_process import, kept out
   // of the ordinary pool so a loaded host cannot turn their waits into flakes.

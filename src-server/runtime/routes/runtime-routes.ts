@@ -173,7 +173,10 @@ import {
 } from '../../security/ui-bootstrap-capabilities.js';
 import { proposingTurnId } from '../../services/automation/automation-proposals.js';
 import { AutomationStore } from '../../services/automation/automation-store.js';
-import { bindGitHubNewItemsPreview } from '../../services/automation/github-poll.js';
+import {
+  bindGitHubAutomationObservationsPreview,
+  bindGitHubNewItemsPreview,
+} from '../../services/automation/github-poll.js';
 import {
   type BrowserProjectAuthorizer,
   createBrowserOperatorAuthorizer,
@@ -509,6 +512,7 @@ import type { Agent } from '@voltagent/core';
 import type { Context } from 'hono';
 import { setCookie } from 'hono/cookie';
 import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
+import { landingOverhead } from '../../analytics/landing-tax.js';
 import {
   servesCliSessionGroups,
   servesCoordinatorSession,
@@ -713,6 +717,7 @@ import {
 } from '../../routes/orchestration/orchestration.js';
 import { createProjectMemoryToolRoutes } from '../../routes/orchestration/project-memory-tool-routes.js';
 import { createProjectTaskRoomRoutes } from '../../routes/orchestration/project-task-rooms.js';
+import { createReactiveWatchRoutes } from '../../routes/orchestration/reactive-watches.js';
 import { createRunRoutes } from '../../routes/orchestration/runs.js';
 import {
   createSessionAgentControlRoutes,
@@ -1350,6 +1355,7 @@ import {
 } from '../agents/request-delegation.js';
 import {
   bindAutomationStepsPreview,
+  bindGitHubAutomationActionsPreview,
   type createAutomationActionsRuntime,
 } from '../automation-actions-runtime.js';
 import {
@@ -2212,6 +2218,14 @@ export function configureRuntimeRoutes(
     context.configLoader.getProjectHomeDir(),
     undefined,
     securityAuditLog,
+  );
+  const automationObservationsPreview = bindGitHubAutomationObservationsPreview(
+    context.featurePreviews,
+    isHostedTenantExecutionRequired(),
+  );
+  const automationActionsPreview = bindGitHubAutomationActionsPreview(
+    context.featurePreviews,
+    isHostedTenantExecutionRequired(),
   );
   const automationNewItemsPreview = bindGitHubNewItemsPreview(
     context.featurePreviews,
@@ -3553,7 +3567,11 @@ export function configureRuntimeRoutes(
   );
   context.app.on(
     'GET',
-    ['/api/analytics/usage-rollup', '/api/analytics/usage-export'],
+    [
+      '/api/analytics/usage-rollup',
+      '/api/analytics/usage-export',
+      '/api/analytics/landing-tax',
+    ],
     bindConversationReadAuthority,
   );
   context.app.on(
@@ -4185,6 +4203,12 @@ export function configureRuntimeRoutes(
       resolveRecord: resolveStationControlCallerRecord,
     }),
   );
+  let reactiveWatches:
+    | ReturnType<typeof configureRuntimeSupportServices>['reactiveWatches']
+    | undefined;
+  let githubWebhookIntake:
+    | ReturnType<typeof configureRuntimeSupportServices>['githubWebhookIntake']
+    | undefined;
   // #3161 `declare_pull_request`'s REST side: its own leaf, the verified
   // caller's own session, the one dispatch scope rule.
   context.app.route(
@@ -4194,6 +4218,17 @@ export function configureRuntimeRoutes(
       scope: stationControlDispatchScope,
       declare: (input) =>
         context.orchestrationService.declareStationControlPullRequest(input),
+    }),
+  );
+  context.app.route(
+    '/api/orchestration',
+    createReactiveWatchRoutes({
+      isInternalRequest: isStationInternalRequest,
+      scope: stationControlDispatchScope,
+      preview: automationActionsPreview,
+      get watches() {
+        return reactiveWatches;
+      },
     }),
   );
   // #4003: one tracker reader for this route composition: Start Task, the
@@ -5010,6 +5045,29 @@ export function configureRuntimeRoutes(
             'Group recorded usage on this Station by the Agent that ran each turn.',
         }),
         listAgents: () => context.agentService.listAgents(),
+      },
+      {
+        enabled: () => pullRequestFeedback?.linkedSnapshotsEnabled() ?? false,
+        read(request, receipts) {
+          const ids = [
+            ...new Set(receipts.flatMap((r) => (r.taskId ? [r.taskId] : []))),
+          ].filter((id) => canonicalTaskSourceMayRead(request, id));
+          const keeps = context.taskGraphService
+            .listKeptDeclaredPullRequestsForTasks(ids)
+            .filter((keep) =>
+              canReadConversation(
+                request,
+                context.orchestrationEventStore?.conversationForSession(
+                  keep.provenance.sessionId,
+                )?.conversationId ?? keep.provenance.sessionId,
+              ),
+            );
+          return landingOverhead(
+            receipts,
+            keeps,
+            pullRequestFeedback?.workSnapshots(keeps) ?? new Map(),
+          );
+        },
       },
     ),
   );
@@ -6669,25 +6727,7 @@ export function configureRuntimeRoutes(
       isRequestPrincipalCurrent,
       usesOperatorProjectRules: async (request) =>
         !(await memberCallerForRequest(request)),
-      async readableProjects(request) {
-        try {
-          const admissions = await readableProjectAdmissions(request);
-          const projects = context.projectService.listProjects();
-          if (!admissions) return projects;
-          const admittedSlugs = new Map(
-            admissions.map(({ scope }) => [
-              scope.localProjectId,
-              scope.localProjectSlug,
-            ]),
-          );
-          return projects.filter(
-            ({ id, slug }) => admittedSlugs.get(id) === slug,
-          );
-        } catch (error) {
-          if (error instanceof ProjectMembershipRefusal) return [];
-          throw error;
-        }
-      },
+      readableProjects: (request) => readableProjectsForRequest(request),
       ...(automationChatHold ? { automationChatHold } : {}),
     }),
   );
@@ -8928,6 +8968,17 @@ export function configureRuntimeRoutes(
           remoteStations,
         }),
       ),
+      githubWebhookIntake: {
+        receive: (sourceId, request) =>
+          githubWebhookIntake
+            ? githubWebhookIntake.receive(sourceId, request)
+            : Promise.resolve({
+                accepted: false as const,
+                status: 404 as const,
+                reason: 'not_found',
+                retryable: false,
+              }),
+      },
     }),
   );
 
@@ -9078,6 +9129,7 @@ export function configureRuntimeRoutes(
           clientTurnId: input.clientTurnId,
           userId: input.payload.actor.userId,
         }) ??
+        reactiveWatches?.placementRefusal(input) ??
         pullRequestFeedback?.placementRefusal(input),
       hasPossibleEffect: (threadId) =>
         eventStore.sessionTurnBoundaryAuthority().hasPossibleEffect(threadId),
@@ -9757,7 +9809,13 @@ export function configureRuntimeRoutes(
               context.projectService,
             ),
             // #5869: read at each proposal and each confirmation.
+            observationsPreview: automationObservationsPreview,
+            actionsPreview: automationActionsPreview,
             newItemsPreview: automationNewItemsPreview,
+            conversationSessionIds: (conversationId: string) =>
+              context.orchestrationEventStore
+                ?.conversationSessions(conversationId)
+                .map((session) => session.sessionId) ?? [],
             stepsEnabled: () =>
               bindAutomationStepsPreview(context.featurePreviews).select({
                 enabled: () => true,
@@ -11709,7 +11767,15 @@ export function configureRuntimeRoutes(
           }
         : {}),
     });
+    const requestMayBeAgent = (request: Request) =>
+      mayBeAgentRequest(request, (credential) =>
+        context.environmentSecurityService.identifyDevice(credential),
+      );
     let humanTaskClip: BrowserHumanTaskClip | undefined;
+    context.app.use(
+      '/api/browser/sessions/:browserSessionId/chat',
+      bindConversationReadAuthority,
+    );
     context.app.use('/api/browser/*', async (c, next) => {
       roomRequestPrincipals.set(
         c.req.raw,
@@ -11722,20 +11788,19 @@ export function configureRuntimeRoutes(
       createBrowserRoutes({
         registry: browserService.registry,
         browserExperienceEnabled,
+        chatFor: async (request, chat) => {
+          const conversationId = conversationIdForResolution(chat) ?? chat;
+          return (await canReadConversation(request, conversationId))
+            ? conversationId
+            : undefined;
+        },
         withHumanControl: async (c, browserSessionId, operation) => {
           const caller = resolveLiveSurfaceHumanCaller?.(c);
           const surfaceId = browserService?.surfaceIdFor(browserSessionId);
           const entry = surfaceId
             ? liveSurfaceRegistry?.get(surfaceId)
             : undefined;
-          if (
-            !caller ||
-            !entry ||
-            !surfaceId ||
-            mayBeAgentRequest(c.req.raw, (credential) =>
-              context.environmentSecurityService.identifyDevice(credential),
-            )
-          )
+          if (!caller || !entry || !surfaceId || requestMayBeAgent(c.req.raw))
             throw new BrowserSessionError(
               'control-refused',
               'Browser control is unavailable.',
@@ -11773,10 +11838,7 @@ export function configureRuntimeRoutes(
         // Station's internal principal (every station-control child), an
         // agent-tool marker, or a delegation device may be an agent: none of
         // them may change a permission that constrains agents (D4).
-        isAgentRequest: (request) =>
-          mayBeAgentRequest(request, (credential) =>
-            context.environmentSecurityService.identifyDevice(credential),
-          ),
+        isAgentRequest: requestMayBeAgent,
         // S4: the pane's routes are for people; Station's internal token
         // (home possession, readable by any same-user process) is refused.
         isStationInternalRequest,
@@ -11907,6 +11969,7 @@ export function configureRuntimeRoutes(
       context.app.route(
         '/api/tasks',
         createTaskReviewCaptureRoutes({
+          isAgentRequest: requestMayBeAgent,
           localProjectIdFor: captureProjectIdFor,
           logger: context.logger,
           runtime: captureRuntime,
@@ -12249,6 +12312,26 @@ export function configureRuntimeRoutes(
     return authority
       ? context.projectMembership!.readableProjectAdmissions(authority)
       : undefined;
+  };
+  // The one answer to "which Projects may this caller read", for every list
+  // that spans Projects: a member's own, none for a refused caller, all of
+  // them under operator rules.
+  const readableProjectsForRequest = async (request: Request) => {
+    try {
+      const admissions = await readableProjectAdmissions(request);
+      const projects = context.projectService.listProjects();
+      if (!admissions) return projects;
+      const admittedSlugs = new Map(
+        admissions.map(({ scope }) => [
+          scope.localProjectId,
+          scope.localProjectSlug,
+        ]),
+      );
+      return projects.filter(({ id, slug }) => admittedSlugs.get(id) === slug);
+    } catch (error) {
+      if (error instanceof ProjectMembershipRefusal) return [];
+      throw error;
+    }
   };
   // #5065: Project memory, the owner's until multiplayer Projects decide
   // its audience. Every leaf requires the Station operator.
@@ -13413,10 +13496,16 @@ export function configureRuntimeRoutes(
   });
   // Commands agents ask to run (#3994); absent on a host with no terminals.
   let terminalRuns: TerminalRunRequests | undefined;
+  /** The Session a conversation works in now; a Session names itself. */
+  const currentSessionId = (conversation: string) =>
+    context.orchestrationEventStore?.conversationSessions(conversation).at(-1)
+      ?.sessionId ?? conversation;
   /**
    * Where a terminal in a binding starts: the Project's directory, or a
    * thread's own directory as `threadDirectory` reads it (the Project's when
-   * the thread names none).
+   * the thread names none). A conversation's terminals start where its current
+   * Session works: a conversation outlives its Sessions, so its terminals stay
+   * its own when it changes engine.
    */
   const terminalBindingRoot = async (
     scope: { projectId: string; bindingKey: string },
@@ -13429,9 +13518,12 @@ export function configureRuntimeRoutes(
       .listProjects()
       .find((item) => item.id === scope.projectId);
     if (!project) throw new TerminalSessionRefusal('Project not found');
+    const conversation = scope.bindingKey.startsWith('conversation:')
+      ? scope.bindingKey.slice('conversation:'.length)
+      : undefined;
     const thread = scope.bindingKey.startsWith('thread:')
       ? scope.bindingKey.slice('thread:'.length)
-      : undefined;
+      : conversation && currentSessionId(conversation);
     const root =
       scope.bindingKey === 'project'
         ? resolveWorkspacePath(project.slug)
@@ -13657,6 +13749,13 @@ export function configureRuntimeRoutes(
       '/api/terminal/history',
       createTerminalHistoryRoutes(terminalSessions, authorizeTerminalRequest),
     );
+    // A chat's terminal starts in that chat's directory, read as the caller.
+    // Who may open one is `authorizeTerminalRequest`, the same for every one.
+    for (const path of ['terminal-sessions', 'terminal-scripts'])
+      context.app.use(
+        `/api/projects/:slug/${path}/*`,
+        bindConversationReadAuthority,
+      );
     context.app.route(
       '/api/projects',
       createTerminalSessionRoutes(
@@ -14463,6 +14562,7 @@ export function configureRuntimeRoutes(
         } catch {
           return { available: false, reason: 'Project is unavailable' };
         }
+        const thread = routeContext.req.query('thread');
         const threaded = await pullRequestSessionForReader(
           {
             canRead: (id) =>
@@ -14475,7 +14575,7 @@ export function configureRuntimeRoutes(
                 INTERNAL_SESSION_READ_SCOPE,
               ),
           },
-          routeContext.req.query('thread'),
+          thread,
           projectSlug,
         );
         if (threaded === 'refused')
@@ -14490,6 +14590,14 @@ export function configureRuntimeRoutes(
             ? resolve(expandTilde(project.workingDirectory))
             : project.workingDirectory,
           workspaceIsolation: session?.workspaceIsolation,
+          // Read for a caller who may read that session (checked above). The
+          // list may not know its Project; the resolver takes the folder only
+          // if Git names it a worktree of this one.
+          sessionWorkingDirectory: thread
+            ? context.orchestrationEventStore?.readSessionByThread(
+                currentSessionId(thread),
+              )?.cwd
+            : undefined,
           requestedWorkingDirectory: routeContext.req.query('workingDirectory'),
           requireBranchState: request.requireBranchState,
           ...(request.repository?.owner && request.repository.name
@@ -17120,6 +17228,8 @@ export function configureRuntimeRoutes(
     automationStore,
     automationPreview,
     automationActions: runtimeAutomationActions,
+    reactiveWatches: runtimeReactiveWatches,
+    githubWebhookIntake: runtimeGithubWebhookIntake,
     isolatedRepairs,
     notificationService,
     approvalInboxProvider,
@@ -17141,7 +17251,11 @@ export function configureRuntimeRoutes(
     coordinatorWakes: () => coordinatorPlacement,
     focus: focusPresence,
     inAppLiveness: clientStreamPresence.inAppLiveness,
+    automationObservationsPreview,
+    automationActionsPreview,
     automationNewItemsPreview,
+    pullRequestProviders: () =>
+      listProviders('pullRequest').map((entry) => entry.provider),
     ...(scheduledConversationRuns
       ? { conversationRuns: scheduledConversationRuns }
       : {}),
@@ -17158,6 +17272,7 @@ export function configureRuntimeRoutes(
       surveyReview.listAll(
         context.projectService.listProjects().map((project) => project.slug),
       ),
+    flowRunProjects: () => context.projectService.listProjects(),
   });
   roomMentionNotifications = notificationService;
   // A deletion that Station didn't finish before it stopped.
@@ -17170,10 +17285,15 @@ export function configureRuntimeRoutes(
   projectScheduler = schedulerService;
   projectAutomations = automationStore;
   automationActions = runtimeAutomationActions;
+  reactiveWatches = runtimeReactiveWatches;
+  githubWebhookIntake = runtimeGithubWebhookIntake;
   readAutomationTask = (task) =>
     readAutomationTaskProjection(automationLedger.getExisting(), task);
   durableTaskFollowUpWake = taskFollowUpWake;
   threadInbox?.start();
+  void reactiveWatches?.flushPendingWakes().catch(() => {
+    context.logger.warn('Reactive watch startup wake flush failed');
+  });
   sharedAgentHost?.bridge();
   contextEfficiency?.start();
   const nativeInvocationRunReader =
@@ -17900,12 +18020,21 @@ export function configureRuntimeRoutes(
       isFeedDevice: isNotificationFeedDevice,
     }),
   );
+  // The Project membership of a reader is judged on the person resolved here.
+  // This pattern covers the list itself too.
+  context.app.use('/api/attention/*', primeRoomRequestPrincipal);
   context.app.route(
     '/api/attention',
     createAttentionRoutes(
       attentionProjection,
       runtimeAttentionRouteOptions({
         readAuthorityForRequest: conversationReadAuthorityForRequest,
+        readableProjectSlugs: async (request) =>
+          new Set(
+            (await readableProjectsForRequest(request)).map(({ slug }) => slug),
+          ),
+        isProjectMemberCaller: async (request) =>
+          Boolean(await memberCallerForRequest(request)),
         resolvePrincipal: resolveOrchestrationRequestPrincipal,
         security: context.environmentSecurityService,
         stationControlDispatchScope,

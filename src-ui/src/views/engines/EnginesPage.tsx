@@ -40,6 +40,7 @@ import { useNewChatDefaultEngineId } from '../../hooks/useNewChatDefaultEngineId
 import { useSetEngineEnabled } from '../../hooks/useSetEngineEnabled';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
 import { allowancePercent } from '../../lib/accountAllowance';
+import { computerName } from '../../utils/computerName';
 import { connectionEngineId } from '../../utils/execution';
 import { joinNames } from '../../utils/joinNames';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -394,7 +395,7 @@ export function EnginesPage() {
   const { data: unregistered = [] } = useUnregisteredACPConnections();
   const managedStateFor = useManagedEngineStateFor();
   const defaultEngineId = useNewChatDefaultEngineId();
-  const hostName = useDevicePresentation()?.hostName;
+  const hostName = computerName(useDevicePresentation());
   const { add, addingId, addError } = useAddFoundEngine(hostName, () => {
     void connections.refetch();
     void status.refetch();

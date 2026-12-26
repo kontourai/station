@@ -63,6 +63,7 @@ type Job = {
 type Context = {
   event: string;
   action?: string;
+  prState?: 'open' | 'closed';
   /** Repository variables; unset ones read as ''. */
   vars?: Record<string, string>;
   retarget?: boolean;
@@ -227,6 +228,24 @@ function simulate(
     outputs: new Map(),
     shards: new Map(),
   };
+  const isPr = context.event === 'pull_request_target';
+  const github = new Map<string, unknown>([
+    ['event_name', context.event],
+    ['event.action', context.action ?? 'synchronize'],
+    [
+      'event.pull_request.state',
+      isPr ? (context.prState ?? 'open') : undefined,
+    ],
+    [
+      'event.pull_request.head.repo.full_name',
+      isPr ? context.headRepository : undefined,
+    ],
+    [
+      'event.changes.base',
+      context.retarget ? { ref: { from: 'release' } } : undefined,
+    ],
+    ['repository', context.repository],
+  ]);
   const pending = new Set(Object.keys(jobs));
   while (pending.size) {
     const ready = [...pending].find((id) =>
@@ -250,15 +269,7 @@ function simulate(
       const [head, ...rest] = path;
       if (head === 'github') {
         const key = rest.join('.');
-        if (key === 'event_name') return context.event;
-        if (key === 'event.action') return context.action ?? 'synchronize';
-        if (key === 'event.changes.base')
-          return context.retarget ? { ref: { from: 'release' } } : undefined;
-        if (key === 'repository') return context.repository;
-        if (key === 'event.pull_request.head.repo.full_name')
-          return context.event === 'pull_request_target'
-            ? context.headRepository
-            : undefined;
+        if (github.has(key)) return github.get(key);
         throw new Error(`unmodelled github context ${key}`);
       }
       if (head === 'vars' && rest.length === 1)
@@ -635,6 +646,16 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
       expect(state.shards.size).toBe(0);
     },
   );
+
+  test('a metadata edit after merge cannot overwrite the source title status', () => {
+    const state = simulate(readJobs(), {
+      ...sameRepositoryPr,
+      action: 'edited',
+      prState: 'closed',
+    });
+    expect(state.results.get('pr-title')).toBe('skipped');
+    expect(new Set(state.results.values())).toEqual(new Set(['skipped']));
+  });
 
   test('merge queue emits the independent title context without source dependencies', () => {
     const state = simulate(readJobs(), {
@@ -1254,6 +1275,8 @@ describe('repository-wide PR source runner ceilings', () => {
           ),
         endswith: (value, suffix) =>
           String(value).toLowerCase().endsWith(String(suffix).toLowerCase()),
+        startswith: (value, prefix) =>
+          String(value).toLowerCase().startsWith(String(prefix).toLowerCase()),
       },
     );
   };
@@ -1442,6 +1465,85 @@ describe('repository-wide PR source runner ceilings', () => {
     });
     expect(state.shards.get('fast-checks-shard')).toEqual([1, 2, 3, 4]);
     expect(state.results.get('fast-checks')).toBe('success');
+  });
+  describe('trains, combined pull requests on `train/…` branches', () => {
+    const TRAIN = { ref: 'train/screens-20261225' };
+    const legs = (pr: number, identity: object, event?: string) =>
+      Array.from({ length: 16 }, (_, index) =>
+        sourceGroups(
+          jobs['fast-checks-shard'],
+          pr,
+          index + 1,
+          event,
+          undefined,
+          identity,
+        ),
+      );
+    const statics = (pr: number, identity: object, event?: string) =>
+      sourceGroups(
+        jobs['fast-checks-statics'],
+        pr,
+        1,
+        event,
+        undefined,
+        identity,
+      );
+
+    test('two trains in a row share no place with each other or with any single pull request', () => {
+      const even = legs(7076, TRAIN);
+      const odd = legs(7077, TRAIN);
+      expect(new Set(even)).toEqual(
+        new Set(['a', 'b', 'c', 'd'].map((leg) => `ci-pr-train-even-${leg}`)),
+      );
+      expect(new Set(odd)).toEqual(
+        new Set(['a', 'b', 'c', 'd'].map((leg) => `ci-pr-train-odd-${leg}`)),
+      );
+      expect(even.slice(0, 5)).toEqual([
+        'ci-pr-train-even-a',
+        'ci-pr-train-even-b',
+        'ci-pr-train-even-c',
+        'ci-pr-train-even-d',
+        'ci-pr-train-even-a',
+      ]);
+      expect(statics(7076, TRAIN)).toBe('ci-pr-train-statics-even');
+      expect(statics(7077, TRAIN)).toBe('ci-pr-train-statics-odd');
+    });
+
+    test('all trains together hold eight shard places and two statics places, whatever their numbers', () => {
+      const shards = new Set<unknown>();
+      const slots = new Set<unknown>();
+      for (let pr = 7000; pr < 7040; pr++) {
+        for (const group of legs(pr, TRAIN)) shards.add(group);
+        slots.add(statics(pr, TRAIN));
+      }
+      expect(shards.size).toBe(8);
+      expect(slots.size).toBe(2);
+      // One run's own bound; a cancelled run frees its places like any other.
+      const job = jobs['fast-checks-shard'];
+      expect(job.strategy?.['max-parallel']).toBe(4);
+      expect(job.concurrency?.queue).toBe('max');
+    });
+
+    test.each([
+      [
+        'a fork that names its branch like a train',
+        { ...TRAIN, repo: 'someone/station' },
+      ],
+      ['a branch that only contains the word', { ref: 'fix/train/later' }],
+      ['a branch called train', { ref: 'train' }],
+    ])('%s keeps the ordinary places', (_name, identity) => {
+      for (const group of legs(7076, identity))
+        expect(SHARD_GROUPS).toContain(group);
+      expect(STATICS_GROUPS).toContain(statics(7076, identity));
+    });
+
+    test('a merge group never takes a train place', () => {
+      for (const group of [
+        ...legs(7076, TRAIN, 'merge_group'),
+        statics(7076, TRAIN, 'merge_group'),
+      ])
+        expect(group).not.toMatch(/^ci-pr-/);
+    });
   });
   // The release-bot PR's three-part identity, as build-ios.yml's guard.
   const RELEASE_BOT = {

@@ -471,9 +471,8 @@ the signed portable release rings used by the installer below.
 | Nightly server install | macOS, Linux, Windows (x64) | You want the newest signed `main` build as a local server you open in a browser. Use the one-line [Nightly install](#install-nightly). |
 | Nightly desktop build | macOS (Apple silicon), Windows (x64), Linux (x64) | You want a native app for testing. Download it from the [Nightly desktop pre-release](https://github.com/kontourai/station/releases/tag/nightly-desktop); see [Nightly desktop downloads](#nightly-desktop-downloads). |
 
-When a signed Stable portable release is available,
-[Install Or Upgrade](#install-or-upgrade) is the macOS/Linux installer path.
-The remaining sections cover that install and the first-run UI.
+From the first Stable release on, [Install Or Upgrade](#install-or-upgrade) is
+the one-command install for macOS, Linux and Windows. The remaining sections cover that install and the first-run UI.
 
 ## Install Nightly
 
@@ -570,52 +569,78 @@ are verified with Station's updater signing key.
 
 ## Before You Install
 
-You need:
+The installer needs `curl` and `tar` on macOS and Linux, and nothing beyond
+Windows itself on Windows. Station brings its own Node.js 24.x. You need no GitHub
+account, no developer tools and no build.
 
-- Node.js 24.x
-- npm 10 or newer
-- git, curl, and tar
-- [GitHub CLI](https://cli.github.com/) authenticated with `gh auth login`
-
-Authentication is used for GitHub release metadata and attestation checks.
-There is no unsigned fallback.
-
-Optional, Linux only: a C++ toolchain (`g++`, `make`, `python3`) to compile
-the `node-pty` native module that powers interactive terminal panes. macOS
-and Windows use shipped prebuilds. Without a toolchain on Linux, Station
-still installs and runs, but terminal panes are unavailable and `station
-doctor` reports the degraded terminal capability with the remediation
-(`npm run dependencies:install` after installing the toolchain, then
-restart — that runs the reviewed lifecycle path, unlike a direct
-`npm rebuild`).
-Agent execution does not use `node-pty` and works either way.
+Station runs on macOS and Linux (x64 and arm64) and on Windows (x64). On Linux
+it needs glibc, so Alpine is not supported.
 
 ## Install Or Upgrade
 
+On macOS or Linux:
+
 ```bash
-sh -c 'set -eu; file=$(mktemp "${TMPDIR:-/tmp}/station-install.XXXXXX"); trap '\''rm -f "$file"'\'' EXIT HUP INT TERM; curl -fsSL https://raw.githubusercontent.com/kontourai/station/main/install.sh >"$file"; chmod 600 "$file"; GH_TOKEN=$(gh auth token) sh "$file"'
+curl -fsSL https://raw.githubusercontent.com/kontourai/station/main/install.sh | sh
 ```
 
-For an available signed release, the installer verifies its GitHub OIDC attestation and SHA-256
-receipt before it builds and starts Station. The stable channel installs under
-`~/.station/installs/stable`, writes runtime data to
-`~/.station/instances/stable`, and owns the
-`station` launcher in `~/.local/bin`. Open `http://localhost:18000` after the
-command completes.
+On Windows, in PowerShell:
 
-Stable and Nightly are the supported distribution channels. The installer
-refuses the retired `STATION_CHANNEL=beta` and `STATION_CHANNEL=preview` values.
-An operator accepting a release candidate can pin `STATION_VERSION=vX.Y.Z-rc.N`;
-it installs with Stable identity and the base product version. Follow the
+```powershell
+irm https://raw.githubusercontent.com/kontourai/station/main/install.ps1 | iex
+```
+
+This installs the newest Stable release and starts it. The installer reads the
+release's signed manifest, checks its signature against the keys inside the
+script, and checks the size and SHA-256 of the download. Nothing unsigned is
+installed. Until the first Stable release is published, it says so and installs
+nothing; it never installs Nightly instead. [Nightly](#install-nightly) is a
+separate choice.
+
+If something is missing, such as the network or a download for your computer,
+the installer ends with one sentence that says what to do.
+
+Stable installs under `~/.station/installs/stable`, keeps its data in
+`~/.station/instances/stable`, and owns the `station` launcher in
+`~/.local/bin` (`station.cmd` on Windows). Open `http://localhost:18000` after
+the command completes. Run the same command again, or `station upgrade`, to get
+the next release.
+
+To install an exact version, put it in front of `sh`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/kontourai/station/main/install.sh | STATION_VERSION=v0.2.0 sh
+```
+
+A later upgrade moves on to newer releases from there. Going back to an older
+version also needs `STATION_INSTALL_ALLOW_ROLLBACK=1`.
+
+Stable and Nightly are the supported channels. The installer refuses the
+retired `STATION_CHANNEL=beta` and `STATION_CHANNEL=preview` values. To try a
+release candidate, use `STATION_VERSION=vX.Y.Z-rc.N`; it installs as Stable with
+the base version. See the
 [release-candidate procedure](https://github.com/kontourai/station/blob/main/docs/guides/release-rings.md#publish-a-release-candidate)
-for acceptance and manual candidate replacement.
+and the [archive install guide](https://github.com/kontourai/station/blob/main/docs/guides/release-channel-ports.md#prebuilt-archives)
+for upgrades and service limits.
 
-An operator can instead supply `STATION_INSTALL_PUBLIC_MANIFEST_URL` for a
-signed platform-v2 prebuilt archive. That macOS/Linux path uses bundled
-Node.js without building Station on the host; it may download a pinned Node.js
-to verify the first install. It requires a published manifest for the requested
-channel. See the [archive install guide](https://github.com/kontourai/station/blob/main/docs/guides/release-channel-ports.md#prebuilt-archives-and-source-releases)
-for this separate path and its upgrade and service limits.
+### Stable desktop downloads
+
+From the first Stable release on, these links always serve the newest one:
+
+- macOS, Apple silicon:
+  `https://github.com/kontourai/station/releases/download/stable-desktop/station-macos-aarch64.dmg`
+- macOS, Intel:
+  `https://github.com/kontourai/station/releases/download/stable-desktop/station-macos-x86_64.dmg`
+- Windows (x64):
+  `https://github.com/kontourai/station/releases/download/stable-desktop/station-windows-x86_64.msi`
+- Ubuntu or Debian (x64):
+  `https://github.com/kontourai/station/releases/download/stable-desktop/station-linux-x86_64.deb`
+- Fedora and other RPM distributions (x64):
+  `https://github.com/kontourai/station/releases/download/stable-desktop/station-linux-x86_64.rpm`
+- Other Linux (x64), AppImage:
+  `https://github.com/kontourai/station/releases/download/stable-desktop/station-linux-x86_64.AppImage`
+
+`SHA256SUMS` on the same release lists all of them.
 
 ## Choose A Provider Or Engine
 
@@ -1362,9 +1387,9 @@ row keeps that status and adds **Last message may not have arrived** with **Chec
 which asks Station once and says what it found. It never sends the message again.
 
 With **Chat workspace** enabled in Settings → Advanced → Feature previews,
-open a project in the desktop sidebar to see its chats and channels. Choose
-**Search chats** to open the chat palette. Use **Filter chats** beside the
-sidebar search to set the scope or status. In the dock, the Chats toggle opens
+open **Chats** in the sidebar to see every chat in a list beside the
+conversation. The menus under its search set the scope and status. Press Ctrl+O
+(Command+O on Mac) to open the chat palette. In the dock, the Chats toggle opens
 a column beside the conversation or a full-height list in narrow spaces. Drag
 the column divider to resize it. On phones, **Back to chats** opens the grouped
 list with the saved status filter.
@@ -1499,7 +1524,7 @@ monitoring chats and armed check-backs, which show **Waiting**; **Needs you** ta
 Drafts appear as a pencil on the chat row in its current status. Collapse a
 shelf to move it below expanded work. Shelf menus let you move sections up or
 down, with that order saved on this device. **Settled** is last by default
-(**Earlier** with the preview off).
+(**Earlier** with the preview off). A search opens every shelf until you clear it.
 
 With the preview on, **Mark done** settles your own conversations, so it
 syncs across your devices. Work still running, or waiting for an answer from
@@ -1513,9 +1538,12 @@ Sessions you dismissed on this browser before move to your hidden list once.
 for the rest. Search always finds everything.
 
 The sidebar is quiet. **New chat** comes first. It starts the same chat the
-dock's own New chat does, and opens Chat when no dock is showing. **Home** and
-**Automations** sit above your Projects, with any item you pin from Customize
-under them. By default, **Apps** follows Projects, with an icon for each
+dock's own New chat does, and opens Chat when no dock is showing. **Home**,
+**Chats** and **Automations** sit above your Projects, with any item you pin from
+Customize under them. **Chats** counts the chats that need you. It opens the Chats
+page when **Chat workspace** is on, and otherwise the chat dock at its list. A
+dock on the left or right has no list: choose **Open chat…** from its **⋯** menu.
+By default, **Apps** follows Projects, with an icon for each
 app and **Discover** last. A fresh install has only Discover and reads "Apps you add
 get their own screen here." **Customize** and **Settings** are labelled rows
 pinned to the bottom. **Customize** carries a dot when one of its items needs
@@ -1891,15 +1919,24 @@ text has changed since, Station shows its message and says so.
 
 The composer's **+** menu groups what you can do from the message box: add to
 the message (**Mention a file or chat**, which types `@`, and **Commands**), work in the chat's project
-(**Open terminal** opens a shell in the bottom dock; **Open in Chats** opens
-the chat on the Chats page, filtered to its project, where its panels sit
-beside it; **Delegate…**), and change the
+(**Open terminal** opens a shell in the bottom dock, where this chat works;
+**Open in Chats** opens the chat on the Chats page, filtered to its project,
+where its panels sit beside it; **Delegate…**), and change the
 conversation (**Continue with another agent…**, **Reset agent context…**). An
 unavailable row says why. With the Chat workspace preview on, the chat and its
 panels already sit side by side, so **Open in Chats** is not offered. A plugin
 layout that owns the chat keeps its own **Open in** entry. **Changed files** and **Task context** are in the
 chat header's **⋯** menu. Choose a changed file to open it beside the chat, or
 over the chat on a phone, where **Back** returns to the conversation.
+
+A chat can work in a separate copy of the Project's folder. **Files**,
+**Changes** and **Terminal** beside it then work in that copy too, also while
+the chat is folded away, and so do Commit, Push and pull requests. The line
+**In this chat's separate copy** says so. With no chat open they work in the
+Project's folder. A commit message you haven't finished stays with the folder
+you wrote it for. If the copy was deleted, the pane says that instead of
+showing another folder. Beside an old conversation that never ran in a copy they
+work in the Project's folder and say so.
 
 A mentioned chat shows `↗` before its title in the draft. Tap its chip to open
 that chat, or its × to remove it. With a mouse, you can also drag a
@@ -2504,8 +2541,9 @@ Open approval requests in **Inbox** and independent-review receipts
 in the Project's **Review** layout. Inspecting a request does not approve or deny
 it. Home no longer offers starter inspection cards.
 
-**Approve all** and **Reject all** in **Review** decide only the proposed changes
-counted in the confirmation. If the list changes or cannot refresh while it is
+In **Review**, open a proposed change to approve or reject it. The next waiting
+change then opens by itself. Changes are approved only one at a time.
+**Reject all** rejects only the changes counted in its confirmation. If the list changes or cannot refresh while the confirmation is
 open, cancel and review the list again. A decision Station cannot confirm is
 reported there, with whether the change is still pending.
 

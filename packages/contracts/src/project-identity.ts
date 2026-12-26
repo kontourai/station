@@ -377,6 +377,13 @@ export const PROJECT_IDENTITY_NOT_PREPARED_CODE =
 export type ProjectIdentityNotPreparedCode =
   typeof PROJECT_IDENTITY_NOT_PREPARED_CODE;
 
+/**
+ * A Project's identity can't be written now, because Station would have to
+ * guess it. Nothing was written. `details.obstacle` says what is in the way.
+ */
+export const PROJECT_SETUP_UNFINISHED_CODE =
+  'project_setup_unfinished' as const;
+
 /** The receiving environment owns this mapping; slugs are never portable keys. */
 export interface ProjectIdentityAssociation {
   portableProjectId: string;

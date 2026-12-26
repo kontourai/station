@@ -1,13 +1,19 @@
 import { spawnChildWorkload } from '@kontourai/station-shared/child-workload';
 import type { IPtyAdapter, IPtyProcess } from '../../domain/pty-adapter.js';
-import { isPtyUnavailableError } from '../../domain/pty-adapter.js';
+import {
+  isPtyUnavailableError,
+  PtyUnavailableError,
+} from '../../domain/pty-adapter.js';
 import {
   childProcessEnvironment,
   scrubBootInternalSecrets,
 } from '../../utils/child-process-environment.js';
 import { spawnCommandProcess } from './command-process.js';
 import type { TerminalJournal } from './terminal-journal.js';
-import { resolveTerminalShellCandidates } from './terminal-shells.js';
+import {
+  resolveTerminalShellCandidates,
+  terminalShellInstalled,
+} from './terminal-shells.js';
 
 /** Where a session's journal lives, for a host that journals output itself. */
 export interface ShellJournalSpec {
@@ -168,13 +174,21 @@ export async function shellCandidates(
   configuredShell:
     | (() => string | undefined | Promise<string | undefined>)
     | undefined,
+  isInstalled: (shell: string) => boolean = (shell) =>
+    terminalShellInstalled(shell),
 ): Promise<{ shell: string; args?: string[] }[]> {
   if (launch) return [{ shell: launch.file, args: [...launch.args] }];
-  return resolveTerminalShellCandidates({
+  const candidates = resolveTerminalShellCandidates({
     configuredShell: await configuredShell?.(),
     platform: process.platform,
     env: process.env,
   });
+  const installed = candidates.filter(({ shell }) => isInstalled(shell));
+  if (installed.length === 0)
+    throw new PtyUnavailableError(
+      `No shell found on this computer. Station looked for ${[...new Set(candidates.map(({ shell }) => shell))].join(', ')}. Install one of them, or name another in Settings under "Terminal shell".`,
+    );
+  return installed;
 }
 
 export class InProcessShellHost implements ShellHost {

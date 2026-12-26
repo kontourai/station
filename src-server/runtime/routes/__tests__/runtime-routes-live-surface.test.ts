@@ -35,7 +35,12 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { SyntheticLiveSurfaceProducer } from '../../../__test-utils__/synthetic-live-surface-producer.js';
 import { authorizeBrowserSurfaceAction } from '../../../services/browser/browser-live-surfaces.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { DevicePairingService } from '../../../services/ssh/device-pairing-service.js';
+import {
+  STATION_CONTROL_ORIGIN_AGENT_TOOL,
+  STATION_CONTROL_ORIGIN_HEADER,
+} from '../../../tools/station-control-shared.js';
 import {
   getInternalApiToken,
   INTERNAL_API_TOKEN_HEADER,
@@ -144,7 +149,13 @@ describe('live surface routes in the runtime composition', () => {
     });
   }
 
-  async function setup(options: { projectMembership?: object } = {}) {
+  async function setup(
+    options: {
+      projectMembership?: object;
+      /** The operator's chats, each by its running session's id. */
+      chats?: Record<string, string>;
+    } = {},
+  ) {
     const homeDir = mkdtempSync(join(tmpdir(), 'station-live-surface-'));
     directories.push(homeDir);
     mkdirSync(join(homeDir, 'security'), { mode: 0o700 });
@@ -190,7 +201,27 @@ describe('live surface routes in the runtime composition', () => {
       monitoringEvents: [],
       // Route composition starts the boot-only dispatch repair; model the
       // empty authority explicitly (same shape as the hosted composition test).
+      ...(options.chats
+        ? {
+            orchestrationService: deepStub({
+              canUserReadConversation: async (
+                id: string,
+                reader: { userId: string },
+              ) =>
+                reader.userId === LOCAL_OPERATOR_PRINCIPAL_ID &&
+                Object.values(options.chats!).includes(id),
+            }),
+          }
+        : {}),
       orchestrationEventStore: deepStub({
+        ...(options.chats
+          ? {
+              conversationForSession: (id: string) =>
+                Object.hasOwn(options.chats!, id)
+                  ? { conversationId: options.chats![id] }
+                  : undefined,
+            }
+          : {}),
         sessionTurnBoundaryAuthority: () => ({
           reconcile: () => ({ kind: 'available', interrupted: [] }),
         }),
@@ -447,6 +478,107 @@ describe('live surface routes in the runtime composition', () => {
       await h.result.browserService?.shutdown();
       await h.result.deviceHosts?.dispose();
       await h.result.deviceToolchainService?.shutdown();
+    }
+  });
+
+  test('which chat may use a Browser: a person decides, only for a chat they can read, and an agent sees none of these addresses', async () => {
+    const h = await setup({ chats: { 'run-1': 'conv-1' } });
+    const registry = h.result.browserService!.registry;
+    const session = {
+      browserSessionId: 'bs_00000000-0000-4000-8000-000000000003',
+      projectId: 'alpha',
+      projectSlug: 'alpha',
+      principalKey: 'operator',
+      state: 'live',
+      generation: 1,
+      url: 'https://example.com/',
+      history: { entries: [], total: 0 },
+    };
+    vi.spyOn(registry, 'getSession').mockReturnValue(session as never);
+    vi.spyOn(registry, 'listSessions').mockReturnValue([session] as never);
+    const setChat = vi
+      .spyOn(registry, 'setSessionChat')
+      .mockReturnValue(session as never);
+    const ask = async (
+      method: string,
+      path: string,
+      extra: Record<string, string> = {},
+      body?: unknown,
+      credential = OPERATOR_SECRET,
+    ) => {
+      const response = await h.app.request(
+        `/api/browser${path}`,
+        {
+          method,
+          headers: {
+            Authorization: `Bearer ${credential}`,
+            'Content-Type': 'application/json',
+            ...extra,
+          },
+          ...(body ? { body: JSON.stringify(body) } : {}),
+        },
+        credential === OPERATOR_SECRET ? LOOPBACK : REMOTE,
+      );
+      return { status: response.status, text: await response.text() };
+    };
+    const chat = `/sessions/${session.browserSessionId}/chat`;
+    const marked = {
+      [STATION_CONTROL_ORIGIN_HEADER]: STATION_CONTROL_ORIGIN_AGENT_TOOL,
+    };
+    try {
+      // A person's request.
+      const list = await ask('GET', '/sessions');
+      expect(list.status, JSON.stringify(h.errors.mock.calls)).toBe(200);
+      expect(list.text).toContain(session.browserSessionId);
+      // An agent tool's request, and one from another Station, let past the
+      // gate it meets first so that these routes answer it themselves.
+      for (const [extra, credential] of [
+        [marked, OPERATOR_SECRET],
+        [{}, h.delegation.credential],
+      ] as const) {
+        stationGate.open = credential !== OPERATOR_SECRET;
+        const refused = await ask(
+          'GET',
+          '/sessions',
+          extra,
+          undefined,
+          credential,
+        );
+        const decided = await ask(
+          'PUT',
+          chat,
+          extra,
+          { conversationId: 'conv-1' },
+          credential,
+        );
+        stationGate.open = false;
+        for (const answer of [refused, decided]) {
+          expect(answer.status).toBe(403);
+          expect(JSON.parse(answer.text)).toEqual({
+            success: false,
+            code: 'access-denied',
+          });
+        }
+      }
+      expect(setChat).not.toHaveBeenCalled();
+
+      // A chat the person cannot read, or that does not exist.
+      const unknown = await ask('PUT', chat, {}, { conversationId: 'conv-9' });
+      expect(unknown.status).toBe(404);
+      expect(unknown.text).toContain('chat-not-found');
+      expect(setChat).not.toHaveBeenCalled();
+
+      // One they can, named by the session running in it.
+      const given = await ask('PUT', chat, {}, { conversationId: 'run-1' });
+      expect(given.status, JSON.stringify(h.errors.mock.calls)).toBe(200);
+      expect(setChat).toHaveBeenCalledExactlyOnceWith(
+        session.browserSessionId,
+        'conv-1',
+        { kind: 'operator' },
+      );
+    } finally {
+      await h.result.liveSurfaceRegistry!.dispose();
+      await h.result.browserService?.shutdown();
     }
   });
 

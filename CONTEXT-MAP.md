@@ -69,10 +69,13 @@ on the integrated revision.
 
 These handoffs exist today:
 
-- **Execution to Evidence:** a caller can explicitly request an eligible Flow
-  definition, and its bound run evaluates the evidence. A definition in the
+- **Execution to Evidence:** a Session bound to an eligible Flow definition has
+  its run evaluate the evidence. The public start command doesn't accept a
+  definition today, so no chat or Task can start with one. A definition in the
   workspace doesn't bind anything by itself, and a finished Session is not a
   gate verdict.
+- **Evidence to Notifications:** a Flow run that is out of attempts waits in the
+  Inbox for a person who may accept the exception.
 - **Extensions to Agents and Execution:** plugins contribute Agents, engine
   connections, skills and tools. What arrives depends on the engine's
   capabilities and the grants.
