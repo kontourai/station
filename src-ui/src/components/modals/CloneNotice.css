@@ -36,15 +36,10 @@
 /* On the failure tint the green link colour measures 3.8:1; the text colour
    passes, and the control stays a link-style button. */
 .clone-notice .button--link {
-  min-block-size: var(--st-control-h);
+  min-block-size: max(var(--st-control-h), var(--touch-target-min, 0px));
   padding-inline: 0;
   border: 0;
   color: var(--k-text);
-}
-@media (max-width: 780px), (pointer: coarse) {
-  .clone-notice .button--link {
-    min-block-size: 44px;
-  }
 }
 .clone-notice__details {
   flex-basis: 100%;
