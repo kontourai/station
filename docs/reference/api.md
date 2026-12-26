@@ -12113,6 +12113,23 @@ reachability or that the review was addressed. Tags and blobs remain claims.
 resolve to the exact current passing evaluation. A passing gate linked only
 to another Task stays claimed. Receipt references remain claims.
 
+`PUT /api/browser/sessions/:browserSessionId/pane` takes
+`{pane, viewport, intent?}`: how big the caller's pane is, and the id the pane
+gave itself (8 to 64 letters, digits, `-` or `_`). The page takes the size of the
+pane control was taken in while its person holds it, unless somebody chose one
+(`fixedSize` on the session: `person` or `agent`). `intent` is one of:
+
+- `fit` takes control and fits the page at once, also over a chosen size.
+- `using` says that this pane is where its person is taking control. It may arrive
+  before or after the claim, and gives no control by itself.
+- `opened` fits a page this pane has just opened, without taking control. It does
+  nothing while somebody has control.
+
+`{pane, closed: true}` says that a pane is gone. A session names the pane it follows
+as `followedPane`. `POST /api/browser/sessions/:browserSessionId/viewport` chooses a
+size, and takes control first. Both need drive authority, refuse any request that
+may come from an Agent, and answer the session.
+
 `PUT /api/browser/sessions/:browserSessionId/chat` takes `{conversationId}` and
 lets that chat's Agents use the session; `null` takes it back. When the session
 had a chat, the open pages it led to that share it change with it; when it had

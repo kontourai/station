@@ -75,8 +75,10 @@
   margin: 0;
 }
 
+/* Behind a page that doesn't fill it. Most pages are white, so the panel's white
+   would look like more of the page. */
 .live-surface__stage {
-  background: var(--k-panel);
+  background: var(--k-bg);
   border-radius: var(--radius-md, 6px);
   flex: 1 1 auto;
   min-height: 0;
@@ -105,6 +107,12 @@
   object-fit: contain;
   touch-action: none;
   width: 100%;
+}
+
+/* The page itself, not the space beside it: its own corners are round. */
+.live-surface__canvas[data-page] {
+  border-radius: var(--radius-md, 6px);
+  margin-inline: auto;
 }
 
 /*
@@ -157,6 +165,12 @@
   align-items: center;
   display: flex;
   justify-content: center;
+}
+
+/* The new layout is on its way: the old picture steps back, so that a press
+   that has to wait does not look lost. */
+.live-surface__canvas[data-refitting] {
+  opacity: 0.6;
 }
 
 .live-surface__canvas--fit {
@@ -414,9 +428,10 @@
 }
 
 .live-surface .live-surface__assist,
+/* In the corner of the page, not of the space around it. */
 .live-surface .live-surface__fullscreen {
   border-radius: var(--st-radius-pill);
-  bottom: var(--k-space-2);
+  bottom: calc(var(--k-space-2) + var(--page-below, 0px));
 }
 .live-surface .live-surface__assist {
   left: var(--k-space-2);
@@ -430,7 +445,7 @@
   transform: rotate(18deg) scale(1.15);
 }
 .live-surface__fullscreen {
-  right: var(--k-space-2);
+  right: calc(var(--k-space-2) + var(--page-beside, 0px));
 }
 
 /* On a fine pointer the pane's Full screen waits for hover or focus (the
@@ -486,8 +501,10 @@
 
 /* With the bar hidden: one quiet handle to bring it back. */
 .live-surface .live-surface__immersive-reveal {
-  background: rgb(0 0 0 / 0.55);
-  border-radius: var(--k-radius-sm);
+  /* The only way back by touch: its edge shows on black and on any page. */
+  background: rgb(0 0 0 / 0.75);
+  border: 1px solid rgb(255 255 255 / 0.6);
+  border-radius: var(--st-radius-pill);
   color: #fff;
   min-height: 44px;
   min-width: 44px;
@@ -495,6 +512,9 @@
   right: calc(env(safe-area-inset-right, 0px) + var(--k-space-1));
   top: calc(env(safe-area-inset-top, 0px) + var(--k-space-1));
   z-index: 3;
+}
+.live-surface__immersive-reveal svg {
+  font-size: var(--st-title);
 }
 
 /*

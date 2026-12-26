@@ -34,6 +34,8 @@ const h = vi.hoisted(() => ({
   enterImmersive: vi.fn(),
   opener: vi.fn(),
   openerAvailable: true,
+  takingControl: undefined as (() => void) | undefined,
+  refit: undefined as (() => void) | undefined,
 }));
 
 vi.mock('../../contexts/ApiBaseContext', () => ({
@@ -56,7 +58,11 @@ vi.mock('../../live-surface/LiveSurfaceCanvas', () => ({
     inputRequiresLease?: boolean;
     onControlState?: (state: unknown) => void;
     overlay?: ReactNode;
+    onTakingControl?: () => void;
+    onRefitPress?: () => void;
   }) => {
+    h.takingControl = props.onTakingControl;
+    h.refit = props.onRefitPress;
     const { onControlState } = props;
     useEffect(() => {
       onControlState?.({
@@ -372,6 +378,15 @@ test('phone chat opens the conversation’s live browser before any agent input'
       browserSessionId: SESSION,
     });
     expect(screen.queryByRole('dialog', { name: 'Browser' })).toBeNull();
+    // Opened above the chat it is on the screen: there is nothing to open.
+    let release = () => {};
+    act(() => {
+      release = announceShownSource(browserFloatSourceKey(SESSION));
+    });
+    released.push(release);
+    expect(screen.queryByRole('button', { name: 'Open browser' })).toBeNull();
+    act(() => release());
+    expect(screen.getByRole('button', { name: 'Open browser' })).toBeTruthy();
   } finally {
     vi.unstubAllGlobals();
   }
@@ -1480,7 +1495,7 @@ describe('on a touch screen (pointerType touch)', () => {
     expect(screen.queryByTestId('float-canvas')).toBeNull();
   });
 
-  test('matches the client viewport and changes floating size independently', async () => {
+  test('fits the page to the screen and changes floating size independently', async () => {
     const { area } = chatArea();
     const { transport } = renderFloat(area);
     await screen.findByTestId('float-canvas');
@@ -1490,19 +1505,46 @@ describe('on a touch screen (pointerType touch)', () => {
       screen.getByRole('button', { name: 'Make floating window larger' }),
     );
     expect(player()?.style.width).not.toBe(before);
-    expect(
-      transport.mock.calls.some(([url]) => String(url).endsWith('/viewport')),
-    ).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Match my viewport' }));
-    await waitFor(() => {
-      const resize = transport.mock.calls.find(([url]) =>
-        String(url).endsWith('/viewport'),
-      );
-      expect(JSON.parse(String(resize?.[1]?.body))).toMatchObject({
-        generation: 1,
+    const told = () =>
+      transport.mock.calls
+        .filter(([url]) => String(url).endsWith('/pane'))
+        .map(([, init]) => JSON.parse(String(init?.body)));
+    const size = {
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+    };
+    // It says how big the window is, not how big its small picture is.
+    await waitFor(() => expect(told()).toHaveLength(1));
+    expect(told()[0]).toMatchObject(size);
+    expect(told()[0]).not.toHaveProperty('intent');
+    // Take control here means this window, not the pane it was floated from.
+    act(() => h.takingControl?.());
+    await waitFor(() =>
+      expect(told().at(-1)).toMatchObject({ ...size, intent: 'using' }),
+    );
+    expect(told().at(-1).pane).toBe(told()[0].pane);
+    fireEvent.click(screen.getByRole('button', { name: 'Fit to my screen' }));
+    await waitFor(() =>
+      expect(told().at(-1)).toMatchObject({ ...size, intent: 'fit' }),
+    );
+  });
+
+  test('a press on the floated page in full screen fits it to this window', async () => {
+    const { area } = chatArea();
+    const { transport } = renderFloat(area);
+    await screen.findByTestId('float-canvas');
+    await waitFor(() => expect(h.refit).toBeDefined());
+    act(() => h.refit?.());
+    await waitFor(() =>
+      expect(
+        transport.mock.calls
+          .filter(([url]) => String(url).endsWith('/pane'))
+          .map(([, init]) => JSON.parse(String(init?.body)))
+          .at(-1),
+      ).toMatchObject({
         viewport: { width: window.innerWidth, height: window.innerHeight },
-      });
-    });
+        intent: 'fit',
+      }),
+    );
   });
 
   test('on a touch screen the pill offers both Full screen and Open in Browser pane', async () => {
