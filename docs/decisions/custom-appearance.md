@@ -168,7 +168,7 @@ requests, needs-input replies, tool access requests, agent terminal runs,
 plugin install and update confirmation, extension access consent, integration
 trust review, device pairing review, relay device enrollment, relay route key
 and browser Station trust approval, the share-answer pairing prompt, Task and
-account sharing controls, the usage-sharing prompt, job, automation and
+account sharing controls, the question about usage numbers, job, automation and
 check-back proposals, proposed file changes and gate exceptions, and the
 standing grants a person sets: the approval mode sheet with its full-access
 confirm, allowing agents to control devices, people's roles, and the

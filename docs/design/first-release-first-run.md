@@ -197,6 +197,6 @@ Post-pairing requests for more access are tracked in [#1939](https://github.com/
 - Considered: importing an existing Claude Code or Codex setup. Chosen: importing Codex prompts as skills, under Skills, because only those can be imported today.
 - Setup from chat cannot help when no engine is installed, because there is no agent to talk to. No chat screen is specified for that state.
 - A usage sharing disclosure step exists today, but it is skipped when the server was started from a terminal, which records the notice as shown. The design shows the choice once in the app.
-- The usage-sharing card shows the real current setting selected instead of nothing selected. Showing no selection while sharing is on would be dishonest.
+- The usage-sharing card shows the real current setting selected instead of nothing selected. Showing no selection while sharing is on would be dishonest. Changed on 2026-12-26: nothing is sent before an answer, so the card marks nothing, asks once and does not come back ([telemetry tiers](../decisions/telemetry-tiers.md#usage-sharing-presentation)).
 - Home shows one card under the composer at a time: the usage-sharing choice first, then the offer to import Codex prompts when Station finds them, then a tip about apps.
 - The host's connect-a-device dialog is specified once, on the Station page.
