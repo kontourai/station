@@ -1,6 +1,14 @@
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  type Mock,
+  test,
+  vi,
+} from 'vitest';
 import {
   GITHUB_SIGN_IN_CODE_TIMEOUT_MS,
   GITHUB_SIGN_IN_TIMEOUT_MS,
@@ -25,7 +33,7 @@ let signedIn: Array<boolean | undefined>;
 let accounts: string[];
 let allowed: boolean;
 let deps: { [K in keyof GitHubSignInDeps]: GitHubSignInDeps[K] } & {
-  changed: ReturnType<typeof vi.fn>;
+  changed: Mock<() => void>;
 };
 let manager: GitHubSignInManager;
 
@@ -54,7 +62,7 @@ beforeEach(() => {
         queueMicrotask(() => program.emit('exit', 0));
       return program;
     },
-    changed: vi.fn(),
+    changed: vi.fn<() => void>(),
     now: Date.now,
     schedule: (run, delayMs) => {
       const timer = setTimeout(run, delayMs);

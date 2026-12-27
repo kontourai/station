@@ -4,12 +4,12 @@ import {
   type GitHubSignInFailure,
   type GitHubSignInView,
 } from '@kontourai/station-contracts/project';
-import { readEnvelopeOrThrow } from '@kontourai/station-sdk';
 import {
-  type ApiRequestScope,
   getJson,
   mutateJson,
-} from '@kontourai/station-sdk/client';
+  readEnvelopeOrThrow,
+} from '@kontourai/station-sdk';
+import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { copyToClipboard } from '../lib/clipboard';
