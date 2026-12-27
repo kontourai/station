@@ -111,6 +111,15 @@ test('lessons are not offered on a Station that runs on Windows, whatever was ch
   expect(existsSync(join(f.home, 'security', 'knowledge-learning'))).toBe(
     false,
   );
+  // A refusal points at the switch only where there is one.
+  const refused = await createProjectLearningReviewRoutes({
+    enabled: f.runtime.enabled,
+    authorize: async () => undefined,
+  }).request('/demo/learning/published/lessons');
+  expect(refused.status).toBe(404);
+  expect(JSON.stringify(await refused.json()).includes('settingsPath')).toBe(
+    !onWindows,
+  );
 });
 
 test('real owner activation contributes the exact revision after restart; retirement removes future contribution and retains receipts', async ({
