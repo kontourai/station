@@ -222,8 +222,6 @@ export function useSharedWithMe(limit: number, also: () => void) {
       return first === second ? 0 : first - second;
     });
   return {
-    /** The sign-in ran out: Station put away what it had read for them. */
-    locked: scope === undefined,
     ready,
     /** This look, once its rows have their places. */
     stands: stands?.since,

@@ -11,6 +11,7 @@ import {
 import { Button } from '../components/Button';
 import { WorkListsUpdatingProbe } from '../components/refresh/WorkListsUpdatingProbe';
 import { SkeletonList } from '../components/state';
+import { useApiBase } from '../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../contexts/ConfigContext';
 import type { NavigationView } from '../types';
@@ -21,6 +22,7 @@ import {
   HomeWorkspacePane,
   HomeWorkspacePaneBindingProvider,
 } from './home/HomeWorkspacePane';
+import { useHomeViewer } from './home/home-viewer';
 import { useHomeViewModel } from './home/useHomeViewModel';
 import {
   useRevokeWorkspaceHomeRole,
@@ -116,13 +118,14 @@ function BuiltinHome({ onNavigate }: Pick<HomeViewProps, 'onNavigate'>) {
 }
 
 /**
- * Home shows what the person who is looking can do. Who that is is known
- * before any page mounts (`AuthorityQueryProvider`), so neither Home is shown
- * for a moment to the other.
+ * Home shows what the person who is looking can do. Station has answered who
+ * that is, or failed to, before any page mounts (`AuthorityQueryProvider`), so
+ * neither Home is shown for a moment to the other.
  */
 export function HomeView(props: HomeViewProps) {
   const { observation } = useAuthorityPersistence();
-  if (settingsStationAccess(observation) !== 'Member')
+  const { apiBase } = useApiBase();
+  if (useHomeViewer(apiBase, settingsStationAccess(observation)) !== 'Member')
     return <OwnerHome {...props} />;
   return (
     <section className="home-view" aria-label="Home">
