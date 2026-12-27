@@ -3,6 +3,7 @@ import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { relativeTime } from '../../utils/relativeTime';
 import type { WorkFacts } from '../../views/home/work-facts';
 import { Button } from '../Button';
+import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
 import { QuestionGlyph, ShieldGlyph, WarningGlyph } from '../icons/Glyph';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import type { Need, NeedKind } from './needs-model';
@@ -12,6 +13,7 @@ import './row-words.css';
 import './needs.css';
 
 const GLYPHS: Record<NeedKind, () => ReactNode> = {
+  'sign-in': () => <WarningGlyph />,
   approval: () => <ShieldGlyph />,
   answer: () => <QuestionGlyph />,
   waiting: () => <QuestionGlyph />,
@@ -105,14 +107,23 @@ export function NeedRow({
           />
         </span>
       )}
-      <Button
-        size="sm"
-        className="need-row__do"
-        aria-label={`${need.action}: ${need.title}`}
-        onClick={() => onOpen(need)}
-      >
-        {need.action}
-      </Button>
+      {need.engine ? (
+        <EngineSignInButton
+          engineId={need.engine.id}
+          engineName={need.engine.name}
+          size="sm"
+          className="need-row__do"
+        />
+      ) : (
+        <Button
+          size="sm"
+          className="need-row__do"
+          aria-label={`${need.action}: ${need.title}`}
+          onClick={() => onOpen(need)}
+        >
+          {need.action}
+        </Button>
+      )}
     </li>
   );
 }

@@ -29,21 +29,6 @@
   position: relative;
 }
 
-/* A step beside the row, which still opens the chat. */
-.finished-row:has(> .finished-row__do) {
-  display: flex;
-  align-items: center;
-  padding-inline-end: var(--k-space-4);
-
-  & > .finished-row__open {
-    flex: 1;
-    min-inline-size: 0;
-  }
-}
-.finished-row__do {
-  flex: none;
-}
-
 .finished-row + .finished-row {
   border-top: 1px solid var(--k-line);
 }

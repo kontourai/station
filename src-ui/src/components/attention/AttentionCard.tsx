@@ -9,7 +9,6 @@ import type {
 } from '@kontourai/station-contracts/attention';
 import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
-import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { PairingScope } from '@kontourai/station-contracts/environment-security';
 import { actionsFromApprovalDecisions } from '@kontourai/station-contracts/notification';
 import type {
@@ -292,12 +291,6 @@ export function AttentionCard({
     </article>
   );
 }
-
-const signInNeededName = (item: SessionFailedAttentionItem): string =>
-  item.engineName ??
-  engineDisplayLabel(item.engine ?? '') ??
-  item.engine ??
-  'An engine';
 
 /**
  * archive#3203: the cause and the identity of a failed session. The cause is

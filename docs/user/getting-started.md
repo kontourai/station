@@ -2554,7 +2554,8 @@ Under the message box, Home answers three questions in order: what needs you,
 where to pick up, and how it has been going. Each thing is listed once.
 
 - **Needs you** lists what asks something of you: questions, approvals, devices
-  that want access, and automations that paused themselves. Its number is the
+  that want access, automations that paused themselves, and an engine that must
+  be signed in again. **Sign in** does that right there. Its number is the
   one on the bell, and the numbers beside the Projects and Chats are parts of
   it. Each row has one button that leads there; Home never allows anything
   itself. If a chat on another Station waits, a quiet line under the list says
@@ -2563,11 +2564,9 @@ where to pick up, and how it has been going. Each thing is listed once.
 - **Working now** lists what is running and for how long.
 - **Finished** appears when a chat finished something you have not opened yet.
   It names the newest three, with how many files changed where the engine
-  reports that. A chat that failed has a warning mark and says why; if an
-  engine needs a new sign-in, **Sign in** opens it right there. An engine whose
-  sign-in Station can't run opens on its own page, which says how. Open a chat
-  on any of your devices and its line leaves. Chats you stopped, and chats an
-  automation started, are not listed here.
+  reports that. A chat that failed has a warning mark and says why. Open a chat
+  on any of your devices and its line leaves. Chats you stopped, chats an
+  automation started, and chats that wait for a sign-in are not listed here.
 - **Your projects** shows, for each Project, the turns recorded on each of the
   last 14 days, its open Tasks and what you last worked on. A Task that is
   blocked or ready for review is **waiting**; the number leads to the Tasks.

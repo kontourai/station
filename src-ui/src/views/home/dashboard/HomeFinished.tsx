@@ -1,5 +1,4 @@
 import { useNotificationsQuery } from '@kontourai/station-sdk';
-import { EngineSignInButton } from '../../../components/engine-sign-in/EngineSignInButton';
 import { InlineLink } from '../../../components/InlineLink';
 import { CheckGlyph, WarningGlyph } from '../../../components/icons/Glyph';
 import { FinishedLine } from '../../../components/needs/FinishedLine';
@@ -13,7 +12,6 @@ import { WorkDraft } from '../../../components/needs/WorkDraft';
 import { WorkEntry } from '../../../components/needs/WorkEntry';
 import { SkeletonBlock } from '../../../components/state';
 import { useHostRequestAuthorityScope } from '../../../contexts/ApiBaseContext';
-import { useMaySignInEngine } from '../../../hooks/useMaySignInEngine';
 import { useScopedAttention } from '../../../hooks/useScopedAttention';
 import { listRead } from '../../../lib/list-read';
 import { explainSessionFailure } from '../../../utils/attention';
@@ -28,23 +26,6 @@ const idsOf = (item: HomeLaneItem) => [
   item.conversationId,
   item.id,
 ];
-
-/** The one step that repairs it, for a person who may take it. */
-function SignIn({
-  engine,
-  authority,
-}: {
-  engine: string;
-  authority: Parameters<typeof useMaySignInEngine>[1];
-}) {
-  return useMaySignInEngine(engine, authority) ? (
-    <EngineSignInButton
-      engineId={engine}
-      size="sm"
-      className="finished-row__do"
-    />
-  ) : null;
-}
 
 /** What finished and has not been opened yet, with what came of it. */
 export function HomeFinished({
@@ -77,7 +58,7 @@ export function HomeFinished({
     ),
   );
   const { attention } = useScopedAttention(scope);
-  /** Why it failed in plain words, and the engine whose sign-in ended. */
+  /** Why it failed, in plain words. */
   const failureOf = (item: HomeLaneItem) => {
     const known = (Array.isArray(attention?.items) ? attention.items : []).find(
       (one) =>
@@ -187,9 +168,6 @@ export function HomeFinished({
                     unread
                   />
                 </WorkEntry>
-                {failure?.signInEngine && scope && (
-                  <SignIn engine={failure.signInEngine} authority={scope} />
-                )}
               </li>
             );
           })}
