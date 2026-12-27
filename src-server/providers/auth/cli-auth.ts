@@ -342,22 +342,12 @@ const REGISTRY_PATH_KEYS: readonly { key: string; user: boolean }[] = [
 /** The text `reg query` prints for a key and value, or throws as it failed. */
 type RegistryQuery = (key: string) => Promise<string>;
 
-/** Windows' own `reg`, by its fixed place, with only what it needs to start. */
-export function registryProgram(env: NodeJS.ProcessEnv = process.env): {
-  file: string;
-  env: NodeJS.ProcessEnv;
-} {
-  return {
-    file: windowsSystemUtilityPath('reg', env),
-    env: allowedEnvironment('win32', env),
-  };
-}
-
 const queryWindowsRegistry: RegistryQuery = async (key) => {
-  const { file, env } = registryProgram();
-  const { stdout } = await execFile(file, ['query', key, '/v', 'Path'], {
+  // Windows' own, by its fixed place, with only what it needs to start.
+  const reg = windowsSystemUtilityPath('reg', process.env);
+  const { stdout } = await execFile(reg, ['query', key, '/v', 'Path'], {
     encoding: 'utf-8',
-    env,
+    env: allowedEnvironment('win32', process.env),
     timeout: LOGIN_PATH_RESOLVE_TIMEOUT_MS,
     killSignal: 'SIGKILL',
     windowsHide: true,

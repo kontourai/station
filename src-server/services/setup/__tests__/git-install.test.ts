@@ -219,6 +219,24 @@ test.skipIf(process.platform === 'win32')(
   },
 );
 
+test.runIf(process.platform === 'linux')(
+  'which sudo is asked doesn’t depend on the search path',
+  async () => {
+    const mine = trackedTemp('own-sudo-');
+    const seen = join(mine, 'seen');
+    writeFileSync(join(mine, 'sudo'), `#!/bin/sh\necho asked > '${seen}'\n`, {
+      mode: 0o755,
+    });
+    vi.stubEnv('PATH', `${mine}${delimiter}${process.env.PATH}`);
+    try {
+      await readGitInstallHost().sudoWithoutPassword();
+      expect(existsSync(seen)).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  },
+);
+
 test.runIf(process.platform === 'win32')(
   'Windows: Git from an installer is found by the Station that already runs',
   async () => {

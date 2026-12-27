@@ -11,7 +11,6 @@ import {
   installRecipeForPlatform,
 } from '@kontourai/station-contracts/acp';
 import { BUILTIN_STATION_AGENT_MCP_SERVER_IDS } from '@kontourai/station-contracts/agent';
-import { gitCommand, MISSING_GIT } from '@kontourai/station-shared/git';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import { findEngineAgent } from '../../domain/agent-registry.js';
@@ -66,6 +65,7 @@ import {
   windowsSystemPath,
 } from '../../services/engines/installer-shell.js';
 import {
+  findGit,
   planGitInstall,
   readGitInstallHost,
   SYSTEM_PATH,
@@ -165,13 +165,11 @@ async function readInstallerTail(
 /** How long a program gets to answer after an installer that ended badly. */
 const PROGRAM_ANSWER_MS = 15_000;
 
-/**
- * The installed program, or null. Apple's stand-in for Git is not one:
- * starting it opens Apple's install window.
- */
+/** The installed program, or null. Git's is the one Station starts. */
 async function findProgram(command: string): Promise<string | null> {
-  if (command === GIT_TOOL.command && gitCommand() === MISSING_GIT) return null;
-  return findCliBinaryAsync(command);
+  return command === GIT_TOOL.command
+    ? ((await findGit()) ?? null)
+    : findCliBinaryAsync(command);
 }
 
 /** The program is on this computer now, and answers when it is started. */

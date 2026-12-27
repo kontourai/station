@@ -28,6 +28,22 @@ export function programAt(path: string): string | undefined {
   }
 }
 
+/**
+ * The first git on the search path that can be started, by its full path. A
+ * relative or empty folder is another one wherever git is started, so nothing
+ * can be said of what is in it and it never counts.
+ */
+function firstGit(
+  env: NodeJS.ProcessEnv,
+  program: (path: string) => string | undefined = programAt,
+): string | undefined {
+  return (env.PATH ?? '/usr/bin:/bin')
+    .split(delimiter)
+    .filter((directory) => isAbsolute(directory))
+    .map((directory) => join(directory, 'git'))
+    .find((path) => program(path) !== undefined);
+}
+
 /** What `xcode-select -p` answered, by the `DEVELOPER_DIR` it was asked with. */
 const selectedDeveloperDirs = new Map<string, string | undefined>();
 
@@ -84,14 +100,8 @@ export function gitCommand(
     host.exists(join(directory, 'Contents/Developer/usr/bin/git'));
   const chosen = env.DEVELOPER_DIR || '/var/db/xcode_select_link';
   if (holdsGit(chosen)) return 'git';
-  const first = (env.PATH ?? '/usr/bin:/bin')
-    .split(delimiter)
-    // A relative folder is another one wherever git is started, so nothing
-    // can be said of what is in it.
-    .filter((directory) => isAbsolute(directory))
-    .map((directory) => host.program(join(directory, 'git')))
-    .find((program) => program !== undefined);
-  if (first !== APPLE_GIT) return 'git';
+  const first = firstGit(env, host.program);
+  if (!first || host.program(first) !== APPLE_GIT) return 'git';
   const selected = host.developerDir(env);
   if (selected && holdsGit(selected)) return 'git';
   // The default search, for tools installed after the question was asked.
@@ -113,12 +123,7 @@ export function gitCommand(
 export function gitProgram(
   env: NodeJS.ProcessEnv = process.env,
 ): string | undefined {
-  if (gitCommand(env) === MISSING_GIT) return undefined;
-  return (env.PATH ?? '/usr/bin:/bin')
-    .split(delimiter)
-    .filter((directory) => isAbsolute(directory))
-    .map((directory) => join(directory, 'git'))
-    .find((path) => programAt(path) !== undefined);
+  return gitCommand(env) === MISSING_GIT ? undefined : firstGit(env);
 }
 
 /**

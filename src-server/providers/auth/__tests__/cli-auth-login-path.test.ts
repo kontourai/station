@@ -455,13 +455,32 @@ describe('detect-only readiness on a POSIX host', () => {
   });
 });
 
-test('Windows’ reg is started from System32, with only what it needs', async () => {
-  const { registryProgram } = await import('../cli-auth.js');
-  const { file, env } = registryProgram({
-    SystemRoot: 'C:\\Windows',
-    Path: 'C:\\Tools',
-    STATION_FIXTURE_TOKEN: 'fixture-secret',
+test('the saved Path of Windows is read with its own reg, by its fixed place and with only what it needs', async () => {
+  vi.resetModules();
+  platformMock.mockReturnValue('win32');
+  vi.stubEnv('SystemRoot', 'C:\\Windows');
+  vi.stubEnv('STATION_FIXTURE_TOKEN', 'fixture-secret');
+  execFileMock.mockReset().mockImplementation((_file, _args, _opts, done) => {
+    done(null, { stdout: '    Path    REG_SZ    C:\\Saved\r\n', stderr: '' });
   });
-  expect(file).toBe('C:\\Windows\\System32\\reg.exe');
-  expect(env).toEqual({ SystemRoot: 'C:\\Windows' });
+  try {
+    const { recaptureLoginShellPath, resolveAugmentedPath } = await import(
+      '../cli-auth.js'
+    );
+    await recaptureLoginShellPath(undefined, { fresh: true });
+    expect(await resolveAugmentedPath()).toContain('C:\\Saved');
+    const asked = execFileMock.mock.calls.filter(([, args]) =>
+      args.includes('query'),
+    );
+    expect(asked.length).toBeGreaterThan(0);
+    for (const [file, , { env }] of asked) {
+      expect(file).toBe('C:\\Windows\\System32\\reg.exe');
+      expect(env.SystemRoot).toBe('C:\\Windows');
+      expect(env).not.toHaveProperty('STATION_FIXTURE_TOKEN');
+      expect(env).not.toHaveProperty('PATH');
+    }
+  } finally {
+    platformMock.mockReturnValue('darwin');
+    vi.unstubAllEnvs();
+  }
 });

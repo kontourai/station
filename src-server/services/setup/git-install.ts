@@ -24,7 +24,7 @@ import { allowedEnvironment } from '../engines/installer-environment.js';
  * The git to start, by its full path. Windows searches its own way, and there
  * an installer writes the search path for programs that start later.
  */
-async function findGit(): Promise<string | undefined> {
+export async function findGit(): Promise<string | undefined> {
   if (process.platform !== 'win32') return gitProgram();
   let found = await findCliBinaryAsync('git');
   if (!found) {
