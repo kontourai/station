@@ -84,6 +84,7 @@ export function HomeNeeds({
   return (
     <section
       className="home-board__needs"
+      data-calm={calm || undefined}
       aria-labelledby="home-needs-you-heading"
     >
       <HomeHeading

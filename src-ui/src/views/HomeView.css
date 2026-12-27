@@ -278,6 +278,23 @@
   .home-board > .home-board__needs {
     grid-row: 1 / span 2;
   }
+  /* Nothing waits: its card ends where the lists beside it do. */
+  .home-board > .home-board__needs[data-calm] {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+
+    & > .home-board__room,
+    & > .home-board__room > .home-board__card {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+    }
+    & > .home-board__room > .home-board__card > .home-board__calm {
+      flex: 1;
+      justify-content: center;
+    }
+  }
   .home-board__room {
     --home-rows: var(--rows-wide, 0);
     --home-more: var(--more-wide, 0);
