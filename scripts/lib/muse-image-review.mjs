@@ -1,6 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { rmDirSyncRetrying } from '../../packages/shared/src/fs-windows-compat.ts';
 import {
   captureOwnedProcessOutput,
   executeOwnedProcess,
@@ -114,6 +115,6 @@ export async function localMuseReviewFetch(_url, request) {
       request.signal?.removeEventListener('abort', stop);
     }
   } finally {
-    rmSync(directory, { recursive: true, force: true, maxRetries: 3 });
+    rmDirSyncRetrying(directory, { maxRetries: 3, retryDelay: 100 });
   }
 }

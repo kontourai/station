@@ -1,11 +1,5 @@
 import crypto from 'node:crypto';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
@@ -48,6 +42,7 @@ import {
   type SessionGoalRead,
 } from '@kontourai/station-contracts/session-goal';
 import type { Prerequisite } from '@kontourai/station-contracts/tool';
+import { rmDirSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
 import {
   ManagedApprovalCeilingStartRefusedError,
@@ -2548,7 +2543,7 @@ export class MuseAdapter implements ProviderAdapterShape {
     const cleanupImages = () => {
       if (!imageDirectory) return;
       try {
-        rmSync(imageDirectory, { recursive: true, force: true, maxRetries: 3 });
+        rmDirSyncRetrying(imageDirectory, { maxRetries: 3, retryDelay: 100 });
       } catch {
         this.options.logger?.warn?.('Muse image staging cleanup was deferred.');
       }

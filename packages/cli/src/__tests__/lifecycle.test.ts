@@ -11157,7 +11157,10 @@ describe('lifecycle build + restart ergonomics', () => {
       ).rejects.toThrow('original build failure');
       expect(cleanup).toHaveBeenCalledWith(
         expect.stringContaining('cleanupbusy-'),
-        expect.objectContaining({ recursive: true, maxRetries: 3 }),
+        expect.objectContaining({
+          recursive: true,
+          maxRetries: process.platform === 'win32' ? 0 : 3,
+        }),
       );
       expect(warning).toHaveBeenCalledWith(
         expect.stringContaining('Build cleanup deferred:'),
