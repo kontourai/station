@@ -1,6 +1,13 @@
 import { existsSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
-import ts from 'typescript-api';
+
+// Loaded by the two checks that parse a spec, so that reading this list needs
+// no installed package (scripts/browser-specs-by-hand.mjs reads it without).
+let ts;
+const loadTypeScript = () => {
+  ts ??= createRequire(import.meta.url)('typescript-api');
+};
 
 export const E2E_AUDIT_PATTERN =
   /localhost:(3141|3000|5274)|waitForTimeout\(|test\.skip\(/;
@@ -40,6 +47,7 @@ function isGalleryOutputPath(filePath, expression) {
 
 /** Persisted screenshots must use Playwright's per-test output ownership. */
 export function e2eArtifactPathErrors(filePath, text) {
+  loadTypeScript();
   const source = ts.createSourceFile(
     filePath,
     text,
@@ -188,6 +196,7 @@ function isPassThroughRouteHandler(handler) {
  * envelope (`{ success, data }`) is just as load-bearing as the field.
  */
 export function foregroundReceiptFixtureErrors(filePath, text) {
+  loadTypeScript();
   if (filePath === FOREGROUND_RECEIPT_FIXTURE) return [];
   const source = ts.createSourceFile(
     filePath,
