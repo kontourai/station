@@ -38,10 +38,10 @@
   content: "";
   position: absolute;
   inset-inline: 0;
-  inset-block: min(
-    0px,
-    (var(--attached-notice-line) - var(--touch-target-min, 0px)) /
-    2
+  /* It is placed inside the button's border, which counts as well. */
+  inset-block: calc(
+    min(0px, (var(--attached-notice-line) - var(--touch-target-min, 0px)) / 2) -
+    var(--k-border-thin)
   );
 }
 /* Without a description: from the control's edge down, over this row's padding
@@ -64,8 +64,11 @@
 }
 /* The rest of a thumb's height is below, not on the control. */
 .page-row--notice > .attached-notice .button::after {
-  inset-block: 0
-    min(0px, var(--attached-notice-line) - var(--touch-target-min, 0px));
+  inset-block: calc(-1 * var(--k-border-thin))
+    calc(
+      min(0px, var(--attached-notice-line) - var(--touch-target-min, 0px)) -
+      var(--k-border-thin)
+    );
 }
 .page-row--notice .attached-notice .page-row__description {
   margin-top: 0;
