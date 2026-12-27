@@ -48,6 +48,7 @@ import { isTurnInFlight } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { conversationOpenPhase } from '../../contexts/conversation-open-policy';
 import { useMessageContextContext } from '../../contexts/MessageContextContext';
+import { useModelName } from '../../contexts/ModelNameContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useScopedProjectChatDefaultsQuery } from '../../contexts/ProjectsContext';
 import { useWorkObservation } from '../../contexts/work-observation';
@@ -1534,6 +1535,7 @@ function LiveConversationBody({
   });
 
   const stagedSelection = stagedAgentChange?.selection;
+  const modelName = useModelName();
   const stagedIdentity = useAgentModelLabel({
     agent: stagedSelection?.agent.name,
     engine:
@@ -1541,7 +1543,9 @@ function LiveConversationBody({
       stagedSelection?.agent.engineDisplayName ??
       stagedSelection?.connectionId ??
       'Station',
-    model: stagedSelection?.modelId ?? 'Agent default',
+    model: stagedSelection?.modelId
+      ? modelName(stagedSelection.modelId)
+      : 'Agent default',
   });
   const handleSendWithContext = useCallback(
     (intent?: 'steer', suggestedText?: string): Promise<void> => {

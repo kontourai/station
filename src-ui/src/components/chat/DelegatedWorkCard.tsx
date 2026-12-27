@@ -7,6 +7,7 @@ import {
 } from '@kontourai/station-contracts/child-work';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { type ReactNode, useId, useState } from 'react';
+import { useModelName } from '../../contexts/ModelNameContext';
 import { useElapsedClock } from '../../hooks/useElapsedClock';
 import {
   CHILD_WORK_MODEL_SOURCE_TEXT,
@@ -17,7 +18,6 @@ import {
   childWorkUsageClauses,
   formatChildWorkElapsed,
 } from '../../utils/child-work-display';
-import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import { parseEpochMs } from '../../utils/parseEpochMs';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
 import { Button } from '../Button';
@@ -102,6 +102,7 @@ export function DelegatedWorkCard({
   onOpen?: (trigger: HTMLButtonElement) => void;
   openUnavailable?: boolean;
 }) {
+  const modelName = useModelName();
   const workKind = childWorkKindOf(item);
   const isAgent = workKind === 'agent';
   const [expanded, setExpanded] = useState(false);
@@ -235,9 +236,7 @@ export function DelegatedWorkCard({
                       : undefined
                   }
                 >
-                  {item.model
-                    ? modelIdentityLabel(item.model.id)
-                    : 'model not reported'}
+                  {item.model ? modelName(item.model.id) : 'model not reported'}
                 </span>
               </span>
             )}

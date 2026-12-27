@@ -18,6 +18,7 @@ import { Button } from '../components/Button';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import { useShowSurface } from '../contexts/useShowSurface';
 import { formatCost } from '../lib/cost-formatting';
+import { modelIdentityLabel } from '../utils/modelCapabilities';
 import { describeStationFailure } from '../utils/stationFailure';
 
 /**
@@ -272,7 +273,7 @@ function ToolDetails({
 
 function ResourceDetails({ row }: { row: StationResourceSummaryRow }) {
   const facts = Object.entries({
-    Model: row.model,
+    Model: row.model && modelIdentityLabel(row.model),
     Engine: row.engine,
     'Input tokens': row.inputTokens,
     'Output tokens': row.outputTokens,

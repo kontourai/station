@@ -111,6 +111,8 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import {
   type ComponentProps,
+  type ContextType,
+  type ReactNode,
   useCallback,
   useContext,
   useEffect,
@@ -148,6 +150,7 @@ import {
   setShortcutContext,
   useKeyboardShortcuts,
 } from '../../contexts/KeyboardShortcutsContext';
+import { ModelNameContext } from '../../contexts/ModelNameContext';
 import { useModelsCatalog } from '../../contexts/ModelsContext';
 import {
   navigationStore,
@@ -576,6 +579,25 @@ function HandoffConfirm(
       pending={<SkeletonBlock label="Loading agent switch" />}
       componentProps={props}
     />
+  );
+}
+
+/** What the chat's lines read from the chat they stand in. */
+function ChatLineContexts({
+  links,
+  modelName,
+  children,
+}: {
+  links: ContextType<typeof MarkdownLinkContext>;
+  modelName: ContextType<typeof ModelNameContext>;
+  children: ReactNode;
+}) {
+  return (
+    <ModelNameContext.Provider value={modelName}>
+      <MarkdownLinkContext.Provider value={links}>
+        {children}
+      </MarkdownLinkContext.Provider>
+    </ModelNameContext.Provider>
   );
 }
 
@@ -1756,6 +1778,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     conversationConnection,
     conversationAgents,
   } = chatView;
+  // One model has one name in this chat: its bar, its message box and the lines
+  // under its answers read the same list. An earlier answer's model, from
+  // another engine, is looked up in all of them.
+  const modelName = useCallback(
+    (modelId: string | null | undefined) =>
+      effectiveModels.some(
+        ({ id, originalId }) => id === modelId || originalId === modelId,
+      )
+        ? shortModelLabel(
+            modelIdentityLabel(modelId, effectiveModels),
+            effectiveModels.map((model) => modelOptionLabel(model)),
+          )
+        : resolveModelLabel(modelId),
+    [effectiveModels, resolveModelLabel],
+  );
   // The person asked to go to an approval's chat (the queue card): when it
   // is this dock's chat, covered by the phone's Chats list, uncover it.
   useEffect(() => {
@@ -3283,24 +3320,25 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           contextBoundaryStatus: contextBoundaryLabel,
         }
       : undefined;
+  const commandLauncherModelId =
+    chatInput.currentModel ?? activeSession?.model ?? agentDefaultModelId;
   const commandLauncherContext = useMemo(
     () => ({
       project: sessionProjectName,
       agent:
         activeSession?.agentName ||
         agents.find((agent) => agent.slug === activeSession?.agentSlug)?.name,
-      model:
-        chatInput.currentModel ?? activeSession?.model ?? agentDefaultModelId,
+      model: commandLauncherModelId && modelName(commandLauncherModelId),
       mode: effectiveDockSlotPlacement,
       attachments: chatInput.attachments.map((attachment) => attachment.name),
     }),
     [
       activeSession,
-      agentDefaultModelId,
       agents,
       chatInput.attachments,
-      chatInput.currentModel,
+      commandLauncherModelId,
       effectiveDockSlotPlacement,
+      modelName,
       sessionProjectName,
     ],
   );
@@ -6966,7 +7004,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             intentToken: readerSurfaceIntent?.token,
           }}
         >
-          <MarkdownLinkContext.Provider value={markdownLinkContext}>
+          <ChatLineContexts links={markdownLinkContext} modelName={modelName}>
             <SkillShortcutRegistrar
               hasContext={Boolean(
                 !importedSessionId && activeSessionId && activeSessionForHook,
@@ -8559,7 +8597,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 pending={null}
               />
             )}
-          </MarkdownLinkContext.Provider>
+          </ChatLineContexts>
         </SessionReaderBindingProvider>
       </ChildChatNavigation>
     </TranscriptPrefetchTargetProvider>
@@ -8620,4 +8658,9 @@ export function ChatDock({
 
 import { useConnections } from '@kontourai/station-connect';
 import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
-import { effortLabel } from '../../utils/modelCapabilities';
+import {
+  effortLabel,
+  modelIdentityLabel,
+  modelOptionLabel,
+  shortModelLabel,
+} from '../../utils/modelCapabilities';

@@ -22,9 +22,11 @@ import {
   modelChoiceKey,
   visibleModelChoices,
 } from '../../settings/modelPickerSelection';
-import type {
-  ModelProviderOption,
-  SelectableModel,
+import {
+  type ModelProviderOption,
+  modelDisplayLabel,
+  modelListLabels,
+  type SelectableModel,
 } from '../../utils/modelCapabilities';
 import { Button } from '../Button';
 import {
@@ -116,6 +118,7 @@ function moveModelFocus(
 
 const ModelRow = memo(function ModelRow({
   model,
+  name,
   active,
   favorite,
   onChoose,
@@ -123,6 +126,8 @@ const ModelRow = memo(function ModelRow({
   onMoveFocus,
 }: {
   model: SelectableModel;
+  /** Its name in this list (`modelListLabels`). */
+  name: string;
   active: boolean;
   favorite: boolean;
   onChoose: (model: SelectableModel) => void;
@@ -133,8 +138,8 @@ const ModelRow = memo(function ModelRow({
   ) => void;
 }) {
   const favoriteTarget = model.providerName
-    ? `${model.name} (${model.providerName})`
-    : model.name;
+    ? `${name} (${model.providerName})`
+    : name;
   return (
     <div className="session-model-picker__model-row">
       <button
@@ -157,7 +162,7 @@ const ModelRow = memo(function ModelRow({
         }
       >
         <ModelIcon model={model} />
-        <span className="session-model-picker__model-name">{model.name}</span>
+        <span className="session-model-picker__model-name">{name}</span>
         <small>
           {[model.engineName, model.providerName, model.stationName]
             .filter(Boolean)
@@ -576,12 +581,14 @@ export function SessionModelPicker({
     }),
     [],
   );
+  const nameOf = useMemo(() => modelListLabels(models), [models]);
   const renderModelRow = (model: SelectableModel) => {
     const key = modelChoiceKey(model, currentProviderId);
     return (
       <ModelRow
         key={JSON.stringify([model.executionAgentId, key])}
         model={model}
+        name={nameOf(model)}
         active={model === selectedModel}
         favorite={favoriteKeys.has(key)}
         {...stableRowActions}
@@ -875,7 +882,7 @@ export function SessionModelPicker({
                         <ModelIcon model={selectedModel} size={28} />
                         <div>
                           <small>Current model</small>
-                          <strong>{selectedModel.name}</strong>
+                          <strong>{nameOf(selectedModel)}</strong>
                         </div>
                       </div>
                       {hasRuntimeOptions && onRuntimeOptionChange ? (
@@ -886,7 +893,7 @@ export function SessionModelPicker({
                           agentEngineScoped={agentEngineScoped}
                           effortSource={
                             isMobile && agentEngineScoped
-                              ? selectedModel.name
+                              ? nameOf(selectedModel)
                               : undefined
                           }
                           capabilities={capabilities}
@@ -934,7 +941,7 @@ export function SessionModelPicker({
             {isMobile
               ? 'Applies from your next message. New chats start from your defaults in Settings.'
               : conversationFooter.newChatDefaultModel
-                ? `Default for new chats · ${conversationFooter.newChatDefaultModel}`
+                ? `Default for new chats · ${modelDisplayLabel(conversationFooter.newChatDefaultModel, models)}`
                 : 'New chats use the Agent default'}
           </span>
           <a

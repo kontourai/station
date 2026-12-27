@@ -322,11 +322,11 @@ describe('header meta line', () => {
           .querySelector('.sessions-detail__meta-line') as HTMLElement
       ).textContent;
     const configured = await renderDetail(baseSession());
-    expect(metaText()).toContain('fixture-model');
+    expect(metaText()).toContain('Fixture Model');
     configured.unmount();
     await renderDetail(baseSession({ reportedModel: 'reported-model' }));
-    expect(metaText()).toContain('reported-model');
-    expect(metaText()).not.toContain('fixture-model');
+    expect(metaText()).toContain('Reported Model');
+    expect(metaText()).not.toContain('Fixture Model');
   });
 });
 

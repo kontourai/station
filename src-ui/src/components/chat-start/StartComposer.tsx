@@ -204,7 +204,10 @@ export type StartAgentChip =
        * The models this Agent offers, so a `route/model` label keeps its
        * route when another of them has the same name.
        */
-      offeredModels?: readonly Pick<SelectableModel, 'name' | 'catalogRoute'>[];
+      offeredModels?: readonly Pick<
+        SelectableModel,
+        'id' | 'originalId' | 'name' | 'catalogRoute'
+      >[];
       /** The reasoning effort this start requests; absent for the engine default. */
       effortLabel?: string;
       executionAgentId?: string;
