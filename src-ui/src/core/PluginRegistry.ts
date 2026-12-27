@@ -1290,6 +1290,7 @@ export class PluginRegistry {
         plugin,
         ...experience,
         authorize: () =>
+          this.layouts.get(name) === registration &&
           authorizesPluginLayout(
             owner,
             this.registryGeneration,
@@ -1316,6 +1317,9 @@ export class PluginRegistry {
         plugin,
         companion: registration.companion,
         authorize: () =>
+          // Gone from here the moment the app is stopped, before the new
+          // list is read, which can take as long as Station does.
+          this.layouts.get(name) === registration &&
           registration.connectionGeneration === this.apiBaseGeneration &&
           this.admitsBundles() &&
           authorizesPluginLayout(

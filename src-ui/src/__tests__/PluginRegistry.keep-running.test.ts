@@ -116,6 +116,56 @@ const styles = (name: string) =>
     `style[data-station-plugin*="/${name}/bundle.css"]`,
   ).length;
 
+describe('the right of an isolated app that is running', () => {
+  /** What its frame asks before it takes files or an answer. */
+  const right = (panel: (name: string) => unknown) => {
+    const element = (panel('notes') as () => any)();
+    return element.props.componentProps.authorize as () => boolean;
+  };
+
+  test.each([
+    ['removed', []],
+    ['turned off', [app('notes', { browserDisabled: true })]],
+    ['updated', [app('notes', { installationGeneration: 'notes-2' })]],
+    [
+      'given fewer permissions',
+      [app('notes', { permissions: { granted: [] } })],
+    ],
+  ])(
+    'ends at once when it is %s, also after the catalog was read again',
+    async (_, then) => {
+      list(app('notes'));
+      const { registry, panel } = newRegistry('isolated');
+      await registry.reload();
+      const running = right(panel);
+      // Another app comes: this one goes on, and so does its right.
+      list(app('board'), app('notes'));
+      await registry.reload(['board']);
+      expect(right(panel)).toBe(running);
+      expect(running()).toBe(true);
+
+      // Before the new list is there: a Station that hangs must not extend it.
+      const answer = hold(app('board'), ...then);
+      const settled = registry.reload(['notes']);
+      expect(running()).toBe(false);
+      answer();
+      await settled;
+      expect(running()).toBe(false);
+    },
+  );
+
+  test('ends without a word about it, once the list says so', async () => {
+    list(app('notes'));
+    const { registry, panel } = newRegistry('isolated');
+    await registry.reload();
+    const running = right(panel);
+    list(app('notes', { permissions: { granted: [] } }));
+    await registry.reload(['board']);
+    expect(running()).toBe(false);
+    expect(right(panel)()).toBe(true);
+  });
+});
+
 describe.each(['isolated', 'in-process'] as const)('%s apps', (kind) => {
   test('an app that did not change keeps its panel while another is installed, and during the read', async () => {
     list(app('notes'));
