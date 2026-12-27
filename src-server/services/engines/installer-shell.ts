@@ -35,7 +35,11 @@ function windowsSystemPath(env: NodeJS.ProcessEnv): string {
   return [system32, win32.dirname(system32), win32.dirname(shell)].join(';');
 }
 
-type Run = (file: string, args: readonly string[]) => Promise<string | null>;
+type Run = (
+  file: string,
+  args: readonly string[],
+  timeoutMs: number,
+) => Promise<string | null>;
 
 const PACKAGE =
   /^Microsoft\.DesktopAppInstaller_[0-9.]+_[a-z0-9]+__8wekyb3d8bbwe$/i;
@@ -45,15 +49,14 @@ const WHERE = windowsPowerShellProgram(
 );
 
 /** Runs a system program with an allow-listed environment. */
-const runSystemProgram: Run = (file, args) =>
+const runSystemProgram: Run = (file, args, timeoutMs) =>
   new Promise((resolve) => {
     execFile(
       file,
       [...args],
       {
         encoding: 'utf8',
-        // A cold PowerShell alone can need most of a minute.
-        timeout: 90_000,
+        timeout: timeoutMs,
         windowsHide: true,
         cwd: win32.dirname(file),
         env: {
@@ -76,12 +79,12 @@ export async function findWinget(
 ): Promise<string | null> {
   const shell = installerShell('win32', env, exists);
   if (!shell) return null;
-  const answer = await run(shell, [
-    '-NoProfile',
-    '-NonInteractive',
-    '-Command',
-    WHERE,
-  ]);
+  const answer = await run(
+    shell,
+    ['-NoProfile', '-NonInteractive', '-Command', WHERE],
+    // A cold PowerShell alone can need most of a minute.
+    90_000,
+  );
   const folder = win32.normalize(answer?.trim() || '.');
   const packages = win32.join(
     win32.parse(shell).root,
@@ -94,7 +97,7 @@ export async function findWinget(
   )
     return null;
   const winget = win32.join(folder, 'winget.exe');
-  return /^v\d/.test((await run(winget, ['--version']))?.trim() ?? '')
+  return /^v\d/.test((await run(winget, ['--version'], 20_000))?.trim() ?? '')
     ? winget
     : null;
 }

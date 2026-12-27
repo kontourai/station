@@ -390,13 +390,15 @@ function ScopedInstaller({
               pending={start.isPending}
               onClick={reviewedHere ? () => start.mutate(operation()) : review}
             >
-              {reviewedHere
-                ? 'Install'
-                : terminal
-                  ? 'Retry installation'
-                  : named
-                    ? `Install on ${hostName}`
-                    : `Install ${view.name} on ${hostName}`}
+              {start.isPending
+                ? 'Preparing the installer…'
+                : reviewedHere
+                  ? 'Install'
+                  : terminal
+                    ? 'Retry installation'
+                    : named
+                      ? `Install on ${hostName}`
+                      : `Install ${view.name} on ${hostName}`}
             </Button>
           ) : null}
           {terminal && !reviewedHere ? (
