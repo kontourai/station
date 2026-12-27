@@ -1305,70 +1305,36 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     { slug: 'audit-alpha-2', name: 'Audit Alpha 2' },
   ];
 
-  test('warns from the cache without blocking, then refuses on the refreshed list', async () => {
+  test('says from the cache that a Project has the name, and keeps Create off once a fresh list agrees', async () => {
     projectsQueryState.data = auditAlphaProjects;
+    const fresh = deferred<{ data: typeof auditAlphaProjects }>();
+    projectsRefetchMock.mockReturnValue(fresh.promise);
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
-
-    fireEvent.change(screen.getByLabelText('Name'), {
-      target: { value: 'Audit Alpha' },
-    });
-
-    // Cache-only: a warning the user can proceed past, never a veto.
-    const advisory = await screen.findByRole('status');
-    expect(advisory.textContent).toBe(
-      'You already have a Project called Audit Alpha.',
-    );
-    expect(screen.queryByRole('alert')).toBeNull();
+    const name = screen.getByLabelText('Name') as HTMLInputElement;
     const create = screen.getByRole('button', {
       name: 'Create project',
     }) as HTMLButtonElement;
-    expect(create.disabled).toBe(false);
+    fireEvent.change(name, { target: { value: 'Audit Alpha' } });
 
-    fireEvent.click(create);
-
-    // The refreshed list agrees, so now it is a refusal, said as a chip with
-    // the free name to take instead — no slug, and no POST.
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe('Name taken');
-    expect(screen.getByRole('status').textContent).toBe(
+    // The list may be old: it is said, and nothing is kept from anybody.
+    const notice = await screen.findByRole('status');
+    expect(notice.textContent).toBe(
       'You already have a Project called Audit Alpha.',
     );
-    // A fixable blocking error is the danger tone, the same as the field's
-    // border (editor-controls.css): not an amber chip beside a red border.
-    expect(alert.querySelector('.status-pill--negative')).not.toBeNull();
-    expect(alert.querySelector('.status-pill--caution')).toBeNull();
-    const useName = screen.getByRole('button', { name: 'Use Audit Alpha 3' });
-    expect(document.body.textContent).not.toMatch(/slug|audit-alpha-3/i);
-    expect(
-      (screen.getByLabelText('Name') as HTMLInputElement).getAttribute(
-        'aria-invalid',
-      ),
-    ).toBe('true');
-    expect(projectsRefetchMock).toHaveBeenCalled();
-    expect(createProjectMock).not.toHaveBeenCalled();
-    await waitFor(() =>
-      expect(
-        (
-          screen.getByRole('button', {
-            name: 'Create project',
-          }) as HTMLButtonElement
-        ).disabled,
-      ).toBe(true),
-    );
+    expect(create.disabled).toBe(false);
+    expect(name.getAttribute('aria-invalid')).toBeNull();
 
-    // Taking the free name replaces the typed one, and the refusal goes with it.
-    fireEvent.click(useName);
-    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
-      'Audit Alpha 3',
-    );
-    await waitFor(() => expect(screen.queryByText('Name taken')).toBeNull());
-    expect(
-      (
-        screen.getByRole('button', {
-          name: 'Create project',
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(false);
+    await act(async () => fresh.resolve({ data: auditAlphaProjects }));
+    expect(create.disabled).toBe(true);
+    // The field to change is marked, and says why to a screen reader.
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(name.getAttribute('aria-describedby')).toBe(notice.id);
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    fireEvent.change(name, { target: { value: 'Audit Beta' } });
+    expect(create.disabled).toBe(false);
+    expect(name.getAttribute('aria-invalid')).toBeNull();
+    expect(createProjectMock).not.toHaveBeenCalled();
   });
 
   /**
@@ -2379,7 +2345,8 @@ describe('NewProjectModal: one question, three sources', () => {
       render(<NewProjectModal isOpen onClose={onCloseMock} />);
       name('Harbor map');
       await waitFor(() =>
-        expect(line()).toBe('Goes to ~/Station/harbor-map-2Change'),
+        // No folder is promised for a name that can't be used.
+        expect(line()).toBe('Goes to ~/StationChange'),
       );
       expect(screen.getByRole('status').textContent).toBe(
         'You already have a Project called Harbor map.',

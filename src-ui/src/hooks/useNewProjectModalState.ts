@@ -105,6 +105,30 @@ export function useNewProjectModalState(
     projects.isSuccess ? projects.data : undefined,
   );
 
+  // The list can be minutes old, so it is asked again about such a name. Only
+  // a fresh answer keeps Create from being pressed; without one the Station
+  // decides at the press.
+  const [confirmedSlug, setConfirmedSlug] = useState<string>();
+  const { refetch: refreshProjects } = projects;
+  const doubtful = isOpen && namesake !== undefined ? draft.derivedSlug : '';
+  // biome-ignore lint/correctness/useExhaustiveDependencies: asked once for each name that is met.
+  useEffect(() => {
+    if (!doubtful) return;
+    let current = true;
+    void (async () => {
+      const refreshed = await refreshProjects();
+      const slugs = refreshed?.isError
+        ? undefined
+        : refreshed?.data?.map((project) => project.slug);
+      if (current && slugs && findProjectSlugConflict(doubtful, slugs))
+        setConfirmedSlug(doubtful);
+    })().catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [doubtful]);
+  const namesakeConfirmed = doubtful !== '' && confirmedSlug === doubtful;
+
   /**
    * The only client-side check allowed to refuse a submission: it re-reads the
    * project list from the server first, so the veto is a fresh fact rather than
@@ -211,6 +235,7 @@ export function useNewProjectModalState(
     draft,
     iconCandidates,
     namesake,
+    namesakeConfirmed,
     opensProject,
     place,
     submission,

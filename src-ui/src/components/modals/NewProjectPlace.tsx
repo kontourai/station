@@ -73,7 +73,8 @@ export function NewProjectPlace({
           <span>
             Goes to{' '}
             <code className="new-project-modal__place-path">
-              {place.folder}
+              {/* No folder is promised for a name that can't be used. */}
+              {nameTaken ? place.parent : place.folder}
             </code>
             {elsewhere && ` on ${station}`}
           </span>

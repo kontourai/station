@@ -92,6 +92,8 @@ interface IdentityFieldProps {
   nameConflict?: ProjectNameConflict | null | undefined;
   /** The id of what the form says about this name, at its button. */
   nameNoticeId?: string | undefined;
+  /** A Project has this name for certain: this is the field to change. */
+  nameRefused?: boolean;
   showIconChoices: boolean;
   iconCandidatesFetching: boolean;
   onIconChange: (icon: string, disabled?: boolean) => void;
@@ -111,6 +113,7 @@ export function NewProjectIdentityField({
   derivedName,
   nameConflict,
   nameNoticeId,
+  nameRefused = false,
   showIconChoices,
   iconCandidatesFetching,
   onIconChange,
@@ -153,7 +156,7 @@ export function NewProjectIdentityField({
           type="text"
           value={name}
           required
-          aria-invalid={nameConflict ? true : undefined}
+          aria-invalid={nameRefused ? true : undefined}
           aria-describedby={nameNoticeId}
           onChange={(event) => onNameChange(event.target.value)}
         />

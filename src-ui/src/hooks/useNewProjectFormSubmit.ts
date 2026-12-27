@@ -86,6 +86,11 @@ export function useNewProjectFormSubmit(state: NewProjectModalState) {
       !submission.recovery.corrupt &&
       !submission.directoryError &&
       !submission.nameConflict &&
+      !(
+        state.namesakeConfirmed &&
+        !submission.hasCreatedProject &&
+        !submission.hasRecoveryIntent
+      ) &&
       // Only an answer about what stands there now; a check never holds it up.
       !(place?.current && place.problem) &&
       !projectIconInputProblem(draft.icon.trim()),

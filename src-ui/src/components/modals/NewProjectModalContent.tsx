@@ -76,6 +76,14 @@ function nameIsTaken({ namesake, submission }: NewProjectModalState) {
   );
 }
 
+/** Certain, so that Create could only fail. */
+function nameIsRefused(state: NewProjectModalState) {
+  return (
+    nameIsTaken(state) &&
+    (state.namesakeConfirmed || Boolean(state.submission.nameConflict))
+  );
+}
+
 function NewProjectIdentityInput({
   state,
   inputRef,
@@ -98,6 +106,7 @@ function NewProjectIdentityInput({
       derivedName={draft.derivedName}
       nameConflict={submission.nameConflict}
       nameNoticeId={nameIsTaken(state) ? NAME_NOTICE_ID : undefined}
+      nameRefused={nameIsRefused(state)}
       showIconChoices={draft.showIconChoices}
       iconCandidatesFetching={iconCandidates.isFetching}
       onIconChange={(icon, disabled) => {
@@ -404,7 +413,7 @@ function NewProjectForm({
         {nameIsTaken(state) && !clone?.notice && !clone?.failure ? (
           <p
             className={`new-project-modal__hint new-project-modal__namesake${
-              submission.nameConflict
+              nameIsRefused(state)
                 ? ' new-project-modal__namesake--refused'
                 : ''
             }`}
