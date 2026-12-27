@@ -183,6 +183,20 @@ gh run list --repo kontourai/station --workflow nightly.yml --limit 200 \
   --json attempt,conclusion,createdAt,url --jq '.[] | select(.attempt > 1)'
 ```
 
+### When checkout stalls
+
+Nightly gives each checkout five minutes, except the Windows installer
+build. Its full-history checkout gets 30 minutes because a
+[successful Windows fetch](https://github.com/kontourai/station/actions/runs/52041594201/job/160911332236)
+took 24 minutes and 30 seconds. During checkout, Git aborts an HTTP transfer
+that stays below one byte per second for a minute so the action can retry
+within the step limit.
+
+On both the first attempt and a rerun, the native dependency scan fetches
+the full default-branch history to verify the trusted policy revision. If
+that checkout fails, the scan lacks a verified policy. Treat this as an
+unfinished scan even if the candidate checkout succeeded.
+
 ### Blocked by a security decision
 
 Nightly publishers check a [dependency security decision](dependency-security.md#nightly-publication)
