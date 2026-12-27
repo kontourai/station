@@ -10,7 +10,6 @@ import type {
 } from '../notifications/inbox-updates';
 import type { RowMenuItem } from '../notifications/RowMenu';
 import { snoozeMenuItems, type useInboxSnooze } from '../notifications/snooze';
-import { NeedGroup } from './NeedGroup';
 import { NeedRow } from './NeedRow';
 import { attentionNeeds, automationNeeds, type Need } from './needs-model';
 import { groupTrouble } from './trouble-groups';
@@ -194,26 +193,6 @@ export function TroubleEntries({
           </li>
         );
       })}
-      {tasks.map((need) =>
-        'group' in need.target ? (
-          <NeedGroup
-            key={need.key}
-            need={need}
-            now={now}
-            onOpen={openNeed}
-            members={need.target.group}
-            propsOf={taskRow}
-          />
-        ) : (
-          <NeedRow
-            key={need.key}
-            need={need}
-            now={now}
-            onOpen={openNeed}
-            {...taskRow(need)}
-          />
-        ),
-      )}
     </ul>
   );
 }
