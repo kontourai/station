@@ -907,6 +907,8 @@ moment. A message or a continuation that arrives meanwhile waits for them and th
 goes out once; nothing is reserved or sent before that, so a caller that goes away
 during the wait has sent nothing. After about 25 seconds the request is refused with
 `code: "agents_refreshing"`. It can be sent again with the same `clientTurnId`.
+A follow-up the conversation holds keeps its place instead, and Station tries it again
+by itself.
 
 ### State the account you signed in to
 
