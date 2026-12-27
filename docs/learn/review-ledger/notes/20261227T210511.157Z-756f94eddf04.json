@@ -1,0 +1,7 @@
+{
+  "revision": "56deb7557bcedabb1d2e2b3733c6aa9178f69841",
+
+  "notes": [
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The packaged start's job also runs one Rust test of the app's device name; the page's claims about the lanes still hold.","inputs":[".github/workflows/daily-driver.yml"]}
+  ]
+}

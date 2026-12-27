@@ -1,0 +1,21 @@
+{
+  "revision": "56deb7557bcedabb1d2e2b3733c6aa9178f69841",
+
+  "notes": [
+    {"path":"docs/design/local-host-trust.md","note":"unicode-segmentation, already in the lock file, became a direct dependency; no page lists it.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"unicode-segmentation, already in the lock file, became a direct dependency; no page lists it.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/android-build.md","note":"unicode-segmentation, already in the lock file, became a direct dependency; no page lists it.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"unicode-segmentation, already in the lock file, became a direct dependency; no page lists it.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"unicode-segmentation, already in the lock file, became a direct dependency; no page lists it.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"unicode-segmentation, already in the lock file, became a direct dependency; no page lists it.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"unicode-segmentation, already in the lock file, became a direct dependency; no page lists it.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"unicode-segmentation, already in the lock file, became a direct dependency; no page lists it.","inputs":["src-desktop/Cargo.toml"]}
+  ]
+}
