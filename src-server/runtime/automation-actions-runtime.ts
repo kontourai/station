@@ -15,6 +15,7 @@ import {
   sourceGrantsRuleAction,
 } from '@kontourai/station-contracts/automation';
 import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origin';
+import type { ConversationInboxEntry } from '@kontourai/station-contracts/orchestration';
 import {
   type EngineId,
   PROVIDER_SESSION_START_FAILED_CODE,
@@ -349,6 +350,9 @@ const STEP_END_MESSAGES: Readonly<Record<string, string | undefined>> = {
  * report a turn it did accept.
  */
 const INDETERMINATE_QUIET_MS = 60_000;
+
+/** The intent reason when the end of a chat run's turn was never found. */
+const TURN_LOST_REASON = 'turn_end_not_found';
 
 /** The intent reason when no one answered within the waiting ceiling. */
 const PERSON_WAIT_REASON = 'person_wait_ceiling';
@@ -935,13 +939,15 @@ class AutomationActionsRuntime implements AutomationActions {
   /**
    * #5869: a stepped run's entries name the run's own Session. The inbox
    * and the continuation both compare it with the conversation's current
-   * Session, so an entry is never sent to any other.
+   * Session, so an entry is never sent to any other. So does what a rule adds
+   * to its run in a chat. A rule that still waits there has no run yet, and
+   * goes where the chat goes.
    */
   private sessionPin(intent: AutomationActionIntent): {
     expectedInboxSessionId?: string;
   } {
     return (automationRunIsStepped(intent) ||
-      intent.action.kind === 'post-to-thread') &&
+      (intent.action.kind === 'post-to-thread' && !waitsForItsTurn(intent))) &&
       intent.sessionId
       ? { expectedInboxSessionId: intent.sessionId }
       : {};
@@ -1185,7 +1191,18 @@ class AutomationActionsRuntime implements AutomationActions {
     const intentId = input.payload.serverAutomationIntentId;
     if (!intentId) throw new Error('Automation intent is missing.');
     const intent = this.options.ledger().readIntent(intentId);
-    if (!nativeIntent(intent) || intent.sessionId !== input.threadId)
+    // Somebody's chat may have gone on in a new Session while the rule waited
+    // there. In the same chat, the rule gets its turn where that is now.
+    const chatWentOn =
+      nativeIntent(intent) &&
+      waitsForItsTurn(intent) &&
+      intent.conversationId !== undefined &&
+      this.options.eventStore.conversationForSession(input.threadId)
+        ?.conversationId === intent.conversationId;
+    if (
+      !nativeIntent(intent) ||
+      (intent.sessionId !== input.threadId && !chatWentOn)
+    )
       throw new Error('Automation execution binding changed.');
     const stepped = automationRunIsStepped(intent);
     if (stepped && !this.sessionCurrent(intent)) {
@@ -1207,13 +1224,14 @@ class AutomationActionsRuntime implements AutomationActions {
     // The chat gives the rule its turn: its time starts now.
     const posts = waitsForItsTurn(intent);
     if (posts)
-      this.options
-        .ledger()
-        .updateIntent(
-          intent.intentId,
-          { deadlineAt: Date.now() + intent.action.budget.maxWallRuntimeMs },
-          Date.now(),
-        );
+      this.options.ledger().updateIntent(
+        intent.intentId,
+        {
+          sessionId: input.threadId,
+          deadlineAt: Date.now() + intent.action.budget.maxWallRuntimeMs,
+        },
+        Date.now(),
+      );
     this.arm(
       posts ? (this.options.ledger().readIntent(intentId) ?? intent) : intent,
       posts,
@@ -1250,18 +1268,28 @@ class AutomationActionsRuntime implements AutomationActions {
       throw error;
     }
     if (result.outcome === 'started')
-      this.options.ledger().updateIntent(
-        intent.intentId,
-        {
-          state: 'running',
-          turnId: result.turnId,
-          // The action's first turn is its first step's (the start key).
-          ...(input.clientTurnId === startTurnKey(intent.intentId)
-            ? { firstTurnId: result.turnId }
-            : {}),
-        },
-        Date.now(),
-      );
+      if (
+        intent.action.kind === 'post-to-thread' &&
+        result.sessionId !== input.threadId
+      )
+        this.followChat(
+          { ...intent, sessionId: input.threadId },
+          result.sessionId,
+          result.turnId,
+        );
+      else
+        this.options.ledger().updateIntent(
+          intent.intentId,
+          {
+            state: 'running',
+            turnId: result.turnId,
+            // The action's first turn is its first step's (the start key).
+            ...(input.clientTurnId === startTurnKey(intent.intentId)
+              ? { firstTurnId: result.turnId }
+              : {}),
+          },
+          Date.now(),
+        );
     else
       this.options
         .ledger()
@@ -2307,6 +2335,70 @@ class AutomationActionsRuntime implements AutomationActions {
       if (owner === intentId) this.sessionIntents.delete(sessionId);
   }
 
+  /**
+   * The chat a rule writes in went on in a new Session for this turn, as it
+   * does after a restart. The run goes with it, in one write: its limits, a
+   * stop and its end all belong to the Session its turn runs in.
+   */
+  private followChat(
+    intent: AutomationActionIntent,
+    sessionId: string,
+    turnId: string,
+  ): void {
+    const ledger = this.options.ledger();
+    ledger.updateIntent(
+      intent.intentId,
+      // Turns are counted from this one: no other of the run is in there.
+      { state: 'running', sessionId, turnId, firstTurnId: turnId },
+      Date.now(),
+    );
+    if (
+      intent.sessionId &&
+      this.sessionIntents.get(intent.sessionId) === intent.intentId
+    ) {
+      this.supervisor.abandon(intent.sessionId);
+      this.sessionIntents.delete(intent.sessionId);
+    }
+    // Its signal stops the Session it was armed for; the new one gets its own.
+    this.active.delete(intent.intentId);
+    const moved = ledger.readIntent(intent.intentId);
+    if (moved) this.arm(moved);
+  }
+
+  /**
+   * A run whose turn started in another Session than the one it recorded:
+   * Station ended between the two, or an earlier version never wrote it. It
+   * is taken only when the queue's own entry names the turn, the Session is
+   * the same chat's, and the turn is recorded there.
+   */
+  private startedElsewhere(
+    intent: AutomationActionIntent,
+    entry: ConversationInboxEntry | undefined,
+  ): { sessionId: string; turnId: string } | undefined {
+    const { sessionId, turnId } = entry ?? {};
+    if (
+      intent.action.kind !== 'post-to-thread' ||
+      entry?.state !== 'sent' ||
+      !sessionId ||
+      !turnId ||
+      sessionId === intent.sessionId ||
+      this.options.eventStore.conversationForSession(sessionId)
+        ?.conversationId !== intent.conversationId ||
+      !this.turnRecordedIn(sessionId, turnId)
+    )
+      return undefined;
+    return { sessionId, turnId };
+  }
+
+  private turnRecordedIn(sessionId: string, turnId: string): boolean {
+    return this.options.eventStore
+      .listEvents(sessionId)
+      .some(
+        ({ payload }) =>
+          payload.method === 'turn.started' && payload.turnId === turnId,
+      );
+  }
+
   /** Whether what a rule sent into somebody's chat has ended there. */
   private ownTurnIsOver(intent: AutomationActionIntent): boolean {
     return (
@@ -2403,7 +2495,7 @@ class AutomationActionsRuntime implements AutomationActions {
       this.failStep(intent, STEP_MANDATE_REASON, STEP_MANDATE_MESSAGE);
       return;
     }
-    const sessionId = intent.sessionId;
+    let sessionId = intent.sessionId;
     if (!sessionId) return;
     const stepIndex = intent.stepIndex ?? 0;
     const entry = intent.conversationId
@@ -2460,6 +2552,16 @@ class AutomationActionsRuntime implements AutomationActions {
         { intentId: intent.intentId },
       );
       return;
+    }
+    // Its own turn, unless an amendment's turn came after it.
+    const elsewhere =
+      intent.turnId === undefined || intent.turnId === entry?.turnId
+        ? this.startedElsewhere(intent, entry)
+        : undefined;
+    if (elsewhere) {
+      this.followChat(intent, elsewhere.sessionId, elsewhere.turnId);
+      intent = ledger.readIntent(intent.intentId) ?? intent;
+      sessionId = elsewhere.sessionId;
     }
     const stepTurnSent =
       entry?.state === 'sent' &&
@@ -2537,7 +2639,16 @@ class AutomationActionsRuntime implements AutomationActions {
               amendmentTurnKey(intent.intentId, amendments),
             )
         : undefined;
-    if (
+    const noticeElsewhere = this.startedElsewhere(intent, notice);
+    if (noticeElsewhere) {
+      this.followChat(
+        intent,
+        noticeElsewhere.sessionId,
+        noticeElsewhere.turnId,
+      );
+      intent = ledger.readIntent(intent.intentId) ?? intent;
+      sessionId = noticeElsewhere.sessionId;
+    } else if (
       notice?.state === 'sent' &&
       notice.turnId &&
       notice.sessionId === intent.sessionId &&
@@ -2635,6 +2746,19 @@ class AutomationActionsRuntime implements AutomationActions {
       await this.awaitReview(ledger.readIntent(intent.intentId) ?? intent);
       return;
     }
+    if (this.turnLost(intent)) {
+      ledger.updateIntent(
+        intent.intentId,
+        { state: 'failed', reason: TURN_LOST_REASON },
+        Date.now(),
+      );
+      this.releaseKnown(intent.intentId);
+      this.options.logger.warn(
+        'Automation run ended without the end of its turn being found',
+        { intentId: intent.intentId },
+      );
+      return;
+    }
     if (
       allowPlacement &&
       (intent.state === 'queued' ||
@@ -2643,6 +2767,35 @@ class AutomationActionsRuntime implements AutomationActions {
         (stepIndex > 0 && intent.state === 'running' && !entry))
     )
       this.submit(intent);
+  }
+
+  /**
+   * A run in a chat whose time is up, and nothing runs or waits there,
+   * though no end of its turn was found. Without this it would keep its rule
+   * from starting again for good.
+   */
+  private turnLost(intent: AutomationActionIntent): boolean {
+    return (
+      intent.action.kind === 'post-to-thread' &&
+      intent.state === 'running' &&
+      intent.deadlineAt !== undefined &&
+      Date.now() >= intent.deadlineAt + INDETERMINATE_QUIET_MS &&
+      this.deadlinePassed(intent) &&
+      this.sessionQuiescent(intent) &&
+      !this.chatAtWork(intent)
+    );
+  }
+
+  /**
+   * Whether the chat works, or waits for a person, in the Session it is in
+   * now: that may be this run's turn, even where it can't be proven.
+   */
+  private chatAtWork({ conversationId }: AutomationActionIntent): boolean {
+    const { orchestration } = this.options;
+    const current =
+      conversationId &&
+      orchestration.currentConversationSessionId(conversationId);
+    return !!current && orchestration.hasActiveTurn(current);
   }
 
   /** Whether `turnId` started after `earlier` did in this Session. */
