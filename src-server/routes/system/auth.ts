@@ -150,15 +150,8 @@ export function createAuthRoutes(
       } catch (error) {
         // Early refusals carry the same `no-store` as the guarded body:
         // a fail-closed error must never become a cacheable response.
-        if (error instanceof AuthorityObservationRejected) {
-          return Response.json(
-            { error: { code: error.code } },
-            {
-              status: error.status,
-              headers: { 'Cache-Control': 'no-store' },
-            },
-          );
-        }
+        if (error instanceof AuthorityObservationRejected)
+          return error.response();
         if (error instanceof PrincipalUnresolvedError) {
           return Response.json(
             { error: { code: 'authentication_required' } },

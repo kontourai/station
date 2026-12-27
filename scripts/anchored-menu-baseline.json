@@ -1,4 +1,8 @@
 {
+  "components/AccessDoubtGate.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
   "components/chat/ChatInputArea.tsx": {
     "portals": 0,
     "escape": 1

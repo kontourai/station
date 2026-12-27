@@ -14,6 +14,13 @@ export interface AuthorityPersistenceContextValue {
    */
   refused?: boolean;
   /**
+   * Who this page last confirmed here, while nobody is confirmed now. It is
+   * no permission: it only keeps their unsent words from the next person.
+   */
+  lastConfirmed?: AuthorityObservation;
+  /** Who this page confirmed first here. Words typed before that are theirs. */
+  firstConfirmed?: AuthorityObservation;
+  /**
    * Present while the observation failed for a reason other than a refusal:
    * reads it again. The connection health signal calls it on reconnect, since
    * a route-only outage (a VPN dropping while Wi-Fi stays up) fires no

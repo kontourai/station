@@ -16,7 +16,8 @@ declare global {
     liveNonceRan?: boolean;
     holdReconnectOnline?: boolean;
     reconnectOnlineObserved?: boolean;
-    reading: typeof import('../lib/offlineReading');
+    reading: typeof import('../lib/offlineReading') &
+      typeof import('../lib/offlineReadingShelf');
     openWarm: () => Promise<{ decoder: string }>;
     openDock: (size: 'half' | 'full') => void;
     persistRequests?: number;
@@ -54,7 +55,8 @@ beforeAll(async () => {
     import {useMobileVisualViewport} from '${ROOT}/src-ui/src/hooks/useMobileVisualViewport';
     import {OfflineReadingRow} from '${ROOT}/src-ui/src/views/settings/OfflineReadingSection';
     import * as reading from '${ROOT}/src-ui/src/lib/offlineReading';
-    window.reading=reading;
+    import * as shelf from '${ROOT}/src-ui/src/lib/offlineReadingShelf';
+    window.reading={...shelf,...reading};
     window.openWarm=()=>import('./warm-surface');
     import {ConnectionsProvider,useConnections} from '@kontourai/station-connect';
     function Probe(){window.connections=useConnections(); useEffect(()=>{window.fixtureMounted=true},[]); return null;}

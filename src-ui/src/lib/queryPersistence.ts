@@ -40,6 +40,7 @@ import {
   persistQueryClient,
 } from '@tanstack/react-query-persist-client';
 import { createStore, del, get, set } from 'idb-keyval';
+import { stationMark } from './authorityNamespace';
 import { buildCacheBuster } from './buildCacheBuster';
 
 /**
@@ -206,12 +207,30 @@ function createIdbQueryStorage(): AsyncStorage<string> {
       removeItem: async () => undefined,
     };
   }
-  const store = createStore(IDB_DATABASE_NAME, IDB_STORE_NAME);
+  const store = queryPersistenceStore();
   return {
     getItem: (key) => get<string>(key, store),
-    setItem: (key, value) => set(key, value, store),
+    // A save is delayed, so one can still arrive after its Station was
+    // forgotten. It must not put back what was just removed.
+    setItem: async (key, value) => {
+      if (![...forgotten].some((mark) => key.includes(mark)))
+        await set(key, value, store);
+    },
     removeItem: (key) => del(key, store),
   };
+}
+
+/** Stations whose caches this page removed, by `stationMark`. */
+const forgotten = new Set<string>();
+
+/** Whether this page may save a Station's queries. A refusal ends that. */
+export function allowStationQueries(environmentId: string, allow: boolean) {
+  forgotten[allow ? 'delete' : 'add'](stationMark(environmentId));
+}
+
+/** The store every saved query cache lives in. */
+export function queryPersistenceStore() {
+  return createStore(IDB_DATABASE_NAME, IDB_STORE_NAME);
 }
 
 /**

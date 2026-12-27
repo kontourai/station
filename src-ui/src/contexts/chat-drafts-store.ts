@@ -14,7 +14,7 @@ const CHAT_DRAFTS_STORAGE_KEY = 'station:chat-drafts:v1';
 export const MAX_DRAFTS = 20;
 export const CHAT_DRAFT_MAX_CHARS = 20_000;
 
-interface StoredDraft {
+export interface StoredDraft {
   quotes?: unknown;
   text: string;
   updatedAt: number;
@@ -187,6 +187,28 @@ function saveDraft(
   state = { ...state, [group]: patch(state[group]) };
   const latest = readDraftState();
   if (latest) writeDraftState({ ...latest, [group]: patch(latest[group]) });
+  notify();
+}
+
+/** What this tab holds, and what storage holds, for `forgetChatQuotes`. */
+export const heldDrafts = () => [state, readDraftState()];
+
+/** Rewrites every draft, in storage and in this tab. */
+export function rewriteDrafts(
+  change: <T extends StoredDraft>(
+    drafts: Record<string, T>,
+  ) => Record<string, T>,
+) {
+  const both = <S extends Pick<StoredState, DraftGroup>>(drafts: S) => ({
+    ...drafts,
+    sessions: change(drafts.sessions),
+    activitySessions: change(drafts.activitySessions),
+  });
+  const latest = readDraftState();
+  if (latest) writeDraftState(both(latest));
+  // What this tab holds may never have reached storage, so it is changed in
+  // place and not read back.
+  state = both(state);
   notify();
 }
 

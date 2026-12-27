@@ -186,6 +186,8 @@ its fixed background route and resource-admission class through placement.
 A definitive refusal that was not queued restores the draft without making
 a new local queue entry. Closed-window copies keep their original key and are
 released through the outbox, including while a conversation is busy.
+Refused because somebody else is signed in, a kept message goes back to waiting
+for its writer. Nothing is sent while it is open who is there.
 
 Legacy sessionStorage input has no originating Station or authority. Hydration
 retains its text and marks it for destination review. It is excluded from
