@@ -46,6 +46,7 @@ import {
   getApprovalClaims,
   subscribeApprovalClaims,
 } from '../status/approvalReveal';
+import { LiveStatusGlyph } from '../status/LiveStatusGlyph';
 import notificationStyles from './NotificationContainer.css?inline';
 import { useStackClearance, useToastActivity } from './ToastActivity';
 import stackStyles from './ToastStack.css?inline';
@@ -116,9 +117,7 @@ function ToastCard({
     ? 'Approval request'
     : isActivity
       ? 'Tool activity'
-      : isTurn
-        ? 'Agent turn'
-        : null;
+      : null;
   // A notification that carries a command, and a pairing request, hold custom
   // CSS off while shown. An action that only opens a destination ("Open" on a
   // finished turn) grants nothing, so it does not pause a person's appearance
@@ -409,7 +408,6 @@ function ToastCard({
           : '',
         isApproval ? 'toast-card--approval' : '',
         isTurn ? 'toast-card--turn' : '',
-        (notification.turns?.length ?? 0) > 1 ? 'toast-card--turns' : '',
         providerRefusal ? 'toast-card--provider-refusal' : '',
         clickable ? 'toast-card--clickable' : '',
         swipeToDismiss ? 'toast-card--swipe' : '',
@@ -465,7 +463,7 @@ function ToastCard({
       )}
       <div className="toast-card__header">
         <div className="toast-card__content">
-          {(eyebrow || project || reviewing) && (
+          {!isTurn && (eyebrow || project || reviewing) && (
             <div className="toast-card__meta">
               <span className="toast-card__eyebrow">
                 {[project, eyebrow].filter(Boolean).join(' · ') ||
@@ -478,6 +476,11 @@ function ToastCard({
           )}
           <div className="toast-card__message">
             {toneIcon}
+            {isTurn && notification.needsAttention && (
+              <span className="toast-card__failed" aria-hidden="true">
+                <LiveStatusGlyph kind="failed" />
+              </span>
+            )}
             {headline}
             {(notification.occurrences ?? 1) > 1 && (
               <span
@@ -516,7 +519,7 @@ function ToastCard({
               }}
             />
           )}
-          {details && reviewing ? (
+          {isTurn ? null : details && reviewing ? (
             <div className="toast-card__detail">{details}</div>
           ) : details ? (
             <details
@@ -537,7 +540,10 @@ function ToastCard({
           ) : null}
           {notification.conversationTitle && notification.onNavigate && (
             <div className="toast-card__conversation">
-              <span>{notification.conversationTitle}</span>
+              <span>
+                {notification.conversationTitle}
+                {isTurn && details && <span>{` · ${details}`}</span>}
+              </span>
               {shortcut && (
                 <kbd className="toast-card__shortcut">{shortcut}</kbd>
               )}

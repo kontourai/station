@@ -193,9 +193,65 @@
   }
 }
 
-/* On a phone the notice about finished or failed chats lies over the top bar
-   for its few seconds, never over the page's first control. */
+/* A notice about finished or failed chats is one short line: what happened and
+   in which chat on the left, Open and × beside it. */
+.toast-card--turn {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  padding: var(--k-space-1) var(--k-space-1) var(--k-space-1) var(--k-space-3);
+}
+.toast-card--turn .toast-card__header {
+  display: contents;
+}
+.toast-card--turn .toast-card__content {
+  flex: 1 1 auto;
+  padding-right: 0;
+}
+/* The outcome follows the Agent and engine. A nowrap flex row clips
+   mid-letter, so give the outcome another line before truncating. */
+.toast-card--turn:not(.toast-card--provider-refusal) .toast-card__message {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.toast-card--turn .toast-card__conversation {
+  min-width: 0;
+  margin-top: 0;
+  font-size: var(--k-text-sm);
+}
+.toast-card--turn .toast-card__conversation > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.toast-card--turn .toast-card__actions {
+  order: 1;
+  flex: 0 0 auto;
+  margin-top: 0;
+}
+.toast-card--turn .toast-card__action {
+  flex: 0 0 auto;
+}
+.toast-card.toast-card--turn .toast-card__dismiss {
+  order: 2;
+  margin: 0 calc(-1 * var(--k-space-1)) 0 0;
+}
+.toast-card__failed {
+  display: inline-flex;
+  margin-inline-end: var(--k-space-1);
+  color: var(--st-danger-ink);
+  vertical-align: -0.125em;
+}
+
+/* Two short lines never scroll, so nothing has to cut off their shadow. */
+.toast-stack:not(:has(.toast-card:not(.toast-card--turn))) {
+  overflow: visible;
+}
+
 @media (max-width: 640px) {
+  /* Over the top bar for its few seconds, never over the page's first control. */
   :root
     .notification-container:has(
       > .toast-stack .toast-card.toast-card--turn
@@ -203,16 +259,8 @@
     top: calc(var(--safe-top, 0px) + var(--k-space-1));
     bottom: auto;
   }
-  .toast-card.toast-card--turns .toast-card__message {
-    -webkit-line-clamp: 1;
+  /* The chord hint is a keyboard's, and a phone has none. */
+  .toast-card--turn .toast-card__shortcut {
+    display: none;
   }
-}
-/* Several chats are named on one line; Details lists them. */
-.toast-card--turns .toast-card__conversation span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.toast-card--turns .toast-card__conversation {
-  min-width: 0;
 }

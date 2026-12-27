@@ -190,20 +190,18 @@ function agentLabel(
 function describeTurnOutcome(
   who: string,
   outcome: TurnAttentionOutcome,
-  reason?: string,
 ): string {
-  const why = plainTextSnippet(reason, REASON_MAX);
   switch (outcome) {
     case 'finished':
       return `${who} finished`;
     case 'replied':
       return `${who} replied on its own`;
     case 'failed':
-      return why ? `${who} failed: ${why}` : `${who} failed`;
+      return `${who} failed`;
     case 'reply-failed':
-      return why ? `${who}'s reply failed: ${why}` : `${who}'s reply failed`;
+      return `${who}'s reply failed`;
     case 'stopped':
-      return why ? `${who} stopped: ${why}` : `${who} stopped`;
+      return `${who} stopped`;
   }
 }
 
@@ -287,7 +285,7 @@ function show(terminal: TurnTerminal & { turnId: string }): void {
     message:
       terminal.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
         ? `${who} couldn’t start: ${MODEL_PROVIDER_AMBIGUOUS_CLAUSE}`
-        : describeTurnOutcome(who, outcome, terminal.reason),
+        : describeTurnOutcome(who, outcome),
     ...(terminal.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
       ? {
           metadata: {
@@ -300,7 +298,12 @@ function show(terminal: TurnTerminal & { turnId: string }): void {
         }
       : {}),
     conversationTitle: chat?.title || 'New chat',
-    detail: answered ? plainTextSnippet(terminal.text) : undefined,
+    // What it answered, or why it did not. The refusal has a way out of its own.
+    detail: answered
+      ? plainTextSnippet(terminal.text)
+      : terminal.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
+        ? undefined
+        : plainTextSnippet(terminal.reason, REASON_MAX),
     failed: !answered,
     onNavigate: open,
   });

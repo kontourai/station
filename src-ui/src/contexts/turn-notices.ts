@@ -47,15 +47,11 @@ export function turnNoticeContent(
       onNavigate: only.onNavigate,
       actions: open(only.onNavigate),
     };
-  const said = turns.flatMap(({ conversationTitle, detail }) =>
-    detail ? [`${conversationTitle}: ${detail}`] : [],
-  );
   return {
     message: `${turns.length} chats ${failed ? 'failed' : 'finished'}`,
     conversationTitle: turns
       .map(({ conversationTitle }) => conversationTitle)
       .join(', '),
-    metadata: said.length ? { detail: said.join('\n') } : undefined,
     onNavigate: openAll,
     actions: open(openAll),
   };
