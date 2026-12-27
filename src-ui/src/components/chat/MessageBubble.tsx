@@ -1725,9 +1725,10 @@ function MessageBubbleComponent({
         )}
         {!chatWorkspace && !isMobile && replySignature}
       </div>
-      {plainAnswer && rowIsLiveTurn && isLastMessage && (
-        <div className="message-action-space" aria-hidden="true" />
-      )}
+      {rowIsLiveTurn &&
+        ((plainAnswer && isLastMessage) || (chatWorkspace && personRow)) && (
+          <div className="message-action-space" aria-hidden="true" />
+        )}
       {chatWorkspace &&
       (showReplySignature ||
         (msg.role === 'user' && !sender && !rowIsLiveTurn)) ? (

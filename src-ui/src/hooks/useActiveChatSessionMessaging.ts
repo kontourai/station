@@ -2707,9 +2707,20 @@ export type StopTurnOutcome =
   | { kind: 'not-running' };
 
 /** The user-facing sentence for a settled/failed/indeterminate Stop. */
-export function describeStopTurnOutcome(outcome: StopTurnOutcome): string {
+export function describeStopTurnOutcome(
+  outcome: StopTurnOutcome,
+  stoppingTurnId?: string,
+): string | undefined {
   switch (outcome.kind) {
     case 'settled':
+      // The answer itself will say Canceled. An extra message at receipt
+      // time would both announce the end too soon and move the answer.
+      if (
+        (outcome.result.outcome === 'cooperative' ||
+          outcome.result.outcome === 'forced') &&
+        outcome.result.turnId === stoppingTurnId
+      )
+        return;
       switch (outcome.result.outcome) {
         case 'cooperative':
           // Deliberately not "the engine was stopped": on this path Station

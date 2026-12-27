@@ -5908,6 +5908,26 @@ describe('useCancelMessage', () => {
     expect(activeChatsStore.getSnapshot()[sessionId]?.status).toBe('idle');
   });
 
+  it.each(['cooperative', 'forced'] as const)(
+    'a %s receipt leaves the end of the tracked reply to its transcript',
+    async (outcome) => {
+      activeChatsStore.updateChat(sessionId, { openTurnId: 'turn-1' });
+      interruptOrchestrationTurnMock.mockResolvedValueOnce({
+        ...cooperativeStop,
+        outcome,
+      });
+      const { result } = renderHook(() => useCancelMessage('http://api.test'));
+      let receipt!: StopTurnOutcome;
+      await act(async () => {
+        receipt = await result.current(sessionId);
+      });
+      const tracked = activeChatsStore.getSnapshot()[sessionId]?.stoppingTurnId;
+      expect(tracked).toBe('turn-1');
+      expect(describeStopTurnOutcome(receipt, tracked)).toBeUndefined();
+      expect(describeStopTurnOutcome(receipt, 'other')).toMatch(/^Stopped/);
+    },
+  );
+
   it('keeps only the stopped reply pending across the receipt and the closed activity record', async () => {
     const record = { conversationId: 'server-thread-1', asOfSequence: 1 };
     const openTurn = {

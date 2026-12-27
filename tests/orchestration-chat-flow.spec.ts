@@ -767,6 +767,7 @@ test.describe('Orchestration Chat Flow', () => {
           page,
         }, testInfo) => {
           await installTranscriptFrameSampler(page);
+          await page.clock.setFixedTime(new Date('2026-04-05T12:00:06.000Z'));
           const { emit, say } = await openLiveConversation(page);
           const turnId = 'stock';
           let release!: () => void;
@@ -842,6 +843,7 @@ test.describe('Orchestration Chat Flow', () => {
           }
           await waitForStableTranscript(page);
           await expect(status).toHaveText('Stopping…');
+          await expect(log.getByText(/^Stopped\./)).toHaveCount(0);
           await expect(
             row.getByRole('button', { name: 'Copy answer' }),
           ).toHaveCount(0);

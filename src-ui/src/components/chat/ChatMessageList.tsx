@@ -1737,6 +1737,7 @@ function ChatMessageListComponent({
   // we saw here (never on reload or while reading further up).
   const statusRoom = useRef<HTMLDivElement>(null);
   const previousStop = useRef<string | undefined>(undefined);
+  const fitStoppedReply = useRef<(() => void) | undefined>(undefined);
   const stopped =
     lastMessage?.turnEnded === 'aborted' && lastMessage.turnId
       ? JSON.stringify([activeSession.id, lastMessage.turnId])
@@ -1758,10 +1759,29 @@ function ChatMessageListComponent({
       readerHoldRef.current
     )
       return;
-    const growth = el.scrollHeight - el.clientHeight - el.scrollTop;
-    if (growth <= 0) return;
-    room.style.setProperty('--stop-offset', `${-growth}px`);
+    // Markdown can paint the final line after the turn ends. Allow the
+    // transcript's existing observer to fit that line before following it.
+    const width = el.clientWidth;
+    const height = el.clientHeight;
+    const fitFinalLine = () => {
+      if (
+        el.clientWidth !== width ||
+        el.clientHeight !== height ||
+        isUserScrolledUpRef.current ||
+        readerHoldRef.current
+      ) {
+        fitStoppedReply.current = undefined;
+        return;
+      }
+      const growth = el.scrollHeight - height - el.scrollTop;
+      if (growth <= 0) return;
+      fitStoppedReply.current = undefined;
+      room.style.setProperty('--stop-offset', `${-growth}px`);
+    };
+    fitStoppedReply.current = fitFinalLine;
+    fitFinalLine();
     return () => {
+      fitStoppedReply.current = undefined;
       room.style.removeProperty('--stop-offset');
     };
   }, [activeSession.id, stopped, stoppingTurnId, messagesContainerRef]);
@@ -2183,6 +2203,7 @@ function ChatMessageListComponent({
     const el = messagesContainerRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const onGrowth = () => {
+      fitStoppedReply.current?.();
       measureGrowth(el);
       // Hidden: no anchor to take (see the size observer above).
       if (el.clientHeight === 0) return;
