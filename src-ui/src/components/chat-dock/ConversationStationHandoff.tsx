@@ -37,6 +37,7 @@ import {
 } from '../../utils/answer-quotes';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import {
+  modelOptionLabel,
   type SelectableModel,
   sanitizeRuntimeOptionsForModel,
   updateModelRuntimeOption,
@@ -324,6 +325,7 @@ export function ConversationStationHandoff({
   const model: SelectableModel | undefined =
     available.find((entry) => entry.id === modelId) ??
     (retained.current ? undefined : available[0]);
+  const modelName = model ? modelOptionLabel(model) : 'Choose a model';
   const executionAgentId =
     retained.current?.executionAgentId ?? model?.executionAgentId;
   const stationName = catalog.stationName;
@@ -556,8 +558,8 @@ export function ConversationStationHandoff({
         <div className="conversation-handoff-dialog__model">
           <AgentModelChip
             buttonRef={modelTriggerRef}
-            model={model?.name ?? 'Choose a model'}
-            label={`Agent & model: ${agent.name}, ${model?.name ?? 'Choose a model'}`}
+            model={modelName}
+            label={`Agent & model: ${agent.name}, ${modelName}`}
             open={modelPickerOpen}
             disabled={locked}
             onOpen={() => setModelPickerOpen(true)}

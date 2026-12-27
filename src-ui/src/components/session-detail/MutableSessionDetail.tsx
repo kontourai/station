@@ -31,6 +31,7 @@ import {
   clientOriginSummary,
   clientOriginSurfaceLabel,
 } from '../../utils/clientOrigin';
+import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import { relativeTime } from '../../utils/relativeTime';
 import {
   builderRunIdentityLabel,
@@ -361,12 +362,14 @@ export function MutableSessionDetail({
       ?.clientOrigin,
   );
   const createdAtMs = Date.parse(session.createdAt);
+  const runsModel =
+    session.reportedModel ?? session.effectiveModel ?? session.model;
   const meta = [
     agentLabel,
     // `reportedModel ?? effectiveModel ?? model` (archive#1249): the engine's
     // own report first; `model` alone is empty for a session started on an
     // agent's default model.
-    session.reportedModel ?? session.effectiveModel ?? session.model,
+    runsModel && modelIdentityLabel(runsModel),
     inTaskSheet ? null : sessionProjectLabel(session),
     startedFrom ? `from ${startedFrom}` : null,
     // The compact time, last, where every row keeps it.

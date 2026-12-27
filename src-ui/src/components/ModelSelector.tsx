@@ -203,9 +203,11 @@ export function ModelSelector({
 
   // Display value: show default model info if no value, otherwise show selected model
   const displayValue = value
-    ? selectedModel?.name || value
+    ? selectedModel
+      ? modelOptionLabel(selectedModel)
+      : value
     : defaultModelInfo
-      ? `${defaultModelInfo.name} (default)`
+      ? `${modelOptionLabel(defaultModelInfo)} (default)`
       : placeholder || 'Select a model…';
 
   const filteredModels = useMemo(() => {
@@ -214,7 +216,7 @@ export function ModelSelector({
       const term = search.toLowerCase();
       filtered = models.filter(
         (m) =>
-          m.name.toLowerCase().includes(term) ||
+          modelOptionLabel(m).toLowerCase().includes(term) ||
           m.id.toLowerCase().includes(term),
       );
     }
@@ -226,8 +228,10 @@ export function ModelSelector({
             {
               ...defaultModelInfo,
               id: '',
-              name: `${defaultModelInfo.name} (default)`,
+              name: `${modelOptionLabel(defaultModelInfo)} (default)`,
               originalId: '',
+              // A route would name it without "(default)".
+              catalogRoute: undefined,
             },
           ]
         : [];
@@ -236,14 +240,14 @@ export function ModelSelector({
     const sorted = filtered.sort((a, b) => {
       if (value && a.id === value) return -1;
       if (value && b.id === value) return 1;
-      return a.name.localeCompare(b.name);
+      return modelOptionLabel(a).localeCompare(modelOptionLabel(b));
     });
 
     // Allow committing an off-catalog model id the user types (e.g. a brand-new
     // model not yet in a connection's catalog). Keeps this single picker usable
     // for both Station and External agents without a separate free-text field.
     const hasExactMatch = models.some(
-      (m) => m.id === search || m.name === search,
+      (m) => m.id === search || modelOptionLabel(m) === search,
     );
     const custom =
       search && !hasExactMatch

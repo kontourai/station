@@ -877,7 +877,7 @@ export function SessionModelPicker({
                         <ModelIcon model={selectedModel} size={28} />
                         <div>
                           <small>Current model</small>
-                          <strong>{selectedModel.name}</strong>
+                          <strong>{modelOptionLabel(selectedModel)}</strong>
                         </div>
                       </div>
                       {hasRuntimeOptions && onRuntimeOptionChange ? (
@@ -888,7 +888,7 @@ export function SessionModelPicker({
                           agentEngineScoped={agentEngineScoped}
                           effortSource={
                             isMobile && agentEngineScoped
-                              ? selectedModel.name
+                              ? modelOptionLabel(selectedModel)
                               : undefined
                           }
                           capabilities={capabilities}

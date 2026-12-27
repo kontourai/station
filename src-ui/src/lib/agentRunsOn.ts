@@ -8,6 +8,7 @@ import {
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import type { AgentData } from '../contexts/AgentsContext';
 import { connectionEngineId } from '../utils/execution';
+import { modelDisplayLabel } from '../utils/modelCapabilities';
 import { subscriptionName } from '../views/providers/provider-rows';
 
 type RunsOnAgent = Pick<
@@ -86,10 +87,9 @@ export function agentRunsOn(
       : engineId && modelSelection.state !== 'unsupported'
         ? agent.execution?.modelId?.trim() || undefined
         : undefined;
-  const model =
-    agent.modelOptions?.find((item) => item.id === modelId)?.name ??
-    modelId ??
-    undefined;
+  const model = modelId
+    ? modelDisplayLabel(modelId, agent.modelOptions ?? [])
+    : undefined;
 
   return {
     engine,

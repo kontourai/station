@@ -725,7 +725,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     const start = form.getByRole('button', { name: 'Start', exact: true });
     const advertised = await runSetupControl(form, (panel) =>
       panel.getByRole('button', {
-        name: 'Agent: Codex · gpt-5.3-codex',
+        name: 'Agent: Codex · GPT 5.3 Codex',
         exact: true,
       }),
     );
@@ -790,7 +790,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(form, (panel) =>
         panel.getByRole('button', {
-          name: 'Agent: Codex · gpt-5.3-codex',
+          name: 'Agent: Codex · GPT 5.3 Codex',
           exact: true,
         }),
       ),
@@ -816,7 +816,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
       (sent?.input as { target?: { workspace?: unknown } } | undefined)?.target
         ?.workspace,
     ).toBeUndefined();
-    await expectStartedChatRuns(page, prompt, 'Codex', 'gpt-5.3-codex');
+    await expectStartedChatRuns(page, prompt, 'Codex', 'GPT 5.3 Codex');
   });
 
   // The project the person picks on Home's chip is where Start goes, with
@@ -838,7 +838,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(form, (panel) =>
         panel.getByRole('button', {
-          name: 'Agent: Codex · gpt-5.4',
+          name: 'Agent: Codex · GPT 5.4',
           exact: true,
         }),
       ),
@@ -864,7 +864,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
         workspace: { kind: 'project', projectSlug: 'station' },
       },
     });
-    await expectStartedChatRuns(page, prompt, 'Codex', 'gpt-5.4');
+    await expectStartedChatRuns(page, prompt, 'Codex', 'GPT 5.4');
   });
 
   test('keeps sidebar, project-chat, help launch, and explicit maximize transitions connected', async ({
@@ -1356,7 +1356,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(homeComposer).toHaveClass(/start-composer--compact/);
     const advertised = await runSetupControl(homeComposer, (panel) =>
       panel.getByRole('button', {
-        name: 'Agent: Codex · gpt-5.3-codex',
+        name: 'Agent: Codex · GPT 5.3 Codex',
         exact: true,
       }),
     );
@@ -1420,7 +1420,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(draft, (panel) =>
         panel.getByRole('button', {
-          name: 'Agent: Codex · gpt-5.3-codex',
+          name: 'Agent: Codex · GPT 5.3 Codex',
           exact: true,
         }),
       ),
@@ -1452,7 +1452,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(homeAgain, (panel) =>
         panel.getByRole('button', {
-          name: 'Agent: Codex · gpt-5.3-codex',
+          name: 'Agent: Codex · GPT 5.3 Codex',
           exact: true,
         }),
       ),
@@ -1703,7 +1703,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     const preview = launcher.getByRole('region', { name: 'Command preview' });
     await expect(preview).toContainText('Station');
     await expect(preview).toContainText('Codex');
-    await expect(preview).toContainText('gpt-5.3-codex');
+    await expect(preview).toContainText('GPT 5.3 Codex');
     await expect(preview).toContainText('bottom');
     await expect(preview).toContainText('1: launcher-context.md');
 
@@ -2636,7 +2636,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
         launcher.getByRole('textbox', { name: 'Task', exact: true }),
       ).toBeFocused();
       await expect(launcher).toContainText('Codex');
-      await expect(launcher).toContainText('gpt-5.3-codex · This Station');
+      await expect(launcher).toContainText('GPT 5.3 Codex · This Station');
       await expect(launcher.getByLabel('Worker')).toHaveCount(0);
       const changeRouting = launcher.getByRole('button', {
         name: 'Change routing',
