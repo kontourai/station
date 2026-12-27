@@ -5,12 +5,14 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it, test } from 'vitest';
+import { afterEach, describe, expect, it, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import { buildPlugin, hostWorkspaceRootFor } from '../build.js';
 
 describe('plugin dependency installation', () => {
@@ -303,5 +305,149 @@ describe('host lockfile protection (#875 root cause)', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('while npm works', () => {
+  const makeTempDir = trackTempDirs();
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  function pluginNeedingPackages(name = 'shift-notes') {
+    const plugin = makeTempDir('station-plugin-npm-');
+    mkdirSync(join(plugin, 'src'));
+    writeFileSync(join(plugin, 'src/index.tsx'), 'export default {};');
+    const manifest = { name, version: '1.0.0' };
+    writeFileSync(join(plugin, 'package.json'), JSON.stringify(manifest));
+    writeFileSync(
+      join(plugin, 'plugin.json'),
+      JSON.stringify({ ...manifest, entrypoint: './src/index.tsx' }),
+    );
+    return plugin;
+  }
+
+  function standInNpm() {
+    const bin = makeTempDir('station-plugin-bin-');
+    writeFileSync(
+      join(bin, 'install.cjs'),
+      `
+        const fs = require('node:fs');
+        fs.copyFileSync('package.json', 'started');
+        const deadline = Date.now() + 4000;
+        const check = setInterval(() => {
+          if (fs.existsSync('answered')) clearInterval(check);
+          else if (Date.now() > deadline) process.exit(1);
+        }, 20);
+      `,
+    );
+    if (process.platform === 'win32') {
+      writeFileSync(
+        join(bin, 'npm.cmd'),
+        `@"${process.execPath}" "%~dp0install.cjs"\r\n`,
+      );
+    } else {
+      writeFileSync(
+        join(bin, 'npm'),
+        `#!/bin/sh\nexec "${process.execPath}" "${bin}/install.cjs"\n`,
+        { mode: 0o755 },
+      );
+    }
+    vi.stubEnv('PATH', bin);
+  }
+
+  it('answers while two installs are waiting in separate plugin directories', async () => {
+    const plugins = ['desk-notes', 'shift-notes'].map(pluginNeedingPackages);
+    standInNpm();
+    // Neither child can finish until the parent sees both have started.
+    const poll = setInterval(() => {
+      if (!plugins.every((plugin) => existsSync(join(plugin, 'started'))))
+        return;
+      clearInterval(poll);
+      for (const plugin of plugins) writeFileSync(join(plugin, 'answered'), '');
+    }, 20);
+    try {
+      await Promise.all(plugins.map((plugin) => buildPlugin(plugin)));
+    } finally {
+      clearInterval(poll);
+    }
+    expect(
+      plugins.map(
+        (plugin) =>
+          JSON.parse(readFileSync(join(plugin, 'started'), 'utf8')).name,
+      ),
+    ).toEqual(['desk-notes', 'shift-notes']);
+    for (const plugin of plugins)
+      expect(existsSync(join(plugin, 'dist/bundle.js'))).toBe(true);
+  }, 20000);
+
+  it('finishes restoring packages before a second build in the same folder starts', async () => {
+    const plugin = pluginNeedingPackages();
+    const sdk = join(plugin, 'node_modules/@kontourai/station-sdk');
+    mkdirSync(sdk, { recursive: true });
+    writeFileSync(join(sdk, 'marker'), 'preserved');
+    let running = false;
+    const install = vi.fn(async () => {
+      expect(running).toBe(false);
+      running = true;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      running = false;
+    });
+    const build = () => buildPlugin(plugin, 'production', undefined, install);
+    await Promise.all([build(), build()]);
+    expect(install).toHaveBeenCalledTimes(2);
+    expect(readFileSync(join(sdk, 'marker'), 'utf8')).toBe('preserved');
+  });
+
+  it.each([
+    [
+      'ENOTFOUND',
+      "npm couldn't reach the package registry. Check your connection, then try again.",
+    ],
+    ['E404', "npm couldn't find a package this plugin needs."],
+  ])(
+    'explains %s without printing the command or log',
+    async (code, message) => {
+      const plugin = pluginNeedingPackages();
+      const fail = async () => {
+        throw Object.assign(new Error('npm install'), {
+          stderr: `npm error code ${code}\nnpm error /tmp/log`,
+        });
+      };
+      await expect(
+        buildPlugin(plugin, 'production', undefined, fail),
+      ).rejects.toThrow(new Error(message));
+    },
+  );
+
+  it('names npm and where to get it when it is missing', async () => {
+    const plugin = pluginNeedingPackages();
+    vi.stubEnv('PATH', makeTempDir('station-without-npm-'));
+    await expect(buildPlugin(plugin)).rejects.toThrow(/needs npm.*nodejs\.org/);
+  });
+
+  it('says how long it waited when npm was stopped', async () => {
+    const plugin = pluginNeedingPackages();
+    const stopped = () =>
+      Promise.reject(Object.assign(new Error('killed'), { killed: true }));
+    await expect(
+      buildPlugin(plugin, 'production', undefined, stopped),
+    ).rejects.toThrow(/^npm didn't finish .* in 5 minutes\./);
+  });
+
+  it('a development build asks npm again only when package.json changed', async () => {
+    const plugin = pluginNeedingPackages();
+    const runNpm = vi.fn(async () => {
+      mkdirSync(join(plugin, 'node_modules'), { recursive: true });
+      writeFileSync(join(plugin, 'node_modules/.package-lock.json'), '{}');
+    });
+    const build = () => buildPlugin(plugin, 'dev', undefined, runNpm);
+    await build();
+    await build();
+    expect(runNpm).toHaveBeenCalledTimes(1);
+    const later = new Date(Date.now() + 5000);
+    utimesSync(join(plugin, 'package.json'), later, later);
+    await build();
+    expect(runNpm).toHaveBeenCalledTimes(2);
   });
 });
