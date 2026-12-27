@@ -3,6 +3,7 @@
 import type {
   BrowserSessionActivityView,
   BrowserSessionView,
+  BrowserViewportView,
 } from '@kontourai/station-contracts/workspace-browser-pane';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -65,6 +66,8 @@ vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
 }));
 const canvasState = vi.hoisted(() => ({
   immersive: undefined as ((immersive: boolean) => void) | undefined,
+  refit: undefined as (() => void) | undefined,
+  taking: undefined as (() => void) | undefined,
   report: undefined as
     | ((
         state: import('../../../live-surface/LiveSurfaceCanvas').LiveSurfaceControlState,
@@ -86,11 +89,15 @@ vi.mock('../../../live-surface/LiveSurfaceCanvas', () => ({
     ) => void;
     overlay?: import('react').ReactNode;
     onImmersiveChange?: (immersive: boolean) => void;
+    onRefitPress?: () => void;
+    onTakingControl?: () => void;
   }) => {
     useEffect(() => {
       canvasState.report = props.onControlState;
     }, [props.onControlState]);
     canvasState.immersive = props.onImmersiveChange;
+    canvasState.refit = props.onRefitPress;
+    canvasState.taking = props.onTakingControl;
     return (
       <div
         data-testid="live-canvas"
@@ -125,6 +132,7 @@ import {
 import { isSourceShown } from '../../../float-over-chat/shownSources';
 import { registerConversationFileReceiver } from '../../../lib/conversation-file-intake';
 import BrowserPane, { type BrowserPaneTarget } from '../BrowserPane';
+import { paneViewport } from '../useBrowserFit';
 
 const SESSION = 'bs_0f8f7c1e-9a41-4f2b-9d4a-2b8b1c0e5a77';
 const OTHER = 'bs_11111111-2222-4333-8444-555555555555';
@@ -324,6 +332,39 @@ describe('BrowserPane honest states', () => {
     });
     expect(calls.filter((call) => call.method !== 'GET')).toEqual([]);
   });
+
+  test.each([
+    [true, 'You, elsewhere', 'You are in control on another device'],
+    [false, 'Someone else', 'Someone else is in control'],
+  ])(
+    'the driver chip tells this person on another device (%s) from somebody else',
+    async (elsewhere, word, says) => {
+      renderPane({
+        'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+        [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(
+          sessionView(),
+        ),
+      });
+      await screen.findByTestId('live-canvas');
+      act(() =>
+        canvasState.report?.({
+          status: 'live',
+          tone: 'other',
+          elsewhere,
+          claimControl: async () => {},
+          releaseControl: async () => {},
+          keepControlAlive: async () => {},
+          immersive: false,
+          enterImmersive: () => {},
+          exitImmersive: () => {},
+        }),
+      );
+      const chip = await screen.findByRole('button', {
+        name: `${says}. Recent actions`,
+      });
+      expect(chip.textContent).toBe(word);
+    },
+  );
 
   test('the driver chip loads the latest twenty session actions', async () => {
     const entries = Array.from({ length: 25 }, (_, i) => ({
@@ -1288,65 +1329,259 @@ describe('BrowserPane address bar', () => {
     );
   });
 
-  test('Match this pane fits again on entering and leaving full screen; a preset does not follow', async () => {
+  /** The pane's stage, and the live view's own stage in full screen. */
+  function stages(pane: [number, number], full: [number, number]) {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
       function (this: HTMLElement) {
-        // The pane's stage, and the live view's own stage in full screen.
         const [width, height] = this.classList.contains('live-surface__stage')
-          ? [1000, 700]
+          ? full
           : this.classList.contains('browser-pane__stage')
-            ? [800, 500]
+            ? pane
             : [0, 0];
         return new DOMRect(0, 0, width, height);
       },
     );
+  }
+  const paneCalls = (calls: ReturnType<typeof renderPane>['calls']) =>
+    calls
+      .filter(
+        (c) =>
+          c.path.endsWith('/pane') && !(c.body as { closed?: true }).closed,
+      )
+      .map((c) => {
+        const { pane, ...size } = c.body as {
+          pane: string;
+          viewport: BrowserViewportView;
+          intent?: 'fit' | 'opened' | 'using';
+        };
+        expect(pane).toMatch(/^[0-9a-f]{24}$/);
+        return size;
+      });
+
+  test('the pane tells Station how big it is, also in full screen, and asks for nothing', async () => {
+    stages([800, 500], [1000, 700]);
     const { calls } = renderPane({
       'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
       [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
-      [`POST /api/browser/sessions/${SESSION}/viewport`]: ok(sessionView()),
+      [`PUT /api/browser/sessions/${SESSION}/pane`]: ok(sessionView()),
     });
     await screen.findByTestId('live-canvas');
-    const viewports = () =>
-      calls
-        .filter((c) => c.path.endsWith('/viewport'))
-        .map(
-          (c) =>
-            (c.body as { viewport: { width: number; height: number } })
-              .viewport,
+    await waitFor(() => expect(paneCalls(calls)).toHaveLength(1));
+    act(() => canvasState.immersive?.(true));
+    await waitFor(() => expect(paneCalls(calls)).toHaveLength(2));
+    expect(paneCalls(calls)).toEqual([
+      { viewport: { width: 800, height: 500, deviceScaleFactor: 1 } },
+      { viewport: { width: 1000, height: 700, deviceScaleFactor: 1 } },
+    ]);
+    expect(calls.some((c) => c.path.endsWith('/viewport'))).toBe(false);
+  });
+
+  const reportControl = (tone: 'you' | 'other') =>
+    act(() =>
+      canvasState.report?.({
+        status: 'live',
+        tone,
+        claimControl: async () => {},
+        releaseControl: async () => {},
+        keepControlAlive: async () => {},
+        immersive: false,
+        enterImmersive: () => {},
+        exitImmersive: () => {},
+      }),
+    );
+
+  test('in control in another window of this browser, a press here fits the page to this one', async () => {
+    stages([800, 500], [800, 500]);
+    const { calls } = renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(
+        sessionView({ followedPane: 'the-other-window' }),
+      ),
+      [`PUT /api/browser/sessions/${SESSION}/pane`]: ok(
+        sessionView({ followedPane: 'the-other-window' }),
+      ),
+    });
+    await screen.findByTestId('live-canvas');
+    // To Station both windows are one device, so both hear "you".
+    reportControl('you');
+    expect(
+      await screen.findByRole('button', { name: 'Fit to my screen' }),
+    ).toBeTruthy();
+    await waitFor(() => expect(canvasState.refit).toBeDefined());
+    act(() => canvasState.refit?.());
+    await waitFor(() =>
+      expect(paneCalls(calls).at(-1)).toMatchObject({ intent: 'fit' }),
+    );
+  });
+
+  test('taking control names this pane, once it is not the one the page follows; closing it says so', async () => {
+    stages([800, 500], [800, 500]);
+    let followedPane = 'the-other-window';
+    const answer = () => ({
+      body: {
+        success: true,
+        data: sessionView({
+          followedPane,
+          viewport: { width: 640, height: 400, deviceScaleFactor: 1 },
+        }),
+      },
+    });
+    const { calls, unmount } = renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: answer,
+      [`PUT /api/browser/sessions/${SESSION}/pane`]: (init) => {
+        const said = JSON.parse(String(init.body));
+        if (said.intent === 'using') followedPane = said.pane;
+        return answer();
+      },
+    });
+    await screen.findByTestId('live-canvas');
+    await waitFor(() => expect(paneCalls(calls)).toHaveLength(1));
+    reportControl('you');
+    act(() => canvasState.taking?.());
+    await waitFor(() => expect(paneCalls(calls)).toHaveLength(2));
+    expect(paneCalls(calls)[1]).toEqual({
+      viewport: { width: 800, height: 500, deviceScaleFactor: 1 },
+      intent: 'using',
+    });
+    // Typing on: this pane is the one by now, and says nothing more.
+    await waitFor(() => {
+      act(() => canvasState.taking?.());
+      expect(canvasState.refit).toBeUndefined();
+    });
+    const said = calls.filter((c) => c.path.endsWith('/pane'));
+    act(() => canvasState.taking?.());
+    expect(calls.filter((c) => c.path.endsWith('/pane'))).toHaveLength(
+      said.length,
+    );
+    const { pane } = said[0]!.body as { pane: string };
+    unmount();
+    await waitFor(() =>
+      expect(calls.at(-1)?.body).toEqual({ pane, closed: true }),
+    );
+  });
+
+  test('a window the browser brings back from its memory says its size again', async () => {
+    stages([800, 500], [800, 500]);
+    const { calls } = renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
+      [`PUT /api/browser/sessions/${SESSION}/pane`]: ok(sessionView()),
+    });
+    await screen.findByTestId('live-canvas');
+    await waitFor(() => expect(paneCalls(calls)).toHaveLength(1));
+    const closings = () =>
+      calls.filter(
+        (c) => c.path.endsWith('/pane') && (c.body as { closed?: true }).closed,
+      );
+    const shown = (persisted: boolean) =>
+      act(() => {
+        window.dispatchEvent(
+          Object.assign(new Event('pageshow'), { persisted }),
         );
-    const choose = async (name: string | RegExp) => {
-      fireEvent.click(
-        await screen.findByRole('button', { name: 'More browser actions' }),
-      );
-      fireEvent.click(
-        await screen.findByRole('menuitem', { name: /^Viewport: / }),
-      );
-      const menu = await screen.findByRole('menu', { name: 'Viewport' });
-      fireEvent.click(within(menu).getByRole('menuitemradio', { name }));
-    };
-    await choose('Match this pane');
-    await waitFor(() => expect(viewports()).toHaveLength(1));
-    expect(viewports()[0]).toMatchObject({ width: 800, height: 500 });
-    await act(async () => {
-      canvasState.immersive?.(true);
-      await new Promise((resolve) => requestAnimationFrame(resolve));
+      });
+    // An ordinary load shows the page too; it has nothing to repeat.
+    shown(false);
+    for (const round of [1, 2]) {
+      act(() => {
+        window.dispatchEvent(new Event('pagehide'));
+      });
+      await waitFor(() => expect(closings()).toHaveLength(round));
+      shown(true);
+      await waitFor(() => expect(paneCalls(calls)).toHaveLength(round + 1));
+    }
+    expect(paneCalls(calls).at(-1)).toEqual({
+      viewport: { width: 800, height: 500, deviceScaleFactor: 1 },
     });
-    await waitFor(() => expect(viewports()).toHaveLength(2));
-    expect(viewports()[1]).toMatchObject({ width: 1000, height: 700 });
-    await act(async () => {
-      canvasState.immersive?.(false);
-      await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
+
+  test('the button waits a moment for the person in control, and comes if the page never fits', async () => {
+    stages([800, 500], [800, 500]);
+    renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
+      [`PUT /api/browser/sessions/${SESSION}/pane`]: ok(sessionView()),
     });
-    await waitFor(() => expect(viewports()).toHaveLength(3));
-    expect(viewports()[2]).toMatchObject({ width: 800, height: 500 });
-    // A preset is a fixed size: full screen leaves it alone.
-    await choose('Phone 393 × 852');
-    await waitFor(() => expect(viewports()).toHaveLength(4));
-    await act(async () => {
-      canvasState.immersive?.(true);
-      await new Promise((resolve) => requestAnimationFrame(resolve));
+    await screen.findByTestId('live-canvas');
+    await screen.findByRole('button', { name: 'Fit to my screen' });
+    reportControl('you');
+    expect(canvasState.refit).toBeUndefined();
+    expect(
+      screen.queryByRole('button', { name: 'Fit to my screen' }),
+    ).toBeNull();
+    expect(
+      await screen.findByRole(
+        'button',
+        { name: 'Fit to my screen' },
+        { timeout: 3_000 },
+      ),
+    ).toBeTruthy();
+  });
+
+  test.each([
+    ['upright', [342, 560], [390, 844]],
+    ['turned', [796, 200], [844, 390]],
+  ] as const)(
+    'a phone %s asks for the phone layout; a touch laptop does not',
+    async (_how, pane, screenSize) => {
+      const original = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        value: (query: string) => ({
+          matches: query === '(pointer: coarse)',
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }),
+      });
+      try {
+        const paneOn = (size: readonly [number, number]) => {
+          vi.spyOn(window.screen, 'width', 'get').mockReturnValue(size[0]);
+          vi.spyOn(window.screen, 'height', 'get').mockReturnValue(size[1]);
+          return paneViewport(pane[0], pane[1])?.mobile;
+        };
+        expect(paneOn(screenSize)).toBe(true);
+        expect(paneOn([1366, 768])).toBeUndefined();
+      } finally {
+        if (original) Object.defineProperty(window, 'matchMedia', original);
+      }
+    },
+  );
+
+  test('Fit to my screen is there while the page is another size, fits it with one press, and goes', async () => {
+    stages([800, 500], [800, 500]);
+    const fitted = sessionView({
+      viewport: { width: 800, height: 500, deviceScaleFactor: 1 },
     });
-    expect(viewports()).toHaveLength(4);
+    let fits = false;
+    const shownNow = () => ({
+      body: {
+        success: true,
+        data: fits ? fitted : sessionView({ fixedSize: 'agent' }),
+      },
+    });
+    const { calls } = renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: () => shownNow(),
+      [`PUT /api/browser/sessions/${SESSION}/pane`]: (init) => {
+        fits ||= JSON.parse(String(init.body)).intent === 'fit';
+        return shownNow();
+      },
+    });
+    const button = await screen.findByRole('button', {
+      name: 'Fit to my screen',
+    });
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Fit to my screen' }),
+      ).toBeNull(),
+    );
+    expect(paneCalls(calls).at(-1)).toEqual({
+      viewport: { width: 800, height: 500, deviceScaleFactor: 1 },
+      intent: 'fit',
+    });
+    expect(screen.queryByText(/page size changed/)).toBeNull();
   });
 
   test('a device preset is applied through the viewport route', async () => {
@@ -1355,6 +1590,7 @@ describe('BrowserPane address bar', () => {
       [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
       [`POST /api/browser/sessions/${SESSION}/viewport`]: ok(
         sessionView({
+          fixedSize: 'person',
           viewport: {
             width: 393,
             height: 852,
@@ -1380,11 +1616,12 @@ describe('BrowserPane address bar', () => {
         .length,
     ).toBe(1);
     let menu = await openViewport();
+    // The page is that size, but nobody chose it.
     expect(
       within(menu)
         .getByRole('menuitemradio', { name: 'Desktop 1280 × 800' })
         .getAttribute('aria-checked'),
-    ).toBe('true');
+    ).toBe('false');
     fireEvent.click(
       within(menu).getByRole('menuitemradio', { name: 'Phone 393 × 852' }),
     );
@@ -2429,7 +2666,7 @@ describe('BrowserPane on a phone-width pane (Duo audit)', () => {
     'GET /api/browser/projects/alpha/local-targets': ok([]),
     'POST /api/browser/sessions': ok(sessionView(), 201),
     [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
-    [`POST /api/browser/sessions/${SESSION}/viewport`]: viewportRoute,
+    [`PUT /api/browser/sessions/${SESSION}/pane`]: viewportRoute,
   });
 
   async function openFromAddress() {
@@ -2439,43 +2676,28 @@ describe('BrowserPane on a phone-width pane (Duo audit)', () => {
     await screen.findByTestId('live-canvas');
   }
 
-  test('a page opened from a narrow pane is sized to that pane, once', async () => {
-    stageSize(342, 364);
-    const { calls } = renderAttachingPane(
-      newSessionRoutes(
-        ok(
-          sessionView({
-            viewport: { width: 342, height: 364, deviceScaleFactor: 1 },
-          }),
-        ),
-      ),
-      { kind: 'new' },
-    );
-    await openFromAddress();
-    await waitFor(() =>
-      expect(
-        calls.filter((c) => c.path.endsWith('/viewport')).map((c) => c.body),
-      ).toEqual([
-        {
-          viewport: { width: 342, height: 364, deviceScaleFactor: 1 },
-          generation: 1,
-        },
-      ]),
-    );
-    // This pane's own change is not announced back to it.
-    expect(screen.queryByText(/page size changed/)).toBeNull();
-  });
-
-  test('a page opened from a wide pane keeps its desktop viewport', async () => {
-    stageSize(900, 700);
-    const { calls } = renderAttachingPane(newSessionRoutes(ok(sessionView())), {
-      kind: 'new',
-    });
-    await openFromAddress();
-    // Let the live session settle; then nothing resized it.
-    await screen.findByRole('button', { name: /^More browser actions/ });
-    expect(calls.some((c) => c.path.endsWith('/viewport'))).toBe(false);
-  });
+  test.each([
+    ['narrow', 342, 364],
+    ['wide', 900, 700],
+  ])(
+    'a page opened from a %s pane starts at that pane’s size',
+    async (_which, width, height) => {
+      stageSize(width, height);
+      const viewport = { width, height, deviceScaleFactor: 1 };
+      const { calls } = renderAttachingPane(
+        newSessionRoutes(ok(sessionView({ viewport }))),
+        { kind: 'new' },
+      );
+      await openFromAddress();
+      await waitFor(() =>
+        expect(
+          calls.filter((c) => c.path.endsWith('/pane')).map((c) => c.body),
+        ).toEqual([{ pane: expect.any(String), viewport, intent: 'opened' }]),
+      );
+      // This pane's own change is not announced back to it.
+      expect(screen.queryByText(/page size changed/)).toBeNull();
+    },
+  );
 
   test('attaching a narrow pane to an existing session never resizes the shared page', async () => {
     stageSize(342, 364);
@@ -2485,10 +2707,21 @@ describe('BrowserPane on a phone-width pane (Duo audit)', () => {
     });
     await screen.findByTestId('live-canvas');
     await screen.findByRole('button', { name: /^More browser actions/ });
+    // It says how big it is; only control or a press makes that the page's size.
+    await waitFor(() =>
+      expect(
+        calls.filter((c) => c.path.endsWith('/pane')).map((c) => c.body),
+      ).toEqual([
+        {
+          pane: expect.any(String),
+          viewport: { width: 342, height: 364, deviceScaleFactor: 1 },
+        },
+      ]),
+    );
     expect(calls.some((c) => c.path.endsWith('/viewport'))).toBe(false);
   });
 
-  test('a viewport change made elsewhere is announced as changing the page for everyone', async () => {
+  test('a size somebody chose elsewhere is announced as changing the page for everyone', async () => {
     let reads = 0;
     renderPane({
       'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
@@ -2501,6 +2734,7 @@ describe('BrowserPane on a phone-width pane (Duo audit)', () => {
               reads > 1
                 ? {
                     viewport: { width: 342, height: 364, deviceScaleFactor: 1 },
+                    fixedSize: 'person',
                   }
                 : {},
             ),
@@ -2539,9 +2773,8 @@ describe('BrowserPane on a phone-width pane (Duo audit)', () => {
     );
     const list = await screen.findByRole('menu', { name: 'Viewport' });
     expect(
-      within(list).getByRole('menuitemradio', { name: 'Match this pane' }),
+      within(list).getByRole('menuitemradio', { name: 'Fit to my screen' }),
     ).toBeTruthy();
-    expect(within(list).queryByText('Fit to this pane')).toBeNull();
   });
 
   test('on a coarse pointer Capture and ⋯ show no keyboard shortcut hints', async () => {

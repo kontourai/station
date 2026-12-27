@@ -1720,6 +1720,8 @@ export interface TaskCodeReviewWorkspace {
   kind: 'task-worktree' | 'project-checkout' | 'unknown';
   path?: string;
   branch?: string;
+  /** `jj` where the checkout is worked with jj, which has no branch to name. */
+  versionControl?: 'jj';
   headSha?: string;
   baseSha?: string;
   dirty?: boolean;

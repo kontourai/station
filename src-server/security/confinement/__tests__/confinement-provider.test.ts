@@ -235,6 +235,12 @@ describe('readConfinementRecord', () => {
       writeGrants: ['station-config', 'station-temp', 'workspace'],
     };
     expect(readConfinementRecord(bubblewrap)).toEqual(bubblewrap);
+    const crowded = { ...bubblewrap, leftOutFiles: 640 };
+    expect(readConfinementRecord(crowded)).toEqual(crowded);
+    for (const leftOutFiles of [0, -1, 1.5, '640'])
+      expect(
+        readConfinementRecord({ ...bubblewrap, leftOutFiles }),
+      ).toBeUndefined();
   });
 
   test.each([

@@ -29,6 +29,10 @@ import {
   finishStationHomeUpdateChoiceWhenReleased,
   updateLauncherIsRunning,
 } from '@kontourai/station-shared/station-home-update-settle';
+import {
+  lastFailedStart,
+  type StartRecord,
+} from '@kontourai/station-supervisor/start-record';
 import { parseAllowedOriginFlag } from './cli-runtime-state.js';
 import {
   CWD,
@@ -1151,6 +1155,7 @@ function renderStatus(
     advice: null,
     kept: [],
   },
+  failedStarts: StartRecord | null = null,
 ): void {
   const installed = state.installation !== 'absent';
   const schedulingHealthy = isSchedulingPolicyHealthy(scheduling);
@@ -1173,6 +1178,15 @@ function renderStatus(
     ...(servicePath === null ? {} : { servicePath }),
     unit: state.unit,
     ...(update === null ? {} : { update }),
+    ...(failedStarts === null
+      ? {}
+      : {
+          failedStarts: {
+            failures: failedStarts.failures,
+            lastAt: new Date(failedStarts.lastAt).toISOString(),
+            says: failedStarts.says,
+          },
+        }),
     ...(staleManifest === null
       ? {}
       : {
@@ -1234,6 +1248,7 @@ function renderStatus(
   console.log(
     `reachability   ${state.ready ? 'identity verified' : 'unhealthy'}`,
   );
+  if (failedStarts) console.log(`last starts    ${failedStarts.says}`);
   if (state.allowedOrigins.length) {
     console.log(`origins        ${state.allowedOrigins.join(', ')}`);
   }
@@ -2200,6 +2215,7 @@ export async function runServiceCommand(
       : null,
     staleManifest,
     readServiceRecovery(lifecycle.baseDir, unitManifest?.installRoot),
+    lastFailedStart(lifecycle.baseDir) ?? null,
   );
   if (action === 'start' || action === 'stop') {
     if (observed.supervisor.error !== null) {

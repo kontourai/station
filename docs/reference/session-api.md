@@ -477,7 +477,8 @@ record also lists the kinds of writes its profile grants (`writeGrants`), and
 says `network: 'restricted'` when the Station's
 [`confinedNetwork`](config.md#optional-fields) policy limited the started
 process to Station's egress broker (#4769). An absent field means the network
-was open. New starts fail when required confinement is unavailable, including
+was open. On Linux `leftOutFiles` says how many single files of a crowded home
+folder the session can't read. New starts fail when required confinement is unavailable, including
 when full access comes from a delegating session. Older records can describe a
 downgrade to Auto without a sandbox. In those records `fallback` names the reason
 (`confined-credential-unavailable`, `config-root-pinned`,
@@ -899,6 +900,16 @@ different engine, the request is refused with `409` and
 the message names the two engines. Absent, no expectation is stated. The fields
 are strict: nothing beside `kind` (and `connectionId` for a connection) is
 accepted, so it cannot carry an endpoint or credential.
+
+### While the agents are being read again
+
+After a sign-in or a changed setting Station reads its agents again, which takes a
+moment. A message or a continuation that arrives meanwhile waits for them and then
+goes out once; nothing is reserved or sent before that, so a caller that goes away
+during the wait has sent nothing. After about 25 seconds the request is refused with
+`code: "agents_refreshing"`. It can be sent again with the same `clientTurnId`.
+A follow-up the conversation holds keeps its place instead, and Station tries it again
+by itself.
 
 ### State the account you signed in to
 

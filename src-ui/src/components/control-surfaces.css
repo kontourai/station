@@ -349,6 +349,22 @@
   color: var(--k-negative);
 }
 
+/* The warning triangle, as large as the bar's other marks. */
+.app-toolbar__conn-notice {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  color: var(--st-warning-ink);
+}
+
+.app-toolbar__conn-notice svg {
+  flex: none;
+}
+
+.app-toolbar__conn-notice--danger {
+  color: var(--k-negative);
+}
+
 /* The chip's own rhythm: dot, name, state word, chevron. #1552 D1: the same
    32px as its three siblings; the mobile block below lifts every
    `.app-toolbar__icon-btn`, this one included, to the 44px touch floor. */
@@ -2071,15 +2087,11 @@
   .app-toolbar__conn .app-toolbar__conn-label {
     display: none;
   }
-  /* The notice mark overlays the dot instead of taking inline width, so a
-     Station with notices keeps the same chip width as one without. */
-  .app-toolbar__conn .app-toolbar__conn-notice {
-    position: absolute;
-    top: 6px;
-    inset-inline-start: calc(var(--k-space-2) + 6px);
-    font-weight: var(--st-w-strong);
-    line-height: 1;
-    pointer-events: none;
+  /* With no word beside it, the triangle stands on the dot's 7px and reaches
+     into the space around it, so the row keeps its width. */
+  .app-toolbar__conn-notice--alone {
+    flex: 0 0 7px;
+    min-width: 0;
   }
   /* index.css hides a state's word on a phone; these states are said. The row
      keeps its height: the wordmark gives up its place, then the words shorten,

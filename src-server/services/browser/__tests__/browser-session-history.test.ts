@@ -290,7 +290,7 @@ describe('registry page operations', () => {
       registry.setViewport(
         session.browserSessionId,
         { width: 393, height: 852, deviceScaleFactor: 3, mobile: true },
-        { actor: OPERATOR },
+        { actor: OPERATOR, chosen: 'person' },
       ),
     ).rejects.toThrow('touch emulation failed');
     // The size that was applied is put back, with the old touch mode.

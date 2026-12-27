@@ -22,7 +22,13 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-/** Names kept on Windows, in the case Windows itself uses. */
+/**
+ * Names kept on Windows, in the case Windows itself uses. Not `PSModulePath`:
+ * installers run in Windows PowerShell, and a Station started from PowerShell 7
+ * would hand over that one's module folders. `Get-FileHash`, with which most
+ * installers check their download, then does not load. Without the variable
+ * Windows PowerShell uses its own folders.
+ */
 const WINDOWS_NAMES = [
   'SystemRoot',
   'windir',
@@ -38,7 +44,6 @@ const WINDOWS_NAMES = [
   'ProgramFiles',
   'ProgramFiles(x86)',
   'ProgramData',
-  'PSModulePath',
   'OS',
   'PROCESSOR_ARCHITECTURE',
   'NUMBER_OF_PROCESSORS',

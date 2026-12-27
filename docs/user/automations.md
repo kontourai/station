@@ -641,6 +641,13 @@ A rule's trigger is its `match.type`:
 | A workflow run finished | `github.workflow_run.completed` | Workflow run |
 | An issue was opened | `github.issue.opened` | New issue |
 | A pull request was opened | `github.pull_request.opened` | New pull request |
+| The checks of a commit finished | `github.check_suite.completed` | Checks finished |
+| A pull request got new commits | `github.pull_request.synchronize` | Pull request updated |
+| A pull request was closed or merged | `github.pull_request.closed` | Pull request closed |
+| A pull request was reopened | `github.pull_request.reopened` | Pull request reopened |
+| A draft became ready for review | `github.pull_request.ready_for_review` | Pull request ready for review |
+
+The last five need a signed webhook source; polling doesn't report them.
 
 You can confirm an Agent’s proposal or create a rule from a file. Settings
 shows the rules but has no rule editor. For the file, run

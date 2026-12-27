@@ -69,7 +69,7 @@ export function draftAwaitsPerson(key: string | undefined): boolean {
 }
 
 /** False once somebody else than the writer under `before` is confirmed. */
-export function sameDraftWriter(before: string, after: string): boolean {
+function sameDraftWriter(before: string, after: string): boolean {
   const [a, b] = [before, after].map((key) => {
     const [first, second, partition] = JSON.parse(key) as string[];
     if (first !== UNCONFIRMED) return first;
@@ -77,6 +77,15 @@ export function sameDraftWriter(before: string, after: string): boolean {
     return second || firstHere.get(partition!);
   });
   return !a || !b || a === b;
+}
+
+/** Whether both keys are one writer's draft for the same box. */
+export function sameDraft(before: string, after: string): boolean {
+  const [a, b] = [before, after].map((key) => {
+    const [first, ...rest] = JSON.parse(key) as string[];
+    return JSON.stringify(first === UNCONFIRMED ? rest.slice(1) : rest);
+  });
+  return a === b && sameDraftWriter(before, after);
 }
 
 /**

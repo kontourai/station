@@ -1,8 +1,20 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as setNodeTimeout } from 'node:timers';
-import type { ClaimHostOwnerResult } from '@kontourai/station-shared/instance-registry';
+import {
+  type ClaimHostOwnerResult,
+  type InstanceConfig,
+  stationRunningOn,
+} from '@kontourai/station-shared/instance-registry';
 import { resolveOwnProcessIdentity } from '@kontourai/station-shared/process-identity';
+import {
+  homeInUse,
+  homeIsLocked,
+} from '@kontourai/station-supervisor/home-lock';
+import {
+  lastFailedStart,
+  pauseBeforeStart,
+} from '@kontourai/station-supervisor/start-record';
 import { createDesktopCompanion } from './desktop-companion.js';
 import { type HostPressureReading, readHostPressure } from './host-pressure.js';
 import {
@@ -57,6 +69,8 @@ export interface SupervisorDependencies {
    * defaults to the real host-owner claim on this service's registry entry.
    */
   claimServiceHost?: () => ClaimHostOwnerResult;
+  /** Whether a Station runs on this home. Test seam. */
+  homeIsLocked?: () => boolean;
   /** Successful reads verify the ready supervisor; unreadable reads throw. */
   serviceHostIsOwned?: () => boolean;
   /**
@@ -98,6 +112,7 @@ function defaultOwnBirth(): string | null {
 }
 
 const CHECK_INTERVAL_MS = 5_000;
+const HOME_LOCK_POLL_MS = 1_000;
 
 /**
  * Steady-state identity probes answer in single-digit milliseconds on an idle
@@ -283,6 +298,26 @@ export async function superviseService(
   const ownsHost =
     dependencies.serviceHostIsOwned ??
     (() => serviceHostIsOwned(livenessTarget));
+  /**
+   * This service's own entry may name the installer that reserved it, or the
+   * launcher that started this process: both only speak for it. Any other live
+   * process there is a Station that still runs. Desktop and other services
+   * are the claim's to judge, below, and so is whoever took this service's
+   * entry away while it ran.
+   */
+  const isAnotherStation = (entry: InstanceConfig, id: string): boolean =>
+    id === instanceName && entry.type === 'service'
+      ? // A reused process id proves nothing without the start of its process.
+        entry.birth !== undefined &&
+        !recoveringOwnership &&
+        entry.status !== 'installing' &&
+        !(launcherLink && entry.pid === process.ppid)
+      : entry.type !== 'service' && entry.type !== 'sidecar';
+  const homeLocked =
+    dependencies.homeIsLocked ??
+    (() =>
+      homeIsLocked(lifecycle.baseDir) ||
+      stationRunningOn(lifecycle.baseDir, isAnotherStation) !== undefined);
   const handOffServiceLiveness =
     dependencies.handOffServiceLiveness ??
     ((launcherPid: number) =>
@@ -437,10 +472,27 @@ export async function superviseService(
     return false;
   };
 
+  // Another container's Station, an older one that is just ending, Desktop:
+  // whoever it is, this one goes on as soon as the lock is free.
+  const awaitHomeLock = async (): Promise<void> => {
+    let said = false;
+    while (!shuttingDown && homeLocked()) {
+      if (!said)
+        console.log(
+          `${homeInUse(lifecycle.baseDir)} Waiting until it ends, then this one starts.`,
+        );
+      said = true;
+      launcherLink?.tick();
+      await waitForOwnershipPoll(HOME_LOCK_POLL_MS);
+    }
+  };
+
   let expected: CollectedInstanceStatus;
   const claimAndStart = async (): Promise<boolean> => {
     while (!shuttingDown) {
       try {
+        // First: the claim below writes to the home.
+        await awaitHomeLock();
         if (!(await awaitHostClaim()) || shuttingDown) return false;
       } catch (error) {
         console.error(
@@ -464,10 +516,8 @@ export async function superviseService(
           onSpawned: (spawned) => {
             generation = spawned;
           },
+          onStartProgress: (limitMs) => launcherLink?.onProgress?.(limitMs),
           allowedOrigins: lifecycle.allowedOrigins,
-          // The host-owner claim above already fences this home. The CLI's
-          // advisory shared-home warning is separate from that atomic decision.
-          allowSharedHome: true,
           baseDir: lifecycle.baseDir,
           build: buildIfStale,
           force: true,
@@ -476,6 +526,7 @@ export async function superviseService(
           instanceName,
           logFile: join(lifecycle.baseDir, 'logs', `${instanceName}.log`),
           serverPort: lifecycle.serverPort,
+          homeIsTaken: homeLocked,
           supervisorPid: process.pid,
           supervisorBirth,
           uiPort: lifecycle.uiPort,
@@ -486,10 +537,17 @@ export async function superviseService(
           await shutdownPromise;
           return false;
         }
+        // Somebody else was quicker. That is no failure: wait for them.
+        if (homeLocked()) {
+          startPromise = undefined;
+          continue;
+        }
         consecutiveSupervisorFailures += 1;
-        const delay = Math.min(
-          30_000,
-          5_000 * 2 ** (consecutiveSupervisorFailures - 1),
+        // The service manager or the container starts this again at once, so
+        // what keeps failing is paused for here.
+        const delay = Math.max(
+          Math.min(30_000, 5_000 * 2 ** (consecutiveSupervisorFailures - 1)),
+          pauseBeforeStart(lastFailedStart(lifecycle.baseDir), now()),
         );
         console.error(
           `Station service start failed; exiting after ${delay}ms:`,

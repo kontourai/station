@@ -43,6 +43,10 @@ export const ArrowDownGlyph = /* @__PURE__ */ glyph('M3 5.5l5 5 5-5');
 export const ExpandGlyph = /* @__PURE__ */ glyph(
   'M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10',
 );
+/** Arrows to both edges: make something as wide as the screen. */
+export const FitGlyph = /* @__PURE__ */ glyph(
+  'M1.5 3v10M14.5 3v10M4 8h8M6 6 4 8l2 2M10 6l2 2-2 2',
+);
 /** Corners pointing in — return a full-screen surface to its peek size. */
 export const RestoreGlyph = /* @__PURE__ */ glyph(
   'M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5',

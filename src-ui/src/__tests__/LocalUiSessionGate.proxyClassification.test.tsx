@@ -14,6 +14,7 @@ import {
   LOCAL_UI_SESSION_IDENTITY_DEADLINES_MS,
 } from '../lib/local-ui-session-retry';
 import { PlatformBootstrap } from '../platform/PlatformProfileContext';
+import { accessRequests } from './accessRequests';
 
 /**
  * #1654 and #1661, through the gate.
@@ -162,10 +163,6 @@ function renderGate(children: ReactNode) {
   );
 }
 
-function requestedUrls(fetchMock: { mock: { calls: unknown[][] } }): string[] {
-  return fetchMock.mock.calls.map(([url]) => String(url));
-}
-
 /** Long enough for the whole ladder plus scheduling, and no longer. */
 const PAST_THE_LADDER_MS = LOCAL_UI_SESSION_HOST_RETRY_TOTAL_DELAY_MS + 750;
 
@@ -252,7 +249,7 @@ describe('the UI proxy’s timeout answer is the host being away (#1654)', () =>
     ).toBeNull();
 
     await settleForLongerThanTheLadder();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(accessRequests(fetchMock)).toHaveLength(1);
   });
 
   test.each([
@@ -276,7 +273,7 @@ describe('the UI proxy’s timeout answer is the host being away (#1654)', () =>
         screen.queryByRole('heading', { name: 'Reconnecting to this Station' }),
       ).toBeNull();
       await settleForLongerThanTheLadder();
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(accessRequests(fetchMock)).toHaveLength(1);
     },
   );
 
@@ -298,7 +295,7 @@ describe('the UI proxy’s timeout answer is the host being away (#1654)', () =>
       screen.queryByRole('heading', { name: 'Reconnecting to this Station' }),
     ).toBeNull();
     await settleForLongerThanTheLadder();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(accessRequests(fetchMock)).toHaveLength(1);
   });
 
   test('a response torn down mid-body is the host being away, not a browser without access', async () => {
@@ -500,8 +497,8 @@ describe('a refusal and an unreachable host are different answers (#1654)', () =
     // answers that cannot change. Waited past the whole ladder first, so a
     // second request has had its chance to be made.
     await settleForLongerThanTheLadder();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(requestedUrls(fetchMock)).toEqual([IDENTITY_URL]);
+    expect(accessRequests(fetchMock)).toHaveLength(1);
+    expect(accessRequests(fetchMock)).toEqual([IDENTITY_URL]);
   });
 
   test.each([
@@ -529,8 +526,8 @@ describe('a refusal and an unreachable host are different answers (#1654)', () =
       // Never retried, and never followed by an identity read on this resolution:
       // the refusal is terminal. The count is the assertion.
       await settleForLongerThanTheLadder();
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(requestedUrls(fetchMock)).toEqual([UI_BOOTSTRAP_URL]);
+      expect(accessRequests(fetchMock)).toHaveLength(1);
+      expect(accessRequests(fetchMock)).toEqual([UI_BOOTSTRAP_URL]);
     },
   );
 
@@ -579,7 +576,7 @@ describe('a refusal and an unreachable host are different answers (#1654)', () =
     // way out, so nothing here can re-present it and the ladder cannot help. The
     // reload the recovery screen offers is what tries again.
     await settleForLongerThanTheLadder();
-    expect(requestedUrls(fetchMock)).toEqual([UI_BOOTSTRAP_URL]);
+    expect(accessRequests(fetchMock)).toEqual([UI_BOOTSTRAP_URL]);
   });
 
   test('a genuine refusal still reaches pairing when the host answered slowly first', async () => {
@@ -619,7 +616,7 @@ describe('a refusal and an unreachable host are different answers (#1654)', () =
             LOCAL_UI_SESSION_HOST_RETRY_DELAYS_MS[1],
         );
       });
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(accessRequests(fetchMock)).toHaveLength(2);
     } finally {
       vi.useRealTimers();
     }

@@ -29,7 +29,7 @@ import { posix, win32 } from 'node:path';
 /** A core cannot start until an operator repairs its home or machine policy. */
 export const CORE_STARTUP_REFUSED_EXIT_CODE = 78;
 
-export const SUPERVISOR_PROTOCOL = Object.freeze({ major: 1, minor: 4 });
+export const SUPERVISOR_PROTOCOL = Object.freeze({ major: 1, minor: 5 });
 
 export interface ProtocolVersion {
   major: number;
@@ -394,6 +394,33 @@ export interface ReadyMessage {
   port: number;
 }
 
+/**
+ * Protocol 1.5, between `promote` and `ready`: the start moved. A step begins
+ * once per start, and within it only a higher `done` counts; a timer that says
+ * "still here" is no progress. Each move gives the start its readiness time
+ * anew. A step that can't count says how long it may take (`limitMs`).
+ */
+export interface BootProgressMessage {
+  type: 'boot.progress';
+  /** Lower case words joined by hyphens: people read it, so no names in it. */
+  step: string;
+  done?: number;
+  total?: number;
+  limitMs?: number;
+}
+
+/** The longest a single step that can't count may ask for. */
+export const BOOT_STEP_LIMIT_MAX_MS = 30 * 60_000;
+
+/**
+ * From the supervisor to the process that started it and holds its channel
+ * (`--exit-with-parent`): the first start here moved on.
+ */
+export interface StartProgressMessage {
+  readonly type: 'start.progress';
+  readonly limitMs?: number;
+}
+
 export interface DrainProgressMessage {
   type: 'drain.progress';
   voiceSessions: number;
@@ -426,6 +453,7 @@ export type CoreToSupervisorMessage =
   | ListenerListeningMessage
   | ParkedMessage
   | ReadyMessage
+  | BootProgressMessage
   | DrainProgressMessage
   | DrainedMessage
   | CoreHandoffRequestMessage
@@ -771,8 +799,8 @@ export function isValidInstanceId(instance: string): boolean {
 }
 
 /**
- * The supervisor's private run directory for `home`: the instance lock
- * epochs, control socket, token, and generation registry. It is a sibling of
+ * The supervisor's private run directory for `home`: the
+ * control socket, token, and generation registry. It is a sibling of
  * the home, `<parent>/.<home name>.station-supervisor`, never inside it: a home
  * schema migration copies the home aside and replaces it, which would move a
  * live lock and socket out from under a running supervisor (a copy skips the

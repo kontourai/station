@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
 import { loadRepoStandards } from '@kontourai/veritas';
 import { loadAll } from 'js-yaml';
+import { INDEPENDENT_GATES } from './independent-gates.mjs';
 import { spawnSyncBounded } from './lib/bounded-capture.mjs';
 import { npmInvocation } from './lib/npm-cli.mjs';
 import {
@@ -64,6 +65,12 @@ function readJson(path, label, errors) {
 }
 
 function extractNpmScripts(command) {
+  // A group is reachable only through its actual runner. A mention in an
+  // echo, or a group that no lane invokes, must not certify its members.
+  for (const [group, members] of Object.entries(INDEPENDENT_GATES)) {
+    if (command.trim() === `node scripts/independent-gates.mjs ${group}`)
+      return members;
+  }
   const scripts = [];
   for (const match of command.matchAll(NPM_RUN_PATTERN)) scripts.push(match[1]);
   return scripts;

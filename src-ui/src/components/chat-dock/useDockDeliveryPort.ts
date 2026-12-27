@@ -83,9 +83,9 @@ export function useDockDeliveryPort(
         );
       return 'Copied';
     },
-    check: () => {
+    check: (byItself) => {
       current();
-      return check(clientTurnId);
+      return check(clientTurnId, byItself);
     },
     retry: async () => {
       current();

@@ -3738,7 +3738,20 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/account-auth',
     createDeploymentAuthenticationRoutes(
-      context.deploymentAuthentication,
+      context.deploymentAuthentication && {
+        ...context.deploymentAuthentication,
+        stationName: () => {
+          try {
+            return (
+              context.configLoader.readAppConfigSync().stationName?.trim() ||
+              undefined
+            );
+          } catch {
+            // Settings that can't be read must not end anybody's sign-in.
+            return undefined;
+          }
+        },
+      },
       context.projectMembership && context.deploymentAuthentication
         ? (request, token, environment) =>
             context.projectMembership!.accept(token, {
@@ -10150,7 +10163,7 @@ export function configureRuntimeRoutes(
     id: 'start-workspace-choice',
     label: 'Chat workspace choice',
     description:
-      'Choose a new worktree or the current checkout for a Project chat on this Station.',
+      'Choose the folder or a separate copy for a Project chat on this Station.',
   });
   const stagedHandoffPreview = context.featurePreviews.bind({
     id: 'staged-agent-changes',
@@ -11811,6 +11824,23 @@ export function configureRuntimeRoutes(
       );
       await next();
     });
+    /** The person behind a request, never an agent, and who sizes the page. */
+    const browserPersonAndPanes = (c: Context) => {
+      const caller = resolveLiveSurfaceHumanCaller?.(c);
+      const panes = browserService?.fit;
+      if (
+        !caller ||
+        !panes ||
+        mayBeAgentRequest(c.req.raw, (credential) =>
+          context.environmentSecurityService.identifyDevice(credential),
+        )
+      )
+        throw new BrowserSessionError(
+          'control-refused',
+          'Browser control is unavailable.',
+        );
+      return { caller, panes };
+    };
     context.app.route(
       '/api/browser',
       createBrowserRoutes({
@@ -11846,6 +11876,40 @@ export function configureRuntimeRoutes(
             operation,
           );
         },
+        chooseViewport: async (c, browserSessionId, choice) => {
+          const { caller, panes } = browserPersonAndPanes(c);
+          await panes.choose(
+            browserSessionId,
+            caller,
+            choice.viewport,
+            choice.actor,
+            choice.allowed,
+            choice.generation,
+          );
+        },
+        fitPane: async (c, browserSessionId, said) => {
+          const { caller, panes } = browserPersonAndPanes(c);
+          const viewer = { ...caller, pane: said.pane };
+          if ('closed' in said) {
+            panes.closed(browserSessionId, viewer);
+            return;
+          }
+          const { actor, allowed, intent } = said;
+          await panes.report(
+            browserSessionId,
+            viewer,
+            said.viewport,
+            actor,
+            allowed,
+            intent === 'using',
+          );
+          if (intent === 'fit')
+            await panes.fitNow(browserSessionId, viewer, actor, allowed);
+          if (intent === 'opened')
+            await panes.fitOpened(browserSessionId, viewer, actor, allowed);
+        },
+        followedPaneFor: (browserSessionId) =>
+          browserService?.fit?.followedPane(browserSessionId),
         acquisition: browserService.acquisition,
         surfaceIdFor: browserService.surfaceIdFor,
         pendingDialogFor: browserService.pendingDialogFor,
@@ -11922,6 +11986,8 @@ export function configureRuntimeRoutes(
       agentActionsEnabled: browserExperienceEnabled,
       dialogWaitingForPerson: (browserSessionId) =>
         browserService?.pendingDialogFor(browserSessionId) !== undefined,
+      personPane: (browserSessionId) =>
+        browserService?.fit?.newestPane(browserSessionId),
       settings: browserService.projectSettings,
       locatorEngine: loadLocatorEngineInstallExpression,
     });

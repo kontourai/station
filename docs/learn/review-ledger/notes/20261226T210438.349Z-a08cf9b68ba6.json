@@ -1,0 +1,7 @@
+{
+  "revision": "c176c5aac0997ee2b983f0fc893771056ae7d238",
+
+  "notes": [
+    {"path":"docs/reference/browser-and-devices.md","note":"A clip is ready only after its raw pictures are removed; the page says it is encoded, held for a short time and its pictures are not kept. Still true, now also in the first moment.","inputs":["docs/reference/browser-and-devices.md","src-server/services/browser/__tests__/browser-human-recording.test.ts"]}
+  ]
+}

@@ -481,6 +481,137 @@ describe('live surface routes in the runtime composition', () => {
     }
   });
 
+  test('a pane’s size is a person’s to tell: it reaches the fit as them and their device, and never from an agent or another Station', async () => {
+    const h = await setup();
+    const browserService = h.result.browserService!;
+    const id = 'bs_00000000-0000-4000-8000-000000000004';
+    const session = {
+      browserSessionId: id,
+      projectId: 'alpha',
+      projectSlug: 'alpha',
+      principalKey: 'operator',
+      state: 'live',
+      generation: 1,
+      url: 'https://example.com/',
+      history: { entries: [], total: 0 },
+    };
+    vi.spyOn(browserService.registry, 'getSession').mockReturnValue(
+      session as never,
+    );
+    const report = vi.spyOn(browserService.fit!, 'report').mockResolvedValue();
+    const fitNow = vi.spyOn(browserService.fit!, 'fitNow').mockResolvedValue();
+    const fitOpened = vi
+      .spyOn(browserService.fit!, 'fitOpened')
+      .mockResolvedValue();
+    const choose = vi.spyOn(browserService.fit!, 'choose').mockResolvedValue();
+    const preset = (extra: Record<string, string> = {}) =>
+      h.app.request(
+        `/api/browser/sessions/${id}/viewport`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${OPERATOR_SECRET}`,
+            'Content-Type': 'application/json',
+            ...extra,
+          },
+          body: JSON.stringify({ viewport, generation: 1 }),
+        },
+        LOOPBACK,
+      );
+    const viewport = { width: 390, height: 640, deviceScaleFactor: 2 };
+    const put = (
+      extra: Record<string, string> = {},
+      credential = OPERATOR_SECRET,
+      intent?: 'fit' | 'opened' | 'using',
+    ) =>
+      h.app.request(
+        `/api/browser/sessions/${id}/pane`,
+        {
+          method: 'PUT',
+          headers: {
+            Authorization: `Bearer ${credential}`,
+            'Content-Type': 'application/json',
+            ...extra,
+          },
+          body: JSON.stringify({
+            pane: 'a-pane-id',
+            viewport,
+            ...(intent ? { intent } : {}),
+          }),
+        },
+        credential === OPERATOR_SECRET ? LOOPBACK : REMOTE,
+      );
+    try {
+      const told = await put();
+      expect(told.status, JSON.stringify(h.errors.mock.calls)).toBe(200);
+      const viewer = {
+        principal: 'human:local:operator',
+        device: expect.any(String),
+        pane: 'a-pane-id',
+      };
+      expect(report).toHaveBeenCalledExactlyOnceWith(
+        id,
+        expect.objectContaining(viewer),
+        viewport,
+        { kind: 'operator' },
+        expect.any(Function),
+        false,
+      );
+      expect(fitNow).not.toHaveBeenCalled();
+      expect((await put({}, OPERATOR_SECRET, 'using')).status).toBe(200);
+      expect(report.mock.calls.at(-1)?.[5]).toBe(true);
+      expect(fitNow).not.toHaveBeenCalled();
+      expect((await put({}, OPERATOR_SECRET, 'opened')).status).toBe(200);
+      expect(fitOpened).toHaveBeenCalledExactlyOnceWith(
+        id,
+        expect.objectContaining(viewer),
+        { kind: 'operator' },
+        expect.any(Function),
+      );
+      expect(fitNow).not.toHaveBeenCalled();
+      expect((await put({}, OPERATOR_SECRET, 'fit')).status).toBe(200);
+      expect(fitNow).toHaveBeenCalledExactlyOnceWith(
+        id,
+        expect.objectContaining(viewer),
+        { kind: 'operator' },
+        expect.any(Function),
+      );
+      // A preset goes the same way: control first, as this person.
+      expect((await preset()).status).toBe(200);
+      expect(choose).toHaveBeenCalledExactlyOnceWith(
+        id,
+        expect.objectContaining({
+          principal: viewer.principal,
+          device: viewer.device,
+        }),
+        viewport,
+        { kind: 'operator' },
+        expect.any(Function),
+        1,
+      );
+      report.mockClear();
+      fitNow.mockClear();
+      choose.mockClear();
+      const marked = {
+        [STATION_CONTROL_ORIGIN_HEADER]: STATION_CONTROL_ORIGIN_AGENT_TOOL,
+      };
+      expect(
+        (await put(marked, OPERATOR_SECRET, 'fit')).status,
+      ).toBeGreaterThan(399);
+      expect((await preset(marked)).status).toBeGreaterThan(399);
+      stationGate.open = true;
+      const station = await put({}, h.delegation.credential, 'fit');
+      stationGate.open = false;
+      expect(station.status).toBe(403);
+      expect(report).not.toHaveBeenCalled();
+      expect(fitNow).not.toHaveBeenCalled();
+      expect(choose).not.toHaveBeenCalled();
+    } finally {
+      await h.result.liveSurfaceRegistry!.dispose();
+      await browserService.shutdown();
+    }
+  });
+
   test('which chat may use a Browser: a person decides, only for a chat they can read, and an agent sees none of these addresses', async () => {
     const h = await setup({ chats: { 'run-1': 'conv-1' } });
     const registry = h.result.browserService!.registry;

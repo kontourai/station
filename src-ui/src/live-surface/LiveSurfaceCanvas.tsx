@@ -163,6 +163,17 @@ export interface LiveSurfaceCanvasProps {
    * than opening a second stream for the same lease (ADR 0018 budget).
    */
   onControlState?: (state: LiveSurfaceControlState) => void;
+  /**
+   * Given while taking control would lay the surface out anew: a press calls
+   * this instead of reaching the surface. Everything moves under the finger,
+   * and passed on it would land on something the person did not see there.
+   */
+  onRefitPress?: () => void;
+  /**
+   * This canvas is about to take control, by whatever way: a press, a key,
+   * typed text, or Take control wherever the host draws it.
+   */
+  onTakingControl?: () => void;
   /** Dimensions of the most recently drawn frame, after rotation. */
   onFrameSize?: (size: { width: number; height: number }) => void;
   /**
@@ -206,6 +217,12 @@ export interface LiveSurfaceCanvasProps {
   /** A Full screen button on the stage (a pane; the float has its pill). */
   fullScreenButton?: boolean;
   /**
+   * The page starts at the top of its pane, so nothing above it moves when its
+   * size changes, and its own corners are round. Without it, and in full
+   * screen, the page is centred.
+   */
+  pageAtTop?: boolean;
+  /**
    * Optional (foldable devices; fit mode only): draw the frame through a
    * host-owned presentation instead of flat. The canvas stays the input
    * target, invisible, and `toFrame` maps a client point on it to the
@@ -235,7 +252,7 @@ export interface LiveSurfaceProjection {
 export interface LiveSurfaceProjectionSource {
   canvas: HTMLCanvasElement | null;
   shown: { width: number; height: number };
-  /** Called after every frame is drawn; returns an unsubscribe. */
+  /** Called after every frame is drawn, not for a sharp still; returns an unsubscribe. */
   subscribe(onDrawn: () => void): () => void;
 }
 
@@ -289,6 +306,8 @@ function largestBoxAtAspect(
 export interface LiveSurfaceControlState {
   status: UseLiveSurfaceResult['status'];
   tone: LiveSurfaceControllerTone;
+  /** With `other`: it is this same person, on another device of theirs. */
+  elsewhere?: boolean;
   claimControl: () => Promise<void>;
   /** Give control up explicitly (only meaningful while `tone` is `you`). */
   releaseControl: () => Promise<void>;
@@ -310,6 +329,8 @@ const VIDEO_RESYNC_MIN_INTERVAL_MS = 2_000;
 const VIDEO_FAILURES_BEFORE_IMAGES = 3;
 
 const DOUBLE_CLICK_MS = 500;
+/** How long presses wait for the first picture in a new layout. */
+const REFIT_WAIT_MS = 1_000;
 const DOUBLE_CLICK_SLOP_PX = 4;
 /** A held-back touch press goes out once the finger has stayed down this long. */
 export const TOUCH_PRESS_HOLD_MS = 150;
@@ -419,6 +440,7 @@ function controllerLine(
 ): {
   text: string;
   tone: LiveSurfaceControllerTone;
+  elsewhere?: boolean;
 } {
   const verb = touch ? 'Tap' : 'Click or type';
   const holder = surface.lease?.holder;
@@ -441,6 +463,7 @@ function controllerLine(
     return {
       text: `You are in control from another device. ${verb} here to take control.`,
       tone: 'other',
+      elsewhere: true,
     };
   }
   return {
@@ -519,10 +542,17 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     // A rotated frame is drawn turned, so the canvas has the SHOWN size
     // and input maps in the shown frame's pixels (see `toSurface`).
     const shown = shownSize(header);
-    if (canvas.width !== shown.width || canvas.height !== shown.height)
+    // Against the size last adopted, not the canvas's own pixels: those are
+    // more while a sharp still is drawn, and setting them would blank it before
+    // the next picture is decoded.
+    if (
+      canvas.dataset.surfaceWidth !== String(shown.width) ||
+      canvas.dataset.surfaceHeight !== String(shown.height)
+    ) {
       setPaintedSurface(undefined);
-    if (canvas.width !== shown.width) canvas.width = shown.width;
-    if (canvas.height !== shown.height) canvas.height = shown.height;
+      canvas.width = shown.width;
+      canvas.height = shown.height;
+    }
     headerRef.current = header;
     canvas.dataset.surfaceWidth = String(shown.width);
     canvas.dataset.surfaceHeight = String(shown.height);
@@ -536,6 +566,8 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     return canvas;
   }, []);
 
+  const fittingRef = useRef(false);
+  fittingRef.current = props.fit !== undefined;
   /** Size the canvas for `header` and draw `picture` into it, turned. */
   const paint = useCallback(
     (picture: CanvasImageSource, header: LiveSurfaceFrameHeader) => {
@@ -547,9 +579,24 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       // An H.264 picture is decoded at the device's size and drawn at the
       // header's (the size input maps against), so draw to that box.
       if (!header.rotation) {
-        context.drawImage(picture, 0, 0, header.width, header.height);
+        // A page at rest comes once more as fine as the screen: the canvas gets
+        // its pixels, in the same box. Resized and drawn in one go, so nothing
+        // is blank in between. A device's picture keeps the header's size.
+        const bitmap = picture as ImageBitmap;
+        const finer =
+          !fittingRef.current &&
+          header.codec !== 'h264' &&
+          bitmap.width > header.width;
+        const width = finer ? bitmap.width : header.width;
+        const height = finer ? bitmap.height : header.height;
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+        context.drawImage(picture, 0, 0, width, height);
         setPaintedSurface(surfaceKey);
-        for (const onDrawn of drawnListenersRef.current) onDrawn();
+        // Sharper, and nothing on the page changed: Ask keeps what it points at.
+        if (!finer) for (const onDrawn of drawnListenersRef.current) onDrawn();
         return;
       }
       // Turn the drawing clockwise about the canvas origin, then shift it
@@ -713,6 +760,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     acceptFold: props.acceptFold === true,
     ...(props.projectSlug ? { projectSlug: props.projectSlug } : {}),
     agentActionsEnabled: props.agentActionsEnabled === true,
+    onTakingControl: props.onTakingControl,
   });
   const { onProducerStatus } = props;
   useEffect(() => {
@@ -727,6 +775,20 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     }
   }, [props.surfaceId, surface.status, closeVideoDecoder]);
   const { sendInput } = surface;
+  /** Pointers whose press was held back: none of their gesture is input. */
+  const heldBackRef = useRef(new Set<number>());
+  /**
+   * The new layout is on its way: a press now would be aimed at the old
+   * picture. Until the first picture in the new size, a second at most.
+   */
+  const [refitting, setRefitting] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new frame size is what ends it.
+  useEffect(() => setRefitting(false), [frameSize]);
+  useEffect(() => {
+    if (!refitting) return;
+    const timer = setTimeout(() => setRefitting(false), REFIT_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [refitting]);
   const surfaceRef = useRef(surface);
   surfaceRef.current = surface;
   const inputChannel = surface.producerStatus.inputChannel;
@@ -787,7 +849,13 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const projecting = fitting && props.projection !== undefined;
   useLayoutEffect(() => {
     const stage = stageRef.current;
-    if ((!fitting && !props.agentActionsEnabled && !assisting) || !stage)
+    if (
+      (!fitting &&
+        !props.agentActionsEnabled &&
+        !props.pageAtTop &&
+        !assisting) ||
+      !stage
+    )
       return;
     const pane = assisting && containerRef.current;
     const measure = () => {
@@ -808,7 +876,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     observer.observe(stage);
     if (pane) observer.observe(pane);
     return () => observer.disconnect();
-  }, [fitting, props.agentActionsEnabled, assisting]);
+  }, [fitting, props.agentActionsEnabled, props.pageAtTop, assisting]);
   let fitStyle: CSSProperties | undefined;
   let dockStyle: (CSSProperties & { '--frame-width': string }) | undefined;
   if (props.fit && stageBox) {
@@ -979,6 +1047,8 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const pendingPressRef = useRef<{
     press: Press;
     timer: ReturnType<typeof setTimeout>;
+    /** The layout changes with it: it takes control and goes no further. */
+    refit: boolean;
   } | null>(null);
   const lastTouchDownRef = useRef<{ at: number; x: number; y: number } | null>(
     null,
@@ -996,13 +1066,23 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   /** Whether a press may go out NOW: eligibility can change while held. */
   const mayPressRef = useRef<() => boolean>(() => false);
   mayPressRef.current = () => canInteract && mayClaim();
+  /** This press only takes control; nothing of its gesture is input. */
+  const refitFor = (pointerId: number) => {
+    heldBackRef.current.add(pointerId);
+    if (!props.onRefitPress || refitting) return;
+    setRefitting(true);
+    props.onRefitPress();
+  };
+  const refitForRef = useRef(refitFor);
+  refitForRef.current = refitFor;
   const flushPendingPress = () => {
     const pending = pendingPressRef.current;
     if (!pending) return;
     clearTimeout(pending.timer);
     pendingPressRef.current = null;
     if (!mayPressRef.current()) return;
-    sendPressRef.current(pending.press);
+    if (pending.refit) refitForRef.current(pending.press.pointerId);
+    else sendPressRef.current(pending.press);
   };
   const flushPendingPressRef = useRef(flushPendingPress);
   flushPendingPressRef.current = flushPendingPress;
@@ -1063,6 +1143,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    heldBackRef.current.delete(event.pointerId);
     if (event.pointerType === 'touch') {
       // The first finger of a new gesture: no other finger is down, whatever
       // this canvas last heard (a finger a host captured, e.g. the float's
@@ -1123,8 +1204,18 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       if (immersiveRef.current) revealChromeRef.current();
       return;
     }
-    const point = toSurface(event.clientX, event.clientY);
-    keyboardRef.current?.focus({ preventScroll: true });
+    const refit = !!props.onRefitPress || refitting;
+    if (refit && event.pointerType !== 'touch') {
+      event.preventDefault();
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      refitFor(event.pointerId);
+      return;
+    }
+    // Anywhere on the picture's box counts for a press that only refits.
+    const point =
+      toSurface(event.clientX, event.clientY) ??
+      (refit ? { x: 0, y: 0 } : null);
+    if (!refit) keyboardRef.current?.focus({ preventScroll: true });
     if (!point) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -1148,6 +1239,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     dropPendingPress();
     pendingPressRef.current = {
       press,
+      refit,
       timer: setTimeout(
         () => flushPendingPressRef.current(),
         TOUCH_PRESS_HOLD_MS,
@@ -1157,6 +1249,8 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
 
   const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     touchesRef.current.delete(event.pointerId);
+    // Its press never reached the surface, so its release must not either.
+    if (heldBackRef.current.delete(event.pointerId)) return;
     if (panRef.current?.pointerId === event.pointerId) {
       panRef.current = null;
       return;
@@ -1171,6 +1265,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     }
     if (pendingPressRef.current?.press.pointerId === event.pointerId)
       flushPendingPress();
+    if (heldBackRef.current.delete(event.pointerId)) return;
     if (!canInteract) return;
     const button = buttonOf(event.button);
     const held = button !== undefined && heldRef.current.has(button);
@@ -1280,6 +1375,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
 
   const onPointerCancel = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     touchesRef.current.delete(event.pointerId);
+    heldBackRef.current.delete(event.pointerId);
     if (panRef.current?.pointerId === event.pointerId) panRef.current = null;
     zoomPointersRef.current.delete(event.pointerId);
     if (pinchRef.current?.ids.includes(event.pointerId)) {
@@ -1298,6 +1394,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
         x: event.clientX,
         y: event.clientY,
       });
+    if (heldBackRef.current.has(event.pointerId)) return;
     const pan = panRef.current;
     if (pan?.pointerId === event.pointerId) {
       setZoom(
@@ -1329,6 +1426,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       );
       if (travel < TOUCH_PRESS_SLOP_PX) return;
       flushPendingPress();
+      if (heldBackRef.current.has(event.pointerId)) return;
     }
     if (!canInteract) return;
     // A hover (no button this client pressed) is sent only while it already
@@ -1533,7 +1631,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const controller = controllerLine(surface, touchPointer);
   const { onControlState } = props;
   const { status, claimControl, releaseControl, keepControlAlive } = surface;
-  const tone = controller.tone;
+  const { tone, elsewhere } = controller;
   const handoff = holding ? 'Hand back to agent' : 'Take control';
   const control =
     assistKey && props.renderHeader && !props.hostControls ? (
@@ -1570,6 +1668,11 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     if (holdsControl(surfaceRef.current)) void keepControlAlive();
     onImmersiveChange?.(immersive);
   }, [immersive, keepControlAlive, onImmersiveChange]);
+  /** Where the page is drawn, when it starts at the top of its pane. */
+  const pageBox =
+    props.pageAtTop && !fitting && !immersive && actionBox
+      ? actionBox
+      : undefined;
   const requiresLease = props.inputRequiresLease === true && !immersive;
   requiresLeaseRef.current = requiresLease;
   // A touch press held back before eligibility changed (read-only, lost
@@ -1624,6 +1727,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     onControlState?.({
       status,
       tone,
+      ...(elsewhere ? { elsewhere } : {}),
       claimControl,
       releaseControl,
       keepControlAlive,
@@ -1635,6 +1739,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     onControlState,
     status,
     tone,
+    elsewhere,
     claimControl,
     releaseControl,
     keepControlAlive,
@@ -1783,6 +1888,14 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       <div
         className={`live-surface__stage${fitting ? ' live-surface__stage--fit' : ''}`}
         ref={stageRef}
+        style={
+          pageBox && stageBox
+            ? ({
+                '--page-below': `${stageBox.height - pageBox.height}px`,
+                '--page-beside': `${(stageBox.width - pageBox.width) / 2}px`,
+              } as CSSProperties)
+            : undefined
+        }
         data-zoomed={zoom.scale > 1 ? '' : undefined}
       >
         {immersive && chromeShown ? null : inputNotice}
@@ -1791,15 +1904,20 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
         <div
           className="live-surface__zoom"
           data-testid="live-surface-zoom"
-          style={
-            zoom.scale === 1
-              ? undefined
-              : { transform: surfaceZoomTransform(zoom) }
-          }
+          style={{
+            // As high as the page: what is drawn over the page is centred in
+            // this layer, and so stays on it.
+            ...(pageBox ? { bottom: 'auto', height: pageBox.height } : {}),
+            ...(zoom.scale === 1
+              ? {}
+              : { transform: surfaceZoomTransform(zoom) }),
+          }}
         >
           <canvas
             ref={canvasRef}
-            style={fitStyle}
+            style={fitStyle ?? pageBox}
+            data-page={pageBox ? '' : undefined}
+            data-refitting={refitting || undefined}
             className={`live-surface__canvas${fitting ? ' live-surface__canvas--fit' : ''}${projecting ? ' live-surface__canvas--projected' : ''}`}
             role="img"
             aria-label={`Live view of ${label}`}

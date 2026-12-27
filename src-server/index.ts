@@ -1,6 +1,7 @@
 import './runtime/bootstrap/server-compile-cache.js';
 import { assertSupportedNodeVersion } from '@kontourai/station-shared/node-runtime';
 import { sweepStationTempRoot } from '@kontourai/station-shared/temp-dir';
+import { homeAtBoot } from './runtime/bootstrap/home-at-boot.js';
 import './telemetry.js';
 
 /**
@@ -11,7 +12,10 @@ import './telemetry.js';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { LifecycleShutdownReason } from '@kontourai/station-shared/lifecycle-events';
+import {
+  type LifecycleShutdownReason,
+  OwnStartTimeUnknownError,
+} from '@kontourai/station-shared/lifecycle-events';
 import type { LoadedManagedPolicy } from '@kontourai/station-shared/managed-policy';
 import { installNodeHttpCompatibility } from '@kontourai/station-shared/node-http-compat';
 import {
@@ -273,6 +277,9 @@ async function main() {
     console.error(error.message);
     process.exit(CORE_STARTUP_REFUSED_EXIT_CODE);
   }
+
+  // A restore or an update may have replaced the home as a whole just now.
+  homeAtBoot?.();
 
   // Root logger + durable NDJSON sink, wired as early as possible — before
   // the runtime (and every module-scope logger it transitively imports)
@@ -608,4 +615,11 @@ async function main() {
   }
 }
 
-main();
+main().catch((error: unknown) => {
+  // What failed before Station had a log of its own: one line for a person,
+  // then what is behind it.
+  if (error instanceof OwnStartTimeUnknownError)
+    console.error(`${error.message}\n`, error.cause);
+  else console.error('Failed to start Station:', error);
+  process.exit(1);
+});

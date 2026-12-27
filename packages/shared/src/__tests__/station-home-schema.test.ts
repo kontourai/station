@@ -1,9 +1,11 @@
+import { spawn } from 'node:child_process';
 import fs, {
   chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -13,6 +15,8 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  canonicalStationHome,
+  ensureStationHomeSchemaAsync,
   ensureStationHomeSchemaSync,
   migrationPath,
   PORTABLE_INSTALL_DATA_ROOT_MARKER,
@@ -501,6 +505,362 @@ describe('home schema migrations (station#1935)', () => {
     );
     expect(readFileSync(dataPath, 'utf8')).toBe('keep this data');
   });
+});
+
+describe('a home that already has the current version', () => {
+  const markerOf = (home: string) => join(home, STATION_HOME_SCHEMA_FILE);
+
+  function currentHome(): string {
+    const home = makeHome();
+    ensureStationHomeSchemaSync(home);
+    return home;
+  }
+
+  function countingLock() {
+    const lock = {
+      taken: 0,
+      acquireMutationLock: () => {
+        lock.taken += 1;
+        return () => {};
+      },
+    };
+    return lock;
+  }
+
+  /** Forced disk writes while `run` works, through the real lock. */
+  async function forcedWritesOf(run: () => Promise<void>): Promise<number> {
+    const original = fs.fsyncSync;
+    let count = 0;
+    fs.fsyncSync = (descriptor) => {
+      count += 1;
+      original(descriptor);
+    };
+    syncBuiltinESMExports();
+    try {
+      await run();
+    } finally {
+      fs.fsyncSync = original;
+      syncBuiltinESMExports();
+    }
+    return count;
+  }
+
+  it('admits many readers at once without one forced disk write', async () => {
+    const home = currentHome();
+    expect(
+      await forcedWritesOf(async () => {
+        await Promise.all(
+          Array.from({ length: 50 }, () => ensureStationHomeSchemaAsync(home)),
+        );
+        ensureStationHomeSchemaSync(home);
+      }),
+    ).toBe(0);
+    // The counter does see the lock: a home without a version takes it.
+    const fresh = makeHome();
+    expect(
+      await forcedWritesOf(() => ensureStationHomeSchemaAsync(fresh)),
+    ).toBeGreaterThanOrEqual(2);
+  });
+
+  it.each([
+    ['missing', (marker: string) => rmSync(marker)],
+    ['newer', (marker: string) => writeFileSync(marker, '{"version":999}')],
+    ['older', (marker: string) => writeFileSync(marker, '{"version":1}')],
+    ['cut off', (marker: string) => writeFileSync(marker, '{"vers')],
+  ])('takes the lock when the version is %s', async (_state, change) => {
+    const home = currentHome();
+    change(markerOf(home));
+    const sync = countingLock();
+    try {
+      ensureStationHomeSchemaSync(home, sync);
+    } catch {
+      // What the locked checks decide is covered above.
+    }
+    expect(sync.taken).toBe(1);
+
+    const other = currentHome();
+    change(markerOf(other));
+    const async = countingLock();
+    await ensureStationHomeSchemaAsync(other, { hooks: async }).catch(() => {});
+    expect(async.taken).toBe(1);
+  });
+
+  it.each([
+    [
+      'version file',
+      (home: string) => {
+        const next = `${markerOf(home)}.next`;
+        writeFileSync(next, readFileSync(markerOf(home)));
+        renameSync(next, markerOf(home));
+      },
+    ],
+    [
+      'whole home',
+      (home: string) => {
+        fs.cpSync(home, `${home}-next`, { recursive: true });
+        renameSync(home, `${home}-before`);
+        renameSync(`${home}-next`, home);
+      },
+    ],
+  ])(
+    'leaves it to the lock when the %s is replaced during the read',
+    (_what, replace) => {
+      const home = currentHome();
+      const lock = countingLock();
+      let replaced = false;
+      ensureStationHomeSchemaSync(home, {
+        acquireMutationLock: lock.acquireMutationLock,
+        beforeMarkerOpen: () => {
+          if (replaced) return;
+          replaced = true;
+          replace(home);
+        },
+      });
+      expect(lock.taken).toBe(1);
+    },
+  );
+
+  it('sees a migration that ends between reading the version and looking at the lock', () => {
+    const home = currentHome();
+    const lock = countingLock();
+    const original = fs.lstatSync;
+    const marker = markerOf(home);
+    let opened = false;
+    // The last look at the version file is over; the swap comes right after it.
+    fs.lstatSync = ((path: fs.PathLike, options?: fs.StatOptions) => {
+      if (opened && String(path).endsWith('.station-home-schema.lock')) {
+        opened = false;
+        fs.cpSync(home, `${home}-next`, { recursive: true });
+        writeFileSync(
+          join(`${home}-next`, basename(marker)),
+          '{"version":999}',
+        );
+        renameSync(home, `${home}-before`);
+        renameSync(`${home}-next`, home);
+      }
+      return original(path, options);
+    }) as typeof fs.lstatSync;
+    syncBuiltinESMExports();
+    try {
+      expect(() =>
+        ensureStationHomeSchemaSync(home, {
+          acquireMutationLock: lock.acquireMutationLock,
+          beforeMarkerOpen: () => {
+            opened = true;
+          },
+        }),
+      ).toThrow(StationHomeSchemaDowngradeError);
+    } finally {
+      fs.lstatSync = original;
+      syncBuiltinESMExports();
+    }
+    expect(lock.taken).toBe(1);
+  });
+
+  it('holds readers while another process migrates, then admits the new version and refuses the old', async () => {
+    const home = currentHome();
+    const from = STATION_HOME_SCHEMA_VERSION;
+    const to = from + 1;
+    for (const name of ['first', 'last'])
+      writeFileSync(join(home, name), 'before');
+    const moduleUrl = new URL('../station-home-schema.ts', import.meta.url);
+    const child = spawn(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '--input-type=module',
+        '--eval',
+        `import { readSync, writeFileSync, writeSync } from 'node:fs';
+import { join } from 'node:path';
+import { ensureStationHomeSchemaSync } from ${JSON.stringify(moduleUrl.href)};
+ensureStationHomeSchemaSync(process.argv[1], {
+  targetVersion: ${to},
+  migrations: [{ fromVersion: ${from}, migrate(copy) {
+    writeFileSync(join(copy, 'first'), 'after');
+    writeSync(1, 'halfway');
+    readSync(0, Buffer.alloc(1));
+    writeFileSync(join(copy, 'last'), 'after');
+  } }],
+});`,
+        home,
+      ],
+      { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true },
+    );
+    const exited = new Promise<number | null>((done) =>
+      child.once('exit', done),
+    );
+    let answered = 0;
+    const answer = (value: unknown) => {
+      answered += 1;
+      return value;
+    };
+    let newReaders: Promise<unknown>[] = [];
+    let oldReaders: Promise<unknown>[] = [];
+    try {
+      await new Promise<void>((halfway, failed) => {
+        child.once('error', failed);
+        child.stdout.once('data', () => halfway());
+        void exited.then((code) =>
+          failed(new Error(`migration ended ${code}`)),
+        );
+      });
+      const migrations = [
+        {
+          fromVersion: from,
+          migrate: () => {
+            throw new Error('a reader started a second migration');
+          },
+        },
+      ];
+      newReaders = Array.from({ length: 10 }, () =>
+        ensureStationHomeSchemaAsync(home, {
+          hooks: { targetVersion: to, migrations },
+        }).then(
+          () =>
+            answer(
+              ['first', 'last'].map((name) =>
+                readFileSync(join(home, name), 'utf8'),
+              ),
+            ),
+          answer,
+        ),
+      );
+      // For these the live home still shows the right version.
+      oldReaders = Array.from({ length: 10 }, () =>
+        ensureStationHomeSchemaAsync(home).then(() => answer('passed'), answer),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(answered).toBe(0);
+    } finally {
+      child.stdin.end('x');
+    }
+    expect(await exited).toBe(0);
+    for (const seen of await Promise.all(newReaders))
+      expect(seen).toEqual(['after', 'after']);
+    for (const seen of await Promise.all(oldReaders))
+      expect(seen).toBeInstanceOf(StationHomeSchemaDowngradeError);
+  }, 60_000);
+});
+
+describe('a home that is being swapped', () => {
+  it.each([
+    ['lstatSync', 'reading the folder'],
+    ['realpathSync', 'resolving its path'],
+  ] as const)(
+    'is not called broken when it is gone at %s, %s',
+    (call, _step) => {
+      const home = makeHome();
+      ensureStationHomeSchemaSync(home);
+      const original = fs[call];
+      let looked = 0;
+      const gone = (path: fs.PathLike, ...rest: unknown[]) => {
+        if (String(path).endsWith('/home') || String(path).endsWith('\\home')) {
+          looked += 1;
+          throw Object.assign(new Error('gone'), { code: 'ENOENT' });
+        }
+        return (original as (...args: unknown[]) => unknown)(path, ...rest);
+      };
+      Object.assign(fs, { [call]: gone });
+      syncBuiltinESMExports();
+      let result: string;
+      try {
+        result = canonicalStationHome(home);
+      } finally {
+        Object.assign(fs, { [call]: original });
+        syncBuiltinESMExports();
+      }
+      expect(looked).toBeGreaterThan(0);
+      expect(basename(result)).toBe('home');
+    },
+  );
+
+  it('stays whole when two Stations of different versions open it at the same moment', async () => {
+    const rounds = 20;
+    const homes = Array.from({ length: rounds }, () => {
+      const home = makeHome();
+      ensureStationHomeSchemaSync(home);
+      writeFileSync(join(home, 'data'), 'before');
+      return home;
+    });
+    const from = STATION_HOME_SCHEMA_VERSION;
+    const moduleUrl = new URL('../station-home-schema.ts', import.meta.url);
+    // Both wait for the same clock time in every round; the older one is
+    // sometimes a little later, so that both orders happen.
+    const open = (hooks: string, laterMs: string) => {
+      const child = spawn(
+        process.execPath,
+        [
+          '--import',
+          'tsx',
+          '--input-type=module',
+          '--eval',
+          `import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ensureStationHomeSchemaSync } from ${JSON.stringify(moduleUrl.href)};
+process.stdout.write('ready\\n');
+process.stdin.once('data', (start) => {
+  const results = JSON.parse(process.argv[1]).map((home, round) => {
+    const at = Number(start) + round * 100 + ${laterMs};
+    while (Date.now() < at);
+    try {
+      ensureStationHomeSchemaSync(home, ${hooks});
+      return 'admitted';
+    } catch (error) {
+      return error.code ?? error.message;
+    }
+  });
+  process.stdout.write(JSON.stringify(results));
+  process.exit(0);
+});`,
+          JSON.stringify(homes),
+        ],
+        { stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true },
+      );
+      let output = '';
+      const ready = new Promise<void>((resolve) =>
+        child.stdout.on('data', (chunk) => {
+          output += chunk;
+          if (output.includes('ready')) resolve();
+        }),
+      );
+      const results = new Promise<string[]>((resolve, reject) => {
+        child.once('error', reject);
+        child.once('close', () => {
+          try {
+            resolve(JSON.parse(output.replace('ready\n', '')));
+          } catch (error) {
+            reject(error);
+          }
+        });
+      });
+      return { child, ready, results };
+    };
+    const newer = open(
+      `{ targetVersion: ${from + 1}, migrations: [{ fromVersion: ${from},
+        migrate: (copy) => writeFileSync(join(copy, 'data'), 'after') }] }`,
+      '0',
+    );
+    const older = open('{}', '(round % 5) * 10');
+    await Promise.all([newer.ready, older.ready]);
+    const start = String(Date.now() + 200);
+    newer.child.stdin.end(start);
+    older.child.stdin.end(start);
+
+    expect(new Set(await newer.results)).toEqual(new Set(['admitted']));
+    for (const result of await older.results)
+      expect(['admitted', 'STATION_HOME_SCHEMA_DOWNGRADE_REFUSED']).toContain(
+        result,
+      );
+    for (const home of homes) {
+      expect(readFileSync(join(home, 'data'), 'utf8')).toBe('after');
+      // No half copy, old home or lock stays beside it.
+      expect(fs.readdirSync(dirname(home))).toEqual(['home']);
+      expect(() => ensureStationHomeSchemaSync(home)).toThrow(
+        StationHomeSchemaDowngradeError,
+      );
+    }
+  }, 60_000);
 });
 
 describe('readRegularFileNoFollow bounded reads', () => {

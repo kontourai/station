@@ -519,9 +519,11 @@ export function AccountEntryView({
     recover: 'Add a passkey instead',
   };
 
+  const { origin } = new URL(apiBase);
+  const stationName = session.data?.stationName;
   const stationAddress = (
     <span className="account-entry__address">
-      Station address <bdi>{new URL(apiBase).origin}</bdi>
+      Station address <bdi>{origin}</bdi>
     </span>
   );
   const signOutButton = endpoint('logout') && (
@@ -576,7 +578,15 @@ export function AccountEntryView({
               ? 'Station'
               : (descriptor.data?.displayName ?? 'Station'),
             title: pageTitle(),
-            subtitle: stationAddress,
+            // Who is signed in knows it by the name its owner gave it. Where
+            // the page has an Account section, the address is said there only.
+            subtitle: stationName ? (
+              <>
+                On <bdi>{stationName}</bdi>
+              </>
+            ) : guestHome && destination?.projectId ? undefined : (
+              stationAddress
+            ),
             width: 'narrow',
             body: 'flow',
             className: guestHome

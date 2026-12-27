@@ -178,25 +178,56 @@ describe('translateChatError', () => {
         'worktree_unavailable: Station could not resolve worktree base HEAD to a Git commit.',
     });
     expect(result).toMatchObject({
-      body: 'Station couldn’t set up a separate folder for this chat.',
-      hint: 'Make a commit on the current branch, then send again.',
+      body: 'Station couldn’t make a separate copy for this chat.',
+      hint: 'Make a commit on the current branch, or choose “Work in the folder” in the Project’s settings.',
+      checkoutHint:
+        'Make a commit on the current branch, or start without a separate copy.',
       disclosureRaw: true,
     });
     expect(result.retryable).not.toBe(false);
   });
 
-  it('keeps Details and Send again for dirty worktree refusals', () => {
+  it('says what a dirty folder means, and keeps Details and Send again', () => {
     const message =
       'worktree_unavailable: Cannot provision isolated worktree from a dirty repository: the Project folder has 1 uncommitted change (draft.txt).';
-    const input = { status: 409, message };
     const result = translateChatError({
-      ...input,
+      status: 409,
+      message,
       code: 'worktree_unavailable',
     });
-    expect(result).toEqual(translateChatError(input));
+    expect(result).toMatchObject({
+      body: 'A separate copy starts from the last commit, and this folder has 1 uncommitted change.',
+      hint: 'Commit or discard it, or choose “Work in the folder” in the Project’s settings.',
+      checkoutHint: 'Commit or discard it, or start without a separate copy.',
+    });
     expect(result.disclosureRaw && message).toContain('draft.txt');
     expect(result.retryable).not.toBe(false);
     expect(result.hint).not.toMatch(/make a commit/i);
+    expect(
+      translateChatError({
+        status: 409,
+        message: message.replace(
+          '1 uncommitted change',
+          '2 uncommitted changes',
+        ),
+        code: 'worktree_unavailable',
+      }).hint,
+    ).toContain('Commit or discard them, or');
+  });
+
+  it('says that a jj repository has no separate copies, and where to work instead', () => {
+    expect(
+      translateChatError({
+        status: 409,
+        code: 'worktree_unavailable',
+        message:
+          'worktree_unavailable: This repository uses jj, and separate copies don’t work with jj yet. Start without a separate copy.',
+      }),
+    ).toMatchObject({
+      body: 'This repository uses jj, and separate copies don’t work with jj yet.',
+      hint: 'Choose “Work in the folder” in the Project’s settings.',
+      checkoutHint: 'This chat can work in the folder itself.',
+    });
   });
 
   it('classifies a 401 status as a bad-credentials failure', () => {
@@ -950,4 +981,16 @@ test('a known history sentence translates only when no other code was recorded',
       'engine_crashed',
     ),
   ).toBeNull();
+});
+
+test('a message that waited too long for the agents says so, and can be sent again', () => {
+  const told = translateChatError({
+    status: 400,
+    code: 'agents_refreshing',
+    message: 'Agent catalog is refreshing after a configuration change.',
+  });
+  expect(told.title).toBe('Your agents aren’t ready yet');
+  expect(told.body).toContain('was not sent');
+  expect(told.hint).toBe('Retry sends it.');
+  expect(told.retryable).not.toBe(false);
 });

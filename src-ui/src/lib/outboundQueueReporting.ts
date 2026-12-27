@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { StationConnection } from '../connections/station-connection';
 import { chatBelongsToStation } from '../connections/station-state';
 import {
@@ -43,4 +44,32 @@ export function outboundQueueUnavailableReported(
   chat: Pick<ChatUIState, 'error'> | undefined,
 ): boolean {
   return !!chat?.error?.startsWith(UNAVAILABLE_PREFIX);
+}
+
+/**
+ * This page can't ask Station about its waiting messages any more: an update
+ * took the file for it. The next page has it and sends them by itself.
+ */
+export function reportReloadSendsWaiting(
+  notice: string,
+  connection?: StationConnection,
+): void {
+  const content = `${notice} Your message waits ${currentDeviceNoun().location} and goes out then.`;
+  for (const [sessionId, chat] of Object.entries(
+    activeChatsStore.getSnapshot(),
+  )) {
+    if (
+      !chat.outboundQueuedTurns?.length ||
+      !chatBelongsToStation(chat, connection) ||
+      chat.ephemeralMessages?.some((message) => message.content === content)
+    )
+      continue;
+    activeChatsStore.addEphemeralMessage(sessionId, {
+      role: 'system',
+      endsWhen: 'next-send',
+      sendFailure: true,
+      content,
+      action: { label: 'Reload', handler: () => window.location.reload() },
+    });
+  }
 }

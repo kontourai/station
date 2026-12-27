@@ -1019,6 +1019,21 @@ function* ownBirthGen(
   return null;
 }
 
+/**
+ * This computer did not say when this very process started, however long it
+ * was asked. A lock without it could not be told from somebody else's, so
+ * none is taken. For a person first; what was asked is the cause.
+ */
+export class OwnStartTimeUnknownError extends Error {
+  readonly name = 'OwnStartTimeUnknownError';
+  constructor(cause: Error) {
+    super(
+      'Station can’t safely use its data right now: this computer is too busy, or something keeps Station from looking up its own process. Try again in a moment.',
+      { cause },
+    );
+  }
+}
+
 function missingOwnBirthError(
   purpose: 'guard' | 'lock',
   options: FileMutationLockOptions,
@@ -1029,9 +1044,10 @@ function missingOwnBirthError(
   const failures = options.birthFingerprint
     ? ''
     : describeRecentProcessBirthProbeFailures(process.pid);
-  return new Error(
+  const technical = new Error(
     `process birth fingerprint is required for ${purpose} ownership: ${probe} returned no start time for pid ${process.pid}${failures ? ` (${failures})` : ''}`,
   );
+  return new OwnStartTimeUnknownError(technical);
 }
 
 function* guardedDeleteLockGen(

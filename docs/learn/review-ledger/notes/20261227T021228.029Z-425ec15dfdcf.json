@@ -1,0 +1,25 @@
+{
+  "revision": "a49f849d4150687735b982bd4eae9e114d567b1b",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Only the word export was dropped from the byte limit of a sharp picture, which nothing outside its file used. The limit and all behaviour are the same as when I last checked this page.","inputs":["docs/README.md","src-server/services/browser/chromium-screencast-producer.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Only the word export was dropped from the byte limit of a sharp picture, which nothing outside its file used. The limit and all behaviour are the same as when I last checked this page.","inputs":["docs/adr/0017-browser-preview-host.md","src-server/services/browser/chromium-screencast-producer.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Only the word export was dropped from the byte limit of a sharp picture, which nothing outside its file used. The limit and all behaviour are the same as when I last checked this page.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/services/browser/chromium-screencast-producer.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Only the word export was dropped from the byte limit of a sharp picture, which nothing outside its file used. The limit and all behaviour are the same as when I last checked this page.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-server/services/browser/chromium-screencast-producer.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the word export was dropped from the byte limit of a sharp picture, which nothing outside its file used. The limit and all behaviour are the same as when I last checked this page.","inputs":["docs/architecture/module-map.md","src-server/services/browser/chromium-screencast-producer.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Only the word export was dropped from the byte limit of a sharp picture, which nothing outside its file used. The limit and all behaviour are the same as when I last checked this page.","inputs":["docs/design/browser-preview-host-spike.md","src-server/services/browser/chromium-screencast-producer.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Only the word export was dropped from the byte limit of a sharp picture, which nothing outside its file used. The limit and all behaviour are the same as when I last checked this page.","inputs":["docs/design/browser-preview-pane-mvp.md","src-server/services/browser/chromium-screencast-producer.ts"]},
+
+    {"path":"docs/glossary.md","note":"Only the word export was dropped from the byte limit of a sharp picture, which nothing outside its file used. The limit and all behaviour are the same as when I last checked this page.","inputs":["docs/glossary.md","src-server/services/browser/chromium-screencast-producer.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Only the word export was dropped from the byte limit of a sharp picture, which nothing outside its file used. The limit and all behaviour are the same as when I last checked this page.","inputs":["docs/guides/browser-workspace.md","src-server/services/browser/chromium-screencast-producer.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Only the word export was dropped from the byte limit of a sharp picture, which nothing outside its file used. The limit and all behaviour are the same as when I last checked this page.","inputs":["docs/guides/mobile-device-workspace.md","src-server/services/browser/chromium-screencast-producer.ts"]}
+  ]
+}

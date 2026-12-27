@@ -696,7 +696,9 @@ After ten minutes, or a refusal of a later try, nothing goes out by itself any
 more: the box holds that exact message until it is sent again or discarded, and
 later text returns after that. The clock is read before every try, so a device
 that wakes up hours later sends nothing old. Offline, no try is made. A reload
-still only offers the saved message.
+still only offers the saved message. Text written since is saved in the tab as
+well. It returns to the box, once and in order, when that message is settled or
+discarded; what was in line is not sent by itself after a reload.
 
 After an uncertain message settles, the composer restores typing focus only if
 the original textarea, connection authority and Task incarnation remain current

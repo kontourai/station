@@ -112,9 +112,13 @@ describe('acquireFileMutationLockAsync (#2646 event-loop yield)', () => {
     const root = join(lock, '..');
     await expect(
       acquireFileMutationLockAsync(lock, { birthFingerprint: () => null }),
-    ).rejects.toThrow(
-      'process birth fingerprint is required for lock ownership',
-    );
+    ).rejects.toMatchObject({
+      cause: {
+        message: expect.stringContaining(
+          'process birth fingerprint is required for lock ownership',
+        ),
+      },
+    });
     expect(readdirSync(root)).toEqual([]);
   });
 

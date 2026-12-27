@@ -1,0 +1,7 @@
+{
+  "revision": "89e0ddd6978d12404d624024ac7e9d5126de1c12",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"The sentence about % matches assertNoPercentSign and its three tests.","inputs":["docs/reference/cli.md"]}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "revision": "de2a2dda33af1471b996bd0a2b66aaed7992fbfe",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Read the corrected paragraph on Tool: Browser specs against browser-specs.yml and browser-specs-by-hand.mjs: 20 minutes of waiting, the first line of a run that gave way, 35 minutes for a part, one run at a time, and the two commands to list and cancel runs.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Only the paragraph on browser specs started by hand changed. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Only the paragraph on browser specs started by hand changed. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Only the paragraph on browser specs started by hand changed. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Only the paragraph on browser specs started by hand changed. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Only the paragraph on browser specs started by hand changed. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Only the paragraph on browser specs started by hand changed. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Only the paragraph on browser specs started by hand changed. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}

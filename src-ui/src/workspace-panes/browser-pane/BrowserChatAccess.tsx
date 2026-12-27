@@ -2,18 +2,11 @@ import type { BrowserSessionView } from '@kontourai/station-contracts/workspace-
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
+import { WarningGlyph } from '../../components/icons/Glyph';
 import type { BrowserPaneApi } from './browserPaneApi';
 import { browserPaneKeys } from './browserPaneApi';
+import { NamedWords } from './NamedWords';
 import { useActiveProjectChat, useChatTitle } from './useActiveProjectChat';
-
-/** A button's words around a chat's name: only the name is cut when narrow. */
-const named = (before: string, name: string, after: string) => (
-  <span className="browser-pane__access-named">
-    <span>{`${before}“`}</span>
-    <span>{name}</span>
-    <span>{`”${after}`}</span>
-  </span>
-);
 
 /**
  * Which chat's agents may use this Browser, and the one press that changes
@@ -24,11 +17,14 @@ export function BrowserChatAccess({
   apiBase,
   projectSlug,
   session,
+  narrow = false,
 }: {
   api: BrowserPaneApi;
   apiBase: string;
   projectSlug: string;
   session: BrowserSessionView;
+  /** A phone: fewer words, so that something of the chat's name is left. */
+  narrow?: boolean;
 }) {
   const queryClient = useQueryClient();
   const chat = useActiveProjectChat(projectSlug);
@@ -84,10 +80,11 @@ export function BrowserChatAccess({
   ) : mine ? (
     'This chat can use this Browser'
   ) : owner ? (
-    <span className="browser-pane__access-named">
-      <strong>{owner}</strong>
-      <span> can use this Browser</span>
-    </span>
+    <NamedWords
+      before={narrow ? '' : 'The chat '}
+      name={owner}
+      after={narrow ? ' can use it' : ' can use this Browser'}
+    />
   ) : (
     'Another chat can use this Browser'
   );
@@ -101,6 +98,7 @@ export function BrowserChatAccess({
         }
         title={owner && !mine ? owner : undefined}
       >
+        {(unsaved || change.isError) && <WarningGlyph />}
         {says}
       </span>
       {(!offer || here || (to && candidate)) && (
@@ -112,11 +110,13 @@ export function BrowserChatAccess({
           pending={change.isPending}
           onClick={() => change.mutate(to)}
         >
-          {!offer
-            ? 'Take it back'
-            : here
-              ? 'Let this chat use it'
-              : named('Let ', candidate ?? '', ' use it')}
+          {!offer ? (
+            'Take it back'
+          ) : here ? (
+            'Let this chat use it'
+          ) : (
+            <NamedWords before="Let " name={candidate ?? ''} after=" use it" />
+          )}
         </Button>
       )}
     </div>
