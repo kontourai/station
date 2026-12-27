@@ -487,6 +487,16 @@ test('phone lane counts stay readable and Done opens by touch and keyboard', asy
     }
     const done = picker.getByRole('button', { name: 'Done · 0' });
     await done.tap();
+    const underlined = await picker.getByRole('button').evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const style = getComputedStyle(button);
+        return (
+          Number.parseFloat(style.borderBottomWidth) > 0 &&
+          style.borderBottomColor !== 'rgba(0, 0, 0, 0)'
+        );
+      }),
+    );
+    expect(underlined).toEqual([false, false, false, true]);
     const doneLane = page.getByRole('region', { name: 'Done', exact: true });
     await expect
       .poll(() =>

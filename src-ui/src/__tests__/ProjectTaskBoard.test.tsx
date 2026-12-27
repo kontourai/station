@@ -333,6 +333,18 @@ describe('ProjectTaskBoard', () => {
     expect(cardTitles('In progress')).toEqual(['Work approve']);
   });
 
+  test('cards distinguish older activity dates from short ages', () => {
+    const tasks = [
+      task('old', { status: 'done', updatedAt: '2026-10-31T12:00:00Z' }),
+      task('recent', { status: 'review', updatedAt: '2026-11-15T11:40:00Z' }),
+    ];
+    given({ tasks });
+    render(<Harness tasks={tasks} />);
+    expect(within(lane('Done')).getByText(/^Active /)).toBeTruthy();
+    expect(within(lane('In review')).getByText('20m')).toBeTruthy();
+    expect(screen.queryByText('Not started')).toBeNull();
+  });
+
   function stubPhoneViewport() {
     vi.stubGlobal(
       'matchMedia',
@@ -379,7 +391,7 @@ describe('ProjectTaskBoard', () => {
     }
   });
 
-  test('phone scrolling, presses and resize keep the most visible lane interactive', () => {
+  test('swiping selects the visible lane and rotation keeps the chosen lane interactive', () => {
     stubPhoneViewport();
     vi.useFakeTimers({
       toFake: ['requestAnimationFrame', 'cancelAnimationFrame'],
@@ -451,8 +463,23 @@ describe('ProjectTaskBoard', () => {
       scroll(width);
       expectLane(1);
 
-      width = 200;
-      resize();
+      // Resizing can leave the previous pixel offset in place or clamp
+      // it to the end. Either way it is not a swipe to a different lane.
+      for (const index of [0, 1, 2, 3]) {
+        scroll(index * width);
+        expectLane(index);
+        for (const nextWidth of [668, 358, 668, 358]) {
+          width = nextWidth;
+          if (strip.scrollLeft > 3 * width) {
+            scroll(3 * width);
+            expectLane(index);
+          }
+          resize();
+          expectLane(index);
+          expect(strip.scrollLeft).toBe(index * width);
+        }
+      }
+      scroll(2 * width);
       expectLane(2);
       const moved = [task('finished', { status: 'review' })];
       given({ tasks: moved });

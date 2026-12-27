@@ -13,6 +13,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -117,13 +118,23 @@ export function ProjectTaskBoard({
     revealLane(selectedLane, swipe);
   }, [list, revealLane, selectedLane, swipe]);
 
+  const readActiveLane = useEffectEvent(() => activeLane);
   useEffect(() => {
     const strip = laneStrip.current;
     if (!swipe || !strip) return;
+    let stripWidth = strip.getBoundingClientRect().width;
     let frame: number | undefined;
     const measure = () => {
       frame = undefined;
       const bounds = strip.getBoundingClientRect();
+      const selected = readActiveLane();
+      // WebKit can clamp the old offset to the last lane on rotation.
+      // A scroll event can arrive before the resize notification.
+      if (bounds.width !== stripWidth) {
+        stripWidth = bounds.width;
+        if (stripWidth) revealLane(selected, true);
+        return;
+      }
       let widest = 0;
       let visible: TaskBoardLane | undefined;
       for (const [id, lane] of laneElements.current) {
@@ -133,7 +144,7 @@ export function ProjectTaskBoard({
         // Keep the selected lane at the midpoint of a swipe.
         if (
           width > widest ||
-          (width === widest && width > 0 && !lane.hasAttribute('inert'))
+          (width === widest && width > 0 && id === selected)
         ) {
           widest = width;
           visible = id;
@@ -156,7 +167,7 @@ export function ProjectTaskBoard({
       resize?.disconnect();
       if (frame !== undefined) cancelAnimationFrame(frame);
     };
-  }, [swipe]);
+  }, [revealLane, swipe]);
 
   const boardRef = useRef<HTMLDivElement>(null);
   const focused = useRef<CardFocus | null>(null);
@@ -374,6 +385,11 @@ function TaskShelf({
   );
 }
 
+function activityLabel(at: number) {
+  const age = relativeTime(at, Date.now());
+  return age === 'now' || /^\d+[mhd]$/.test(age) ? age : `Active ${age}`;
+}
+
 function TaskCard({
   task,
   derivation,
@@ -502,9 +518,7 @@ function TaskCard({
             {task.taskWorktreeUnknown && <Tag>Worktree unknown</Tag>}
             {task.taskWorktree?.kept && <Tag>Worktree kept</Tag>}
             {task.agentId && <span>{task.agentId}</span>}
-            {factTime !== undefined && (
-              <span>{relativeTime(factTime, Date.now())}</span>
-            )}
+            {factTime !== undefined && <span>{activityLabel(factTime)}</span>}
           </p>
           {action.kind === 'mark-done' ? (
             <MarkTaskDone task={task} />

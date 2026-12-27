@@ -12,6 +12,20 @@ export function TaskAgentLine({
   derivation: TaskBoardDerivation;
   presentation?: TaskStatusPresentation;
 }) {
+  // The column already states the Task's status. Without a run, a
+  // placeholder agent status can even make a finished Task look unstarted.
+  if (
+    !derivation.evidence.sessionId &&
+    !derivation.waitingOnYou &&
+    (derivation.rung === 'notStarted' ||
+      derivation.rung === 'backlog' ||
+      derivation.rung === 'markedReview' ||
+      derivation.rung === 'done' ||
+      derivation.rung === 'canceled')
+  ) {
+    const detail = presentation.detail ?? derivation.detail;
+    return detail ? <span>{detail}</span> : null;
+  }
   return (
     <span
       title={derivation.waitingOnYou ? presentation.word : presentation.reason}
