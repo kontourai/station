@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, vi } from 'vitest';
+import { freeTestPort } from '../../../../src-server/__test-utils__/no-running-station.ts';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.ts';
 import { type ControlConnection, connectControl } from '../control-client.ts';
 import {
