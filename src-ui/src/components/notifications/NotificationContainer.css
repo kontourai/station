@@ -78,74 +78,9 @@
   }
 }
 
-.notification-approval-queue {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  pointer-events: none;
-}
-
-.notification-approval-queue__trigger {
-  pointer-events: auto;
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border: 1px solid
-    color-mix(in srgb, var(--accent-primary) 55%, var(--border-primary));
-  border-radius: 999px;
-  background: var(--bg-primary);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-  color: var(--text-primary);
-  cursor: pointer;
-  font-size: var(--st-body);
-  font-weight: 650;
-}
-
-.notification-approval-queue__trigger:focus-visible,
 .toast-card button:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
-}
-
-.notification-approval-queue__pulse {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent-primary);
-  box-shadow: 0 0 0 4px
-    color-mix(in srgb, var(--accent-primary) 18%, transparent);
-}
-
-.notification-approval-queue__count {
-  display: grid;
-  min-width: 22px;
-  height: 22px;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
-  font-size: var(--st-meta);
-  line-height: 1;
-}
-
-.notification-approval-queue__panel {
-  pointer-events: auto;
-  display: none;
-  width: 100%;
-  max-height: min(60dvh, 560px);
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 8px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-}
-
-.notification-approval-queue__panel.is-open {
-  display: flex;
 }
 
 /* A toast is an overlay: the one overlay surface (raised panel in dark, the
@@ -160,10 +95,6 @@
   box-shadow: var(--st-elev-2);
   color: var(--st-text);
   pointer-events: auto;
-}
-
-.toast-card--approval {
-  box-shadow: none;
 }
 
 /* Touch swipe-to-dismiss (useSwipeToDismiss). The card keeps vertical
@@ -462,13 +393,7 @@
   color: var(--st-text);
 }
 
-/* The approval queue holds decisions: Allow is the one filled button. */
-.notification-approval-queue__panel .toast-card__action--primary {
-  background: var(--st-accent);
-  color: var(--st-on-accent);
-}
-
-/* A danger action (an approval's Deny) is the secondary shape in the danger
+/* A danger action is the secondary shape in the danger
    ink, the same as `Button variant="danger"`. */
 .toast-card__action--danger {
   border-color: var(--st-line-strong);
@@ -506,17 +431,6 @@
   width: max(100%, var(--touch-target-min, 0px));
   height: max(100%, var(--touch-target-min, 0px));
   transform: translate(-50%, -50%);
-}
-
-/* The approval's session-grant menu takes its buttons' height, as it does
-   beside an `ActionRow` (ActionOverflowMenu.css). */
-.notification-approval-queue__panel
-  .toast-card__actions
-  > .action-overflow__trigger {
-  width: auto;
-  min-width: 44px;
-  height: auto;
-  align-self: stretch;
 }
 
 .toast-stack {
@@ -628,10 +542,7 @@
   }
 
   /* Keep the Inbox heading and settings reachable while an Undo is offered. */
-  :root:has(.inbox-frame)
-    .notification-container:has(> .toast-stack):not(
-      :has(> .notification-approval-queue)
-    ) {
+  :root:has(.inbox-frame) .notification-container:has(> .toast-stack) {
     top: auto;
     bottom: calc(var(--dock-bottom-clearance) + var(--k-space-2));
     max-height: calc(
@@ -647,10 +558,6 @@
     max-height: min(45dvh, var(--notification-dock-cap));
   }
 
-  .notification-approval-queue__panel {
-    max-height: min(56dvh, 460px);
-  }
-
   .toast-card {
     padding: 12px;
   }
@@ -662,38 +569,6 @@
   .toast-card .toast-card__dismiss {
     margin-inline-end: calc(-1 * var(--k-space-3));
   }
-
-  /* The approval queue's decision buttons share the row. A transient toast's
-     link is as wide as its words and starts at the message's left edge. */
-  .notification-approval-queue__panel .toast-card__action {
-    /* archive#3513 fix round: `min-height: 44px` here used to duplicate a
-       floor `index.css`'s global mobile touch-target net already wins at
-       (0,2,0) vs this rule's (0,1,0) specificity — `.toast-card__action` is
-       a child of `.toast-card__actions`, which the net's `[class*="__actions"]`
-       selector reaches at 768px, so this line was dead weight rather than a
-       second live regime. `flex: 1 1 120px` is NOT dead (it changes the
-       button's wrap width at this breakpoint, measured) and stays. */
-    flex: 1 1 120px;
-  }
-}
-
-/* Declared unconditionally: the reduced-motion decision is made ONCE, in the
-   motion primitive (`tokens.css`), whose global reset forces every duration to
-   0.01ms with `!important`. A `prefers-reduced-motion: no-preference` wrapper
-   around a transition only restates that preference in a second place. */
-/* The hover treatment below was inside that wrapper too, so a reduced-motion
-   user got NO hover feedback on this control at all — the wrapper was refusing
-   the border and shadow, not just their tween. Unconditional here, tweened to
-   0.01ms by the primitive when motion is refused. */
-.notification-approval-queue__trigger {
-  transition:
-    border-color var(--motion-fast) var(--ease-standard),
-    box-shadow var(--motion-fast) var(--ease-standard);
-}
-
-.notification-approval-queue__trigger:hover {
-  border-color: var(--accent-primary);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24);
 }
 
 .toast-card__diagnostics summary {

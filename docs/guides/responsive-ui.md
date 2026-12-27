@@ -434,12 +434,7 @@ A browser tab keeps pinch zoom. The installed app (the native iOS or Android
 shell, or a home-screen web app) locks page zoom through
 `platform/installedAppZoom.ts`. Transient toasts dismiss with a sideways touch
 swipe. With the Notification inbox preview, swiping an Undo notice minimizes
-it for the rest of the Undo window. An approval card in the approval queue
-also dismisses with a sideways swipe, or its ×, while no decision on it is in
-flight; the request stays open in its chat. Its body opens that chat: when the
-phone Chats list covers the chat it names, the list closes and the request's
-card is brought into view. A tap on the queue's own trigger still opens the
-queue while the chat is covered.
+it for the rest of the Undo window.
 
 With Swipe actions enabled, swiping left on a phone Inbox update reveals
 its available controls. **Snooze** opens the time choices. **Mark done**

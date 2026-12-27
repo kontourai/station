@@ -5,14 +5,7 @@ import {
   captureReturnFocus,
   restoreReturnFocus,
 } from '@kontourai/station-shared/return-focus';
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useActiveChatIds } from '../../contexts/ActiveChatsContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
@@ -41,11 +34,6 @@ import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { CheckGlyph, CloseGlyph, WarningGlyph } from '../icons/Glyph';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
-import {
-  focusRenderedApprovalCard,
-  getApprovalClaims,
-  subscribeApprovalClaims,
-} from '../status/approvalReveal';
 import { LiveStatusGlyph } from '../status/LiveStatusGlyph';
 import notificationStyles from './NotificationContainer.css?inline';
 import { useStackClearance, useToastActivity } from './ToastActivity';
@@ -64,10 +52,6 @@ function notificationKey(item: Notification) {
   return item.id;
 }
 
-function belongsToApprovalQueue(item: Notification) {
-  return item.type === 'tool-approval';
-}
-
 function ToastCard({
   notification,
   dismissToast,
@@ -78,9 +62,6 @@ function ToastCard({
   compact = false,
   project,
   swipeToDismiss = false,
-  queueKey,
-  onMenuOpenChange,
-  onOpenedChat,
 }: {
   notification: Notification;
   dismissToast: (id: string) => void;
@@ -93,39 +74,20 @@ function ToastCard({
   onLeaveReview?: () => void;
   compact?: boolean;
   project?: string;
-  /**
-   * A touch swipe sideways dismisses the card: transient toasts, and approval
-   * cards in the queue (the alert goes; the request stays open in its chat).
-   */
+  /** A touch swipe sideways dismisses the card. */
   swipeToDismiss?: boolean;
-  /**
-   * Approval queue only: the requests in the queue. A change closes an open
-   * session-grant menu, so its fixed-position list never sits over a card that
-   * arrived or moved under it.
-   */
-  queueKey?: string;
-  /** Approval queue only: whether this card's session-grant menu is open. */
-  onMenuOpenChange?: (open: boolean) => void;
-  /** Approval queue only: the card took the person to its chat. */
-  onOpenedChat?: () => void;
 }) {
   const reviewing = Boolean(onLeaveReview);
-  const isApproval = notification.type === 'tool-approval';
   const isActivity = notification.type === 'tool-activity';
   const isTurn = notification.type === 'turn-activity';
-  const eyebrow = isApproval
-    ? 'Approval request'
-    : isActivity
-      ? 'Tool activity'
-      : null;
+  const eyebrow = isActivity ? 'Tool activity' : null;
   // A notification that carries a command, and a pairing request, hold custom
   // CSS off while shown. An action that only opens a destination ("Open" on a
   // finished turn) grants nothing, so it does not pause a person's appearance
   // or its preview; the destination registers its own decision.
   useDecisionSurface(
     'approval-toast',
-    isApproval ||
-      notification.metadata?.surface === 'connections:pairing' ||
+    notification.metadata?.surface === 'connections:pairing' ||
       (notification.actions ?? []).some(
         (action) =>
           !action.opensDestination &&
@@ -160,7 +122,7 @@ function ToastCard({
     dismissToast(notification.id),
   );
   useEffect(() => {
-    if (isApproval || reviewing) return;
+    if (reviewing) return;
     const element = cardRef.current;
     if (!element) return;
     const visible = () => {
@@ -198,7 +160,7 @@ function ToastCard({
         toastStore.pause(notification.id, reason, false);
       }
     };
-  }, [notification.id, isApproval, reviewing]);
+  }, [notification.id, reviewing]);
   const shortcut = getSessionShortcut(notification.sessionId);
   // #4470: error toasts offer Troubleshoot here, at the one renderer, rather
   // than at each of the call sites that raise one. Not when the toast already
@@ -206,9 +168,7 @@ function ToastCard({
   // troubleshooting would offer itself.
   // A transient toast offers ONE visible link action: the explicit actions,
   // then navigation (Open chat, View), then Troubleshoot, in that order, and
-  // every one after the first goes in the card's menu. An approval card in
-  // the queue keeps its decision buttons.
-  const linkOnly = !isApproval;
+  // every one after the first goes in the card's menu.
   const ownActions = notification.actions ?? [];
   const canTroubleshoot =
     notification.type === 'error' &&
@@ -222,17 +182,9 @@ function ToastCard({
     const action = notification.actions?.[index];
     if (!action || !toastStore.isCurrentScope(notification.stationScope))
       return;
-    if (isApproval) {
-      // A decision answers in place; only an action that opens the chat
-      // (Review) leaves the queue.
-      action.onClick();
-      dismissToast(notification.id);
-      if (action.opensDestination) onOpenedChat?.();
-    } else {
-      if (action.opensDestination || action.onClick === notification.onNavigate)
-        onLeaveReview?.();
-      toastStore.runAction(notification.id, index);
-    }
+    if (action.opensDestination || action.onClick === notification.onNavigate)
+      onLeaveReview?.();
+    toastStore.runAction(notification.id, index);
   };
   const target =
     onReview || reviewing
@@ -266,67 +218,52 @@ function ToastCard({
     run: () => void;
   };
   const items: ToastItem[] = [];
-  if (linkOnly) {
-    ownActions.forEach((action, index) => {
-      items.push({
-        key: `${action.label}-${index}`,
-        label: action.label,
-        inMenu: Boolean(action.inMenu),
-        index,
-        touchTarget: action.touchTarget,
-        run: () => runToastAction(index),
-      });
+  ownActions.forEach((action, index) => {
+    items.push({
+      key: `${action.label}-${index}`,
+      label: action.label,
+      inMenu: Boolean(action.inMenu),
+      index,
+      touchTarget: action.touchTarget,
+      run: () => runToastAction(index),
     });
-    if (
-      notification.onNavigate &&
-      !ownActions.some((action) => action.onClick === notification.onNavigate)
-    )
-      items.push({
-        key: 'open-chat',
-        label: 'Open chat',
-        inMenu: ownActions.length > 0,
-        run: navigate,
-      });
-    else if (!notification.onNavigate && target != null)
-      items.push({ key: 'view', label: 'View', inMenu: false, run: navigate });
-    if (canTroubleshoot)
-      items.push({
-        key: 'troubleshoot',
-        label: 'Troubleshoot',
-        inMenu: false,
-        run: () => {
-          onLeaveReview?.();
-          requestTroubleshoot({ message: notification.message });
-          dismissToast(notification.id);
-        },
-      });
-  }
+  });
+  if (
+    notification.onNavigate &&
+    !ownActions.some((action) => action.onClick === notification.onNavigate)
+  )
+    items.push({
+      key: 'open-chat',
+      label: 'Open chat',
+      inMenu: ownActions.length > 0,
+      run: navigate,
+    });
+  else if (!notification.onNavigate && target != null)
+    items.push({ key: 'view', label: 'View', inMenu: false, run: navigate });
+  if (canTroubleshoot)
+    items.push({
+      key: 'troubleshoot',
+      label: 'Troubleshoot',
+      inMenu: false,
+      run: () => {
+        onLeaveReview?.();
+        requestTroubleshoot({ message: notification.message });
+        dismissToast(notification.id);
+      },
+    });
   const firstVisible = items.findIndex((item) => !item.inMenu);
-  const menuActions: OverflowAction[] = linkOnly
-    ? items.flatMap((item, position) =>
-        item.inMenu || position !== firstVisible
-          ? [
-              {
-                key: item.key,
-                label: item.label,
-                disabled: notification.pendingAction !== undefined,
-                onSelect: item.run,
-              },
-            ]
-          : [],
-      )
-    : ownActions.flatMap((action, index) =>
-        action.inMenu
-          ? [
-              {
-                key: `${action.label}-${index}`,
-                label: action.label,
-                disabled: notification.pendingAction !== undefined,
-                onSelect: () => runToastAction(index),
-              },
-            ]
-          : [],
-      );
+  const menuActions: OverflowAction[] = items.flatMap((item, position) =>
+    item.inMenu || position !== firstVisible
+      ? [
+          {
+            key: item.key,
+            label: item.label,
+            disabled: notification.pendingAction !== undefined,
+            onSelect: item.run,
+          },
+        ]
+      : [],
+  );
   // Severity is the icon, in the tone's colour; there is no word before the
   // message. The icon is named for assistive technology.
   const toneIcon =
@@ -367,37 +304,12 @@ function ToastCard({
     .join('\n\n');
 
   const hasDestination =
-    !isApproval &&
-    (((onReview || reviewing) && destination >= 0) ||
-      Boolean(notification.onNavigate) ||
-      target != null);
+    ((onReview || reviewing) && destination >= 0) ||
+    Boolean(notification.onNavigate) ||
+    target != null;
 
-  const clickable = !isApproval && (Boolean(onReview) || hasDestination);
+  const clickable = Boolean(onReview) || hasDestination;
   const activate = hasDestination ? navigate : onReview;
-  // An approval card's body opens the chat that asked. Its decision buttons
-  // and menu answer in place, and the alert stays until it is answered or
-  // dismissed: the request is still open in that chat.
-  const approvalDestination =
-    isApproval && !reviewing
-      ? (notification.onNavigate ??
-        (notification.metadata?.navigateTo != null
-          ? () =>
-              handleNavigateTo(
-                notification.metadata as Record<string, unknown>,
-                notification.id,
-              )
-          : undefined))
-      : undefined;
-  const openApprovalChat = () => {
-    if (
-      !approvalDestination ||
-      notification.pendingAction !== undefined ||
-      !toastStore.isCurrentScope(notification.stationScope)
-    )
-      return;
-    approvalDestination();
-    onOpenedChat?.();
-  };
   return (
     <article
       className={[
@@ -406,7 +318,6 @@ function ToastCard({
         ['success', 'warning', 'error'].includes(notification.type ?? '')
           ? `toast-card--${notification.type}`
           : '',
-        isApproval ? 'toast-card--approval' : '',
         isTurn ? 'toast-card--turn' : '',
         providerRefusal ? 'toast-card--provider-refusal' : '',
         clickable ? 'toast-card--clickable' : '',
@@ -450,15 +361,6 @@ function ToastCard({
           disabled={notification.pendingAction !== undefined}
           aria-label={`${hasDestination ? 'Open' : 'Details for'} ${headline}`}
           onClick={activate}
-        />
-      )}
-      {approvalDestination && (
-        <button
-          type="button"
-          className="toast-card__body"
-          disabled={notification.pendingAction !== undefined}
-          aria-label={`Open chat: ${headline}`}
-          onClick={openApprovalChat}
         />
       )}
       <div className="toast-card__header">
@@ -557,11 +459,9 @@ function ToastCard({
               className="toast-card__dismiss"
               disabled={notification.pendingAction !== undefined}
               aria-label={
-                isApproval
-                  ? 'Dismiss approval alert'
-                  : notification.undo && !notification.actionError && onReview
-                    ? 'Minimize undo notice'
-                    : 'Dismiss notification'
+                notification.undo && !notification.actionError && onReview
+                  ? 'Minimize undo notice'
+                  : 'Dismiss notification'
               }
               onClick={(event) => {
                 event.stopPropagation();
@@ -573,7 +473,7 @@ function ToastCard({
           )}
       </div>
 
-      {linkOnly && items.length > 0 && (
+      {items.length > 0 && (
         <div className="toast-card__actions">
           {firstVisible >= 0 && (
             <Button
@@ -601,44 +501,9 @@ function ToastCard({
           )}
           {menuActions.length > 0 && (
             <ActionOverflowMenu
-              closeWhen={queueKey}
-              onOpenChange={onMenuOpenChange}
               label={notification.actionsMenuLabel ?? 'More actions'}
               actions={menuActions}
               triggerClassName="action-overflow__trigger toast-card__more"
-            />
-          )}
-        </div>
-      )}
-
-      {!linkOnly && notification.actions && notification.actions.length > 0 && (
-        <div className="toast-card__actions">
-          {ownActions.map((action, index) =>
-            action.inMenu ? null : (
-              <Button
-                key={`${action.label}-${index}`}
-                variant={action.variant || 'secondary'}
-                size="sm"
-                className={`toast-card__action toast-card__action--${action.variant || 'secondary'}`}
-                disabled={notification.pendingAction !== undefined}
-                aria-busy={notification.pendingAction === index || undefined}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  runToastAction(index);
-                }}
-              >
-                {notification.pendingAction === index
-                  ? 'Working…'
-                  : action.label}
-              </Button>
-            ),
-          )}
-          {menuActions.length > 0 && (
-            <ActionOverflowMenu
-              closeWhen={queueKey}
-              onOpenChange={onMenuOpenChange}
-              label={notification.actionsMenuLabel ?? 'More actions'}
-              actions={menuActions}
             />
           )}
         </div>
@@ -649,43 +514,20 @@ function ToastCard({
           {notification.actionError}
         </p>
       )}
-
-      {!linkOnly && notification.metadata?.navigateTo != null && (
-        <div className="toast-card__actions">
-          <button
-            type="button"
-            className="toast-card__action toast-card__action--primary"
-            onClick={(event) => {
-              event.stopPropagation();
-              if (!toastStore.isCurrentScope(notification.stationScope)) return;
-              handleNavigateTo(notification.metadata!, notification.id);
-            }}
-          >
-            View
-          </button>
-        </div>
-      )}
     </article>
   );
 }
 
-export default function ConnectedNotificationContainer({
-  openRequest,
-}: {
-  openRequest: number;
-}) {
+export default function ConnectedNotificationContainer() {
   const { flags, previewsLoading } = useSurfaceVisibility();
   return flags.has('notification-inbox') ? (
-    <PreviewContainer openRequest={openRequest} />
+    <PreviewContainer />
   ) : (
-    <NotificationContainer
-      openRequest={openRequest}
-      deferAlerts={previewsLoading}
-    />
+    <NotificationContainer deferAlerts={previewsLoading} />
   );
 }
 
-function PreviewContainer({ openRequest }: { openRequest: number }) {
+function PreviewContainer() {
   const { featureSettings } = useDeviceSettings();
   const preferences = useNotificationPreferencesQuery(undefined, {
     refetchOnMount: true,
@@ -693,7 +535,6 @@ function PreviewContainer({ openRequest }: { openRequest: number }) {
   const { projects, isLoading } = useProjects();
   return (
     <NotificationContainer
-      openRequest={openRequest}
       preview={{
         mode: featureSettings.toastMode ?? 'all',
         projects,
@@ -707,11 +548,9 @@ function PreviewContainer({ openRequest }: { openRequest: number }) {
 }
 
 export function NotificationContainer({
-  openRequest = 0,
   preview,
   deferAlerts,
 }: {
-  openRequest?: number;
   deferAlerts?: boolean;
   preview?: ToastPreferences;
 }) {
@@ -724,71 +563,11 @@ export function NotificationContainer({
   const phone = useIsMobile();
   const { navigate } = useNavigationActions();
   const measureStack = useStackClearance();
-  const approvalQueueRef = useRef<HTMLDivElement>(null);
-  const approvalQueueTriggerRef = useRef<HTMLButtonElement>(null);
-  const [queue, setQueue] = useState<'closed' | 'unclaimed' | 'all'>('closed');
-  const approvalQueueOpen = queue !== 'closed';
-  const revealingApproval = useRef<AbortController>(undefined);
-  useEffect(() => () => revealingApproval.current?.abort(), []);
-  /**
-   * archive#1259. This popover is the one surface in the app whose own action
-   * removes the control it has to hand focus back to: approving or denying the
-   * last request empties `approvals`, the queue element unmounts with the
-   * trigger inside it, and — when nothing transient is left — the whole
-   * container returns `null`. So the live-ref restore other menus get is not
-   * available here; the trigger has to be captured while it is still attached,
-   * together with the ancestors focus can fall back to.
-   */
-  const returnFocusRef = useRef<HTMLElement[]>([]);
-
-  /**
-   * Every close path, not just Escape. The outside-pointerdown path used to
-   * leave focus wherever the pointer put it — on `<body>` for a tap on
-   * non-focusable chrome (archive#1126's outcome) — and the auto-close effect
-   * below restored nothing at all. `applyReturnFocus` declines when another
-   * actor already holds focus, which is what makes it safe to call on the
-   * pointer path: a tap on a real control keeps that control.
-   */
-  const closeApprovalQueue = useCallback(() => {
-    setQueue('closed');
-    restoreReturnFocus(returnFocusRef.current, approvalQueueRef.current);
-  }, []);
-
-  const activeNotifications = history.filter((item) => !item.dismissed);
-  const allApprovals = activeNotifications.filter(belongsToApprovalQueue);
-  // A chat pane presenting its own approval in its status pill claims its
-  // threads; the queue does not float a second copy of those over the pane.
-  // Asked to open from that pill (its card could not be brought on screen),
-  // the queue lists everything.
-  const claimedThreads = useSyncExternalStore(
-    subscribeApprovalClaims,
-    getApprovalClaims,
-    getApprovalClaims,
+  // A request that waits for the person is counted at the bell and listed in
+  // the Inbox; it is never drawn over the page.
+  const activeNotifications = history.filter(
+    (item) => !item.dismissed && item.type !== 'tool-approval',
   );
-  const unclaimedApprovals = allApprovals.filter(
-    (item) => !item.sessionId || !claimedThreads.has(item.sessionId),
-  );
-  const approvals = queue === 'all' ? allApprovals : unclaimedApprovals;
-  const approvalQueueKey = approvals.map(notificationKey).join(' ');
-  // How many approval cards have their session-grant menu open. A ref, not
-  // state: the queue's document listeners read it in the same event the
-  // menu's own listener handles, whichever runs first.
-  const openToastMenus = useRef(0);
-  const trackToastMenu = useCallback((open: boolean) => {
-    openToastMenus.current = Math.max(
-      0,
-      openToastMenus.current + (open ? 1 : -1),
-    );
-  }, []);
-  useEffect(() => {
-    if (!openRequest) return;
-    returnFocusRef.current = captureReturnFocus(
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null,
-    );
-    setQueue('all');
-  }, [openRequest]);
   const turnsHeld = useTurnNoticesHeld(
     activeNotifications.some((item) => item.turns),
   );
@@ -805,10 +584,7 @@ export function NotificationContainer({
     };
   }, [turnsHeld, heldTurns]);
   const transientNotifications = activeNotifications.filter(
-    (item) =>
-      !belongsToApprovalQueue(item) &&
-      (!deferAlerts || item.undo) &&
-      !(turnsHeld && item.turns),
+    (item) => (!deferAlerts || item.undo) && !(turnsHeld && item.turns),
   );
   const {
     cards: stackedTransients,
@@ -835,45 +611,6 @@ export function NotificationContainer({
   const renderedToasts = toastPresence.list.filter(
     ({ key, phase }) => phase !== 'exiting' || !activeToastIds.has(key),
   );
-  useEffect(() => {
-    if (!approvalQueueOpen) return;
-
-    // A card's open session-grant menu owns Escape and outside presses
-    // first: it closes itself and returns focus to its trigger. The queue
-    // closes on the next one.
-    const handlePointerDown = (event: PointerEvent) => {
-      if (openToastMenus.current > 0) return;
-      if (!approvalQueueRef.current?.contains(event.target as Node)) {
-        closeApprovalQueue();
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      // An open menu handles this Escape: it marks it handled, and the count
-      // covers the moment before its listener has run.
-      if (
-        event.key !== 'Escape' ||
-        event.defaultPrevented ||
-        openToastMenus.current > 0
-      )
-        return;
-      event.preventDefault();
-      event.stopPropagation();
-      closeApprovalQueue();
-    };
-
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown, true);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown, true);
-    };
-  }, [approvalQueueOpen, closeApprovalQueue]);
-
-  useEffect(() => {
-    if (approvals.length > 0 || !approvalQueueOpen) return;
-    closeApprovalQueue();
-  }, [approvals.length, approvalQueueOpen, closeApprovalQueue]);
-
   const handleNavigateTo = (
     metadata: Record<string, unknown>,
     toastId: string,
@@ -925,23 +662,12 @@ export function NotificationContainer({
   };
 
   // Empty notification chrome must never intercept clicks (archive#872).
-  if (
-    !approvals.length &&
-    !renderedToasts.length &&
-    !reviewing.length &&
-    !group.length
-  )
-    return null;
-
-  const approvalCountLabel = `${approvals.length} pending approval${approvals.length === 1 ? '' : 's'}`;
+  if (!renderedToasts.length && !reviewing.length && !group.length) return null;
 
   return (
     <div
       ref={
-        approvals.length ||
-        stackedTransients.length ||
-        group.length ||
-        compact.length
+        stackedTransients.length || group.length || compact.length
           ? measureStack
           : undefined
       }
@@ -950,81 +676,6 @@ export function NotificationContainer({
       aria-live="polite"
     >
       <style>{styles}</style>
-      {approvals.length > 0 && (
-        <div className="notification-approval-queue" ref={approvalQueueRef}>
-          <button
-            type="button"
-            ref={approvalQueueTriggerRef}
-            className="notification-approval-queue__trigger"
-            aria-label={approvalCountLabel}
-            aria-expanded={approvalQueueOpen}
-            aria-controls="notification-approval-panel"
-            onClick={async (event) => {
-              if (approvalQueueOpen) {
-                closeApprovalQueue();
-                return;
-              }
-              if (revealingApproval.current) return;
-              const trigger = event.currentTarget;
-              const only = approvals.length === 1 ? approvals[0] : undefined;
-              if (only?.approvalRequestId) {
-                const controller = new AbortController();
-                revealingApproval.current = controller;
-                try {
-                  const reveal = focusRenderedApprovalCard(
-                    {
-                      requestId: only.approvalRequestId,
-                      threadId: only.sessionId,
-                    },
-                    document,
-                    controller.signal,
-                  );
-                  if (reveal && (await reveal) !== false) return;
-                } catch {
-                  // A failed card reveal falls back to the approval queue.
-                } finally {
-                  revealingApproval.current = undefined;
-                }
-                if (controller.signal.aborted || !trigger.isConnected) return;
-              }
-              returnFocusRef.current = captureReturnFocus(
-                approvalQueueTriggerRef.current,
-              );
-              setQueue('unclaimed');
-            }}
-          >
-            <span
-              className="notification-approval-queue__pulse"
-              aria-hidden="true"
-            />
-            <span>Needs approval</span>
-            <span className="notification-approval-queue__count">
-              {approvals.length}
-            </span>
-          </button>
-          <section
-            id="notification-approval-panel"
-            data-testid="approval-queue-panel"
-            className={`notification-approval-queue__panel${approvalQueueOpen ? ' is-open' : ''}`}
-            aria-label="Pending approvals"
-          >
-            {approvals.map((notification) => (
-              <ToastCard
-                key={notification.id}
-                notification={notification}
-                dismissToast={dismissToast}
-                getSessionShortcut={getSessionShortcut}
-                handleNavigateTo={handleNavigateTo}
-                queueKey={approvalQueueKey}
-                onMenuOpenChange={trackToastMenu}
-                onOpenedChat={closeApprovalQueue}
-                swipeToDismiss={notification.pendingAction === undefined}
-              />
-            ))}
-          </section>
-        </div>
-      )}
-
       {group.length > 0 && (
         <ToastSummary
           items={group}

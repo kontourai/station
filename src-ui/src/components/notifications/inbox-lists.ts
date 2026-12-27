@@ -148,13 +148,54 @@ export function entryProject(entry: NeedsYouEntry): string | undefined {
 
 export const finishedProject = metadataSlug;
 
+/**
+ * A chat knows its request by the engine's own id. An entry that can't name
+ * the request it stands for is still the one, if it is that chat's.
+ */
+function chatRequest(
+  items: readonly AttentionItem[],
+  requestId: string,
+  thread: string | undefined,
+): AttentionItem | undefined {
+  const reference = (item: AttentionItem) =>
+    item.kind === 'needs_input'
+      ? item.inputReference
+      : item.kind === 'approval' || item.kind === 'review_pending'
+        ? item.requestReference
+        : undefined;
+  return (
+    items.find((item) => {
+      const its = reference(item);
+      return (
+        its?.requestId === requestId && (!thread || its.threadId === thread)
+      );
+    }) ??
+    items.find(
+      (item) =>
+        thread !== undefined &&
+        (item.kind === 'needs_input' || item.kind === 'review_pending') &&
+        !reference(item) &&
+        item.source.threadId === thread,
+    )
+  );
+}
+
 /** The request an exact link names, whatever state it is in. */
 export function linkedRequest(
   items: readonly AttentionItem[],
   params: URLSearchParams,
-): { named: boolean; item?: AttentionItem; missing?: string } {
+): { key?: string; item?: AttentionItem; missing?: string } {
   // A link to another Station's request is resolved there, not here.
-  if (params.has('station')) return { named: false };
+  if (params.has('station')) return {};
+  const requestId = params.get('request');
+  if (requestId) {
+    const thread = params.get('thread') ?? undefined;
+    return {
+      key: `request:${thread ?? ''}:${requestId}`,
+      item: chatRequest(items, requestId, thread),
+      missing: 'That request is no longer waiting here.',
+    };
+  }
   const find = (
     parameter: string,
     kind: AttentionItem['kind'],
@@ -164,7 +205,7 @@ export function linkedRequest(
     const id = params.get(parameter);
     return id
       ? {
-          named: true,
+          key: `${parameter}:${id}`,
           item: items.find((item) => item.kind === kind && idOf(item) === id),
           missing,
         }
@@ -191,6 +232,7 @@ export function linkedRequest(
       (item) =>
         item.kind === 'tool-request' ? item.source.requestId : undefined,
       'That tool request is no longer available.',
-    ) ?? { named: false }
+    ) ??
+    {}
   );
 }

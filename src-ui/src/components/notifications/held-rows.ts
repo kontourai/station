@@ -79,12 +79,14 @@ export function useOnList(ref: RefObject<HTMLElement | null>) {
 /**
  * Holds a list still while the person is on it (`holdRows`). Until `settled`,
  * the first reads are still coming in and every row shows. After that a new
- * row waits, and one that is over stays, only while `onList` says so.
+ * row waits, and one that is over stays, only while `onList` says so. The row
+ * a link asked for never waits.
  */
 export function useHeldRows<T>(
   incoming: readonly KeyedRow<T>[],
   settled: boolean,
   onList: () => boolean,
+  linked?: string,
 ) {
   const shown = useRef<{ rows: HeldRow<T>[]; release: number } | null>(null);
   const [release, setRelease] = useState(0);
@@ -100,7 +102,10 @@ export function useHeldRows<T>(
       ? holdRows(shown.current.rows, incoming)
       : all;
   const stale = kept.waiting > 0 || kept.rows.some(({ gone }) => gone);
-  const held = stale && !onList() ? all : kept;
+  const has = (rows: readonly { key: string }[]) =>
+    rows.some(({ key }) => key === linked);
+  const asked = linked !== undefined && has(incoming) && !has(kept.rows);
+  const held = stale && (asked || !onList()) ? all : kept;
 
   useEffect(() => {
     shown.current = settled ? { rows: held.rows, release } : null;

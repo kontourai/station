@@ -50,10 +50,12 @@ the first is in the card's **⋯** menu. Two cards show on a desktop and one on 
 phone; the rest wait behind one overflow row (**{n} more · View all**, with
 **Dismiss all**). A repeat reads `{message} ×3`. See
 [troubleshoot with an agent](troubleshoot-in-app.md).
-On touch, a sideways swipe dismisses a transient toast, and an approval card
-in the approval queue while no decision on it is in flight: the alert goes,
-and the request stays open in its chat. Pairing cards keep their explicit
-dismiss. When the phone Inbox is open, the stack moves to the bottom so the
+A request that waits for the person is never drawn over the page: the bell
+counts it and the Inbox lists it. The bell's number pulses once when something
+new needs the person, and a screen reader hears it once. Neither happens for
+the chat on screen, and Reduced motion leaves the pulse out.
+On touch, a sideways swipe dismisses a transient toast. Pairing cards keep
+their explicit dismiss. When the phone Inbox is open, the stack moves to the bottom so the
 page's heading and Project filter stay reachable. Taller stacks and the Inbox list scroll independently.
 
 The [notification stack](../../src-ui/src/components/notifications/LazyNotificationContainer.tsx)

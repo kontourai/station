@@ -1,8 +1,4 @@
-import {
-  type AttentionItem,
-  isPendingAttentionItem,
-} from '@kontourai/station-contracts/attention';
-import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
+import { type AttentionItem } from '@kontourai/station-contracts/attention';
 import { useSchedulerJobs } from '@kontourai/station-sdk';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AttentionCard } from '../../components/attention/AttentionCard';
@@ -39,7 +35,6 @@ import {
   entryProject,
   finishedProject,
   inboxLists,
-  linkedRequest,
 } from '../../components/notifications/inbox-lists';
 import { useInboxUpdateCompletion } from '../../components/notifications/inbox-updates';
 import {
@@ -86,6 +81,7 @@ import { EarlierFailures, ForYou, SnoozedEntries } from './InboxExtras';
 import { readRememberedProject, rememberProject } from './remembered-project';
 import { UnsentRow } from './UnsentRow';
 import { useInboxColumns } from './useInboxColumns';
+import { useLinkedRequest } from './useLinkedRequest';
 import { WorkingNow } from './WorkingNow';
 import './InboxPage.css';
 
@@ -198,8 +194,10 @@ function Inbox({
   const jobs = useSchedulerJobs();
   useKeepTrying(jobs.isError, () => void jobs.refetch());
   const now = useCoarseNow();
+  const link = useLinkedRequest(inbox, params);
+  const linked = link.row;
   const lists = inboxLists(
-    inbox.items,
+    link.items,
     inbox.notifications,
     snooze.enabled,
     jobs.data,
@@ -219,6 +217,7 @@ function Inbox({
     inbox.attentionComplete && !jobs.isPending,
     // An empty column of its own has nothing below it that could move.
     () => !(columns > 1 && nothingShown.current) && (onNeeds() || onMiddle()),
+    linked,
   );
   useEffect(() => {
     nothingShown.current = needs.rows.length === 0;
@@ -235,11 +234,6 @@ function Inbox({
   ]);
   const inProject = (slug: string | undefined) =>
     !project || (slug ?? NO_PROJECT) === project;
-  const link = linkedRequest(inbox.items, params);
-  const linked =
-    link.item && isPendingAttentionItem(link.item)
-      ? `request:${requestInstanceKey(link.item)}`
-      : undefined;
   const needsRows = needs.rows.filter(
     // An exact link shows its request whatever the filter hides.
     (row) => row.key === linked || inProject(entryProject(row.item)),
@@ -275,7 +269,6 @@ function Inbox({
   const pendingPairingCount = inbox.items.filter(
     isPendingPairingRequest,
   ).length;
-  const missing = link.named && inbox.attentionComplete && !link.item;
 
   // Three columns: the middle one shows an entry whole, first the first that
   // needs the person. A choice stays while its row does, whatever arrives.
@@ -320,8 +313,9 @@ function Inbox({
       name="needs"
       title="Needs you"
       count={
-        needsRows.filter(({ gone }) => !gone).length + needs.waiting ||
-        undefined
+        needsRows.filter(
+          ({ gone, key }) => !gone && !(link.revived && key === linked),
+        ).length + needs.waiting || undefined
       }
       waiting={needs.waiting}
       onShowNew={needs.showNew}
@@ -362,7 +356,7 @@ function Inbox({
       }
     >
       <ReadProblem inbox={inbox} />
-      {missing && (
+      {link.missing && (
         <p className="inbox-page__missing" role="status">
           {link.missing}
         </p>
@@ -414,6 +408,7 @@ function Inbox({
                 pendingPairingCount={pendingPairingCount}
                 proposalActions={PluginProposalAttentionActions}
                 focused={key === linked}
+                markDoneAvailable={!(key === linked && link.revived)}
                 confirmedDecision={receipt}
                 menuItems={[
                   ...(select
@@ -470,9 +465,7 @@ function Inbox({
       <SnoozedEntries
         items={lists.snoozedItems}
         notifications={lists.snoozedNotifications}
-        linked={
-          link.item?.snoozedUntil ? requestInstanceKey(link.item) : undefined
-        }
+        linked={link.snoozed}
         receiptFor={inbox.receiptFor}
         snooze={snooze}
       />

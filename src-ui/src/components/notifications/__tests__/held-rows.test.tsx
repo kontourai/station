@@ -140,3 +140,25 @@ test('a page out of sight takes in everything', () => {
   view.rerender({ rows: [row('last'), row('newer'), row('b')], settled: true });
   expect(keys(view)).toEqual(['newer', 'b']);
 });
+
+test('the row a link asked for comes in at once, and only that opens the list', () => {
+  const view = renderHook(
+    ({ rows }: { rows: ReturnType<typeof row>[] }) =>
+      useHeldRows(rows, true, () => onList, 'asked'),
+    { initialProps: { rows: [row('a')] } },
+  );
+  view.rerender({ rows: [row('new'), row('a')] });
+  expect(view.result.current.rows.map(({ key }) => key)).toEqual(['a']);
+  view.rerender({ rows: [row('new'), row('asked'), row('a')] });
+  expect(view.result.current.rows.map(({ key }) => key)).toEqual([
+    'new',
+    'asked',
+    'a',
+  ]);
+  view.rerender({ rows: [row('newer'), row('asked'), row('a')] });
+  expect(view.result.current.rows.map(({ key }) => key)).toEqual([
+    'new',
+    'asked',
+    'a',
+  ]);
+});

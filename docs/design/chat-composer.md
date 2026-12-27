@@ -1129,7 +1129,8 @@ and out (not at all under Reduced motion), and is 44px on touch.
 Compact scheduled check-back notes keep the composer's row.
 Cards that need a decision use the full row.
 Select **Needs approval · Review** to focus the decision controls in place when they are
-visible. When they are offscreen, Station brings them into view. Scroll to
+visible. When they are offscreen, Station brings them into view; when the chat
+can't show the request's card, it opens that request's row in the Inbox. Scroll to
 bottom appears if that leaves the end far below the view.
 When the chat pane is narrow, the row sits above the settings: the status is
 centered (at the leading edge on a phone). In a dock too short to show the
@@ -2822,4 +2823,4 @@ The dev UI proxy uses the production unavailable envelope during API restarts.
 The access screen retries temporary unavailability while visible, preserving
 the existing session; an authentication refusal still requires sign-in.
 
-When a permission waits, alone or with input requests, the status pill says **Needs approval · Review**, the app-wide approval pill's words; a tap brings the request's card on screen. Input requests alone say **Needs you**. Its badge counts permissions only; opening the requests shows both kinds. Home, Inbox and Sessions refine a `review_pending` summary to **Needs input** only when every remaining blocking request is known to be input. Home and Inbox exclude requests already answered on this device; mixed or unknown request kinds remain approvals. The replay transcript keeps **Waiting for approval** for permissions and uses **Needs input** for known questions. This is display wording; it does not change the runtime lifecycle.
+When a permission waits, alone or with input requests, the status pill says **Needs approval · Review**; a tap brings the request's card on screen, or opens its row in the Inbox when the chat can't show the card. Input requests alone say **Needs you**. Its badge counts permissions only; opening the requests shows both kinds. Home, Inbox and Sessions refine a `review_pending` summary to **Needs input** only when every remaining blocking request is known to be input. Home and Inbox exclude requests already answered on this device; mixed or unknown request kinds remain approvals. The replay transcript keeps **Waiting for approval** for permissions and uses **Needs input** for known questions. This is display wording; it does not change the runtime lifecycle.

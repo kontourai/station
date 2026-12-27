@@ -155,14 +155,45 @@ test('an exact link finds its request, or says which kind is gone', () => {
     linkedRequest(items, new URLSearchParams(query));
   expect(link('approval=a1').item?.id).toBe('approval:a1');
   expect(link('approval=gone')).toMatchObject({
-    named: true,
+    key: 'approval:gone',
     item: undefined,
     missing: 'That approval request is no longer available.',
   });
   expect(link('pairing=gone').missing).toMatch(/pairing request/);
   // Another Station resolves its own links.
-  expect(link('approval=a1&station=other')).toEqual({ named: false });
-  expect(link('')).toEqual({ named: false });
+  expect(link('approval=a1&station=other')).toEqual({});
+  expect(link('')).toEqual({});
+});
+
+test("a chat's request is found by the engine's id, in that chat only", () => {
+  const reference = (threadId: string, requestId: string) => ({
+    threadId,
+    requestId,
+    requestEventId: `event-${requestId}`,
+  });
+  const asking = (threadId: string, inputReference?: unknown) =>
+    ({
+      ...approval('unused'),
+      id: `needs_input:${threadId}`,
+      kind: 'needs_input',
+      source: { threadId },
+      inputReference,
+    }) as unknown as AttentionItem;
+  const items = [
+    approval('a1', { requestReference: reference('chat-1', 'req-1') }),
+    approval('a2', { requestReference: reference('chat-2', 'req-1') }),
+    asking('chat-3', reference('chat-3', 'question')),
+    asking('chat-4'),
+  ];
+  const found = (query: string) =>
+    linkedRequest(items, new URLSearchParams(query)).item?.id;
+  expect(found('request=req-1&thread=chat-2')).toBe('approval:a2');
+  expect(found('request=question&thread=chat-3')).toBe('needs_input:chat-3');
+  // The entry can't name its request, but it is that chat's.
+  expect(found('request=other&thread=chat-4')).toBe('needs_input:chat-4');
+  // Another request of a chat whose entry does name one is not this one.
+  expect(found('request=other&thread=chat-3')).toBeUndefined();
+  expect(found('request=req-1&thread=chat-9')).toBeUndefined();
 });
 
 test.each([

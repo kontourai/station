@@ -768,6 +768,11 @@ Station's request and event. When the required access or request details
 are missing, the card directs you to the paired Station. The header
 badge is the number of entries under **Needs you**, which also counts chats
 and automations that failed.
+In a chat, **Needs approval · Review** goes to the request's card. If the chat
+can't show that card, it opens the request's row in the Inbox. If the request
+is no longer waiting, the Inbox says so in one sentence above the list.
+A chat opened from another Station marks its own row in the Chats list; its
+requests aren't in this Station's Inbox or header badge.
 Concrete approval requests suppress a duplicate lifecycle item for the same
 session. Gate exceptions also suppress that session's lifecycle duplicate;
 gate route-back and blocked items remain separate and offer re-evaluation.

@@ -10,6 +10,10 @@ before the update do not count. Tasks that are blocked or up for review do not
 count: Home and the Project show them. A follow-up that is due appears there while the
 Work map preview is on.
 
+The floating "Needs approval" button is gone: it lay on top of the page, and the
+bell already says the same number. That number now pulses once when something new
+needs you.
+
 The list of recent pop-up messages is gone. With quiet alerts, Station still tells
 you when something you did failed.
 

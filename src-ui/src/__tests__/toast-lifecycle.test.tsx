@@ -255,13 +255,13 @@ test('approval requests remain durable under transient traffic and clear by requ
   for (let index = 0; index < 110; index++) toastStore.show(`notice ${index}`);
   mount();
   advance(60000);
-  expect(
-    screen.getByRole('button', { name: '1 pending approval' }),
-  ).toBeTruthy();
+  const waiting = () =>
+    toastStore
+      .getHistorySnapshot()
+      .filter((item) => item.type === 'tool-approval' && !item.dismissed);
+  expect(waiting()).toHaveLength(1);
   act(() => toastStore.dismissApprovalRequest('chat-a', 'request-a'));
-  expect(
-    screen.queryByRole('button', { name: '1 pending approval' }),
-  ).toBeNull();
+  expect(waiting()).toHaveLength(0);
 });
 
 test('keyboard activation of a nested action cannot navigate the card behind it', async () => {
@@ -474,10 +474,9 @@ test('Quiet still says that something the person did failed, and leaves out news
   for (const absent of ['Saved', 'Nightly job failed', 'Turn stopped'])
     expect(screen.queryByText(absent)).toBeNull();
   expect(screen.getByText("Couldn't save")).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '1 pending approval' }));
-  expect(screen.getByRole('button', { name: 'Allow' })).toBeTruthy();
+  // The request is the bell's and the Inbox's to say.
+  expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
   expect(approve).not.toHaveBeenCalled();
-  fireEvent.keyDown(document, { key: 'Escape' });
   const action = screen.getByRole('button', { name: 'Retry' });
   act(() => toastStore.bindScope('station-b'));
   fireEvent.click(action);

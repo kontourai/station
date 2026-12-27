@@ -54,6 +54,7 @@ import { unsentCount } from '../notifications/unsent-count';
 import { SkeletonBlock } from '../state';
 import { HeaderUsageStatus } from './HeaderUsageStatus';
 import { HelpMenuSurface } from './HelpMenuSurface';
+import { useBellNews } from './useBellNews';
 
 /**
  * The notification dropdown renders nothing until it is opened (its own first
@@ -335,6 +336,11 @@ export function HeaderActions({
   const notificationBadge = notificationDestination.badge?.({
     attentionCount: needsYouAttentionTotal(attention) + unsentHere,
   });
+  const news = useBellNews(
+    authority && `${authority.apiBase} ${authority.authorityKey}`,
+    attention?.items,
+    notificationBadge?.count ?? 0,
+  );
   // Sticky: once the panel has been opened it stays mounted for the rest of the
   // session, so closing it never runs its pending-dismiss unmount flush.
   const [hasOpenedNotifications, setHasOpenedNotifications] = useState(false);
@@ -622,6 +628,9 @@ export function HeaderActions({
             // The two-character cap bounds the toolbar width (#1132).
             // The enclosing button names the exact count.
             <Count
+              // A new key draws it again, which is the one pulse.
+              key={news.beat}
+              className={news.beat > 0 ? 'count-pill--new' : undefined}
               tone="danger"
               aria-hidden
               value={
@@ -630,6 +639,9 @@ export function HeaderActions({
             />
           )}
         </button>
+        <span className="sr-only" role="status">
+          {news.said}
+        </span>
       </div>
       {(showNotifications || hasOpenedNotifications) && (
         <LazyBoundary

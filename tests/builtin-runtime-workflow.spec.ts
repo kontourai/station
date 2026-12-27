@@ -934,12 +934,12 @@ test.describe('Built-in runtime chat workflows', () => {
         },
       });
 
-    // In the chat, the composer pill presents the approval, so the app-wide
-    // queue does not float a second copy over it.
+    // In the chat, the composer pill presents the approval, and nothing floats
+    // a second copy over the page.
     const pill = page.getByRole('button', { name: 'Needs approval · Review' });
     await expect(pill).toBeVisible({ timeout: 10_000 });
-    const queue = page.locator('.notification-approval-queue__trigger');
-    await expect(queue).toHaveCount(0);
+    const floating = page.locator('.notification-container');
+    await expect(floating).toHaveCount(0);
     const pillBox = await pill.boundingBox();
     expect(pillBox?.height).toBeGreaterThanOrEqual(44);
     await page.screenshot({
@@ -947,25 +947,15 @@ test.describe('Built-in runtime chat workflows', () => {
       animations: 'disabled',
     });
 
-    // The Chats list covers the chat: the request is no longer on screen, so
-    // the queue shows it.
+    // Nor over the Chats list, which covers the chat: the bell counts it.
     await page.getByRole('button', { name: 'Chats', exact: true }).click();
-    await expect(queue).toBeVisible();
+    await expect(pill).toBeHidden();
+    await expect(floating).toHaveCount(0);
     await page.screenshot({
-      path: testInfo.outputPath('phone-approval-queue-over-chats.png'),
+      path: testInfo.outputPath('phone-approval-over-chats.png'),
       animations: 'disabled',
     });
-    await queue.click();
-    const panel = page.getByTestId('approval-queue-panel');
-    await expect(
-      panel.getByRole('button', { name: 'Allow once' }),
-    ).toBeVisible();
-    await page.screenshot({
-      path: testInfo.outputPath('phone-approval-queue-card.png'),
-      animations: 'disabled',
-    });
-    // The card's body opens the chat that asked; nothing is answered.
-    await panel.getByRole('button', { name: /^Open chat/ }).click();
+    await page.getByRole('button', { name: 'Back to chat' }).click();
     await expect(pill).toBeVisible();
     expect(commandBodies.some((body) => body.type === 'respondToRequest')).toBe(
       false,
@@ -1018,33 +1008,27 @@ test.describe('Built-in runtime chat workflows', () => {
         requestId: 'req-1',
         requestType: 'tool-approval',
         title: 'Approve tool use',
-        payload: { toolName: 'delete_file' },
+        payload: { toolName: 'delete_file', toolCallId: 'call-1' },
         // Station stamps the published choices on every approval it
-        // publishes; the queue offers only those (#6104).
+        // publishes; the card offers only those (#6104).
         allowedDecisions: approvalDecisions(),
       },
     });
 
-    // Pending approval stays compact until the user opens the queue, then its
-    // approve/deny actions must render. The running tool names its target;
-    // its verb is not asserted (the product currently words delete_file as a
-    // read, filed separately). The queue control says the chat needs
-    // approval (#3362 updated it from the retired wording).
+    // The status pill leads to the request's card, whose approve/deny actions
+    // must render. The running tool names its target; its verb is not asserted
+    // (the product currently words delete_file as a read, filed separately).
     await expect(
       page.getByRole('log', { name: 'Conversation transcript' }),
     ).toContainText('secret.txt');
-    const approvalQueue = page.getByRole('button', {
+    const review = page.getByRole('button', {
       name: 'Needs approval · Review',
     });
-    await expect(approvalQueue).toBeVisible({ timeout: 10_000 });
-    const approvalPanel = page.getByTestId('approval-queue-panel');
-    const allowOnce = approvalPanel.getByRole('button', { name: 'Allow once' });
-    await expect(allowOnce).toBeHidden();
-    await approvalQueue.click();
+    await expect(review).toBeVisible({ timeout: 10_000 });
+    await review.click();
+    const allowOnce = page.getByRole('button', { name: 'Allow once' });
     await expect(allowOnce).toBeVisible();
-    await expect(
-      approvalPanel.getByRole('button', { name: 'Deny' }),
-    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Deny' })).toBeVisible();
 
     // Approving must dispatch a respondToRequest command with the accept
     // decision and the originating requestId, mirroring how the other tests

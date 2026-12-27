@@ -251,7 +251,7 @@ test.describe('buffered answer delivery (#585)', () => {
     });
     await expect(transcript).toContainText('Visible at approval boundary.');
     await expect(
-      page.getByRole('button', { name: '1 pending approval' }),
+      page.getByRole('button', { name: /^Needs approval/ }),
     ).toBeVisible();
 
     await emit(page, 'content.text-delta', {
@@ -271,7 +271,7 @@ test.describe('buffered answer delivery (#585)', () => {
       status: 'approved',
     });
     await expect(
-      page.getByRole('button', { name: '1 pending approval' }),
+      page.getByRole('button', { name: /^Needs approval/ }),
     ).toBeHidden();
     await expect(
       transcript.locator('p').filter({ hasText: /^Visible at / }),

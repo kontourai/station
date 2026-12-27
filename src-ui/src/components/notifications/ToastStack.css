@@ -256,9 +256,7 @@
      stands under that bar as every other one does: both properties are 0 or
      unset without one, and the factor makes any depth count as whole. */
   :root
-    .notification-container:has(
-      > .toast-stack .toast-card.toast-card--turn
-    ):not(:has(> .notification-approval-queue)) {
+    .notification-container:has(> .toast-stack .toast-card.toast-card--turn) {
     top: max(
       var(--safe-top, 0px) +
       var(--k-space-1),
