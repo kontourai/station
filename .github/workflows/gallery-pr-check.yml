@@ -547,7 +547,7 @@ jobs:
       - name: Explain a capture that did not complete
         if: always() && steps.capture.outcome == 'failure' && steps.attribution.outputs.verdict != 'main'
         run: |
-          echo "::error title=Gallery capture failed::The screenshot capture did not complete, so nothing was compared. This is not a pixel change: do NOT re-baseline from this run. Read the Capture screenshot bucket step and the attribution step, which says whether main fails the same screens."
+          echo "::error title=Gallery capture failed::The screenshot capture did not complete, so there is no pixel diff. This is not a pixel change: do NOT re-baseline from this run. Read the Capture screenshot bucket step and the attribution step, which says whether main fails the same screens."
 
       # The job's result. Green needs a composed capture that completed, a
       # valid comparison and passing assertions, or screen-level failures
@@ -609,7 +609,7 @@ jobs:
             exit 1
           fi
           if [[ "$ATTRIBUTION" == sample ]]; then
-            echo "::error title=Gallery fails on main too::Nothing here points to this pull request: main at ${BASE_SHA} fails the same way on every screen compared. Too many screens fail to compare them all. The note of the attribution step says how many were not compared and what to do."
+            echo "::error title=Gallery fails on main too::Every failure compared with main at ${BASE_SHA} also occurs there, but too many screens fail to compare them all. That shows no fault of this pull request and does not rule one out. The note of the attribution step says how many were not compared and what to do."
             exit 1
           fi
           echo "::error title=Gallery verdict::This pull request, merged into main at ${BASE_SHA}, fails the Gallery (attribution: ${ATTRIBUTION})."

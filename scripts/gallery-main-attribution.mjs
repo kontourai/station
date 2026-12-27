@@ -425,19 +425,25 @@ function runPlan(options) {
   return 0;
 }
 
-/** A sample never excuses anything: it says what was compared, and stays red. */
-function reportSample(options, { verdict, alsoOnMain }, plan) {
-  const { screens, uncompared } = plan;
+/** The failures of the screens a sample left out, one line each. */
+const notCompared = ({ failures, uncompared }) => {
   const open = new Set(uncompared);
-  const others = `The other ${uncompared.length} failing screen(s) were not compared.`;
+  return listFailures(failures.filter(({ screen }) => open.has(screen))).map(
+    (line) => `NOT COMPARED ${line}`,
+  );
+};
+
+/** A sample never excuses anything: it says what was compared, and stays red. */
+function reportSample(options, { verdict, alsoOnMain, introduced }, plan) {
+  const main = `main at ${options['base-sha']}`;
+  const others = `The other ${plan.uncompared.length} failing screen(s) were not compared and stay open.`;
   const said =
     verdict === 'main'
-      ? `Nothing here points to this pull request: main at ${options['base-sha']} fails the same way on all ${screens.length} screens compared. ${others} What to do: look through the lines NOT COMPARED for a screen this pull request changes. If there is none, the failures are main's to fix, and this check does not stop the merge.`
-      : `Main at ${options['base-sha']} does not have the lazy chunks that failed to download here. ${others} So nothing says whether this pull request caused the failures. What to do: run this check again.`;
+      ? `All ${alsoOnMain.length} failure(s) on the ${plan.screens.length} screens compared also occur on ${main}. ${others} What to do: review the lines NOT COMPARED, also for changes that many screens share, such as styles or loading, and capture the relevant screens on both revisions. The Gallery alone does not block merging under the current rules.`
+      : `The capture lost lazy chunks, and ${main} did not reproduce these download failures (CHUNK LOAD below). ${others} So nothing says whether this pull request caused the failures. What to do: run this check again. If the same chunk fails again, suspect this pull request's change to it.`;
   const lines = [
-    ...listFailures(plan.failures.filter(({ screen }) => open.has(screen))).map(
-      (line) => `NOT COMPARED ${line}`,
-    ),
+    ...listFailures(introduced).map((line) => `CHUNK LOAD ${line}`),
+    ...notCompared(plan),
     ...listFailures(alsoOnMain).map((line) => `ALSO ON MAIN ${line}`),
   ];
   const title =
@@ -503,11 +509,14 @@ function runCompare(options) {
             ),
           ]
         : [
-            `This pull request, merged into main at ${sha}, introduces ${result.introduced.length} Gallery failure(s) that main does not have.`,
+            uncompared.length > 0
+              ? `This pull request, merged into main at ${sha}, introduces at least ${result.introduced.length} Gallery failure(s) that main does not have, on the ${plan.screens.length} screens compared. The other ${uncompared.length} failing screen(s) were not compared.`
+              : `This pull request, merged into main at ${sha}, introduces ${result.introduced.length} Gallery failure(s) that main does not have.`,
             ...result.introduced.map(
               (failure) =>
                 `INTRODUCED ${describeIntroduced(failure, baseFailures)}`,
             ),
+            ...notCompared({ failures: plan.failures, uncompared }),
             ...listFailures(result.alsoOnMain).map(
               (line) => `ALSO ON MAIN ${line}`,
             ),

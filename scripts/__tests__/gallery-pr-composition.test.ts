@@ -505,7 +505,7 @@ describe('PR Gallery verdict', () => {
     });
     expect(result.status, result.out).toBe(1);
     expect(result.out).toContain(
-      `::error title=Gallery fails on main too::Nothing here points to this pull request: main at ${sha} fails the same way on every screen compared.`,
+      `::error title=Gallery fails on main too::Every failure compared with main at ${sha} also occurs there, but too many screens fail to compare them all.`,
     );
     expect(result.out).not.toContain('Gallery verdict');
   });
@@ -798,9 +798,12 @@ describe('PR Gallery attributes a failure main already has', () => {
       const result = sampled(names.map((name) => withFinding(name, overlap)));
       expect(result.output, result.out).toBe('verdict=sample\n');
       for (const place of [result.out, result.summary]) {
-        expect(place).toContain('Nothing here points to this pull request');
-        expect(place).toContain('on all 100 screens compared. The other 5');
-        expect(place).toContain('What to do: ');
+        expect(place).toContain(
+          'All 100 failure(s) on the 100 screens compared also occur on main',
+        );
+        expect(place).toContain(
+          'The other 5 failing screen(s) were not compared and stay open. What to do: ',
+        );
         expect(place.match(/NOT COMPARED s\d+: hit-target/g)).toHaveLength(5);
       }
       expect(result.out).not.toContain('already on main');
@@ -814,6 +817,31 @@ describe('PR Gallery attributes a failure main already has', () => {
       );
       expect(result.output, result.out).toBe('verdict=pr\n');
       expect(result.summary).toContain('INTRODUCED s33: overflow:document');
+      expect(result.summary).toContain(
+        'introduces at least 1 Gallery failure(s) that main does not have, on the 100 screens compared. The other 5',
+      );
+      expect(result.summary.match(/NOT COMPARED s\d+: /g)).toHaveLength(5);
+    });
+
+    it('names a lost chunk main did not reproduce, and what it did not compare', () => {
+      const result = sampled(
+        names.map((name) =>
+          name === 's33'
+            ? failedCapture(name, CHUNK_IDENTITY)
+            : withFinding(name, overlap),
+        ),
+        (name) => (name === 's33' ? screen(name) : withFinding(name, overlap)),
+      );
+      expect(result.output, result.out).toBe('verdict=unattributed\n');
+      for (const place of [result.out, result.summary]) {
+        expect(place).toContain(
+          `CHUNK LOAD s33: capture-failed (${CHUNK_IDENTITY})`,
+        );
+        expect(place).toContain('did not reproduce these download failures');
+        expect(place.match(/NOT COMPARED s\d+: /g)).toHaveLength(5);
+        expect(place.match(/ALSO ON MAIN /g)).toHaveLength(99);
+        expect(place).not.toContain('INTRODUCED');
+      }
     });
 
     it('finds one new failure among 60 old ones, also of the same kind', () => {
@@ -826,6 +854,7 @@ describe('PR Gallery attributes a failure main already has', () => {
       expect(result.summary).toContain(`INTRODUCED s47: ${overlap}`);
       expect(result.summary.match(/INTRODUCED/g)).toHaveLength(1);
       expect(result.summary.match(/ALSO ON MAIN/g)).toHaveLength(60);
+      expect(result.summary).not.toContain('NOT COMPARED');
     });
 
     it('says nothing is known when main could not be captured', () => {
