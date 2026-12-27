@@ -1,5 +1,112 @@
 [
   {
+    "timestampUtc": "2026-12-27T07:40:47Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261227.1",
+    "sha": "dcc0da7708729b441e5e19bf2d3483d22c8ce93b",
+    "artifactBuiltAt": "2026-12-27T06:48:33.104Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/52069701499",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 52069701499)"
+    ],
+    "changelog": {
+      "previousSha": "0fe1ac14c16573c6fdfbe79046f04bf5e90a9d48",
+      "groups": {
+        "feat": [
+          "[#7101](https://github.com/kontourai/station/pull/7101) feat: from the first message to the first answer, a Task card in the chat, and even spacing everywhere",
+          "[#7079](https://github.com/kontourai/station/pull/7079) feat: a left panel of places and Projects, tools in the chat's own folder, and Projects that are always complete"
+        ],
+        "fix": [
+          "[#6926](https://github.com/kontourai/station/pull/6926) fix(ci): photograph the full Gallery in two parallel parts",
+          "[#7098](https://github.com/kontourai/station/pull/7098) fix(ci): select plugin route and Discover tests for bundled catalog changes",
+          "[#7099](https://github.com/kontourai/station/pull/7099) fix(ci): space heavy check starts across Mac queues",
+          "[#7097](https://github.com/kontourai/station/pull/7097) fix(ci): keep heavy checks queued under Mac load or memory pressure"
+        ],
+        "ci": [
+          "[#7080](https://github.com/kontourai/station/pull/7080) ci: let the Nightly decide on a retry without trusting the jobs that call lost builds"
+        ],
+        "docs": [],
+        "other": [
+          "[#7070](https://github.com/kontourai/station/pull/7070) build(deps): update the pinned GitHub Actions"
+        ]
+      },
+      "note": null,
+      "commitCount": 8
+    }
+  },
+  {
+    "timestampUtc": "2026-12-27T07:40:47Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261227.1",
+    "sha": "dcc0da7708729b441e5e19bf2d3483d22c8ce93b",
+    "artifactBuiltAt": "2026-12-27T06:43:02.120Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/52069701499",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 52069701499)"
+    ],
+    "changelog": {
+      "previousSha": "0fe1ac14c16573c6fdfbe79046f04bf5e90a9d48",
+      "groups": {
+        "feat": [
+          "[#7101](https://github.com/kontourai/station/pull/7101) feat: from the first message to the first answer, a Task card in the chat, and even spacing everywhere",
+          "[#7079](https://github.com/kontourai/station/pull/7079) feat: a left panel of places and Projects, tools in the chat's own folder, and Projects that are always complete"
+        ],
+        "fix": [
+          "[#6926](https://github.com/kontourai/station/pull/6926) fix(ci): photograph the full Gallery in two parallel parts",
+          "[#7098](https://github.com/kontourai/station/pull/7098) fix(ci): select plugin route and Discover tests for bundled catalog changes",
+          "[#7099](https://github.com/kontourai/station/pull/7099) fix(ci): space heavy check starts across Mac queues",
+          "[#7097](https://github.com/kontourai/station/pull/7097) fix(ci): keep heavy checks queued under Mac load or memory pressure"
+        ],
+        "ci": [
+          "[#7080](https://github.com/kontourai/station/pull/7080) ci: let the Nightly decide on a retry without trusting the jobs that call lost builds"
+        ],
+        "docs": [],
+        "other": [
+          "[#7070](https://github.com/kontourai/station/pull/7070) build(deps): update the pinned GitHub Actions"
+        ]
+      },
+      "note": null,
+      "commitCount": 8
+    }
+  },
+  {
+    "timestampUtc": "2026-12-27T06:51:37Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261227.52069701499",
+    "sha": "dcc0da7708729b441e5e19bf2d3483d22c8ce93b",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/52069701499",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261227.52069701499 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "88eaa4313789c6a89cb30d806b8481aedd641c0f",
+      "groups": {
+        "feat": [
+          "[#7101](https://github.com/kontourai/station/pull/7101) feat: from the first message to the first answer, a Task card in the chat, and even spacing everywhere"
+        ],
+        "fix": [],
+        "ci": [],
+        "docs": [],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 1
+    }
+  },
+  {
     "timestampUtc": "2026-12-27T00:18:34Z",
     "channel": "nightly-npm",
     "version": "0.13.0-nightly.20261227.52029003497",
