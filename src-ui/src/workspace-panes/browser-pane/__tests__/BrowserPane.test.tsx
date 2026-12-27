@@ -131,6 +131,7 @@ import {
 } from '../../../float-over-chat/floatStore';
 import { isSourceShown } from '../../../float-over-chat/shownSources';
 import { registerConversationFileReceiver } from '../../../lib/conversation-file-intake';
+import { forgetTypedAddress } from '../../../regions/region-surface-panes';
 import BrowserPane, { type BrowserPaneTarget } from '../BrowserPane';
 import { forgetKeptAddresses } from '../keptAddress';
 import { paneViewport } from '../useBrowserFit';
@@ -227,6 +228,7 @@ const ADMIN_ACCESS = ok({
 function renderPane(
   routes: Record<string, Route>,
   target: BrowserPaneTarget = { kind: 'session', browserSessionId: SESSION },
+  paneKey = 'pane-1',
 ) {
   const station = fakeStation(routes);
   const onAttach = vi.fn();
@@ -242,7 +244,7 @@ function renderPane(
   const view = render(
     wrap(
       <BrowserPane
-        paneKey="pane-1"
+        paneKey={paneKey}
         projectSlug="alpha"
         target={target}
         onAttach={onAttach}
@@ -1225,6 +1227,47 @@ describe('BrowserPane address bar', () => {
     moved.unmount();
     const last = await show();
     expect(last.address.value).toBe('https://example.com/');
+  });
+
+  test('a panel that was closed and opened again shows no old address', async () => {
+    const pane = `browser-preview:${'c'.repeat(32)}`;
+    const show = async (
+      routes: Record<string, Route>,
+      kind: 'new' | 'page',
+    ) => {
+      const { unmount } = renderPane(
+        {
+          'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+          ...routes,
+        },
+        kind === 'new'
+          ? { kind: 'new' }
+          : { kind: 'session', browserSessionId: SESSION },
+        pane,
+      );
+      return {
+        address: (await screen.findByLabelText('Address')) as HTMLInputElement,
+        unmount,
+      };
+    };
+    const page = {
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
+    };
+    for (const [kind, routes, before] of [
+      ['page', page, 'https://example.com/'],
+      ['new', {}, ''],
+    ] as const) {
+      const open = await show(routes, kind);
+      await waitFor(() => expect(open.address.disabled).toBe(false));
+      fireEvent.change(open.address, { target: { value: 'example.com/ord' } });
+      expect(open.address.value).toBe('example.com/ord');
+      open.unmount();
+      // What closing the panel does (`RegionPaneHost`), and opened at once.
+      forgetTypedAddress(pane);
+      const again = await show(routes, kind);
+      await waitFor(() => expect(again.address.value).toBe(before));
+      again.unmount();
+    }
   });
 
   test('a new page keeps its half-typed address until it opens', async () => {
