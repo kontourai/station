@@ -491,6 +491,75 @@ setTimeout(() => setInterval(() => process.stdout.write('x'.repeat(65536)), 1), 
     expect(alive(child!)).toBe(true);
   }, 60_000);
 
+  for (const { name, code, background } of [
+    { name: 'an empty Job', code: 0, background: false },
+    { name: 'a live descendant', code: 0, background: true },
+    { name: 'a nonzero command exit', code: 7, background: false },
+  ]) {
+    it(`Stop twice during release with ${name}`, async () => {
+      const script = background
+        ? `
+const child = require('node:child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+  stdio: 'ignore', detached: true, windowsHide: true,
+});
+console.log(child.pid);
+child.unref();
+`
+        : `process.exit(${code})`;
+      let control = '';
+      let stops: Promise<PromiseSettledResult<void>[]> | undefined;
+      const proc = await spawnCommandProcess(
+        {
+          command: process.execPath,
+          args: ['-e', script],
+          cwd: process.cwd(),
+          env: process.env,
+          windowsGuard: guard?.path,
+        },
+        (file, args, options) => {
+          const child = nodeSpawn(file, args, options);
+          if (child.pid) started.push(child.pid);
+          child.stdout?.on('data', (chunk) => {
+            control += String(chunk);
+            // Release has won, but the guard's control pipe has not closed.
+            // Stop here so neither call can take the already-closed shortcut.
+            if (!stops && control.split(/\r?\n/).includes(`COMPLETE ${code}`))
+              stops = Promise.allSettled([proc.terminate(), proc.terminate()]);
+          });
+          return child;
+        },
+      );
+      started.push(proc.pid);
+      let output = '';
+      proc.onData((data) => {
+        output += data;
+      });
+      const exit = await new Promise((done) => proc.onExit(done));
+      if (background) {
+        const pid = Number(output.trim());
+        expect(pid).toBeGreaterThan(0);
+        started.push(pid);
+        expect(alive(pid)).toBe(true);
+      }
+      expect(exit).toEqual({ exitCode: code, signal: null });
+      if (!stops) throw new Error(`No release observed: ${control}`);
+      const results = await stops;
+      console.info('Stop during release', { control, results });
+      for (const result of results) {
+        if (!background && code === 0) {
+          if (result.status === 'rejected') throw result.reason;
+        } else {
+          expect(result).toMatchObject({
+            status: 'rejected',
+            reason: expect.objectContaining({
+              message: expect.stringContaining('could not be confirmed ended'),
+            }),
+          });
+        }
+      }
+    }, 60_000);
+  }
+
   it('Stop fails when the Job cannot be confirmed ended, never reporting success', async () => {
     expect(guard?.path).toBeTruthy();
     // A guard that binds, then answers ABORT without confirming the Job ended.
