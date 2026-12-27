@@ -880,8 +880,12 @@ function createUiRequestHandler(
             proxyReq.setTimeout(0);
           } else if (waitingSince !== undefined) {
             // A request tells of its idle time only once, and that was when
-            // `waitWhileStationAnswers` began. So the body has its own.
-            const idle = setTimeout(giveUp, PROXY_UPSTREAM_TIMEOUT_MS);
+            // `waitWhileStationAnswers` began. So the body has its own. While
+            // the browser still takes what it has, Station isn't the silent one.
+            const idle = setTimeout(
+              () => (res.writableNeedDrain ? idle.refresh() : giveUp()),
+              PROXY_UPSTREAM_TIMEOUT_MS,
+            );
             proxyRes.on('data', () => idle.refresh());
             proxyRes.once('close', () => clearTimeout(idle));
           }
