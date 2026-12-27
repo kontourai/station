@@ -18,6 +18,7 @@ import {
   formatMeasuredCostUsd,
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
+import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import {
@@ -614,7 +615,7 @@ export function ConversationStatsModal({
                           opacity: 0.8,
                         }}
                       >
-                        {modelId}
+                        {modelIdentityLabel(modelId)}
                       </div>
                       <div
                         style={{

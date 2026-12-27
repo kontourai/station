@@ -24,6 +24,7 @@ import {
 } from '../../settings/modelPickerSelection';
 import {
   type ModelProviderOption,
+  modelDisplayLabel,
   modelListLabels,
   type SelectableModel,
 } from '../../utils/modelCapabilities';
@@ -940,7 +941,7 @@ export function SessionModelPicker({
             {isMobile
               ? 'Applies from your next message. New chats start from your defaults in Settings.'
               : conversationFooter.newChatDefaultModel
-                ? `Default for new chats · ${conversationFooter.newChatDefaultModel}`
+                ? `Default for new chats · ${modelDisplayLabel(conversationFooter.newChatDefaultModel, models)}`
                 : 'New chats use the Agent default'}
           </span>
           <a

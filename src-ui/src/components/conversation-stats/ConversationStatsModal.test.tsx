@@ -95,8 +95,8 @@ describe('ConversationStatsModal — measured figures', () => {
       } as unknown as ConversationStatsSnapshot['modelStats'],
     });
 
-    expect(screen.getByText('missing-model')).toBeTruthy();
-    expect(screen.getByText('zero-model')).toBeTruthy();
+    expect(screen.getByText('Missing Model')).toBeTruthy();
+    expect(screen.getByText('Zero Model')).toBeTruthy();
     expect(screen.getByText('In: Not reported')).toBeTruthy();
     expect(screen.getByText('Out: Not reported')).toBeTruthy();
     expect(screen.getByText('Total: Not reported')).toBeTruthy();

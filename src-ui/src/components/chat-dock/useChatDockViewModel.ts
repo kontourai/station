@@ -620,7 +620,7 @@ export function useChatDockViewModel({
         agentConnectionId ?? '',
       ),
       ...(typeof currentModelId === 'string'
-        ? { modelLabel: currentModelId }
+        ? { modelLabel: modelIdentityLabel(currentModelId, effectiveModels) }
         : {}),
     },
   );

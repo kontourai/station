@@ -393,7 +393,7 @@ test('each preset loads its grouping and displays its recorded identity', () => 
   renderViews();
   for (const [name, groupBy, label] of [
     ['By day', 'day', 'Dec 9'],
-    ['By model', 'model', 'gpt-6'],
+    ['By model', 'model', 'GPT 6'],
     ['By provider', 'provider', 'Codex'],
     ['By project', 'project', 'station'],
     ['By agent', 'agent', 'Build reviewer'],
@@ -533,11 +533,11 @@ test('saves a configured view and reopens it as a tab after remount', async () =
   });
   expect(
     await within(table).findByRole('row', {
-      name: /gpt-6 .*Claude Code.*3 tokens/,
+      name: /GPT 6 .*Claude Code.*3 tokens/,
     }),
   ).toBeTruthy();
   expect(
-    within(table).getByRole('row', { name: /gpt-6 .*Codex.*5 tokens/ }),
+    within(table).getByRole('row', { name: /GPT 6 .*Codex.*5 tokens/ }),
   ).toBeTruthy();
   expect(fixture.splitQueries.slice(-2)).toEqual([
     expect.objectContaining({

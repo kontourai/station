@@ -3,6 +3,7 @@ import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display'
 import type { UsageRollupRow } from '@kontourai/station-contracts/usage-rollup';
 import type { UsageRollupQuery } from '@kontourai/station-sdk/usage-rollup-query';
 import { formatCostBuckets } from '../../lib/cost-formatting';
+import { modelIdentityLabel } from '../../utils/modelCapabilities';
 
 export const groupLabels = {
   day: 'Day',
@@ -135,6 +136,7 @@ export function usageGroupLabel(
   if (group === 'day' && Number.isFinite(Date.parse(key)))
     return dayLabel.format(new Date(key));
   if (group === 'provider') return engineDisplayLabel(key) ?? key;
+  if (group === 'model') return modelIdentityLabel(key);
   return group === 'connection' && key.startsWith('"') ? JSON.parse(key) : key;
 }
 

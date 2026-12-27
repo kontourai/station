@@ -403,8 +403,8 @@ describe('NewChatModal engine chips', () => {
     // Both rows say "OpenCode"; only the ACP-connected row adds the
     // disambiguating model suffix.
     expect(wholeRow(nativeRow)?.textContent).toContain('OpenCode');
-    expect(wholeRow(nativeRow)?.textContent).not.toContain('GLM-4.7');
-    expect(wholeRow(acpRow)?.textContent).toContain('OpenCode · GLM-4.7');
+    expect(wholeRow(nativeRow)?.textContent).not.toContain('GLM 4.7');
+    expect(wholeRow(acpRow)?.textContent).toContain('OpenCode · GLM 4.7');
 
     // Station agents and engine-managed connections now render a "Station"
     // chip — the pre-#894 quiet default case is gone.
@@ -568,7 +568,7 @@ describe('NewChatModal row hierarchy', () => {
     const engine = header.querySelector(
       '.new-chat-modal__agent-engine',
     ) as HTMLElement;
-    expect(engine?.textContent).toBe('OpenCode · GLM-4.7');
+    expect(engine?.textContent).toBe('OpenCode · GLM 4.7');
     // On the name (header) line, after the name: no second line, no pill.
     expect(
       name!.compareDocumentPosition(engine) & Node.DOCUMENT_POSITION_FOLLOWING,
