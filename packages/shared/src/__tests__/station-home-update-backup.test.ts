@@ -349,11 +349,9 @@ describe('update backup and in-place restore (#2675 D)', () => {
     expect(
       readFileSync(join(acquired.checkoutPath, 'untracked.txt'), 'utf8'),
     ).toBe('new user work\n');
-    expect(existsSync(join(fixture.backupDir, 'home', ...userPath))).toBe(
-      false,
-    );
+    expect(existsSync(join(fixture.backupDir, 'home', ...earlier))).toBe(false);
     expect(
-      manifest.files.some((file) => file.path.join('/') === userPath.join('/')),
+      manifest.files.some((file) => file.path.join('/') === earlier.join('/')),
     ).toBe(false);
     expect(readFileSync(receipt)).toEqual(receiptBefore);
     expect(
