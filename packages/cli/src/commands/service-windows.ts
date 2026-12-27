@@ -201,7 +201,7 @@ export function renderWindowsServiceCommand(
  * administrator may register that, so `service install` failed with "Access is
  * denied" in an ordinary terminal.
  */
-export function renderWindowsTaskXml(wrapperPath: string, sid: string): string {
+function renderWindowsTaskXml(wrapperPath: string, sid: string): string {
   const user = xml(sid);
   // Without /s and the second pair of quotes cmd.exe drops the only one when
   // the path has an `&` in it, and ends the command there.
@@ -832,6 +832,8 @@ export function installWindowsService(
   const serviceDir = win32.dirname(wrapperPath);
   const logDir = win32.dirname(log);
   const command = renderServiceCommand(location, instanceId, lifecycle, win32);
+  // Only looked at for a `%`. The folder is complete: `resolveServiceCodeLocation`
+  // takes it from the real path of the code.
   assertNoPercentSign([
     lifecycle.stationRoot ?? '',
     lifecycle.baseDir,
