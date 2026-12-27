@@ -1712,7 +1712,7 @@
 
   .message-row[data-message-mobile="false"]:not(:hover):not(:focus-within)
     .message-action-bar:not([data-coarse])
-    > :not(.message-action-bar__meta) {
+    > :not(.message-action-bar__meta, .message__turn-outcome-label) {
     opacity: 0;
     pointer-events: none;
   }
