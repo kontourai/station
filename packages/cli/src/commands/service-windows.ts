@@ -832,6 +832,8 @@ export function installWindowsService(
   const serviceDir = win32.dirname(wrapperPath);
   const logDir = win32.dirname(log);
   const command = renderServiceCommand(location, instanceId, lifecycle, win32);
+  // Only looked at for a `%`. The folder is complete: `resolveServiceCodeLocation`
+  // takes it from the real path of the code.
   assertNoPercentSign([
     lifecycle.stationRoot ?? '',
     lifecycle.baseDir,
