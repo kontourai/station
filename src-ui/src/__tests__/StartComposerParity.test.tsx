@@ -1058,7 +1058,7 @@ describe('an Agent that is not set up is never selected for you', () => {
     }
   });
 
-  test('an Agent that is ready can still be picked while the saved default is on its way, and is never taken by itself', () => {
+  test('an Agent that is ready can still be picked while the saved default is on its way, stays picked, and is never taken by itself', async () => {
     state.config = { newChatDefault: { agent: 'claude', reason: 'chosen' } };
     state.agents = [updating, CODEX];
     const ui = renderBoth();
@@ -1067,6 +1067,28 @@ describe('an Agent that is not set up is never selected for you', () => {
       expect(agentChip(box).textContent).toContain('Choose agent');
       expect(box.textContent).not.toContain('Codex');
     }
+
+    fireEvent.click(agentChip(ui.dock()));
+    const search = await screen.findByRole('textbox', {
+      name: 'Search agents',
+    });
+    fireEvent.change(search, { target: { value: 'claude' } });
+    expect(looking(ui.dock())).toBeNull();
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.click(
+      document.querySelector<HTMLButtonElement>(
+        'button[data-agent-slug="codex"]',
+      )!,
+    );
+    const boxes = () => [screen.getByTestId('home'), ui.dock()];
+    for (const box of boxes())
+      expect(agentChip(box).textContent).toContain('Codex');
+
+    // The default is back: the person's pick stays.
+    state.agents = [CLAUDE, CODEX];
+    ui.rerender();
+    for (const box of boxes())
+      expect(agentChip(box).textContent).toContain('Codex');
     ui.cleanupListener();
   });
 
