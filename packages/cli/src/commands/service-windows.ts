@@ -201,7 +201,7 @@ export function renderWindowsServiceCommand(
  * administrator may register that, so `service install` failed with "Access is
  * denied" in an ordinary terminal.
  */
-export function renderWindowsTaskXml(wrapperPath: string, sid: string): string {
+function renderWindowsTaskXml(wrapperPath: string, sid: string): string {
   const user = xml(sid);
   // Without /s and the second pair of quotes cmd.exe drops the only one when
   // the path has an `&` in it, and ends the command there.
