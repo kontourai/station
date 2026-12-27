@@ -50,6 +50,7 @@ import {
   readProjectRepository,
   resolveProjectRepositoryForRead,
 } from '../../services/projects/git-read-repository.js';
+import type { TrackChanges } from '../../services/projects/track-changes/track-changes.js';
 import { listVerifiedWorktrees } from '../../services/projects/verified-worktrees.js';
 import {
   usesJj,
@@ -84,6 +85,7 @@ import {
   gitCheckoutSchema,
   gitCommitSchema,
   gitPushSchema,
+  trackChangesSchema,
   validate,
 } from '../schemas/schemas.js';
 
@@ -616,6 +618,8 @@ export function createCodingRoutes(
     /** The request's principal, for the operator check on commit and push.
      * Absent means both routes refuse (`operatorOnly`'s contract). */
     visibility?: PluginPrincipalResolution;
+    /** Absent means "Track changes" is not offered. */
+    trackChanges?: Pick<TrackChanges, 'offer' | 'start' | 'undo'>;
     /**
      * TEST ONLY: let the push use git's `file` transport, so a test's
      * global `insteadOf` can route a validated https remote to a bare
@@ -1661,6 +1665,85 @@ export function createCodingRoutes(
           ? { ready: await gitIsReady() }
           : await readGitReadiness(),
     }),
+  );
+
+  /**
+   * Only the folder the Changes view shows, and only when that is the
+   * Project's own: a layout may show a folder inside it, and a history of the
+   * whole Project would save files the person doesn't see there.
+   */
+  const mayTrack = requireOperator('track changes');
+  /** The same person, and the same folder, asked again when it is about to be. */
+  const stillTheirs = (c: Context, slug: string) => async (folder: string) => {
+    const answer = await operatorOnly(
+      deps.visibility,
+      'track changes',
+    )(async () => {
+      const now = await writeLocation(c, slug, undefined);
+      if (now instanceof Response) return now;
+      return c.body(null, now.projectRoot === folder ? 204 : 409);
+    })(c);
+    return answer.status === 204;
+  };
+  app.get('/git/track-changes', mayTrack, async (c) => {
+    const location = await readLocation(
+      c,
+      c.req.query('projectSlug'),
+      c.req.query('path'),
+    );
+    if (location instanceof Response) return location;
+    return c.json({
+      success: true,
+      data:
+        deps.trackChanges && location.target === location.projectRoot
+          ? await deps.trackChanges.offer(location.projectRoot)
+          : { state: 'none' },
+    });
+  });
+
+  app.post(
+    '/git/track-changes',
+    mayTrack,
+    validate(trackChangesSchema),
+    async (c) => {
+      codingOps.add(1, { operation: 'git-track-changes' });
+      const { projectSlug, path, fingerprint } = getBody(c);
+      const location = await writeLocation(c, projectSlug, path);
+      if (location instanceof Response) return location;
+      return c.json({
+        success: true,
+        data:
+          deps.trackChanges && location.target === location.projectRoot
+            ? await deps.trackChanges.start(
+                location.projectRoot,
+                fingerprint,
+                stillTheirs(c, projectSlug),
+              )
+            : { state: 'look-again', offer: { state: 'none' } },
+      });
+    },
+  );
+
+  app.delete(
+    '/git/track-changes',
+    mayTrack,
+    validate(trackChangesSchema),
+    async (c) => {
+      codingOps.add(1, { operation: 'git-track-changes-undo' });
+      const { projectSlug, path } = getBody(c);
+      const location = await writeLocation(c, projectSlug, path);
+      if (location instanceof Response) return location;
+      return c.json({
+        success: true,
+        data:
+          deps.trackChanges && location.target === location.projectRoot
+            ? await deps.trackChanges.undo(
+                location.projectRoot,
+                stillTheirs(c, projectSlug),
+              )
+            : { state: 'not-possible' },
+      });
+    },
   );
 
   app.post(

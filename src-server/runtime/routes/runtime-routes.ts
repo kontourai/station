@@ -328,6 +328,7 @@ import {
 } from '../../services/projects/task-room-attachments.js';
 import { createTaskRoomContext } from '../../services/projects/task-room-context.js';
 import { TaskRoomConversationModule } from '../../services/projects/task-room-conversation-module.js';
+import { TrackChanges } from '../../services/projects/track-changes/track-changes.js';
 import { PullRequestReferenceReads } from '../../services/pull-requests/pull-request-reference-reads.js';
 import { PullRequestReviewGuideService } from '../../services/pull-requests/pull-request-review-guide.js';
 import { ReviewGuideError } from '../../services/pull-requests/pull-request-review-guide-errors.js';
@@ -16618,6 +16619,10 @@ export function configureRuntimeRoutes(
       resolveProjectFolder: resolveWorkspacePath,
       memberCaller: memberCallerForRequest,
       visibility: { resolvePrincipal: resolveOrchestrationRequestPrincipal },
+      trackChanges: new TrackChanges({
+        stationHome: context.configLoader.getProjectHomeDir(),
+        workIn: (folder) => context.orchestrationService.workInFolder(folder),
+      }),
     }),
   );
   context.app.route(

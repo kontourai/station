@@ -234,8 +234,15 @@ export interface WorkspaceDiff {
 }
 
 const HEADER = /^diff --(?:git|cc|combined) /gm;
-/** What git says of a folder it may not open, and then goes on without it. */
-const CLOSED = /^warning: could not open directory '(.*)': /gm;
+
+/** The folders git may not open: it warns (in the `C` locale) and goes on. */
+export function closedFolders(warnings: string): string[] {
+  const said = warnings.matchAll(
+    /^warning: could not open directory '(.*)': /gm,
+  );
+  return [...new Set([...said].map(([, path = '']) => path))];
+}
+
 /** A few very large files are set aside one by one; then the rest is named. */
 const PATCH_ATTEMPTS = 5;
 
@@ -403,10 +410,10 @@ export async function readWorkspaceDiff(
     MAX_NAMES_BYTES,
     NAMES,
   );
-  const closed = [...others.stderr.matchAll(CLOSED)].map(([, at = '']) =>
-    Buffer.from(at).toString('latin1'),
+  const closed = closedFolders(others.stderr).map((path) =>
+    Buffer.from(path).toString('latin1'),
   );
-  leave([...new Set(closed)], 'closed', 'a folder cannot be opened');
+  leave(closed, 'closed', 'a folder cannot be opened');
   if (others.stdout && !others.stdout.endsWith('\0'))
     refuse('the untracked listing is incomplete');
   // One ending in `/` is a repository of its own, which no commit records.

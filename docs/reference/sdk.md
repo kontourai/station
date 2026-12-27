@@ -8275,6 +8275,15 @@ the picker catalog and the connection reads), as the engine status event does.
 
 ## Engine setup queries
 
+`@kontourai/station-sdk/track-changes` exposes `useTrackChanges(projectSlug,
+workingDir, scope)`. `offer` says what "Track changes" would do in the folder a
+view shows (a `TrackChangesOffer` from
+`@kontourai/station-contracts/track-changes`) and follows a start that runs,
+whoever began it. It is null for anyone but the Station operator and on an older
+host. `start` takes the offer's `fingerprint`, so what is saved is what the
+person saw. `undo` moves Station's own first history aside, and `folderChanged`
+has every read of the folder made again.
+
 `@kontourai/station-sdk/engine-setup` also exposes `useGitReadiness(scope)`,
 whether Git works on the computer Station runs on and, when it is missing, a
 `GitInstallPlan` with how to get it, and `readGitReady(scope)`, the short read to

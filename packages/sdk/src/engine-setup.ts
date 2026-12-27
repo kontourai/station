@@ -16,6 +16,7 @@ import {
   mutateJson,
   readEnvelopeOrThrow,
 } from './client/http';
+import { refreshAllFolderReads } from './query-domains/folderReads';
 
 export type { GitInstallPlan, InstallationView };
 
@@ -216,17 +217,6 @@ export async function readGitReady(scope: ApiRequestScope): Promise<boolean> {
   return (await readGit(scope))?.ready === true;
 }
 
-/** The queries that ask about a Project's folder or its repository. */
-const FOLDER_READS = [
-  'projects',
-  'coding-repos',
-  'git-status',
-  'git-branches',
-  'git-log',
-  'coding-diff',
-  'coding-changes',
-];
-
 /** Whether Git works on the computer Station runs on, and how to get it. */
 export function useGitReadiness(scope: ApiRequestScope) {
   const client = useQueryClient();
@@ -240,10 +230,7 @@ export function useGitReadiness(scope: ApiRequestScope) {
   return {
     query,
     /** Git is there now: every read of a folder has another answer. */
-    arrived: useCallback(() => {
-      for (const read of FOLDER_READS)
-        void client.invalidateQueries({ queryKey: [read] });
-    }, [client]),
+    arrived: useCallback(() => void refreshAllFolderReads(client), [client]),
   };
 }
 export function useEngineStationTools(id: string, scope: ApiRequestScope) {

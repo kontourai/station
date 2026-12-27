@@ -102,7 +102,7 @@ function host({
 
 const folderReads = vi.fn(async () => 'read');
 function Folder() {
-  useQuery({ queryKey: ['coding-repos'], queryFn: folderReads });
+  useQuery({ queryKey: ['git-status', '/work/site'], queryFn: folderReads });
   return null;
 }
 const mount = (client = new QueryClient()) =>

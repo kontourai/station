@@ -184,6 +184,18 @@ choose **Up to Files** to return to the selected file. On a phone, **Back**
 leaves the docked file browser. If the tree stays visible, you can hide the
 preview alongside it.
 
+If the folder has no history yet, **Changes** offers **Track changes**. The card
+says how many files are saved and what stays out: files that often hold secrets,
+such as `.env` or a private key, very large files, and what your `.gitignore`
+names. One press saves exactly that and shows what your agents change from then
+on. If the folder looks different by then, the card shows it again first. A
+password in an ordinary file isn't recognized and is saved too.
+
+The history is kept in the folder, where only you can open it. If the folder is
+synced or shared, so is the history, and an upload sends the first snapshot too.
+Until something else is saved, **Stop tracking** moves the history to a folder
+called `.station-history` and the date. Your files stay as they are.
+
 If the computer has no Git, **Changes** offers **Install Git** and goes on by
 itself once it is there. It says beforehand what else is downloaded or accepted.
 It never asks for your computer's password: the system's own window does, or you
