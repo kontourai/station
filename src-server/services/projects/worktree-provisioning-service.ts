@@ -53,6 +53,7 @@ import {
   RepositoryConfigRefusedError,
   requireLiveRepository,
 } from './git-read-repository.js';
+import { copiesFolderOf } from './project-places.js';
 import {
   parseWorktreeList,
   type WorktreeListEntry,
@@ -744,7 +745,7 @@ export function assertWorktreeMetadataSessionBinding(
  */
 export function defaultTaskWorktreePath(repoRoot: string, taskId: string) {
   return join(
-    defaultWorktreeBaseDir(repoRoot),
+    copiesFolderOf(repoRoot),
     worktreeSessionSegment(taskWorktreeOwnerKey(taskId)),
   );
 }
@@ -971,17 +972,7 @@ function resolveWorktreeBaseDir(repoRoot: string, policyBaseDir?: string) {
   // The default branch cannot carry a tilde — it is derived from `repoRoot`,
   // itself already expanded upstream — but expanding both is simpler than a
   // conditional and cannot drift if the default ever changes.
-  return resolve(
-    expandTilde(policyBaseDir ?? defaultWorktreeBaseDir(repoRoot)),
-  );
-}
-
-/**
- * Where Station puts a repository's session worktrees unless a policy says
- * otherwise: a `<repo>-worktrees` folder beside it.
- */
-function defaultWorktreeBaseDir(repoRoot: string): string {
-  return join(dirname(repoRoot), `${basename(repoRoot)}-worktrees`);
+  return resolve(expandTilde(policyBaseDir ?? copiesFolderOf(repoRoot)));
 }
 
 function assertContainedPath(

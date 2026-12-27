@@ -153,6 +153,7 @@ import {
   type ProjectLibraryUploads,
 } from '../../services/projects/project-library-uploads.js';
 import type { ProjectLifecycleService } from '../../services/projects/project-lifecycle-service.js';
+import { ProjectPlaceError } from '../../services/projects/project-places.js';
 import {
   describeProjectResolution,
   type ProjectManifestRecordReader,
@@ -1260,12 +1261,32 @@ export function createProjectRoutes(
     }
   });
 
-  app.get('/creation-requests', (c) =>
-    c.json({
-      success: true,
-      data: { available: isOperatorInPersonNotAgent(c.req.raw) },
-    }),
-  );
+  /**
+   * Whether this caller can keep a creation request here. Asked with a name,
+   * also where that Project's folder would go. Nothing is made by asking.
+   */
+  const creationPlace = async (c: Context) => {
+    const available = isOperatorInPersonNotAgent(c.req.raw);
+    const name = c.req.query('name');
+    if (!available || name === undefined || !projectService.places)
+      return c.json({ success: true, data: { available } });
+    try {
+      const folder = await projectService.places.propose({
+        name,
+        parent: c.req.query('parent'),
+      });
+      return guardProjectResponse(
+        c.json({ success: true, data: { available, folder } }),
+        async () => isOperatorInPersonNotAgent(c.req.raw),
+      );
+    } catch (error) {
+      logger.warn('Where a new Project would go is unknown', {
+        error: errorMessage(error),
+      });
+      return c.json({ success: true, data: { available } });
+    }
+  };
+  app.get('/creation-requests', (c) => creationPlace(c));
 
   app.get('/creation-requests/:id', async (c) => {
     if (!isOperatorInPersonNotAgent(c.req.raw))
@@ -1387,6 +1408,15 @@ export function createProjectRoutes(
         undefined,
       );
       if (folderRefusal) return folderRefusal;
+      // Choosing where a folder is made is choosing a folder.
+      if (body.parentDirectory) {
+        const refused = await refuseUngrantedWorkingDirectoryWrite(
+          c,
+          { workingDirectory: body.parentDirectory },
+          undefined,
+        );
+        if (refused) return refused;
+      }
       if (
         body.defaultApprovalMode === 'never' &&
         !mayRaiseFullAccessDefault(c)
@@ -1442,6 +1472,8 @@ export function createProjectRoutes(
       projectOps.add(1, { op: 'create' });
       return c.json({ success: true, data: project }, 201);
     } catch (error: unknown) {
+      if (error instanceof ProjectPlaceError)
+        return c.json({ success: false, error: error.message }, 400);
       if (error instanceof ProjectCreationRunning)
         return c.json(
           {
@@ -1671,6 +1703,7 @@ export function createProjectRoutes(
           rulesDismissed,
           // Says something about a new Project only.
           slugFromName: _slugFromName,
+          parentDirectory: _parentDirectory,
           ...body
         } = normalizeProjectBody(getBody(c));
         if (

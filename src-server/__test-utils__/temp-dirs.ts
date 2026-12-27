@@ -44,7 +44,13 @@ export function trackTempDirs(
   options: { lifetime?: 'test' | 'file'; base?: string } = {},
 ): (prefix: string) => string {
   const created: string[] = [];
-  const cleanup = () => removeTempDirs(created.splice(0));
+  // A Station whose home is a temp dir makes its Projects' folders beside it.
+  const cleanup = () =>
+    removeTempDirs(
+      created
+        .splice(0)
+        .flatMap((directory) => [directory, `${directory}-projects`]),
+    );
   if (options.lifetime === 'file') afterAll(cleanup);
   else afterEach(cleanup);
   return (prefix) => {

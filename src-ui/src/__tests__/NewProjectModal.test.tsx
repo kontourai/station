@@ -243,12 +243,15 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
           },
         }),
       );
-    const place = /\/api\/projects\/new-folder(\?.*)?$/.exec(url);
+    const place = /\/api\/projects\/creation-requests(\?.*)$/.exec(url);
     if (place && placeFixture.answer)
       return new Response(
         JSON.stringify({
           success: true,
-          data: await placeFixture.answer(new URLSearchParams(place[1])),
+          data: {
+            available: false,
+            folder: await placeFixture.answer(new URLSearchParams(place[1])),
+          },
         }),
       );
     const acquisition =

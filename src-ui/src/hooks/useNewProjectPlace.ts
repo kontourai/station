@@ -27,7 +27,7 @@ export function useNewProjectPlace({
   parent?: string;
 }): NewProjectPlace | undefined {
   const search = new URLSearchParams({
-    ...(name ? { name } : {}),
+    name,
     ...(parent ? { parent } : {}),
   }).toString();
   const [settled, setSettled] = useState(search);
@@ -49,12 +49,14 @@ export function useNewProjectPlace({
     // The line stays while a name is typed: nothing below it may jump.
     placeholderData: keepPreviousData,
     queryFn: async () =>
-      (await readEnvelopeOrThrow<NewProjectFolder>(
-        await getJson(
-          `${scope!.apiBase}/api/projects/new-folder${settled && `?${settled}`}`,
-          { requestScope: scope! },
-        ),
-      )) ?? null,
+      (
+        await readEnvelopeOrThrow<{ folder?: NewProjectFolder }>(
+          await getJson(
+            `${scope!.apiBase}/api/projects/creation-requests?${settled}`,
+            { requestScope: scope! },
+          ),
+        )
+      )?.folder ?? null,
   });
   if (!enabled || !asked.data) return undefined;
   return {
