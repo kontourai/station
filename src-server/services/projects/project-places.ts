@@ -42,17 +42,20 @@ const DEVICE_NAME = /^(?:con|prn|aux|nul|com\d|lpt\d)$/;
 
 const errorCode = (error: unknown) => (error as NodeJS.ErrnoException)?.code;
 
+type PlaceProblem = NonNullable<NewProjectFolder['problem']>;
+
+/** What a person reads when no folder can be made there. Names no path. */
+export const PLACE_PROBLEMS: Readonly<Record<PlaceProblem, string>> = {
+  'missing-parent': 'That folder isn’t there.',
+  'not-writable': 'Station can’t write there. Choose another folder.',
+  'inside-station':
+    'That is where Station keeps its own data. Choose another folder.',
+};
+
 /** The person chose a place where no folder can be made. */
 export class ProjectPlaceError extends Error {
-  constructor(readonly problem: NonNullable<NewProjectFolder['problem']>) {
-    super(
-      {
-        'missing-parent': 'That folder isn’t there.',
-        'not-writable': 'Station can’t write there. Choose another folder.',
-        'inside-station':
-          'That is where Station keeps its own data. Choose another folder.',
-      }[problem],
-    );
+  constructor(readonly problem: PlaceProblem) {
+    super(PLACE_PROBLEMS[problem]);
     this.name = 'ProjectPlaceError';
   }
 }

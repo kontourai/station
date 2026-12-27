@@ -1,28 +1,16 @@
-import {
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
+import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import {
   describeProjectsOutsideHome,
   projectsOutsideHome,
 } from '../commands/projects-outside-home.js';
 
-const roots: string[] = [];
-afterEach(() => {
-  for (const root of roots.splice(0))
-    rmSync(root, { recursive: true, force: true });
-});
+const makeTempDir = trackTempDirs();
 
 function person() {
-  const user = realpathSync(mkdtempSync(join(tmpdir(), 'backup-outside-')));
-  roots.push(user);
+  const user = realpathSync(makeTempDir('backup-outside-'));
   const home = join(user, '.station');
   const project = (slug: string, value: unknown) => {
     mkdirSync(join(home, 'projects', slug), { recursive: true });

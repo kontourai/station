@@ -293,6 +293,12 @@
     min-block-size: 1lh;
   }
 
+  /* What can be done about the place has its own line, so a taken name moves
+     nothing. */
+  .new-project-modal__place-more {
+    flex-basis: 100%;
+  }
+
   /* The footer's primary is Try again on a phone; the block keeps the rest. */
   .new-project-modal__clone-failure .new-project-modal__try-again {
     display: none;
@@ -375,12 +381,6 @@
 }
 .new-project-modal__place--problem {
   color: var(--st-danger-ink);
-}
-@media (max-width: 780px) {
-  /* What can be done has its own line, so a taken name moves nothing. */
-  .new-project-modal__place-more {
-    flex-basis: 100%;
-  }
 }
 
 .new-project-modal__detected {

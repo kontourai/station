@@ -153,7 +153,10 @@ import {
   type ProjectLibraryUploads,
 } from '../../services/projects/project-library-uploads.js';
 import type { ProjectLifecycleService } from '../../services/projects/project-lifecycle-service.js';
-import { ProjectPlaceError } from '../../services/projects/project-places.js';
+import {
+  PLACE_PROBLEMS,
+  ProjectPlaceError,
+} from '../../services/projects/project-places.js';
 import {
   describeProjectResolution,
   type ProjectManifestRecordReader,
@@ -1473,7 +1476,10 @@ export function createProjectRoutes(
       return c.json({ success: true, data: project }, 201);
     } catch (error: unknown) {
       if (error instanceof ProjectPlaceError)
-        return c.json({ success: false, error: error.message }, 400);
+        return c.json(
+          { success: false, error: PLACE_PROBLEMS[error.problem] },
+          400,
+        );
       if (error instanceof ProjectCreationRunning)
         return c.json(
           {
