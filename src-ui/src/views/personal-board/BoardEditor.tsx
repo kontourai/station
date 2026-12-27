@@ -24,7 +24,10 @@ export function BoardEditor({
   const collapse = (id: string) =>
     setExpanded((open) => open.filter((key) => key !== id));
   return (
-    <section className="personal-board__editor" aria-label="Edit Board">
+    <section
+      className="personal-board__editor page-frame__body-inset"
+      aria-label="Edit Board"
+    >
       <fieldset disabled={pending}>
         <div className="personal-board__identity-fields">
           <label>

@@ -1,0 +1,23 @@
+{
+  "revision": "eff0a6c0116adc4695be02aabfe7fa1584c456d4",
+
+  "notes": [
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Moved one line reference that the change shifted (Muse's approval answers). What the page says about Muse's transports, approvals and stops is unchanged: a server that ended now has its last output read before Station acts on the end.","inputs":["docs/design/harness-conduit-alignment.md","src-server/providers/adapters/muse-serve-rpc.ts","src-server/providers/adapters/muse-serve-session.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"The wait for the remaining stderr moved into a shared helper with the same limit of 200 ms; launch, environment, confinement and the exit it reports are as before. The pages describe those.","inputs":["src-server/providers/adapters/claude-code-spawn.ts"]},
+
+    {"path":"docs/guides/development.md","note":"The wait for the remaining stderr moved into a shared helper with the same limit of 200 ms; launch, environment, confinement and the exit it reports are as before. The pages describe those.","inputs":["src-server/providers/adapters/claude-code-spawn.ts"]},
+
+    {"path":"docs/guides/managed-policy.md","note":"The wait for the remaining stderr moved into a shared helper with the same limit of 200 ms; launch, environment, confinement and the exit it reports are as before. The pages describe those.","inputs":["src-server/providers/adapters/claude-code-spawn.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"A message sent while an ended server's last output is still read waits for it and then starts a new server. Usage, allowance and the documented error codes are unchanged.","inputs":["src-server/providers/adapters/muse-serve-session.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"A message sent while an ended server's last output is still read waits for it and then starts a new server. Usage, allowance and the documented error codes are unchanged.","inputs":["src-server/providers/adapters/muse-serve-session.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"A message sent while an ended server's last output is still read waits for it and then starts a new server. Usage, allowance and the documented error codes are unchanged.","inputs":["src-server/providers/adapters/muse-serve-session.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"One case was added and one now delivers the reason after the exit; the fixture replay for per-answer usage that the page names is unchanged.","inputs":["src-server/providers/__tests__/muse-serve-adapter.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"A turn without a result waits for the last output before it is settled. Its codes, events and stop reasons are unchanged.","inputs":["src-server/providers/adapters/muse-adapter.ts"]}
+  ]
+}

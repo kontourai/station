@@ -67,6 +67,10 @@ vi.mock('../contexts/ProjectsContext', () => ({
     isConfirmedLoaded: true,
   }),
 }));
+vi.mock('../hooks/useWaitingChats', () => ({
+  useWaitingChats: () => new Set<string>(),
+}));
+
 vi.mock('../hooks/useScheduler', () => ({
   useSchedulerJobs: (weekStart?: string) => ({
     data: store.jobs.map((entry) => ({

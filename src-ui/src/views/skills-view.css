@@ -134,7 +134,7 @@
 
 .skill-library__filters,
 .skill-browse__intro {
-  padding: var(--k-space-3);
+  padding: var(--k-space-3) var(--split-pane-edge, var(--k-space-3));
 }
 
 .skill-browse__intro p {

@@ -112,6 +112,8 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   // Walks src-server for every place that stores something of a Project (a
   // repo scan in REPO_SCAN_SUITES); no single pin could stand for it.
   'src-server/services/projects/__tests__/project-deletion-places.scan.test.ts',
+  // The same for every place that knows a Project by its short name.
+  'src-server/services/projects/__tests__/project-short-names.scan.test.ts',
   // Reads only package.json created in a trackTempDirs checkout fixture,
   // never repository source. Its real service and route imports select it.
   'src-server/services/projects/__tests__/project-working-configuration.test.ts',
@@ -682,6 +684,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'lists the kept copies in the temporary home its launcher harness creates',
   'scripts/__tests__/service-launcher-e2e.test.ts':
     'lists the archive directory of the temporary install it builds, to read the signed archive size',
+  'src-server/runtime/routes/__tests__/project-deletion-requests.test.ts':
+    'lists the kept Task requests under its temporary Station home, to prove they stay after their Project is deleted',
   'src-server/routes/projects/project-room-routes.test.ts':
     'lists the attachment bindings directory under its temporary Station home to prove a deleted message and an expired unsent upload free their files (#4852)',
   'src-server/services/infra/__tests__/workload-budget.test.ts':

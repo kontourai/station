@@ -1,8 +1,8 @@
 .system-tab__grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: var(--space-3, 0.75rem);
-  margin-block: var(--space-3, 0.75rem);
+  gap: var(--k-space-3);
+  margin-block: var(--k-space-3);
 }
 .system-performance__chart {
   width: 100%;
@@ -31,13 +31,13 @@
 .system-tab__card {
   border: 1px solid var(--border-primary);
   border-radius: var(--radius-md, 0.5rem);
-  padding: var(--space-3, 0.75rem);
-  margin-block: var(--space-3, 0.75rem);
+  padding: var(--k-space-3);
+  margin-block: var(--k-space-3);
 }
 .system-tab__facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3, 0.75rem);
+  gap: var(--k-space-3);
   margin: 0;
 }
 .system-tab__facts dt,

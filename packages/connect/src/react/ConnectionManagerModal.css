@@ -979,7 +979,7 @@
 .station-connect-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4, 16px);
+  gap: var(--k-space-4, 16px);
   min-width: 0;
   color: var(--text-primary, #e5e5e5);
 }
@@ -987,7 +987,7 @@
 .station-connect-open {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3, 12px);
+  gap: var(--k-space-3, 12px);
 }
 
 .station-connect-open h3 {
@@ -1058,7 +1058,7 @@
 .station-connect-open-form__fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: var(--space-3, 12px);
+  gap: var(--k-space-3, 12px);
 }
 
 .station-connect-page .station-connect-field__label {
@@ -1070,7 +1070,7 @@
 .station-connect-choices {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3, 12px);
+  gap: var(--k-space-3, 12px);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -1079,7 +1079,7 @@
 
 .station-connect-choices__legend {
   padding: 0;
-  margin-bottom: var(--space-3, 12px);
+  margin-bottom: var(--k-space-3, 12px);
   color: var(--text-primary, #e5e5e5);
   font-size: var(--k-text-md, 1rem);
   font-weight: 600;
@@ -1088,9 +1088,9 @@
 .station-connect-choice {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-3, 12px);
+  gap: var(--k-space-3, 12px);
   min-block-size: 44px;
-  padding: var(--space-3, 12px) var(--space-4, 16px);
+  padding: var(--k-space-3, 12px) var(--k-space-4, 16px);
   border: var(--k-border-thin, 1px) solid
     var(--k-line, var(--border-primary, #333));
   border-radius: var(--k-radius-md, 8px);

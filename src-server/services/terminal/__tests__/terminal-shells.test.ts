@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { NodePtyAdapter } from '../../../adapters/node-pty-adapter.js';
@@ -154,6 +156,12 @@ describe.skipIf(process.platform === 'win32')('a missing shell', () => {
   test('a real terminal opens in the next shell', async () => {
     vi.stubEnv('SHELL', '/no/such/env-shell');
     const directory = makeTempDir('station-missing-shell-');
+    // In a home without start files, zsh shows its menu for new users first,
+    // and that takes the command below for an answer.
+    const home = makeTempDir('station-shell-home-');
+    writeFileSync(join(home, '.zshrc'), '');
+    vi.stubEnv('HOME', home);
+    vi.stubEnv('ZDOTDIR', home);
     const terminal = await new InProcessShellHost(
       new NodePtyAdapter(),
       () => '/no/such/configured-shell',

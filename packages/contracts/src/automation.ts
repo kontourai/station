@@ -1008,6 +1008,8 @@ export const AUTOMATION_REFUSAL_REASONS = [
    * tolerated skew, so the clock is probably behind. The item was passed.
    */
   'clock_behind',
+  /** The chat it was to write in never gave it a turn while it was fresh. */
+  'no_turn',
 ] as const;
 
 export type AutomationRefusalReason =

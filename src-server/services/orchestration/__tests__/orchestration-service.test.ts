@@ -23866,6 +23866,25 @@ describe('OrchestrationService', () => {
     await rebooted.shutdown();
   });
 
+  test('#6858 shutdown starts every adapter’s shared stop grace before it stops anything', async () => {
+    const order: string[] = [];
+    const adapter = Object.assign(new FakeAdapter('claude'), {
+      beginShutdown: () => order.push('grace'),
+    });
+    adapter.stopAll.mockImplementation(async () => {
+      order.push('stop');
+    });
+    const service = new OrchestrationService({
+      adapterRegistry: createRegistry([adapter]),
+      eventBus,
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    service.initialize();
+    await service.shutdown();
+    expect(order).toEqual(['grace', 'stop']);
+  });
+
   test('bounds shutdown when an adapter cleanup never settles', async () => {
     claude.stopAll.mockReturnValueOnce(new Promise(() => {}));
     const boundedService = new OrchestrationService({
@@ -32102,6 +32121,11 @@ describe('OrchestrationService', () => {
       expect(
         verdicts.map((event) => (event as { verdict: string }).verdict),
       ).toEqual(['block', 'pass']);
+      // The pass names its gate, so what is exported settles the blocked one.
+      expect(verdicts.at(-1)).toMatchObject({
+        gateId: 'build-gate',
+        runId: 'session-flow-exception',
+      });
     });
 
     test('non-Flow workspace sessions behave exactly as before', async () => {

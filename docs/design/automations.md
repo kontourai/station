@@ -58,8 +58,11 @@ key across a restart. Offline Station instances need a subsequent delivery
 or redelivery to observe an event they missed.
 
 A granted `post-to-thread` rule targets an existing conversation and can
-record a recovery notice through `closeOn`. The run's own turn and token
-limits apply. An untrusted trigger retains the automation hold.
+record a recovery notice through `closeOn`. It waits until the chat has no
+other turn. Its time, turn and token limits start with its own turn, so
+neither they nor turning the rule off stops anybody else's work there. A rule
+whose event grows too old first ends as `no_turn`. An untrusted trigger
+retains the automation hold.
 
 The runtime reads its own Station home's `security/automations.json`, validates
 both source grants and every rule that is not `off`, and polls on the existing
@@ -1066,7 +1069,7 @@ A held claim writes its reason to the delivery row as `suppressed(reason)`:
 `rate-limited`, `rule-active-limit`, `concurrency-limit` or `episode-active`
 while the action waits (the row moves on when it starts), and
 `episode-exhausted` or `episode-indeterminate` when it never will. A refused
-intent keeps its own reason on the row (`policy_changed`, `stale_event`,
+intent keeps its own reason on the row (`policy_changed`, `stale_event`, `no_turn`,
 `admission_refused`), never a generic `policy_unavailable`. A pending intent
 whose rule names a Project that no longer exists is refused as
 `project_unavailable` (the row's decision keeps the Project value), and the

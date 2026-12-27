@@ -16,6 +16,16 @@ import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const API = resolveE2EApiBase();
 
+/**
+ * Loads the server's real orchestration code: 15 seconds on a busy machine, and
+ * again in every new worker. A test's own time must not pay for that.
+ */
+let exactRequestBackend: typeof import('./helpers/exact-request-backend').exactRequestBackend;
+test.beforeAll(async () => {
+  test.setTimeout(120_000);
+  ({ exactRequestBackend } = await import('./helpers/exact-request-backend'));
+});
+
 const APPROVAL_TITLE = 'Fixture approval request';
 const UPDATE_TITLE = 'Fixture update';
 
@@ -570,9 +580,6 @@ for (const viewport of [
   test(`inline exact request waits for full bound content on ${viewport.label}`, async ({
     page,
   }, testInfo) => {
-    const { exactRequestBackend } = await import(
-      './helpers/exact-request-backend'
-    );
     const backend = await exactRequestBackend(
       page,
       testInfo.outputPath('exact-spilled-request.sqlite'),
@@ -619,9 +626,6 @@ for (const viewport of [
   test(`the inline exact request records one decision on ${viewport.label}`, async ({
     page,
   }, testInfo) => {
-    const { exactRequestBackend } = await import(
-      './helpers/exact-request-backend'
-    );
     const backend = await exactRequestBackend(
       page,
       testInfo.outputPath('exact-request.sqlite'),
@@ -667,9 +671,6 @@ for (const [width, theme, escalated] of [
   test(`the Inbox attributes only a genuine guardian reason (${width}, ${theme}, ${escalated})`, async ({
     page,
   }, testInfo) => {
-    const { exactRequestBackend } = await import(
-      './helpers/exact-request-backend'
-    );
     const reason =
       'The only-if-asked rule requires a person for this file inspection.';
     const backend = await exactRequestBackend(
@@ -747,9 +748,6 @@ for (const width of [390, 1440]) {
     page,
   }, testInfo) => {
     test.setTimeout(60_000);
-    const { exactRequestBackend } = await import(
-      './helpers/exact-request-backend'
-    );
     const request = createAuthenticatedE2ERequest(page.request);
     const slug = 'sidebar-approval-project';
     const otherSlug = 'sidebar-idle-project';
@@ -822,9 +820,6 @@ for (const width of [390, 1440]) {
 test('the inline approval refuses a same-ID request reopened after inspection', async ({
   page,
 }, testInfo) => {
-  const { exactRequestBackend } = await import(
-    './helpers/exact-request-backend'
-  );
   const backend = await exactRequestBackend(
     page,
     testInfo.outputPath('exact-request.sqlite'),

@@ -1,3 +1,4 @@
+import { FLOW_EXCEPTION_ACCEPTED_BY } from '@kontourai/station-contracts';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import {
   acceptFlowException,
@@ -16,12 +17,6 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { Dialog } from '../Dialog';
 import { NoticeAction } from '../notifications/NoticeAction';
 import { ErrorState } from '../state';
-
-/**
- * Flow keeps this text with the run, in the Project's folder, which can end up
- * in a repository. So it never carries the computer's account name.
- */
-const ACCEPTED_BY = 'the owner';
 
 /** What a gate still asks for, in the Flow definition's own words. */
 export function missingFromGate(gate: FlowConsoleGateVM) {
@@ -109,7 +104,7 @@ function AcceptExceptionDialog({
         runId,
         gate: gateId,
         reason: reason.trim(),
-        authority: ACCEPTED_BY,
+        authority: FLOW_EXCEPTION_ACCEPTED_BY,
       });
       record();
     },
@@ -153,15 +148,12 @@ function AcceptExceptionDialog({
           ) : (
             <p>“{step}” will count as passed, although its check failed.</p>
           )}
-          <p>
-            The run does not go on by itself. This takes effect the next time
-            the run is checked.
-          </p>
+          <p>Station then checks the run, so that it can go on.</p>
         </div>
         <Field
           label="Reason"
           htmlFor={reasonId}
-          hint={`Recorded as: ${ACCEPTED_BY}.`}
+          hint={`Recorded as: ${FLOW_EXCEPTION_ACCEPTED_BY}.`}
         >
           <Textarea
             id={reasonId}

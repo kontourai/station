@@ -281,6 +281,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'java-location': 'station',
   'default-skill-registries': 'station',
   'workspace-checkpoints': 'station',
+  'keep-awake': 'station',
   'usage-limit-auto-resume': 'station',
   'claude-artifacts': 'station',
   'default-workspace-isolation': 'station',

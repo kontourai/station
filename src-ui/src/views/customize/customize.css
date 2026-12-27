@@ -47,6 +47,10 @@
   gap: var(--k-space-6);
 }
 
+.customize-landing__status:empty {
+  display: none;
+}
+
 /* The banner and the default line read as one block. */
 .customize-landing__status {
   display: flex;
@@ -280,7 +284,12 @@
   display: inline-flex;
   flex: none;
   align-self: flex-start;
-  margin: calc(var(--k-space-2) * -1) calc(var(--k-space-2) * -1) 0 0;
+  /* The icon, not its button, ends where the card's text ends. */
+  --pin-room: calc(
+    (var(--st-heading) - max(1.75rem, var(--touch-target-min, 0px))) /
+    2
+  );
+  margin: var(--pin-room) var(--pin-room) 0 0;
 }
 
 .customize-card__pin {

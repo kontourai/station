@@ -1,0 +1,535 @@
+{
+  "revision": "1a4ea517390e9117b420782ed40fd931ef43ba03",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-start/AgentPickerRow.tsx","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat-start/StartMenus.tsx","src-ui/src/components/chat-start/StartPickerMenus.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/hooks/useNewChatSelectionModel.ts","src-ui/src/hooks/useStartSelection.ts","src-ui/src/utils/modelCapabilities.ts","src-ui/src/utils/stationFailure.ts","src-ui/src/views/home/HomeSurface.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/design/connections-onboarding.md","src-server/providers/adapters/claude-adapter.ts","src-server/providers/auth/claude-auth.ts","src-server/providers/auth/codex-auth.ts","src-server/routes/connections/app-home.ts","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/components/modals/AutomaticEnginePreparation.tsx","src-ui/src/views/AgentConnectionView.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/first-release-first-run.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/design/first-release-first-run.md"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/design/troubleshoot-in-app.md","src-ui/src/components/conversation/ConversationBody.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/guides/acp.md","src-server/services/acp/acp-probe.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/guides/connections.md","src-server/providers/adapters/claude-adapter.ts","src-server/providers/auth/claude-auth.ts","src-server/routes/connections/app-home.ts","src-server/runtime/bootstrap/runtime-service-bootstrap.ts","src-server/services/acp/engine-auth-status.ts","src-server/services/acp/engine-sign-in.ts","src-server/services/connections/browser-code-login.ts","src-server/services/connections/device-code-login.ts","src-ui/src/views/AgentConnectionView.tsx","src-ui/src/views/EngineAccountOverview.tsx","src-ui/src/views/NotConnectedEngineDetail.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/guides/e2e-coverage-matrix.md","scripts/__tests__/e2e-manifest.test.ts","src-server/services/connections/connection-service.ts","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/providers/adapter-shape.ts","src-server/services/agents/agent-service.ts","src-server/services/connections/connection-service.ts","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/reference/api.md","packages/contracts/src/config.ts","src-server/services/connections/connection-service.ts","src-server/services/orchestration/event-store.ts","src-server/runtime/routes/runtime-routes.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/reference/contracts.md","src-server/providers/adapter-shape.ts","src-ui/src/utils/chatErrorTranslation.ts","packages/contracts/src/attention.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/reference/session-api.md","src-server/providers/adapters/claude-adapter.ts","src-server/services/projects/attention-projection.ts","src-ui/src/components/attention/AttentionCard.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/testing/browser-smoke.md","scripts/__tests__/e2e-manifest.test.ts","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/user/getting-started.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/useNewChatSelectionModel.revalidation.test.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/components/home/__tests__/FoundEngines.test.tsx","src-ui/src/components/home/first-run-start.tsx","src-ui/src/components/home/found-engines.ts","src-ui/src/components/modals/AutomaticEnginePreparation.tsx","src-ui/src/hooks/useNewChatSelectionModel.ts","src-ui/src/hooks/useStartSelection.ts","src-ui/src/lib/newChatIntent.ts","src-ui/src/utils/stationFailure.ts","src-ui/src/views/home/HomeSurface.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/design/first-release.md","note":"Corrected for the first start and sign-ins; the parts this page relies on are unchanged.","inputs":["docs/design/first-release-first-run.md"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"Corrected for the first start and sign-ins; the parts this page relies on are unchanged.","inputs":["docs/design/first-release-first-run.md"]},
+
+    {"path":"docs/design/acp-chat-architecture.md","note":"Corrected for the first start and sign-ins; the parts this page relies on are unchanged.","inputs":["docs/guides/acp.md"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Corrected for the first start and sign-ins; the parts this page relies on are unchanged.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Corrected for the first start and sign-ins; the parts this page relies on are unchanged.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Corrected for the first start and sign-ins; the parts this page relies on are unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Corrected for the first start and sign-ins; the parts this page relies on are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Corrected for the first start and sign-ins; the parts this page relies on are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Corrected for the first start and sign-ins; the parts this page relies on are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Corrected for the first start and sign-ins; the parts this page relies on are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Corrected for the first start and sign-ins; the parts this page relies on are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Corrected for the first start and sign-ins; the parts this page relies on are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Two optional fields for an engine that wants a sign-in, and who they count for; described in the contracts reference.","inputs":["packages/contracts/src/attention.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Only the comment on how the default for new chats comes about changed; the fields are the same.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only the comment on how the default for new chats comes about changed; the fields are the same.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only the comment on how the default for new chats comes about changed; the fields are the same.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Only the comment on how the default for new chats comes about changed; the fields are the same.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Covers when the new journey runs.","inputs":["scripts/__tests__/e2e-manifest.test.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Covers when the new journey runs.","inputs":["scripts/__tests__/e2e-manifest.test.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Two helpers register a signed-in engine and its Agent. Identity and naming rules are unchanged.","inputs":["src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/glossary.md","note":"Two helpers register a signed-in engine and its Agent. Identity and naming rules are unchanged.","inputs":["src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Two helpers register a signed-in engine and its Agent. Identity and naming rules are unchanged.","inputs":["src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Two helpers register a signed-in engine and its Agent. Identity and naming rules are unchanged.","inputs":["src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"One optional method: forget what was answered about the sign-in.","inputs":["src-server/providers/adapter-shape.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"One optional method: forget what was answered about the sign-in.","inputs":["src-server/providers/adapter-shape.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Added one method that forgets the remembered answer about the sign-in. Launch, tools, approvals and credentials are as before.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Added one method that forgets the remembered answer about the sign-in. Launch, tools, approvals and credentials are as before.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Added one method that forgets the remembered answer about the sign-in. Launch, tools, approvals and credentials are as before.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Added one method that forgets the remembered answer about the sign-in. Launch, tools, approvals and credentials are as before.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Added one method that forgets the remembered answer about the sign-in. Launch, tools, approvals and credentials are as before.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Added one method that forgets the remembered answer about the sign-in. Launch, tools, approvals and credentials are as before.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Added one method that forgets the remembered answer about the sign-in. Launch, tools, approvals and credentials are as before.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Added one method that forgets the remembered answer about the sign-in. Launch, tools, approvals and credentials are as before.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Added one method that forgets the remembered answer about the sign-in. Launch, tools, approvals and credentials are as before.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Added one method that forgets the remembered answer about the sign-in. Launch, tools, approvals and credentials are as before.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Added one method that forgets the remembered answer about the sign-in. Launch, tools, approvals and credentials are as before.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Added one method that forgets the remembered answer about the sign-in. Launch, tools, approvals and credentials are as before.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Added one method that forgets the remembered answer about the sign-in. Launch, tools, approvals and credentials are as before.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Added one method that forgets the remembered answer about the sign-in. Launch, tools, approvals and credentials are as before.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Added one method that forgets the remembered answer about the sign-in. Launch, tools, approvals and credentials are as before.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Added when the login was last written, read without the login itself. How sign-in is detected is unchanged.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Added when the login was last written, read without the login itself. How sign-in is detected is unchanged.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Added when the login was last written, read without the login itself. How sign-in is detected is unchanged.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Added when the login was last written, read without the login itself. How sign-in is detected is unchanged.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Added when the login was last written, read without the login itself. How sign-in is detected is unchanged.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Added when the login was last written, read without the login itself. How sign-in is detected is unchanged.","inputs":["src-server/providers/auth/codex-auth.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"After a sign-in ends well the engine is made usable. Who may sign in, and the routes, are unchanged.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"After a sign-in ends well the engine is made usable. Who may sign in, and the routes, are unchanged.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"After a sign-in ends well the engine is made usable. Who may sign in, and the routes, are unchanged.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"After a sign-in ends well the engine is made usable. Who may sign in, and the routes, are unchanged.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"After a sign-in ends well the engine is made usable. Who may sign in, and the routes, are unchanged.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"docs/architecture.md","note":"The sign-in monitor also gets the time an engine login was last written (Claude Code, Codex). Nothing else at startup changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The sign-in monitor also gets the time an engine login was last written (Claude Code, Codex). Nothing else at startup changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The sign-in monitor also gets the time an engine login was last written (Claude Code, Codex). Nothing else at startup changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"The sign-in monitor also gets the time an engine login was last written (Claude Code, Codex). Nothing else at startup changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"The sign-in monitor also gets the time an engine login was last written (Claude Code, Codex). Nothing else at startup changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"The sign-in monitor also gets the time an engine login was last written (Claude Code, Codex). Nothing else at startup changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The sign-in monitor also gets the time an engine login was last written (Claude Code, Codex). Nothing else at startup changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"The sign-in monitor also gets the time an engine login was last written (Claude Code, Codex). Nothing else at startup changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The sign-in monitor also gets the time an engine login was last written (Claude Code, Codex). Nothing else at startup changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The sign-in monitor also gets the time an engine login was last written (Claude Code, Codex). Nothing else at startup changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The sign-in monitor also gets the time an engine login was last written (Claude Code, Codex). Nothing else at startup changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Inbox projection gets the name of a connected engine and whether it refuses its sign-in now. No other service or schedule changed.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"The Inbox projection gets the name of a connected engine and whether it refuses its sign-in now. No other service or schedule changed.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The Inbox projection gets the name of a connected engine and whether it refuses its sign-in now. No other service or schedule changed.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/automations.md","note":"The Inbox projection gets the name of a connected engine and whether it refuses its sign-in now. No other service or schedule changed.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"The Inbox projection gets the name of a connected engine and whether it refuses its sign-in now. No other service or schedule changed.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"The Inbox projection gets the name of a connected engine and whether it refuses its sign-in now. No other service or schedule changed.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The Inbox projection gets the name of a connected engine and whether it refuses its sign-in now. No other service or schedule changed.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The Inbox projection gets the name of a connected engine and whether it refuses its sign-in now. No other service or schedule changed.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Only the wiring after an engine sign-in changed: the engine and its Agent are registered through the configuration queue, a signed-out answer is forgotten, the change is announced, and a connected engine is contacted again. No route, scope, limit or caller rule changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/engine-credential-provider.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-server/services/acp/__tests__/engine-auth-status.test.ts"]},
+
+    {"path":"src-server/providers/__tests__/fixtures/acp-engine-profiles/README.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-server/services/acp/__tests__/engine-sign-in.process.test.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-server/services/acp/acp-probe.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-server/services/acp/engine-auth-status.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-server/services/acp/engine-sign-in.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Adding a native engine by hand registers it first. Agent rules are unchanged.","inputs":["src-server/services/agents/agent-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Adding a native engine by hand registers it first. Agent rules are unchanged.","inputs":["src-server/services/agents/agent-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The attempt reads completed once the engine is usable. The relay and its secrets are unchanged.","inputs":["src-server/services/connections/browser-code-login.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The attempt reads completed once the engine is usable. The relay and its secrets are unchanged.","inputs":["src-server/services/connections/browser-code-login.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A connected engine also reports since when its sign-in works again. Readiness and checks are unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"A connected engine also reports since when its sign-in works again. Readiness and checks are unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"A connected engine also reports since when its sign-in works again. Readiness and checks are unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"A connected engine also reports since when its sign-in works again. Readiness and checks are unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The attempt reads completed once the engine is usable. The relay is unchanged.","inputs":["src-server/services/connections/device-code-login.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The attempt reads completed once the engine is usable. The relay is unchanged.","inputs":["src-server/services/connections/device-code-login.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The attempt reads completed once the engine is usable. The relay is unchanged.","inputs":["src-server/services/connections/device-code-login.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The attempt reads completed once the engine is usable. The relay is unchanged.","inputs":["src-server/services/connections/device-code-login.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-server/services/connections/runtime-auth-health-monitor.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Added one read: the engine connection a Session was started on. No table, event or retention rule changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Added one read: the engine connection a Session was started on. No table, event or retention rule changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Added one read: the engine connection a Session was started on. No table, event or retention rule changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Added one read: the engine connection a Session was started on. No table, event or retention rule changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Added one read: the engine connection a Session was started on. No table, event or retention rule changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Added one read: the engine connection a Session was started on. No table, event or retention rule changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Added one read: the engine connection a Session was started on. No table, event or retention rule changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Added one read: the engine connection a Session was started on. No table, event or retention rule changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Added one read: the engine connection a Session was started on. No table, event or retention rule changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Added one read: the engine connection a Session was started on. No table, event or retention rule changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Added one read: the engine connection a Session was started on. No table, event or retention rule changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Added one read: the engine connection a Session was started on. No table, event or retention rule changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Added one read: the engine connection a Session was started on. No table, event or retention rule changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Added one read: the engine connection a Session was started on. No table, event or retention rule changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-server/services/orchestration/turn-completion-notifications.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"An engine that refuses its sign-in is one entry that needs the person. Other sources of the Inbox are unchanged.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"An engine that refuses its sign-in is one entry that needs the person. Other sources of the Inbox are unchanged.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"An engine that refuses its sign-in is one entry that needs the person. Other sources of the Inbox are unchanged.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/__tests__/useNewChatSelectionModel.revalidation.test.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"An engine that wants a sign-in has its own card with Sign in. Approval and question cards are unchanged.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"An engine that wants a sign-in has its own card with Sign in. Approval and question cards are unchanged.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"An engine that wants a sign-in has its own card with Sign in. Approval and question cards are unchanged.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"An engine that wants a sign-in has its own card with Sign in. Approval and question cards are unchanged.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/components/chat-start/AgentPickerRow.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Added the place under the box where a message about the start is shown; it takes no room.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Added the place under the box where a message about the start is shown; it takes no room.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Added the place under the box where a message about the start is shown; it takes no room.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Start hands over its own button, so a question about the start can hang on it. Fields, order and labels are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Start hands over its own button, so a question about the start can hang on it. Fields, order and labels are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Start hands over its own button, so a question about the start can hang on it. Fields, order and labels are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Start hands over its own button, so a question about the start can hang on it. Fields, order and labels are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Start hands over its own button, so a question about the start can hang on it. Fields, order and labels are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Start hands over its own button, so a question about the start can hang on it. Fields, order and labels are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Start hands over its own button, so a question about the start can hang on it. Fields, order and labels are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/components/chat-start/StartMenus.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/components/chat-start/StartPickerMenus.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Signing in opens right in the chat for connected engines too, instead of leaving for the engine page. The documented areas of the chat are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Signing in opens right in the chat for connected engines too, instead of leaving for the engine page. The documented areas of the chat are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Signing in opens right in the chat for connected engines too, instead of leaving for the engine page. The documented areas of the chat are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Signing in opens right in the chat for connected engines too, instead of leaving for the engine page. The documented areas of the chat are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Signing in opens right in the chat for connected engines too, instead of leaving for the engine page. The documented areas of the chat are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Signing in opens right in the chat for connected engines too, instead of leaving for the engine page. The documented areas of the chat are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Signing in opens right in the chat for connected engines too, instead of leaving for the engine page. The documented areas of the chat are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Signing in opens right in the chat for connected engines too, instead of leaving for the engine page. The documented areas of the chat are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Start waits while an engine is being made ready, asks when several are ready, and its messages are notices on the box. Updated where a guide describes it.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Start waits while an engine is being made ready, asks when several are ready, and its messages are notices on the box. Updated where a guide describes it.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Start waits while an engine is being made ready, asks when several are ready, and its messages are notices on the box. Updated where a guide describes it.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Start waits while an engine is being made ready, asks when several are ready, and its messages are notices on the box. Updated where a guide describes it.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/components/home/__tests__/FoundEngines.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/components/home/first-run-start.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/components/home/found-engines.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/components/modals/AutomaticEnginePreparation.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/components/modals/AutomaticEnginePreparation.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"With several engines ready and none chosen, Start opens the Agent list and asks. The rest of the draft is as documented.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"With several engines ready and none chosen, Start opens the Agent list and asks. The rest of the draft is as documented.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"With several engines ready and none chosen, Start opens the Agent list and asks. The rest of the draft is as documented.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"With several engines ready and none chosen, Start opens the Agent list and asks. The rest of the draft is as documented.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"With several engines ready and none chosen, Start opens the Agent list and asks. The rest of the draft is as documented.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"With several engines ready and none chosen, Start opens the Agent list and asks. The rest of the draft is as documented.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/hooks/useNewChatSelectionModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/hooks/useNewChatSelectionModel.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/hooks/useStartSelection.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/hooks/useStartSelection.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/lib/newChatIntent.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/lib/newChatIntent.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/utils/chatErrorTranslation.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/utils/modelCapabilities.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A first contact refused for a sign-in is said as that. Other failures read as before.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"A first contact refused for a sign-in is said as that. Other failures read as before.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"A first contact refused for a sign-in is said as that. Other failures read as before.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"A first contact refused for a sign-in is said as that. Other failures read as before.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"A first contact refused for a sign-in is said as that. Other failures read as before.","inputs":["src-ui/src/utils/stationFailure.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The page offers one Sign in at the top when the engine wants it. The described sections stay.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The page offers one Sign in at the top when the engine wants it. The described sections stay.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The page offers one Sign in at the top when the engine wants it. The described sections stay.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The page offers one Sign in at the top when the engine wants it. The described sections stay.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The page offers one Sign in at the top when the engine wants it. The described sections stay.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The page offers one Sign in at the top when the engine wants it. The described sections stay.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/views/EngineAccountOverview.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/views/NotConnectedEngineDetail.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/views/engines/EnginesPage.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"One new journey, the first start, listed in the coverage matrix and the browser smoke guide.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"One new journey, the first start, listed in the coverage matrix and the browser smoke guide.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"One new journey, the first start, listed in the coverage matrix and the browser smoke guide.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"One new journey, the first start, listed in the coverage matrix and the browser smoke guide.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"One new journey, the first start, listed in the coverage matrix and the browser smoke guide.","inputs":["tests/e2e-manifest.mjs"]}
+  ]
+}

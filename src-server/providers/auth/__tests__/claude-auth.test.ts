@@ -1,8 +1,9 @@
-import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
+  claudeLoginChangedAt,
   detectClaudeAuthState,
   parseClaudeAuthStatus,
 } from '../claude-auth.js';
@@ -556,3 +557,28 @@ describe.skipIf(process.platform === 'win32')(
     });
   },
 );
+
+describe('claudeLoginChangedAt', () => {
+  test('reads when the Keychain entry was written, and never the login', async () => {
+    const home = await makeTempDir('claude-login-changed-');
+    secure.result =
+      '    "cdat"<timedate>=0x3230  "20261201080000Z\\000"\n' +
+      '    "mdat"<timedate>=0x3230  "20261224193015Z\\000"\n';
+    expect((await claudeLoginChangedAt({}, home))?.toISOString()).toBe(
+      '2026-12-24T19:30:15.000Z',
+    );
+    expect(secure.calls).toHaveLength(1);
+    expect(secure.calls[0]).not.toContain('-w');
+  });
+
+  test('without a Keychain entry, reads when the file was written', async () => {
+    const home = await makeTempDir('claude-login-changed-');
+    expect(await claudeLoginChangedAt({}, home)).toBeUndefined();
+    await mkdir(join(home, '.claude'));
+    const file = join(home, '.claude', '.credentials.json');
+    await writeFile(file, '{}');
+    const at = new Date('2026-12-24T19:30:00.000Z');
+    await utimes(file, at, at);
+    expect(await claudeLoginChangedAt({}, home)).toEqual(at);
+  });
+});
