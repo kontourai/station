@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { e2eManifest } from '../../tests/e2e-manifest.mjs';
 import {
@@ -11,6 +11,7 @@ import {
   specResults,
   waitingJobs,
 } from '../browser-specs-by-hand.mjs';
+import BrowserSpecsReporter from '../browser-specs-reporter.mjs';
 import { isPrivateInEither, isPrivateSpec } from '../e2e-public-failures.mjs';
 
 const makeTempDir = trackTempDirs();
@@ -132,46 +133,33 @@ describe('the result', () => {
   const asked = ['alpha', 'beta', 'gamma', 'delta'].map(
     (name) => `tests/${name}.spec.ts`,
   );
+  /** What the reporter writes: every planned test, then the finished ones. */
   const results = () => {
-    const root = makeTempDir('browser-specs-by-hand-');
-    const phase = join(root, 'e2e-product-1-a/parallel-safe');
-    mkdirSync(phase, { recursive: true });
-    const run = (
-      file: string,
-      title: string,
-      status: string,
-      message = '',
-    ) => ({
-      file,
-      title,
-      tests: [{ status, results: [{ error: { message } }] }],
-    });
-    writeFileSync(
-      join(phase, 'report.json'),
-      JSON.stringify({
-        suites: [
-          {
-            specs: [run('alpha.spec.ts', 'works', 'expected')],
-            suites: [
-              {
-                specs: [
-                  run('alpha.spec.ts', 'works again', 'expected'),
-                  run(
-                    'beta.spec.ts',
-                    'opens | <b>',
-                    'unexpected',
-                    '\u001b[31mError: no row\u001b[39m\nsecond line',
-                  ),
-                  run('beta.spec.ts', 'closes', 'expected'),
-                  run('gamma.spec.ts', 'later', 'skipped'),
-                ],
-              },
-            ],
-          },
-        ],
-      }),
-    );
-    return root;
+    const tests: [string, string, string?, string?][] = [
+      ['alpha', 'works', 'expected'],
+      ['alpha', 'works again', 'expected'],
+      [
+        'beta',
+        'opens | <b>',
+        'unexpected',
+        '\u001b[31mError: no row\u001b[39m\nsecond line',
+      ],
+      ['beta', 'closes', 'expected'],
+      ['gamma', 'later', 'skipped'],
+      ['epsilon', 'first', 'expected'],
+      ['epsilon', 'cut off'],
+    ];
+    const file = (name: string) => `tests/${name}.spec.ts`;
+    return [
+      ...tests.map(([name], id) => ({ planned: `${id}`, file: file(name) })),
+      ...tests.flatMap(([name, title, outcome, error], id) =>
+        outcome
+          ? [{ finished: `${id}`, file: file(name), title, outcome, error }]
+          : [],
+      ),
+    ]
+      .map((entry) => JSON.stringify(entry))
+      .join('\n');
   };
 
   it('names each file with its first failure, and what did not finish', () => {
@@ -220,10 +208,24 @@ describe('the result', () => {
     expect(text).toContain('| beta.spec.ts | not run |  |  |');
   });
 
+  it('does not call a file passed when one of its tests was cut off', () => {
+    const { red, text } = renderReport(
+      specResults(['tests/epsilon.spec.ts'], results()),
+      0,
+      'a'.repeat(40),
+    );
+    expect(red).toBe(true);
+    expect(text).toContain('| epsilon.spec.ts | did not finish | 1 of 2 |');
+  });
+
   it('counts a part that delivered nothing as not finished', () => {
     const { status, stdout } = spawnSync(
       process.execPath,
-      [SCRIPT, 'report', `--from=${join(results(), 'none')}`],
+      [
+        SCRIPT,
+        'report',
+        `--from=${join(makeTempDir('browser-specs-by-hand-'), 'none')}`,
+      ],
       {
         encoding: 'utf8',
         windowsHide: true,
@@ -274,6 +276,34 @@ describe('giving way', () => {
     const first = [job('queued', 'macos-26')];
     expect(waitingJobs(first, [...first, ...running(20)], now)).toBe(1);
   });
+});
+
+it('writes down planned and finished tests, but not one that was cut off', () => {
+  const file = join(makeTempDir('browser-specs-reporter-'), 'results.ndjson');
+  vi.stubEnv('BROWSER_SPECS_RESULTS', file);
+  const reporter = new BrowserSpecsReporter();
+  const test = (id: string, outcome: string) => ({
+    id,
+    title: id,
+    location: { file: resolve('tests/alpha.spec.ts') },
+    outcome: () => outcome,
+  });
+  const done = test('done', 'unexpected');
+  const cut = test('cut', 'unexpected');
+  reporter.onBegin({}, { allTests: () => [done, cut] });
+  reporter.onTestEnd(done, { status: 'failed', error: { message: 'no row' } });
+  reporter.onTestEnd(cut, { status: 'interrupted' });
+  vi.unstubAllEnvs();
+  const path = 'tests/alpha.spec.ts';
+  expect(specResults([path], readFileSync(file, 'utf8'))).toEqual([
+    {
+      path,
+      passed: 0,
+      skipped: 0,
+      open: 1,
+      failed: [{ title: 'done', error: 'no row' }],
+    },
+  ]);
 });
 
 it('gives the branch no secret, no write access and no cache', () => {
