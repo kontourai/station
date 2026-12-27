@@ -846,7 +846,7 @@ test('a download that runs says how far it is, and that it can’t be stopped', 
   renderPanel();
   expect(
     await screen.findByText(
-      /3\.0 MB of 54\.0 MB\. This download can’t be stopped\./,
+      /3\.0 MB of 54\.0 MB\. It ends by itself and can’t be stopped\./,
     ),
   ).toBeTruthy();
 });

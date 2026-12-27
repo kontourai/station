@@ -79,7 +79,7 @@ function InstallBlock({
   if (state.kind === 'installing')
     return (
       <small role="status" aria-live="polite">
-        {`Installing ${engineName} ${install.version}: ${megabytes(state.receivedBytes)} of ${megabytes(state.totalBytes)}. This download can’t be stopped.`}
+        {`Installing ${engineName} ${install.version}: ${megabytes(state.receivedBytes)} of ${megabytes(state.totalBytes)}. It ends by itself and can’t be stopped.`}
       </small>
     );
   return (
