@@ -2858,7 +2858,8 @@ fn remove_genesis_temporaries(root: &std::path::Path) {
     remove_left_temporaries(&profile_store_genesis_marker_path(root), Duration::ZERO);
 }
 
-/// After the repair, for which they are evidence.
+/// After the repair, for which an unfinished one is evidence, and never beside
+/// a marker without a list, where nothing is touched.
 #[cfg(not(mobile))]
 fn remove_former_genesis_temporaries(root: &std::path::Path) {
     let config = root.join("config");
@@ -2877,10 +2878,11 @@ fn remove_former_genesis_temporaries(root: &std::path::Path) {
 
 /// What a first start of an earlier version left when it was ended before its
 /// list was there, if that is certain: the marker or the empty list is
-/// unfinished, or this app's former temporary is still there.
-/// None for a whole marker alone, which a lost list leaves just the same, and
-/// when anything but bookkeeping exists beside it. Only a person can tell
-/// then. The same rule as
+/// unfinished, also under this app's former temporary name.
+/// None for a whole marker alone, which a lost list leaves just the same. A
+/// whole temporary says no more, because a first start that did finish leaves
+/// one when it could not remove it. None, too, when anything but bookkeeping
+/// exists beside it. Only a person can tell then. The same rule as
 /// `cutOffGenesisLeftovers` in the CLI's profile-store.ts, except that only
 /// here a home may be its own root, with its schema file written before the list.
 #[cfg(not(mobile))]
@@ -2898,37 +2900,28 @@ fn cut_off_genesis_leftovers(root: &std::path::Path) -> Option<Vec<std::path::Pa
     let config = root.join("config");
     let mut leftovers = Vec::new();
     let mut marker_found = false;
-    let mut marker_unfinished = false;
+    let mut unfinished = false;
     for entry in std::fs::read_dir(root).ok()? {
         let path = entry.ok()?.path();
         let kind = std::fs::symlink_metadata(&path).ok()?.file_type();
         if path == marker {
             let contents = beginning_of(STATION_PROFILE_STORE_GENESIS_SIGNATURE, &path)?;
             marker_found = true;
-            marker_unfinished = contents != STATION_PROFILE_STORE_GENESIS_SIGNATURE;
+            unfinished |= contents != STATION_PROFILE_STORE_GENESIS_SIGNATURE;
         } else if path == config && kind.is_dir() {
             for child in std::fs::read_dir(&config).ok()? {
                 let child = child.ok()?.path();
-                if child
-                    .file_name()?
-                    .to_str()
-                    .is_some_and(is_former_genesis_temporary)
-                    && std::fs::symlink_metadata(&child)
-                        .ok()?
-                        .file_type()
-                        .is_file()
-                {
-                    leftovers.push(child);
-                    continue;
-                }
-                if child != config.join("profiles.json") {
+                let is_list = child == config.join("profiles.json");
+                let name = child.file_name()?.to_str()?;
+                if !is_list && !is_former_genesis_temporary(name) {
                     return None;
                 }
+                let contents = beginning_of(EMPTY_STATION_PROFILE_STORE, &child)?;
                 // A whole empty list is a healthy one, not a leftover.
-                if beginning_of(EMPTY_STATION_PROFILE_STORE, &child)? == EMPTY_STATION_PROFILE_STORE
-                {
+                if is_list && contents == EMPTY_STATION_PROFILE_STORE {
                     return None;
                 }
+                unfinished |= contents != EMPTY_STATION_PROFILE_STORE;
                 leftovers.push(child);
             }
         } else if !is_root_bookkeeping(path.file_name()?, kind)
@@ -2937,7 +2930,7 @@ fn cut_off_genesis_leftovers(root: &std::path::Path) -> Option<Vec<std::path::Pa
             return None;
         }
     }
-    (marker_found && (marker_unfinished || !leftovers.is_empty())).then_some(leftovers)
+    (marker_found && unfinished).then_some(leftovers)
 }
 
 /// Runs under the genesis lock. True when it cleared such a start.
@@ -2953,7 +2946,7 @@ fn clear_cut_off_genesis(root: &std::path::Path) -> Result<bool, String> {
     std::fs::OpenOptions::new()
         .write(true)
         .open(&marker)
-        .and_then(|file| file.set_len(0))
+        .and_then(|file| file.set_len(0).and_then(|()| file.sync_all()))
         .map_err(failed)?;
     profile_store_cut_point();
     for path in leftovers.into_iter().chain([marker]) {
@@ -3120,8 +3113,10 @@ fn establish_station_profile_store(
     let path = root.join("config").join("profiles.json");
     remove_genesis_temporaries(root);
     let cleared = clear_cut_off_genesis(root)?;
-    remove_former_genesis_temporaries(root);
     let marker_exists = validate_profile_store_genesis_marker(root)?;
+    if !marker_exists || std::fs::symlink_metadata(&path).is_ok() {
+        remove_former_genesis_temporaries(root);
+    }
     match read_station_profile_store(&path) {
         Ok(_) => {
             if !marker_exists {
@@ -26566,11 +26561,27 @@ mod tests {
         let before = names_below(&root);
         assert!(establish_station_profile_store(&root, false).is_err());
         assert_eq!(names_below(&root), before);
-        // A whole marker alone is also what a lost list leaves.
-        let (_temp, root) = lay(&[marker]);
+        // A whole marker alone is also what a lost list leaves, and the
+        // temporary of a first start that did finish proves nothing either.
+        let whole_temporary = (old_temporary.as_str(), EMPTY_STATION_PROFILE_STORE);
+        for files in [vec![marker], vec![marker, whole_temporary]] {
+            let (_temp, root) = lay(&files);
+            let before = names_below(&root);
+            assert!(establish_station_profile_store(&root, false).is_err());
+            assert_eq!(names_below(&root), before, "{files:?}");
+        }
+        // A refusal keeps the evidence for the start after it.
+        let (_temp, root) = lay(&[marker, (old_temporary.as_str(), ""), ("notes.txt", "")]);
         let before = names_below(&root);
         assert!(establish_station_profile_store(&root, false).is_err());
         assert_eq!(names_below(&root), before);
+        std::fs::remove_file(root.join("notes.txt")).unwrap();
+        establish_station_profile_store(&root, false).unwrap();
+        assert_eq!(names_below(&root), FIRST_START);
+        let list = ("config/profiles.json", EMPTY_STATION_PROFILE_STORE);
+        let (_temp, root) = lay(&[marker, whole_temporary, list]);
+        establish_station_profile_store(&root, false).unwrap();
+        assert_eq!(names_below(&root), FIRST_START);
         // A damaged list with something in it is kept. Reading it refuses.
         let damaged = "{\"mine\":1";
         let (_temp, root) = lay(&[marker, ("config/profiles.json", damaged)]);

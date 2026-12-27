@@ -305,13 +305,59 @@ describe.skipIf(process.platform === 'win32')(
       expect(list()).toContain('installs');
     });
 
-    test('a whole marker alone is refused, because a lost list leaves the same', () => {
-      lay({ '.station-profile-store-v1': MARKER });
+    // Whole, as the desktop app leaves it when it could not remove it after a
+    // first start that did finish.
+    const DESKTOP_EMPTY_LIST =
+      /EMPTY_STATION_PROFILE_STORE: &str =\s+r#"(.+?)"#/.exec(
+        readFileSync(
+          join(import.meta.dirname, '../../../../src-desktop/src/lib.rs'),
+          'utf8',
+        ),
+      )?.[1] as string;
+    const WHOLE_TEMPORARY = {
+      'config/.profiles-genesis-6f1c427c-0c1d-4a1b-9c2d-0123456789ab.tmp':
+        DESKTOP_EMPTY_LIST,
+    };
+
+    test.each([
+      ['alone', {}],
+      ['beside a whole temporary', WHOLE_TEMPORARY],
+    ])(
+      'a whole marker %s is refused, because a lost list leaves the same',
+      (_name, files) => {
+        lay({ '.station-profile-store-v1': MARKER, ...files });
+        const before = list();
+        const refused = use();
+        expect(refused.status).toBe(1);
+        expect(refused.stderr).not.toContain('had been cut off');
+        expect(list()).toEqual(before);
+      },
+    );
+
+    test('a refusal keeps the evidence for the start after it', () => {
+      lay({
+        '.station-profile-store-v1': MARKER,
+        [Object.keys(WHOLE_TEMPORARY)[0]]: '',
+        'notes.txt': '',
+      });
       const before = list();
-      const refused = use();
-      expect(refused.status).toBe(1);
-      expect(refused.stderr).not.toContain('had been cut off');
+      expect(use().status).toBe(1);
       expect(list()).toEqual(before);
+      rmSync(join(root, 'notes.txt'));
+      expect(use().stderr).toContain('had been cut off');
+      expect(list()).toEqual(FIRST_START);
+    });
+
+    test('beside its list, a whole temporary is only removed', () => {
+      lay({
+        '.station-profile-store-v1': MARKER,
+        ...WHOLE_TEMPORARY,
+        'config/profiles.json': DESKTOP_EMPTY_LIST,
+      });
+      const next = use();
+      expect(next.stdout, next.stderr).toBe('stations:0');
+      expect(next.stderr).not.toContain('had been cut off');
+      expect(list()).toEqual(FIRST_START);
     });
 
     // Each of these may mean a list was lost, so nothing is touched.
