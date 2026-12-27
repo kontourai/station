@@ -250,11 +250,12 @@
    status in it: a word ("Active") fits the 6rem floor, and an outcome chip
    with its action ("Couldn't confirm · Check") gets the room it needs instead
    of running under the ⋯ track beside it. Every row's status starts at the
-   same edge; the schedule and the runs give up the difference first, and a
+   same edge. "Weekdays at 8:00 AM, Los Angeles time" fits its track on one
+   line, in a wider font too. Where room is short, the schedule and the runs give up the difference first, and a
    name keeps room for its words. */
 .automations-list {
   display: grid;
-  grid-template-columns: minmax(14rem, 1fr) minmax(12rem, 18rem) minmax(
+  grid-template-columns: minmax(14rem, 1fr) minmax(12rem, 21rem) minmax(
       11rem,
       14rem
     ) minmax(6rem, max-content) auto;
@@ -270,7 +271,10 @@
   grid-template-columns: subgrid;
   grid-template-areas:
     "main when runs status menu"
+    "main when runs status menu"
     "detail detail detail detail detail";
+  /* What is left over goes under the second line, never between the two. */
+  grid-template-rows: auto 1fr;
   align-items: start;
   column-gap: var(--k-space-4);
   /* The section card already insets the list, so a row adds no side padding
@@ -284,7 +288,18 @@
 }
 
 /* The name, the schedule, the squares and the status stand on one line, and the
-   details on the line of the next run, also when one of them wraps. */
+   details, the next run and the last run on the line below. The row owns both
+   lines, so they stay together when a name or a schedule wraps. */
+.automations-row__main,
+.automations-row__when,
+.automations-row__runs {
+  display: grid;
+  grid-template-rows: subgrid;
+  align-items: start;
+  row-gap: var(--k-space-1);
+  min-width: 0;
+}
+
 .automations-row__runs > .automations-strip {
   align-items: center;
   min-height: 1lh;
@@ -292,7 +307,6 @@
 
 .automations-row__main {
   grid-area: main;
-  min-width: 0;
 }
 
 .automations-row__name {
@@ -329,7 +343,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--k-space-1) var(--k-space-3);
-  margin: var(--k-space-1) 0 0;
+  margin: 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
@@ -348,10 +362,6 @@
 
 .automations-row__when {
   grid-area: when;
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-1);
-  min-width: 0;
 }
 
 .automations-row__muted {
@@ -361,10 +371,6 @@
 
 .automations-row__runs {
   grid-area: runs;
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-1);
-  min-width: 0;
 }
 
 .automations-row__no-runs {
@@ -580,6 +586,7 @@
       "when menu"
       "runs menu"
       "detail detail";
+    grid-template-rows: none;
     row-gap: var(--k-space-1);
   }
 
@@ -594,7 +601,6 @@
 
   .automations-row__who {
     grid-area: who;
-    margin: 0;
   }
 
   /* In front of the 44px a finger has for the name above it: an outcome's own
@@ -609,7 +615,8 @@
 
   /* The last run in words stands beside its squares while there is room. */
   .automations-row__runs {
-    flex-flow: row wrap;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     column-gap: var(--k-space-3);
   }

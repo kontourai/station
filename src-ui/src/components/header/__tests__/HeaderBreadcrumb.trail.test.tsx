@@ -77,6 +77,26 @@ test('the bar ends with the page’s own name, without its mark or its state', (
   expect(screen.queryByText('The line above')).toBeNull();
 });
 
+test('the name stays while a dialog hides the page behind it', () => {
+  const view: NavigationView = { type: 'agent-edit', slug: 'release-notes' };
+  const page = (hidden: boolean) => (
+    <>
+      <Bar view={view} />
+      <div aria-hidden={hidden || undefined}>
+        <PageFrame spec={{ title: 'Agents' }} routeIdentity={view.type}>
+          <Page />
+        </PageFrame>
+      </div>
+    </>
+  );
+  // The start screen hides the page before it is there, a dialog afterwards.
+  const { rerender } = render(page(true));
+  expect(trail()).toBe('Customize›Agents›Release notes');
+  rerender(page(false));
+  rerender(page(true));
+  expect(trail()).toBe('Customize›Agents›Release notes');
+});
+
 test('a list is the last step itself', () => {
   show({ type: 'agents' });
   expect(trail()).toBe('Customize›Agents');

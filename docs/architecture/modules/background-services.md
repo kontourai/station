@@ -422,6 +422,11 @@ it. A program that fails is started again after a growing pause.
 battery every 30 seconds while work runs; a computer that can't say counts as plugged
 in.
 
+**Start and stop.** The runtime starts it once the scheduler exists. An ordinary
+shutdown stops it first, and so does the cleanup after a failed start, before it
+stops the services whose work it counts. A second start in the same process
+builds its own, so no automation is counted twice.
+
 ## SchedulerLedger and BuiltinScheduler
 
 **Purpose.** The scheduler owns jobs and durable attempts independently of an

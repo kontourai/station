@@ -22,12 +22,13 @@ function nameIn(heading: HTMLElement): string | null {
   // Renaming puts a field there; the page keeps its name until that is saved.
   if (heading.querySelector('input, textarea')) return pageName;
   const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
-  for (let text = walker.nextNode(); text; text = walker.nextNode())
-    if (
-      text.textContent?.trim() &&
-      !text.parentElement?.closest('[aria-hidden="true"], svg')
-    )
-      return text.textContent.trim();
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    // Only what is hidden inside the heading: a dialog or the start screen
+    // hides the whole page, and the page keeps its name behind it.
+    const hidden = text.parentElement?.closest('[aria-hidden="true"], svg');
+    const inHeading = hidden && hidden !== heading && heading.contains(hidden);
+    if (text.textContent?.trim() && !inHeading) return text.textContent.trim();
+  }
   return null;
 }
 
@@ -65,7 +66,11 @@ export function usePublishPageName(
 
 /** What the page on screen calls itself, once its heading is there. */
 export function usePageName(): string | null {
-  return useSyncExternalStore(subscribe, () => pageName);
+  return useSyncExternalStore(
+    subscribe,
+    () => pageName,
+    () => null,
+  );
 }
 
 /** The top bar says whether it shows a trail for this page. */
@@ -82,5 +87,9 @@ export function useShowsTrail(shown: boolean): void {
 }
 
 export function useTrailInTopBar(): boolean {
-  return useSyncExternalStore(subscribe, () => trails > 0);
+  return useSyncExternalStore(
+    subscribe,
+    () => trails > 0,
+    () => false,
+  );
 }

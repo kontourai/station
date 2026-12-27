@@ -347,3 +347,55 @@ for (const [label, width, height] of [
     }
   }, 90_000);
 }
+
+test('the second lines of a row stay together when its name or its schedule wraps', async () => {
+  const { page, browser, errors } = await scrollBrowserFixture(
+    settledFixture.replace(
+      'jobs={[stopped, job]}',
+      `jobs={[
+        { ...job, name: 'long-name', displayName: 'Weekly report on every open pull request, its reviews and what still waits for an answer' },
+        { ...job, name: 'long-schedule', schedule: { ...job.schedule, expr: '0 8 * * 1,3,4,6,0' } },
+      ]}`,
+    ),
+    [standIns],
+  );
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve('src-ui/src/index.css')),
+    });
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.locator('.automations-row').first().waitFor();
+    // The tracks at their narrowest beside a name: the schedule wraps too.
+    await page.addStyleTag({
+      content:
+        '.automations-row__when > :first-child { max-inline-size: 9rem; }',
+    });
+    const rows = await page.evaluate(() =>
+      [...document.querySelectorAll('.automations-row')].map((row) => {
+        const box = (selector: string) => {
+          const range = document.createRange();
+          range.selectNodeContents(row.querySelector(selector)!);
+          return range.getBoundingClientRect();
+        };
+        const details = box('.automations-row__who').top;
+        return {
+          name: box('.automations-row__name').height,
+          rule: box('.automations-row__when > :first-child').height,
+          next: Math.abs(
+            details - box('.automations-row__when > :last-child').top,
+          ),
+          last: Math.abs(details - box('.automations-row__last-run').top),
+        };
+      }),
+    );
+    expect(rows[0].name).toBeGreaterThan(rows[1].name);
+    expect(rows[1].rule).toBeGreaterThan(rows[1].name);
+    for (const row of rows) {
+      expect(row.next).toBeLessThanOrEqual(1);
+      expect(row.last).toBeLessThanOrEqual(1);
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 90_000);

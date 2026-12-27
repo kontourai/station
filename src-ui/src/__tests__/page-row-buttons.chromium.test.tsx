@@ -51,13 +51,16 @@ const ROWS = [
   'select',
 ] as const;
 
-async function measure(width: number) {
+async function measure(width: number, finger = false) {
   assertNoImportsSurvive(CSS);
   const browser = await chromium.launch();
   try {
-    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    const page = await browser.newPage({
+      viewport: { width, height: 900 },
+      ...(finger ? { hasTouch: true, isMobile: true } : {}),
+    });
     await page.setContent(
-      `<!doctype html><html data-theme="light"><head><style>${CSS}${OWN_STYLE}</style></head><body>${MARKUP}</body></html>`,
+      `<!doctype html><html data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>${CSS}${OWN_STYLE}</style></head><body>${MARKUP}</body></html>`,
     );
     return await page.evaluate(
       (ids) =>
@@ -90,6 +93,14 @@ describe.skipIf(!chromiumAvailable)('buttons in rows', () => {
     );
     expect(new Set(rows.map(({ inset }) => inset))).toEqual(new Set(['12px']));
   });
+
+  test.each([320, 390, 1440])(
+    'a finger has 44px on a touch screen %i px wide',
+    async (width) => {
+      for (const { id, height } of await measure(width, true))
+        expect(height, id).toBeGreaterThanOrEqual(44);
+    },
+  );
 
   test('on a phone they are big enough to press, and stay beside their line where asked', async () => {
     const rows = await measure(390);

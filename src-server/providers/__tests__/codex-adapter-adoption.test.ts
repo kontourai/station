@@ -1,4 +1,4 @@
-import { EventEmitter } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import {
   mkdirSync,
   mkdtempSync,
@@ -27,6 +27,7 @@ class FakeWritable extends Writable {
     for (const line of chunk.toString().split('\n')) {
       if (line.trim()) this.lines.push(line);
     }
+    this.emit('lines');
     callback();
   }
 }
@@ -111,12 +112,18 @@ async function waitForCall(
   method: string,
   occurrence = 0,
 ): Promise<any> {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+  // Waits for the adapter to write, not for a number of event loop turns: a
+  // compressed rollout is read in about a millisecond, which can be hundreds
+  // of turns on an idle machine. The limit only names the missing call before
+  // the test's own timeout ends the test.
+  const signal = AbortSignal.timeout(20_000);
+  for (;;) {
     const matching = calls(process).filter((call) => call.method === method);
     if (matching[occurrence]) return matching[occurrence];
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await once(process.stdin, 'lines', { signal }).catch(() => {
+      throw new Error(`Timed out waiting for ${method} call ${occurrence}.`);
+    });
   }
-  throw new Error(`Timed out waiting for ${method} call ${occurrence}.`);
 }
 
 async function nextEvent(iterator: AsyncIterator<any>): Promise<any> {
