@@ -1038,6 +1038,8 @@ where the last one went, or in its own folder:
 
 A name that is taken there gets a number (`harbor-map-2`); nothing is replaced.
 `copies` is kept for separate copies of repositories in Station's own folder.
+When Station makes its own folder, only its owner can open it; a folder that is
+there already, or that you choose, keeps its rights.
 
 `GET /api/projects/creation-requests?name=<name>&parent=<folder>` tells the
 operator in person beforehand, and makes nothing. An empty `parent` asks about

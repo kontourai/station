@@ -176,6 +176,21 @@ function* candidates(name: string): Generator<string> {
     yield `${name}-${number}`;
 }
 
+/**
+ * Makes `folder`. What lies in Station's own folder is for its owner alone, as
+ * it was in Station's data; a folder that is there keeps its rights, and one
+ * elsewhere gets the usual ones.
+ */
+async function makeFolder(folder: string, own: string | undefined) {
+  const closed =
+    own !== undefined &&
+    isCanonicalPathWithin(
+      canonicalPathThroughExistingAncestor(own),
+      canonicalPathThroughExistingAncestor(folder),
+    );
+  await mkdir(folder, { recursive: true, ...(closed ? { mode: 0o700 } : {}) });
+}
+
 export class ProjectPlaces {
   /**
    * `inUse`: the folders of Projects that exist. One whose folder is away for
@@ -319,7 +334,7 @@ export class ProjectPlaces {
     const { parent, problem } = await this.parent(chosen);
     if (problem) throw new ProjectPlaceError(problem);
     try {
-      await mkdir(parent, { recursive: true });
+      await makeFolder(parent, this.own());
     } catch {
       throw new ProjectPlaceError('not-writable');
     }
@@ -386,6 +401,17 @@ export class ProjectPlaces {
     }
     throw new ProjectPlaceError('not-writable');
   }
+}
+
+/** Makes the folder for separate copies, by the same rule. */
+export async function makeCopiesFolder(folder: string): Promise<void> {
+  let own: string | undefined;
+  try {
+    own = stationProjectsFolder(resolveHomeDir());
+  } catch {
+    // Without a data folder of its own nothing lies in Station's.
+  }
+  await makeFolder(folder, own);
 }
 
 /**

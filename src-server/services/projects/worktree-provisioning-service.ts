@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, realpathSync, type Stats } from 'node:fs';
-import { mkdir, readdir } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import {
   basename,
   dirname,
@@ -53,7 +53,7 @@ import {
   RepositoryConfigRefusedError,
   requireLiveRepository,
 } from './git-read-repository.js';
-import { copiesFolderOf } from './project-places.js';
+import { copiesFolderOf, makeCopiesFolder } from './project-places.js';
 import {
   parseWorktreeList,
   type WorktreeListEntry,
@@ -2987,7 +2987,7 @@ export class WorktreeProvisioningService {
           });
       }
 
-      await mkdir(worktreeBaseDir, { recursive: true });
+      await makeCopiesFolder(worktreeBaseDir);
       // The checks above took several git calls; what they checked must
       // still be there when the checkout starts.
       if (!(await repository.unchanged())) {

@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -12,6 +13,7 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { shortenHome } from '../../../utils/paths.js';
 import {
   copiesFolderOf,
+  makeCopiesFolder,
   ProjectPlaces,
   projectFolderName,
   stationProjectsFolder,
@@ -111,6 +113,35 @@ describe('a new folder', () => {
     });
     expect(existsSync(f.own)).toBe(false);
   });
+
+  test.skipIf(process.platform === 'win32')(
+    'Station’s own folder is its owner’s alone; one that is there keeps its rights',
+    async () => {
+      const mode = (path: string) => statSync(path).mode & 0o777;
+      const f = fixture();
+      vi.stubEnv('STATION_HOME', f.home);
+      await f.places.claim({ name: 'Harbor map' });
+      expect(mode(f.own)).toBe(0o700);
+      await makeCopiesFolder(join(f.own, 'copies', 'harbor-map'));
+      expect(mode(join(f.own, 'copies'))).toBe(0o700);
+
+      // The person's own: before Station came, or chosen.
+      const shared = fixture();
+      mkdirSync(shared.own);
+      chmodSync(shared.own, 0o755);
+      await shared.places.claim({ name: 'Harbor map' });
+      expect(mode(shared.own)).toBe(0o755);
+      const chosen = join(f.root, 'work');
+      mkdirSync(chosen);
+      chmodSync(chosen, 0o755);
+      await f.places.claim({ name: 'Harbor map', parent: chosen });
+      expect(mode(chosen)).toBe(0o755);
+      const usual = join(f.root, 'elsewhere', 'harbor-map-worktrees');
+      await makeCopiesFolder(usual);
+      mkdirSync(join(f.root, 'plain'));
+      expect(mode(usual)).toBe(mode(join(f.root, 'plain')));
+    },
+  );
 
   test('takes the next free name; what has the name is told and not touched', async () => {
     const f = fixture();
