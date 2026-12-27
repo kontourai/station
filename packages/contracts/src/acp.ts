@@ -110,6 +110,37 @@ export interface EngineInstallTerminalSetup {
   output?: EngineInstallOutputState;
 }
 
+/** How an installation ended. */
+export interface InstallationResult {
+  exitCode: number | null;
+  failure?: EngineInstallFailure;
+  /** It ended badly, but its program is there now and starts. */
+  installed?: true;
+  /** Somebody stopped it, or Station did. */
+  stopped?: true;
+  /** A person said that it's over, where Station couldn't tell. */
+  cleared?: true;
+  /** Why it never began. */
+  reason?: string;
+}
+
+/**
+ * The one installation of a Station, whatever is installed. Every request that
+ * changes it carries `number`; one that carries another number changes nothing
+ * and is answered with the present record.
+ */
+export interface InstallationRecord {
+  state: 'none' | 'preparing' | 'running' | 'ending' | 'ended';
+  number: string;
+  tool?: { id: string; name: string };
+  terminalId?: string;
+  /** While `ending`: Station can't tell whether the process is gone. */
+  unclear?: true;
+  result?: InstallationResult;
+  /** Which of the operator's devices started it. Never sent to a client. */
+  startedFrom?: string;
+}
+
 export interface EngineStationToolsSetup {
   agentSlug: string | null;
   supported: boolean;
