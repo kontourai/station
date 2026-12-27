@@ -1573,15 +1573,15 @@ An engine Station runs as a command keeps its own sign-in on the computer
 Station runs on. Its engine page has a **Sign-in** panel, and a chat the engine
 refused because it needs a sign-in offers **Sign in**, which opens that page.
 
-**Status.** The panel reads **Signed in**, **Not signed in** or **Not checked**
+**Status.** The panel reads **Signed in**, **Signed out**, **Not signed in** or **Not checked**
 and says where that came from:
 
 - The engine's own status command, for the engines whose vendor documents what
-  it prints: Kiro CLI (`kiro-cli whoami`) and Cursor
+  it prints, including Kiro CLI (`kiro-cli whoami`), Grok Build (`grok models`) and Cursor
   (`cursor-agent status --format json`). Station runs it without a shell,
   stops it after 8 seconds or 64 KB of output, and reuses the answer for a
-  minute; **Check again** runs it now. An exit code alone never reads as signed
-  in. With a key for the engine present, a "signed out" answer reads as not
+  minute. Choose **Refresh** for a shared CLI login or **Check again** for
+  other engines to run it now. An exit code alone never reads as signed in. With a key for the engine present, a "signed out" answer reads as not
   checked, because no vendor documents the status command reading the key.
   Only this check feeds the engine's readiness: signed out is a required
   prerequisite, and an inconclusive check is optional.
@@ -1609,6 +1609,20 @@ API-key method, which the key field replaces):
   that computer; links it prints are shown with **Open link**, and Station never
   opens them itself. Station gives up after five minutes (a terminal sign-in
   after 15).
+
+**Changing the login for Kiro CLI or Grok Build.** Station checks the
+installed program’s help for the commands and flags it supports. For these
+actions it runs the program with the login or logout arguments alone.
+On the Station computer, the owner can choose **Sign out** in the engine’s
+**Sign-in** panel if the installed Kiro CLI or Grok Build supports it. Check
+the program named in the question before confirming. This signs out every
+program on that computer that uses the same login. Both Kiro CLI connections
+share one login. Kiro (KAS, no CLI) keeps its own.
+
+Station checks the login before and after the command. Once the panel says
+**Signed out**, choose a sign-in method. If Kiro CLI supports social sign-in
+with a device code, choose **Sign in with Google** or **Sign in with GitHub**
+and follow the instructions in the terminal.
 
 **Keys.** For engines that read a key from the environment (for example
 `FACTORY_API_KEY`, `CURSOR_API_KEY`, `WINDSURF_API_KEY`,
@@ -1639,7 +1653,7 @@ an engine's own credentials (see
 [ADR 0013](../adr/0013-bind-agent-extensions-to-the-declared-mechanism-not-method-names.md)).
 
 Live sign-in against real vendor accounts has not been verified; the flows are
-tested against a stand-in engine that speaks the same protocol.
+tested against stand-in engines and simulated terminal exits.
 
 ### Sign in to Kiro without kiro-cli
 
