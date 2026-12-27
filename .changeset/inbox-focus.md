@@ -17,6 +17,9 @@ needs you. It is red only when something that failed is among it.
 Everything under **Needs you** is counted. Automations that Station can't run count
 while that is so. A failure that is over stands under **Finished** with its time.
 
+When somebody joins a Project with an invitation, its owner and the person who sent
+the invitation see it under **For you**. It never interrupts.
+
 The list of recent pop-up messages is gone. With quiet alerts, Station still tells
 you when something you did failed.
 
