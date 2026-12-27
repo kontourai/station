@@ -48,25 +48,39 @@ export function CompanionPane({
   );
   const frame = useRef<HTMLIFrameElement>(null);
   const origin = url?.origin;
+  // A WindowProxy survives navigation. Bind each reply to the latest load,
+  // including when a previous document's message is still in flight.
+  const currentLoad = useRef(0);
+  const [loadId, setLoadId] = useState(0);
   useLayoutEffect(() => {
     if (state !== 'opening') return;
-    const timeout = setTimeout(() => set('failed'), 15000);
+    const timeout = setTimeout(() => {
+      if (!loadId || currentLoad.current === loadId) set('failed');
+    }, 15000);
+    return () => clearTimeout(timeout);
+  }, [state, loadId]);
+  useLayoutEffect(() => {
+    if (state !== 'opening' || !loadId || !origin) return;
     function ready(event: MessageEvent) {
       if (
         frame.current &&
         event.source === frame.current.contentWindow &&
         event.origin === origin &&
-        event.data === 'station-companion-ready' &&
+        event.data?.type === 'station-companion-ready' &&
+        event.data.loadId === loadId &&
+        currentLoad.current === loadId &&
         authorize()
       )
         set('open');
     }
     window.addEventListener('message', ready);
-    return () => {
-      clearTimeout(timeout);
-      window.removeEventListener('message', ready);
-    };
-  }, [state, origin, authorize]);
+    if (authorize())
+      frame.current?.contentWindow?.postMessage(
+        { type: 'station-companion-check', loadId },
+        origin,
+      );
+    return () => window.removeEventListener('message', ready);
+  }, [state, origin, authorize, loadId]);
   if (!url)
     return (
       <p className="companion-pane-message">
@@ -95,6 +109,13 @@ export function CompanionPane({
           )}
           <iframe
             ref={frame}
+            onLoad={(event) => {
+              const element = event.currentTarget;
+              element.hidden = true;
+              const id = ++currentLoad.current;
+              setLoadId(id);
+              set('opening');
+            }}
             title={name}
             hidden={state !== 'open'}
             referrerPolicy="no-referrer"
@@ -114,7 +135,10 @@ export function CompanionPane({
           <Button
             variant="primary"
             onClick={() => {
-              if (authorize()) set('opening');
+              if (authorize()) {
+                setLoadId(0);
+                set('opening');
+              }
             }}
           >
             {state === 'failed' ? 'Try again' : 'Open app'}

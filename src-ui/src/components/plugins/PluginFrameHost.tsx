@@ -5,6 +5,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { useNavigationOptional } from '../../contexts/NavigationContext';
+import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { isDistinctFrameOrigin } from '../mcp-ui/frameOrigin';
 import { CompanionPane } from './CompanionPane';
 import {
@@ -36,7 +37,13 @@ export interface PluginFrameHostProps {
  */
 export function PluginFrameHost(props: PluginFrameHostProps) {
   const { apiBase } = useApiBase();
-  if (props.companion && props.authorize && !props.skillExperience)
+  const { target } = usePlatformProfile();
+  if (
+    target === 'ios' &&
+    props.companion &&
+    props.authorize &&
+    !props.skillExperience
+  )
     return (
       <CompanionPane
         key={apiBase}
