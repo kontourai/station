@@ -16,6 +16,7 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { schedulerJobDialogStore } from '../../../../contexts/scheduler-job-dialog-store';
 import { readCardSizes, writeCardSizes } from '../../home-card-sizes';
+import { guessedRows, useHomeRooms } from '../../useHomeRooms';
 
 const reads = vi.hoisted(() => ({
   usage: vi.fn(),
@@ -225,11 +226,18 @@ function mount(
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  const held = readCardSizes(scope.apiBase);
+  function Page(props: Omit<HomeBoardProps, 'held' | 'standing'>) {
+    const standing = useHomeRooms(scope.apiBase, {
+      ...guessedRows(held),
+      elsewhere: held.elsewhere,
+    });
+    return <HomeBoard {...props} held={held} standing={standing} />;
+  }
   const view = render(
     <QueryClientProvider client={client}>
-      <HomeBoard
+      <Page
         lanes={{ ...noLanes, ...lanes }}
-        held={readCardSizes(scope.apiBase)}
         onNewProject={onNewProject}
         model={
           {
@@ -359,8 +367,14 @@ describe('Needs you', () => {
     expect(needs.queryByRole('button')).toBeNull();
   });
 
-  test('more than five are behind one button', () => {
+  test('two or more past the first three are behind one button, one alone is shown', () => {
     const chats = Array.from({ length: 7 }, (_, index) => `chat ${index}`);
+    reads.attention = { items: chats.slice(0, 4).map((id) => asks(id)) };
+    const view = mount();
+    expect(part('Needs you 4').getAllByRole('listitem')).toHaveLength(4);
+    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
+    view.unmount();
+
     reads.attention = { items: chats.map((id) => asks(id)) };
     mount({
       needsYou: chats.map((id) =>
@@ -368,7 +382,7 @@ describe('Needs you', () => {
       ),
     });
     const needs = part('Needs you 7');
-    expect(needs.getAllByRole('listitem')).toHaveLength(5);
+    expect(needs.getAllByRole('listitem')).toHaveLength(3);
     fireEvent.click(needs.getByRole('button', { name: 'Show all 7' }));
     expect(needs.getAllByRole('listitem')).toHaveLength(7);
   });
@@ -523,7 +537,7 @@ describe('Finished', () => {
     expect(list.getByRole('listitem').textContent).toContain(
       "Codex needs a sign-in Agents on it can't work",
     );
-    expect(screen.queryByRole('heading', { name: /^Finished/ })).toBeNull();
+    expect(part('Finished').queryByRole('listitem')).toBeNull();
     expect(screen.queryByText(/401/)).toBeNull();
     fireEvent.click(list.getByRole('button', { name: 'Sign in to Codex' }));
     // Right here, as in the chat and in the bell, not on the engine's page.
@@ -542,9 +556,10 @@ describe('Finished', () => {
     expect(screen.queryByRole('button', { name: /Sign in/ })).toBeNull();
   });
 
-  test('is not there when nothing finished, and is remembered when it is', () => {
+  test('always has its place, and is remembered', () => {
     const view = mount({ idle: [finished('opened', 2, { unread: false })] });
-    expect(screen.queryByRole('heading', { name: /^Finished/ })).toBeNull();
+    expect(part('Finished').getByText('Nothing new')).toBeTruthy();
+    expect(part('Finished').queryByRole('listitem')).toBeNull();
     expect(readCardSizes(scope.apiBase).finished).toBe(0);
     view.unmount();
     mount({ idle: [finished('new', 2, { unread: true })] });
@@ -629,6 +644,13 @@ describe('Your projects', () => {
     expect(projects.getByText('Loose')).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(6_000));
     expect(retryProjects).toHaveBeenCalled();
+  });
+
+  test('a Project with turns but without a chat had work', async () => {
+    mount();
+    const projects = part('Your projects');
+    expect(await projects.findByText('Nothing to continue')).toBeTruthy();
+    expect(projects.queryByText('Nothing yet')).toBeNull();
   });
 
   test('Projects still being read are not called none', () => {
@@ -886,8 +908,8 @@ describe('the page keeps its shape', () => {
     [/^Needs you/, /^Working now/, /^Finished/, 'Your projects'].map((name) =>
       screen
         .getByRole('region', { name })
-        .querySelector<HTMLElement>('.home-board__card')
-        ?.style.getPropertyValue('--home-rows'),
+        .querySelector<HTMLElement>('.home-board__room')
+        ?.style.getPropertyValue('--rows-narrow'),
     );
 
   test('every list keeps its room while nothing has answered', () => {
@@ -895,7 +917,7 @@ describe('the page keeps its shape', () => {
     reads.sessions.mockReturnValue(new Promise(() => {}));
     reads.inventory.mockReturnValue(new Promise(() => {}));
     mount({}, { ...out, workLoading: true });
-    expect(heldRows()).toEqual(['2', '3', '3', '5']);
+    expect(heldRows()).toEqual(['2', '3', '4', '6']);
     expect(screen.queryByText(/Nothing|not loaded/)).toBeNull();
     expect(readCardSizes(scope.apiBase)).toMatchObject(kept);
   });
@@ -921,7 +943,7 @@ describe('the page keeps its shape', () => {
       part('Needs you').getByText(/Couldn't check everything/),
     ).toBeTruthy();
     expect(screen.queryByText(/^Nothing (needs you|is running)/)).toBeNull();
-    expect(heldRows()).toEqual(['2', '3', '3', '5']);
+    expect(heldRows()).toEqual(['2', '3', '4', '6']);
     expect(readCardSizes(scope.apiBase)).toMatchObject(kept);
     await act(() => vi.advanceTimersByTimeAsync(6_000));
     expect(retryWork).toHaveBeenCalled();

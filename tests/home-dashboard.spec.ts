@@ -481,10 +481,10 @@ test('the charts work from the keyboard and each has a table', async ({
   await expect(plot).toBeVisible();
 });
 
-test('Needs you lists five and opens the rest in place', async ({ page }) => {
+test('Needs you lists four and opens the rest in place', async ({ page }) => {
   await openHome(page, { width: 1440 });
   const needs = part(page, 'Needs you 6');
-  await expect(needs.getByRole('listitem')).toHaveCount(5);
+  await expect(needs.getByRole('listitem')).toHaveCount(4);
   const all = needs.getByRole('button', { name: 'Show all 6' });
   await all.click();
   await expect(needs.getByRole('listitem')).toHaveCount(6);
@@ -524,13 +524,7 @@ test('Finished leaves when its chat has been opened', async ({ page }) => {
   );
   await page.reload();
   await expect(part(page, 'Your projects')).toBeVisible();
-  await expect(
-    part(page, 'Finished 1').or(page.getByText('Checking what finished')),
-  ).toHaveCount(0);
-  // Its place goes with the next look, not from under somebody's finger.
-  await page.reload();
-  await expect(part(page, 'Your projects')).toBeVisible();
-  await expect(part(page, /^Finished/)).toHaveCount(0);
+  await expect(part(page, 'Finished').getByText('Nothing new')).toBeVisible();
 });
 
 /** Where everything stands that can be read or pressed under the box. */
@@ -606,6 +600,86 @@ for (const width of [390, 1440])
               ([name, place]) => name in after && after[name] !== place,
             );
             expect(moved, visit).toEqual([]);
+            hold();
+          }
+        });
+  });
+
+/** Where the parts stand that can be seen, by name. */
+const partsSeen = (page: Page) =>
+  page.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll('.home-board > section')]
+        .filter((node) => node.checkVisibility({ visibilityProperty: true }))
+        .map((node) => [
+          node.querySelector('h2')?.firstChild?.textContent ?? '',
+          node.getBoundingClientRect().top,
+        ]),
+    ),
+  );
+const EVERY = { ...LATE, 'the Projects': '**/api/projects' };
+const ORDERS = [
+  ['the Projects', 'the bell', 'the chats', 'what has been opened'],
+  ['what has been opened', 'the chats', 'the bell', 'the Projects'],
+  ['the chats', 'the Projects', 'what has been opened', 'the bell'],
+  ['the bell', 'what has been opened', 'the Projects', 'the chats'],
+] as const;
+
+for (const width of [390, 1440])
+  test.describe(`${width}px on a slow line`, () => {
+    test.use({ hasTouch: width < 768, isMobile: width < 768 });
+    for (const [chats, sessions] of [
+      ['one chat', ONE_CHAT],
+      ['many chats', SESSIONS],
+    ] as const)
+      for (const order of ORDERS)
+        test(`no part moves once it is drawn: ${chats}, ${order.join(', ')}, ${width}px`, async ({
+          page,
+        }) => {
+          const answers = new Map<string, () => void>();
+          const waits = new Map<string, Promise<void>>();
+          const hold = () => {
+            for (const name of order)
+              waits.set(
+                name,
+                new Promise((resolve) => answers.set(name, resolve)),
+              );
+          };
+          await openHome(page, { width, sessions, path: '/settings' });
+          hold();
+          for (const name of order)
+            await page.route(EVERY[name], async (route) => {
+              await waits.get(name);
+              await route.fallback();
+            });
+          for (const visit of ['first', 'return']) {
+            await page.goto('/');
+            await expect(
+              page.locator('.home-view__dash:not([data-wait])'),
+            ).toBeVisible();
+            let seen = await partsSeen(page);
+            expect(Object.keys(seen).slice(0, 4), visit).toEqual([
+              'Needs you',
+              'Working now',
+              'Finished',
+              'Your projects',
+            ]);
+            for (const name of order) {
+              const settled = page.waitForResponse(EVERY[name]);
+              answers.get(name)?.();
+              await settled;
+              // Its rows, and what they ask for in turn.
+              await page.waitForTimeout(250);
+              const now = await partsSeen(page);
+              for (const [title, top] of Object.entries(seen))
+                expect(
+                  Math.abs((now[title] ?? Number.NaN) - top),
+                  `${visit}: ${title} after ${name}`,
+                ).toBeLessThanOrEqual(1);
+              seen = now;
+            }
+            await expect(part(page, 'Finished 1')).toBeVisible();
+            await expect(part(page, /^The last 14 days$/)).toBeVisible();
             hold();
           }
         });
@@ -1166,6 +1240,44 @@ for (const width of [390, 1440]) {
     ).toEqual({ oneLine: true, ellipsis: width === 390, whole: true });
   });
 }
+
+for (const width of [390, 1440])
+  test(`a chat that failed needs you, and does not stand under Finished as well, at ${width}px`, async ({
+    page,
+  }) => {
+    const failed = 'Check links in the docs';
+    await openHome(page, {
+      width,
+      sessions: calmWork.sessions.map((one) =>
+        one.threadId === 's6' ? { ...one, lifecycleState: 'failed' } : one,
+      ),
+      asks: [
+        {
+          id: 'session-failed:s6',
+          kind: 'session-failed',
+          title: failed,
+          body: 'HTTP 500',
+          engine: 'codex',
+          sessionId: 's6',
+          source: { threadId: 's6' },
+          openHref: '/chats/s6',
+          createdAt: at,
+          updatedAt: at,
+        },
+      ],
+    });
+    const needs = part(page, 'Needs you 1');
+    await expect(needs.getByText(failed)).toBeVisible();
+    await expect(needs.getByRole('button', { name: /^See why/ })).toBeVisible();
+    // The chats have answered, so Finished knows what it holds.
+    const finished = part(page, 'Finished');
+    await expect(finished.getByText('Nothing new')).toBeVisible();
+    await expect(finished.getByText(failed)).toHaveCount(0);
+    // The bell says the same number.
+    await expect(
+      page.getByRole('button', { name: /, 1 needs you$/ }),
+    ).toBeVisible();
+  });
 
 for (const width of [390, 1440]) {
   test(`an engine that must be signed in again is asked for once, right there, at ${width}px`, async ({

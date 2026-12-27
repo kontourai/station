@@ -54,5 +54,5 @@ test('room is kept for what may have finished, from what is known early', () => 
   // Later: those of last time, and what has ended since.
   expect(finishedRoom({ finished: 0, seenAt: 10 }, lanes(5, 6))).toBe(0);
   expect(finishedRoom({ finished: 1, seenAt: 10 }, lanes(5, 12))).toBe(2);
-  expect(finishedRoom({ finished: 3, seenAt: 10 }, lanes(11, 12))).toBe(3);
+  expect(finishedRoom({ finished: 3, seenAt: 10 }, lanes(11, 12))).toBe(5);
 });

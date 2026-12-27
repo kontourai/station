@@ -9,7 +9,7 @@ import { useKeepTrying } from '../../../hooks/useKeepTrying';
 import { useOwnFailure } from '../../../hooks/useOwnFailure';
 import { OVERVIEW_PRODUCT_NAME } from '../../../lib/productNames';
 import { relativeTime } from '../../../utils/relativeTime';
-import { HOME_LIST_ROWS } from '../home-card-sizes';
+import { HOME_LIST_ROWS, rowsShown } from '../home-card-sizes';
 import { useSharedWithMe } from './useSharedWithMe';
 import '../../../components/needs/row-words.css';
 import './InvitedHome.css';
@@ -58,7 +58,8 @@ export function InvitedHome() {
   }>();
   if (stands !== undefined && first?.look !== stands) {
     const known = waiting.map(({ id }) => id);
-    setFirst({ look: stands, rows: known.slice(0, HOME_LIST_ROWS), known });
+    const rows = known.slice(0, rowsShown(known.length, HOME_LIST_ROWS));
+    setFirst({ look: stands, rows, known });
   }
   const [opened, setOpened] = useState<number>();
   const standing = waiting.filter(({ id }) => first?.rows.includes(id));
@@ -68,7 +69,7 @@ export function InvitedHome() {
       ? waiting
       : above
         ? standing
-        : waiting.slice(0, HOME_LIST_ROWS);
+        : waiting.slice(0, rowsShown(waiting.length, HOME_LIST_ROWS));
 
   const hidden = waiting.filter((item) => !rows.includes(item));
   const added = hidden.filter(({ id }) => !first?.known.includes(id)).length;

@@ -1,7 +1,7 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { Button } from '../../../components/Button';
-import { HOME_LIST_ROWS } from '../home-card-sizes';
+import { rowsShown } from '../home-card-sizes';
 import type { Fit } from './useStanding';
 
 /** The heading of a part of Home: its name, how many, and what is wrong. */
@@ -43,10 +43,12 @@ export function HomeRest({
   fit,
   opened,
   onToggle,
+  all = (total) => `Show all ${total}`,
 }: {
   fit: Fit;
   opened: boolean;
   onToggle: () => void;
+  all?: (total: number) => string;
 }) {
   return fit.rest === undefined ? null : (
     <Button
@@ -56,28 +58,21 @@ export function HomeRest({
       aria-expanded={opened}
       onClick={onToggle}
     >
-      {opened ? 'Show fewer' : `Show all ${fit.rest}`}
+      {opened ? 'Show fewer' : all(fit.rest)}
     </Button>
   );
 }
 
-/** The height of so many rows, until the read that fills them has answered. */
-export const roomFor = (rows: number) =>
-  ({
-    '--home-rows': Math.min(rows, HOME_LIST_ROWS),
-    '--home-more': rows > HOME_LIST_ROWS ? 1 : 0,
-  }) as CSSProperties;
-
 /** The first rows of a list and, past them, the way to the rest in place. */
 export function HomeRows<Row>({
   rows,
-  limit,
+  fit: { limit, usual },
   children,
   all,
 }: {
   rows: readonly Row[];
-  /** As many as there is room for; the heading then leads to the rest. */
-  limit?: number;
+  /** With a `limit` the heading leads to the rest. */
+  fit: Fit;
   children: (row: Row) => ReactNode;
   /** The button for the rest, given how many there are. */
   all: (total: number) => string;
@@ -89,11 +84,11 @@ export function HomeRows<Row>({
       ? rows.slice(0, limit)
       : open
         ? rows
-        : rows.slice(0, HOME_LIST_ROWS);
+        : rows.slice(0, rowsShown(rows.length, usual));
   return (
     <>
       <ul id={id}>{shown.map(children)}</ul>
-      {limit === undefined && rows.length > HOME_LIST_ROWS && (
+      {limit === undefined && rows.length > usual + 1 && (
         <Button
           variant="ghost"
           tone="link"

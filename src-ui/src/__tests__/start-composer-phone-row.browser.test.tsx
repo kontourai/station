@@ -490,6 +490,7 @@ for (const theme of ['dark', 'light'] as const)
           return {
             items,
             fieldEdge: edge(field),
+            bottom: location.getBoundingClientRect().bottom,
             select: {
               fontSize: Number.parseFloat(getComputedStyle(select).fontSize),
               fills:
@@ -517,6 +518,11 @@ for (const theme of ['dark', 'light'] as const)
         // The two choices keep their words whole at every width.
         expect(station.cut, at).toBe(false);
         expect(choice.cut, at).toBe(false);
+        // The last line has room under its words, also when it is the folder's.
+        expect(
+          row.bottom - Math.max(...row.items.map(({ baseline }) => baseline)),
+          at,
+        ).toBeGreaterThanOrEqual(5);
         // Items that share a line share its centre, and every line starts on
         // the field's own text edge.
         const lines = new Map<number, typeof row.items>();

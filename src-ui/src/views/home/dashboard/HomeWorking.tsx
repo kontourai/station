@@ -1,20 +1,24 @@
 import { WorkingRow } from '../../../components/needs/WorkingRow';
 import { SkeletonBlock } from '../../../components/state';
+import { HOME_WORKING_ROWS, roomFor } from '../home-card-sizes';
 import type { HomeBoardProps } from './HomeBoard';
-import { HomeHeading, HomeRest, HomeRows, roomFor } from './HomeListCard';
+import { HomeHeading, HomeRest, HomeRows } from './HomeListCard';
 import type { Fit } from './useStanding';
 
 /** What is running, each with what it is doing and for how long. */
 export function HomeWorking({
   lanes,
   model,
+  room,
   expected,
   fit,
   opened,
   onToggle,
   failed,
 }: Pick<HomeBoardProps, 'lanes' | 'model'> & {
-  /** Rows to keep room for until the chats have answered. */
+  /** Rows it has room for. */
+  room: number;
+  /** Rows to draw a place for until the chats have answered. */
   expected: number;
   /** What fits in the room the list had when it could first be read. */
   fit: Fit;
@@ -38,33 +42,39 @@ export function HomeWorking({
         )}
       </HomeHeading>
       <div
-        className="home-board__card"
-        data-tight={fit.tight || undefined}
-        style={roomFor(expected)}
+        className="home-board__room"
+        data-list="working"
+        style={roomFor(room, HOME_WORKING_ROWS)}
       >
-        {lanes.running.length > 0 ? (
-          <HomeRows
-            rows={lanes.running}
-            limit={fit.limit}
-            all={(total) => `Show all ${total}`}
-          >
-            {(item) => (
-              <WorkingRow
-                key={item.stableId}
-                item={item}
-                now={lanes.now}
-                facts={model.workFacts?.get(item.id)}
-                onOpen={() => model.continueWork(item)}
-              />
-            )}
-          </HomeRows>
-        ) : !failed && (model.sessionsPending || model.workLoading) ? (
-          <SkeletonBlock count={1} label="Checking what is running" />
-        ) : (
-          <p className="home-board__calm">
-            {failed ? 'Chats not loaded' : 'Nothing is running'}
-          </p>
-        )}
+        <div
+          className="home-board__card"
+          data-pending={expected > lanes.running.length || undefined}
+          data-tight={fit.tight || undefined}
+        >
+          {lanes.running.length > 0 ? (
+            <HomeRows
+              rows={lanes.running}
+              fit={fit}
+              all={(total) => `Show all ${total}`}
+            >
+              {(item) => (
+                <WorkingRow
+                  key={item.stableId}
+                  item={item}
+                  now={lanes.now}
+                  facts={model.workFacts?.get(item.id)}
+                  onOpen={() => model.continueWork(item)}
+                />
+              )}
+            </HomeRows>
+          ) : !failed && (model.sessionsPending || model.workLoading) ? (
+            <SkeletonBlock count={1} label="Checking what is running" />
+          ) : (
+            <p className="home-board__calm">
+              {failed ? 'Chats not loaded' : 'Nothing is running'}
+            </p>
+          )}
+        </div>
       </div>
     </section>
   );
