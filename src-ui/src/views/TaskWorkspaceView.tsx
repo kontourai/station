@@ -786,18 +786,23 @@ function TaskWorkspaceContent({
     task,
     projectId,
     derivation?.evidence.pullRequests,
+    model.status === 'ready',
   );
   const nextIsActive = taskNextIsActive(task, derivation);
-  // On a phone a finished Task's result stands first, and how tall it is shows
-  // only once it is read: what follows it waits, so that nothing moves. Once
-  // shown it stays, whatever is read again.
+  // On a phone the result of a Task that is finished or in review stands first,
+  // and how tall it is shows only once it is read: what follows it waits, so
+  // that nothing moves. Once shown it stays, whatever is read again.
   const opened = `${task.id}:${task.createdAt}`;
   const [restShown, setRestShown] = useState<string>();
+  const settled = model.status === 'ready';
   const resultFirst =
     restShown !== opened &&
     phone &&
-    task.status === 'done' &&
-    !resultsRead &&
+    (task.status === 'done'
+      ? !resultsRead
+      : task.status === 'review' &&
+        // Without a result, who is on it stands there instead.
+        (!resultsRead || (results === null && !settled))) &&
     !linkedChatAddress;
   if (!resultFirst && restShown !== opened) setRestShown(opened);
   const next = tab === 'Overview' && (

@@ -8,10 +8,14 @@
   border-radius: var(--st-radius-card);
   background: var(--k-panel);
 }
-/* While it loads: as tall as what comes most often, with two quiet lines. */
+/* While it loads: as tall as what comes most often, a line and a button. */
 .task-next[aria-busy] {
   align-content: start;
-  min-block-size: 6rem;
+  min-block-size: calc(
+    2.125rem +
+    max(var(--touch-target-min, 0px), var(--st-control-h))
+  );
+  padding-block: 0;
   border-color: transparent;
   background: none;
 }

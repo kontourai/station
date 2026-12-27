@@ -11,6 +11,11 @@
   flex: 1 1 100%;
   min-inline-size: 0;
 }
+/* Two quiet lines, not two cards. */
+.task-overview > .skeleton-block .skeleton {
+  block-size: 1.25rem;
+  max-inline-size: 16rem;
+}
 /* Read already, shown once what stands above it is there. */
 .task-overview > [hidden] {
   display: none;
@@ -112,6 +117,9 @@
   align-items: start;
   gap: var(--k-space-3);
   flex-wrap: wrap;
+}
+.task-room-result-state {
+  block-size: var(--st-chip-h);
 }
 .task-room-result-kind {
   color: var(--k-text-faint);

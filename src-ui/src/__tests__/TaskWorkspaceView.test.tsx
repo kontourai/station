@@ -3679,11 +3679,12 @@ describe('TaskWorkspaceView', () => {
   );
 
   test.each([
-    ['cannot be read', { error: new Error('offline') }],
-    ['is read again later', { isLoading: false }],
-  ])(
-    'on a phone, a finished Task shows its goal when its result %s',
-    async (_, then) => {
+    ['finished', 'done', 'cannot be read', { error: new Error('offline') }],
+    ['finished', 'done', 'is read again later', { isLoading: false }],
+    ['reviewed', 'review', 'is read again later', { isLoading: false }],
+  ] as const)(
+    'on a phone, a %s Task (%s) shows its goal when its result %s',
+    async (_, status, __, then) => {
       const matchMedia = window.matchMedia;
       window.matchMedia = ((query: string) => ({
         matches: query === MOBILE_MEDIA_QUERY,
@@ -3694,7 +3695,7 @@ describe('TaskWorkspaceView', () => {
       onTestFinished(() => {
         window.matchMedia = matchMedia;
       });
-      queryResult.data = graph({ status: 'done' });
+      queryResult.data = graph({ status });
       turnReferencesResult.data = undefined;
       turnReferencesResult.isLoading = true;
       const view = render(<TaskWorkspaceView taskId="task-alpha" />, {

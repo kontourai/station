@@ -471,6 +471,8 @@ export function useTaskRoomResults(
   projectId: string,
   /** What their provider last said about the Task's pull requests. */
   pullRequests: TaskBoardDerivation['evidence']['pullRequests'] = [],
+  /** Whether that is all of it; until then a row keeps the place of its state. */
+  settled = true,
 ): { results: ReactNode; read: boolean } {
   const openPr = useTaskPullRequestOpen(projectId);
   const { answers, outputs, prs, unavailable, loading } = useResults(task);
@@ -586,8 +588,12 @@ export function useTaskRoomResults(
                   ? ` ${fact.status.title}`
                   : ''}
               </Button>
-              {said && (
+              {said ? (
                 <TaskStateChip tone={said.tone}>{said.word}</TaskStateChip>
+              ) : (
+                !settled && (
+                  <span className="task-room-result-state" aria-hidden="true" />
+                )
               )}
               {run && task.closeOnMerge && (
                 <span className="task-room-result-note">
