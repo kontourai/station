@@ -81,6 +81,8 @@ The route's kind is derived from its address, never stored separately:
 | anything else | internet | Internet |
 
 Browser connections rank the selected route first, then priority, then kind.
+A check may go over to another route only while the route it began with is still
+the one in use, so an address a person chooses meanwhile stays.
 The native client normally probes host-approved HTTPS routes (priority -2)
 before the selected route (-1). The desktop probes its own Station's
 canonical loopback address first (-3), including after failover. Installed

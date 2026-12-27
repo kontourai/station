@@ -24,7 +24,6 @@ import {
 import {
   lookupProcessBirthFingerprint,
   ownProcessBirthProbeSchedule,
-  WINDOWS_OWN_PROCESS_BIRTH_DEADLINE_MS,
 } from '../../packages/shared/src/process-identity.mjs';
 import { readServiceUpdateProgress } from '../../packages/shared/src/service-launcher-protocol.js';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
@@ -301,6 +300,38 @@ describe('the fixed service launcher (#2675 D)', { timeout: 90_000 }, () => {
     });
     expect(fixtureLog(install)).toContain('1.1.0 term');
     expect(readState(install)?.activeVersion).toBe('1.0.0');
+  });
+
+  it('gives a trial that moves on its time, far past the limit: a large database update is no failure', async () => {
+    const { install, launcher } = await runningV1({ trial: 'slow' });
+    writeServiceUpdateRequest(install.installRoot, '1.1.0');
+    const update = await waitFor(
+      'the update to finish',
+      () => finished(install),
+      40_000,
+      diagnostics(install, launcher),
+    );
+    expect(update.status).toBe('committed');
+    expect(fixtureLog(install)).toContain('1.1.0 trial-slow');
+    expect(currentVersion(install)).toBe('1.1.0');
+  });
+
+  it('goes back from a trial that moved and then stands still', async () => {
+    const { install, launcher } = await runningV1({
+      trial: 'moves-then-hangs',
+    });
+    writeServiceUpdateRequest(install.installRoot, '1.1.0');
+    const update = await waitFor(
+      'the update to finish',
+      () => finished(install),
+      40_000,
+      diagnostics(install, launcher),
+    );
+    expect(update).toMatchObject({
+      status: 'rolled-back',
+      reason: 'prepared-timeout',
+    });
+    expect(currentVersion(install)).toBe('1.0.0');
   });
 
   it("kills an old child that ignores TERM and runs its version's own stop before the backup", async () => {
@@ -668,7 +699,12 @@ describe('the launcher lock survives reboots and pid reuse (#2675 D review F2)',
       ).toEqual(shared.attempts);
       expect(launcher.retryDelayMs).toBe(shared.retryDelayMs);
       // resolveOwnProcessIdentity's overall deadline, on every platform.
-      expect(launcher.deadlineMs).toBe(WINDOWS_OWN_PROCESS_BIRTH_DEADLINE_MS);
+      expect(launcher.deadlineMs).toBe(
+        shared.attempts.reduce(
+          (sum, { timeoutMs }) => sum + timeoutMs,
+          shared.retryDelayMs * (shared.attempts.length - 1),
+        ),
+      );
     }
     // Pinned literals beside the derived comparison.
     expect(ownBirthSchedule('win32')).toEqual({

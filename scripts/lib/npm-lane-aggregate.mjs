@@ -129,7 +129,7 @@ export function runLane(
         // `shell: true` on win32 is safe
         // here specifically because `lane.script` is never caller-supplied
         // free text: every value reaching this function comes from the
-        // hardcoded `TYPECHECK_LANES`/`DOCS_TRUTH_GATE_LANES` constants in
+        // fixed typecheck, docs-truth and independent gate catalogs in
         // this repo's own source, so there is no shell-injection surface to
         // guard against. POSIX keeps `shell: false` -- npm resolves as a
         // normal executable there and needs no shell mediation.
@@ -265,9 +265,9 @@ export function summarizeLaneResults(results, { label } = {}) {
 
 /**
  * Runs every lane in `lanes` to completion (bounded concurrency, never
- * fail-fast between them) and reports a combined summary. Returns `true` iff
- * every lane passed; the caller decides how to translate that into an exit
- * code.
+ * fail-fast between them) and reports a combined summary. Return the first
+ * failing command's status in catalog order, just as the original shell
+ * chain did. In particular, product-law timeouts must reach ci:fast as 80.
  *
  * @param {{
  *   lanes: Array<{ id: string, script: string }>,
@@ -289,7 +289,7 @@ export function summarizeLaneResults(results, { label } = {}) {
  *   while writing this module's own test file, caught by `typecheck:scripts`
  *   TS2353, not by any runtime test).
  */
-export async function runLanesToCompletion({
+export async function runLanesWithExitCode({
   lanes,
   label,
   cwd = process.cwd(),
@@ -327,5 +327,11 @@ export async function runLanesToCompletion({
       `FAIL: ${label} -- ${summary.failedLaneIds.length} lane(s) failed: ${summary.failedLaneIds.join(', ')}`,
     );
   }
-  return summary.ok;
+  const failure = results.find((result) => !result.ok);
+  return failure ? (failure.exitCode ?? 1) : 0;
+}
+
+/** @param {Parameters<typeof runLanesWithExitCode>[0]} options */
+export async function runLanesToCompletion(options) {
+  return (await runLanesWithExitCode(options)) === 0;
 }

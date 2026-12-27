@@ -187,6 +187,64 @@ describe('coding git-ops routes (real git, no mocks)', () => {
     );
   });
 
+  test('a repository that uses jj is named so, and git commits, switches and pushes nothing in it', async () => {
+    // As jj leaves it: its own records beside git's, git on no branch.
+    mkdirSync(join(repo, '.jj'));
+    writeFileSync(join(repo, '.jj', '.gitignore'), '/*\n');
+    mkdirSync(join(repo, 'src'));
+    git(repo, 'checkout', '--detach');
+    writeFileSync(join(repo, 'README.md'), '# changed\n');
+    const read = async (path: string) =>
+      ((await (await app.request(path)).json()) as any).data;
+    // Asked of a folder inside it: the record is where the repository begins.
+    const folder = encodeURIComponent(join(repo, 'src'));
+    expect(
+      await read(`/git/status?projectSlug=acme&path=${folder}`),
+    ).toMatchObject({ versionControl: 'jj', changes: [' M README.md'] });
+    expect(
+      (await read(`/repos?projectSlug=acme&path=${encodeURIComponent(repo)}`))
+        .repos,
+    ).toMatchObject([{ versionControl: 'jj' }]);
+
+    const before = git(repo, 'rev-parse', 'HEAD');
+    const refused = {
+      status: 409,
+      json: {
+        code: 'uses-jj',
+        error:
+          'This repository uses jj. Commit, switch and push with jj, or ask an agent',
+      },
+    };
+    const at = { projectSlug: 'acme', path: repo };
+    for (const [route, body] of [
+      ['/git/commit', { projectSlug: 'acme', message: 'with git' }],
+      ['/git/checkout', { ...at, branch: 'main' }],
+      ['/git/checkout', { ...at, branch: 'new', create: true }],
+      ['/git/push', { projectSlug: 'acme' }],
+    ] as const)
+      expect(await post(route, body), route).toMatchObject(refused);
+    expect(git(repo, 'rev-parse', 'HEAD')).toBe(before);
+    expect(git(repo, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('HEAD');
+    expect(git(repo, 'branch', '--list', 'new')).toBe('');
+  });
+
+  test('a git repository inside a jj one stays git’s own', async () => {
+    mkdirSync(join(repo, '.jj'));
+    const inner = join(repo, 'inner');
+    mkdirSync(inner);
+    git(inner, 'init', '-b', 'main');
+    git(inner, 'config', 'user.email', 'test@station.dev');
+    git(inner, 'config', 'user.name', 'Station Test');
+    git(inner, 'commit', '--allow-empty', '-m', 'initial');
+    const { data } = (await (
+      await app.request(
+        `/git/status?projectSlug=acme&path=${encodeURIComponent(inner)}`,
+      )
+    ).json()) as any;
+    expect(data).toMatchObject({ isRepo: true, branch: 'main' });
+    expect(data).not.toHaveProperty('versionControl');
+  });
+
   test('push to a local-path remote is refused before git runs (#2363)', async () => {
     // A push to a local path runs the TARGET repository's hooks. The bare
     // remote here is a local path, so the route refuses it by address.

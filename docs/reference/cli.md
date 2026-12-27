@@ -3129,11 +3129,11 @@ writes policy and a live installer reservation before starting the backend,
 restoring prior policy if backend startup fails.
 
 The container image's existing `service run` invocation self-claims a fresh
-home without a policy-registration step. Direct `command-station.js` is still
-unfenced and must not be described as exclusive ownership when sharing a
-writable home.
-`station start` remains the detached lifecycle command with its separate
-shared-home checks and overrides.
+home without a policy-registration step. Direct `command-station.js` makes no
+such claim, but takes the home's one lock like every other start, so it never
+runs beside another Station on that home.
+`station start` remains the detached lifecycle command; it starts nothing while
+another Station runs on the home, and there is no option to go around that.
 
 The default service uses the selected channel's runtime home and generated
 server/UI ports (`~/.station/instances/stable`, `18141`, and `18000` for
@@ -3264,6 +3264,10 @@ stops anything left by record. For a Windows archive service, `service uninstall
 completes the same stop sequence before removing the task and its wrapper.
 If the launcher process itself is killed, nothing starts it again until the
 next logon or `service start`.
+A folder with a `%` in its name is refused, because Windows would read it as a
+variable. A service installed from an administrator's terminal can only be
+changed from one. Over SSH into Windows, `station` can fail after an update with "untrusted
+mount point"; run the command in a terminal on that computer instead.
 `station service status` shows the update (`update` in `--json`), names
 `station service recover` when a decision is needed, and lists kept copies with
 their size and how to remove them. While an update is unfinished, the service's
@@ -3501,11 +3505,13 @@ origins on an `origins` line.
 | --- | --- | --- | --- |
 | macOS | LaunchAgent in `~/Library/LaunchAgents/` | after reboot and login | `<STATION_HOME>/logs/*-service.{out,err}.log` |
 | Linux | systemd user unit in `~/.config/systemd/user/` | user-manager startup, including reboot without login | `journalctl --user -u station-<instance>.service` |
-| Windows | Task Scheduler task, `ONLOGON`, `LIMITED`, no time limit, no battery rules | installing user's logon | `<STATION_HOME>\logs\*-service.{out,err}.log` |
+| Windows | Task Scheduler task at your own sign-in, `LIMITED`, no time limit, no battery rules; needs no administrator | installing user's logon | `<STATION_HOME>\logs\*-service.{out,err}.log` |
 | No service manager (container, or Linux without a systemd user session) | foreground `service run` with an atomic home claim | when invoked after winning the claim; waits while another live owner holds the home | supervisor stdout/stderr and `<STATION_HOME>/logs/<instance>.log` |
 
 `service status` reports the OS unit, lifecycle instance/processes, and both
-server/UI identity endpoints. `--json` emits the same data for automation. An
+server/UI identity endpoints. After a failed start a `last starts` line says how
+many failed in a row and at which step the last one ended. `--json` emits the
+same data for automation, with `failedStarts` for the last. An
 installed but inactive or unreachable service exits non-zero.
 
 `--features` was removed (#3909); the [`runtime` setting](config.md) is the
@@ -3681,8 +3687,8 @@ station start [--port=<n>] [--ui-port=<n>] [--host=<address>] [--clean] [--force
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--port=<n>` | worktree-derived development port (or explicit release channel port) | API server port |
-| `--ui-port=<n>` | worktree-derived development port (or explicit release channel port) | UI static file server port |
+| `--port=<n>` | worktree-derived development port (or explicit release channel port); with another folder and no port named, the next free one | API server port |
+| `--ui-port=<n>` | worktree-derived development port (or explicit release channel port); chosen like `--port` with another folder | UI static file server port |
 | `--host=<address>` | existing lifecycle default (`127.0.0.1` under a managed policy without `remote` clients) | Bind address for API, voice, UI, and consent. Terminal upgrades use the API listener. A concrete API bind also exposes the same API on `127.0.0.1` at the same port for local control and the UI proxy, without accepting local-only credentials from LAN peers. Dogfood uses `127.0.0.1`. Under a [managed policy](../guides/managed-policy.md#network-exposure) without `remote` clients, a non-loopback address is refused, and so is a non-loopback `STATION_HOST` in the environment. |
 | `--clean` | — | Clean the selected Station home before starting |
 | `--force` | — | Skip the confirmation prompt for destructive cleanup |
@@ -3867,8 +3873,7 @@ move.
 `dev-<sanitized-basename>-<hash8(resolved-path)>`; an explicit
 `STATION_DEV_INSTANCE` uses `dev-<sanitized-seed>` instead. Recreating a worktree
 at the same path reuses its home. Reusing an explicit seed across worktrees
-deliberately selects the same home. Use the actual identity printed by `dev`;
-this command does not accept `--allow-shared-home`.
+deliberately selects the same home. Use the actual identity printed by `dev`.
 
 ```bash
 station dev                       # deterministic ports from this worktree's path
@@ -3931,7 +3936,9 @@ station environment peers remove <environment-id>
 - `environment show` prints the schema version, stable environment ID, and the
   non-secret marker `"credential":"configured"`. It only reads, as does
   `environment credential show`: a Station that has never started has no
-  identity yet, and both commands then say to start it first.
+  identity yet, and both commands then say to start it first. While a Station
+  is starting on this home they wait for it, at most 90 seconds, and say so on
+  stderr.
 - `environment credential show` prints the raw
   credential so it can be entered in Station Connect's masked field. Do not
   redirect, log, screenshot, or paste this output into a URL.
@@ -4617,6 +4624,10 @@ confinement, and Station's own artifact verification. Do not substitute
 `npm rebuild node-pty`: it executes the package's lifecycle scripts directly,
 skipping every one of those checks. Agent execution does not use
 `node-pty` and is unaffected either way.
+
+`Last starts` appears as a fail-level check when Station's last start on this
+home failed: how many times in a row, the step it ended at and when. The next
+start that succeeds removes it.
 
 For each running instance, `Terminal shell host (<instance>)` passes when its
 supervisor granted the core `workloads` (read from the supervisor's status),
@@ -5412,6 +5423,7 @@ recorded in the pre-registry `<home>/service/*.json` manifest on first install.
 | Variable | Used by | Description |
 |----------|---------|-------------|
 | `STATION_SERVER_PORT` | lifecycle | Server port override read by the lifecycle parser; `--port=<n>` takes precedence. |
+| `STATION_PORTS_DERIVED` | lifecycle | Set to `1` by a checkout's launcher when it derived the ports itself. `station start` in another folder may then take the next free ones. Not an operator setting. |
 | `STATION_UI_PORT` | lifecycle | UI port override read by the lifecycle parser; `--ui-port=<n>` takes precedence. |
 | `STATION_ROOT` | shared app data | App-owned root for saved-Station metadata, cache, channel installs, and runtime containers. Defaults to `~/.station`; never a runtime cleanup target. |
 | `STATION_DIRECT_LAUNCH` | lifecycle | `1` starts the server directly instead of under the process supervisor; see [`start`](#start). |

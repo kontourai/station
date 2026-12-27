@@ -29,6 +29,7 @@ import {
   settleSemanticDeliveryBuffer,
 } from './eventHandlers';
 import { promptSuggestionKey } from './promptSuggestionKey';
+import type { RelayedChatMessage } from './relayedChatFeed';
 import {
   recordReplayConnection,
   recordReplaySnapshot,
@@ -843,6 +844,34 @@ export function ensureOrchestrationEventStream(
   return release;
 }
 
+let pairedFeed: typeof import('./relayedChatFeed') | undefined;
+let pairedFeedLoads = false;
+const PAIRED_FEED_AGAIN_MS = 10_000;
+
+/**
+ * A paired Station answers for one chat at a time; this feed has each chat's
+ * stream behind it. It loads with the first paired Station, because the start
+ * has none, and then the streams still wanted are opened. Nothing is missed
+ * meanwhile: the feed begins by asking where each chat stands.
+ */
+function loadPairedFeed(): void {
+  if (pairedFeedLoads) return;
+  pairedFeedLoads = true;
+  void import('./relayedChatFeed')
+    .then(
+      (part) => {
+        pairedFeed = part;
+      },
+      // A Station that is away, or a page from before an update.
+      () =>
+        new Promise<void>((again) => setTimeout(again, PAIRED_FEED_AGAIN_MS)),
+    )
+    .then(() => {
+      pairedFeedLoads = false;
+      reensureRequestedStreams();
+    });
+}
+
 function connectOrchestrationEventStream(
   apiBase: string,
   authorityKey?: string,
@@ -918,6 +947,11 @@ function connectOrchestrationEventStream(
     return;
   }
   if (existing) activeSources.delete(apiBase);
+  const relay = station?.routeKind === 'relay' ? station : undefined;
+  if (relay && !pairedFeed) {
+    loadPairedFeed();
+    return;
+  }
   // archive#1092: dedup guard against duplicate/overlapping frames on a
   // sequence-cursor resume. Applying a stale duplicate here would
   // reapply deltas (e.g. `content.text-delta`) into already-updated chat
@@ -973,7 +1007,10 @@ function connectOrchestrationEventStream(
     }, ORCHESTRATION_STREAM_STALL_TIMEOUT_MS);
   }
   sharedOrchestrationStreamRetrying(apiBase);
-  const authenticatedStream = fetchSSE(
+  const openStream = relay
+    ? pairedFeed!.openPairedStationFeed.bind(null, relay)
+    : fetchSSE;
+  const authenticatedStream = openStream(
     `${apiBase}/api/orchestration/events${streamModes.get(apiBase) ? '?includeGeneral=1' : ''}`,
     {
       authentication: 'required',
@@ -1024,7 +1061,7 @@ function connectOrchestrationEventStream(
           announceGeneralEventsResumed(apiBase);
         generalOpened.add(apiBase);
       },
-      onMessage: (raw) => {
+      onMessage: (raw: RelayedChatMessage) => {
         if (
           activeSources.get(apiBase) !== owned ||
           owned.connection.signal.aborted
@@ -1105,6 +1142,7 @@ function connectOrchestrationEventStream(
               {
                 apiBase,
                 station,
+                about: raw.about,
                 isReconnectFallback: hasReceivedSnapshot,
                 queryClient: currentStreamQueryClient(
                   apiBase,
@@ -1175,6 +1213,7 @@ function connectOrchestrationEventStream(
           applyOrchestrationSnapshot(payload, {
             apiBase,
             station,
+            about: raw.about,
             isReconnectFallback: hasReceivedSnapshot,
             queryClient: currentStreamQueryClient(
               apiBase,
@@ -1266,7 +1305,9 @@ function connectOrchestrationEventStream(
             );
           }
         } else if (raw.event === SERVER_EVENTS.ORCHESTRATION_EVENT) {
-          if (!cursor.admit(raw.id)) return;
+          // The feed of a paired Station has done this for each chat: their
+          // sequences arrive interleaved.
+          if (!relay && !cursor.admit(raw.id)) return;
           if (parseStreamSequence(raw.id) !== undefined)
             appliedCursors.set(apiBase, raw.id!);
           // archive#1410: the frame is a wrapper, not a bare event — the

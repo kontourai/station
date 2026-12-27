@@ -1,8 +1,8 @@
-import type { SavedConnection } from '@kontourai/station-connect';
 import { PUBLIC_STATION_HANDSHAKE_PATH } from '@kontourai/station-contracts/environment-security';
 import { delMany, entries, get, keys } from 'idb-keyval';
 import { isRecord } from '../utils/isRecord';
 import { stationMark } from './authorityNamespace';
+import { knownThere, type Refusal } from './clearAfterRefusal';
 import { forgetChatQuotes, hasChatQuotesFrom } from './forgetChatQuotes';
 import {
   discardOfflineReadingUnless,
@@ -38,23 +38,23 @@ export async function forgetStation(
   // localStorage-backed, independent of IndexedDB below.
   for (const address of addresses) forgetChatQuotes(address);
   if (typeof indexedDB === 'undefined') return;
-  const [projects] = await Promise.all([
-    removeQueries(environmentId),
+  await Promise.all([
+    removeQueriesAndPaneHosts(environmentId),
     discardOfflineReadingUnless(
       (namespace) => !namespace.includes(stationMark(environmentId)),
     ),
   ]);
-  removeProjectPaneHosts(projects);
 }
 
 /**
- * Removes this Station's caches, whoever was signed in. Returns the Projects
- * only they named, by id and slug. A pane layout does not say which Station it
- * belongs to, so a name another Station also uses is not this one's to act on.
+ * Removes this Station's caches, whoever was signed in, and the pane layouts of
+ * the Projects only they name. A layout does not say which Station it belongs
+ * to, so a name another Station also uses is not this one's to act on.
+ *
+ * The caches go last: only they hold those names, so a run that is cut off can
+ * be repeated.
  */
-async function removeQueries(
-  environmentId: string,
-): Promise<ReadonlySet<string>> {
+async function removeQueriesAndPaneHosts(environmentId: string): Promise<void> {
   // First, so a delayed save cannot put back what is removed below.
   allowStationQueries(environmentId, false);
   const mark = stationMark(environmentId);
@@ -69,9 +69,9 @@ async function removeQueries(
     for (const name of projectNames(blob))
       (mine ? named : namedElsewhere).add(name);
   }
-  await delMany(own, store);
   for (const name of namedElsewhere) named.delete(name);
-  return named;
+  removeProjectPaneHosts(named);
+  await delMany(own, store);
 }
 
 function projectNames(blob: unknown): string[] {
@@ -124,7 +124,13 @@ const IDENTITY_TIMEOUT_MS = 10_000;
  * because a different one may answer at an old address. An address that names
  * no Station clears nothing either; the next refusal asks again.
  *
- * `signal` ends it when the browser is accepted again or looks elsewhere.
+ * `signal` ends it when the browser is accepted again or looks elsewhere, and
+ * `savedNow` says so for another tab: the saved connections as they are now, or
+ * nothing once the clean-up is no longer wanted. `askOnce` leaves an address
+ * that does not answer to the next page.
+ *
+ * Returns whether nothing is left to do. `false`: something may be, because
+ * nobody said which Station this is, or because it was ended.
  */
 export async function forgetRefusingStation({
   apiBase,
@@ -132,43 +138,51 @@ export async function forgetRefusingStation({
   saved,
   brokerRoute,
   signal,
-}: {
-  apiBase: string;
-  proven?: string;
-  saved: readonly SavedConnection[];
-  brokerRoute?: SavedConnection['brokerRoute'];
+  savedNow,
+  askOnce = false,
+}: Refusal & {
   signal: AbortSignal;
-}): Promise<void> {
+  savedNow: () => Refusal['saved'] | undefined;
+  askOnce?: boolean;
+}): Promise<boolean> {
+  const known = knownThere({ apiBase, proven, saved });
   // A browser with nothing saved, such as a first visit, asks for nothing.
-  if ((await savedNamespaces()).length === 0 && !hasChatQuotesFrom(apiBase))
-    return;
-  const identity = await readIdentity(apiBase, brokerRoute, signal);
-  if (!identity || signal.aborted) return;
-  const known = proven
-    ? [proven]
-    : saved
-        .filter(({ url, endpoints }) =>
-          // It may refuse at an address other than the selected one.
-          [url, ...endpoints.map((endpoint) => endpoint.url)].some((address) =>
-            sameOrigin(address, apiBase),
-          ),
-        )
-        .flatMap(({ environmentId }) => environmentId ?? []);
-  if (known.length > 0 && !known.includes(identity)) return;
+  if ((await savedNamespaces()).length === 0 && !hasChatQuotesFrom(apiBase)) {
+    // Another tab may have finished already. This one's delayed saves stay out.
+    if (!signal.aborted)
+      for (const station of known) allowStationQueries(station, false);
+    return true;
+  }
+  const identity = await readIdentity(
+    apiBase,
+    brokerRoute,
+    signal,
+    askOnce ? [0] : IDENTITY_WAITS_MS,
+  );
+  if (!identity || signal.aborted) return false;
+  if (known.length > 0 && !known.includes(identity)) return true;
   // An address this browser has no identity for may claim any. One that
   // belongs to another saved connection is that connection's to lose.
   if (known.length === 0 && saved.some((s) => s.environmentId === identity))
-    return;
+    return true;
   // Quotes name an address, not a Station. With no identity on record, only
   // data saved from this very Station shows that the address was its own.
   const mark = stationMark(identity);
-  const itsAddress =
-    known.length > 0 ||
-    (await savedNamespaces()).some((name) => name.includes(mark));
-  if (signal.aborted) return;
+  let now: Refusal['saved'] | undefined;
+  let left: boolean;
+  do {
+    now = savedNow();
+    left = (await savedNamespaces()).some((name) => name.includes(mark));
+  } while (!now !== !savedNow());
+  if (signal.aborted) return false;
+  // Accepted in another tab. With nothing left, that tab only finished first,
+  // and what this one holds in memory still has to go.
+  if (!now && left) return false;
+  if (known.length === 0 && now?.some((s) => s.environmentId === identity))
+    return true;
   await forgetStation(
     identity,
-    itsAddress
+    known.length > 0 || left
       ? [
           apiBase,
           ...saved
@@ -177,14 +191,7 @@ export async function forgetRefusingStation({
         ]
       : [],
   );
-}
-
-function sameOrigin(a: string, b: string): boolean {
-  try {
-    return new URL(a).origin === new URL(b).origin;
-  } catch {
-    return false;
-  }
+  return true;
 }
 
 /** The namespace of everything this browser saved from any Station. */
@@ -202,10 +209,11 @@ async function savedNamespaces(): Promise<string[]> {
 
 async function readIdentity(
   apiBase: string,
-  brokerRoute: SavedConnection['brokerRoute'],
+  brokerRoute: Refusal['brokerRoute'],
   signal: AbortSignal,
+  waits: readonly number[],
 ): Promise<string | undefined> {
-  for (const wait of IDENTITY_WAITS_MS) {
+  for (const wait of waits) {
     if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
     if (signal.aborted) return undefined;
     try {

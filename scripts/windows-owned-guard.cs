@@ -119,16 +119,20 @@ class StationWindowsOwnedGuard {
     return monitor.State == CONTROL_RESUME;
   }
 
+  static bool ReadJobAccounting(IntPtr job, out JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting) {
+    uint length = (uint)Marshal.SizeOf(typeof(JOBOBJECT_BASIC_ACCOUNTING_INFORMATION));
+    return QueryInformationJobObject(job, JobObjectBasicAccountingInformation, out accounting, length, IntPtr.Zero);
+  }
+
   // Session mode (#4624): Stop and the output cap end the whole Job, and
   // ENDED is reported only once the Job holds no live process. The Job has
   // no breakaway limit, so every process the command started is in it.
   static bool EndJob(IntPtr job) {
     TerminateJobObject(job, 1);
     var deadline = DateTime.UtcNow.AddMilliseconds(JOB_END_DEADLINE_MS);
-    uint length = (uint)Marshal.SizeOf(typeof(JOBOBJECT_BASIC_ACCOUNTING_INFORMATION));
     while (true) {
       JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting;
-      if (!QueryInformationJobObject(job, JobObjectBasicAccountingInformation, out accounting, length, IntPtr.Zero)) return false;
+      if (!ReadJobAccounting(job, out accounting)) return false;
       if (accounting.ActiveProcesses == 0) return true;
       if (DateTime.UtcNow >= deadline) return false;
       Thread.Sleep(20);
@@ -249,6 +253,12 @@ class StationWindowsOwnedGuard {
               }
             }
             Send(writer, "COMPLETE " + exitCode.ToString(CultureInfo.InvariantCulture));
+            // RELEASE_UNCAPPED can win just before Stop sends ABORT. COMPLETE
+            // alone allows background children, so confirm an empty Job separately.
+            if (session) {
+              JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting;
+              if (ReadJobAccounting(job, out accounting) && accounting.ActiveProcesses == 0) Send(writer, "ENDED");
+            }
             // COMPLETE carries the target result; a successful guard protocol
             // exits zero so the launcher can distinguish it from guard failure.
             return 0;

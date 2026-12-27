@@ -439,6 +439,8 @@ const TERMINAL_CHILD_WORK_STATES = new Set([
 export function reconcileChildWorkSnapshot(
   sessions: ReadonlyArray<{ threadId: string; childWork?: SessionChildWork }>,
   station?: StationStateSource,
+  /** Set where only this session was asked for: no other can be missing. */
+  askedFor?: string,
 ): void {
   for (const session of sessions) {
     applySnapshotChildWork(
@@ -452,7 +454,11 @@ export function reconcileChildWorkSnapshot(
     ...(partitions.get(stationPartitionKey(station))?.reporterChat.keys() ??
       []),
   ]) {
-    if (!listed.has(reporter)) forgetChildWorkForThread(reporter, station);
+    if (
+      !listed.has(reporter) &&
+      (askedFor === undefined || reporter === askedFor)
+    )
+      forgetChildWorkForThread(reporter, station);
   }
 }
 

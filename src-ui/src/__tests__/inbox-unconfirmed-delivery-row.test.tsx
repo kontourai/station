@@ -166,7 +166,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
         'The agent started this message.',
       ),
     );
-    expect(recheck).toHaveBeenCalledWith('turn-unconfirmed');
+    expect(recheck).toHaveBeenCalledWith('turn-unconfirmed', undefined, false);
   });
 
   it("the row's open button is described by the flag, so a screen reader hears it with the row", () => {
@@ -321,9 +321,10 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
           expect(screen.getByRole('status').textContent).toBe(sentence),
         );
       }
+      // A person pressed both, so neither counts as asked by itself.
       expect(recheck.mock.calls).toEqual([
-        ['turn-unconfirmed'],
-        ['turn-unconfirmed'],
+        ['turn-unconfirmed', undefined, false],
+        ['turn-unconfirmed', undefined, false],
       ]);
       expect(fetchSpy).not.toHaveBeenCalled();
       expect(enqueue).not.toHaveBeenCalled();

@@ -35,6 +35,7 @@ import {
   draftQuoteKeys,
   parseDraftQuote,
 } from '../../utils/answer-quotes';
+import { branchLabel } from '../../utils/branchLabel';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import {
   type SelectableModel,
@@ -174,7 +175,7 @@ function leftBehind(
       ? `${uncommitted} uncommitted change${uncommitted === 1 ? '' : 's'}`
       : undefined,
     status.ahead > 0
-      ? `${status.ahead} unpushed commit${status.ahead === 1 ? '' : 's'} on ${status.branch}`
+      ? `${status.ahead} unpushed commit${status.ahead === 1 ? '' : 's'} on ${branchLabel(status)}`
       : undefined,
   ].filter(Boolean);
   return parts.length

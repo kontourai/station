@@ -154,7 +154,7 @@ import {
   authorityPersistenceKey,
   buildAuthorityNamespace,
 } from '../lib/authorityNamespace';
-import { clearAfterRefusal } from '../lib/clearAfterRefusal';
+import { clearAfterRefusal, keepSavedData } from '../lib/clearAfterRefusal';
 import { resolveLocalUiSession } from '../lib/local-ui-bootstrap';
 import {
   clearOfflineReading,
@@ -492,6 +492,7 @@ export function AuthorityQueryProvider({
     if (liveObservation) {
       provenRef.current[connectionId] = liveObservation;
       allowStationQueries(liveObservation.environmentId, true);
+      keepSavedData(apiBase, liveObservation.environmentId);
     }
     // It asks the address which Station refused, because another one may answer
     // there now, and that must not erase what this one saved.

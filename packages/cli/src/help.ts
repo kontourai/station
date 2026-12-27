@@ -86,8 +86,6 @@ const VERBS: Record<string, VerbSpec> = {
       'Options:',
       '  --clean               Wipe and rebuild before starting',
       '  --force               Skip confirmation prompt (use with --clean)',
-      '  --allow-shared-home   Start even though another live instance owns this home',
-      '                        (default: refuse — concurrent writers silently lose data)',
       '  --allow-default-home-clean',
       '                        Explicitly allow deleting the selected channel default home',
       '  --build               Force rebuild before starting',

@@ -8,6 +8,7 @@ import type {
 import type { ReactNode } from 'react';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { formatDateTime } from '../utils/relativeTime';
+import { AUTOMATION_TRIGGER_LABELS } from './automationTriggerLabels';
 import './AutomationStepList.css';
 
 /** Whether the `automation-steps` Feature Preview is on. */
@@ -71,17 +72,6 @@ export function AutomationStepList({
   );
 }
 
-const triggers: Record<AutomationEventType, string> = {
-  'github.workflow_run.completed': 'Workflow completed',
-  'github.check_suite.completed': 'Check suite completed',
-  'github.issue.opened': 'Issue opened',
-  'github.pull_request.opened': 'Pull request opened',
-  'github.pull_request.synchronize': 'Pull request updated',
-  'github.pull_request.closed': 'Pull request closed',
-  'github.pull_request.reopened': 'Pull request reopened',
-  'github.pull_request.ready_for_review': 'Pull request ready for review',
-};
-
 export function TeamRunDetails({
   action,
   trigger,
@@ -101,7 +91,7 @@ export function TeamRunDetails({
     ['Team', responsibility.team],
     ['Accountable owner', facts?.ownerName ?? responsibility.owner.principalId],
     ['Reviewer', facts?.reviewerName ?? responsibility.reviewer.principalId],
-    ['Trigger', triggers[trigger]],
+    ['Trigger', AUTOMATION_TRIGGER_LABELS[trigger]],
     ['Source', sourceId],
     ...(!task ? [['Agent', action.agentId]] : []),
     ['Runs on', `This Station · Project ${action.projectId}`],

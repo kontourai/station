@@ -288,11 +288,6 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   line-height: var(--st-leading-tight);
   overflow-wrap: anywhere;
 }
-.pull-request-review__title:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
 .pull-request-review__bar-actions {
   display: flex;
   flex: 0 0 auto;

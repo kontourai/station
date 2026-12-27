@@ -467,6 +467,8 @@ test('a rule with steps lists them read-only, and a rule without shows no steps'
   expect(stepped?.textContent).toContain('2 steps');
   fireEvent.click(within(stepped!).getByText('Team and steps'));
   expect(within(stepped!).getByText('Mira')).toBeTruthy();
+  // The same name as on a rule's row, from the one list.
+  expect(within(stepped!).getByText('Workflow run')).toBeTruthy();
   expect(within(stepped!).getByText('Jo')).toBeTruthy();
   expect(within(stepped!).getByText(/2 turns .*120 s/)).toBeTruthy();
   expect(within(stepped!).getByText(/2 across Station/)).toBeTruthy();

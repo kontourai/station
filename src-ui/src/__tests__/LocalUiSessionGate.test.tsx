@@ -19,6 +19,7 @@ import {
   LOCAL_UI_SESSION_HOST_RETRY_TOTAL_DELAY_MS,
 } from '../lib/local-ui-session-retry';
 import { PlatformBootstrap } from '../platform/PlatformProfileContext';
+import { accessRequests } from './accessRequests';
 
 function ProtectedDataProbe({ onMount }: { onMount: () => void }) {
   useEffect(onMount, [onMount]);
@@ -154,7 +155,7 @@ describe('LocalUiSessionGate (station#2093)', () => {
       screen.getByRole('button', { name: /No code\? Ask for access/ }),
     ).toBeTruthy();
     expect(protectedMount).not.toHaveBeenCalled();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(accessRequests(fetchMock)).toHaveLength(1);
     expect(fetchMock).toHaveBeenCalledWith(
       'http://127.0.0.1:42693/api/system/identity',
       {
@@ -186,13 +187,13 @@ describe('LocalUiSessionGate (station#2093)', () => {
     first.unmount();
     renderGate(<RemovalProbe />);
     await screen.findByRole('heading', { name: 'Connect to your Station' });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(accessRequests(fetchMock)).toHaveLength(1);
     await act(async () => {
       window.location.hash = `#station-ui-bootstrap=${'b'.repeat(43)}`;
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
     await screen.findByRole('button', { name: 'Confirm removal' });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(accessRequests(fetchMock)).toHaveLength(2);
   });
 
   test('mounts protected providers after the launcher capability creates the session', async () => {
@@ -266,7 +267,7 @@ describe('LocalUiSessionGate (station#2093)', () => {
       /request.*access/i,
     );
     expect(protectedMount).not.toHaveBeenCalled();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(accessRequests(fetchMock)).toHaveLength(1);
   });
 });
 

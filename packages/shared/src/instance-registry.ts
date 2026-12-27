@@ -494,6 +494,29 @@ export function entryOwnedByLiveProcess(
 }
 
 /**
+ * The Station that runs on this home, by the registry's word and the proof of
+ * its process. One from before `station.lock` holds no lock: only this says
+ * that it's there. The caller's own process doesn't count, nor what `counts`
+ * leaves out.
+ */
+export function stationRunningOn(
+  home: string,
+  counts: (entry: InstanceConfig, id: string) => boolean = () => true,
+): InstanceConfig | undefined {
+  try {
+    return Object.entries(readInstanceRegistry(home).instances).find(
+      ([id, entry]) =>
+        entry.status !== 'stopped' &&
+        counts(entry, id) &&
+        entryOwnedByLiveProcess(entry, process.pid),
+    )?.[1];
+  } catch {
+    // A registry nobody can read says nothing about a running Station.
+    return undefined;
+  }
+}
+
+/**
  * Whether an ephemeral registry record is demonstrably left by a process that
  * is no longer its owner.  This deliberately does not infer liveness from a
  * port, command line, or an unpaired PID: those probes could target an

@@ -438,7 +438,8 @@ below.
 
 `GET /api/account-auth` returns the provider descriptor, including its version.
 `GET /api/account-auth/session` authenticates and returns the current person,
-issuer, expiry and verified contacts. It exposes neither a session token nor
+issuer, expiry, verified contacts and the Station's name, if one was set. It
+exposes neither a session token nor
 the private session record ID. With no adapter configured, these routes return
 501. A missing/invalid account returns 401; provider unavailability returns 503.
 
@@ -966,6 +967,9 @@ if the invitation is unavailable. Station clears that invitation from this tab
 and checks your current account and browser. You can also bookmark a member
 link to return directly to a shared Task.
 
+If you were invited and open the Station's plain address, choose **Were you
+invited?** and sign in. If you're already signed in, your own page opens.
+
 On a local username and password invitation, choose **Existing account** or
 **Create an account**. Choose **Create account** to sign in with the new
 username, or **Passkey** if offered. Check the signed-in account, Project and
@@ -975,7 +979,9 @@ sign-in follow the provider's own steps.
 
 If this browser needs approval, choose **Set up browser** if shown. Check
 the browser name and choose **Request access**. Share the six-digit number
-only with the person who runs the Station. Opening the form sends no request. Once
+only with the person who runs the Station. Opening the form sends no request.
+You can reload or come back in the same browser while you wait: the page shows
+the same number until the request expires, then offers **Ask again**. Once
 approved, a Project link opens that Project. A Task link opens its Brief.
 Choose **Chat** to read the discussion. Your own replies are marked **You**.
 When replies are enabled, you can send one from either tab.
