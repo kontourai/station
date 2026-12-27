@@ -60,7 +60,11 @@ export function CompanionPane({
     return () => clearTimeout(timeout);
   }, [state, loadId]);
   useLayoutEffect(() => {
-    if (state !== 'opening' || !loadId || !origin) return;
+    if ((state !== 'opening' && state !== 'open') || !loadId || !origin) return;
+    let missed = 0;
+    function reset() {
+      missed = 0;
+    }
     function ready(event: MessageEvent) {
       if (
         frame.current &&
@@ -70,16 +74,37 @@ export function CompanionPane({
         event.data.loadId === loadId &&
         currentLoad.current === loadId &&
         authorize()
-      )
-        set('open');
+      ) {
+        reset();
+        if (state === 'opening') set('open');
+      }
     }
-    window.addEventListener('message', ready);
-    if (authorize())
+    const check = () => {
+      if (!authorize() || currentLoad.current !== loadId) return;
       frame.current?.contentWindow?.postMessage(
         { type: 'station-companion-check', loadId },
         origin,
       );
-    return () => window.removeEventListener('message', ready);
+    };
+    window.addEventListener('message', ready);
+    if (state === 'opening') {
+      check();
+      return () => window.removeEventListener('message', ready);
+    }
+    // A navigation can paint a different site and never finish loading.
+    // Hide on silence, keeping the same frame for a busy app to recover.
+    document.addEventListener('visibilitychange', reset);
+    const timer = setInterval(() => {
+      if (document.hidden) return reset();
+      if (missed >= 2) return set('opening');
+      missed += 1;
+      check();
+    }, 1000);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', reset);
+      window.removeEventListener('message', ready);
+    };
   }, [state, origin, authorize, loadId]);
   if (!url)
     return (

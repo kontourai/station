@@ -357,7 +357,9 @@ The portable fields sit at the root; everything Station reads sits under
 
 An Agent Plugins manifest refuses the legacy `layout` and `layouts` fields.
 
-### Open a private companion on iPhone
+<a id="open-a-private-companion-on-iphone"></a>
+
+### Open a private companion on iOS
 
 A plugin with a separate sign-in can add `"companionPort": 8445` to a
 `plugin-component` pane. Give that renderer a unique name. Both the Station
@@ -380,8 +382,12 @@ loading. After each load, Station hides the frame and sends
 Within 15 seconds, reply with `{ type: "station-companion-ready", loadId }`
 using the same number. This public number identifies the load. Station
 checks the sending window, HTTPS origin and number before showing the page.
-This frame
-allows scripts, forms and same-origin access to the app's own site. Station
+Answer every check. Station repeats it about once a second while the page
+is shown, with the same number. After two missed replies, Station hides the
+frame and asks again. A reply within 15 seconds restores the same frame.
+Otherwise Station removes it. Checks pause while Station is in the background.
+
+The frame allows scripts, forms and same-origin access to the app's own site. Station
 passes no credentials or SDK bridge. Plan for blocked third-party storage
 and offer a way to revoke sessions. **Close app** removes the frame.
 

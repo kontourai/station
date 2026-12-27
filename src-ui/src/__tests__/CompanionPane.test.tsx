@@ -24,6 +24,7 @@ vi.mock('../contexts/NavigationContext', () => ({
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -199,3 +200,95 @@ test.each(['macos', 'linux', 'android', 'unknown'])(
     expect(screen.queryByRole('button', { name: 'Open app' })).toBeNull();
   },
 );
+
+async function openCompanion() {
+  await mount('https://studio.example.ts.net:8443');
+  const open = await screen.findByRole('button', { name: 'Open app' });
+  vi.useFakeTimers();
+  fireEvent.click(open);
+  const frame = screen.getByTitle('closet') as HTMLIFrameElement;
+  if (!frame.contentWindow) throw Error('No frame window');
+  const post = vi
+    .spyOn(frame.contentWindow, 'postMessage')
+    .mockImplementation(() => {});
+  const address = new URL(frame.src).origin;
+  function answer(origin = address, loadId = 1, source = frame.contentWindow) {
+    fireEvent(
+      window,
+      new MessageEvent('message', {
+        source,
+        origin,
+        data: { type: 'station-companion-ready', loadId },
+      }),
+    );
+  }
+  function advance(ms: number) {
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  }
+  fireEvent.load(frame);
+  answer();
+  expect(frame.hidden).toBe(false);
+  post.mockClear();
+  return { frame, answer, advance, post, address };
+}
+
+test('without another load, silence hides the page and eventually removes it', async () => {
+  const { frame, answer, advance, post, address } = await openCompanion();
+  advance(2000);
+  expect(post).toHaveBeenCalledTimes(2);
+  answer('https://foreign.example');
+  answer(address, 2);
+  answer(address, 1, window);
+  advance(1000);
+  expect(frame.hidden).toBe(true);
+  expect(post).toHaveBeenCalledTimes(3);
+  expect(post).toHaveBeenLastCalledWith(
+    { type: 'station-companion-check', loadId: 1 },
+    address,
+  );
+  advance(14999);
+  expect(screen.getByTitle('closet')).toBe(frame);
+  advance(1);
+  expect(document.querySelector('iframe')).toBeNull();
+});
+
+test('a busy companion can resume in the same frame and keep answering until closed', async () => {
+  const { frame, answer, advance, post, address } = await openCompanion();
+  advance(3000);
+  expect(frame.hidden).toBe(true);
+  advance(14000);
+  answer();
+  expect(screen.getByTitle('closet')).toBe(frame);
+  post.mockClear();
+  for (let i = 1; i <= 20; i++) {
+    advance(1000);
+    expect(post).toHaveBeenCalledTimes(i);
+    expect(post).toHaveBeenLastCalledWith(
+      { type: 'station-companion-check', loadId: 1 },
+      address,
+    );
+    answer();
+    expect(frame.hidden).toBe(false);
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Close app' }));
+  advance(5000);
+  expect(post).toHaveBeenCalledTimes(20);
+});
+
+test('background silence does not count against the page after resuming', async () => {
+  const { frame, advance, post } = await openCompanion();
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  advance(2000);
+  hidden.mockReturnValue(true);
+  fireEvent(document, new Event('visibilitychange'));
+  advance(30000);
+  expect(post).toHaveBeenCalledTimes(2);
+  hidden.mockReturnValue(false);
+  fireEvent(document, new Event('visibilitychange'));
+  advance(2000);
+  expect(frame.hidden).toBe(false);
+  advance(1000);
+  expect(frame.hidden).toBe(true);
+});
