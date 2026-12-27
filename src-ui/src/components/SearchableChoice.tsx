@@ -128,7 +128,7 @@ export function SearchableChoice({
           event.preventDefault();
           setOpen(true);
         }}
-        className={`choice-trigger searchable-choice__trigger${label ? ' choice-trigger--field' : ''}`}
+        className={`choice-trigger searchable-choice__trigger${id === undefined ? '' : ' choice-trigger--field'}`}
       >
         {trigger ?? <span className="choice-menu__value">{current}</span>}
         <ArrowDownGlyph className="choice-caret" />

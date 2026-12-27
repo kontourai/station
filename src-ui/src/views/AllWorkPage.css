@@ -39,7 +39,7 @@
 }
 
 .all-work__choices
-  button.choice-trigger:is(.choice-trigger--field, .choice-menu),
+  button.choice-trigger:is(.searchable-choice__trigger, .choice-menu),
 .all-work__search input.control {
   background: var(--k-panel);
   min-block-size: max(var(--touch-target-min, 0px), var(--st-control-h));
