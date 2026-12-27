@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   chmodSync,
   closeSync,
@@ -6,6 +7,7 @@ import {
   constants as fsConstants,
   fstatSync,
   fsyncSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   openSync,
@@ -13,6 +15,7 @@ import {
   readFileSync,
   realpathSync,
   renameSync,
+  rmSync,
   statSync,
   unlinkSync,
   writeFileSync,
@@ -50,6 +53,8 @@ function ensureWindowsProfileDirectories(home: string): void {
 }
 
 export const MAX_PROFILE_NAME_LENGTH = 64;
+/** Another process holds the saved Stations, or one that ended just did. */
+export const PROFILE_STORE_BUSY_CODE = 'PROFILE_STORE_BUSY';
 const PROFILE_NAME_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 const PROFILE_STORE_LOCK_STALE_MS = 5 * 60 * 1_000;
 // How long a cold start keeps retrying while a LIVE sibling holds genesis
@@ -286,6 +291,67 @@ function holdsOnlyIdentities(directory: string): boolean {
   });
 }
 
+const TEMPORARY_SUFFIX =
+  /^\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.tmp$/;
+
+/**
+ * Creates an owner-only file at `path` with all of `contents`, or returns
+ * false when something is already there. It is written and protected under a
+ * temporary name and then linked into place, so a process ended at any moment
+ * leaves either no file or a whole one. On Windows the protection step starts
+ * PowerShell and can take seconds.
+ */
+function createWholeOwnerOnlyFile(path: string, contents: string): boolean {
+  const temporary = `${path}.${randomUUID()}.tmp`;
+  try {
+    const fd = openSync(
+      temporary,
+      fsConstants.O_WRONLY |
+        fsConstants.O_CREAT |
+        fsConstants.O_EXCL |
+        (fsConstants.O_NOFOLLOW ?? 0),
+      0o600,
+    );
+    try {
+      fchmodSync(fd, 0o600);
+      hardenWindowsPathsTrusted(windowsTrustRun, [
+        { kind: 'file', path: temporary },
+      ]);
+      writeFileSync(fd, contents, 'utf8');
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    linkSync(temporary, path);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw error;
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
+
+/**
+ * Removes the temporaries of `path` that ended processes left behind. Callers
+ * pass a minimum age unless they hold the lock every writer of `path` takes.
+ */
+function removeLeftTemporaries(path: string, minAgeMs: number): void {
+  const directory = dirname(path);
+  if (!existsSync(directory)) return;
+  for (const name of readdirSync(directory)) {
+    if (
+      !name.startsWith(basename(path)) ||
+      !TEMPORARY_SUFFIX.test(name.slice(basename(path).length))
+    )
+      continue;
+    const temporary = join(directory, name);
+    const info = lstatSync(temporary, { throwIfNoEntry: false });
+    if (info?.isFile() && Date.now() - info.mtimeMs >= minAgeMs)
+      rmSync(temporary, { force: true });
+  }
+}
+
 function writeProfileStoreGenesisMarker(home: string): void {
   ensureTrustedProfileStoreRoot(home);
   const marker = profileStoreGenesisMarkerPath(home);
@@ -293,32 +359,17 @@ function writeProfileStoreGenesisMarker(home: string): void {
     profileStoreGenesisMarkerExists(home);
     return;
   }
-  const descriptor = openSync(
-    marker,
-    fsConstants.O_WRONLY |
-      fsConstants.O_CREAT |
-      fsConstants.O_EXCL |
-      (fsConstants.O_NOFOLLOW ?? 0),
-    0o600,
-  );
-  try {
-    fchmodSync(descriptor, 0o600);
-    hardenWindowsPathsTrusted(windowsTrustRun, [
-      { kind: 'file', path: marker },
-    ]);
-    writeFileSync(descriptor, PROFILE_STORE_GENESIS_SIGNATURE, 'utf8');
-    fsyncSync(descriptor);
-    // A file fsync does not make its newly-created directory entry durable on
-    // POSIX. Persist both the root entry and (when the root was just born) its
-    // parent before an empty profile document can follow.
-    fsyncDirectorySync(home);
-    // `/tmp` is a lexical symlink to `/private/tmp` on macOS. Fsync the
-    // resolved parent so this durability step does not strand a marker with no
-    // initial document on an otherwise valid first-install root.
-    fsyncDirectorySync(realpathSync(dirname(home)));
-  } finally {
-    closeSync(descriptor);
+  if (!createWholeOwnerOnlyFile(marker, PROFILE_STORE_GENESIS_SIGNATURE)) {
+    profileStoreGenesisMarkerExists(home);
+    return;
   }
+  // A file fsync does not make its newly-created directory entry durable on
+  // POSIX. Persist both the root entry and (when the root was just born) its
+  // parent.
+  fsyncDirectorySync(home);
+  // `/tmp` is a lexical symlink to `/private/tmp` on macOS. Fsync the
+  // resolved parent.
+  fsyncDirectorySync(realpathSync(dirname(home)));
 }
 
 function withProfileStoreGenesisLock<T>(home: string, callback: () => T): T {
@@ -333,11 +384,12 @@ function withProfileStoreGenesisLock<T>(home: string, callback: () => T): T {
   // A live sibling Desktop or CLI initializer may not yet have published its
   // marker/document. Wait boundedly for that winner rather than turning a
   // healthy three-channel cold start into a spurious failure.
-  const descriptor = acquireExclusiveProfileStoreLockWithin(
-    path,
-    profileStoreLockTiming.genesisWaitMs,
-  );
-  if (descriptor === undefined) {
+  if (
+    !acquireExclusiveProfileStoreLockWithin(
+      path,
+      profileStoreLockTiming.genesisWaitMs,
+    )
+  ) {
     throw new Error(
       'saved Station genesis is busy; retry after the other client finishes.',
     );
@@ -345,7 +397,6 @@ function withProfileStoreGenesisLock<T>(home: string, callback: () => T): T {
   try {
     return callback();
   } finally {
-    closeSync(descriptor);
     try {
       unlinkSync(path);
     } catch {
@@ -380,35 +431,27 @@ export function ensureProfileStoreGenesis(
         writeProfileStoreGenesisMarker(home);
       return;
     }
-    const markerExists = profileStoreGenesisMarkerExists(home);
-    if (markerExists || !profileStoreGenesisAdmissible(home)) {
+    // Only a genesis writes these, and this process holds its lock.
+    removeLeftTemporaries(path, 0);
+    if (
+      profileStoreGenesisMarkerExists(home) ||
+      !profileStoreGenesisAdmissible(home)
+    ) {
       throw new Error(
         'saved Station metadata is missing from an initialized or in-progress shared root; restore profiles.json before changing saved Stations.',
       );
     }
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-    writeProfileStoreGenesisMarker(home);
-    const descriptor = openSync(
+    // The document comes first and the marker last. A marker without a
+    // document means a lost store and is refused above, so a genesis cut off
+    // half-way must never leave one. The next genesis adds a missing marker.
+    createWholeOwnerOnlyFile(
       path,
-      fsConstants.O_WRONLY |
-        fsConstants.O_CREAT |
-        fsConstants.O_EXCL |
-        (fsConstants.O_NOFOLLOW ?? 0),
-      0o600,
+      `${JSON.stringify(emptyStationProfileStore())}\n`,
     );
-    try {
-      fchmodSync(descriptor, 0o600);
-      hardenWindowsPathsTrusted(windowsTrustRun, [{ kind: 'file', path }]);
-      writeFileSync(
-        descriptor,
-        `${JSON.stringify(emptyStationProfileStore())}\n`,
-        'utf8',
-      );
-      fsyncSync(descriptor);
-      fsyncDirectorySync(dirname(path));
-    } finally {
-      closeSync(descriptor);
-    }
+    fsyncDirectorySync(dirname(path));
+    fsyncDirectorySync(home);
+    writeProfileStoreGenesisMarker(home);
   });
 }
 
@@ -635,43 +678,30 @@ function resolveProfileLockOwnerBirth(): string {
   return own.identity.start;
 }
 
-function createExclusiveProfileStoreLock(path: string): number | undefined {
-  // Resolve the identity before creating the file, so a slow or failed probe
-  // never holds (or briefly publishes an empty) lock.
+/** Far beyond any acquisition, so no live process can still need the file. */
+const LOCK_TEMPORARY_MIN_AGE_MS = 24 * 60 * 60 * 1_000;
+
+/**
+ * Puts this process's lock at `path`, or returns false when one is already
+ * there. A lock always names its owner: an empty one can only be a leftover
+ * of an earlier version.
+ */
+function createExclusiveProfileStoreLock(path: string): boolean {
+  // Contention is the common failure, and answering it must stay cheap. The
+  // link still decides.
+  if (lstatSync(path, { throwIfNoEntry: false })) return false;
+  // Resolve the identity before creating anything, so a slow or failed probe
+  // never holds a lock.
   const birth = resolveProfileLockOwnerBirth();
-  try {
-    const fd = openSync(
-      path,
-      fsConstants.O_WRONLY |
-        fsConstants.O_CREAT |
-        fsConstants.O_EXCL |
-        (fsConstants.O_NOFOLLOW ?? 0),
-      0o600,
-    );
-    try {
-      fchmodSync(fd, 0o600);
-      hardenWindowsPathsTrusted(windowsTrustRun, [{ kind: 'file', path }]);
-      writeFileSync(
-        fd,
-        `${JSON.stringify({
-          schemaVersion: 2,
-          pid: process.pid,
-          birth,
-          createdAt: Date.now(),
-        } satisfies ProfileStoreLock)}\n`,
-        'utf-8',
-      );
-      fsyncSync(fd);
-      return fd;
-    } catch (error) {
-      closeSync(fd);
-      unlinkSync(path);
-      throw error;
-    }
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return undefined;
-    throw error;
-  }
+  return createWholeOwnerOnlyFile(
+    path,
+    `${JSON.stringify({
+      schemaVersion: 2,
+      pid: process.pid,
+      birth,
+      createdAt: Date.now(),
+    } satisfies ProfileStoreLock)}\n`,
+  );
 }
 
 /**
@@ -681,10 +711,11 @@ function createExclusiveProfileStoreLock(path: string): number | undefined {
  */
 function reclaimStaleProfileStoreLockAt(path: string): boolean {
   const guardPath = reclaimGuardPathForLock(path);
-  let guardFd = createExclusiveProfileStoreLock(guardPath);
-  const staleGuard =
-    guardFd === undefined ? reclaimableProfileStoreLock(guardPath) : undefined;
-  if (guardFd === undefined && staleGuard) {
+  let guarded = createExclusiveProfileStoreLock(guardPath);
+  const staleGuard = guarded
+    ? undefined
+    : reclaimableProfileStoreLock(guardPath);
+  if (staleGuard) {
     try {
       const current = lstatSync(guardPath);
       if (current.dev !== staleGuard.dev || current.ino !== staleGuard.ino)
@@ -693,9 +724,9 @@ function reclaimStaleProfileStoreLockAt(path: string): boolean {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
-    guardFd = createExclusiveProfileStoreLock(guardPath);
+    guarded = createExclusiveProfileStoreLock(guardPath);
   }
-  if (guardFd === undefined) return false;
+  if (!guarded) return false;
   try {
     const staleLock = reclaimableProfileStoreLock(path);
     if (!staleLock) return false;
@@ -708,7 +739,6 @@ function reclaimStaleProfileStoreLockAt(path: string): boolean {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
     throw error;
   } finally {
-    closeSync(guardFd);
     try {
       unlinkSync(guardPath);
     } catch {
@@ -727,14 +757,24 @@ function reclaimStaleProfileStoreLockAt(path: string): boolean {
 function acquireExclusiveProfileStoreLockWithin(
   path: string,
   waitMs: number,
-): number | undefined {
+): boolean {
   const { reclaimProbeIntervalMs } = profileStoreLockTiming;
   const deadline = performance.now() + waitMs;
   let reclaimed = false;
   let nextProbeAt = Number.NEGATIVE_INFINITY;
   while (true) {
-    const descriptor = createExclusiveProfileStoreLock(path);
-    if (descriptor !== undefined) return descriptor;
+    if (createExclusiveProfileStoreLock(path)) {
+      try {
+        removeLeftTemporaries(path, LOCK_TEMPORARY_MIN_AGE_MS);
+        removeLeftTemporaries(
+          reclaimGuardPathForLock(path),
+          LOCK_TEMPORARY_MIN_AGE_MS,
+        );
+      } catch {
+        // Housekeeping must never cost the lock that was just taken.
+      }
+      return true;
+    }
     const now = performance.now();
     const expired = now >= deadline;
     if (!reclaimed && (now >= nextProbeAt || expired)) {
@@ -746,7 +786,7 @@ function acquireExclusiveProfileStoreLockWithin(
         continue;
       }
     }
-    if (expired || performance.now() >= deadline) return undefined;
+    if (expired || performance.now() >= deadline) return false;
     napSync(
       Math.max(
         1,
@@ -756,25 +796,23 @@ function acquireExclusiveProfileStoreLockWithin(
   }
 }
 
-function acquireProfileStoreLock(
-  home: string,
-  waitMs: number,
-): { fd: number; path: string } {
+function acquireProfileStoreLock(home: string, waitMs: number): string {
   const path = lockPath(home);
   ensureWindowsProfileDirectories(home);
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   assertTrustedProfileStoreParent(profilesPath(home));
-  const fd = acquireExclusiveProfileStoreLockWithin(path, waitMs);
-  if (fd === undefined) {
-    throw new Error(
-      `saved Station store is busy: ${path}. Retry after the other client finishes.`,
+  if (!acquireExclusiveProfileStoreLockWithin(path, waitMs)) {
+    throw Object.assign(
+      new Error(
+        `saved Station store is busy: ${path}. Retry after the other client finishes.`,
+      ),
+      { code: PROFILE_STORE_BUSY_CODE },
     );
   }
   try {
     assertWindowsPathsTrusted(windowsTrustRun, [{ kind: 'file', path }]);
-    return { fd, path };
+    return path;
   } catch (error) {
-    closeSync(fd);
     try {
       unlinkSync(path);
     } catch {
@@ -809,9 +847,8 @@ export function withProfileStoreLock<T>(
   try {
     return callback();
   } finally {
-    closeSync(lock.fd);
     try {
-      unlinkSync(lock.path);
+      unlinkSync(lock);
     } catch {
       // A retained lock is safer than silently proceeding through a concurrent write.
     }

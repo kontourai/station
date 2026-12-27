@@ -39,6 +39,7 @@ import {
   StationUpdateLauncherBusyError,
   settleStationHomeUpdateWhenReleased,
 } from '@kontourai/station-shared/station-home-update-settle';
+import { PROFILE_STORE_BUSY_CODE } from '../../packages/cli/src/commands/profile-store.js';
 import { quarantineLegacyServiceManifest } from './legacy-service-manifest-quarantine.js';
 
 type Operation =
@@ -226,14 +227,13 @@ function redactedCode(
   | 'UPDATE_SERVICE_RUNNING'
   | 'UPDATE_ALREADY_SETTLED'
   | 'SUPERVISOR_IDENTITY_UNAVAILABLE'
+  | 'PROFILE_STORE_BUSY'
   | 'OPERATION_FAILED' {
-  if (
-    error &&
-    typeof error === 'object' &&
-    'code' in error &&
-    error.code === 'SUPERVISOR_IDENTITY_UNAVAILABLE'
-  )
-    return 'SUPERVISOR_IDENTITY_UNAVAILABLE';
+  if (error && typeof error === 'object' && 'code' in error) {
+    if (error.code === 'SUPERVISOR_IDENTITY_UNAVAILABLE')
+      return 'SUPERVISOR_IDENTITY_UNAVAILABLE';
+    if (error.code === PROFILE_STORE_BUSY_CODE) return 'PROFILE_STORE_BUSY';
+  }
   if (
     error instanceof StationHomeResetRequiredError ||
     error instanceof StationHomeSchemaDowngradeError

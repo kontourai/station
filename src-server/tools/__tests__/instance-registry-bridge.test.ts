@@ -447,6 +447,11 @@ describe('instance registry bridge legacy manifest transaction (archive#4457)', 
       root: stationRoot,
     });
     expect(heldProfile.status).toBe(1);
+    // Its own code, so the app can wait instead of blaming the data folder.
+    expect(JSON.parse(heldProfile.stdout)).toEqual({
+      ok: false,
+      error: { code: 'PROFILE_STORE_BUSY' },
+    });
     const registry = acquireFileMutationLock(
       `${resolveInstanceRegistryPath(fixture.home)}.mutation`,
     );
