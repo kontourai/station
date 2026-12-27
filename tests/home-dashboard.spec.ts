@@ -1189,6 +1189,30 @@ for (const width of [390, 1440]) {
           updatedAt: at,
         },
       ],
+      answers: async (target) => {
+        const read = (path: string, data: unknown) =>
+          target.route(`**/api/connections/agent/codex/${path}`, (route) =>
+            route.request().method() === 'GET'
+              ? route.fulfill(json(data))
+              : route.fallback(),
+          );
+        // An account that is signed in would close the sign-in at once.
+        await read('accounts*', {
+          engine: 'codex',
+          activeProfileRef: null,
+          allowed: { signIn: true },
+          accounts: [
+            {
+              ref: null,
+              label: 'Default account',
+              authState: 'unauthenticated',
+              login: 'device-code',
+              signInAllowed: true,
+            },
+          ],
+        });
+        await read('account-login*', { login: null });
+      },
     });
     const needs = part(page, 'Needs you 7');
     // Nothing on that engine works until then, so it is the first row.
@@ -1201,15 +1225,16 @@ for (const width of [390, 1440]) {
       part(page, /^Finished/).getByText('Check links in the docs'),
     ).toHaveCount(0);
     const signIn = row.getByRole('button', { name: 'Sign in to Codex' });
-    const { width: wide, height } = await box(signIn);
-    expect(height).toBeGreaterThanOrEqual(width === 390 ? 44 : 28);
-    // As wide as the buttons under it.
-    expect(wide).toBe(
-      (await box(needs.getByRole('button', { name: /^Answer:/ }).first()))
-        .width,
-    );
+    // As large as the buttons under it.
+    const answer = needs.getByRole('button', { name: /^Answer:/ }).first();
+    const size = async (button: Locator) => {
+      const { width: wide, height: high } = await box(button);
+      return { wide, high };
+    };
+    expect(await size(signIn)).toEqual(await size(answer));
     await signIn.click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    const dialog = page.getByRole('dialog', { name: 'Sign in to Codex' });
+    await expect(dialog.getByRole('button').first()).toBeVisible();
     await expect(page).toHaveURL(/\/$/);
   });
 }
