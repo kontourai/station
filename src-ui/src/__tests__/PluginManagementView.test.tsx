@@ -117,7 +117,7 @@ function baseViewModel(overrides: Record<string, unknown> = {}) {
     setInstallSourceAndReset: vi.fn(),
     setLayoutAssignment: vi.fn(),
     setPreviewData: vi.fn(),
-    setRemoveConfirm: vi.fn(),
+    askToRemove: vi.fn(),
     setRevokeConfirm: vi.fn(),
     setSearch: vi.fn(),
     setShowFolderPicker: vi.fn(),
@@ -309,6 +309,70 @@ describe('the double-empty rule (station#4463 slice 2)', () => {
 });
 
 describe('rejected installed plugins', () => {
+  test('a plugin another Station may still be changing asks for that first, and offers nothing else', () => {
+    const rejected = {
+      status: 'rejected' as const,
+      name: 'alpha',
+      displayName: 'alpha',
+      changeUnconfirmed: 'change-1',
+      rejection: {
+        code: 'malformed-json' as const,
+        reason: 'plugin.json contains malformed JSON.',
+        recovery: {
+          kind: 'repair-manifest' as const,
+          instruction: 'Repair plugin.json.',
+        },
+      },
+    };
+    viewModel = baseViewModel({
+      plugins: [rejected],
+      filtered: [rejected],
+      items: [{ id: 'rejected:alpha', name: 'alpha', subtitle: 'Not working' }],
+      selectedPlugin: 'rejected:alpha',
+      selected: rejected,
+    });
+    render(<PluginManagementView />);
+    const detail = within(
+      screen.getByRole('alert').closest<HTMLElement>('.detail-panel')!,
+    );
+    expect(
+      detail.getAllByRole('button').map((button) => button.textContent),
+    ).toEqual(['Confirm no other Station…']);
+  });
+
+  test('a plugin whose files are gone offers the two ways out and nothing that cannot work', () => {
+    const rejected = {
+      status: 'rejected' as const,
+      name: 'alpha',
+      displayName: 'alpha',
+      rejection: {
+        code: 'manifest-missing' as const,
+        reason: 'This plugin’s files are missing from Station’s data folder.',
+        recovery: {
+          kind: 'reinstall-plugin' as const,
+          instruction: 'Install it again, or remove it.',
+        },
+      },
+    };
+    viewModel = baseViewModel({
+      plugins: [rejected],
+      filtered: [rejected],
+      items: [{ id: 'rejected:alpha', name: 'alpha', subtitle: 'Not working' }],
+      selectedPlugin: 'rejected:alpha',
+      selected: rejected,
+    });
+    render(<PluginManagementView />);
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe(rejected.rejection.reason);
+    const detail = within(alert.closest<HTMLElement>('.detail-panel')!);
+    expect(
+      detail.getAllByRole('button').map((button) => button.textContent),
+    ).toEqual(expect.arrayContaining(['Remove', 'Install again']));
+    expect(
+      detail.queryByRole('button', { name: 'More plugin actions' }),
+    ).toBeNull();
+  });
+
   test('renders the exact reason and recovery action without valid-plugin controls', () => {
     const rejected = {
       status: 'rejected' as const,
@@ -332,7 +396,7 @@ describe('rejected installed plugins', () => {
         {
           id: 'rejected:Legacy_Plugin',
           name: 'Legacy_Plugin',
-          subtitle: `Rejected · ${rejected.rejection.reason}`,
+          subtitle: `Not working · ${rejected.rejection.reason}`,
         },
       ],
       selectedPlugin: 'rejected:Legacy_Plugin',
@@ -341,7 +405,7 @@ describe('rejected installed plugins', () => {
 
     render(<PluginManagementView />);
 
-    expect(screen.getByText('Rejected', { exact: true })).toBeTruthy();
+    expect(screen.getByText('Not working', { exact: true })).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain(
       'not a canonical plugin id',
     );
@@ -349,18 +413,23 @@ describe('rejected installed plugins', () => {
       screen.getByText(rejected.rejection.recovery.instruction),
     ).toBeTruthy();
     const detail = screen
-      .getByText(
-        'Installed files are present, but Station rejected plugin.json.',
-      )
+      .getByText('Installed, but this Station can’t use it.')
       .closest<HTMLElement>('.detail-panel');
     expect(detail).toBeTruthy();
+    // Both ways out are here: a plugin this Station refuses must not be stuck.
     expect(
-      within(detail!).queryByRole('button', { name: 'Remove' }),
-    ).toBeNull();
+      within(detail!).getByRole('button', { name: 'Remove' }),
+    ).toBeTruthy();
+    expect(
+      within(detail!).getByRole('button', { name: 'Install again' }),
+    ).toBeTruthy();
     expect(
       within(detail!).queryByRole('button', { name: /Update/ }),
     ).toBeNull();
-    screen.getByRole('button', { name: 'Reload plugins' }).click();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More plugin actions' }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Reload plugins' }));
     expect(reloadRejectedPlugin).toHaveBeenCalledOnce();
   });
 
@@ -703,7 +772,7 @@ describe('registry verification on the plugin detail (#1521)', () => {
     render(<PluginManagementView />);
     expect(
       screen.getByRole('region', { name: 'Source verification' }).textContent,
-    ).toContain('No verified source claim.');
+    ).toContain('Station can’t confirm where this plugin came from.');
   });
 });
 

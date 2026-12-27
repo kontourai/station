@@ -60,6 +60,8 @@ export async function reloadPlugins(): Promise<{
 export type { PluginInstallConsent } from '../client/plugins';
 
 import {
+  confirmInterruptedPluginChange,
+  deletePluginFilesPutAside,
   type PluginInstallConsent,
   type PluginRecoveryInput,
   recoverPlugin,
@@ -177,7 +179,12 @@ export function usePluginRegistryPreviewMutation() {
  */
 export type PluginLifecycleTarget =
   | string
-  | { name: string; proposalId?: string };
+  | {
+      name: string;
+      proposalId?: string;
+      /** Removal only: the row's `removalRevision`, as the person saw it. */
+      revision?: string;
+    };
 
 export function pluginLifecycleTargetName(
   target: PluginLifecycleTarget,
@@ -233,9 +240,10 @@ export function usePluginRemoveMutation() {
   return useMutation({
     mutationFn: async (target: PluginLifecycleTarget) => {
       const name = pluginLifecycleTargetName(target);
+      const revision = typeof target === 'string' ? '' : target.revision;
       const apiBase = await _getApiBase();
       const response = await authenticatedFetch(
-        `${apiBase}/api/plugins/${encodeURIComponent(name)}`,
+        `${apiBase}/api/plugins/${encodeURIComponent(name)}${revision ? `?revision=${revision}` : ''}`,
         { method: 'DELETE', ...proposalBody(target) },
       );
       const result = await response.json();
@@ -254,6 +262,8 @@ export function usePluginRemoveMutation() {
       if (typeof target !== 'string' && target.proposalId)
         invalidatePluginProposalQueries(queryClient);
     },
+    // A refused removal often means that this window shows an old row.
+    onError: () => queryClient.invalidateQueries({ queryKey: ['plugins'] }),
   });
 }
 
@@ -593,6 +603,29 @@ export function useAddProjectLayoutFromPluginMutation(
     onError: (error, variables) => {
       options?.onError?.(error, variables);
     },
+  });
+}
+
+/** A person confirms that no other Station is changing this plugin. */
+export function useConfirmInterruptedPluginChangeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ name, change }: { name: string; change: string }) =>
+      confirmInterruptedPluginChange(await _getApiBase(), name, change),
+    // A refusal can mean the row is out of date, so read it again either way.
+    onSettled: () => invalidatePluginQueries(queryClient),
+    retry: false,
+  });
+}
+
+/** A person deletes the earlier files Station put aside for a plugin. */
+export function useDeletePluginFilesPutAsideMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (name: string) =>
+      deletePluginFilesPutAside(await _getApiBase(), name),
+    onSettled: () => invalidatePluginQueries(queryClient),
+    retry: false,
   });
 }
 

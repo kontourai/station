@@ -11,6 +11,10 @@ import { canonicalPath } from '../../utils/path-containment.js';
 import { ContextSafetyError } from '../orchestration/context-safety.js';
 import {
   localManagedPluginAliases,
+  PluginChangeUnfinishedError,
+  PluginDataMissingError,
+  PluginFilesChangedError,
+  PluginFilesMissingError,
   resolveInstalledPluginRoot,
 } from './plugin-incarnation.js';
 import {
@@ -55,6 +59,25 @@ function rejection(
 export function describePluginManifestRejection(
   error: unknown,
 ): PluginManifestRejection {
+  if (error instanceof PluginChangeUnfinishedError)
+    return rejection('invalid-manifest', error.message, {
+      kind: 'reinstall-plugin',
+      instruction:
+        'Choose Reload plugins to let Station try again, install it again, or remove it.',
+    });
+  if (error instanceof PluginFilesChangedError)
+    return rejection('invalid-manifest', error.message, {
+      kind: 'reinstall-plugin',
+      instruction: 'Install it again, or remove it.',
+    });
+  if (error instanceof PluginFilesMissingError)
+    return rejection('manifest-missing', error.message, {
+      kind: 'reinstall-plugin',
+      instruction:
+        error instanceof PluginDataMissingError
+          ? 'Put the folder back and choose Reload plugins, or remove the plugin.'
+          : 'Install it again, or remove it.',
+    });
   // Filesystem diagnostics commonly include the `plugin.json` path. Classify
   // their stable error code before looking for JSON-related words in the
   // message, or an EACCES/EPERM read failure becomes a malformed-JSON claim.
@@ -145,7 +168,7 @@ export function describePluginManifestRejection(
           {
             kind: 'reinstall-plugin',
             instruction:
-              'Repair plugin.json if you maintain this plugin; otherwise remove its folder and reinstall a compatible version, then choose Reload plugins.',
+              'Install a version that works with this Station, or remove the plugin. If you maintain it, repair plugin.json, then choose Reload plugins.',
           },
         );
       default: {
@@ -160,7 +183,7 @@ export function describePluginManifestRejection(
     {
       kind: 'reinstall-plugin',
       instruction:
-        'Repair plugin.json if you maintain this plugin; otherwise remove its folder and reinstall a compatible version, then choose Reload plugins.',
+        'Install a version that works with this Station, or remove the plugin. If you maintain it, repair plugin.json, then choose Reload plugins.',
     },
   );
 }
@@ -226,7 +249,7 @@ export function scanInstalledPluginInventory(
     if (entry.isSymbolicLink()) {
       try {
         const installed = resolveInstalledPluginRoot(root, entry.name);
-        if (!installed) throw new Error('Selected installation is unavailable');
+        if (!installed) throw new PluginFilesChangedError();
         packageRoot = installed.packageRoot;
       } catch (error) {
         inventory.push({

@@ -59,8 +59,7 @@ function RegistryTrustBody({
   if (trust.state === 'none')
     return (
       <p className="plugin-registry-trust__note">
-        No verified source claim. Station has no verified source, signer or pin
-        for this {subject}.
+        Station can’t confirm where this plugin came from.
       </p>
     );
   const { receipt } = trust;

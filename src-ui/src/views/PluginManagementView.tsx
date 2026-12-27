@@ -94,7 +94,7 @@ export function PluginManagementView() {
     setInstallMessage,
     setInstallSourceAndReset,
     setLayoutAssignment,
-    setRemoveConfirm,
+    askToRemove,
     setSearch,
     setShowFolderPicker,
     setShowInstallModal,
@@ -255,7 +255,7 @@ export function PluginManagementView() {
             }
             onRemove={(name, trigger) => {
               removeReturnFocus.current = trigger ?? null;
-              setRemoveConfirm(name);
+              askToRemove(name);
             }}
             onRecoveryOutcome={setMessage}
             onToggleProviders={toggleExpandedProviders}
@@ -264,6 +264,10 @@ export function PluginManagementView() {
             onToggleChangelog={() => setChangelogExpanded((value) => !value)}
             revokingPermissions={revokingPermissions}
             onReloadRejected={() => void reloadRejectedPlugin()}
+            onInstallAgain={() => {
+              setInstallMessage(null);
+              setShowInstallModal(true);
+            }}
             reloadRejectedPending={reloadRejectedPending}
             layoutTargetProjectName={
               canAddView

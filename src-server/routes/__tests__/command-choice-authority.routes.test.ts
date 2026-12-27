@@ -816,6 +816,18 @@ const CODE_ROUTES = [
     body: {},
   },
   {
+    name: 'POST /api/plugins/:name/confirm-interrupted-change',
+    method: 'POST',
+    path: '/api/plugins/demo/confirm-interrupted-change',
+    body: {},
+  },
+  {
+    name: 'DELETE /api/plugins/:name/files-put-aside',
+    method: 'DELETE',
+    path: '/api/plugins/demo/files-put-aside',
+    body: {},
+  },
+  {
     name: 'POST /api/registry/plugins/install',
     // A Station plugin is the operator's, so the operator check refuses a
     // non-operator device first (authority model E-1).

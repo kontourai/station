@@ -8019,7 +8019,24 @@ returns 202 with `success: false` and `configurationActivation` (status
 The activation is not continuing: the plugin is not active, and its
 `installationReadiness` reads `pending` with `recovery: "review"` until a
 person recovers it (a list read made while the install request is still open
-also carries `activationInFlight: true` on the row, and the readiness still reads `pending`, so a client that predates the flag reads it as before). A receipt stopped at the deadline also carries
+also carries `activationInFlight: true` on the row, and the readiness still reads `pending`, so a client that predates the flag reads it as before).
+A row carries `changeInterrupted: true`, with `installationReadiness` reading
+`unavailable`, when Station ended partway through removing or updating the plugin.
+It stays off until a person removes it or recovers it, which reinstalls its
+retained code. When Station cannot prove that the earlier Station ended, the row
+carries an opaque `changeUnconfirmed` instead. The operator confirms that no other
+Station uses this home with `POST /api/plugins/:name/confirm-interrupted-change` and
+`{ "change": <that value> }`; agent tools are refused. It answers 409 while a process
+that may own the change is running, or when the value is out of date.
+Beside `plugins`, the answer carries `decisionFacts`, keyed by plugin name:
+`removal`, the revision of the installation the row shows; `changeUnconfirmed`, also for
+a rejected row, with Station's `dataFolder` for the operator; and `installBlocked` while an
+install over it would be refused. For the operator it also carries `filesPutAside`, the `folder` and the
+size in `bytes` of the earlier files Station put aside when it changed a plugin with a legacy
+manifest. `DELETE /api/plugins/:name/files-put-aside` deletes them; agent tools are refused.
+`DELETE /api/plugins/:name?revision=<removal>` answers 409
+and removes nothing when the plugin has changed since; without `revision` a removal
+is not bound to what the client showed. A receipt stopped at the deadline also carries
 `deadlineMs`. Changes that finish on the reconciliation rail (a removal, a
 legacy git update) carry `recovery: "none"`. It is
 not complete solely because the HTTP request was accepted. Clients read these

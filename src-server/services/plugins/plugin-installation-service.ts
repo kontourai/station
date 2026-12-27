@@ -119,6 +119,11 @@ function same(
         a.artifact.digest === b.artifact.digest;
 }
 
+/**
+ * Whether the pointer names the selected place. Its content may differ: a
+ * plugin whose files were damaged or deleted must still be removable and
+ * replaceable, and it does not run, because running compares the content.
+ */
 function matchesSelection(
   pointer: PluginMaterialization | null,
   selected: PluginInstallationRevision | null,
@@ -126,12 +131,16 @@ function matchesSelection(
   return pointer === null || selected === null
     ? pointer === selected
     : pointer.reference === selected.materialization &&
-        pointer.dataScope === selected.dataScope &&
-        pointer.artifact.digest === selected.artifact.digest;
+        pointer.dataScope === selected.dataScope;
 }
 
 /** Publication is a saga across state and execution materialization. The
- * old selection remains retained; uncertain results never imply reclamation. */
+ * old selection remains retained; uncertain results never imply reclamation.
+ * When the state still selects the old revision, a failed step releases its
+ * fence even if a missing or replaced pointer cannot be put back: `reconcile`
+ * rebuilds the pointer from state, and a plugin left fenced can be neither used,
+ * removed nor installed again. A pointer that cannot be read safely, or that
+ * selects something else, is conflicting evidence and keeps the fence. */
 export class PluginInstallationService {
   constructor(
     private readonly state: PluginInstallationStateBackend,
@@ -259,15 +268,24 @@ export class PluginInstallationService {
       const projection = await this.materializations.current(
         input.installation,
       );
-      if (projection?.reference === next.reference)
-        await this.materializations.select(
-          input.installation,
-          prior,
-          projection,
-        );
-      else if ((projection?.reference ?? null) !== (prior?.reference ?? null))
+      if (
+        projection &&
+        projection.reference !== next.reference &&
+        projection.reference !== prior?.reference
+      )
         throw new PluginInstallationPending(observed);
-      if (!published) await fence?.cancel();
+      try {
+        if (projection?.reference === next.reference)
+          await this.materializations.select(
+            input.installation,
+            prior,
+            projection,
+          );
+        else if (!projection && prior)
+          throw new PluginInstallationPending(observed);
+      } finally {
+        if (!published) await fence?.cancel();
+      }
       throw error;
     }
   }
@@ -332,7 +350,13 @@ export class PluginInstallationService {
       const created = fence
         ? null
         : await this.state.create(retained.installation, next);
-      await this.materializations.select(retained.installation, next, prior);
+      // A failed removal usually leaves the retained code selected. Writing the
+      // same pointer again would fail for the reason the removal did.
+      if (
+        prior?.reference !== next.reference ||
+        prior.dataScope !== next.dataScope
+      )
+        await this.materializations.select(retained.installation, next, prior);
       return fence ? await fence.replace(next) : created!;
     } catch (error) {
       const observed = await this.state
@@ -343,16 +367,20 @@ export class PluginInstallationService {
       const projection = await this.materializations.current(
         retained.installation,
       );
-      if (
-        projection?.reference === next.reference &&
-        projection.dataScope === next.dataScope
-      )
-        await this.materializations.select(
-          retained.installation,
-          prior,
-          projection,
-        );
-      await fence?.cancel();
+      try {
+        if (
+          projection?.reference === next.reference &&
+          projection.dataScope === next.dataScope &&
+          projection.reference !== prior?.reference
+        )
+          await this.materializations.select(
+            retained.installation,
+            prior,
+            projection,
+          );
+      } finally {
+        await fence?.cancel();
+      }
       throw error;
     }
   }
@@ -384,13 +412,16 @@ export class PluginInstallationService {
         );
         if (!matchesSelection(pointer ?? prior, expected))
           throw new PluginInstallationConflict();
-        if (!pointer)
-          await this.materializations.select(
-            expected.installation,
-            prior,
-            null,
-          );
-        await fence.cancel();
+        try {
+          if (!pointer)
+            await this.materializations.select(
+              expected.installation,
+              prior,
+              null,
+            );
+        } finally {
+          await fence.cancel();
+        }
       }
       throw error;
     }

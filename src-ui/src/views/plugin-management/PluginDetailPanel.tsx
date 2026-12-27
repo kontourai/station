@@ -17,8 +17,13 @@ import { LayoutIcon } from '../../components/icons/LayoutIcon';
 import { ErrorState, Skeleton } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
 import { AppDetailFacts, installedAppFacts } from './AppDetailFacts';
+import {
+  ConfirmInterruptedChange,
+  UNCONFIRMED_CHANGE,
+} from './ConfirmInterruptedChange';
 import { InstalledAppActions } from './InstalledAppActions';
 import { LayoutAppAction, PaneAppAction } from './PaneAppAction';
+import { PluginFilesPutAsideNotice } from './PluginFilesPutAsideNotice';
 import {
   type PluginPermissionEntry,
   PluginPermissionsSection,
@@ -99,6 +104,7 @@ export function PluginDetailPanel({
   onRevokePermission,
   revokingPermissions,
   onReloadRejected,
+  onInstallAgain,
   reloadRejectedPending,
   layoutTargetProjectName,
   onAddLayout,
@@ -173,6 +179,8 @@ export function PluginDetailPanel({
   onRevokePermission: (entry: PluginPermissionEntry) => void;
   revokingPermissions: ReadonlySet<string>;
   onReloadRejected: () => void;
+  /** Opens the installer, for a plugin this Station cannot use. */
+  onInstallAgain?: () => void;
   reloadRejectedPending: boolean;
   /**
    * The one project an "Add to project" would target without asking, by name,
@@ -184,6 +192,24 @@ export function PluginDetailPanel({
 }) {
   const [managed, setManaged] = useState<string | null>(null);
   if (isRejectedPlugin(selected)) {
+    if (canManage !== true)
+      return (
+        <div className="detail-panel">
+          <DetailHeader
+            title={selected.displayName}
+            subtitle={
+              canManage === false
+                ? "This app isn't working on this Station. Its operator can repair it."
+                : undefined
+            }
+          />
+        </div>
+      );
+    const unconfirmed = selected.changeUnconfirmed;
+    // Reading again brings nothing back once its files are gone.
+    const filesGone =
+      selected.rejection.code === 'manifest-missing' &&
+      selected.rejection.recovery.kind === 'reinstall-plugin';
     return (
       <div className="detail-panel">
         {message && (
@@ -193,19 +219,54 @@ export function PluginDetailPanel({
         )}
         <DetailHeader
           title={selected.displayName}
-          subtitle="Installed files are present, but Station rejected plugin.json."
-          badge={{ label: 'Rejected', variant: 'warning' as const }}
+          subtitle="Installed, but this Station can’t use it."
+          badge={{ label: 'Not working', variant: 'warning' as const }}
         >
-          <button
-            type="button"
-            className="editor-btn editor-btn--primary"
-            onClick={onReloadRejected}
-            disabled={reloadRejectedPending}
-          >
-            {reloadRejectedPending ? 'Reloading…' : 'Reload plugins'}
-          </button>
+          {unconfirmed ? (
+            <ConfirmInterruptedChange
+              name={selected.name}
+              change={unconfirmed}
+              dataFolder={selected.dataFolder}
+            />
+          ) : (
+            <ActionRow
+              overflowLabel="More plugin actions"
+              primary={
+                onInstallAgain &&
+                !selected.installBlocked && (
+                  <Button variant="primary" onClick={onInstallAgain}>
+                    Install again
+                  </Button>
+                )
+              }
+              secondary={
+                <Button
+                  onClick={(event) =>
+                    onRemove(selected.name, event.currentTarget)
+                  }
+                >
+                  Remove
+                </Button>
+              }
+              overflow={
+                filesGone
+                  ? []
+                  : [
+                      {
+                        key: 'reload',
+                        label: reloadRejectedPending
+                          ? 'Reloading…'
+                          : 'Reload plugins',
+                        disabled: reloadRejectedPending,
+                        onSelect: onReloadRejected,
+                      },
+                    ]
+              }
+            />
+          )}
         </DetailHeader>
         <div className="detail-panel__body">
+          <PluginFilesPutAsideNotice plugin={selected} />
           <div
             className="plugins__message plugins__message--error"
             role="alert"
@@ -213,8 +274,12 @@ export function PluginDetailPanel({
             {selected.rejection.reason}
           </div>
           <div className="detail-panel__section">
-            <strong>How to recover</strong>
-            <p>{selected.rejection.recovery.instruction}</p>
+            <strong>What you can do</strong>
+            <p>
+              {unconfirmed
+                ? `${UNCONFIRMED_CHANGE} Say that none is, then install it again or remove it.`
+                : selected.rejection.recovery.instruction}
+            </p>
           </div>
         </div>
       </div>
@@ -353,6 +418,7 @@ export function PluginDetailPanel({
         />
       )}
       <div className="detail-panel__body">
+        <PluginFilesPutAsideNotice plugin={selected} />
         {canManage === false &&
           selected.installAttribution?.scope.kind === 'station' && (
             <p

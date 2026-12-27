@@ -621,6 +621,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/plugins/__tests__/plugin-installation-restart.test.ts',
   // Real child-process installation transport, MCP custody, and Git fixtures.
   'src-server/services/plugins/__tests__/plugin-installation.integration.test.ts',
+  // Real installer processes, killed partway through a removal or an update.
+  'src-server/services/plugins/__tests__/plugin-interrupted-change.test.ts',
+  'src-server/services/plugins/__tests__/plugin-interrupted-change.routes.test.ts',
+  // Real Git repositories, for the update of an app that is a checkout.
+  'src-server/services/plugins/__tests__/plugin-folder-change.test.ts',
   // Admission fixtures execute real Git worktree operations and native cleanup.
   'src-server/services/plugins/__tests__/workspace-pane-host-admission.test.ts',
   // Two real SQLite EventStores share durable selected-generation fixtures.

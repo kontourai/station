@@ -29,6 +29,23 @@ const TIER_STYLES: Record<
   },
 };
 
+/** Follows the plugin's name. An empty list is said, not left as "requires:". */
+function requestIntroduction(request: {
+  permissions: readonly unknown[];
+  decisionOnly?: boolean;
+  recovery?: boolean;
+  reinstall?: boolean;
+}): string {
+  if (!request.decisionOnly) return ' is requesting the following permissions:';
+  const requires =
+    request.permissions.length > 0 ? 'requires:' : 'needs no new approval.';
+  if (request.reinstall)
+    return ` will use the code and data Station kept. Installing it again ${requires}`;
+  if (request.recovery)
+    return ` has retained files awaiting activation. Recovery ${requires}`;
+  return ` has not been installed yet. Installing it ${requires}`;
+}
+
 export function PermissionRequestModal({
   request,
   onApprove,
@@ -40,33 +57,42 @@ export function PermissionRequestModal({
     permissions: ReviewedPermission[];
     decisionOnly?: boolean;
     recovery?: boolean;
+    /** A recovery of a plugin whose removal or update did not finish. */
+    reinstall?: boolean;
   };
   onApprove: () => void | Promise<void>;
   onDeny: () => void;
 }) {
   useDecisionSurface('permission-request-modal');
+  // Only a request for permissions is denied. With none, this is an ordinary
+  // confirmation, and its action is the main choice.
+  const asks = request.permissions.length > 0;
   return (
     <Dialog
       title={
-        request.recovery
-          ? 'Recover this plugin?'
-          : request.decisionOnly
-            ? 'Install this plugin?'
-            : 'Permission Request'
+        request.reinstall
+          ? 'Install this plugin again?'
+          : request.recovery
+            ? 'Recover this plugin?'
+            : request.decisionOnly
+              ? 'Install this plugin?'
+              : 'Permission Request'
       }
       onClose={onDeny}
-      closeLabel="Close permission request"
+      closeLabel={asks ? 'Close permission request' : 'Close'}
       size="sm"
       footer={
         <>
           <Button variant="secondary" onClick={onDeny}>
-            Deny
+            {asks ? 'Deny' : 'Cancel'}
           </Button>
-          <Button onClick={onApprove}>
+          <Button variant={asks ? 'secondary' : 'primary'} onClick={onApprove}>
             {request.decisionOnly
-              ? request.recovery
-                ? 'Recover plugin'
-                : 'Install'
+              ? request.reinstall
+                ? 'Install again'
+                : request.recovery
+                  ? 'Recover plugin'
+                  : 'Install'
               : request.permissions.some((p) => p.tier === 'trusted')
                 ? 'Review trusted access'
                 : 'Approve'}
@@ -82,11 +108,7 @@ export function PermissionRequestModal({
         }}
       >
         <strong>{request.displayName || request.pluginName}</strong>
-        {request.decisionOnly
-          ? request.recovery
-            ? ' has retained files awaiting activation. Recovery requires:'
-            : ' has not been installed yet. Installing it requires:'
-          : ' is requesting the following permissions:'}
+        {requestIntroduction(request)}
       </p>
 
       <ul

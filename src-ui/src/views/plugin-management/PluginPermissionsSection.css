@@ -95,7 +95,7 @@
 
 .plugin-permissions__requested {
   border-top: 1px solid var(--border-primary);
-  margin-top: 12px;
+  margin: 12px 0 var(--k-space-3);
   padding-top: 12px;
 }
 

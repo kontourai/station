@@ -106,7 +106,10 @@ import {
   assertPathInside,
 } from '../../utils/path-containment.js';
 import { assertInstallablePluginLayoutDeclaration } from '../layouts/layout-presentation-declaration.js';
-import type { PackageMcpAdmissionJournal } from './package-mcp-admission.js';
+import type {
+  PackageMcpAdmissionJournal,
+  PackageMcpInstallation,
+} from './package-mcp-admission.js';
 import { pluginAcquisitionOrigin } from './plugin-acquisition-origin.js';
 import {
   closePluginActivationSession,
@@ -140,13 +143,29 @@ import {
   copyPluginTree,
   findPluginContentLockCycleError,
   forgetPluginContentDigest,
-  PLUGIN_TREE_COPY,
   withPluginContentLock,
 } from './plugin-content-integrity.js';
 import {
+  completePluginFolder,
+  endPluginFolderChange,
+  leavePluginFolderChange,
+  openPluginFolderChange,
+  type PluginFolderChange,
+  pluginContributionsAfter,
+  replacedPluginFolder,
+  replacePluginFolder,
+  returnPluginFolder,
+  undoPluginFolderChange,
+  unfinishedPluginFolderChanges,
+  withdrawPluginFolder,
+} from './plugin-folder-change.js';
+import {
+  PluginDataMissingError,
   PluginIncarnationError,
+  pluginPlaceState,
   resolveInstalledPluginRoot,
   resolvePluginMaterialization,
+  restoreMissingPluginPlace,
 } from './plugin-incarnation.js';
 import {
   assertPluginInstallConsent,
@@ -552,7 +571,39 @@ export interface PluginLifecycleEventBus {
   emit: (event: ServerEventName, data?: Record<string, unknown>) => void;
 }
 
+/** The person decided about an installation that is not this one any more. */
+export class PluginChangedSinceReviewError extends Error {
+  constructor() {
+    super(
+      'This plugin changed since you opened it, so nothing was removed. Look at it again, then decide.',
+    );
+    this.name = 'PluginChangedSinceReviewError';
+  }
+}
+
+/**
+ * What a person who removes a plugin looked at: exactly this installation, and
+ * the unfinished change that holds it. Null without a journal selection.
+ */
+export function pluginRemovalRevision(
+  journal: PackageMcpAdmissionJournal | undefined,
+  pluginId: string,
+): string | null {
+  const current = journal?.currentInstallation(pluginId);
+  if (current?.state !== 'observed') return null;
+  return createHash('sha256')
+    .update(
+      JSON.stringify([
+        current.installation.incarnation,
+        journal!.retirementHold(current.installation)?.id ?? null,
+      ]),
+    )
+    .digest('hex');
+}
+
 export interface PluginInstallTransactionDeps {
+  /** Removal only: refuse unless `name` still has this removal revision. */
+  reviewedRemoval?: { name: string; revision: string };
   beforeTelemetryRemoval?: (
     publisher: TelemetryPublisherId,
   ) => Promise<undefined | (() => void)>;
@@ -662,13 +713,14 @@ const PLUGIN_GRANTS_ENTRY_SNAPSHOT = [
 ] as const;
 interface RemovedDependencyBackup {
   entry: PluginDependencyOwnershipEntry;
-  backupDir: string;
   restoreManaged?: (
     parent?: NonNullable<PluginActivationPlan['parent']>,
   ) => Promise<PluginInstallationRevision | null>;
   restoredInstallation?: PluginInstallationRevision;
   grantScope?: PluginGrantMutationScope;
   commit?: () => void;
+  /** Old format: moves its folder back. */
+  undoFolder?: () => void;
   manifest: PluginManifest;
   grantSnapshot: ReturnType<typeof snapshotPluginGrantEntry>;
   /** The command effects this dependency's removal withdrew. */
@@ -1643,7 +1695,6 @@ async function removeOwnedDependencyLifecycles(options: {
               );
             removed.push({
               entry: dependency,
-              backupDir,
               manifest,
               grantSnapshot,
               restoreManaged,
@@ -1671,20 +1722,6 @@ async function removeOwnedDependencyLifecycles(options: {
             options.projectHomeDir,
             dependency.id,
           );
-          const backupDir = join(
-            options.backupRoot,
-            'dependencies',
-            dependency.id,
-          );
-          assertPathInside(
-            options.backupRoot,
-            backupDir,
-            'Dependency uninstall backup',
-          );
-          mkdirSync(dirname(backupDir), { recursive: true });
-          await copyPluginTree(dependencyDir, backupDir, {
-            skipSpecialFiles: true,
-          });
           const grantScope = createPluginGrantMutationScope(
             options.projectHomeDir,
             dependency.id,
@@ -1694,13 +1731,28 @@ async function removeOwnedDependencyLifecycles(options: {
               ).revisionFor(dependency.id),
             },
           );
+          // Its Agents and integrations are no part of this removal.
+          const change = openPluginFolderChange(
+            options.pluginsDir,
+            dependency.id,
+          );
+          const undoDependency = () => {
+            undoPluginFolderChange(options.pluginsDir, change, {
+              firstInstall: false,
+            });
+            endPluginFolderChange(options.pluginsDir, change);
+          };
           const backup: RemovedDependencyBackup = {
+            undoFolder: undoDependency,
             entry: dependency,
-            backupDir,
             manifest,
             grantSnapshot,
             grantScope,
-            commit: () => grantScope.commit(),
+            commit: () => {
+              completePluginFolder(change, 'deleting');
+              endPluginFolderChange(options.pluginsDir, change);
+              grantScope.commit();
+            },
           };
           const { replacePluginProvidersForSource } = await import(
             '../../providers/registries/registry.js'
@@ -1710,7 +1762,7 @@ async function removeOwnedDependencyLifecycles(options: {
             await grantScope.run(() =>
               revokeAllGrants(options.projectHomeDir, dependency.id),
             );
-            rmSync(dependencyDir, { recursive: true, force: true });
+            withdrawPluginFolder(options.pluginsDir, change);
             forgetPluginContentDigest(options.pluginsDir, dependency.id);
             await removePluginHostRecord(options.projectHomeDir, dependency.id);
             // LP-W (dependency removal): inside this dependency's content lock,
@@ -1731,9 +1783,7 @@ async function removeOwnedDependencyLifecycles(options: {
             removed.push(backup);
           } catch (error) {
             try {
-              if (!existsSync(dependencyDir)) {
-                cpSync(backupDir, dependencyDir, PLUGIN_TREE_COPY);
-              }
+              undoDependency();
               await rollbackOwnedGrants(grantScope);
               await recordPluginDependencyOwnership(
                 options.projectHomeDir,
@@ -1823,7 +1873,7 @@ async function restoreRemovedDependencyLifecycles(options: {
             );
           }
         } else {
-          cpSync(backup.backupDir, dependencyDir, PLUGIN_TREE_COPY);
+          backup.undoFolder?.();
         }
         forgetPluginContentDigest(options.pluginsDir, backup.entry.id);
         await rollbackOwnedGrants(backup.grantScope);
@@ -2133,6 +2183,30 @@ function publishIntoAgentFolder(stagedDir: string, targetDir: string): void {
   for (const name of readdirSync(targetDir))
     if (name !== AGENT_CHATS_DIR && !incoming.includes(name))
       rmSync(join(targetDir, name), { recursive: true, force: true });
+}
+
+/**
+ * What a removal or replacement takes away: every Agent Station's own record
+ * gives to this plugin, also one an altered or damaged manifest leaves out.
+ */
+function withOwnedAgents(
+  agentsDir: string,
+  pluginName: string,
+  manifest: PluginManifest,
+): PluginManifest {
+  const declared = new Set((manifest.agents ?? []).map((agent) => agent.slug));
+  const left = agentSlugsOwnedBy(agentsDir, pluginName).filter(
+    (slug) => !declared.has(slug),
+  );
+  return left.length === 0
+    ? manifest
+    : {
+        ...manifest,
+        agents: [
+          ...(manifest.agents ?? []),
+          ...left.map((slug) => ({ slug, source: '' })),
+        ],
+      };
 }
 
 async function removePluginAgentDefinitions(
@@ -2917,7 +2991,7 @@ function readPluginOwnedIntegrationIds(
     for (const entry of readdirSync(projectIntegrationsDir, {
       withFileTypes: true,
     })) {
-      if (!entry.isDirectory()) continue;
+      if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
       const definitionPath = join(
         projectIntegrationsDir,
         entry.name,
@@ -3060,38 +3134,207 @@ async function installRequiredPluginTools(
   return toolResults;
 }
 
+/** Says nothing about the file: the same read may work a moment later. */
+const TEMPORARY_READ_ERRORS: ReadonlySet<string> = new Set([
+  'EAGAIN',
+  'EBUSY',
+  'EIO',
+  'EMFILE',
+  'ENFILE',
+  'ENOMEM',
+  'ETIMEDOUT',
+]);
+
+type PluginFolderDeps = Pick<
+  PluginInstallTransactionDeps,
+  'agentsDir' | 'pluginsDir' | 'projectHomeDir' | 'logger'
+>;
+
+/** One change to the installed plugins at a time, in every Station. */
+export async function withPluginPublicationLock<T>(
+  projectHomeDir: string,
+  action: () => Promise<T>,
+): Promise<T> {
+  return withPluginPublicationContext(projectHomeDir, async () => {
+    const release = await acquirePluginPublicationLease(projectHomeDir, () =>
+      acquireFileMutationLockAsync(
+        join(projectHomeDir, 'plugin-install-publication.mutation'),
+      ),
+    );
+    try {
+      return await action();
+    } finally {
+      await release();
+    }
+  });
+}
+
+/** Before a new change to it: its folder is whole, and the rest follows. */
+export async function settleEarlierPluginChange(
+  deps: PluginFolderDeps,
+  plugin: string,
+): Promise<void> {
+  const { pluginsDir } = deps;
+  for (const change of unfinishedPluginFolderChanges(pluginsDir, plugin)) {
+    if (pluginContributionsAfter(change) === 'remove')
+      await removePluginContributions(deps, plugin);
+    returnPluginFolder(pluginsDir, change, { cutOff: true });
+    endPluginFolderChange(pluginsDir, change);
+  }
+  forgetPluginContentDigest(pluginsDir, plugin);
+}
+
+/** Takes away what an old-format plugin brought besides its folder. */
+async function removePluginContributions(
+  { agentsDir, projectHomeDir }: PluginFolderDeps,
+  pluginName: string,
+): Promise<void> {
+  await removePluginAgentDefinitions(
+    agentsDir,
+    projectHomeDir,
+    pluginName,
+    withOwnedAgents(agentsDir, pluginName, {
+      name: pluginName,
+      version: 'unknown',
+    }),
+  );
+  await publishPluginIntegrations({ projectHomeDir, pluginName });
+}
+
+/** Writes an old-format plugin's Agents and integrations from its folder. */
+async function writePluginContributions(
+  { agentsDir, logger, pluginsDir, projectHomeDir }: PluginFolderDeps,
+  change: PluginFolderChange,
+): Promise<void> {
+  const pluginName = change.plugin;
+  const pluginDir = join(pluginsDir, pluginName);
+  if (resolveInstalledPluginRoot(pluginsDir, pluginName)?.kind !== 'legacy')
+    return;
+  const { manifest, refused } = await readManifestForRemoval(
+    join(pluginDir, 'plugin.json'),
+    pluginName,
+    agentsDir,
+    logger,
+  );
+  // Its page says so already, with the ways out of it.
+  if (refused) return;
+  // Definitions that were only being prepared. Nobody else prepares any now.
+  for (const name of existsSync(agentsDir) ? readdirSync(agentsDir) : [])
+    if (name.startsWith('.plugin-agent-'))
+      rmSync(join(agentsDir, name), { recursive: true, force: true });
+  await synchronizePluginAgentDefinitions({
+    agentsDir,
+    pluginDir,
+    pluginName,
+    projectHomeDir,
+    manifest,
+    previousManifest: withOwnedAgents(agentsDir, pluginName, manifest),
+    logger,
+  });
+  await publishPluginIntegrations({
+    projectHomeDir,
+    pluginName,
+    stage: (stagingDir) => copyPluginIntegrations(pluginDir, stagingDir),
+    stagePrevious: (stagingDir) =>
+      copyPluginIntegrations(replacedPluginFolder(change), stagingDir),
+  });
+}
+
+/**
+ * At the start of a Station, and when a person reloads the plugins: a change
+ * that was cut off is taken back while the new version was not complete, and
+ * finished from there on. Permissions belong to the exact files they were given
+ * for, so a new version asks for its own again.
+ */
+export async function settleUnfinishedPluginChanges(
+  deps: PluginFolderDeps,
+): Promise<void> {
+  const { logger, pluginsDir, projectHomeDir } = deps;
+  if (unfinishedPluginFolderChanges(pluginsDir).length === 0) return;
+  await withPluginPublicationLock(projectHomeDir, async () => {
+    for (const change of unfinishedPluginFolderChanges(pluginsDir)) {
+      const { plugin } = change;
+      try {
+        await withPluginContentLock(pluginsDir, plugin, async () => {
+          const contributions = pluginContributionsAfter(change);
+          returnPluginFolder(pluginsDir, change, { cutOff: true });
+          forgetPluginContentDigest(pluginsDir, plugin);
+          if (contributions === 'write')
+            await writePluginContributions(deps, change);
+          if (contributions === 'remove')
+            await removePluginContributions(deps, plugin);
+          endPluginFolderChange(pluginsDir, change);
+        });
+        logger.warn('A plugin change that was cut off is settled', { plugin });
+      } catch (error) {
+        logger.error('A plugin change that was cut off can’t be settled yet', {
+          plugin,
+          error: errorMessage(error),
+        });
+      }
+    }
+  });
+}
+
+/**
+ * What the installed package says it contributed, for removing or replacing it.
+ *
+ * Station may no longer accept the manifest: the file was damaged, or a newer
+ * version tightened its rules. The plugin does not run then, and it must still
+ * be removable, so a refused file is not consulted at all. Its name is the one
+ * it is installed under, and its Agents are the ones Station's own ownership
+ * record gives it. Nothing in the refused file chooses what is deleted.
+ */
 async function readManifestForRemoval(
   manifestPath: string,
-  fallbackName: string,
+  installedName: string,
+  agentsDir: string,
   logger: Logger,
-): Promise<PluginManifest> {
+): Promise<{ manifest: PluginManifest; refused: boolean }> {
   try {
-    return await readPluginManifestFile(manifestPath);
+    return {
+      manifest: await readPluginManifestFile(manifestPath),
+      refused: false,
+    };
   } catch (error) {
-    if (!(error instanceof ContextSafetyError)) {
-      throw error;
-    }
-
-    logger.warn('Unsafe plugin manifest encountered during uninstall', {
-      manifestPath,
-      findings: error.findings,
-      source: error.source,
+    const code = (error as NodeJS.ErrnoException | null)?.code;
+    if (code && TEMPORARY_READ_ERRORS.has(code))
+      throw new Error(
+        'Station couldn’t read this plugin just now, so nothing was changed. Try again in a moment.',
+        { cause: error },
+      );
+    logger.warn('Replacing or removing a plugin whose manifest is refused', {
+      plugin: installedName,
+      error: errorMessage(error),
+      ...(error instanceof ContextSafetyError
+        ? { findings: error.findings, source: error.source }
+        : {}),
     });
-
-    try {
-      return JSON.parse(readFileSync(manifestPath, 'utf-8')) as PluginManifest;
-    } catch (parseError) {
-      logger.warn('Failed to parse unsafe plugin manifest during uninstall', {
-        manifestPath,
-        error: errorMessage(parseError),
-      });
-      return {
-        agents: [],
-        name: fallbackName,
+    return {
+      manifest: {
+        name: installedName,
         version: 'unknown',
-      } satisfies PluginManifest;
-    }
+        agents: agentSlugsOwnedBy(agentsDir, installedName).map((slug) => ({
+          slug,
+          source: '',
+        })),
+      },
+      refused: true,
+    };
   }
+}
+
+function agentSlugsOwnedBy(agentsDir: string, pluginName: string): string[] {
+  if (!existsSync(agentsDir)) return [];
+  return readdirSync(agentsDir, { withFileTypes: true })
+    .filter(
+      (entry) =>
+        entry.isDirectory() &&
+        // A definition being prepared is no Agent yet, whoever it is for.
+        !entry.name.startsWith('.') &&
+        pluginAgentOwner(join(agentsDir, entry.name)) === pluginName,
+    )
+    .map((entry) => entry.name);
 }
 
 interface RetainedRecoveryAuthorization {
@@ -3120,10 +3363,12 @@ async function inspectRetainedPluginRecovery(
       'Retained recovery is unavailable for this execution adapter',
     );
   const observed = journal.currentInstallation(name);
-  if (
-    observed.state !== 'observed' ||
-    journal.activationState(observed.installation) !== 'pending'
-  )
+  if (observed.state === 'observed')
+    assertPluginChangeNotHeld(journal, observed.installation);
+  const recoverable = (installation: PackageMcpInstallation) =>
+    journal.activationState(installation) === 'pending' ||
+    journal.retirementInterrupted(installation);
+  if (observed.state !== 'observed' || !recoverable(observed.installation))
     throw new Error('This plugin has no pending installation to recover');
   const origin = observed.installation.origin;
   const plan = journal.activationPlan(observed.installation);
@@ -3288,7 +3533,7 @@ async function inspectRetainedPluginRecovery(
     return (
       now.state === 'observed' &&
       now.installation.incarnation === expectedInstallation.generation &&
-      journal.activationState(now.installation) === 'pending' &&
+      recoverable(now.installation) &&
       JSON.stringify(journal.activationPlan(now.installation)) ===
         JSON.stringify(plan) &&
       computePluginContentDigest(
@@ -3617,6 +3862,7 @@ async function installPluginFromSourceUnderContext(
   // gated on this flag, never on backupRoot existence: the root is created
   // before the backup finishes (archive#1835 delta review).
   let backupComplete = false;
+  let folderChange: PluginFolderChange | undefined;
   let integrationsPublished = false;
   let serverQuiescence: PluginPublicServerQuiescence | null = null;
   let eventSubscriptionQuiescence: { release(): void } | null = null;
@@ -4056,6 +4302,13 @@ async function installPluginFromSourceUnderContext(
     const priorInstallation = installationService
       ? await installationService.inspect(pluginName)
       : null;
+    if (priorInstallation)
+      restoreSelectedPluginPlace(
+        pluginsDir,
+        deps.packageMcpJournal,
+        pluginName,
+        'install',
+      );
     const selectedRoot = priorInstallation
       ? resolvePluginMaterialization(
           pluginsDir,
@@ -4080,6 +4333,17 @@ async function installPluginFromSourceUnderContext(
     const priorWasReady =
       priorJournalInstallation?.state === 'observed' &&
       deps.packageMcpJournal!.admissionOpen(
+        priorJournalInstallation.installation,
+      );
+    if (priorJournalInstallation?.state === 'observed')
+      assertPluginChangeNotHeld(
+        deps.packageMcpJournal,
+        priorJournalInstallation.installation,
+      );
+    // Not running, and must not run again unless this install succeeds.
+    const priorInterrupted =
+      priorJournalInstallation?.state === 'observed' &&
+      deps.packageMcpJournal!.retirementInterrupted(
         priorJournalInstallation.installation,
       );
     const priorActivationPlan =
@@ -4177,15 +4441,26 @@ async function installPluginFromSourceUnderContext(
       | Awaited<ReturnType<NonNullable<typeof installationService>['install']>>
       | undefined;
     if (isAgentPlugin && selectedRoot) pluginDir = selectedRoot.packageRoot;
-    const existingManifest = existsSync(join(pluginDir, 'plugin.json'))
-      ? await readManifestForRemoval(
-          join(pluginDir, 'plugin.json'),
-          pluginName,
-          logger,
-        )
-      : null;
+    await settleEarlierPluginChange(deps, pluginName);
+    // A folder that is there is somebody's, whatever its plugin.json says.
+    const existing =
+      priorInstallation || existsSync(pluginDir)
+        ? await readManifestForRemoval(
+            join(pluginDir, 'plugin.json'),
+            pluginName,
+            agentsDir,
+            logger,
+          )
+        : null;
+    const existingManifest = existing?.manifest ?? null;
+    // Neither may run again unless this install succeeds.
+    const priorOff = priorInterrupted || existing?.refused === true;
     const persistedAgentOwnership = existingManifest
-      ? capturePersistedAgentOwnership(agentsDir, pluginName, existingManifest)
+      ? capturePersistedAgentOwnership(
+          agentsDir,
+          pluginName,
+          withOwnedAgents(agentsDir, pluginName, existingManifest),
+        )
       : new Map<string, string | undefined>();
     const hadExistingPlugin = existingManifest !== null;
     const retainedDependencyOwnership = (
@@ -4246,13 +4521,6 @@ async function installPluginFromSourceUnderContext(
         // the live directory and then restored from a backup that was never
         // taken.
         if (hadExistingPlugin) {
-          const backupDir = join(installBackupRoot, 'plugin');
-          // Installed trees are plugin-writable; `cpSync` aborts the process
-          // on an unreadable directory (see `copyPluginTree`).
-          if (!isAgentPlugin)
-            await copyPluginTree(pluginDir, backupDir, {
-              skipSpecialFiles: true,
-            });
           backupPluginOwnedIntegrations(
             join(projectHomeDir, 'integrations'),
             pluginName,
@@ -4522,12 +4790,15 @@ async function installPluginFromSourceUnderContext(
           scanPluginPromptGeneration(tempDir, pluginName);
           await buildPlugin(tempDir, pluginName, manifest);
           assertPluginBundleAssetsContained(tempDir);
-          if (existsSync(pluginDir) && pluginDir !== tempDir)
-            rmSync(pluginDir, { recursive: true, force: true });
-          if (tempDir !== pluginDir)
-            await copyPluginTree(tempDir, pluginDir, {
+          if (tempDir !== pluginDir) {
+            const change = openPluginFolderChange(pluginsDir, pluginName);
+            folderChange = change;
+            await copyPluginTree(tempDir, change.incoming, {
               skipSpecialFiles: true,
             });
+            replacePluginFolder(pluginsDir, change);
+            completePluginFolder(change, 'aside');
+          }
         }
         // The tree just changed. The lock's release forgets the memoized
         // digest, but reads happen INSIDE this span (`hasGrant` below, and
@@ -4542,7 +4813,9 @@ async function installPluginFromSourceUnderContext(
           pluginName,
           projectHomeDir,
           manifest,
-          previousManifest: existingManifest,
+          previousManifest:
+            existingManifest &&
+            withOwnedAgents(agentsDir, pluginName, existingManifest),
           persistedOwnership: persistedAgentOwnership,
           installationGeneration: managedLifecycle?.selected.generation,
           cleanupGenerations: isAgentPlugin
@@ -4573,15 +4846,13 @@ async function installPluginFromSourceUnderContext(
             : {
                 stage: (stagingDir: string) =>
                   copyPluginIntegrations(pluginDir, stagingDir),
-                ...(hadExistingPlugin && backupRoot
-                  ? {
-                      stagePrevious: (stagingDir: string) =>
-                        copyPluginIntegrations(
-                          join(backupRoot!, 'plugin'),
-                          stagingDir,
-                        ),
-                    }
-                  : {}),
+                ...(folderChange && {
+                  stagePrevious: (stagingDir: string) =>
+                    copyPluginIntegrations(
+                      replacedPluginFolder(folderChange!),
+                      stagingDir,
+                    ),
+                }),
               }),
         });
         integrationsPublished = true;
@@ -4865,6 +5136,8 @@ async function installPluginFromSourceUnderContext(
           trustWitness,
         );
 
+        if (folderChange) endPluginFolderChange(pluginsDir, folderChange);
+        folderChange = undefined;
         dependencyLifecycle.commit?.();
         commitRemovedDependencies(retiredDependencyBackups);
         grantScope!.commit();
@@ -4902,6 +5175,17 @@ async function installPluginFromSourceUnderContext(
         // never inferred from a failed transport acknowledgement.
         if (isAgentPlugin && installError instanceof PluginInstallationPending)
           throw installError;
+        // The folder before everything that can fail as well. A way back that
+        // fails here is taken again at the next start or change.
+        let folderError: unknown;
+        try {
+          if (folderChange)
+            undoPluginFolderChange(pluginsDir, folderChange, {
+              firstInstall: !hadExistingPlugin,
+            });
+        } catch (error) {
+          folderError = error;
+        }
         const dependencyCleanupFailures = await withPluginRetirementScope(
           pluginName,
           () =>
@@ -4945,6 +5229,7 @@ async function installPluginFromSourceUnderContext(
                 'Plugin install and dependency rollback both failed.',
               )
             : installError;
+        if (folderError) throw recoveryRequired(error, folderError);
         if (hadExistingPlugin && !backupComplete) {
           // The failure happened while (or before) taking the backup: nothing
           // has touched the existing installation yet, and there is no complete
@@ -4953,7 +5238,7 @@ async function installPluginFromSourceUnderContext(
           // (archive#1835 delta review).
           throw error;
         }
-        if (hadExistingPlugin && backupRoot) {
+        if (hadExistingPlugin && backupRoot && !priorOff) {
           try {
             if (isAgentPlugin) {
               if (managedLifecycle && priorInstallation) {
@@ -4982,9 +5267,6 @@ async function installPluginFromSourceUnderContext(
                   pluginName,
                 )?.artifact;
               }
-            } else {
-              rmSync(pluginDir, { recursive: true, force: true });
-              cpSync(join(backupRoot, 'plugin'), pluginDir, PLUGIN_TREE_COPY);
             }
             // archive#4288, delta review MEDIUM 1. The memo currently holds
             // the digest of the tree this rollback just DELETED —
@@ -5079,7 +5361,10 @@ async function installPluginFromSourceUnderContext(
           // (archive#1835 delta review).
           try {
             if (isAgentPlugin) {
-              if (managedLifecycle) {
+              // A failed reinstall over an interrupted change keeps the new
+              // code selected but inactive, so the plugin can still be
+              // recovered or removed.
+              if (managedLifecycle && !priorOff) {
                 await installationService!.withdraw(managedLifecycle.selected);
                 if (deps.packageMcpJournal)
                   retirePluginActivation(
@@ -5088,9 +5373,17 @@ async function installPluginFromSourceUnderContext(
                     managedLifecycle.selected.generation,
                   );
               }
-            } else rmSync(pluginDir, { recursive: true, force: true });
-            if (integrationsPublished)
-              await publishPluginIntegrations({ projectHomeDir, pluginName });
+            }
+            if (integrationsPublished) {
+              if (!isAgentPlugin && hadExistingPlugin)
+                await restorePluginOwnedIntegrations(
+                  projectHomeDir,
+                  pluginName,
+                  backupRoot!,
+                );
+              else
+                await publishPluginIntegrations({ projectHomeDir, pluginName });
+            }
             if (backupRoot && backupComplete) {
               await restorePluginDurableState(
                 projectHomeDir,
@@ -5098,35 +5391,40 @@ async function installPluginFromSourceUnderContext(
                 captureManagedPluginPermission(deps, pluginName)?.artifact,
               );
             }
+            // An old-format plugin that was off keeps the Agents it now has, and
+            // the Projects they are in, for the next attempt.
+            if (isAgentPlugin || !hadExistingPlugin)
+              await synchronizePluginAgentDefinitions({
+                agentsDir,
+                pluginDir,
+                pluginName,
+                projectHomeDir,
+                manifest: { ...manifest, agents: [] },
+                previousManifest: manifest,
+                cleanupGenerations: isAgentPlugin
+                  ? managedLifecycle
+                    ? [managedLifecycle.selected.generation]
+                    : []
+                  : undefined,
+                logger,
+              });
             const { replacePluginProvidersForSource } = await import(
               '../../providers/registries/registry.js'
             );
             await replacePluginProvidersForSource(pluginName, []);
             await deps.reconcileEngineConnections?.(pluginName);
             await deps.settleProviderAdapterRetirements?.();
-            await synchronizePluginAgentDefinitions({
-              agentsDir,
-              pluginDir,
-              pluginName,
-              projectHomeDir,
-              manifest: { ...manifest, agents: [] },
-              previousManifest: manifest,
-              cleanupGenerations: isAgentPlugin
-                ? managedLifecycle
-                  ? [managedLifecycle.selected.generation]
-                  : []
-                : undefined,
-              logger,
-            });
             await rollbackOwnershipHandoffs(ownershipHandoffs);
           } catch (rollbackError) {
             throw recoveryRequired(error, rollbackError);
           }
         }
+        if (folderChange) endPluginFolderChange(pluginsDir, folderChange);
         throw error;
       }
     });
   } finally {
+    if (folderChange) leavePluginFolderChange(folderChange);
     leaveInstallGraph?.();
     await releaseInstallPublication?.();
     serverQuiescence?.release();
@@ -5195,6 +5493,70 @@ async function uninstallInstalledPluginUnderContext(
   }
 }
 
+/**
+ * Refuses a change to a plugin another change still holds, before anything is
+ * touched. An interrupted one is not refused: this change finishes or replaces it.
+ */
+function assertPluginChangeNotHeld(
+  journal: PackageMcpAdmissionJournal | undefined,
+  installation: PackageMcpInstallation,
+): void {
+  switch (journal?.retirementHold(installation)?.state) {
+    case 'running':
+      throw new Error(
+        'Another Station is still removing or updating this plugin. Wait for it to finish, then try again.',
+      );
+    case 'possibly-running':
+    case 'unproven':
+      throw new Error(
+        'Station can’t tell whether another Station is still working on this plugin. Open Apps › Library to confirm that none is, then try again.',
+      );
+    case 'this-station':
+      throw new Error(
+        'An earlier change to this plugin didn’t finish. Restart Station, then try again.',
+      );
+  }
+}
+
+/**
+ * A removal or an install must also work once the plugin's files are gone. It
+ * comes after the check that nobody else is changing the plugin. A plugin that
+ * was not cut off never gets a new, empty data folder on the way: that is said.
+ */
+function restoreSelectedPluginPlace(
+  pluginsDir: string,
+  journal: PackageMcpAdmissionJournal | undefined,
+  pluginName: string,
+  purpose: 'removal' | 'install',
+): void {
+  const current = journal?.currentInstallation(pluginName);
+  if (current?.state !== 'observed') return;
+  assertPluginChangeNotHeld(journal, current.installation);
+  const { materialization, dataScope } = current.installation;
+  if (!materialization || !dataScope) return;
+  const selected = { generation: materialization, dataScope };
+  const state = pluginPlaceState(pluginsDir, pluginName, selected);
+  if (state === 'whole') return;
+  if (
+    state === 'data-missing' &&
+    purpose === 'install' &&
+    !journal!.retirementInterrupted(current.installation)
+  )
+    throw new PluginDataMissingError();
+  restoreMissingPluginPlace(pluginsDir, pluginName, selected);
+}
+
+/** The raw text of these names a temporary file, not what to do about it. */
+function storageWriteRefused(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException | null)?.code;
+  return (
+    code === 'EACCES' ||
+    code === 'EPERM' ||
+    code === 'EROFS' ||
+    code === 'ENOSPC'
+  );
+}
+
 async function uninstallPluginUnderPublication(
   name: string,
   deps: PluginInstallTransactionDeps,
@@ -5205,6 +5567,19 @@ async function uninstallPluginUnderPublication(
   { success: true; lifecycle?: unknown } & PluginCommandEffectResponseFields
 > {
   const { agentsDir, eventBus, logger, pluginsDir, projectHomeDir } = deps;
+  if (
+    deps.reviewedRemoval?.name === installedPluginName &&
+    pluginRemovalRevision(deps.packageMcpJournal, installedPluginName) !==
+      deps.reviewedRemoval.revision
+  )
+    throw new PluginChangedSinceReviewError();
+  await settleEarlierPluginChange(deps, installedPluginName);
+  restoreSelectedPluginPlace(
+    pluginsDir,
+    deps.packageMcpJournal,
+    installedPluginName,
+    'removal',
+  );
   const captured = deps.packageMcpJournal
     ? captureLocalPluginInstallation(
         pluginsDir,
@@ -5246,9 +5621,10 @@ async function uninstallPluginUnderPublication(
   } catch {
     // The authoritative manifest read below owns the uninstall refusal.
   }
-  const manifest = await readManifestForRemoval(
+  const { manifest, refused } = await readManifestForRemoval(
     join(pluginDir, 'plugin.json'),
     installedPluginName,
+    agentsDir,
     logger,
   );
   const managed = isAgentPlugin || selectedRoot?.kind === 'incarnation';
@@ -5276,6 +5652,11 @@ async function uninstallPluginUnderPublication(
     throw new Error(
       'Plugin installation changed before removal; reload before retrying',
     );
+  if (priorJournal?.state === 'observed')
+    assertPluginChangeNotHeld(
+      deps.packageMcpJournal,
+      priorJournal.installation,
+    );
   let telemetryPublisher: TelemetryPublisherId | undefined;
   if (manifest.telemetry && priorJournal?.state === 'observed') {
     const trust = deps.packageMcpJournal!.registryAcquisition(
@@ -5299,6 +5680,14 @@ async function uninstallPluginUnderPublication(
     priorJournal?.state === 'observed'
       ? deps.packageMcpJournal!.activationPlan(priorJournal.installation)
       : null;
+  // Finishing a change whose Station ended partway, or removing a plugin whose
+  // manifest is refused. Either way the plugin is not running and a failure
+  // here must not start it, so nothing is put back: withdrawal comes last,
+  // every step before it can be repeated, and the next attempt continues.
+  const finishing =
+    refused ||
+    (priorJournal?.state === 'observed' &&
+      deps.packageMcpJournal!.retirementInterrupted(priorJournal.installation));
   if (managed && !priorInstallation)
     throw new Error('Package installation authority is unavailable');
   let lifecycle:
@@ -5340,6 +5729,7 @@ async function uninstallPluginUnderPublication(
   // PARTIAL backup (copy failed midway, or the grants snapshot threw) must
   // fail the uninstall without deleting the live plugin and "restoring" an
   // incomplete copy (archive#1835 delta-2 review; same invariant as install).
+  let folderChange: PluginFolderChange | undefined;
   let backupComplete = false;
   let compensatedInstallation: PluginInstallationRevision | null = null;
   const compensateRemoval = async (
@@ -5368,10 +5758,8 @@ async function uninstallPluginUnderPublication(
           priorWasReady ? 'compensation' : 'install',
         );
       }
-    } else {
-      rmSync(pluginDir, { recursive: true, force: true });
-      cpSync(join(backupRoot, 'plugin'), pluginDir, PLUGIN_TREE_COPY);
-    }
+    } else if (folderChange)
+      undoPluginFolderChange(pluginsDir, folderChange, { firstInstall: false });
     await restoreRemovedDependencyLifecycles({
       backups: removedDependencyBackups,
       ...(compensatedInstallation
@@ -5394,11 +5782,13 @@ async function uninstallPluginUnderPublication(
     // correct by luck rather than by construction; a restored tree is a
     // tree whose memoized digest must not be trusted, whoever wrote it.
     forgetPluginContentDigest(pluginsDir, pluginName);
-    await restorePluginOwnedIntegrations(
-      projectHomeDir,
-      pluginName,
-      backupRoot,
-    );
+    // An old-format plugin's own are removed only once its removal counts.
+    if (managed)
+      await restorePluginOwnedIntegrations(
+        projectHomeDir,
+        pluginName,
+        backupRoot,
+      );
     await rollbackOwnedGrants(grantScope);
     await restorePluginDurableState(
       projectHomeDir,
@@ -5411,17 +5801,18 @@ async function uninstallPluginUnderPublication(
       removedDependencyBackups,
     );
 
-    await synchronizePluginAgentDefinitions({
-      agentsDir,
-      pluginDir,
-      pluginName,
-      projectHomeDir,
-      manifest,
-      previousManifest: { ...manifest, agents: [] },
-      logger,
-      persistedOwnership: persistedAgentOwnership,
-      installationGeneration: compensatedInstallation?.generation,
-    });
+    if (managed)
+      await synchronizePluginAgentDefinitions({
+        agentsDir,
+        pluginDir,
+        pluginName,
+        projectHomeDir,
+        manifest,
+        previousManifest: { ...manifest, agents: [] },
+        logger,
+        persistedOwnership: persistedAgentOwnership,
+        installationGeneration: compensatedInstallation?.generation,
+      });
     const permission = captureManagedPluginPermission(deps, pluginName);
     await loadPluginProviders(
       pluginsDir,
@@ -5470,10 +5861,6 @@ async function uninstallPluginUnderPublication(
     }
     backupRoot = recovery?.root ?? createStationTempDirSync('plugin-uninstall');
     if (recovery) mkdirSync(backupRoot, { recursive: true });
-    if (!managed)
-      await copyPluginTree(pluginDir, join(backupRoot, 'plugin'), {
-        skipSpecialFiles: true,
-      });
     backupPluginOwnedIntegrations(
       join(projectHomeDir, 'integrations'),
       pluginName,
@@ -5482,35 +5869,38 @@ async function uninstallPluginUnderPublication(
     // Last: throws typed on a corrupt grants store, before which every other
     // backup element is already complete.
     backupPluginDurableState(projectHomeDir, backupRoot, pluginName);
-
     backupComplete = true;
+    if (!managed) {
+      folderChange = openPluginFolderChange(pluginsDir, pluginName);
+      withdrawPluginFolder(pluginsDir, folderChange);
+    }
 
-    if (manifest.agents) {
+    const owned = withOwnedAgents(agentsDir, pluginName, manifest);
+    if (managed && owned.agents) {
       persistedAgentOwnership = capturePersistedAgentOwnership(
         agentsDir,
         pluginName,
-        manifest,
+        owned,
       );
       await removePluginAgentDefinitions(
         agentsDir,
         projectHomeDir,
         pluginName,
-        manifest,
-        managed
-          ? pluginGenerations(deps.packageMcpJournal, pluginName, [
-              priorInstallation!.generation,
-            ])
-          : undefined,
+        owned,
+        pluginGenerations(deps.packageMcpJournal, pluginName, [
+          priorInstallation!.generation,
+        ]),
       );
     }
 
     await grantScope.run(() => revokeAllGrants(projectHomeDir, pluginName));
-    await publishPluginIntegrations({
-      projectHomeDir,
-      pluginName,
-      backupRetiredTo: join(backupRoot, 'integrations'),
-    });
-    if (managed) {
+    if (managed)
+      await publishPluginIntegrations({
+        projectHomeDir,
+        pluginName,
+        backupRetiredTo: join(backupRoot, 'integrations'),
+      });
+    const withdrawSelection = async () => {
       lifecycle = await installationService!.withdraw(priorInstallation!);
       if (deps.packageMcpJournal)
         retirePluginActivation(
@@ -5518,7 +5908,8 @@ async function uninstallPluginUnderPublication(
           deps.packageMcpJournal,
           priorInstallation!.generation,
         );
-    } else rmSync(pluginDir, { recursive: true, force: true });
+    };
+    if (managed && !finishing) await withdrawSelection();
     const { replacePluginProvidersForSource } = await import(
       '../../providers/registries/registry.js'
     );
@@ -5543,6 +5934,7 @@ async function uninstallPluginUnderPublication(
       name === installedPluginName ? undefined : name,
     );
     await removePluginHostRecord(projectHomeDir, pluginName);
+    if (managed && finishing) await withdrawSelection();
     // LP-W (removal, kontourai/station#1419): the plugin's authority is gone
     // and this still holds its content lock, which command admission takes.
     // Ledger trouble is reported as commandEffectsUnavailable; it never vetoes
@@ -5553,6 +5945,22 @@ async function uninstallPluginUnderPublication(
       captures: () => true,
     });
 
+    if (folderChange) {
+      completePluginFolder(folderChange, 'deleting');
+      const removed = folderChange;
+      folderChange = undefined;
+      try {
+        await removePluginContributions(deps, pluginName);
+        endPluginFolderChange(pluginsDir, removed);
+      } catch (error) {
+        // It is removed. The next start, or Reload plugins, clears the rest.
+        leavePluginFolderChange(removed);
+        logger.error('Parts of a removed plugin could not be deleted yet', {
+          plugin: pluginName,
+          error: errorMessage(error),
+        });
+      }
+    }
     eventBus?.emit('plugins:removed', {
       name: pluginName,
       ...(managed ? { retained: true } : {}),
@@ -5565,7 +5973,7 @@ async function uninstallPluginUnderPublication(
     };
     if (recovery)
       recovery.capture(async (parent) => {
-        const restored = await compensateRemoval(parent);
+        const restored = finishing ? null : await compensateRemoval(parent);
         await rollbackTelemetry();
         return restored;
       }, finishRemoval);
@@ -5579,17 +5987,65 @@ async function uninstallPluginUnderPublication(
       ),
     };
   } catch (error) {
-    try {
-      await compensateRemoval();
-      await rollbackTelemetry();
-    } catch (rollbackError) {
-      throw new AggregateError(
-        [error, rollbackError],
-        'Plugin uninstall and rollback both failed.',
+    if (finishing) {
+      if (folderChange)
+        try {
+          undoPluginFolderChange(pluginsDir, folderChange, {
+            firstInstall: false,
+          });
+          endPluginFolderChange(pluginsDir, folderChange);
+        } catch (undoError) {
+          logger.error('A plugin change could not be taken back yet', {
+            plugin: pluginName,
+            error: errorMessage(undoError),
+          });
+        }
+      commitRemovedDependencies(removedDependencyBackups);
+      grantScope.commit();
+      await rollbackTelemetry().catch((telemetryError) =>
+        logger.warn('Plugin telemetry could not be restored', {
+          plugin: pluginName,
+          error: errorMessage(telemetryError),
+        }),
+      );
+      logger.error('Plugin removal could not be finished', {
+        plugin: pluginName,
+        error: errorMessage(error),
+      });
+      throw new Error(
+        storageWriteRefused(error)
+          ? 'Station couldn’t change its own files, so the removal is still unfinished and the plugin stays off. Check the permissions and free space of Station’s data folder, then try again.'
+          : `The removal is still unfinished and the plugin stays off: ${errorMessage(error)}`,
+        { cause: error },
       );
     }
-    throw error;
+    try {
+      await compensateRemoval();
+      if (folderChange) endPluginFolderChange(pluginsDir, folderChange);
+      await rollbackTelemetry();
+    } catch (rollbackError) {
+      logger.error('Plugin removal and restore failed', {
+        plugin: pluginName,
+        error: errorMessage(error),
+        restoreError: errorMessage(rollbackError),
+      });
+      throw new AggregateError(
+        [error, rollbackError],
+        'Station couldn’t remove this plugin or fully restore it. Try removing it again. If that fails, restart Station first.',
+      );
+    }
+    logger.error('Plugin removal failed; the plugin was restored', {
+      plugin: pluginName,
+      error: errorMessage(error),
+    });
+    throw storageWriteRefused(error)
+      ? new Error(
+          'Station couldn’t change its own files, so this plugin was not removed. Check the permissions and free space of Station’s data folder, then try again.',
+          { cause: error },
+        )
+      : error;
   } finally {
+    if (folderChange) leavePluginFolderChange(folderChange);
     serverQuiescence.release();
     eventSubscriptionQuiescence?.release();
     if (backupRoot && !recovery) {

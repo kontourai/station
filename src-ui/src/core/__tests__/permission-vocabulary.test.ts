@@ -2,6 +2,7 @@ import { PERMISSION_TIERS } from '@kontourai/station-contracts/plugin';
 import { describe, expect, test } from 'vitest';
 import {
   describePermission,
+  namePermission,
   PERMISSION_LABELS,
   revokeNeedsConfirmation,
 } from '../permission-vocabulary.js';
@@ -51,6 +52,14 @@ describe('permission vocabulary', () => {
       expect(describePermission(retired)).toBe('Custom permission');
     },
   );
+
+  test('names a permission in a sentence, and a custom one by its identifier', () => {
+    expect(namePermission('navigation.dock')).toBe(
+      describePermission('navigation.dock'),
+    );
+    expect(namePermission('acme.launch')).toBe('custom permission acme.launch');
+    expect(namePermission('__proto__')).toBe('custom permission __proto__');
+  });
 
   // Removing is always safe: it narrows what a plugin may do. What differs is
   // the cost of changing your mind. A trusted grant can only be restored

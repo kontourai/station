@@ -19,6 +19,9 @@ import {
 } from './plugin-content-integrity.js';
 import {
   type InstalledPluginRoot,
+  PluginDataMissingError,
+  PluginFilesMissingError,
+  pluginPlaceState,
   prepareLocalPluginDataScope,
   preparePluginIncarnation,
   publishPluginIncarnation,
@@ -130,6 +133,25 @@ export function localPluginMaterializations(
   stagedSource?: string,
 ): PluginMaterializationBackend {
   const roots = new Map<string, InstalledPluginRoot>();
+  /**
+   * The activation a package declares. A selected package whose manifest this
+   * Station refuses, or whose files are gone, declares none: it cannot run, and
+   * it must still be possible to remove or replace it.
+   */
+  const declaredActivation = (packageRoot: string) => {
+    let parsed: ReturnType<typeof readPluginManifestFileSyncWithFormat>;
+    try {
+      parsed = readPluginManifestFileSyncWithFormat(
+        join(packageRoot, 'plugin.json'),
+      );
+    } catch {
+      return undefined;
+    }
+    return parsed.format === 'agent-plugin-1.0' &&
+      parsed.stationExtension?.status === 'validated'
+      ? pluginActivationDescriptorDigest(parsed.manifest)
+      : undefined;
+  };
   const capture = (root: InstalledPluginRoot) => {
     if (!root.generation) throw new PluginInstallationConflict();
     const digest = computePluginContentDigest(
@@ -138,15 +160,7 @@ export function localPluginMaterializations(
     );
     if (!digest) throw new PluginInstallationConflict();
     roots.set(root.generation, root);
-    const parsed = readPluginManifestFileSyncWithFormat(
-      join(root.packageRoot, 'plugin.json'),
-    );
-    const activationDescriptor =
-      parsed.format === 'agent-plugin-1.0' &&
-      parsed.stationExtension?.status === 'validated'
-        ? pluginActivationDescriptorDigest(parsed.manifest)
-        : undefined;
-
+    const activationDescriptor = declaredActivation(root.packageRoot);
     return {
       reference: root.generation,
       dataScope: root.dataScope!,
@@ -176,6 +190,10 @@ export function localPluginMaterializations(
         id,
         stagedSource,
         data,
+      );
+      // New code is only ever published with a manifest Station accepts.
+      readPluginManifestFileSyncWithFormat(
+        join(prepared.captured.packageRoot, 'plugin.json'),
       );
       const captured = capture(prepared.captured);
       if (captured.artifact.digest !== artifact.digest)
@@ -320,11 +338,23 @@ export function captureLocalPluginInstallation(
     const installation = observed.installation;
     if (!installation.materialization || !installation.dataScope)
       throw new PluginInstallationConflict();
-    const root = resolvePluginMaterialization(
-      pluginsDir,
-      pluginId,
-      installation.materialization,
-    );
+    let root: InstalledPluginRoot;
+    try {
+      root = resolvePluginMaterialization(
+        pluginsDir,
+        pluginId,
+        installation.materialization,
+      );
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException | null)?.code === 'ENOENT')
+        throw pluginPlaceState(pluginsDir, pluginId, {
+          generation: installation.materialization,
+          dataScope: installation.dataScope,
+        }) === 'data-missing'
+          ? new PluginDataMissingError()
+          : new PluginFilesMissingError();
+      throw error;
+    }
     if (root.dataScope !== installation.dataScope)
       throw new PluginInstallationConflict();
     return Object.freeze({

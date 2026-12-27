@@ -1,5 +1,6 @@
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -5956,7 +5957,7 @@ describe('plugin durable-state backup/restore (#1835 review finding 2)', () => {
   });
 
   test.skipIf(skipIfCannotChmod)(
-    'a PARTIAL plugin-dir backup failure fails the install without touching the existing installation (#1835 delta-2 review)',
+    'a file Station cannot read comes back with the rest when an install over it fails (#1835 delta-2 review)',
     async () => {
       const root = mkdtempSync(join(tmpdir(), 'station-partial-install-'));
       cleanupDirs.push(root);
@@ -5978,20 +5979,22 @@ describe('plugin durable-state backup/restore (#1835 review finding 2)', () => {
         join(integrationDir, 'integration.json'),
         'utf-8',
       );
-      // An unreadable file makes the backup cpSync fail PARTWAY: some files
-      // are already copied, the backup is incomplete.
+      // The folder is moved aside, never copied, so nothing in it has to be
+      // readable for a complete way back.
       writeFileSync(join(installedDir, 'state.bin'), 'live-bytes');
       await withUnreadable(join(installedDir, 'state.bin'), async () => {
-        const failure = await installPluginFromSource(
-          sourceDir,
-          [],
-          deps(root),
-        ).then(
+        let failed = false;
+        const failure = await installPluginFromSource(sourceDir, [], {
+          ...deps(root),
+          reconcileEngineConnections: async () => {
+            if (failed) return;
+            failed = true;
+            throw new Error('activation failed');
+          },
+        }).then(
           () => null,
           (error) => error,
         );
-        // Fails with the original backup error, not a rollback aggregate —
-        // the destructive path must not have run.
         expect(failure).toBeTruthy();
         expect(failure).not.toBeInstanceOf(AggregateError);
       });
@@ -6003,13 +6006,15 @@ describe('plugin durable-state backup/restore (#1835 review finding 2)', () => {
         'live-bytes',
       );
       expect(
-        readFileSync(join(integrationDir, 'integration.json'), 'utf-8'),
-      ).toBe(integrationBytes);
+        JSON.parse(
+          readFileSync(join(integrationDir, 'integration.json'), 'utf-8'),
+        ),
+      ).toMatchObject(JSON.parse(integrationBytes));
     },
   );
 
   test.skipIf(skipIfCannotChmod)(
-    'a PARTIAL plugin-dir backup failure fails the uninstall without touching the live plugin or integrations (#1835 delta-2 review)',
+    'a file Station cannot read does not keep a plugin from being removed',
     async () => {
       const root = mkdtempSync(join(tmpdir(), 'station-partial-uninstall-'));
       cleanupDirs.push(root);
@@ -6021,36 +6026,13 @@ describe('plugin durable-state backup/restore (#1835 review finding 2)', () => {
         join(integrationDir, 'integration.json'),
         JSON.stringify({ plugin: 'demo-plugin', id: 'demo-integration' }),
       );
-      const manifestBytes = readFileSync(
-        join(installedDir, 'plugin.json'),
-        'utf-8',
-      );
-      const integrationBytes = readFileSync(
-        join(integrationDir, 'integration.json'),
-        'utf-8',
-      );
       writeFileSync(join(installedDir, 'state.bin'), 'live-bytes');
-      await withUnreadable(join(installedDir, 'state.bin'), async () => {
-        const failure = await uninstallInstalledPlugin(
-          'demo-plugin',
-          deps(root),
-        ).then(
-          () => null,
-          (error) => error,
-        );
-        expect(failure).toBeTruthy();
-        expect(failure).not.toBeInstanceOf(AggregateError);
-      });
-
-      expect(readFileSync(join(installedDir, 'plugin.json'), 'utf-8')).toBe(
-        manifestBytes,
-      );
-      expect(readFileSync(join(installedDir, 'state.bin'), 'utf-8')).toBe(
-        'live-bytes',
-      );
-      expect(
-        readFileSync(join(integrationDir, 'integration.json'), 'utf-8'),
-      ).toBe(integrationBytes);
+      chmodSync(join(installedDir, 'state.bin'), 0o000);
+      await expect(
+        uninstallInstalledPlugin('demo-plugin', deps(root)),
+      ).resolves.toMatchObject({ success: true });
+      expect(existsSync(installedDir)).toBe(false);
+      expect(existsSync(integrationDir)).toBe(false);
     },
   );
 

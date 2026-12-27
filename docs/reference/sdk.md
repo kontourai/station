@@ -4920,6 +4920,8 @@ Updates an installed plugin. Invalidates plugins cache on success.
 ### `usePluginRemoveMutation()`
 
 Removes an installed plugin. Invalidates plugins and layouts caches on success.
+Pass `{ name, revision }` with the row's `removalRevision` to bind the removal to
+what the person saw; Station refuses it once the plugin has changed.
 
 ### `usePluginSettingsMutation()`
 
@@ -7462,7 +7464,17 @@ browser code was disabled in [Safe mode](../guides/plugins.md#safe-mode).
 A row also carries `activationInFlight: true` while this server is still
 activating the plugin: it settles on its own, so offer no recovery and read the
 list again until the flag is gone, for no longer than the activation deadline
-plus a margin (Apps › Library stops at 15 seconds). Absence preserves compatibility
+plus a margin (Apps › Library stops at 15 seconds). A row carries
+`changeInterrupted: true` when Station ended partway through removing or updating
+the plugin: offer a removal to finish it, or a recovery to reinstall it. It carries
+`changeUnconfirmed` instead when Station cannot prove that the earlier Station ended.
+Ask the operator whether another Station uses this home, and only on their answer call
+`confirmInterruptedPluginChange(apiBase, name, change)`. Every row, a rejected one
+too, can carry `removalRevision`: the installation it shows. A rejected row can carry
+`installBlocked`: do not offer to install it again; its reason says why. For the operator a
+row can carry `filesPutAside`, earlier files Station put aside when it changed the plugin: show
+its `folder` and size, and call `deletePluginFilesPutAside(apiBase, name)` when the person wants
+them gone. Absence preserves compatibility
 with older servers; it is not a new readiness proof. Keep pending rows visible,
 but do not load their bundles or enable their actions. The server sets
 `hasBundle: false` until readiness is established. Project Pane availability

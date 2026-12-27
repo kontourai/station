@@ -1726,6 +1726,34 @@ describe('update and remove saved without being applied', () => {
     });
   });
 
+  test('a removal names the installation the person saw when they asked, not a newer one', async () => {
+    const row = (removalRevision: string) => [
+      {
+        name: 'network-kit',
+        displayName: 'Network Kit',
+        version: '1.0.0',
+        hasBundle: false,
+        removalRevision,
+      },
+    ];
+    const before = mocks.pluginsData;
+    mocks.pluginsData = row('seen') as any;
+    try {
+      const { result, rerender } = renderViewModel();
+      act(() => result.current.askToRemove('network-kit'));
+      // Another window installs it again while the question is open.
+      mocks.pluginsData = row('newer') as any;
+      rerender();
+      act(() => result.current.remove('network-kit'));
+      expect(mocks.removeMutate).toHaveBeenCalledWith(
+        { name: 'network-kit', revision: 'seen' },
+        expect.any(Object),
+      );
+    } finally {
+      mocks.pluginsData = before;
+    }
+  });
+
   // #6086: the apps the remove question named go once the plugin has.
   test('removes the named apps only after the plugin is removed, and says so when they could not be', async () => {
     mocks.removeAppsMutate.mockReset();

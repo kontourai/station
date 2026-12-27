@@ -560,6 +560,8 @@ export {
   useAddLayoutFromPluginMutation,
   useAddProjectLayoutFromPluginMutation,
   useAskToAddPluginMutation,
+  useConfirmInterruptedPluginChangeMutation,
+  useDeletePluginFilesPutAsideMutation,
   useDismissPluginLifecycleProposalMutation,
   usePluginAgentEnginesCapability,
   usePluginChangelogQuery,

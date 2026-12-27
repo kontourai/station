@@ -18,6 +18,11 @@ import {
   validPluginActivationPlan,
   verifyPluginActivation,
 } from './plugin-activation-plan.js';
+import {
+  type PluginChangeHost,
+  parsePluginChangeHost,
+} from './plugin-change-host.js';
+import type { PluginRetirementOwnerState } from './plugin-retirement-owner.js';
 import { registryAcquisitionRevision } from './registry-acquisition.js';
 
 export const PACKAGE_MCP_ADMISSION_SCHEMA = `
@@ -40,6 +45,9 @@ CREATE TABLE IF NOT EXISTS package_mcp_generation_history (
   UNIQUE(journal_id, incarnation)
 );
 CREATE INDEX IF NOT EXISTS package_mcp_generation_history_page ON package_mcp_generation_history(journal_id, plugin_id, sequence);
+CREATE TABLE IF NOT EXISTS package_plugin_change_hosts (
+  change_id TEXT PRIMARY KEY, host_json TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS package_plugin_trust_migration (
   singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
   state_json TEXT NOT NULL
@@ -196,7 +204,11 @@ export interface PackageMcpRetirement {
   }):
     | { state: 'recorded'; installation: PackageMcpInstallation }
     | { state: 'stale' | 'unavailable' };
-  /** Withdraws this request only; it neither drains nor deletes a claim/package. */
+  /**
+   * Withdraws this request only; it neither drains nor deletes a claim/package.
+   * A request that took over an interrupted one puts that one back, so a failed
+   * retry never reopens the package.
+   */
   cancel(): Transition;
 }
 export interface PackageMcpAdmissionJournal {
@@ -300,6 +312,34 @@ export interface PackageMcpAdmissionJournal {
   ):
     | { state: 'reserved'; claim: PackageMcpClaim }
     | { state: 'stale' | 'blocked' | 'unavailable' };
+  /**
+   * Who fenced the selected package, or null when it is not fenced.
+   * `interrupted` means that process is provably gone, or a person confirmed it.
+   * The package stays fenced either way: only `requestRetirement` may take an
+   * interrupted fence over, to finish the removal or replace the package.
+   */
+  retirementHold(installation: PackageMcpInstallation): {
+    state:
+      | 'interrupted'
+      | 'this-station'
+      | Exclude<PluginRetirementOwnerState, 'ended'>;
+    id: string;
+    pid: number;
+  } | null;
+  /** `retirementHold` is `interrupted`. */
+  retirementInterrupted(installation: PackageMcpInstallation): boolean;
+  /**
+   * A person's word that no other Station is using this home, for exactly the
+   * fence they were shown. Refused while a process that may own it is running.
+   * It is held in memory, so a restarted Station asks again.
+   */
+  confirmRetirementInterrupted(
+    installation: PackageMcpInstallation,
+    id: string,
+  ):
+    | { state: 'confirmed' }
+    | { state: 'stale' }
+    | { state: 'running'; pid: number };
   requestRetirement(
     installation: PackageMcpInstallation,
   ):
@@ -449,6 +489,14 @@ export function createPackageMcpAdmissionJournal(
   registryTrustCurrent?: (
     receipt: import('./registry-acquisition.js').RegistryAcquisitionReceipt,
   ) => boolean,
+  /** What is known of a recorded process. Absent, nothing is proved. */
+  observeOwner?: (
+    owner: { pid: number; birth: string },
+    host: PluginChangeHost | null,
+  ) => PluginRetirementOwnerState,
+  /** This computer, recorded beside each fence. A table of its own, because an
+   * older Station refuses a journal with a field it does not know. */
+  changeHost?: () => PluginChangeHost | null,
 ): PackageMcpAdmissionJournal {
   const capturedOwner: StoredOwner | undefined =
     runtimeOwner.identityKind === 'exact' &&
@@ -615,6 +663,71 @@ export function createPackageMcpAdmissionJournal(
       (generation) =>
         generation.pluginId === pluginId && generation.retirement !== undefined,
     );
+  }
+  // An ended process stays ended, so each fence is proved, or confirmed by a
+  // person, at most once.
+  const interruptedRetirements = new Set<string>();
+  function selectedRetirement(
+    installation: PackageMcpInstallation,
+  ): Retirement | undefined {
+    const loaded = read();
+    if (!loaded || loaded.id !== journalId) return;
+    const generation = find(loaded.value, installation);
+    return generation?.current ? generation.retirement : undefined;
+  }
+  function recordedHost(change: string): PluginChangeHost | null {
+    const row = db
+      .prepare(
+        'SELECT host_json FROM package_plugin_change_hosts WHERE change_id = ?',
+      )
+      .get(change) as { host_json?: unknown } | undefined;
+    return parsePluginChangeHost(row?.host_json);
+  }
+  /** Inside the transaction that writes or removes the fence. */
+  function recordHost(change: string, host: PluginChangeHost | null): void {
+    db.prepare(
+      'DELETE FROM package_plugin_change_hosts WHERE change_id = ?',
+    ).run(change);
+    if (host)
+      db.prepare(
+        'INSERT INTO package_plugin_change_hosts(change_id, host_json) VALUES (?, ?)',
+      ).run(change, JSON.stringify(host));
+  }
+  function observeRetirementOwner(
+    retirement: Retirement,
+  ): PluginRetirementOwnerState {
+    try {
+      return (
+        observeOwner?.(retirement.owner, recordedHost(retirement.id)) ??
+        'unproven'
+      );
+    } catch {
+      return 'possibly-running';
+    }
+  }
+  function retirementHold(
+    installation: PackageMcpInstallation,
+  ): ReturnType<PackageMcpAdmissionJournal['retirementHold']> {
+    const retirement = selectedRetirement(installation);
+    if (!retirement) return null;
+    const hold = { id: retirement.id, pid: retirement.owner.pid };
+    if (interruptedRetirements.has(retirement.id))
+      return { ...hold, state: 'interrupted' };
+    if (capturedOwner && sameOwner(retirement.owner, capturedOwner))
+      return { ...hold, state: 'this-station' };
+    const state = observeRetirementOwner(retirement);
+    if (state !== 'ended') return { ...hold, state };
+    interruptedRetirements.add(retirement.id);
+    return { ...hold, state: 'interrupted' };
+  }
+  /** The selected package's fence, when it may be taken over. */
+  function interruptedRetirement(
+    installation: PackageMcpInstallation,
+  ): Retirement | undefined {
+    const hold = retirementHold(installation);
+    if (hold?.state !== 'interrupted') return;
+    const retirement = selectedRetirement(installation);
+    return retirement?.id === hold.id ? retirement : undefined;
   }
   let observation = 0;
   function observe<T>(readObservation: () => T, unavailable: T): T {
@@ -1345,16 +1458,40 @@ export function createPackageMcpAdmissionJournal(
     closeActivationPermit(permit) {
       revokePluginActivationPermit(permit, journal);
     },
+    retirementHold,
+    retirementInterrupted(installation) {
+      return retirementHold(installation)?.state === 'interrupted';
+    },
+    confirmRetirementInterrupted(installation, id) {
+      const hold = retirementHold(installation);
+      if (!hold || hold.id !== id || hold.state === 'this-station')
+        return { state: 'stale' };
+      if (hold.state === 'running' || hold.state === 'possibly-running')
+        return { state: 'running', pid: hold.pid };
+      interruptedRetirements.add(id);
+      return { state: 'confirmed' };
+    },
     requestRetirement(installation) {
       if (!accepting || !capturedOwner)
         return { state: 'unavailable' as const };
       const captured = Object.freeze({ ...installation });
       const id = randomUUID();
+      // Proved before the transaction: the proof may start a process. The
+      // transaction then takes over exactly that fence or none.
+      const interrupted = interruptedRetirement(captured);
+      const interruptedHost = interrupted ? recordedHost(interrupted.id) : null;
+      const host = changeHost?.() ?? null;
       const result = transaction((state) => {
         const generation = find(state, captured);
         if (!generation?.current) return 'stale' as const;
-        if (fenced(state, captured.pluginId)) return 'blocked' as const;
+        if (
+          fenced(state, captured.pluginId) &&
+          (!interrupted || generation.retirement?.id !== interrupted.id)
+        )
+          return 'blocked' as const;
         generation.retirement = { id, owner: capturedOwner };
+        if (interrupted) recordHost(interrupted.id, null);
+        recordHost(id, host);
         return 'fenced' as const;
       });
       if (result.state !== 'committed') return result;
@@ -1394,6 +1531,7 @@ export function createPackageMcpAdmissionJournal(
                 return { state: 'unavailable' as const };
               generation.current = false;
               delete generation.retirement;
+              recordHost(id, null);
               const next: Generation = {
                 pluginId: generation.pluginId,
                 incarnation: randomUUID(),
@@ -1430,6 +1568,7 @@ export function createPackageMcpAdmissionJournal(
                 return 'stale' as const;
               generation.current = false;
               delete generation.retirement;
+              recordHost(id, null);
               return 'applied' as const;
             });
             return result.state === 'committed'
@@ -1445,7 +1584,11 @@ export function createPackageMcpAdmissionJournal(
                 !sameOwner(generation.retirement.owner, capturedOwner)
               )
                 return 'stale' as const;
-              delete generation.retirement;
+              recordHost(id, null);
+              if (interrupted) {
+                generation.retirement = interrupted;
+                recordHost(interrupted.id, interruptedHost);
+              } else delete generation.retirement;
               return 'applied' as const;
             });
             return result.state === 'committed'

@@ -1,10 +1,11 @@
-import { cpSync, existsSync, lstatSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, realpathSync, rmSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type {
   PluginInstallationRevision,
   PluginManifest,
 } from '@kontourai/station-contracts/plugin';
+import { isCanonicalPluginId } from '@kontourai/station-contracts/plugin';
 import {
   TELEMETRY_FEEDBACK_REASONS,
   type TelemetryFeedbackReason,
@@ -48,19 +49,36 @@ import {
   computePluginContentDigest,
   copyPluginTree,
   forgetPluginContentDigest,
-  PLUGIN_TREE_COPY,
   withPluginContentLock,
 } from '../../services/plugins/plugin-content-integrity.js';
-import { resolveInstalledPluginRoot } from '../../services/plugins/plugin-incarnation.js';
+import {
+  completePluginFolder,
+  deletePluginFilesPutAside,
+  endPluginFolderChange,
+  leavePluginFolderChange,
+  openPluginFolderChange,
+  type PluginFolderChange,
+  replacedPluginFolder,
+  replacePluginFolder,
+  undoPluginFolderChange,
+} from '../../services/plugins/plugin-folder-change.js';
+import {
+  PluginFilesMissingError,
+  resolveInstalledPluginRoot,
+} from '../../services/plugins/plugin-incarnation.js';
 import {
   assertPluginNameSegment,
   backupPluginOwnedIntegrations,
   capturePersistedAgentOwnership,
   ensureCanonicalRegistryInstallAliases,
   installPluginFromSource,
+  PluginChangedSinceReviewError,
   resolvePluginRegistryInstall,
+  settleEarlierPluginChange,
+  settleUnfinishedPluginChanges,
   synchronizePluginAgentDefinitions,
   uninstallInstalledPlugin,
+  withPluginPublicationLock,
 } from '../../services/plugins/plugin-install-transaction.js';
 import { ensurePluginInstallTrustMigration } from '../../services/plugins/plugin-install-trust-migration.js';
 import {
@@ -99,7 +117,13 @@ import { execGit } from '../../utils/git-exec.js';
 import type { Logger } from '../../utils/logger.js';
 import { ownGitRepositoryArgs } from '../../utils/own-git-repository.js';
 import { assertPathInside } from '../../utils/path-containment.js';
-import { errorMessage, param } from '../schemas/schemas.js';
+import {
+  errorMessage,
+  getBody,
+  param,
+  pluginInterruptedChangeSchema,
+  validate,
+} from '../schemas/schemas.js';
 import {
   captureConfigurationMutation,
   configurationActivationPayload,
@@ -426,6 +450,13 @@ async function updatePluginFromRegistry(name: string, projectHomeDir: string) {
   }
   const operation = owner.entry.provider.update ?? owner.entry.provider.install;
   return operation.call(owner.entry.provider, owner.registryId);
+}
+
+/** Names what a reload could not bring back, and what gets out of it. */
+function pluginsNotWorking(pending: readonly string[]): string {
+  return pending.includes('installation-authority')
+    ? 'Station could not read its record of installed plugins, so nothing was reloaded. Restart Station, then try again.'
+    : `Not reloaded, because ${pending.length === 1 ? 'a plugin isn’t' : 'some plugins aren’t'} working: ${pending.join(', ')}. Install or remove ${pending.length === 1 ? 'it' : 'them'} in Apps › Library, then reload.`;
 }
 
 export function registerPluginLifecycleRoutes(
@@ -871,16 +902,14 @@ export function registerPluginLifecycleRoutes(
     }
 
     let backupRoot: string | null = null;
-    let retainBackup = false;
+    let folderChange: PluginFolderChange | undefined;
     try {
       // archive#3677 review HIGH 1: the whole tree mutation holds the
       // per-plugin content lock the consent decision's revalidate → commit
       // span also takes, so an update can never interleave between a
       // consent fingerprint revalidation and its grant commit.
-      const mutation = await withPluginContentLock(
-        pluginsDir,
-        installedPluginName,
-        () =>
+      const mutation = await withPluginPublicationLock(projectHomeDir, () =>
+        withPluginContentLock(pluginsDir, installedPluginName, () =>
           captureConfigurationMutation(
             applyConfigurationMutation,
             async (beginMutation) => {
@@ -902,14 +931,8 @@ export function registerPluginLifecycleRoutes(
                 manifest: originalManifest,
                 format: originalManifestFormat,
               } = original;
-              backupRoot = createStationTempDirSync('plugin-update');
-              const backupDir = join(backupRoot, 'plugin');
-              // The installed tree is plugin-writable (its build runs
-              // install scripts); `cpSync` aborts on an unreadable directory.
-              await copyPluginTree(pluginDir, backupDir, {
-                skipSpecialFiles: true,
-              });
               const originalIdentity = originalManifest.name || name;
+              backupRoot = createStationTempDirSync('plugin-update');
               let integrationsPublished = false;
               backupPluginOwnedIntegrations(
                 join(projectHomeDir, 'integrations'),
@@ -950,6 +973,23 @@ export function registerPluginLifecycleRoutes(
                 beginMutation();
                 let updatedManifest: PluginManifest | null = null;
                 try {
+                  await settleEarlierPluginChange(
+                    { agentsDir, pluginsDir, projectHomeDir, logger },
+                    installedPluginName,
+                  );
+                  // The folder itself is moved aside untouched, and a copy of
+                  // it is updated where the plugin belongs.
+                  const change = openPluginFolderChange(
+                    pluginsDir,
+                    installedPluginName,
+                  );
+                  folderChange = change;
+                  // The installed tree is plugin-writable (its build runs
+                  // install scripts); `cpSync` aborts on an unreadable directory.
+                  await copyPluginTree(pluginDir, change.incoming, {
+                    skipSpecialFiles: true,
+                  });
+                  replacePluginFolder(pluginsDir, change);
                   if (registryOwner?.success) {
                     const result = await updatePluginFromRegistry(
                       registryOwner.registryId,
@@ -994,7 +1034,6 @@ export function registerPluginLifecycleRoutes(
                     throw error;
                   }
                   const { manifest, format: manifestFormat } = pulled;
-                  updatedManifest = manifest;
                   if (manifestFormat !== originalManifestFormat)
                     throw new PluginUpdateRejectedError(
                       'Plugin format migration requires a new validated installation',
@@ -1008,6 +1047,9 @@ export function registerPluginLifecycleRoutes(
                     scanPluginPromptGeneration(pluginDir, originalIdentity);
                   }
 
+                  await buildPlugin(pluginDir, originalIdentity);
+                  completePluginFolder(change, 'aside');
+                  updatedManifest = manifest;
                   await synchronizePluginAgentDefinitions({
                     agentsDir,
                     pluginDir,
@@ -1025,7 +1067,6 @@ export function registerPluginLifecycleRoutes(
                       : {}),
                   });
 
-                  await buildPlugin(pluginDir, originalIdentity);
                   await publishPluginIntegrations({
                     projectHomeDir,
                     pluginName: originalIdentity,
@@ -1035,7 +1076,10 @@ export function registerPluginLifecycleRoutes(
                           stage: (stagingDir: string) =>
                             copyPluginIntegrations(pluginDir, stagingDir),
                           stagePrevious: (stagingDir: string) =>
-                            copyPluginIntegrations(backupDir, stagingDir),
+                            copyPluginIntegrations(
+                              replacedPluginFolder(change),
+                              stagingDir,
+                            ),
                         }
                       : {}),
                   });
@@ -1112,6 +1156,7 @@ export function registerPluginLifecycleRoutes(
                   });
                   pluginUpdates.add(1, { plugin: name });
                   grantScope.commit();
+                  endPluginFolderChange(pluginsDir, change);
                   return {
                     success: true as const,
                     plugin: {
@@ -1128,8 +1173,10 @@ export function registerPluginLifecycleRoutes(
                   };
                 } catch (error) {
                   try {
-                    rmSync(pluginDir, { recursive: true, force: true });
-                    cpSync(backupDir, pluginDir, PLUGIN_TREE_COPY);
+                    if (folderChange)
+                      undoPluginFolderChange(pluginsDir, folderChange, {
+                        firstInstall: false,
+                      });
                     // archive#4288, delta review MEDIUM 1 (same defect the
                     // install rollback carries). `rebindGrantsAfterContentChange`
                     // above refreshed the memo to the UPDATED tree's digest;
@@ -1154,16 +1201,17 @@ export function registerPluginLifecycleRoutes(
                       throw new Error(
                         'Plugin permission rollback is unavailable; recovery is required',
                       );
-                    await synchronizePluginAgentDefinitions({
-                      agentsDir,
-                      pluginDir,
-                      pluginName: originalIdentity,
-                      projectHomeDir,
-                      manifest: originalManifest,
-                      previousManifest: updatedManifest ?? originalManifest,
-                      logger,
-                      persistedOwnership: persistedAgentOwnership,
-                    });
+                    if (updatedManifest)
+                      await synchronizePluginAgentDefinitions({
+                        agentsDir,
+                        pluginDir,
+                        pluginName: originalIdentity,
+                        projectHomeDir,
+                        manifest: originalManifest,
+                        previousManifest: updatedManifest,
+                        logger,
+                        persistedOwnership: persistedAgentOwnership,
+                      });
                     await loadPluginProviders(
                       pluginsDir,
                       originalIdentity,
@@ -1179,11 +1227,12 @@ export function registerPluginLifecycleRoutes(
                     );
                     await deps.reconcileEngineConnections?.(originalIdentity);
                     await settleProviderAdapterRetirements?.();
+                    if (folderChange)
+                      endPluginFolderChange(pluginsDir, folderChange);
                   } catch (rollbackError) {
-                    retainBackup = true;
                     throw new AggregateError(
                       [error, rollbackError],
-                      `Plugin update and rollback both failed; recovery required at ${backupRoot}`,
+                      'Plugin update and rollback both failed; restart Station to bring the earlier version back',
                     );
                   }
                   throw error;
@@ -1195,6 +1244,7 @@ export function registerPluginLifecycleRoutes(
             },
             { rediscoverSkills: true },
           ),
+        ),
       );
       if (mutation.value.success) {
         try {
@@ -1251,9 +1301,76 @@ export function registerPluginLifecycleRoutes(
       });
       return c.json({ success: false, error: errorMessage(error) }, 500);
     } finally {
-      if (backupRoot && !retainBackup) {
-        rmSync(backupRoot, { recursive: true, force: true });
+      if (folderChange) leavePluginFolderChange(folderChange);
+      if (backupRoot) rmSync(backupRoot, { recursive: true, force: true });
+    }
+  });
+
+  // A person's word that no other Station is using this home, where Station
+  // cannot prove it (Windows, or a home another machine used). It opens nothing:
+  // the plugin stays off until its removal is finished or it is reinstalled.
+  app.use(
+    '/:name/confirm-interrupted-change',
+    stationPluginOperatorOnly('confirm an interrupted plugin change'),
+    commandChoiceOnly,
+  );
+  app.post(
+    '/:name/confirm-interrupted-change',
+    validate(pluginInterruptedChangeSchema),
+    (c) => {
+      const name = param(c, 'name');
+      const current = isCanonicalPluginId(name)
+        ? deps.packageMcpJournal?.currentInstallation(name)
+        : undefined;
+      if (current?.state !== 'observed')
+        return c.json({ success: false, error: 'Plugin not found' }, 404);
+      const { change } = getBody(c) as { change: string };
+      const result = deps.packageMcpJournal!.confirmRetirementInterrupted(
+        current.installation,
+        change,
+      );
+      if (result.state === 'confirmed') {
+        logger.warn('A person confirmed an interrupted plugin change', {
+          plugin: name,
+        });
+        return c.json({ success: true });
       }
+      return c.json(
+        {
+          success: false,
+          error:
+            result.state === 'running'
+              ? `Process ${result.pid} is still running and may be working on this plugin. Close that Station, then try again.`
+              : 'This changed since you opened it, so nothing was confirmed. Read what it says now, then try again.',
+        },
+        409,
+      );
+    },
+  );
+
+  // Earlier versions of an old-format plugin, which only a person deletes.
+  app.use(
+    '/:name/files-put-aside',
+    stationPluginOperatorOnly('delete a plugin’s earlier files'),
+    commandChoiceOnly,
+  );
+  app.delete('/:name/files-put-aside', async (c) => {
+    const name = param(c, 'name');
+    if (!isCanonicalPluginId(name))
+      return c.json({ success: false, error: 'Plugin not found' }, 404);
+    try {
+      await withPluginPublicationLock(projectHomeDir, () =>
+        withPluginContentLock(pluginsDir, name, async () =>
+          deletePluginFilesPutAside(pluginsDir, name),
+        ),
+      );
+      return c.json({ success: true });
+    } catch (error) {
+      logger.error('A plugin’s earlier files could not be deleted', {
+        plugin: name,
+        error: errorMessage(error),
+      });
+      return c.json({ success: false, error: errorMessage(error) }, 500);
     }
   });
 
@@ -1278,16 +1395,30 @@ export function registerPluginLifecycleRoutes(
     } catch (error) {
       return c.json({ success: false, error: errorMessage(error) }, 400);
     }
+    const revision = c.req.query('revision');
+    if (revision !== undefined && !/^[0-9a-f]{64}$/.test(revision))
+      return c.json({ success: false, error: 'Invalid revision' }, 400);
     let installedPluginName = name;
     let pluginDir = join(pluginsDir, name);
+    // Station's record still selects it, and a removal needs no more than that.
+    let filesMissing = false;
+    const removalRoot = (id: string) => {
+      try {
+        return resolveLifecycleRoot(id)?.packageRoot;
+      } catch (error) {
+        if (!(error instanceof PluginFilesMissingError)) throw error;
+        filesMissing = true;
+        return undefined;
+      }
+    };
     try {
       assertPathInside(pluginsDir, pluginDir, 'Plugin removal target');
-      pluginDir = resolveLifecycleRoot(name)?.packageRoot ?? pluginDir;
+      pluginDir = removalRoot(name) ?? pluginDir;
     } catch (error) {
       return c.json({ success: false, error: errorMessage(error) }, 400);
     }
 
-    const directPluginExists = existsSync(pluginDir);
+    const directPluginExists = filesMissing || existsSync(pluginDir);
     const removalTarget = resolvePluginRemovalTarget(
       name,
       projectHomeDir,
@@ -1314,19 +1445,20 @@ export function registerPluginLifecycleRoutes(
     pluginDir = join(pluginsDir, installedPluginName);
     try {
       assertPathInside(pluginsDir, pluginDir, 'Plugin removal target');
-      pluginDir =
-        resolveLifecycleRoot(installedPluginName)?.packageRoot ?? pluginDir;
+      filesMissing = false;
+      pluginDir = removalRoot(installedPluginName) ?? pluginDir;
     } catch (error) {
       return c.json({ success: false, error: errorMessage(error) }, 400);
     }
-    if (!existsSync(pluginDir)) {
-      return c.json({ success: false, error: 'Plugin not found' }, 404);
-    }
-
-    try {
-      assertExistingPluginRootInside(pluginsDir, pluginDir);
-    } catch (error) {
-      return c.json({ success: false, error: errorMessage(error) }, 400);
+    if (!filesMissing) {
+      if (!existsSync(pluginDir)) {
+        return c.json({ success: false, error: 'Plugin not found' }, 404);
+      }
+      try {
+        assertExistingPluginRootInside(pluginsDir, pluginDir);
+      } catch (error) {
+        return c.json({ success: false, error: errorMessage(error) }, 400);
+      }
     }
 
     try {
@@ -1339,6 +1471,9 @@ export function registerPluginLifecycleRoutes(
         applyConfigurationMutation,
         async (beginMutation) => {
           const result = await uninstallInstalledPlugin(installedPluginName, {
+            ...(revision === undefined
+              ? {}
+              : { reviewedRemoval: { name: installedPluginName, revision } }),
             beforeTelemetryRemoval: (publisher) =>
               deps.onTelemetryRemoval?.(
                 publisher,
@@ -1408,6 +1543,8 @@ export function registerPluginLifecycleRoutes(
       if (isContextSafetyError(error)) {
         return c.json({ success: false, error: error.message }, 400);
       }
+      if (error instanceof PluginChangedSinceReviewError)
+        return c.json({ success: false, error: errorMessage(error) }, 409);
       return c.json({ success: false, error: errorMessage(error) }, 500);
     }
   });
@@ -1423,6 +1560,12 @@ export function registerPluginLifecycleRoutes(
       deps.visibility,
       'reload plugins',
     )(async (c) => {
+      await settleUnfinishedPluginChanges({
+        agentsDir,
+        pluginsDir,
+        projectHomeDir,
+        logger,
+      });
       if (deps.installationHost || deps.packageMcpJournal) {
         const projection = deps.installationHost
           ? await deps.installationHost.reconcile()
@@ -1434,8 +1577,7 @@ export function registerPluginLifecycleRoutes(
           return c.json(
             {
               success: false,
-              error:
-                'Plugin catalog projection remains pending; inspect retained generations.',
+              error: pluginsNotWorking(projection.pending),
               lifecycle: projection,
             },
             202,

@@ -6555,6 +6555,14 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/plugins/:name/retained-generations' },
     { method: 'GET', path: '/api/plugins/:name/recovery-preview' },
     { method: 'POST', path: '/api/plugins/:name/recover' },
+    // Operator-only in-handler, like the visibility leaves above. It records
+    // in memory that no other Station uses this home; it changes no plugin.
+    {
+      method: 'POST',
+      path: '/api/plugins/:name/confirm-interrupted-change',
+    },
+    // Operator-only in-handler as well: it deletes files Station put aside.
+    { method: 'DELETE', path: '/api/plugins/:name/files-put-aside' },
     { method: 'GET', path: '/api/plugins/check-updates' },
     // POST /api/plugins/:name/fetch is currently a stub that always 403s
     // ("Plugin fetch proxy is disabled until plugin execution identity is

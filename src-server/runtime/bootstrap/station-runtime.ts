@@ -66,6 +66,7 @@ import {
   preparePluginActivationComposition,
 } from '../../services/plugins/plugin-activation-composition.js';
 import { PluginBrowserRecovery } from '../../services/plugins/plugin-browser-recovery.js';
+import { unfinishedPluginFolderChanges } from '../../services/plugins/plugin-folder-change.js';
 import { createLocalPluginInstallationHost } from '../../services/plugins/plugin-installation-local.js';
 import type { PluginInstallationHost } from '../../services/plugins/plugin-installation-service.js';
 import { PluginOperationalContributions } from '../../services/plugins/plugin-operational-contributions.js';
@@ -1776,6 +1777,31 @@ export class StationRuntime {
         this.secretBindingAdministration.resolveOAuthClientSecret(input),
     },
   });
+
+  /**
+   * A plugin change a predecessor did not finish is settled before anything
+   * reads the plugins. Almost never needed, so the installer is loaded only then.
+   */
+  private async settleUnfinishedPluginChanges(): Promise<void> {
+    const projectHomeDir = this.configLoader.getProjectHomeDir();
+    const pluginsDir = join(projectHomeDir, 'plugins');
+    try {
+      if (unfinishedPluginFolderChanges(pluginsDir).length === 0) return;
+      const { settleUnfinishedPluginChanges } = await import(
+        '../../services/plugins/plugin-install-transaction.js'
+      );
+      await settleUnfinishedPluginChanges({
+        agentsDir: join(projectHomeDir, 'agents'),
+        pluginsDir,
+        projectHomeDir,
+        logger: this.logger,
+      });
+    } catch (error) {
+      this.logger.error('Unfinished plugin changes could not be settled', {
+        error: errorMessage(error),
+      });
+    }
+  }
 
   private async resolveExternalMcpOAuth(input: ProviderSessionStartInput) {
     const servers = input.agent?.toolServers ?? [];
@@ -5703,6 +5729,7 @@ export class StationRuntime {
     } else {
       await this.relayEnrollment.recoverBeforeAdmission();
     }
+    await this.settleUnfinishedPluginChanges();
     const packageProjections = await this.pluginInstallationHost.reconcile();
     if (packageProjections.status === 'pending')
       this.logger.warn('Plugin catalog projection remains pending', {
