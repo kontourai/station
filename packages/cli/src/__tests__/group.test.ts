@@ -196,3 +196,49 @@ test('the registered sync command submits its bounded file once with the selecte
     `${apiBase}/api/orchestration/session-groups/group-one?includeContextSync=1`,
   ]);
 });
+
+test('The group command names a waiting session and keeps the JSON result readable', async () => {
+  const apiBase = 'https://group-result.test';
+  const message =
+    'Session review did not start. Station could not record the result of lead. Run the group again to continue.';
+  const result = {
+    ...groupView(),
+    maxDispatches: 2,
+    dispatchCount: 1,
+    admissionClosed: undefined,
+    members: [
+      { seatId: 'lead', needs: [], state: 'terminal', outcome: 'completed' },
+      { seatId: 'review', needs: ['lead'], state: 'pending' },
+    ],
+    completionIssue: {
+      reason: 'completion-not-recorded',
+      seatIds: ['lead'],
+      message,
+    },
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>(async (url) =>
+      String(url) === apiBase + PUBLIC_STATION_HANDSHAKE_PATH
+        ? groupHandshake()
+        : Response.json({ success: true, data: result }),
+    ),
+  );
+  const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+  const warning = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const args = [
+    'group',
+    'session-run',
+    'group-one',
+    `--api-base=${apiBase}`,
+    '--credential=fixture',
+  ];
+  await runCli(args);
+  expect(warning).toHaveBeenCalledWith(message);
+  warning.mockClear();
+  await runCli([...args, '--json']);
+  expect(warning).not.toHaveBeenCalled();
+  expect(JSON.parse(String(output.mock.calls.at(-1)?.[0]))).toMatchObject({
+    completionIssue: result.completionIssue,
+  });
+});

@@ -600,6 +600,10 @@ a group request. The personal Station must also have the preview enabled.
 `parseCliSessionGroupInput` validates a local plan before creation.
 Use [the group projection](api.md#personal-session-group-preview) to inspect
 the original member identities, dispatch limit, and observed completion.
+When `completionIssue` is present, use its `seatIds` to identify completed
+members whose results still need recording. A call to `getCliSessionGroup`
+can repair the record without starting a session. Call `runCliSessionGroup`
+to continue dispatch.
 `syncCliSessionGroup` submits folded context to completed retained members
 and checks the returned operation and run IDs. Request
 `includeContextSync: true` to inspect the latest receipt with
