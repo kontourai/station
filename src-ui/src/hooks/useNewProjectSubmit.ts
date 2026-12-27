@@ -5,7 +5,7 @@ import {
   useCreateProjectMutation,
   useFileSystemBrowseQuery,
 } from '@kontourai/station-sdk';
-import { type FormEvent, useEffect, useRef } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { toastStore } from '../contexts/ToastContext';
 import {
@@ -142,6 +142,9 @@ export function useNewProjectSubmit({
     false,
     livePartition,
   );
+  // Whether what is being sent began in this window just now, and isn't an
+  // earlier setup that is being finished.
+  const [startedHere, setStartedHere] = useState(false);
   const activeSubmission = useRef<{ partition: string | undefined } | null>(
     null,
   );
@@ -239,6 +242,7 @@ export function useNewProjectSubmit({
     const run = { partition: livePartition };
     activeSubmission.current = run;
     setSubmitting(true);
+    setStartedHere(!recovery.pending && !resumable);
     setError(null);
     // True only while the creation POST itself is in flight: a 409 from there
     // is a possible name collision, a 409 from a later step is not.
@@ -470,5 +474,7 @@ export function useNewProjectSubmit({
         : null,
     submit,
     submitting: sending,
+    /** A new Project is on its way: nothing about it is unfinished yet. */
+    creating: sending && startedHere,
   };
 }

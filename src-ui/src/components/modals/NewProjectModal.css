@@ -487,8 +487,11 @@
 .new-project-modal__clone-failure .empty__action {
   grid-column: 2;
 }
+/* Below the words: beside them the row has no room left. */
 .new-project-modal__clone-failure .empty__action {
+  grid-row: 3;
   justify-self: stretch;
+  margin-inline-start: 0;
 }
 .new-project-modal .editor-input[aria-invalid="true"] {
   border-color: var(--st-danger-ink);
