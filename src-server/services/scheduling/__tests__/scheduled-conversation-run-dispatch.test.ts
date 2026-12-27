@@ -424,7 +424,7 @@ describe.each([
       await expect(secondRun).resolves.toMatchObject({ outcome: 'completed' });
     });
 
-    test('runs that wait behind another one are taken out at their limit and don’t pile up', async () => {
+    test('runs that wait behind another one are taken out at their limit and never pile up', async () => {
       const notices = new NotificationService(bus, join(tmp, 'home'), 999_999);
       await startChat();
       // The chat works on something else, for longer than a run may wait.
@@ -449,7 +449,12 @@ describe.each([
         'chat-busy',
         'chat-busy',
       ]);
-      expect(inbox.list(THREAD)).toEqual([]);
+      // Withdrawn for good: nothing of them is left to be sent.
+      expect(inbox.list(THREAD).map(({ state }) => state)).toEqual([
+        'cancelled',
+        'cancelled',
+        'cancelled',
+      ]);
       // Nobody is told three times that nothing happened, and three of them
       // are not three failures.
       expect(notices.list()).toEqual([]);
