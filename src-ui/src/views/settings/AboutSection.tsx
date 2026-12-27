@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { type MouseEvent, useId, useState } from 'react';
 import { buildInfo, verifiedBuildLabel } from '../../build-info';
+import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { InfoGlyph } from '../../components/icons/Glyph';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
@@ -103,13 +104,12 @@ function OpenSourceLicenses() {
               title="License list unavailable"
               description="Only release builds include it."
               action={
-                <button
-                  type="button"
-                  className="settings__secondary-btn"
+                <Button
+                  variant="secondary"
                   onClick={() => void licenses.refetch()}
                 >
                   Retry
-                </button>
+                </Button>
               }
             />
           )}
@@ -195,20 +195,15 @@ export function AboutSection({
           />
         )}
         <div className="about__links">
-          <button
-            type="button"
-            className="settings__secondary-btn"
-            onClick={() => onOpenSection('system')}
-          >
+          <Button variant="secondary" onClick={() => onOpenSection('system')}>
             Build details
-          </button>
-          <button
-            type="button"
-            className="settings__secondary-btn"
+          </Button>
+          <Button
+            variant="secondary"
             onClick={() => onOpenSection('diagnostics')}
           >
             Diagnostics
-          </button>
+          </Button>
         </div>
       </PageRow>
       <OpenSourceLicenses />

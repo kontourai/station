@@ -722,10 +722,15 @@ test('redacts Station detail errors that could disclose a private Project', asyn
   );
   renderPage();
 
-  expect(await screen.findByText("Couldn't load project")).toBeTruthy();
   expect(
-    screen.getByText('This Project is unavailable or your access has changed.'),
+    await screen.findByText('This Project isn’t here any more'),
   ).toBeTruthy();
+  expect(
+    screen.getByText('It was deleted, or you no longer have access.'),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Go home' }));
+  expect(window.location.pathname).toBe('/');
   expect(screen.queryByText(/private project exists/)).toBeNull();
   expect(screen.queryByText(project.name)).toBeNull();
   expect(sdk.operatorHook).not.toHaveBeenCalled();

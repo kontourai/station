@@ -1,0 +1,23 @@
+{
+  "revision": "ef1de065586c5434c4adc3ceb2a5580a1d850dce",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"No module changed; the hold on sending belongs to the existing access doubt owner.","inputs":["docs/architecture/module-map.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reread the thread passages: who may reply and where a reply goes did not change; a reply only waits while the page finds out who is signed in.","inputs":["docs/design/shared-task-channels.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reread the retry passages: a request keeps its number and stays unconfirmed without an answer; the repeats only wait while the page finds out who is signed in.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/ProjectTaskRoomConversation.test.tsx","src-ui/src/__tests__/TaskRoomComposer.test.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reread the Starter launch and retry steps: the composer's launch request and its retry did not change.","inputs":["docs/guides/starter-work.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The Task steps and the picture show the same chat; nothing visible changed.","inputs":["docs/learn/walkthroughs.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/plans/task-experience-follow-through.md","note":"The plan's composer items are unaffected; no control or text changed.","inputs":["docs/plans/task-experience-follow-through.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reread the Task chat steps: what each role sees and may send did not change.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reread the Task chat passage: it still keeps trying for ten minutes and never posts twice; it only waits while the page finds out who is signed in.","inputs":["docs/user/getting-started.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Nothing visible changed on this screen; the picture stays.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]}
+  ]
+}

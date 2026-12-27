@@ -460,6 +460,13 @@ export interface RuntimeHttpSecurityOptions {
    * device session.
    */
   recognizeCredential?: (credential: string) => boolean | Promise<boolean>;
+  /**
+   * Whether `credential` is one this Station issued and has since revoked.
+   * Its refusals are counted against the credential itself, not against the
+   * address: a person's leftover tabs are not guesses, and everyone behind one
+   * proxy shares an address. The response never says which it was.
+   */
+  recognizeRevokedCredential?: (credential: string) => boolean;
   /** Resolves a verified credential's concrete authority for route handlers. */
   resolveCredentialAuthority?: (
     credential: string,

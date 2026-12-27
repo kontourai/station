@@ -1337,6 +1337,7 @@ describe('new-chat-modal-utils', () => {
       // Its own mark: Station's group keeps the engine (lightning) glyph, and
       // two headers under one icon read as one group.
       expect(viewModel.groups[0]?.glyph).toBe('code');
+      expect(viewModel.groups[0]?.note).toBe('Work on code in a folder');
       expect(
         viewModel.groups.find((group) => group.label === 'My agents'),
       ).toBeUndefined();

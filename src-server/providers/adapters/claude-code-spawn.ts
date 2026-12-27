@@ -20,6 +20,7 @@ import {
 } from '../../security/managed-engine-limits.js';
 import { terminateProcessTree } from '../../services/infra/process-utils.js';
 import { WORKLOAD_SESSION_ENV } from '../../services/infra/workload-budget.js';
+import { onExitAfterLastOutput } from '../../utils/child-last-output.js';
 import {
   ClaudePermissionAsks,
   ClaudePermissionFrameTap,
@@ -28,8 +29,23 @@ import {
 
 /** Characters of stderr kept for an exit error (the SDK's own bound). */
 const STDERR_TAIL_LENGTH = 2048;
-/** How long an exit waits for stderr to close (the SDK's own grace). */
-const STDERR_DRAIN_GRACE_MS = 200;
+/**
+ * #6858: how long a stopped Claude may take to exit before it is killed. It
+ * may be saving a refreshed login, which a kill would lose. With the kill
+ * confirmation below this stays under the 5 s `station stop` allows Station.
+ */
+const TERMINATE_GRACE_MS = 3_000;
+const KILL_CONFIRM_MS = 1_000;
+/**
+ * At shutdown Station stops engines in two steps (idle room Sessions, then the
+ * rest). The first step has this long in all; an engine first asked to exit in
+ * the second still gets {@link SHUTDOWN_LATE_GRACE_MS}. With an engine in each
+ * step that ignores both the request and the kill, that is 4 s, which leaves
+ * the last of those 5 s to the rest of the shutdown.
+ */
+export const SHUTDOWN_GRACE_MS = 2_000;
+export const SHUTDOWN_LATE_GRACE_MS = 1_000;
+export const SHUTDOWN_KILL_CONFIRM_MS = 500;
 /** Delivered to `exit` listeners once stderr has drained. */
 const EXIT_AFTER_STDERR_DRAINED = 'station-exit-after-stderr-drained';
 
@@ -62,8 +78,12 @@ export type ClaudeEngineProcess = {
   spawn: (options: SpawnOptions) => SpawnedProcess;
   /** The redacted end of the engine's stderr, empty when it wrote none. */
   stderrTail: () => string;
-  /** Prevent future spawns and require the owned engine processes to exit. */
-  terminate: () => Promise<void>;
+  /**
+   * Prevents future spawns and requires the owned engine processes to exit:
+   * asks first, kills what is left once `graceMs` has passed, and fails when
+   * that is still running `killConfirmMs` later.
+   */
+  terminate: (graceMs?: number, killConfirmMs?: number) => Promise<void>;
   /**
    * Whether an engine process was spawned and none is running now: the
    * process's own `exit`, observed. False before a spawn.
@@ -231,10 +251,7 @@ export function createClaudeEngineProcess(
 
     stderrTail = '';
     const decoder = new StringDecoder('utf8');
-    let stderrClosed = false;
-    let exited = false;
     let delivered = false;
-    let graceTimer: ReturnType<typeof setTimeout> | undefined;
     stderr.on('data', (chunk: Buffer) => {
       if (delivered) return;
       stderrTail += decoder.write(chunk);
@@ -242,24 +259,17 @@ export function createClaudeEngineProcess(
         stderrTail = tailOf(stderrTail);
     });
     stderr.on('error', () => undefined);
-    const deliverExit = () => {
-      if (delivered) return;
+    stderr.once('close', () => {
+      stderrTail += decoder.end();
+    });
+    // The SDK's own spawn waits for stderr in the same way, and as long.
+    const stderrEnd = (ended: () => void) => stderr.once('close', ended);
+    onExitAfterLastOutput(child, [stderrEnd], () => {
       delivered = true;
-      if (graceTimer) clearTimeout(graceTimer);
       child.emit(EXIT_AFTER_STDERR_DRAINED, child.exitCode, child.signalCode);
       const socket = stderr as { unref?: () => void };
       if (typeof socket.unref === 'function') socket.unref();
       else stderr.destroy();
-    };
-    stderr.once('close', () => {
-      stderrTail += decoder.end();
-      stderrClosed = true;
-      if (exited) deliverExit();
-    });
-    child.once('exit', () => {
-      exited = true;
-      if (stderrClosed) deliverExit();
-      else graceTimer = setTimeout(deliverExit, STDERR_DRAIN_GRACE_MS);
     });
 
     const eventName = (event: 'exit' | 'error') =>
@@ -304,13 +314,17 @@ export function createClaudeEngineProcess(
       noticeListeners.add(listener);
       return () => noticeListeners.delete(listener);
     },
-    async terminate() {
+    async terminate(
+      graceMs = TERMINATE_GRACE_MS,
+      killConfirmMs = KILL_CONFIRM_MS,
+    ) {
       retired = true;
       await Promise.all(
         [...children].map((child) =>
           terminateProcessTree(child, {
-            graceMs: 100,
-            killConfirmMs: 1_000,
+            graceMs,
+            killConfirmMs,
+            taskkillTimeoutMs: KILL_CONFIRM_MS,
             processGroup: false,
           }),
         ),

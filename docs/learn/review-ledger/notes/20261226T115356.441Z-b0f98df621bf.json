@@ -1,0 +1,11 @@
+{
+  "revision": "9f3c211d6f87ac078203b38057a9ba48d390d4e4",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Two Gallery tests were added to the process-heavy list. The rule these pages state, that a test that starts a child process is classified there, is what the additions follow.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Two Gallery tests were added to the process-heavy list. The rule these pages state, that a test that starts a child process is classified there, is what the additions follow.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Two Gallery tests were added to the process-heavy list. The rule these pages state, that a test that starts a child process is classified there, is what the additions follow.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

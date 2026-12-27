@@ -122,9 +122,7 @@ test('a saved collector change reports restart activation and cannot retain init
   await screen.findByText(
     'Restart Station to apply the new collector settings.',
   );
-  expect(
-    screen.queryByText(/Exporter initialized; downstream delivery unverified/),
-  ).toBeNull();
+  expect(screen.queryByText(/On; arrival not confirmed/)).toBeNull();
 });
 
 test('the operator checks a connection through the SDK and refreshes process counters without claiming downstream delivery', async () => {
@@ -146,9 +144,7 @@ test('the operator checks a connection through the SDK and refreshes process cou
   vi.stubGlobal('fetch', fetch);
   mount();
   await screen.findByText(/Receiver acknowledged 5 observations/);
-  expect(
-    screen.getByText(/Exporter initialized; downstream delivery unverified/),
-  ).toBeTruthy();
+  expect(screen.getByText(/On; arrival not confirmed/)).toBeTruthy();
   fireEvent.click(
     screen.getAllByRole('button', { name: 'Check connection' })[0],
   );

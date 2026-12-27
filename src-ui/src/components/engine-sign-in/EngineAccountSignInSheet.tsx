@@ -480,7 +480,7 @@ function SheetBody({
                       ? 'Checking sign-in…'
                       : starting || login?.phase === 'starting'
                         ? 'Starting sign-in…'
-                        : 'Finish signing in in your browser'}
+                        : 'Finish in your browser'}
                   </p>
                   {!checking && !starting && login?.phase !== 'starting' && (
                     <p className="engine-sign-in-sheet__waiting-text">

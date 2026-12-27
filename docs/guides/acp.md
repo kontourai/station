@@ -64,7 +64,11 @@ Closing setup leaves the chat intact. Only the Station operator can start, watch
 permission to run and view terminals; that notice links to **Device access**.
 Only Station’s own reviewed recipes (built-in engines, Claude Code and Codex)
 can run this way. Public/plugin listings retain their own inspection/install
-paths. Every installer starts with a clean environment, so it doesn’t see Station’s
+paths. Installers run in the system’s own shell (`/bin/sh`, or Windows
+PowerShell in System32), and a `winget` recipe starts App Installer’s own
+program by its full path. Station looks for them when you press Install. If one
+isn’t there, nothing starts and the engine’s install guide is offered. Every
+installer starts with a clean environment, so it doesn’t see Station’s
 keys or the tokens in your shell, and npm reads empty user and global config
 with the public registry; only your npm `prefix` carries over. An installer
 still runs as the account Station runs as, with that account’s access to your
@@ -1835,6 +1839,12 @@ in: some engines refuse only at the first prompt. An `auth_required` refusal
 (from a chat or a probe) and a finished Station sign-in are shown in the
 engine's sign-in panel but never gate readiness, because only a later answered
 prompt clears a refusal.
+
+A first contact the engine refuses for its sign-in ends with
+`lastError.code: 'engine-sign-in-required'`, so adding it opens the sign-in instead
+of reporting a failure. When a sign-in Station ran ends well, Station contacts the
+engine again by itself and registers one that never answered before, whichever
+screen started the sign-in.
 
 Some engines refuse to start at all when signed out: Kiro CLI prints "Not
 logged in. … run `kiro-cli login` first." on stderr and exits before

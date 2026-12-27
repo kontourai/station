@@ -491,6 +491,49 @@ function scanSlots(dir, slots, record, liveness) {
   return { index: -1, holders };
 }
 
+// Serialize the timestamp and the slot claim across sibling pools. Reuse
+// the same private, crash-reclaimable lock as a normal slot, holding it
+// only for this synchronous attempt. Failed claims never consume a turn.
+function pacedClaim(pacing, record, liveness, now, claim) {
+  const { dir, gapMs } = pacing;
+  prepareSlotDirectory(dir);
+  const blocked = (reason) => ({ index: -1, holders: [], reason });
+  if (claimOrObserve(dir, 0, record, liveness) !== true)
+    return blocked('another check is claiming a start');
+  const release = releaser(slotPath(dir, 0), record.nonce);
+  const stamp = join(dir, 'last-start');
+  try {
+    let previous;
+    try {
+      previous = Number(readFileSync(stamp, 'utf8'));
+      if (!Number.isSafeInteger(previous) || previous < 0)
+        throw new Error('Invalid heavy-check start time');
+    } catch (error) {
+      if (error?.code !== 'ENOENT') throw error;
+    }
+    if (previous !== undefined && now() - previous < gapMs)
+      return blocked(
+        `waiting for the ${gapMs / 1000}s gap between host starts`,
+      );
+    const result = claim();
+    if (result.index >= 0) {
+      const staging = join(dir, `.start-${record.nonce}`);
+      try {
+        writePrivateFile(staging, String(now()));
+        renameSync(staging, stamp);
+      } catch (error) {
+        releaser(slotPath(result.dir, result.index), record.nonce)();
+        throw error;
+      } finally {
+        unlinkQuietly(staging);
+      }
+    }
+    return result;
+  } finally {
+    release();
+  }
+}
+
 function releaser(path, nonce) {
   let released = false;
   return () => {
@@ -591,6 +634,7 @@ function waitersAhead(
  *   arrival?: number,
  *   observeAtLeast?: number,
  *   admissionBlock?: () => string | null,
+ *   pacing?: { dir: string, gapMs: number },
  * }} [options]
  * @returns {Promise<{ index: number, dir: string, slots: number, nonce?: string, reentrant: boolean, release: () => void }>}
  */
@@ -613,6 +657,7 @@ export async function acquireTypecheckSlot({
   arrival,
   observeAtLeast = slots,
   admissionBlock,
+  pacing,
 } = {}) {
   if (env[pool.heldEnv]) {
     return { index: -1, dir, slots, reentrant: true, release: () => {} };
@@ -623,6 +668,9 @@ export async function acquireTypecheckSlot({
     start: start === undefined ? ownBirthFingerprint({ pid }) : start,
     nonce: randomUUID(),
     acquiredAt: now(),
+    // A running process can predate a worktree update. Record the actual
+    // admission policy in its ticket and claim so operators can see rollout.
+    ...(pacing && admissionBlock ? { startGapMs: pacing.gapMs } : {}),
     label,
     cwd: process.cwd(),
   };
@@ -668,11 +716,18 @@ export async function acquireTypecheckSlot({
       // Only a waiter owed a free slot samples the host. Keep its original
       // ticket and deadline while blocked, without occupying a slot.
       const eligible = !ticket || (observed && ahead < slots - observed.length);
-      const reason = eligible ? admissionBlock?.() : null;
-      const { index, holders } =
-        eligible && !reason
-          ? scanSlots(dir, slots, record, liveness)
-          : { index: -1, holders: observed ?? [] };
+      const blocked = eligible ? admissionBlock?.() : null;
+      const claim = () => ({
+        ...scanSlots(dir, slots, record, liveness),
+        dir,
+        reason: null,
+      });
+      const { index, holders, reason } =
+        !eligible || blocked
+          ? { index: -1, holders: observed ?? [], reason: blocked }
+          : pacing
+            ? pacedClaim(pacing, record, liveness, now, claim)
+            : claim();
       const seconds = Math.round((now() - startedAt) / 1000);
       const queued = ahead > 0 ? `; ${ahead} earlier waiter(s) queued` : '';
       if (index >= 0) {

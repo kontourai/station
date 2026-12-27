@@ -499,6 +499,8 @@ be delivered before claiming the complete team journey.
 Typing `@` filters Project-scoped delegation choices by name, identifier and
 role description. Arrow keys, Enter, Escape, pointer selection and IME
 composition are supported. An **Ask an agent** action provides the same picker.
+Whoever can answer comes first and is preselected. One that can't stays in the
+list after them with the reason; choosing it says that reason.
 Selection creates one exact removable recipient and removes the typed lookup
 fragment; entering text or picking a recipient starts no execution. Each
 request currently names one agent; multiple agent requests retain independent
@@ -515,8 +517,11 @@ the history grant rereads that incarnation and scope after principal resolution,
 immediately before returning commit admission. A late response
 cannot clear the draft after its captured authority expires. Unsaved navigation and
 close guards protect local drafts. The composer saves bounded drafts and exact
-uncertain operations in this browser tab's session storage. A reload offers
-explicit restoration; it never sends or retries, and one missing receipt is no
+uncertain operations in this browser tab's session storage, under the confirmed
+person who wrote them. Until the Station confirms who is there, both stay in the
+page's memory; then they move to that person's saved draft, and an earlier draft
+of theirs is kept. A reload offers explicit restoration; it never sends or
+retries, and one missing receipt is no
 proof of failure. Agent retries preserve the original operation ID, recipient,
 prompt and context digest. Room-message retries preserve proposal ID, text and
 occurrence time; a new server-default timestamp would conflict with the original
@@ -538,7 +543,9 @@ sending ends ten minutes after the press at the latest.
 
 From the press on, opening another page asks nothing and does not stop the
 request, also while its files upload. The window remembers by number what it is
-still sending, until the sending itself has ended. A box that opens for the same
+still sending, until the sending itself has ended. Once its page was left, it goes
+out only for the confirmed person who pressed Send; for anybody else it isn't
+sent, and its writer finds the text again. A box that opens for the same
 draft looks its request up: sent clears the saved copy; refused gives text and
 files back, with who has the folder when this window heard it; an unclear end
 (`indeterminate`) clears the copy and says so. Station lists every request it

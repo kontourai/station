@@ -43,8 +43,11 @@ const {
   FlowRunNotFoundError,
   commandOutcomePassed,
 } = await import('../flow-run-service.js');
-const { attachFlowRunForSessionStart, evaluateFlowCompletionGate } =
-  await import('../orchestration-flow-gate.js');
+const {
+  attachFlowRunForSessionStart,
+  evaluateFlowCompletionGate,
+  sessionHeldAtGate,
+} = await import('../orchestration-flow-gate.js');
 
 /** Minimal valid Flow Definition: two steps, one gated with route-back. */
 const TEST_DEFINITION = {
@@ -1057,6 +1060,42 @@ describe('FlowRunService', () => {
       expect(repeated.summary).toContain('No gate outcome was recorded');
     });
 
+    test('a session held at a gate hears of its exception, and nobody else does', async () => {
+      const cwd = createPinnedWorkspace();
+      const flowRunService = new FlowRunService();
+      const binding = { cwd, runId: 'r1', definitionId: 'pinned-readiness' };
+      await flowRunService.startRun(cwd, {
+        definition: binding.definitionId,
+        runId: binding.runId,
+      });
+      const complete = (heldAtGate?: string) =>
+        evaluateFlowCompletionGate({
+          flowRunService,
+          binding,
+          provider: 'codex',
+          threadId: 'thread',
+          ...(heldAtGate ? { heldAtGate } : {}),
+        });
+      const held = await complete();
+      expect(['block', 'wait', 'route-back']).toContain(held.verdict);
+      const gate = 'readiness-gate';
+      expect(held.gateId).toBe(gate);
+      expect(sessionHeldAtGate([held], 'r1')).toBe(gate);
+      expect(sessionHeldAtGate([held], 'another-run')).toBeUndefined();
+
+      await flowRunService.acceptException(cwd, 'r1', {
+        gate,
+        reason: 'known flake',
+        authority: 'team-lead',
+      });
+      const passed = await complete(gate);
+      expect(passed).toMatchObject({ verdict: 'pass', gateId: gate });
+      expect(sessionHeldAtGate([held, passed], 'r1')).toBeUndefined();
+      // Without that history, or for another gate, no pass is claimed.
+      expect((await complete()).verdict).toBe('not-evaluated');
+      expect((await complete('another-gate')).verdict).toBe('not-evaluated');
+    });
+
     test('a workspace without a bound Flow makes no attach or reachability claim', async () => {
       const cwd = createWorkspace();
       rmSync(join(cwd, '.flow', 'definitions', 'test-flow.json'));
@@ -1889,7 +1928,7 @@ describe('FlowRunService', () => {
   });
 
   describe('acceptException', () => {
-    test('the exception route refuses repeated decisions before and after reevaluation', async () => {
+    test('the exception route lets the run go on and refuses a second decision', async () => {
       const cwd = createWorkspace();
       const svc = new FlowRunService();
       await svc.startRun(cwd, { definition: 'test-flow', runId: 'run-1' });
@@ -1922,24 +1961,25 @@ describe('FlowRunService', () => {
         success: true,
         data: { gate_id: gate, reason: 'approved exception' },
       });
+      // The gate counts at once, without a check of its own.
+      const { state } = await svc.getRun(cwd, 'run-1');
+      expect(state.current_step).toBe('verify');
+      expect(
+        state.gate_outcomes.find(({ gate_id }) => gate_id === gate),
+      ).toMatchObject({ status: 'pass', summary: 'accepted exception' });
       const duplicate = await submit('stale decision');
       expect(duplicate.status).toBe(409);
       expect(await readJson(duplicate)).toEqual({
         success: false,
         error: 'This request has already been resolved.',
       });
-      expect((await svc.evaluate(cwd, 'run-1', gate)).outcomes[0].status).toBe(
-        'pass',
-      );
-      const afterPass = await submit('stale decision after evaluation');
-      expect(afterPass.status).toBe(409);
       expect((await svc.getRun(cwd, 'run-1')).state.exceptions).toMatchObject([
         { gate_id: gate, reason: 'approved exception' },
       ]);
       expect((await svc.getRun(cwd, 'run-1')).state.exceptions).toHaveLength(1);
     });
 
-    test('records the exception and lets the gate pass on re-evaluate', async () => {
+    test('records the exception and lets only its gate pass', async () => {
       const cwd = createWorkspace();
       const svc = new FlowRunService();
       await svc.startRun(cwd, { definition: 'test-flow', runId: 'run-1' });
@@ -1952,12 +1992,16 @@ describe('FlowRunService', () => {
         gate_id: 'build-gate',
         authority: 'team-lead',
       });
-      const result = await svc.evaluate(cwd, 'run-1');
-      expect(result.outcomes[0]).toMatchObject({
-        gate_id: 'build-gate',
-        status: 'pass',
-        summary: 'accepted exception',
-      });
+      const { state } = await svc.getRun(cwd, 'run-1');
+      expect(state.current_step).toBe('verify');
+      // The gate after it was not checked, so it lost no attempt.
+      expect(state.gate_outcomes).toMatchObject([
+        {
+          gate_id: 'build-gate',
+          status: 'pass',
+          summary: 'accepted exception',
+        },
+      ]);
     });
 
     test('throws invalid for unknown gate', async () => {

@@ -777,7 +777,9 @@ inheritance list (`SettingInheritanceLayers.tsx`, loaded through
 override first and built-in default last, with exactly one marked "in effect"
 — derived from the provenance entry the server computed, never re-derived by
 comparing raw values. Built-in defaults and stored values are visible in those
-details without adding a per-row provenance chip. A row the selected project
+details without adding a per-row provenance chip. A row whose own text already
+says all there is to know, such as **Keep this computer awake while agents
+work**, leaves the trigger out (`showSource: false`). A row the selected project
 overrides also offers **Reset
 to inherited**, which sends `null` on `PUT /api/projects/:slug` (the route's
 own spelling for dropping an override) rather than omitting the field. It is

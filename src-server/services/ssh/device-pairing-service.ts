@@ -3755,6 +3755,45 @@ export class DevicePairingService {
     );
   }
 
+  /**
+   * Whether this Station issued `candidate` to a browser session, Device or
+   * delegation and later withdrew it: revoked, signed out by managed policy,
+   * or, for a relay alias, expired. Never an admission answer: it only tells
+   * the request boundary that a refusal is not a guess.
+   *
+   * Revoked records stay in the registry until the environment is reset, so
+   * the answer lasts as long. A revoked personal token is deleted outright and
+   * reads as unknown. Every record is compared, whatever matched, so timing
+   * says no more than the lookup admission already runs.
+   */
+  recognizesRevokedCredential(candidate: string): boolean {
+    const candidateHash = digest(candidate);
+    const hostEnrolledCandidateHash = hostEnrolledCredentialDigest(candidate);
+    const now = this.#now();
+    let revoked = false;
+    for (const device of this.#registry.devices) {
+      const deviceMatches = timingSafeEqual(
+        device.hostEnrollment ? hostEnrolledCandidateHash : candidateHash,
+        Buffer.from(device.credentialHash, 'base64url'),
+      );
+      const withdrawn =
+        device.revokedAt !== null || this.#signedOutByPolicy(device);
+      if (deviceMatches && withdrawn) revoked = true;
+      for (const alias of device.credentialAliases ?? []) {
+        const aliasMatches = timingSafeEqual(
+          candidateHash,
+          Buffer.from(alias.credentialHash, 'base64url'),
+        );
+        if (
+          aliasMatches &&
+          (withdrawn || alias.revokedAt !== null || alias.expiresAt <= now)
+        )
+          revoked = true;
+      }
+    }
+    return revoked;
+  }
+
   /** Private runtime signal: aliases require their bound continuation + PoP. */
   credentialAliasId(candidate: string): string | undefined {
     return this.#findActiveCredential(this.#registry, candidate)?.alias?.id;

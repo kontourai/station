@@ -1,0 +1,25 @@
+{
+  "revision": "d3d9a30d4de8b2a9db107563a6e10cc603b5760d",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the named Mac pool family against startPacing and pacedClaim. The claim and timestamp share a short lock and the original wait deadline. A real process race on macOS admitted one of three simultaneous callers and delayed the next by 20.025 seconds. Independent custom paths retain pressure checks. Checked that only processes with both the admission callback and pacing record startGapMs on their tickets and claims. This is diagnostic metadata only.","inputs":["docs/guides/testing.md","scripts/lib/typecheck-host-slots.mjs"]},
+
+    {"path":"AGENTS.md","note":"Reviewed the lock lifetime, timestamp publication, bounded waiter and release. Only the heavy caller passes pacing. Ordinary typecheck callers and the agent command contract are unchanged. Checked that only processes with both the admission callback and pacing record startGapMs on their tickets and claims. This is diagnostic metadata only.","inputs":["scripts/lib/typecheck-host-slots.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the lock lifetime, timestamp publication, bounded waiter and release. Only the heavy caller passes pacing. Ordinary typecheck callers and the agent command contract are unchanged. Checked that only processes with both the admission callback and pacing record startGapMs on their tickets and claims. This is diagnostic metadata only.","inputs":["scripts/lib/typecheck-host-slots.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the changed host admission paragraph against its callers in code quality, qualification and scoped agent guidance. The updated guide owns the interval and pool selection. The gates to run, their order and evidence requirements stay the same. Checked that only processes with both the admission callback and pacing record startGapMs on their tickets and claims. This is diagnostic metadata only.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Reviewed the changed host admission paragraph against its callers in code quality, qualification and scoped agent guidance. The updated guide owns the interval and pool selection. The gates to run, their order and evidence requirements stay the same. Checked that only processes with both the admission callback and pacing record startGapMs on their tickets and claims. This is diagnostic metadata only.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the changed host admission paragraph against its callers in code quality, qualification and scoped agent guidance. The updated guide owns the interval and pool selection. The gates to run, their order and evidence requirements stay the same. Checked that only processes with both the admission callback and pacing record startGapMs on their tickets and claims. This is diagnostic metadata only.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Reviewed the changed host admission paragraph against its callers in code quality, qualification and scoped agent guidance. The updated guide owns the interval and pool selection. The gates to run, their order and evidence requirements stay the same. Checked that only processes with both the admission callback and pacing record startGapMs on their tickets and claims. This is diagnostic metadata only.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the changed host admission paragraph against its callers in code quality, qualification and scoped agent guidance. The updated guide owns the interval and pool selection. The gates to run, their order and evidence requirements stay the same. Checked that only processes with both the admission callback and pacing record startGapMs on their tickets and claims. This is diagnostic metadata only.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the changed host admission paragraph against its callers in code quality, qualification and scoped agent guidance. The updated guide owns the interval and pool selection. The gates to run, their order and evidence requirements stay the same. Checked that only processes with both the admission callback and pacing record startGapMs on their tickets and claims. This is diagnostic metadata only.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the changed host admission paragraph against its callers in code quality, qualification and scoped agent guidance. The updated guide owns the interval and pool selection. The gates to run, their order and evidence requirements stay the same. Checked that only processes with both the admission callback and pacing record startGapMs on their tickets and claims. This is diagnostic metadata only.","inputs":["docs/guides/testing.md"]}
+  ]
+}

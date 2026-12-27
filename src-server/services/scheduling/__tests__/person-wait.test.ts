@@ -1,6 +1,6 @@
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { expect, test } from 'vitest';
-import { foldPersonWait } from '../person-wait.js';
+import { foldPersonWait, OpenPersonRequests } from '../person-wait.js';
 
 const T0 = Date.parse('2026-11-22T00:00:00.000Z');
 const MINUTE = 60_000;
@@ -53,4 +53,20 @@ test('an asynchronous question is not waiting', () => {
       T0 + 15 * MINUTE,
     ),
   ).toEqual({ waitedMs: 0 });
+});
+
+test('live, a session has as many questions open as nobody has answered', () => {
+  const requests = new OpenPersonRequests();
+  requests.observe(request('request.opened', 'later', 0, { blocking: false }));
+  expect(requests.count('session')).toBe(0);
+  requests.observe(request('request.opened', 'a', 1));
+  requests.observe(request('request.opened', 'b', 2));
+  requests.observe(request('request.resolved', 'a', 3));
+  expect(requests.count('session')).toBe(1);
+  expect(requests.count('another')).toBe(0);
+  requests.observe({
+    ...request('request.resolved', 'x', 4),
+    method: 'turn.aborted',
+  } as CanonicalRuntimeEvent);
+  expect(requests.count('session')).toBe(0);
 });

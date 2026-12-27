@@ -27,8 +27,7 @@ interface PageRowProps {
   /**
    * Makes the whole row a link to this address. The title becomes the link and
    * is stretched over the row; the aside sits above it, so a control in it
-   * keeps its own click. A row with no `control` shows a trailing chevron on
-   * desktop (a phone taps the whole row and draws none).
+   * keeps its own click. A row with no `control` shows a trailing chevron.
    */
   to?: string;
   onNavigate?: () => void;

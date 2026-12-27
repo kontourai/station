@@ -1,0 +1,25 @@
+{
+  "revision": "96bd53f78856f836b4d68c80598f0e0eebcddeac",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Corrected: a session held at a gate whose exception was accepted since gets the recorded pass; any other completed run still emits not-evaluated. Checked against evaluateFlowCompletionGate and its tests.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","note":"Superseded record. One test was added beside the cited producer pin tests, which are unchanged.","inputs":["docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","src-server/services/flow/__tests__/flow-run-service.test.ts"]},
+
+    {"path":"CONTEXT-MAP.md","note":"The page names owners and links. flow-policy-sidecar.ts now passes the gate a session was held at to the completion check; its place and role are the same.","inputs":["CONTEXT-MAP.md","src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"README.md","note":"The kept Flow gate still shows the original verdict and the standing. The sidecar only passes on the gate a session was held at.","inputs":["README.md","src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"No module moved or changed its role; the sidecar passes one more value to the completion check.","inputs":["docs/architecture/module-map.md","src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"The extraction of FlowPolicySidecar stands as described; it passes one more value to the completion check.","inputs":["docs/design/orchestration-decomposition-map.md","src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The page describes who owns gate verdicts, which is unchanged. It makes no claim about a completed run.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Links only to the shared Task agent requests in the API reference, which are unchanged.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Links only to the terminal socket section of the API reference, which is unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Links to the S3 sources section and the API reference as a whole; neither the links nor the described workflow changed.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

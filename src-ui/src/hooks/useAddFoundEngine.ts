@@ -1,21 +1,41 @@
-import { useConnectAndMaterializeEngineMutation } from '@kontourai/station-sdk';
+import {
+  useConnectAndMaterializeEngineMutation,
+  useMaterializeEngineAgentMutation,
+} from '@kontourai/station-sdk';
 import { useState } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
-import { describeEngineSetupFailure } from '../utils/stationFailure';
+import {
+  connectionAwaitingSignIn,
+  describeEngineSetupFailure,
+} from '../utils/stationFailure';
 
-/** Home and Engines offer the same one-click Add for a detected registry entry. */
+/**
+ * Home and Engines offer the same one-click Add for a found engine: `add` for a
+ * detected registry entry, `addNative` for one Station knows by its program.
+ */
 export function useAddFoundEngine(
   hostName: string | undefined,
   refresh: () => void,
+  /** The engine is saved and only wants its sign-in: that is the next step. */
+  onSignInNeeded?: (connectionId: string, name: string) => void,
 ) {
   const requestScope = useHostRequestAuthorityScope();
-  const mutation = useConnectAndMaterializeEngineMutation({ requestScope });
+  const connect = useConnectAndMaterializeEngineMutation({ requestScope });
+  const native = useMaterializeEngineAgentMutation({ requestScope });
   const [failure, setFailure] = useState<{
     authorityKey?: string;
     message: string;
   }>();
-  const add = (registryId: string, name: string) => {
-    if (mutation.isPending) return;
+  const pending = connect.isPending || native.isPending;
+  const start = (
+    name: string,
+    run: (options: {
+      onSuccess: () => void;
+      onError: (error: Error) => void;
+    }) => void,
+    onAdded?: () => void,
+  ) => {
+    if (pending) return;
     const authorityKey = requestScope?.authorityKey;
     if (!requestScope?.isCurrent()) {
       setFailure({
@@ -25,22 +45,41 @@ export function useAddFoundEngine(
       return;
     }
     setFailure(undefined);
-    mutation.mutate(registryId, {
+    run({
       onSuccess: () => {
-        if (requestScope.isCurrent()) refresh();
+        if (!requestScope.isCurrent()) return;
+        refresh();
+        onAdded?.();
       },
       onError: (error) => {
-        if (requestScope.isCurrent())
-          setFailure({
-            authorityKey,
-            message: `${name} couldn't be added. ${describeEngineSetupFailure(error, hostName)}`,
-          });
+        if (!requestScope.isCurrent()) return;
+        const connectionId = connectionAwaitingSignIn(error);
+        if (connectionId && onSignInNeeded) {
+          refresh();
+          onSignInNeeded(connectionId, name);
+          return;
+        }
+        setFailure({
+          authorityKey,
+          message: `${name} couldn't be added. ${describeEngineSetupFailure(error, hostName)}`,
+        });
       },
     });
   };
   return {
-    add,
-    addingId: mutation.isPending ? (mutation.variables ?? null) : null,
+    add: (registryId: string, name: string, onAdded?: () => void) =>
+      start(name, (options) => connect.mutate(registryId, options), onAdded),
+    addNative: (engineId: string, name: string, onAdded?: () => void) =>
+      start(
+        name,
+        (options) => native.mutate({ engineId, explicitAdd: true }, options),
+        onAdded,
+      ),
+    addingId: connect.isPending
+      ? (connect.variables ?? null)
+      : native.isPending && typeof native.variables === 'object'
+        ? native.variables.engineId
+        : null,
     addError:
       failure?.authorityKey === requestScope?.authorityKey
         ? failure?.message

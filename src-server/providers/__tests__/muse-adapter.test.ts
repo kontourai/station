@@ -631,6 +631,59 @@ describe('MuseAdapter', () => {
     ).not.toBe(true);
   });
 
+  test('an answer whose last lines are read only after the exit is complete', async () => {
+    const harness = createHarness();
+    await harness.adapter.startSession({
+      provider: 'muse',
+      threadId: 'thread-last-words',
+    });
+    await harness.adapter.sendTurn({
+      threadId: 'thread-last-words',
+      input: 'hi',
+    });
+    await writeLines(harness.processes[0], MUSE_META_OUTPUT_DELTA_1);
+    harness.processes[0].exit(
+      0,
+      `${MUSE_META_OUTPUT_DELTA_2}\n${MUSE_META_RUN_TERMINAL}\n`,
+    );
+    const events = await drain(harness.iterator, 6, 'last words');
+    expect(events.map((event) => event.method)).not.toContain('runtime.error');
+    expect(events.at(-1)).toMatchObject({
+      method: 'turn.completed',
+      outputText: MUSE_META_FULL_TEXT,
+    });
+  });
+
+  test('a stopped turn ends at once, even while something holds its output open', async () => {
+    const harness = createHarness();
+    await harness.adapter.startSession({
+      provider: 'muse',
+      threadId: 'thread-stopped-open',
+    });
+    await harness.adapter.sendTurn({
+      threadId: 'thread-stopped-open',
+      input: 'hi',
+    });
+    const child = harness.processes[0];
+    child.kill = () => {
+      child.exitCode = 0;
+      // Its output never closes.
+      child.emit('exit', null);
+      return true;
+    };
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      await harness.adapter.interruptTurn('thread-stopped-open');
+      const events: any[] = [];
+      while (events.at(-1)?.method !== 'turn.aborted')
+        events.push((await harness.iterator.next()).value);
+      // No time has passed: a wait for the output would still be waiting.
+      expect(events.at(-1)).toMatchObject({ method: 'turn.aborted' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test('a child exit without run_terminal still closes the turn, and is never a session exit', async () => {
     const harness = createHarness();
     await harness.adapter.startSession({
