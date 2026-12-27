@@ -1,7 +1,4 @@
-import {
-  type AttentionItem,
-  isPendingAttentionItem,
-} from '@kontourai/station-contracts/attention';
+import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import { useMemo } from 'react';
@@ -37,7 +34,8 @@ function requestHref(item: AttentionItem): string {
 
 /**
  * The Inbox's entries for the top bar's search, which stands in for a search
- * box of its own. They match on their title, text and Project.
+ * box of its own. They match on their title, text and Project. A snoozed entry
+ * is found too, and says that it is snoozed.
  */
 export function inboxSearchCommands(
   items: readonly AttentionItem[],
@@ -46,17 +44,19 @@ export function inboxSearchCommands(
   activate: (notification: Notification) => void,
 ): PaletteCommand[] {
   return [
-    ...items.filter(isPendingAttentionItem).map((item) => ({
-      id: `inbox:${item.id}`,
-      label: item.title,
-      group: INBOX_GROUP,
-      kind: attentionKindLabel(item),
-      matchContiguous: true,
-      keywords: [item.body, item.projectSlug].filter((word): word is string =>
-        Boolean(word),
-      ),
-      run: () => open(requestHref(item)),
-    })),
+    ...items
+      .filter((item) => !item.acknowledgedAt)
+      .map((item) => ({
+        id: `inbox:${item.id}`,
+        label: item.title,
+        group: INBOX_GROUP,
+        kind: item.snoozedUntil ? 'Snoozed' : attentionKindLabel(item),
+        matchContiguous: true,
+        keywords: [item.body, item.projectSlug].filter((word): word is string =>
+          Boolean(word),
+        ),
+        run: () => open(requestHref(item)),
+      })),
     ...notifications.map((notification) => {
       const slug = notification.metadata?.projectSlug;
       return {

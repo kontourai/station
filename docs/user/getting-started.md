@@ -1756,7 +1756,7 @@ counted. **Wake now** brings it back early.
 
 Choose a Project beside the heading to see only its entries; Station remembers
 the choice on this device. The search in the top bar finds entries by title,
-text and Project.
+text and Project, snoozed ones too.
 
 If something new arrives while you are on a list, its rows stay where they are
 and the heading offers **Show 1 new**. An entry that is over, for example because

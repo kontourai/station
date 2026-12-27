@@ -56,6 +56,16 @@ test('a request opens where it is answered, finished work at its own target', ()
   expect(activate).toHaveBeenCalledExactlyOnceWith(finished);
 });
 
+test('a snoozed entry is found, says so and leads to its row', () => {
+  open.mockClear();
+  const [found] = find('run a command', [
+    { ...approval, snoozedUntil: '2099-01-01T00:00:00.000Z' },
+  ]);
+  expect(found?.kind).toBe('Snoozed');
+  found?.run();
+  expect(open).toHaveBeenCalledExactlyOnceWith('/inbox?approval=n1');
+});
+
 test('an entry already dealt with is not found', () => {
   expect(find('run a command', [{ ...approval, acknowledgedAt: at }])).toEqual(
     [],
