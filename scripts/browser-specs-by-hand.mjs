@@ -5,7 +5,7 @@
 //
 //   browser-specs-by-hand.mjs wait [--minutes=20]
 //   browser-specs-by-hand.mjs plan --root=<branch checkout> --specs=<names>
-//   browser-specs-by-hand.mjs collect --root=<branch checkout> --specs=<paths> --out=<folder>
+//   browser-specs-by-hand.mjs collect --root=<branch checkout> --specs=<paths> --results=<file> --out=<folder>
 //   browser-specs-by-hand.mjs gave-way --specs=<paths> --out=<folder>
 //   browser-specs-by-hand.mjs report --from=<folder>
 import {
@@ -104,35 +104,37 @@ export function planParts(names, manifest, read) {
   };
 }
 
-/** One result per asked spec, from every Playwright report below `results`. */
-export function specResults(specs, results) {
+/**
+ * One result per asked spec, from the lines browser-specs-reporter.mjs wrote.
+ * A test that was planned and never finished stays in `open`.
+ */
+export function specResults(specs, lines) {
   const found = new Map(
-    specs.map((path) => [path, { path, passed: 0, skipped: 0, failed: [] }]),
+    specs.map((path) => [
+      path,
+      { path, passed: 0, skipped: 0, open: 0, failed: [] },
+    ]),
   );
-  const visit = (suite) => {
-    for (const spec of suite.specs ?? []) {
-      const result = found.get(`tests/${spec.file.replace(/^tests\//, '')}`);
-      for (const test of result ? spec.tests : []) {
-        if (test.status === 'skipped') result.skipped++;
-        else if (test.status === 'unexpected')
-          result.failed.push({
-            title: spec.title,
-            error: test.results.at(-1)?.error?.message ?? 'no error text',
-          });
-        else result.passed++;
-      }
-    }
-    for (const child of suite.suites ?? []) visit(child);
-  };
-  const files = existsSync(results)
-    ? readdirSync(results, { recursive: true })
-        .map(String)
-        .filter((path) => basename(path) === 'report.json')
-    : [];
-  for (const file of files)
-    for (const suite of JSON.parse(readFileSync(join(results, file), 'utf8'))
-      .suites ?? [])
-      visit(suite);
+  // By test, so that the last attempt counts.
+  const tests = new Map();
+  for (const line of lines.split('\n').filter(Boolean)) {
+    const entry = JSON.parse(line);
+    const id = `${entry.file} ${entry.planned ?? entry.finished}`;
+    if (entry.finished || !tests.has(id)) tests.set(id, entry);
+  }
+  for (const {
+    file,
+    title,
+    outcome,
+    error = 'no error text',
+  } of tests.values()) {
+    const result = found.get(file);
+    if (!result) continue;
+    if (outcome === undefined) result.open++;
+    else if (outcome === 'skipped') result.skipped++;
+    else if (outcome === 'unexpected') result.failed.push({ title, error });
+    else result.passed++;
+  }
   return [...found.values()];
 }
 
@@ -152,9 +154,10 @@ const NOT_RUN =
 
 /** Red first. Only a run in which every file ran is ever green. */
 export function renderReport(results, left, sha) {
-  const state = ({ gaveWay, passed, skipped, failed }) => {
+  const state = ({ gaveWay, passed, skipped, open, failed }) => {
     if (gaveWay) return 'not run';
     if (failed.length > 0) return 'failed';
+    if (open > 0) return 'did not finish';
     if (passed > 0) return 'passed';
     return skipped > 0 ? 'skipped' : 'did not finish';
   };
@@ -185,9 +188,9 @@ export function renderReport(results, left, sha) {
       '',
       '| File | Result | Tests | First failure |',
       '| --- | --- | --- | --- |',
-      ...rows.map(({ path, state: name, passed, failed }) => {
+      ...rows.map(({ path, state: name, passed, open = 0, failed }) => {
         const [first] = failed;
-        return `| ${path.replace(/^tests\//, '')} | ${name} | ${name === 'not run' ? '' : `${passed} of ${passed + failed.length}`} | ${first ? `${cell(first.title)}: ${cell(first.error)}` : ''} |`;
+        return `| ${path.replace(/^tests\//, '')} | ${name} | ${name === 'not run' ? '' : `${passed} of ${passed + open + failed.length}`} | ${first ? `${cell(first.title)}: ${cell(first.error)}` : ''} |`;
       }),
       '',
     ].join('\n'),
@@ -257,7 +260,7 @@ async function machinesAreFree(minutes) {
 async function main([command, ...args]) {
   const options = Object.fromEntries(
     args.map((argument) => {
-      const match = /^--(root|specs|out|from|minutes)=([\s\S]*)$/.exec(
+      const match = /^--(root|specs|results|out|from|minutes)=([\s\S]*)$/.exec(
         argument,
       );
       if (!match) throw new Error('Unknown argument.');
@@ -294,16 +297,18 @@ async function main([command, ...args]) {
         `parts=${JSON.stringify(plan.parts)}\nleft=${plan.left}\n`,
       );
   } else if (command === 'collect') {
-    const results = join(options.root, 'test-results');
     mkdirSync(options.out, { recursive: true });
     collectPublicFailures(
-      results,
+      join(options.root, 'test-results'),
       join(options.out, 'failed'),
       manifestOf(options.root),
     );
+    const lines = existsSync(options.results)
+      ? readFileSync(options.results, 'utf8')
+      : '';
     writeFileSync(
       join(options.out, 'results.json'),
-      JSON.stringify(specResults(names, results)),
+      JSON.stringify(specResults(names, lines)),
     );
   } else if (command === 'report' && process.env.GAVE_WAY === 'true') {
     console.log(NOT_RUN);

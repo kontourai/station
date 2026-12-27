@@ -106,7 +106,6 @@ jobs:
         shell: bash
     env:
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
-      PW_REPORTER: list
       STATION_CI_ACCOUNTS: absent
       STATION_E2E_STARTUP_DEADLINE_MS: '600000'
     steps:
@@ -147,13 +146,15 @@ jobs:
           SUITE: ${{ matrix.suite }}
           SPECS: ${{ matrix.specs }}
         run: |
+          export PW_REPORTER="list,$PWD/.main/scripts/browser-specs-reporter.mjs"
+          export BROWSER_SPECS_RESULTS="$RUNNER_TEMP/browser-specs.ndjson"
           read -ra specs <<< "$SPECS"
           node scripts/run-e2e-suite.mjs "--suite=$SUITE" "${specs[@]/#/--spec=}"
       - name: Collect results, pictures and traces
         if: always() && steps.specs.outcome != 'skipped'
         env:
           SPECS: ${{ matrix.specs }}
-        run: node .main/scripts/browser-specs-by-hand.mjs collect --root=. --specs="$SPECS" --out=part
+        run: node .main/scripts/browser-specs-by-hand.mjs collect --root=. --specs="$SPECS" --results="$RUNNER_TEMP/browser-specs.ndjson" --out=part
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && (steps.specs.outcome != 'skipped' || steps.turn.outputs.gave-way == 'true')
         with:
