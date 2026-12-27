@@ -226,7 +226,13 @@
 <p>A rule's trigger is its <code>match.type</code>:</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table><thead><tr><th>Trigger</th><th><code>match.type</code></th><th>Settings shows</th></tr></thead><tbody><tr><td>A workflow run finished</td><td><code>github.workflow_run.completed</code></td><td>Workflow run</td></tr>
 <tr><td>An issue was opened</td><td><code>github.issue.opened</code></td><td>New issue</td></tr>
-<tr><td>A pull request was opened</td><td><code>github.pull_request.opened</code></td><td>New pull request</td></tr></tbody></table></div>
+<tr><td>A pull request was opened</td><td><code>github.pull_request.opened</code></td><td>New pull request</td></tr>
+<tr><td>The checks of a commit finished</td><td><code>github.check_suite.completed</code></td><td>Checks finished</td></tr>
+<tr><td>A pull request got new commits</td><td><code>github.pull_request.synchronize</code></td><td>Pull request updated</td></tr>
+<tr><td>A pull request was closed or merged</td><td><code>github.pull_request.closed</code></td><td>Pull request closed</td></tr>
+<tr><td>A pull request was reopened</td><td><code>github.pull_request.reopened</code></td><td>Pull request reopened</td></tr>
+<tr><td>A draft became ready for review</td><td><code>github.pull_request.ready_for_review</code></td><td>Pull request ready for review</td></tr></tbody></table></div>
+<p>The last five need a signed webhook source; polling doesn't report them.</p>
 <p>You can confirm an Agent’s proposal or create a rule from a file. Settings shows the rules but has no rule editor. For the file, run <code>station automation sources</code> and copy the ID of the GitHub poll source for your repository. Replace <code>&lt;source-id&gt;</code>, <code>acme/widgets</code>, <code>&lt;project-id&gt;</code> and <code>&lt;agent-id&gt;</code> below. Use a Project and Agent that the source grants <code>dispatch-task</code>. Save the JSON and run <code>station automation rule-create --file=&lt;path&gt;</code>. The rule starts in observe mode and starts no Tasks until you set it live and enable the source.</p>
 <pre><code>
 {
