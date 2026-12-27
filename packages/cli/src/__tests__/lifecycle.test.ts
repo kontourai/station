@@ -7115,7 +7115,7 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
     backendNavigationPrefixes?: string[];
     readinessFile?: string;
     startRecordFile?: string;
-    updateRecord?: { file: string; id: string };
+    updateRecord?: { file: string; id?: string };
     identity?: {
       instanceId: string;
       sha: string;
@@ -7853,6 +7853,41 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
       }
       writeFileSync(file, 'not json');
       expect(await (await readiness()).json()).not.toHaveProperty('update');
+    }, 15_000);
+
+    it('names the update it is being stopped for, also when it does not answer that', async () => {
+      const readinessFile = declareReady();
+      await startUpstream(answerIdentityAfter(0));
+      const file = join(uiDir, 'service-state.json');
+      const pending = {
+        id: '0f8fad5b-d9cb-469f-a165-70867728950e',
+        fromVersion: '1.0.0',
+        targetVersion: '1.1.0',
+        status: 'pending',
+        phase: 'stopping',
+        attempts: 0,
+      };
+      const said = async (update: object) => {
+        writeFileSync(file, JSON.stringify({ protocol: 1, update }));
+        return ((await (await readiness()).json()) as { update?: object })
+          .update;
+      };
+      // The version that ran for long, which no update brought.
+      serverModule = await startServer({
+        readinessFile,
+        identity,
+        updateRecord: { file },
+      });
+      const { id: _id, status: _status, ...told } = pending;
+      expect(await said(pending)).toEqual({ requestId: null, ...told });
+      expect(await said({ ...pending, at: { step: 'silent' } })).toEqual({
+        requestId: null,
+        ...told,
+        at: { step: 'silent' },
+      });
+      // Another version's trial is not its to tell.
+      expect(await said({ ...pending, phase: 'trial' })).toBeUndefined();
+      expect(await said({ ...pending, status: 'failed' })).toBeUndefined();
     }, 15_000);
 
     it('says recovering, not starting, once the host has answered', async () => {

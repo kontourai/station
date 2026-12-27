@@ -131,6 +131,10 @@ describe('the versioned child of the service launcher (#2675 D)', () => {
       false,
     );
 
+    // Nothing to tell while no update waits for it.
+    harness.link.onSilentStop?.();
+    expect(harness.sent).toHaveLength(1);
+
     // Accepted: the liveness entry goes to the launcher before the child is
     // stopped, and the launcher is told so.
     harness.deliver({
@@ -146,6 +150,11 @@ describe('the versioned child of the service launcher (#2675 D)', () => {
     expect(existsSync(serviceUpdatePaths(harness.installRoot).processing)).toBe(
       false,
     );
+    harness.link.onSilentStop?.();
+    expect(harness.sent.at(-1)).toEqual({
+      type: 'stop-silent',
+      updateId: 'u-9',
+    });
   });
 
   test('records a rejected or failed request where the server reads it', async () => {

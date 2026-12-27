@@ -49,6 +49,7 @@ export async function bundleLauncherFixtureCli(): Promise<string> {
 export type FixtureBehavior = {
   trial?: 'prepare' | 'exit' | 'hang' | 'slow' | 'moves-then-hangs';
   ignoreTerm?: boolean;
+  silentStop?: boolean;
   homeSchemaVersion?: number;
   stage?: string;
 };

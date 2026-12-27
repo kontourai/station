@@ -347,7 +347,11 @@ export type ServiceUpdateProgress =
       state: 'updating';
       phase: ServiceUpdatePhase;
       attempts: number;
-      /** Where the new version's start is, when it said so. */
+      /**
+       * Where the new version's start is, when it said so. While `stopping`:
+       * the step `silent`, when the earlier version doesn't answer and is
+       * being ended.
+       */
       at?: { step: string; done?: number; total?: number };
     })
   | (ServiceUpdateAttempt & { state: 'committed'; finishedAt: string })

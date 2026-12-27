@@ -441,6 +441,8 @@ export interface ServiceLauncherLink {
   onProgress?(limitMs: number | undefined, at?: StartStep): void;
   /** A start of a trial's server failed; it says why for a person. */
   onFailedStart?(says: string): void;
+  /** Its Station doesn't answer while an update waits for it to stop. */
+  onSilentStop?(): void;
   /** One supervisor check: picks up a queued update request. */
   tick(): void;
 }
@@ -528,6 +530,8 @@ export function createServiceLauncherLink(
 
   // The launcher is ended after an hour unless this is noted, so a disk that
   // was full for a moment must not be the last word.
+  /** The update that this Station is being stopped for. */
+  let acceptedUpdateId: string | undefined;
   let serves = false;
   let noted = false;
   let said = false;
@@ -557,6 +561,7 @@ export function createServiceLauncherLink(
       }
       // The launcher owns the request from here; its state records the rest.
       rmSync(paths.processing, { force: true });
+      acceptedUpdateId = message.updateId;
       send({ type: 'handoff-ready', updateId: message.updateId });
       return;
     }
@@ -604,6 +609,10 @@ export function createServiceLauncherLink(
     onFailedStart(says) {
       if (role === 'trial' && context.updateId)
         send({ type: 'start-failed', updateId: context.updateId, says });
+    },
+    onSilentStop() {
+      if (acceptedUpdateId)
+        send({ type: 'stop-silent', updateId: acceptedUpdateId });
     },
     tick() {
       if (serves && !noted) noteThatItWorks();

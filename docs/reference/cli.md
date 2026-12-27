@@ -3235,10 +3235,12 @@ What its last start came to is kept as `lastStart` with the update in `service-s
 `GET /core-update/service-update`. So are `startedAt`, `backedUpAt` and
 `trialStartedAt`, and after a way back `restored`: `yes` when the data from
 before the update was put back, `not-needed` when nothing had touched it, `no`
-when it could not be or you chose the newer data. During a trial the page
-server's `/api/system/readiness` answer has an `update` with its `requestId`,
+when it could not be or you chose the newer data. During a trial, and
+while the earlier version is stopped, the page server's `/api/system/readiness` answer has an `update` with its `requestId`,
 versions, `phase`, `attempts` and `at`, the step the start is in with its count
-if it has one, and nothing else of that record. A trial gets at most two attempts, and a
+if it has one, and nothing else of that record. While the earlier version is
+stopped, the step `silent` means that it doesn't answer and is being ended; on
+Windows it isn't told. A trial gets at most two attempts, and a
 launcher that is killed at any point finishes the same update when it starts
 again. A restore that fails is retried up to three times (each failure
 restarts the unit). After that the update needs a decision: the launcher keeps

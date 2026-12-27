@@ -1468,7 +1468,14 @@ class Launcher {
         `${managed.version} did not confirm the liveness handoff; stopping it anyway`,
       );
     this.child = null;
+    // For the page of whoever waits. Not over a closed channel (Windows).
+    const onSilent = (said) => {
+      if (said?.type === 'stop-silent' && said.updateId === update.id)
+        this.tellStep(update, { step: 'silent' });
+    };
+    managed.process.on('message', onSilent);
     await this.terminate(managed);
+    managed.process.off('message', onSilent);
     if (this.stopping) return;
     await this.continueUpdate(update);
   }

@@ -394,6 +394,36 @@ describe('the fixed service launcher (#2675 D)', { timeout: 90_000 }, () => {
     expect(launcher.output()).toContain('did not stop within');
   });
 
+  it('says so while the earlier version does not answer, and forgets it afterwards', async () => {
+    const { install, launcher } = await runningV1(
+      { trial: 'prepare' },
+      { silentStop: true },
+    );
+    writeServiceUpdateRequest(install.installRoot, '1.1.0');
+    const silent = await waitFor(
+      'the silent stop in the record',
+      () => {
+        const update = readState(install)?.update;
+        return update?.at ? update : undefined;
+      },
+      30_000,
+      diagnostics(install, launcher),
+    );
+    expect(silent).toMatchObject({
+      status: 'pending',
+      phase: 'stopping',
+      at: { step: 'silent' },
+    });
+    const update = await waitFor(
+      'the update to finish',
+      () => finished(install),
+      30_000,
+      diagnostics(install, launcher),
+    );
+    expect(update.status).toBe('committed');
+    expect(update.at).toBeUndefined();
+  });
+
   it('keeps the home owned by a live service for the whole window, so a desktop app would not start a sidecar', async () => {
     const gate = join(makeTempDir('station-launcher-gate-'), 'open');
     const { install, launcher } = await runningV1(

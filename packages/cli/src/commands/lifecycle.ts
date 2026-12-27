@@ -314,8 +314,8 @@ interface UiServerDeps {
   readinessFile?: string;
   /** What the supervisor writes about failed starts (`start-record.ts`). */
   startRecordFile?: string;
-  /** The launcher's record, and which update in it this process belongs to. */
-  updateRecord?: { file: string; id: string };
+  /** The launcher's record, and the update in it that this version came with. */
+  updateRecord?: { file: string; id?: string };
   /**
    * The boot identity the backend must answer with. `supervised`: the backend
    * runs under the process supervisor, whose handoffs may serve a rebuilt
@@ -757,14 +757,20 @@ function createUiRequestHandler(
     }
   };
   /**
-   * The update that this version is on trial for, for the readiness answer
-   * alone. That answer asks nobody who they are: no reason, time or path.
+   * The update that this version is on trial for, or is being stopped for, for
+   * the readiness answer alone. That answer asks nobody who they are: no
+   * reason, time or path.
    */
   const updateUnderWay = () => {
     if (!updateRecord) return {};
     try {
       const { update } = JSON.parse(fs.readFileSync(updateRecord.file, 'utf8'));
-      if (update.id !== updateRecord.id || update.status !== 'pending')
+      // Only the version that runs is ever stopped for an update, so while one
+      // is `stopping` it is this one's, whatever its id.
+      if (
+        update.status !== 'pending' ||
+        (update.id !== updateRecord.id && update.phase !== 'stopping')
+      )
         return {};
       const { requestId, fromVersion, targetVersion, phase, attempts, at } =
         update;
@@ -1645,8 +1651,8 @@ export function buildUiServerScript(opts: {
   host?: string;
   readinessFile?: string;
   startRecordFile?: string;
-  /** The launcher's record, and which update in it this process belongs to. */
-  updateRecord?: { file: string; id: string };
+  /** The launcher's record, and the update in it that this version came with. */
+  updateRecord?: { file: string; id?: string };
   identity?: SupervisedBootIdentity;
   hostedTenantAuthorities?: Record<string, string>;
   /** Exit when the IPC channel from the launcher that started it closes. */
@@ -1890,6 +1896,8 @@ export interface StopOptions extends InstanceSelector {
    * targets. A source checkout ignores it.
    */
   stateHome?: string;
+  /** The Station doesn't answer, not even the second time, and is ended now. */
+  onSilent?: () => void;
 }
 
 export interface CleanOptions extends InstanceSelector {
@@ -2562,7 +2570,11 @@ function waitForProcessExit(pid: number, timeoutMs: number): boolean {
  * One that is silent again would not act on a signal either: it is ended,
  * and nobody waits for a drain that doesn't happen.
  */
-function stopSupervisor(record: InstanceStateRecord, pid: number): void {
+function stopSupervisor(
+  record: InstanceStateRecord,
+  pid: number,
+  onSilent?: () => void,
+): void {
   let deadline = Date.now() + SUPERVISOR_STOP_BUDGET_MS;
   const remaining = () => Math.max(0, deadline - Date.now());
   const target = supervisorTarget(record);
@@ -2580,6 +2592,7 @@ function stopSupervisor(record: InstanceStateRecord, pid: number): void {
       console.error(
         `Station doesn't answer, ending it (${record.instanceId}, pid ${pid}).`,
       );
+      onSilent?.();
       killProcessTree(pid);
       return;
     }
@@ -2606,6 +2619,7 @@ function stopRecord(
   announce = true,
   intent: StopIntent = 'operator_stop',
   generationOnly = false,
+  onSilent?: () => void,
 ): void {
   const operationId = randomUUID();
   const operationStartedAt = new Date();
@@ -2810,7 +2824,7 @@ function stopRecord(
       }
     }
     if (record.supervised && pid === record.serverPid) {
-      stopSupervisor(record, pid);
+      stopSupervisor(record, pid, onSilent);
       continue;
     }
     killProcessTree(pid);
@@ -5461,7 +5475,7 @@ export async function start(requested: StartOptions = {}): Promise<void> {
             (fsConstants.O_NOFOLLOW ?? 0),
         )
       : null;
-    const trial = readServiceLauncherContext();
+    const launcher = readServiceLauncherContext();
     // The production listener reads its source from stdin (`node -`), not
     // `-e`: the serialized script is ~32k characters, and Windows refuses a
     // command line over 32,767 (CreateProcess -> `spawn ENAMETOOLONG`) once
@@ -5483,11 +5497,11 @@ export async function start(requested: StartOptions = {}): Promise<void> {
                 ),
               }
             : {}),
-          ...(trial?.role === 'trial' && trial.updateId
+          ...(launcher
             ? {
                 updateRecord: {
-                  file: serviceUpdatePaths(trial.installRoot).state,
-                  id: trial.updateId,
+                  file: serviceUpdatePaths(launcher.installRoot).state,
+                  ...(launcher.updateId ? { id: launcher.updateId } : {}),
                 },
               }
             : {}),
@@ -5882,7 +5896,13 @@ function loadHostedTenantRegistryForLifecycle():
 export function stop(opts: StopOptions = {}): void {
   if (opts.generation !== undefined) {
     if (opts.generation)
-      stopRecord(opts.generation, true, opts.intent ?? 'operator_stop', true);
+      stopRecord(
+        opts.generation,
+        true,
+        opts.intent ?? 'operator_stop',
+        true,
+        opts.onSilent,
+      );
     return;
   }
   const normalizedSelector = normalizeSelector(opts);

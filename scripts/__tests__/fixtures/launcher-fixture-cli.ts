@@ -11,6 +11,7 @@
  * fixture.json: {
  *   trial?: 'prepare' | 'exit' | 'hang' | 'slow' | 'moves-then-hangs',   // what a trial of this version does
  *   ignoreTerm?: boolean,                   // `service run` ignores SIGTERM
+ *   silentStop?: boolean,                   // its Station doesn't answer while it is stopped
  *   homeSchemaVersion?: number,             // a trial migrates the home to it
  *   stage?: 'real' | string                 // how an active child stages:
  *                                           // install.sh stage-only, or this version
@@ -51,6 +52,7 @@ const instanceName = flag('instance') ?? 'default';
 const fixture: {
   trial?: 'prepare' | 'exit' | 'hang' | 'slow' | 'moves-then-hangs';
   ignoreTerm?: boolean;
+  silentStop?: boolean;
   homeSchemaVersion?: number;
   stage?: string;
 } = existsSync(join(versionDir, 'fixture.json'))
@@ -90,8 +92,14 @@ async function serviceRun(): Promise<void> {
       return;
     }
     log('term');
-    publishServiceLivenessRecord(target, false);
-    process.exit(0);
+    const end = () => {
+      publishServiceLivenessRecord(target, false);
+      process.exit(0);
+    };
+    if (!fixture.silentStop) return end();
+    link.onSilentStop?.();
+    // As long as it takes to end it, and for a test to look.
+    setTimeout(end, 1_500);
   });
   const target = {
     instanceName,

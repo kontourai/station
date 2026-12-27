@@ -349,7 +349,14 @@ export async function superviseService(
   let startPromise: Promise<void> | undefined;
   let generation: InstanceStateRecord | null = null;
   const stopOwnedGeneration = () =>
-    stopInstance({ instanceName, stateHome: lifecycle.baseDir, generation });
+    stopInstance({
+      instanceName,
+      stateHome: lifecycle.baseDir,
+      generation,
+      ...(launcherLink
+        ? { onSilent: () => launcherLink.onSilentStop?.() }
+        : {}),
+    });
   let shutdownPromise: Promise<void> | undefined;
   let wakeOwnershipWait: (() => void) | undefined;
   const childState: Record<'server' | 'ui', ChildProbeState> = {

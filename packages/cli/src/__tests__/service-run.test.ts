@@ -476,6 +476,40 @@ describe('service supervisor', () => {
     expect(exit).toHaveBeenCalledWith(0);
   });
 
+  test('tells the launcher when its Station does not answer the stop', async () => {
+    const onSilentStop = vi.fn();
+    const exit = vi.fn();
+    const signals = new Map<string, () => void>();
+    let finishStart: (() => void) | undefined;
+    const start = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishStart = resolve;
+        }),
+    );
+    const supervision = superviseService(lifecycle, {
+      exit,
+      onSignal: (signal, listener) => signals.set(signal, listener),
+      publishServiceLiveness: vi.fn(),
+      claimServiceHost: () => ({ won: true, published: false }),
+      serviceHostIsOwned: () => true,
+      launcherLink: {
+        context: { role: 'active' },
+        onReady: vi.fn(),
+        tick: vi.fn(),
+        onSilentStop,
+      } as never,
+      start,
+      stop: ({ onSilent } = {}) => onSilent?.(),
+    });
+    await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
+    signals.get('SIGTERM')?.();
+    finishStart?.();
+    await supervision;
+    expect(onSilentStop).toHaveBeenCalledOnce();
+    expect(exit).toHaveBeenCalledWith(0);
+  });
+
   test('absorbs a repeated SIGTERM while shutdown is waiting for start publication', async () => {
     let finishStart: (() => void) | undefined;
     const start = vi.fn(
