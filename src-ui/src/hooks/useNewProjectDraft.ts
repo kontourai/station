@@ -102,17 +102,6 @@ function useDraftReset(isOpen: boolean, reset: () => void) {
   }, [isOpen, reset]);
 }
 
-function useDerivedProjectName(
-  isOpen: boolean,
-  nameTouched: boolean,
-  setName: (name: string) => void,
-  derivedName: string,
-) {
-  useEffect(() => {
-    if (isOpen && !nameTouched) setName(derivedName);
-  }, [derivedName, isOpen, nameTouched, setName]);
-}
-
 /** Form-only state. Starter selection and submission live in dedicated hooks. */
 export function useNewProjectDraft(
   isOpen: boolean,
@@ -172,7 +161,6 @@ export function useNewProjectDraft(
   };
 
   useDraftReset(isOpen, reset);
-  useDerivedProjectName(isOpen, draft.nameTouched, draft.setName, derivedName);
   // #3552: "Add a project for this folder" opens New project at
   // `/projects/new?directory=<folder>`, with that folder already chosen.
   // biome-ignore lint/correctness/useExhaustiveDependencies: prefill once per opening and draft partition so typing cannot reload it.
@@ -207,10 +195,14 @@ export function useNewProjectDraft(
 
   // The name and slug the submission will carry, derived once here so the
   // pre-POST duplicate check and the request itself cannot disagree.
-  const resolvedName = draft.name.trim() || derivedName;
+  // Until the person names it, the name follows the source. Read here, never
+  // written: a write could land on a name that is being restored.
+  const name = draft.nameTouched ? draft.name : derivedName;
+  const resolvedName = name.trim() || derivedName;
 
   return {
     ...draft,
+    name,
     continuationId,
     derivedName,
     folder,

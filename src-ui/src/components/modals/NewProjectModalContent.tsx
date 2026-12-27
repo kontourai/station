@@ -325,6 +325,10 @@ function NewProjectForm({
   const problem =
     sourceError ??
     submission.error ??
+    // Nobody typed this name just now, so the chip at the field isn't enough.
+    (clone?.recovering && submission.nameConflict
+      ? `You already have a Project called ${draft.resolvedName}.`
+      : null) ??
     (draft.source === 'folder'
       ? null
       : (submission.directoryError ?? submission.directoryNotice));
@@ -441,7 +445,16 @@ function NewProjectFrame({
   const creationRecovery =
     !submission.creating &&
     (submission.hasRecoveryIntent || submission.hasCreatedProject);
-  const cloneRecovery = clone?.recovering && !creationRecovery;
+  // Another Project got the name meanwhile: back to the form, where it can be
+  // changed and the finished clone is used. It stays there while it is typed.
+  const [needsName, setNeedsName] = useState(false);
+  const nameLost =
+    clone?.recovering === true && Boolean(submission.nameConflict);
+  useEffect(() => {
+    if (nameLost) setNeedsName(true);
+  }, [nameLost]);
+  const cloneRecovery =
+    clone?.recovering && !creationRecovery && !nameLost && !needsName;
   const recovering = creationRecovery || cloneRecovery;
   const record = clone?.acquisition.record;
   const recoveredName =
