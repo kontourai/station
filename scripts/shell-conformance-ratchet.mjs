@@ -118,6 +118,11 @@ export const BESPOKE_HEADER_EXCEPTIONS = new Map([
       '`page-frame-registry.ts` records the matching decision: home => null.',
   ],
   [
+    'src-ui/src/views/home/invited/InvitedHome.tsx',
+    'The same route as `HomeSurface.tsx` for a person who is not the owner: its H1 is read out only, ' +
+      'and `page-frame-registry.ts` has no frame for home.',
+  ],
+  [
     'src-ui/src/views/share/SharedAnswerView.tsx',
     'The shared-answer route renders outside the app shell (no sidebar, no frame) for a reader ' +
       'who may not have a Station at all, so it owns its own document title.',

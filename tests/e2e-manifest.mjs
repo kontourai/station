@@ -2673,6 +2673,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/home-invited.spec.ts',
+    bucket: 'extended',
+    surface: 'Shell',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      "Home of a person who isn't the owner at 390 and 1440: their mentions, shared Projects with their open Tasks, nothing they cannot do and no request for it, the sentence while nothing is shared and its Projects appearing by themselves, late Tasks that move nothing, and a Project that is no longer shared. Every API answer is a fixture.",
+    exceptions: [],
+  },
+  {
     path: 'tests/home-dashboard.spec.ts',
     bucket: 'extended',
     surface: 'Shell',

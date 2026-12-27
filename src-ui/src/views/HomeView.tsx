@@ -11,6 +11,7 @@ import {
 import { Button } from '../components/Button';
 import { WorkListsUpdatingProbe } from '../components/refresh/WorkListsUpdatingProbe';
 import { SkeletonList } from '../components/state';
+import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../contexts/ConfigContext';
 import type { NavigationView } from '../types';
 import { RequiredSlotHost } from '../workspace-panes/RequiredSlotHost';
@@ -25,9 +26,17 @@ import {
   useRevokeWorkspaceHomeRole,
   useWorkspaceHomeRoleStatus,
 } from './home/useWorkspaceHomeRole';
+import { settingsStationAccess } from './settings/SettingsStationAccess';
 import './HomeView.css';
 
 const homeRecovery = registerBuiltinRecovery('Home');
+
+// Only an invited person's Home; the owner's never loads it.
+const InvitedHome = lazy(() =>
+  import('./home/invited/InvitedHome').then((module) => ({
+    default: module.InvitedHome,
+  })),
+);
 
 // Lazy for the same reason `getBuiltinWorkspacePaneRenderer` is not imported
 // here: the granted path exists only after an explicit grant, so the root
@@ -103,7 +112,29 @@ function BuiltinHome({ onNavigate }: Pick<HomeViewProps, 'onNavigate'>) {
   );
 }
 
-export function HomeView({ continuation, onNavigate }: HomeViewProps) {
+/**
+ * Home shows what the person who is looking can do. Who that is is known
+ * before any page mounts (`AuthorityQueryProvider`), so neither Home is shown
+ * for a moment to the other.
+ */
+export function HomeView(props: HomeViewProps) {
+  const { observation } = useAuthorityPersistence();
+  if (settingsStationAccess(observation) !== 'Member')
+    return <OwnerHome {...props} />;
+  return (
+    <section className="home-view" aria-label="Home">
+      <Suspense
+        fallback={
+          <SkeletonList count={3} label="Loading what is shared with you" />
+        }
+      >
+        <InvitedHome />
+      </Suspense>
+    </section>
+  );
+}
+
+function OwnerHome({ continuation, onNavigate }: HomeViewProps) {
   const config = useConfig();
   // The built-in is mounted directly rather than looked up through
   // `getBuiltinWorkspacePaneRenderer`, and only that lookup is skipped —

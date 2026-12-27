@@ -1,0 +1,299 @@
+import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
+import type { TaskStatus } from '@kontourai/station-contracts/task-graph';
+import { expect, type Page } from '@playwright/test';
+import { test } from './helpers/fixture-audit';
+import { installMockOrchestrationSse } from './helpers/orchestration';
+import {
+  enableChatWorkspacePreview,
+  shellAuthorityObservation,
+} from './helpers/station-shell-fixtures';
+import { json, mockTaskFirstHome } from './helpers/task-first-home';
+
+/** All that Home itself asks Station for: what it answers such a person. */
+const THEIRS =
+  /^\/api\/(me\/notifications|read-markers\/summary|projects(\/[^/]+\/(channels|shared-work))?)$/;
+const now = Date.now();
+const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+const member = (slug: string, name: string) => ({
+  version: 'station.member-project/v1',
+  kind: 'member-project',
+  id: `project-${slug}`,
+  slug,
+  name,
+  actions: ['view', 'discuss'],
+});
+let shares = 0;
+const shared = (
+  slug: string,
+  title: string,
+  status: TaskStatus,
+  minutes: number,
+) => {
+  shares += 1;
+  return {
+    version: 'station.shared-project-task/v1',
+    project: {
+      stationId: 'station',
+      localProjectId: `project-${slug}`,
+      localProjectSlug: slug,
+      portableProjectId: `portable-${slug}`,
+    },
+    task: { id: `task-${shares}`, title, status, createdAt: ago(9000) },
+    shareId: `00000000-0000-4000-8000-${String(shares).padStart(12, '0')}`,
+    sharedAt: ago(minutes),
+  };
+};
+const ROOMS: Record<string, string> = {
+  station: 'c1000000-0000-4000-8000-000000000001',
+  docs: 'c1000000-0000-4000-8000-000000000002',
+};
+const PROJECTS = [member('station', 'Acme Web'), member('docs', 'Docs site')];
+const TASKS: Record<string, ReturnType<typeof shared>[]> = {
+  station: [
+    shared('station', 'Dark theme', 'todo', 60),
+    shared('station', 'Ship the new cart', 'in_progress', 900),
+    shared('station', 'Old banner', 'done', 20),
+    shared('station', 'Audit the images', 'review', 400),
+    shared('station', 'Rewrite the footer', 'todo', 3000),
+  ],
+  docs: [shared('docs', 'Publish the guide', 'done', 50)],
+};
+const MENTION = {
+  id: 'c2000000-0000-4000-8000-000000000001',
+  source: 'project-room',
+  category: 'room-mention',
+  title: 'Lin mentioned you in #general',
+  body: 'Can you check the opening hours on the new page?',
+  priority: 'normal',
+  status: 'delivered',
+  scheduledAt: null,
+  deliveredAt: ago(9),
+  createdAt: ago(9),
+  updatedAt: ago(9),
+  metadata: {
+    projectSlug: 'station',
+    envelope: {
+      v: 1,
+      source: { kind: 'system', subsystem: 'project-room' },
+      audience: {
+        kind: 'principal',
+        principalId: 'human:account:invited',
+        projectId: 'project-station',
+      },
+      urgency: 'attention',
+      target: { kind: 'path', path: '/projects/station?section=room' },
+      interrupt: 'default',
+    },
+  },
+};
+
+async function openHome(
+  page: Page,
+  options: {
+    width: number;
+    projects?: () => readonly unknown[];
+    mentions?: readonly unknown[];
+    /** Holds the shared Tasks back until it settles. */
+    tasksWait?: Promise<void>;
+    /** Projects that are refused although they were listed. */
+    gone?: readonly string[];
+    path?: string;
+  },
+) {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    asked.push(new URL(request.url()).pathname);
+  });
+  await page.setViewportSize({ width: options.width, height: 900 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await mockTaskFirstHome(page, { historyCount: 1 });
+  await installMockOrchestrationSse(page);
+  await page.route('**/api/auth/authority', (route) =>
+    route.fulfill({
+      json: {
+        ...shellAuthorityObservation(
+          '11111111-1111-4111-8111-111111111111',
+          'invited-browser',
+        ),
+        schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+        principal: { kind: 'human', id: 'human:account:invited' },
+      },
+    }),
+  );
+  await page.route('**/api/projects', (route) =>
+    route.fulfill(json(options.projects?.() ?? PROJECTS)),
+  );
+  const slugOf = (url: string) => new URL(url).pathname.split('/')[3];
+  await page.route(/\/api\/projects\/[^/]+\/shared-work$/, async (route) => {
+    const slug = slugOf(route.request().url());
+    await options.tasksWait;
+    return options.gone?.includes(slug)
+      ? route.fulfill({
+          status: 403,
+          json: { success: false, error: 'Not shared' },
+        })
+      : route.fulfill(json(TASKS[slug] ?? []));
+  });
+  await page.route(/\/api\/projects\/[^/]+\/channels$/, (route) =>
+    route.fulfill(
+      json({
+        channels: [
+          {
+            channelId: ROOMS[slugOf(route.request().url())],
+            name: 'general',
+            isDefault: true,
+          },
+        ],
+      }),
+    ),
+  );
+  await page.route('**/api/read-markers/summary', (route) =>
+    route.fulfill(
+      json({
+        items: route
+          .request()
+          .postDataJSON()
+          .targets.map((target: { projectSlug: string }) => ({
+            target,
+            version: 4,
+            seenVersion: target.projectSlug === 'station' ? 1 : 4,
+            unread: target.projectSlug === 'station',
+            unreadCount: target.projectSlug === 'station' ? 3 : 0,
+          })),
+      }),
+    ),
+  );
+  await page.route('**/api/me/notifications**', (route) =>
+    route.fulfill(json(options.mentions ?? [MENTION])),
+  );
+  await enableChatWorkspacePreview(page);
+  await page.goto(options.path ?? '/');
+  return asked;
+}
+const home = (page: Page) => page.getByRole('region', { name: 'Home' });
+
+for (const width of [390, 1440]) {
+  test(`an invited person sees what is shared with them, and nothing they can't do, at ${width}px`, async ({
+    page,
+  }) => {
+    await openHome(page, { width });
+    const forYou = home(page).getByRole('region', { name: 'For you 1' });
+    const mine = home(page).getByRole('region', { name: 'Shared with you' });
+    await expect(
+      forYou.getByText('Lin mentioned you in #general'),
+    ).toBeVisible();
+    // Every Project has a #general, so it says which one.
+    await expect(
+      forYou.getByText(/^Acme Web · Can you check the opening hours/),
+    ).toBeVisible();
+    await expect(mine.getByText('New in #general')).toHaveCount(1);
+    // Open ones only: in progress first, then the latest shared.
+    await expect(
+      mine.getByRole('list', { name: 'Shared Tasks in Acme Web' }),
+    ).toHaveText(
+      /^Ship the new cart.*In progress.*Dark theme.*To do.*Audit the images.*In review$/s,
+    );
+    await expect(
+      mine.getByRole('button', { name: 'All 5 Tasks in Acme Web' }),
+    ).toBeVisible();
+    // Nothing open: only its own row.
+    await expect(
+      mine.getByRole('button', { name: 'Open Docs site' }),
+    ).toBeVisible();
+    await expect(mine.getByText('Publish the guide')).toHaveCount(0);
+
+    // Nothing of the owner's Home, neither to press nor as an error.
+    await expect(home(page).getByRole('textbox')).toHaveCount(0);
+    await expect(home(page).getByRole('alert')).toHaveCount(0);
+    await expect(home(page)).not.toContainText(
+      /Start|New project|Needs you|Working now|last 14 days|engine|Retry|Couldn't/,
+    );
+
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - innerWidth,
+      ),
+    ).toBeLessThanOrEqual(0);
+    // The words of a mention have two lines on a phone, and are whole here.
+    expect(
+      await forYou
+        .getByText('Lin mentioned you in #general')
+        .evaluate((node) => node.scrollWidth <= node.clientWidth),
+    ).toBe(true);
+    if (width === 390)
+      for (const target of await home(page).getByRole('button').all())
+        expect(
+          (await target.boundingBox())?.height,
+          (await target.textContent()) ?? '',
+        ).toBeGreaterThanOrEqual(44);
+  });
+
+  test(`without anything shared one friendly sentence stands there, until something is, at ${width}px`, async ({
+    page,
+  }) => {
+    let projects: readonly unknown[] = [];
+    await page.clock.install();
+    await openHome(page, { width, projects: () => projects, mentions: [] });
+    await expect(
+      home(page).getByRole('heading', {
+        name: 'Nothing is shared with you here yet',
+      }),
+    ).toBeVisible();
+    await expect(home(page).getByRole('button')).toHaveCount(0);
+    projects = PROJECTS;
+    // It says so, and nobody has to press anything.
+    await page.clock.fastForward(31_000);
+    await expect(
+      home(page).getByRole('button', { name: 'Open Acme Web' }),
+    ).toBeVisible();
+  });
+}
+
+test('Home asks Station for nothing an invited person is refused', async ({
+  page,
+}) => {
+  const asked = await openHome(page, { width: 1440, path: '/no-such-page' });
+  await expect(page.getByRole('navigation').first()).toBeVisible();
+  await page.waitForLoadState('networkidle').catch(() => {});
+  // The frame around every page asks for more; that is not Home's. A page
+  // that does not exist has only the frame.
+  const frame = new Set(asked);
+  asked.length = 0;
+  await page.goto('/');
+  await expect(
+    home(page).getByRole('button', { name: 'All 5 Tasks in Acme Web' }),
+  ).toBeVisible();
+  await expect(home(page).getByText('New in #general')).toHaveCount(1);
+  const homes = asked.filter(
+    (path) => /^\/(api|scheduler)\b/.test(path) && !frame.has(path),
+  );
+  expect(homes).toContain('/api/projects/station/shared-work');
+  expect(homes.filter((path) => !THEIRS.test(path))).toEqual([]);
+});
+
+test('Tasks that come late move no Project that could be read', async ({
+  page,
+}) => {
+  let answer = () => {};
+  const tasksWait = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await openHome(page, { width: 390, tasksWait });
+  const docs = home(page).getByRole('button', { name: 'Open Docs site' });
+  await expect(docs).toBeVisible();
+  const before = await docs.boundingBox();
+  answer();
+  await expect(home(page).getByText('5 shared Tasks')).toBeVisible();
+  expect(await docs.boundingBox()).toEqual(before);
+});
+
+test('a Project that is no longer shared leaves without an error', async ({
+  page,
+}) => {
+  await openHome(page, { width: 1440, gone: ['docs'] });
+  await expect(
+    home(page).getByRole('button', { name: 'Open Acme Web' }),
+  ).toBeVisible();
+  await expect(home(page).getByText('Docs site')).toHaveCount(0);
+  await expect(home(page)).not.toContainText(/Couldn't|refused|Retry/);
+});
