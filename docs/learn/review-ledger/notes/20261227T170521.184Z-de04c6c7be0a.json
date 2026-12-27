@@ -1,0 +1,17 @@
+{
+  "revision": "d5e3426f00986c777f6e876aded3ea4557a5bf09",
+
+  "notes": [
+    {"path":"README.md","note":"The policy names the published weekly estimates and the 30 days Settings shows; this page only links to the policy and claims neither.","inputs":["README.md","docs/privacy-policy.md","src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"The section What usage numbers hold was read against the receiver's rules by the store texts' owner: up to 90 days, daily counts and published weekly estimates without an end date, 30 days of storage history, numbers changed by chance. The local record keeps 30 days.","inputs":["docs/privacy-policy.md","src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Its render is unchanged; only sentences of the policy's own section changed in the source.","inputs":["docs/reference/play-data-safety.md","src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"No screen has a prompt for a reason any more (searched the settings and Home code): the paragraph now says that only a program can add one. The word anonymous is replaced by what is meant. Sent last shows the newest records of the 30 days the ledger keeps.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts","src-ui/src/components/UsageTelemetryDisclosure.tsx","src-ui/src/views/settings/TelemetryDelivery.tsx","src-ui/src/views/settings/StationConfigSection.tsx","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"This record cites the guide for the daily report and installation codes; neither changed. It does not mention the removed prompt.","inputs":["docs/design/opt-in-installation-analytics.md","docs/reference/usage-telemetry.md"]},
+
+    {"path":"docs/user/concepts.md","note":"The page links to the policy as a working copy and lists what to review there; the added sentences change neither.","inputs":["docs/user/concepts.md","docs/privacy-policy.md"]}
+  ]
+}
