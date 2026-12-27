@@ -1172,7 +1172,9 @@ restart. `cleanup: 'pending'` records work for the next startup sweep.
 Cancellation and terminal publication share a cross-process lock.
 
 At startup an abandoned `acquiring` receipt becomes `failed` with
-`interrupted: true` and a fixed restart message. The sweep tries partial
+`interrupted: true` and a fixed restart message. If its clone was finished and
+already lay in its place, the receipt becomes `ready` instead and names that
+folder. The sweep tries partial
 checkout cleanup, pending cleanup, and unclaimed checkouts from older cancelled
 acquisitions. A verified checkout, a corrupt
 receipt and a record locked by a live process are kept.

@@ -2485,7 +2485,8 @@ elapsed time, and **Create the project**. **Cancel clone** stops the running
 clone and clears its partial checkout. A verified checkout remains available.
 If the window closes before setup finishes, reopen **New project** to check the
 saved operation. If Station restarted during the clone, **Finish setup** starts
-another attempt of the same acquisition. While a clone from a previous window is
+another attempt of the same acquisition; a clone that had already got its place
+is used as it is. While a clone from a previous window is
 still running, Station checks its progress and offers **Cancel clone**.
 
 In Project settings, **See how it went** reads the recorded result and
