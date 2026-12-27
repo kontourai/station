@@ -495,7 +495,7 @@ function renderBoth(
     starts.push(event as CustomEvent);
   };
   window.addEventListener('station:open-new-chat', listener);
-  const view = render(
+  const tree = () => (
     <AuthorityPersistenceContext.Provider
       value={{ status: 'verified', namespace: 'ns-1', observation: null }}
     >
@@ -536,10 +536,13 @@ function renderBoth(
           />
         </div>
       )}
-    </AuthorityPersistenceContext.Provider>,
+    </AuthorityPersistenceContext.Provider>
   );
+  const view = render(tree());
   return {
     view,
+    /** Reads `state` again, as a new answer from Station does. */
+    rerender: () => view.rerender(tree()),
     dockSelect,
     starts,
     home: () => within(screen.getByTestId('home')),
@@ -1004,33 +1007,67 @@ describe('an Agent that is not set up is never selected for you', () => {
     }
   }, 30_000);
 
-  test('while Station updates its Agents, both boxes say calmly that they look, with no setup for another Agent', async () => {
+  const updating = {
+    ...CLAUDE,
+    available: false,
+    unavailableReason: 'Station is updating its agents.',
+    unavailableFix: { kind: 'none' },
+  } as unknown as AgentData;
+  const looking = (box: HTMLElement) =>
+    within(box).queryByRole('status', {
+      name: 'Checking which Agent will start',
+    });
+
+  test('while Station updates its Agents, both boxes look calmly and start nothing, until the default is back', async () => {
     state.config = { newChatDefault: { agent: 'claude', reason: 'chosen' } };
-    const updating = {
-      ...CLAUDE,
-      available: false,
-      unavailableReason: 'Station is updating its agents.',
-      unavailableFix: { kind: 'none' },
-    } as unknown as AgentData;
     state.agents = [updating, MUSE];
-    const { dock, home, dockSelect } = renderBoth();
-    for (const box of [screen.getByTestId('home'), dock()]) {
-      expect(
-        within(box).getByRole('status', {
-          name: 'Checking which Agent will start',
-        }),
-      ).toBeTruthy();
-      expect(box.textContent).not.toContain('Choose agent');
-      expect(box.textContent).not.toContain('Muse Code');
+    const ui = renderBoth();
+    try {
+      const boxes = () => [screen.getByTestId('home'), ui.dock()];
+      const form = () => ui.home().getByRole('form', { name: 'Start work' });
+      const field = within(form()).getByRole('textbox', {
+        name: 'What would you like done?',
+      });
+      fireEvent.change(field, { target: { value: 'Tidy the notes' } });
+      for (const box of boxes()) {
+        expect(looking(box)).toBeTruthy();
+        expect(box.textContent).not.toContain('Muse Code');
+        expect(
+          within(box).queryByRole('region', { name: 'Set up an engine' }),
+        ).toBeNull();
+      }
+      fireEvent.keyDown(field, { key: 'Enter' });
+      expect(ui.starts).toHaveLength(0);
+
+      state.agents = [CLAUDE, MUSE];
+      ui.rerender();
+      for (const box of boxes()) {
+        expect(looking(box)).toBeNull();
+        expect(agentChip(box).textContent).toContain('Claude');
+      }
+      const start = within(form()).getByRole<HTMLButtonElement>('button', {
+        name: 'Start',
+      });
+      expect(start.disabled).toBe(false);
+      fireEvent.click(start);
+      await waitFor(() => expect(ui.starts).toHaveLength(1));
+      expect(ui.starts[0].detail.selection.agentSlug).toBe('claude');
+      expect(ui.dockSelect).not.toHaveBeenCalled();
+    } finally {
+      ui.cleanupListener();
     }
-    await act(() => new Promise((done) => setTimeout(done, 50)));
-    expect(
-      within(dock()).queryByRole('region', { name: 'Set up an engine' }),
-    ).toBeNull();
-    expect(
-      home().queryByRole('region', { name: 'Set up an engine' }),
-    ).toBeNull();
-    expect(dockSelect).not.toHaveBeenCalled();
+  });
+
+  test('an Agent that is ready can still be picked while the saved default is on its way, and is never taken by itself', () => {
+    state.config = { newChatDefault: { agent: 'claude', reason: 'chosen' } };
+    state.agents = [updating, CODEX];
+    const ui = renderBoth();
+    for (const box of [screen.getByTestId('home'), ui.dock()]) {
+      expect(looking(box)).toBeNull();
+      expect(agentChip(box).textContent).toContain('Choose agent');
+      expect(box.textContent).not.toContain('Codex');
+    }
+    ui.cleanupListener();
   });
 
   test('a start that would use the saved default by itself opens the draft instead, with the message kept', async () => {

@@ -408,7 +408,9 @@ export function useNewChatSelectionModel({
     projectDefaultModel: selectedProjectConfig?.defaultModel,
     projectChatDefaults: selectedProjectSlug ? projectChatDefaults : undefined,
     preferredAgentSlug,
-    keepPreferred: savedDefaults.includes(preferredAgentSlug),
+    keepPreferred:
+      preferredAgentSlug !== undefined &&
+      savedDefaults.includes(preferredAgentSlug),
     agentsUpdating,
     lastChosenModelByBinding,
   });

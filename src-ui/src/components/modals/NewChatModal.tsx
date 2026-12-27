@@ -655,7 +655,8 @@ export function NewChatModal({
   const needsChoice = !draftAgent && defaultSelection?.needsChoice === true;
   // Nobody picked an Agent, and the list is not whole yet: neither an Agent nor
   // an engine to set up is named before every Agent is back.
-  const choosingAgent = !draftAgent && selectionModel.agentsUpdating === true;
+  const choosingAgent =
+    !draftAgent && !needsChoice && selectionModel.agentsUpdating === true;
   // A saved default stays selected while it can't start; nothing may start by
   // itself then, on it or on another Agent.
   const defaultCanStart = Boolean(
@@ -1851,7 +1852,9 @@ export function NewChatModal({
     modelsLoading ||
     contextPending ||
     !selectedContextResolved ||
-    choosingAgent
+    // One that is ready can still be picked meanwhile.
+    (choosingAgent &&
+      !flatList.some((agent) => agentRunnability(agent).runnable))
       ? { status: 'loading' }
       : {
           status: 'ready',
