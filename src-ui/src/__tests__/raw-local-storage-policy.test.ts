@@ -72,6 +72,7 @@ const ALLOWED_COMPUTED_KEY_FILES = new Set([
   'core/remotePluginBundleConsent.ts', // Consent is scoped by the normalized remote plugin origin.
   'platform/native/deliveryFeed.ts', // The alert cursor is scoped by the feed's scope key; the prefix is module-private and only the default deps read or write it.
   'utils/activity-snooze-store.ts', // Authority-partitioned snooze map; storageKey is private and exported operations accept work-item identity and namespace, never a raw key.
+  'utils/pending-chat-pins.ts', // Pins not yet confirmed by the Station, partitioned by verified authority. No caller-supplied storage keys.
   'utils/pending-chat-snoozes.ts', // Pending chat actions partitioned by verified authority. No caller-supplied storage keys.
   'utils/inbox-pin-store.ts', // Bounded, authority-partitioned pins with private storage keys.
   'views/home/home-card-sizes.ts', // How many rows and which charts each part of Home had last time, so the first paint keeps their room; six counts under 1000, two known chart names and when it last looked, no content. The prefix is module-private and every export takes the Station's address, never a raw key. Not a setting and never sent.

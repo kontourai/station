@@ -12,8 +12,14 @@
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  type SessionReadAuthority,
+  sessionReadAuthorityFromRequest,
+} from '@kontourai/station-contracts/tenancy';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY } from '../../../services/orchestration/conversation-acknowledgement-store.js';
+import { ConversationWorkStateStore } from '../../../services/orchestration/conversation-work-state-store.js';
 
 // Passthrough spy: what the composition hands the phone card's reader.
 const reader = vi.hoisted(() => ({ deps: [] as unknown[] }));
@@ -207,6 +213,58 @@ test('a queued inbox follow-up holds the finished alert and the card Done until 
   ]);
   expect(cardDeps.finishedAlertHeld?.('thread-held')).toBe(false);
   expect(cardDeps.finishedAlertRelease?.('thread-held')).toBeDefined();
+});
+
+test('the card reads the snoozes the chat list writes, and hears when one is made', () => {
+  const home = makeTempDir('runtime-support-snooze-');
+  const workState = new ConversationWorkStateStore(home);
+  const context = new Proxy(
+    {
+      eventBus: new EventBus(),
+      logger: { warn: vi.fn(), info: vi.fn(), debug: vi.fn(), error: vi.fn() },
+      configLoader: { getProjectHomeDir: () => home },
+      orchestrationService: withStubFallback({}),
+      orchestrationEventStore: withStubFallback({
+        conversationForSession: (id: string) => ({
+          conversationId: `chat-of-${id}`,
+        }),
+      }),
+    } as Record<PropertyKey, unknown>,
+    { get: (target, key) => (key in target ? target[key] : stub()) },
+  );
+  reader.deps.length = 0;
+  const services = configureRuntimeSupportServices(context as never, stub(), {
+    webPushEnabled: false,
+    workState,
+  });
+  shutdowns.push(() => services.notificationService.shutdown());
+  const { isSnoozed } = reader.deps[0] as {
+    isSnoozed(
+      authority: SessionReadAuthority,
+      sessionId: string,
+      since: string | undefined,
+    ): boolean;
+  };
+  const operator = sessionReadAuthorityFromRequest(
+    'human:local:operator',
+    undefined,
+    undefined,
+  );
+  expect(isSnoozed(operator, 'thread', undefined)).toBe(false);
+  const flushesBefore = publisher.flushes;
+  expect(
+    workState.setSnooze(
+      PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY,
+      'chat-of-thread',
+      Date.now() + 60_000,
+      0,
+    ),
+  ).toBe(true);
+  expect(publisher.flushes).toBe(flushesBefore + 1);
+  expect(isSnoozed(operator, 'thread', undefined)).toBe(true);
+  expect(
+    isSnoozed(operator, 'thread', new Date(Date.now() + 1000).toISOString()),
+  ).toBe(false);
 });
 
 test('a restart that finds a finish already written hands its record to the coordinator wake the runtime passes in', async () => {

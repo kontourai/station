@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -32,7 +32,11 @@ import {
   SETTLEMENT_SESSION,
   SETTLEMENT_THREAD_ID,
 } from '../../orchestration/__tests__/helpers/request-settlement-fixtures.js';
-import { FileConversationAcknowledgementStore } from '../../orchestration/conversation-acknowledgement-store.js';
+import {
+  FileConversationAcknowledgementStore,
+  PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY,
+} from '../../orchestration/conversation-acknowledgement-store.js';
+import { ConversationWorkStateStore } from '../../orchestration/conversation-work-state-store.js';
 import { projectRequestAnswerability } from '../../orchestration/open-requests.js';
 import { buildOrchestrationSessionSummary } from '../../orchestration/orchestration-session-state.js';
 import { PluginLifecycleProposalService } from '../../plugins/plugin-lifecycle-proposals.js';
@@ -42,6 +46,7 @@ import {
   type PausedGateReviewSource,
 } from '../attention-projection.js';
 import { FileAttentionSnoozeStore } from '../attention-snooze-store.js';
+import { PersonalSnoozes } from '../personal-snoozes.js';
 
 const now = '2026-07-23T12:00:00.000Z';
 const makeOwnerAttentionTempDir = trackTempDirs();
@@ -4109,6 +4114,11 @@ describe('#3071: a request its interrupted turn left behind is not an approval',
 
 describe('versioned attention snooze', () => {
   const tempDir = trackTempDirs();
+  const personalSnoozes = (home: string) =>
+    new PersonalSnoozes(
+      new ConversationWorkStateStore(home),
+      new FileAttentionSnoozeStore(home),
+    );
   async function fixture() {
     const home = tempDir('attention-snooze-');
     const registry = new FeaturePreviewRegistry(
@@ -4123,7 +4133,7 @@ describe('versioned attention snooze', () => {
     await registry.setEnabled('attention-snooze', true);
     let clock = Date.parse(now);
     const snoozing = {
-      store: new FileAttentionSnoozeStore(home),
+      store: personalSnoozes(home),
       preview,
       now: () => clock,
     };
@@ -4224,23 +4234,23 @@ describe('versioned attention snooze', () => {
     await makeService(f).snooze(id, until);
     const restarted = makeService({
       ...f,
-      snoozing: { ...f.snoozing, store: new FileAttentionSnoozeStore(f.home) },
+      snoozing: { ...f.snoozing, store: personalSnoozes(f.home) },
     });
     expect((await restarted.list()).pendingCount).toBe(0);
-    restarted.unsnooze(id);
-    restarted.unsnooze(id);
+    await restarted.unsnooze(id);
+    await restarted.unsnooze(id);
     expect((await restarted.list()).pendingCount).toBe(1);
   });
 
   test('per-request users share no snooze or unsnooze state', async () => {
     const f = await fixture();
     const service = makeService(f);
-    const a = sessionReadAuthorityFromRequest('a', undefined, undefined);
-    const b = sessionReadAuthorityFromRequest('b', undefined, undefined);
+    const a = sessionReadAuthorityFromRequest('human:a', undefined, undefined);
+    const b = sessionReadAuthorityFromRequest('human:b', undefined, undefined);
     await service.snooze(id, until, a);
     expect((await service.list(a)).pendingCount).toBe(0);
     expect((await service.list(b)).pendingCount).toBe(1);
-    service.unsnooze(id, b);
+    await service.unsnooze(id, b);
     expect((await service.list(a)).pendingCount).toBe(0);
   });
 
@@ -4259,10 +4269,13 @@ describe('versioned attention snooze', () => {
     const item = (await service.list()).items[0]!;
     expect(item.kind).toBe('setup-incomplete');
     expect(await service.acknowledge(item.id)).toBe(false);
-    await service.snooze(item.id, until);
+    // It is dated when the Station noticed it, which is really now.
+    f.advance(Date.now() - Date.parse(now));
+    const later = new Date(Date.now() + 3_600_000).toISOString();
+    await service.snooze(item.id, later);
     expect(await service.list()).toMatchObject({
       pendingCount: 0,
-      items: [{ snoozedUntil: until }],
+      items: [{ snoozedUntil: later }],
     });
   });
 
@@ -4315,24 +4328,124 @@ describe('versioned attention snooze', () => {
     ).toBe(true);
   });
 
-  test('writes prune expired entries across users without disturbing active snoozes', async () => {
+  test('one snooze quiets every open request of a chat, and a new one brings all back', async () => {
     const f = await fixture();
-    const service = makeService(f);
-    await service.snooze(
-      id,
-      until,
-      sessionReadAuthorityFromRequest('expired', undefined, undefined),
-    );
-    f.advance(3_600_000);
-    await service.snooze(id, '2026-07-23T14:00:00.000Z');
-    const data = JSON.parse(
-      readFileSync(join(f.home, 'attention-snoozes.json'), 'utf8'),
-    );
-    expect(data.snoozes).not.toHaveProperty('expired');
-    expect(data.snoozes.default[id]).toEqual({
-      version: now,
-      until: '2026-07-23T14:00:00.000Z',
+    Object.assign(f.sessions[0], { lifecycleState: 'running' });
+    const request = (name: string, at = now) =>
+      registryApproval({
+        id: name,
+        createdAt: at,
+        updatedAt: at,
+        metadata: {
+          requestKind: 'registry',
+          approvalId: name,
+          sessionId: 'snooze',
+        },
+      });
+    const notifications = [request('first'), request('second')];
+    const service = makeService({
+      ...f,
+      notifications,
+      approvalRegistry: { has: () => true },
     });
+    const { items, needsYouCount } = await service.list();
+    expect(needsYouCount).toBe(2);
+    await service.snooze(items[0].id, until);
+    expect((await service.list()).needsYouCount).toBe(0);
+
+    notifications.push(request('third', '2026-07-23T12:01:00.000Z'));
+    expect((await service.list()).needsYouCount).toBe(3);
+  });
+
+  test("an engine's missing sign-in and the chat it was found in are put off apart", async () => {
+    const f = await fixture();
+    Object.assign(f.sessions[0], {
+      provider: 'claude',
+      lifecycleState: 'failed',
+      lifecycleChangedAt: now,
+      failureCode: 'engine-sign-in-required',
+    });
+    const service = makeService({
+      ...f,
+      notifications: [
+        registryApproval({
+          id: 'approval',
+          createdAt: now,
+          updatedAt: now,
+          metadata: {
+            requestKind: 'registry',
+            approvalId: 'approval',
+            sessionId: 'snooze',
+          },
+        }),
+      ],
+      approvalRegistry: { has: () => true },
+    });
+    const operator = { isOperator: true };
+    const waiting = async () =>
+      (await service.list(undefined, operator)).items
+        .filter((item) => !item.snoozedUntil)
+        .map(({ kind }) => kind)
+        .sort();
+    expect(await waiting()).toEqual(['approval', 'session-failed']);
+    const { items } = await service.list(undefined, operator);
+    const id = (kind: string) =>
+      items.find((item) => item.kind === kind)?.id ?? '';
+
+    await service.snooze(id('approval'), until, undefined, operator);
+    expect(await waiting()).toEqual(['session-failed']);
+    await service.unsnooze(id('approval'), undefined, operator);
+    await service.snooze(id('session-failed'), until, undefined, operator);
+    expect(await waiting()).toEqual(['approval']);
+  });
+
+  test('a finished answer leaves the chat snoozed, a new failure wakes it', async () => {
+    const f = await fixture();
+    Object.assign(f.sessions[0], {
+      lifecycleState: 'running',
+      conversationId: 'chat',
+      lifecycleChangedAt: now,
+    });
+    const notifications = [
+      registryApproval({
+        metadata: {
+          requestKind: 'registry',
+          approvalId: 'asked-before',
+          sessionId: 'snooze',
+        },
+      }),
+    ];
+    const service = makeService({
+      ...f,
+      notifications,
+      approvalRegistry: { has: () => true },
+    });
+    const [approval] = (await service.list()).items;
+    expect(approval).toMatchObject({ kind: 'approval', sessionId: 'snooze' });
+    expect(await service.snooze(approval.id, until)).toBe(until);
+
+    // The answer beside the open request is done: nothing new to decide.
+    Object.assign(f.sessions[0], {
+      lifecycleState: 'completed',
+      lifecycleChangedAt: '2026-07-23T12:01:00.000Z',
+      updatedAt: '2026-07-23T12:01:00.000Z',
+    });
+    expect((await service.list()).needsYouCount).toBe(0);
+
+    notifications.length = 0;
+    Object.assign(f.sessions[0], {
+      lifecycleState: 'failed',
+      lifecycleChangedAt: '2026-07-23T12:02:00.000Z',
+      updatedAt: '2026-07-23T12:02:00.000Z',
+    });
+    const awake = (await service.list()).items;
+    expect(awake.map(({ kind }) => kind)).toEqual(['session-failed']);
+    expect(awake[0]).not.toHaveProperty('snoozedUntil');
+    expect(
+      new ConversationWorkStateStore(f.home).readSnoozes(
+        PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY,
+      ).chat.until,
+    ).toBeNull();
   });
 
   test('changing the preview choice gates direct mutations and read decoration', async () => {
@@ -4344,7 +4457,9 @@ describe('versioned attention snooze', () => {
     await expect(service.snooze(id, until)).rejects.toThrow(
       'Enable Attention snooze',
     );
-    expect(() => service.unsnooze(id)).toThrow('Enable Attention snooze');
+    await expect(service.unsnooze(id)).rejects.toThrow(
+      'Enable Attention snooze',
+    );
     await f.registry.setEnabled('attention-snooze', true);
     expect((await service.list()).pendingCount).toBe(0);
   });

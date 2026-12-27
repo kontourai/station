@@ -451,6 +451,40 @@ choose **Read saved copies**; **Back to workspace** keeps drafts and the existin
 outbox available. Reconnecting leaves the reader, verifies live access and uses
 server data. Local copies never enter the live transcript or authorize actions.
 
+### When a browser loses access
+
+If someone removes this browser's access, its open Station pages close and ask
+you to reconnect. The browser then clears what it saved from that Station:
+Project names, cached lists, offline copies and pane layouts. Other Stations and
+your own settings stay. If no page was open at the time, this happens the next
+time the browser opens that Station.
+
+Text you were typing to a Task or Project room does not come back when you
+reconnect. Station leaves it out of sight in that tab, kept for whoever was
+signed in, so the next person to sign in there never sees it. Close the tab to
+clear it.
+
+A chat draft keeps the words you typed, but anything you had quoted from that
+Station — terminal output with its folder, a comment on a change or part of an
+answer — is removed when its access is removed. A draft that was only such a
+quote goes with it. Files, chats and pull requests you picked into the text
+stay, with their paths and titles. The same goes for **Saved drafts**, which also
+keep the files you attached.
+
+If Station can't yet say whether this browser still has access, the page shows
+**Checking access** and nothing is cleared. When access still holds, the page
+comes back as it was. If the check takes more than a few seconds, choose **Try
+again**, or **Sign in** on a Station with accounts.
+
+If only your account was signed out, the page shows **Sign in again**. **Sign
+in** opens a new tab. Once you are signed in, return to the first tab: the page
+and anything you typed are still there.
+
+If someone else signs in to this browser, every open page of that Station
+reloads for them, whether or not it was asking for a sign-in. What you were
+typing to a Task or Project room stays in its tab for you. If you sign in again
+yourself, your other tabs stay as they are.
+
 After one successful web-worker installation on HTTPS or localhost, the app
 shell can load offline. An initial visit without any cached shell still needs a
 network connection. Only the local text reader bypasses live access verification;
@@ -1481,8 +1515,10 @@ preview** under Settings → Advanced → Developer tools to try pinning and
 copying IDs. Right-click a row or press Shift+F10 on a focused row to open
 its menu. You can pin it, see its details,
 copy its chat, session, or task ID, or close its open chat. The Pinned section
-stays at the top of Chats. Pins are saved on this browser, and pinning a snoozed
-row wakes it.
+stays at the top of Chats. With the Open and Settled inbox preview on, a pin is
+yours on all your devices; pins from this browser move over by themselves. Pins
+of third-party sessions and of work on another Station stay on this device.
+Pinning a snoozed row wakes it.
 
 On mobile, hold a row or choose **Select conversations** from **Actions for
 Chats**. The bottom tray offers **Snooze**, **Mark done**, and **Pin** or
@@ -1509,13 +1545,19 @@ finishes, does not bring it back unless that turn fails, stops or needs you.
 Hidden **Third-party** sessions stay hidden through external updates until you
 reopen them or bring them into Station.
 
-To bring a chat back early, choose **Wake now** in Chats. With **Open and Settled
-inbox** on, the change follows your Station chat across devices. An approval,
-question, failure or stop also wakes the chat. If you lose connection, your
+To bring a chat back early, choose **Wake now** in Chats or in the Inbox. There
+is one snooze: made on
+Home, in Chats or in the Inbox, it takes the chat or Task out of **Needs you**
+everywhere and on all your devices, and waking it anywhere brings it back. An
+approval, question, failure or stop also wakes the chat; a finished answer does
+not. Until then the chat sends nothing to your phone or computer and is off the
+phone's activity card. If you lose connection, your
 choice takes effect here and syncs when you reconnect. A newer choice on
 Station wins.
 
-Tasks, third-party sessions and chats from another Station stay local.
+Snoozes of third-party sessions and of work on another Station stay on this
+device. Their menu says **Snooze on this device until**. Without the Open and
+Settled inbox preview, every snooze stays on the device.
 Other tabs of this browser share local snoozes. If the browser cannot save a
 choice, it still holds for this page session.
 

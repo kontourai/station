@@ -95,6 +95,7 @@ import { pairedStationName, StationRunLabel } from '../StationRunLabel';
 import { AutomationOwnerTag, useOwningAutomation } from './AutomationOwnerTag';
 import { discardUnsentDraft } from './inbox-dismissals';
 import { LazyInboxLinkedPullRequest } from './LazyInboxLinkedPullRequest';
+import { useSnoozeOnlyHere } from './useWorkSnoozes';
 import './ChatDockInboxPanel.css';
 import {
   endConversationReferenceDrag,
@@ -389,7 +390,7 @@ export function inboxRowMenuItems(
           ]
         : action.choices().map((choice) => ({
             id: `snooze-${choice.label}`,
-            group: 'Snooze until',
+            group: action.heading,
             label: choice.label,
             hint: choice.hint,
             onSelect: (trigger) => action.choose(choice.wakeAt, trigger),
@@ -415,7 +416,10 @@ export function inboxContextActions(
     return [
       {
         key: action.id,
-        label: action.label,
+        // This menu has no headings, so a snooze choice says what it does.
+        label: action.group
+          ? `${action.group.replace(/ until$/, '')}: ${action.label}`
+          : action.label,
         tone: action.danger ? 'danger' : undefined,
         onSelect: () => action.onSelect(trigger),
       },
@@ -878,6 +882,7 @@ export function InboxRow({
   const remoteProject = Boolean(peer || item.environmentId || facts?.station);
   const projectIcon = remoteProject ? undefined : suppliedProjectIcon;
   const projectAccent = remoteProject ? undefined : suppliedProjectAccent;
+  const snoozeOnlyHere = useSnoozeOnlyHere(item, facts);
   const identity = workIdentityMarks(item, agents);
   // #3159: a row whose conversation a message may reference is a drag source.
   const referenceable = useReferenceableConversations();
@@ -1016,6 +1021,7 @@ export function InboxRow({
     snooze: onSnoozeWake
       ? {
           isSnoozed,
+          onlyHere: snoozeOnlyHere,
           choose: (wakeAt, trigger) => onSnoozeWake(item, wakeAt, trigger),
         }
       : undefined,

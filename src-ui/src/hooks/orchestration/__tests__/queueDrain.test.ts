@@ -1401,6 +1401,7 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
     'resource_engine_start_capacity',
     // #2300: a Muse send refused while the previous process was exiting.
     'muse_turn_slot_releasing',
+    'written_for_somebody_else',
   ]) {
     test(`a 400 carrying server-retryable code '${retryableCode}' is requeued, not dropped`, async () => {
       activeChatsStore.updateChat(threadId, {

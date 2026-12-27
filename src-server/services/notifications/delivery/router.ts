@@ -98,6 +98,15 @@ export interface NotificationDeliveryRouterOptions {
    * undefined means "cannot confirm it is still unread", and nothing is sent.
    */
   readNotification?: (id: string) => Promise<Notification | undefined>;
+  /**
+   * Whether this principal has put off the chat a session belongs to. `since`
+   * is when the record came to need them, absent for one that asks nothing.
+   */
+  isSnoozed?: (
+    principalId: string,
+    sessionId: string,
+    since: string | undefined,
+  ) => boolean;
   now?: () => number;
   /** Tests: replaces the unref'd `setTimeout` behind escalations. */
   setTimer?: (callback: () => void, delayMs: number) => Cancel;
@@ -113,7 +122,7 @@ export interface NotificationDeliveryRouter {
 interface Tracked {
   /** Pairs already sent: never sent twice, retracted on read/dismiss. */
   delivered: Map<string, { channel: ChannelKind; target: ChannelTarget }>;
-  deferred?: { keys: Set<string>; cancel: Cancel };
+  deferred?: { keys: Set<string>; routedAt: number; cancel: Cancel };
 }
 
 /** Bound on remembered records; the oldest is forgotten first. */
@@ -343,6 +352,39 @@ export function wireNotificationDeliveryRouter(
     }
   }
 
+  /**
+   * The surfaces whose person has snoozed the chat. A request or a failure
+   * that was sent before the snooze is put off with it; a newer one is not.
+   */
+  function snoozedSurfaces(
+    notification: Notification,
+    envelope: NotificationEnvelopeV1,
+    surfaces: readonly { id: SurfaceId }[],
+    audience: AudienceResolution,
+    routedAt: number,
+  ): ReadonlySet<SurfaceId> {
+    const snoozed = new Set<SurfaceId>();
+    const sessionId = notificationSessionIdentity(notification, envelope);
+    if (!options.isSnoozed || sessionId === undefined) return snoozed;
+    const since =
+      envelope.urgency === 'attention' || envelope.urgency === 'failed'
+        ? new Date(routedAt).toISOString()
+        : undefined;
+    for (const { id } of surfaces) {
+      const principalId = resolvedPrincipal(id, audience);
+      try {
+        if (principalId && options.isSnoozed(principalId, sessionId, since))
+          snoozed.add(id);
+      } catch (error) {
+        // An alert too many is better than one that never comes.
+        logger.warn('notification-delivery: snoozes could not be read', {
+          error: errorMessage(error),
+        });
+      }
+    }
+    return snoozed;
+  }
+
   function route(notification: Notification): void {
     if (
       !notification ||
@@ -369,13 +411,21 @@ export function wireNotificationDeliveryRouter(
     );
     if (surfaces.length === 0) return;
     const { focus: focusMap, liveInApp } = focusFor(audience);
+    const routedAt = now();
     const steps = plan({
       env: envelope,
-      now: now(),
+      now: routedAt,
       surfaces: withFocusedSurfaces(surfaces, focusMap, audience),
       focus: focusMap,
       liveInApp,
       prefs: options.preferences.current(),
+      snoozed: snoozedSurfaces(
+        notification,
+        envelope,
+        surfaces,
+        audience,
+        routedAt,
+      ),
       preferencesUnreadable: preferencesUnreadable(),
       priorDeliveries: new Set(),
       ...(options.timeZone ? { timeZone: options.timeZone } : {}),
@@ -391,6 +441,7 @@ export function wireNotificationDeliveryRouter(
       const delayMs = Math.min(...deferred.map((step) => step.deferMs ?? 0));
       entry.deferred = {
         keys: new Set(deferred.map((s) => deliveryKey(s.surface, s.channel))),
+        routedAt,
         cancel: setTimer(() => {
           void escalate(notification.id).catch((error) => {
             logger.warn('notification-delivery: escalation failed', {
@@ -463,6 +514,13 @@ export function wireNotificationDeliveryRouter(
       focus: focusMap,
       liveInApp,
       prefs: options.preferences.current(),
+      snoozed: snoozedSurfaces(
+        current,
+        envelope,
+        surfaces,
+        audience,
+        deferred.routedAt,
+      ),
       preferencesUnreadable: preferencesUnreadable(),
       priorDeliveries,
       phase: 'escalation',

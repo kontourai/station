@@ -6,16 +6,24 @@ import {
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { FileConversationAcknowledgementStore } from '../../../services/orchestration/conversation-acknowledgement-store.js';
+import { ConversationWorkStateStore } from '../../../services/orchestration/conversation-work-state-store.js';
 import { PluginLifecycleProposalService } from '../../../services/plugins/plugin-lifecycle-proposals.js';
 import { AttentionProjectionService } from '../../../services/projects/attention-projection.js';
 import { FileAttentionSnoozeStore } from '../../../services/projects/attention-snooze-store.js';
+import { PersonalSnoozes } from '../../../services/projects/personal-snoozes.js';
 import { createLogger } from '../../../utils/logger.js';
 import { createAttentionRoutes } from '../attention.js';
+
+const personalSnoozes = (home: string) =>
+  new PersonalSnoozes(
+    new ConversationWorkStateStore(home),
+    new FileAttentionSnoozeStore(home),
+  );
 
 describe('Attention Routes', () => {
   test('GET / returns the read-only attention projection', async () => {
@@ -145,6 +153,13 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
   const tempDir = trackTempDirs();
   const now = Date.parse('2026-10-28T12:00:00.000Z');
   const until = new Date(now + 3_600_000).toISOString();
+  // The requirement is dated when the projection notices it.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   async function fixture(enabled = true) {
     const home = tempDir('attention-snooze-http-');
     const registry = new FeaturePreviewRegistry(
@@ -174,7 +189,7 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
       undefined,
       undefined,
       undefined,
-      { store: new FileAttentionSnoozeStore(home), preview, now: () => now },
+      { store: personalSnoozes(home), preview, now: () => now },
     );
     const app = new Hono();
     app.route(
@@ -182,7 +197,7 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
       createAttentionRoutes(projection, {
         readAuthorityForRequest: (request) =>
           sessionReadAuthorityFromRequest(
-            request.headers.get('x-test-user') ?? 'alpha',
+            request.headers.get('x-test-user') ?? 'human:alpha',
             undefined,
             undefined,
           ),
@@ -202,7 +217,7 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
   }
 
   test('POST returns the active deadline; request authority scopes reads and idempotent DELETE', async () => {
-    const { app, path, id, home, version } = await fixture();
+    const { app, path, id, home } = await fixture();
     const response = await app.request(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -214,9 +229,12 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
       data: { snoozedUntil: until },
     });
     expect(
-      JSON.parse(readFileSync(join(home, 'attention-snoozes.json'), 'utf8'))
-        .snoozes.alpha[id].version,
-    ).toBe(version);
+      JSON.parse(
+        readFileSync(join(home, 'conversation-work-state.json'), 'utf8'),
+      ).snoozes['human:alpha'],
+    ).toEqual({
+      [`inbox:${id}`]: { until: Date.parse(until), at: now, revision: 1 },
+    });
     expect(
       (await json(await app.request('/api/attention'))).data,
     ).toMatchObject({ pendingCount: 0, items: [{ id, snoozedUntil: until }] });
@@ -224,7 +242,7 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
       (
         await json(
           await app.request('/api/attention', {
-            headers: { 'x-test-user': 'beta' },
+            headers: { 'x-test-user': 'human:beta' },
           }),
         )
       ).data.pendingCount,
@@ -233,7 +251,7 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
       (
         await app.request(path, {
           method: 'DELETE',
-          headers: { 'x-test-user': 'beta' },
+          headers: { 'x-test-user': 'human:beta' },
         })
       ).status,
     ).toBe(200);
@@ -461,7 +479,7 @@ describe('revision-bound Inbox completion and viewer counts', () => {
       undefined,
       plugins,
       undefined,
-      { store: new FileAttentionSnoozeStore(home), preview, now: () => now },
+      { store: personalSnoozes(home), preview, now: () => now },
     );
     const app = createAttentionRoutes(projection, {
       readAuthorityForRequest: (request) =>

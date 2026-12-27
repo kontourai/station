@@ -14,6 +14,11 @@ const exclusions = {
     'skill-changed',
     'Request refusal (#7013): saving a skill answers 409 with this code when a newer version was saved in the meantime; no turn, start or engine failure.',
   ],
+  'packages/contracts/src/application-session.ts:WRITTEN_FOR_SOMEBODY_ELSE_CODE':
+    [
+      'written_for_somebody_else',
+      'Request refusal: a write from a page opened for another person answers 409 with this code before any route, and nothing is done; no turn, start or engine failure.',
+    ],
   'src-server/routes/chat/conversation-work-state.ts:CONVERSATION_NEEDS_YOU_CODE':
     [
       'conversation_needs_you',

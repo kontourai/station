@@ -7,6 +7,7 @@ import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-req
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { SCHEDULER_TOOL_NOT_ALLOWED_CODE } from '@kontourai/station-contracts/scheduler';
 import type { HomeRecoveryDisclosure } from '@kontourai/station-contracts/system-status';
+import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import { readStationHomeRecovery } from '@kontourai/station-shared/station-home-archive';
 import {
   servesConnectionRoutes,
@@ -69,6 +70,7 @@ import {
   FileConversationAcknowledgementStore,
   ownerDevicePredicate,
 } from '../../services/orchestration/conversation-acknowledgement-store.js';
+import { ConversationWorkStateStore } from '../../services/orchestration/conversation-work-state-store.js';
 import type { CoordinatorWakeDelivery } from '../../services/orchestration/coordinator-session.js';
 import {
   createFileFinishedAlertEpisodeStore,
@@ -90,6 +92,7 @@ import {
   type PausedGateReviewAggregate,
 } from '../../services/projects/attention-projection.js';
 import { FileAttentionSnoozeStore } from '../../services/projects/attention-snooze-store.js';
+import { PersonalSnoozes } from '../../services/projects/personal-snoozes.js';
 import { defaultedProjectWorkingDirectory } from '../../services/projects/project-service.js';
 import type {
   ScheduledProjectHold,
@@ -691,6 +694,8 @@ export function configureRuntimeSupportServices(
     threadInbox?: () =>
       | Pick<ThreadInboxDelivery, 'submit' | 'entry' | 'hasWaitingFollowUp'>
       | undefined;
+    /** The one record of what each person has put off, shared with the routes. */
+    workState?: ConversationWorkStateStore;
     /**
      * The coordinator wake, once composed (absent on a hosted Station). A
      * restart that finds a finish already written hands its record here
@@ -1250,6 +1255,31 @@ export function configureRuntimeSupportServices(
       'STATION_PUSH_GATEWAY_URL must be an https origin with no path, query or credentials; agent-activity push is off',
     );
 
+  // One record of what each person has put off: the Inbox lists by it, and
+  // alerts and the phone's card stay quiet by it.
+  const workState =
+    options.workState ??
+    new ConversationWorkStateStore(context.configLoader.getProjectHomeDir());
+  const personalSnoozes = new PersonalSnoozes(
+    workState,
+    new FileAttentionSnoozeStore(context.configLoader.getProjectHomeDir()),
+    ownerDevicePredicate(() =>
+      context.environmentSecurityService.devicePairing.listDevices(),
+    ),
+  );
+  const isChatSnoozed = (
+    authority: SessionReadAuthority,
+    sessionId: string,
+    since: string | undefined,
+  ) =>
+    personalSnoozes.holds(
+      authority,
+      context.orchestrationEventStore?.conversationForSession(sessionId)
+        ?.conversationId ?? sessionId,
+      since,
+      Date.now(),
+    );
+
   // #2586: every notification past the in-app feed goes through the
   // delivery router (audience → policy → channels). Off exactly where Web
   // Push was: hosted paired-device records have no tenant binding.
@@ -1267,6 +1297,7 @@ export function configureRuntimeSupportServices(
     webPushService,
     canUserReadSession: (sessionId, authority) =>
       context.orchestrationService.canUserReadSession(sessionId, authority),
+    isSnoozed: isChatSnoozed,
     getNotification: (id) => notificationService.get(id),
     // #2589 iOS alerts and #2588 Android alerts through the push gateway;
     // each channel is dormant until a phone of its platform registers.
@@ -1320,6 +1351,7 @@ export function configureRuntimeSupportServices(
         finishedAlertEpisodes.releaseFor(threadId),
       isDelegatedChildSession: (threadId) =>
         context.orchestrationService.isDelegatedChildSession(threadId),
+      isSnoozed: isChatSnoozed,
       listSessionReadModel: (authority, options) =>
         context.orchestrationService.listSessionReadModel(authority, options),
       listProjectionEvents: (threadIds) => {
@@ -1347,6 +1379,8 @@ export function configureRuntimeSupportServices(
   // A held finish that settles, or a finish released after its window,
   // changes the card without a lifecycle event of its own.
   finishedAlertEpisodes.subscribe(() => agentActivityPublisher.requestFlush());
+  // So does a snooze, or its end.
+  workState.onSnoozesChanged(() => agentActivityPublisher.requestFlush());
 
   /** The engine a chat runs on, when it is one the person connected. */
   const connectedEngine = (threadId: string) => {
@@ -1399,9 +1433,7 @@ export function configureRuntimeSupportServices(
     ),
     new ToolLibraryService(context.configLoader.getProjectHomeDir()),
     {
-      store: new FileAttentionSnoozeStore(
-        context.configLoader.getProjectHomeDir(),
-      ),
+      store: personalSnoozes,
       preview: context.featurePreviews.bind({
         id: 'attention-snooze',
         label: 'Attention snooze',

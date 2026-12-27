@@ -34,6 +34,7 @@ export * from './answer-support';
 export {
   envelopeDetailsMessage,
   envelopeReasons,
+  isAccountRefusal,
 } from './api-error-message';
 export * from './attachment-staging';
 export * from './automations';

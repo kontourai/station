@@ -373,6 +373,7 @@ import {
   requestSupervisorHandoff,
   supervisorWorkloadChannel,
 } from '../bootstrap/supervisor-link.js';
+import { installWrittenForGuard } from '../bootstrap/written-for-guard.js';
 import {
   revokeCoordinatorConversationCredentials,
   STATION_KNOWLEDGE_MCP_PATH,
@@ -1486,6 +1487,7 @@ import {
   readExecutionTargetAgent,
 } from './runtime-route-support.js';
 import { composeTaskBenchmarkReplayRouteDeps } from './runtime-task-benchmark-replay.js';
+import { tasksWithChats } from './runtime-tasks-with-chats.js';
 import { createSetupBundleRoutes } from './setup-bundle-routes.js';
 import {
   configureStationReachabilityRoutes,
@@ -2471,6 +2473,10 @@ export function configureRuntimeRoutes(
     // HTTP layer can answer 403 instead of revoking the browser session.
     recognizeCredential: (credential: string) =>
       context.environmentSecurityService.verifyCredential(credential),
+    recognizeRevokedCredential: (credential: string) =>
+      context.environmentSecurityService.devicePairing.recognizesRevokedCredential(
+        credential,
+      ),
     resolveGrantedScope: (credential: string) =>
       context.environmentSecurityService.resolveGrantedScope(credential),
     resolveCredentialAuthority: (credential: string) =>
@@ -3198,6 +3204,10 @@ export function configureRuntimeRoutes(
     ...(resolveNativeDeviceBinding
       ? { resolveNativeDevice: resolveNativeDeviceBinding }
       : {}),
+  });
+  installWrittenForGuard(context.app, {
+    resolveRequestPrincipal: resolveOrchestrationRequestPrincipal,
+    accounts: context.deploymentAuthentication?.service,
   });
   // Another Station's connection reaches only what Stations use.
   const stationRefusals = new StationRefusals(({ deviceId, address }) => {
@@ -10212,6 +10222,13 @@ export function configureRuntimeRoutes(
     conversationIdOf: conversationIdForResolution,
     logger: context.logger,
   });
+  const personalTasks = tasksWithChats({
+    tasks: () => context.taskGraphService.listTasks(),
+    task: (taskId) => context.taskGraphService.readTask(taskId),
+    mayRead: canonicalTaskSourceMayRead,
+    conversationOf: (sessionId) =>
+      conversationIdForResolution(sessionId) ?? sessionId,
+  });
   const reopenSettledConversation = createSenderReopen<
     Parameters<typeof resolveOrchestrationRequestPrincipal>[0]
   >({
@@ -17073,6 +17090,7 @@ export function configureRuntimeRoutes(
     createConversationWorkStateRoutes({
       store: conversationWorkStateStore,
       preview: conversationResolutionPreview,
+      ...(isPersonalHost ? { tasks: personalTasks } : {}),
       authorityFor: conversationReadAuthorityForRequest,
       isOwnerDevice: ownerDevicePredicate(() =>
         context.environmentSecurityService.devicePairing.listDevices(),
@@ -17392,6 +17410,7 @@ export function configureRuntimeRoutes(
     taskFollowUpWake,
   } = configureRuntimeSupportServices(context, flowRunService, {
     threadInbox: () => threadInbox,
+    workState: conversationWorkStateStore,
     pullRequestFeedback,
     workFollowUp,
     coordinatorWakes: () => coordinatorPlacement,

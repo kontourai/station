@@ -100,6 +100,7 @@ vi.mock('../workspace-panes/ProjectTaskRoomContext', () => ({
 
 import { LazyTaskMarkdown } from '../components/LazyTaskMarkdown';
 import { navigationStore } from '../contexts/navigation-store';
+import { raiseAccessDoubt, settleAccessDoubt } from '../lib/accessDoubt';
 import {
   type InteractiveWorkspacePerformanceProductMark,
   subscribeInteractiveWorkspacePerformanceMarks,
@@ -131,6 +132,7 @@ function changeDraft(value = 'local draft') {
 }
 
 beforeEach(() => {
+  settleAccessDoubt('');
   mocks.discovery.data = {
     kind: 'existing',
     capabilities: { documentRead: true, documentWrite: true },
@@ -702,6 +704,53 @@ describe('TaskRoomEditorPane', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  test('keeps the draft and saves nothing while it is open who is here', async () => {
+    mocks.plan.mockImplementationOnce(async () => {
+      raiseAccessDoubt();
+      throw Object.assign(new Error('Somebody else'), { status: 409 });
+    });
+    render(<TaskRoomEditorPane taskId="task-1" />);
+    changeDraft('for the brief');
+    await waitFor(() => expect(mocks.plan).toHaveBeenCalledOnce());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1_200)));
+    expect(mocks.plan).toHaveBeenCalledOnce();
+    expect((editor() as HTMLTextAreaElement).value).toBe('for the brief');
+    const saved = { revision: 'revision-2', text: 'for the brief' };
+    mocks.plan.mockResolvedValue(planned());
+    mocks.refetchAuthoritative.mockResolvedValue(mocks.document.data);
+    mocks.batch.mockResolvedValue({ kind: 'committed', ...saved });
+    mocks.adoptCommitted.mockReturnValue({ kind: 'snapshot', ...saved });
+    act(() => settleAccessDoubt(''));
+    await waitFor(() => expect(mocks.batch).toHaveBeenCalledOnce(), {
+      timeout: 3_000,
+    });
+  });
+
+  test('repeats an edit without an answer only once it is clear who is here', async () => {
+    mocks.plan.mockResolvedValue(planned());
+    mocks.batch.mockImplementationOnce(async () => {
+      raiseAccessDoubt();
+      throw Object.assign(new Error('Somebody else'), { status: 409 });
+    });
+    render(<TaskRoomEditorPane taskId="task-1" />);
+    changeDraft('for the brief');
+    await waitFor(() => expect(mocks.batch).toHaveBeenCalledOnce());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1_200)));
+    expect(mocks.batch).toHaveBeenCalledOnce();
+    expect((editor() as HTMLTextAreaElement).value).toBe('for the brief');
+    const saved = { revision: 'revision-2', text: 'for the brief' };
+    mocks.batch.mockResolvedValue({ kind: 'duplicate', ...saved });
+    mocks.refetchAuthoritative.mockResolvedValue({
+      kind: 'snapshot',
+      ...saved,
+    });
+    act(() => settleAccessDoubt(''));
+    await waitFor(() => expect(mocks.batch).toHaveBeenCalledTimes(2), {
+      timeout: 3_000,
+    });
+    expect(mocks.batch.mock.calls[1]).toEqual(mocks.batch.mock.calls[0]);
   });
 
   test('settles unchanged without submitting and clears dirty state', async () => {

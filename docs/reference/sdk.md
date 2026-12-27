@@ -833,6 +833,31 @@ calls `onRetry` when it resumes. All of these come from
 `@kontourai/station-sdk/client`. Station's web app uses them for
 [hidden tabs](../adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md).
 
+A credential resolver (`setClientCredentialResolver`) can return callbacks that
+say what a refusal means. The SDK calls at most one per response, and none for a
+public request (`authentication: 'omit'`).
+
+| Callback | Called for | What it tells the host |
+| --- | --- | --- |
+| `onUnauthorized` | 401 | The Station rejected this credential |
+| `onAccountUnauthorized` | a 401 or `authentication_rate_limited` the Station marks as the account's (its `account_authentication_*` code, or the `X-Station-Authentication-Failure: account` header a session that ended mid-request carries) | Only the account session ended; the credential still stands |
+| `onAccessUnsettled` | 429 `authentication_rate_limited`, or 409 `written_for_somebody_else` | It is open whether this person still has access. Ask again before removing anything |
+
+The resolver can also return `writtenFor`, the person this Station last confirmed
+to the host. Every write to that Station then names them, and the Station refuses
+it once somebody else is signed in.
+
+An ordinary rate limit, an outage and a 503 call none of them. `isAccountRefusal(error)`
+answers the same question for an error already thrown. A `fetchSSE` stream stops
+at a 401 or 403 until `retry()` or `notifyCredentialChanged(url)`; when only the
+account session ended it keeps retrying, and `notifyCredentialChanged` makes it
+try at once.
+
+`isProjectRoomAccessError(error)` is `true` for a 401 or 403 that refuses a
+Project room read — except one the Station marks as the account session's alone.
+An ended account session therefore keeps the room on screen (the person signs in
+again), while a revoked browser or a lost membership replaces it.
+
 `applyACPStatusEvent(queryClient, payload, scope)` compares an ACP snapshot with
 the last applied status for `scope.apiBase` and `scope.authorityKey`. An unchanged
 reconnect does not refresh readiness queries. A changed snapshot invalidates
@@ -1168,7 +1193,10 @@ Project on one Station and authority shares one live connection
 changes. A dropped connection keeps the room and its content, and reconnects.
 A refused one (401/403) makes each room read itself again: a room that is
 refused too stops, and one that can still be read tries the connection once
-more. Instead of re-reading history on each change, `useProjectRoom` merges
+more. When that read gets no answer, the room asks again, after a second at
+first and at most every minute. A room refused for another reason (an ended
+account session, a Project that is gone) keeps that error through an outage
+until a read succeeds. Instead of re-reading history on each change, `useProjectRoom` merges
 an `append` into the newest window and an `update` into every window or kept
 row that holds the message, each merge taking the next `readSeq`. A message
 past the next sequence is first backfilled from history (`after` the last
@@ -1213,10 +1241,11 @@ tombstone once deleted), which the client accepts. The retained intent
 settles once room history shows a message with its intent ID. The unsent draft
 (text, reply target and Agent recipient) is kept per channel, and an open
 thread keeps its own, in the same tab's
-session storage, keyed by the shell's reload partition rather than its
-per-reload authority epoch; `#general` keeps the key the room used before
-channels, and the channel on screen is remembered the same way, so a reload
-returns to it. A host can own the channel through the route instead
+session storage, keyed by the confirmed person and by the shell's reload
+partition rather than its per-reload authority epoch. Until the Station confirms
+who is there, a draft stays in the page's memory and is saved once it does. The
+channel on screen is remembered per reload partition, so a reload returns to it.
+A host can own the channel through the route instead
 (`routeChannel` and `onRouteChannel`), and the open thread (`thread`): replies
 whose `replyTo` chain reaches a loaded message then sit in that message's
 thread, and every send or Agent ask from the open thread replies to its root. A

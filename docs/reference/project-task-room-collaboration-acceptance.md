@@ -140,6 +140,10 @@ draft or edit-mode continuity across authority re-verification. After restart,
 the fixture waits for the viewer's published presence before issuing heartbeat;
 recovered live snapshots must contain no old cursors or follow panes.
 
+The revoked browser stays open during that restart. It must lock without the
+person interacting with it, then make no API request and show no editor until
+someone uses it.
+
 After the owner recovers the saved plan and room history, the revoked
 browser opens the original Task link again. It must show the connection
 screen without the Task title, plan, message, editor or composer. The

@@ -63,6 +63,12 @@ test('an engine that needs a sign-in counts for the person, not for a Project', 
   ).toBe(false);
   expect(attentionCountForProject([item], 'alpha')).toBe(0);
   expect(attentionProjectCounts([item]).size).toBe(0);
+  // The row stands for the engine, so the chat it was found in isn't asking.
+  const needs = needsYou({ items: [{ ...item, sessionId: 't' }] });
+  expect(needs).toMatchObject({ requests: 1, chats: 0 });
+  expect(needs.requestsOf(['t'])).toBe(0);
+  expect(needs.chatsOf(['t'])).toBe(0);
+  expect(needs.requestsByProject.size).toBe(0);
 });
 
 const at = '2026-12-26T00:00:00Z';

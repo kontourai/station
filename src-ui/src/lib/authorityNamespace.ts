@@ -88,6 +88,14 @@ export function authorityPersistenceKey(namespace: string): string {
 }
 
 /**
+ * What every namespace of one Station, and its storage key, contains. Fields
+ * are encoded, so no other field can.
+ */
+export function stationMark(environmentId: string): string {
+  return `|env=${encodeField(environmentId)}|`;
+}
+
+/**
  * Whether a mounted tree may treat its persisted snapshot as authorized
  * current data, retained-but-unverified history, or nothing at all.
  *  - 'verified' — the live observation resolved and owns this namespace.

@@ -31,6 +31,7 @@ import {
   resetTurnAttentionNotifications,
   STOP_FACT_GRACE_MS,
 } from '../hooks/orchestration/turnAttentionNotifications';
+import { publishSnoozedChats } from '../utils/snoozed-chats';
 
 const BG = 'chat-background';
 const FG = 'chat-foreground';
@@ -216,6 +217,24 @@ describe('end-of-turn toasts', () => {
     emit({ method: 'turn.aborted', turnId: 'turn-2', reason: 'crashed' });
     passGrace();
     expect(toastCards()).toHaveLength(0);
+  });
+
+  test('a snoozed chat says nothing about an answer, but does when it fails', () => {
+    const release = publishSnoozedChats(new Map([[BG, Date.now() + 60_000]]));
+    startTurn('turn-1');
+    emit({ method: 'turn.completed', turnId: 'turn-1', outputText: 'Done.' });
+    expect(toastCards()).toHaveLength(0);
+    startTurn('turn-2');
+    emit({ method: 'turn.aborted', turnId: 'turn-2', reason: 'crashed' });
+    passGrace();
+    expect(toastCards()).toHaveLength(1);
+    act(() => toastStore.dismissAll());
+    act(() => vi.advanceTimersByTime(PRESENCE_FALLBACK_MS));
+
+    release();
+    startTurn('turn-3');
+    emit({ method: 'turn.completed', turnId: 'turn-3', outputText: 'Done.' });
+    expect(toastCards()).toHaveLength(1);
   });
 
   test('a chat with the dock closed counts as background', () => {

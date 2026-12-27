@@ -402,6 +402,8 @@ test('a live Brief update preserves focus and draft until access is withdrawn', 
   let published = true;
   let text = 'Friday at ten';
   let throttled = false;
+  let checksBusy = false;
+  let busyAnswers = 0;
   const documentShares: Array<string | null> = [];
   let historyReads = 0;
   let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
@@ -409,7 +411,14 @@ test('a live Brief update preserves focus and draft until access is withdrawn', 
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     const url = new URL(input);
     const path = url.pathname;
-    if (path === '/api/account-auth/session') return account();
+    if (path === '/api/account-auth/session') {
+      if (!checksBusy) return account();
+      busyAnswers += 1;
+      return Response.json(
+        { error: { code: 'authentication_unavailable' } },
+        { status: 503 },
+      );
+    }
     if (path.endsWith('/shared-work')) return success([publication]);
     if (path === `/api/tasks/${taskId}/room`) return discoveredRoom(true);
     if (path.endsWith('/document')) {
@@ -462,12 +471,27 @@ test('a live Brief update preserves focus and draft until access is withdrawn', 
     stream!.enqueue(
       new TextEncoder().encode('event: document-changed\ndata: {}\n\n'),
     );
+  // The Station is too busy to check the account: everything stays, and the
+  // update arrives by itself once it can.
+  checksBusy = true;
+  text = 'Friday at half past ten';
+  signalBrief();
+  await waitFor(() => expect(busyAnswers).toBe(1));
+  expect(screen.getByText('Friday at ten')).toBeTruthy();
+  expect(document.activeElement).toBe(composer);
+  expect(screen.getByDisplayValue('Hold the release')).toBe(composer);
+  checksBusy = false;
+  expect(
+    await screen.findByText('Friday at half past ten', {}, { timeout: 3_000 }),
+  ).toBeTruthy();
+  expect(screen.getByDisplayValue('Hold the release')).toBe(composer);
+  expect(onScopeLost).not.toHaveBeenCalled();
   throttled = true;
   signalBrief();
   expect(
     await screen.findByText('Shared document is unavailable.'),
   ).toBeTruthy();
-  expect(screen.queryByText('Friday at ten')).toBeNull();
+  expect(screen.queryByText('Friday at half past ten')).toBeNull();
   expect(onScopeLost).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(composer);
   throttled = false;
@@ -482,6 +506,7 @@ test('a live Brief update preserves focus and draft until access is withdrawn', 
   signalBrief();
   await waitFor(() => expect(onScopeLost).toHaveBeenCalledOnce());
   expect(documentShares).toEqual([
+    publication.shareId,
     publication.shareId,
     publication.shareId,
     publication.shareId,

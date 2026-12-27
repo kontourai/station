@@ -3178,6 +3178,85 @@ credential, authorization header, query string, raw URL, environment ID, user
 path, or workspace details. Public liveness and handshake responses are also
 secret-free.
 
+### What a refused browser keeps
+
+A 401 for this browser's credential removes what the browser saved from that
+Station: cached queries for every person who used it there, offline reading
+copies, and pane layouts naming its Projects. A layout does not record its
+Station, so one whose Project name also appears in another Station's cache is
+kept. An outage, a restart, a 429 or a 503 removes nothing.
+
+This also happens when a refused browser opens the Station again and gets only
+the access screen, in native apps, and for every other saved Station when it is
+opened. The browser first asks the refusing address for its public Station
+identity. If that is not the Station it knew there, or no identity can be read,
+nothing is removed; the next refusal asks again. The same holds when the browser
+knew no identity there and another saved connection already has the one reported.
+
+A Station reset gives the Station a new identity. A browser refused after that
+no longer recognizes it, so what it saved before the reset stays until its site
+data is cleared. To have a browser clear itself, remove its access and let it
+open Station once before the reset.
+
+These stay:
+
+- Unsent Task messages, thread replies and Project room messages, in the tab's
+  session storage until the tab closes. They are the person's own writing, so
+  Station does not delete them. Each is saved under its confirmed writer and
+  offered to nobody else. Until the Station confirms who is there, the words
+  stay on the page only. They go to the person that page last knew or, if it
+  never knew anyone, to the first person it confirms, in every room. When that
+  person already had a draft and the two can't be one message, both are saved
+  under their name and offered one after the other.
+  When somebody signs in or out in one tab, every open page of that Station asks
+  who is there and starts over unless it is the same person. A tab can't hear of
+  a sign-in at another address of that Station; its rooms and Tasks notice when
+  they next answer for somebody else.
+- A chat draft's typed words, in this browser's local storage, whether it is
+  still in its chat or kept under **Saved drafts**. The person's words stay, but
+  on a confirmed refusal the quotes they had added from that Station — its
+  terminal output with the folder it ran in, comments on its changes, and answer
+  excerpts — are removed, and a draft that was only such a quote is removed with
+  it. Other Stations' quotes stay. Files, chats and pull requests picked into
+  the text stay as part of it: a file with its path and the chat's folder, a
+  chat or pull request with its title. A quote records the address it came from,
+  so one saved through an address this browser does not list for that Station
+  stays, for example `localhost` when only `127.0.0.1` is saved. Another open
+  tab that shows a different Station keeps its own copy of a draft, and editing
+  that chat's draft there writes the quote back.
+- Files attached to a draft under **Saved drafts**. The person put them there,
+  and nothing saved with a file says which Station it was meant for. That
+  includes a file they had sent in a chat and took up again with **Edit and
+  resend**.
+- The chats that were open in a tab, in its session storage until the tab closes:
+  their titles, messages still waiting or not sent with anything quoted in them,
+  and for some chats a copy of the conversation.
+- Personal settings, which can include a Project's short name.
+- Anything already copied, photographed or read from the device's disk.
+
+Content from a second Station shown inside a page of the first (a shared Task,
+a linked conversation) is not covered when that second account's session ends;
+the first Station's page stays as it is. Closing or reloading the page clears it.
+
+Clearing depends on the page running again. A browser that never reopens Station
+keeps its saved data until then, or until the browser clears it.
+
+### Account checks with a slow provider
+
+Station verifies an account session before counting anything against its address.
+Each address has its own bounded number of checks in progress. A verified
+session has places of its own and is remembered until it expires, for at most a
+day.
+
+Limits:
+
+- A session that is not remembered shares its address's places. It can wait up
+  to five seconds and then get 503. The page keeps asking by itself.
+- Several people share one address behind one public address, or behind a
+  reverse proxy that is not Station's own.
+- Limits are per address, with none across all addresses. IPv6 callers count by
+  their /64, except on private and link-local networks.
+
 ## Bootstrap, rotation, reset, and recovery
 
 Run lifecycle commands locally from a private terminal. Avoid command tracing,

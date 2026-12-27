@@ -1,9 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import {
-  isInboxPinned,
-  pinInboxItem,
-  unpinInboxItem,
-} from '../../utils/inbox-pin-store';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { isInboxPinned } from '../../utils/inbox-pin-store';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
@@ -11,6 +7,7 @@ import { Button } from '../Button';
 import { CheckGlyph, InfoGlyph, PinGlyph, TimeGlyph } from '../icons/Glyph';
 import { snoozeChoices } from '../inbox-row/snooze-presets';
 import {
+  useChangeInboxPin,
   useInboxPins,
   useInboxRowCopy,
 } from '../inbox-row/useInboxRowIdentityActions';
@@ -18,7 +15,6 @@ import { offerInboxUndo } from './inbox-dismissals';
 import type { MobileActivityGroup } from './mobile-activity-groups';
 import { inboxResolutionId } from './mobile-inbox-selection';
 import { useConversationWorkState } from './useConversationWorkState';
-import { useChangeWorkSnooze } from './useWorkSnoozes';
 
 type Entry = { item: HomeWorkItem; group: MobileActivityGroup['id'] };
 /** How one selected row was marked done, so Undo reverses exactly that. */
@@ -48,10 +44,9 @@ export function MobileInboxSelection({
   restore(item: HomeWorkItem): void;
   details(item: HomeWorkItem): void;
 }) {
-  const { enabled: rowActionsEnabled, namespace, pins } = useInboxPins();
   const copy = useInboxRowCopy();
   const work = useConversationWorkState();
-  const changeSnooze = useChangeWorkSnooze();
+  const changePin = useChangeInboxPin();
   const busy = useRef(false);
   const mounted = useRef(false);
   useLayoutEffect(() => {
@@ -71,6 +66,17 @@ export function MobileInboxSelection({
     }
   }
   const entries = [...available.values()];
+  const selectable = useMemo(
+    () =>
+      groups.flatMap((group) =>
+        [...group.items, ...(group.older ?? [])].flatMap((root) => [
+          root,
+          ...(group.childrenById?.get(root.id) ?? []),
+        ]),
+      ),
+    [groups],
+  );
+  const { enabled: rowActionsEnabled, pins } = useInboxPins(selectable, facts);
   const allPinned =
     entries.length > 0 &&
     entries.every(({ item }) => isInboxPinned(item, pins));
@@ -78,12 +84,8 @@ export function MobileInboxSelection({
     rowActionsEnabled && entries.length === 1 ? copy(entries[0].item) : [];
   const updatePins = () => {
     if (!isCurrent()) return;
-    const update = allPinned ? unpinInboxItem : pinInboxItem;
-    for (const { item, group } of entries) {
-      if (!allPinned && group === 'snoozed')
-        changeSnooze(item, null, facts?.get(item.id));
-      update(item, namespace);
-    }
+    for (const { item } of entries)
+      changePin(item, !allPinned, facts?.get(item.id));
     onChange(null);
   };
   /** The settlement Mark done uses for this row, when it reaches it. */

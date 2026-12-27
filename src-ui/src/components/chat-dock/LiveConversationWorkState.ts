@@ -26,9 +26,11 @@ import {
   loadPendingSnoozes,
   savePendingSnoozes,
 } from '../../utils/pending-chat-snoozes';
-import type { HomeWorkItem } from '../../views/home/home-view-model';
+import { publishSnoozedChats } from '../../utils/snoozed-chats';
 import type { WorkFacts } from '../../views/home/work-facts';
-import type { WorkState } from './useConversationWorkState';
+import type { PersonalWork, WorkState } from './useConversationWorkState';
+import { useSyncedPins } from './useSyncedPins';
+import { workKey } from './work-key';
 
 type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 type Snapshot = WorkState & { activation: string };
@@ -165,12 +167,22 @@ function useLiveConversationWorkState(
     key,
     supported ? query.data?.snoozes : undefined,
     query.data?.snoozeSnapshot,
+    query.data?.keepsTasks === true,
+    query.dataUpdatedAt,
+  );
+  const pins = useSyncedPins(
+    scope,
+    namespace,
+    key,
+    supported ? query.data?.pins : undefined,
+    query.data?.keepsTasks === true,
     query.dataUpdatedAt,
   );
   const hideSupported = supported && query.data?.hidden != null;
   useMigrateHidden(scope, namespace, key, hideSupported);
   return {
     snoozes: synced,
+    pins,
     query,
     change,
     supported,
@@ -190,25 +202,13 @@ type ConversationState = NonNullable<
   Awaited<ReturnType<typeof getConversationWorkState>>
 >;
 
-function ownedChat(item: HomeWorkItem, facts?: WorkFacts) {
-  if (
-    item.kind === 'task' ||
-    item.kind === 'remote-session' ||
-    item.environmentId ||
-    item.controlMode === 'read-only-attached' ||
-    facts?.hostDetails === false ||
-    facts?.station
-  )
-    return;
-  return item.conversationId;
-}
-
 function useSyncedSnoozes(
   scope: Scope,
   namespace: string | null,
   key: readonly string[],
   records: ConversationState['snoozes'],
   snapshot: number | undefined,
+  tasks: boolean,
   refreshedAt: number,
 ) {
   const cache = useQueryClient();
@@ -277,20 +277,34 @@ function useSyncedSnoozes(
           });
           finish(true);
           void cache.invalidateQueries({ queryKey: key });
+          // The number on the bell goes with it.
+          void cache.invalidateQueries({ queryKey: ['attention'] });
         },
         (error: { status?: number }) => {
           writing.current.delete(id);
           if (!active.current || !scope.isCurrent()) return;
-          if ([400, 401, 403, 404, 409].includes(error?.status ?? 0)) {
+          if ([400, 401, 403, 404, 409, 410].includes(error?.status ?? 0)) {
             finish(false);
             void cache.invalidateQueries({ queryKey: key });
-            if (error.status !== 409)
+            // Woken since (409) or deleted (410): nothing the person can do.
+            if (error.status !== 409 && error.status !== 410)
               toastStore.show('Could not update this snooze.', undefined, 8000);
           }
         },
       );
     }
   }, [cache, key, namespace, pending, records, refreshedAt, scope]);
+
+  useEffect(() => {
+    const known = new Map<string, number>();
+    for (const [id, { until }] of Object.entries(records ?? {}))
+      if (until !== null) known.set(id, until);
+    // What this device has just chosen holds before the Station answers.
+    for (const [id, { snoozeUntil }] of Object.entries(pending))
+      if (snoozeUntil === null) known.delete(id);
+      else known.set(id, snoozeUntil);
+    return publishSnoozedChats(known);
+  }, [pending, records]);
 
   return useMemo<WorkState['snoozes']>(() => {
     if (!namespace || !records || snapshot === undefined) return;
@@ -300,10 +314,32 @@ function useSyncedSnoozes(
         ? pending[id].snoozeUntil
         : entry?.until;
     };
+    const change = (
+      item: PersonalWork,
+      snoozeUntil: number | null,
+      facts?: WorkFacts,
+    ) => {
+      const id = workKey(item, facts, tasks);
+      if (!id) return false;
+      if (!active.current || !scope.isCurrent()) return true;
+      const now = Date.now();
+      if (Object.hasOwn(readSnoozes(now, namespace), item.id))
+        clearSnooze(item.id, now, namespace);
+      if (snoozeUntil || (untilFor(id) ?? 0) > now)
+        setPending((current) => ({
+          ...current,
+          [id]: {
+            snoozeUntil,
+            snapshot,
+            expectedRevision: records[id]?.revision ?? 0,
+          },
+        }));
+      return true;
+    };
     return {
       apply(local, items, now, facts) {
         for (const item of items) {
-          const id = ownedChat(item, facts?.get(item.id));
+          const id = workKey(item, facts?.get(item.id), tasks);
           if (!id) continue;
           const until = untilFor(id);
           if (until === undefined) continue;
@@ -311,26 +347,25 @@ function useSyncedSnoozes(
           else delete local[item.id];
         }
       },
-      change(item, snoozeUntil, facts) {
-        const id = ownedChat(item, facts);
-        if (!id) return false;
-        if (!active.current || !scope.isCurrent()) return true;
+      change,
+      keeps: (item, facts) => Boolean(workKey(item, facts, tasks)),
+      takeOver(items, facts) {
+        if (!active.current || !scope.isCurrent()) return;
         const now = Date.now();
-        if (Object.hasOwn(readSnoozes(now, namespace), item.id))
-          clearSnooze(item.id, now, namespace);
-        if (snoozeUntil || (untilFor(id) ?? 0) > now)
-          setPending((current) => ({
-            ...current,
-            [id]: {
-              snoozeUntil,
-              snapshot,
-              expectedRevision: records[id]?.revision ?? 0,
-            },
-          }));
-        return true;
+        const local = readSnoozes(now, namespace);
+        for (const item of items) {
+          const kept = Object.hasOwn(local, item.id) ? local[item.id] : 0;
+          const id = kept && workKey(item, facts?.get(item.id), tasks);
+          if (!id) continue;
+          const until = untilFor(id);
+          // The later time wins, but nothing woken since is put back.
+          if (until === null || (until ?? 0) >= kept)
+            clearSnooze(item.id, now, namespace);
+          else change(item, kept, facts?.get(item.id));
+        }
       },
     };
-  }, [records, pending, namespace, scope, snapshot]);
+  }, [records, pending, namespace, scope, snapshot, tasks]);
 }
 
 // One migration per authority, irrespective of how many inbox surfaces are mounted.

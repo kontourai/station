@@ -89,8 +89,9 @@ Keep p95 API latency under 200 ms through the next release.
 ### Troubleshoot Projects and Tasks
 
 When something can't load, use the button beside the message. A room that is
-already open keeps its messages and your draft while you try again. This table
-lists only the messages whose next step isn't on the screen.
+already open keeps its messages and your draft while you try again. A room
+Station has closed to you stays closed until Station says you can open it. This
+table lists only the messages whose next step isn't on the screen.
 
 | Message | What to do |
 | --- | --- |

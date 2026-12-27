@@ -66,6 +66,12 @@ export interface NotificationDeliveryWiringDeps {
     sessionId: string,
     authority: SessionReadAuthority,
   ): boolean;
+  /** Whether this reader has put off the chat `sessionId` belongs to. */
+  isSnoozed?(
+    authority: SessionReadAuthority,
+    sessionId: string,
+    since: string | undefined,
+  ): boolean;
   /** Reads the current record for an escalation re-check. */
   getNotification(id: string): Promise<Notification | undefined>;
   /**
@@ -170,6 +176,12 @@ export function wireNotificationDelivery(
     ...(deps.focus ? { focus: deps.focus } : {}),
     ...(deps.inAppLiveness ? { inAppLiveness: deps.inAppLiveness } : {}),
     readNotification: (id) => deps.getNotification(id),
+    isSnoozed: (principalId, sessionId, since) =>
+      deps.isSnoozed?.(
+        sessionReadAuthorityFromRequest(principalId, undefined, undefined),
+        sessionId,
+        since,
+      ) === true,
   });
   return { preferences, router, desktopHostChannel, isFeedDevice };
 }

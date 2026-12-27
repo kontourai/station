@@ -330,6 +330,22 @@ another chat, or none, leaves the phone's alert in place and gets its own.
 Attention and failed keep surface-wide focus, and so does a surface whose
 client does not report what it shows.
 
+### Snoozed chats
+
+A chat a person has snoozed is quiet for them until its time. There is one
+record per person ([`PersonalSnoozes`](../../src-server/services/projects/personal-snoozes.ts)),
+and three readers of it: the attention projection, the delivery router and the
+agent-activity card.
+
+- The router plans `done` and `info` records of a snoozed chat in the app only,
+  for that person's surfaces. An `attention` or `failed` record is new by
+  definition and goes out: it also ends the snooze. One whose alert was still
+  waiting when the person snoozed is not sent after all.
+- The card leaves the chat out, so it has neither a row, a count nor an alert.
+- Inside the app, a snoozed chat's finished answer makes no banner and no sound.
+- Other people who can read the chat are not affected.
+- If the record cannot be read, the alert goes out.
+
 ### Project notification scope (#5072)
 
 Finished-chat and approval alerts follow the Station delivery settings.
@@ -1255,7 +1271,7 @@ surface: this computer's desktop app reads `local:desktop-<installationId>`,
 a desktop app paired to a remote Station reads `device:<id>`, both from
 `GET /api/notifications/deliveries?after=&epoch=` with the
 `X-Station-Desktop-Installation` header. Every entry has already passed focus
-presence, quiet hours, mutes and minimum urgency, and is redacted per the
+presence, quiet hours, mutes, snoozed chats and minimum urgency, and is redacted per the
 surface's `hideContent`. A reader shows what it reads and filters nothing.
 
 This feed is the direct HTTP/bearer path. The selected native relay member route

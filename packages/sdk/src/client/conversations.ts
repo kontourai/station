@@ -357,6 +357,10 @@ export interface ConversationWorkState {
   snoozeSnapshot?: number;
   /** Epoch ms, or null after a wake. Omitted by hosts without chat snooze sync. */
   snoozes?: Record<string, { until: number | null; revision: number }>;
+  /** Pinned chats and Tasks to when each was pinned, epoch ms. */
+  pins?: Record<string, number>;
+  /** Tasks can be snoozed and pinned too, under `taskWorkKey`. */
+  keepsTasks?: true;
 }
 export async function getConversationWorkState(
   apiBase: string,
@@ -382,7 +386,9 @@ export async function setConversationWorkState(
         snoozeUntil: number | null;
         expectedRevision: number;
         snapshot: number;
-      },
+      }
+    /** `ago`: ms since the person chose it, so device clocks don't matter. */
+    | { pinned: boolean; ago: number },
   opts?: ClientRequestOptions,
 ): Promise<void> {
   const response = await mutateJson(

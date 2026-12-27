@@ -748,6 +748,9 @@ export interface AutomationStoppedAttentionItem extends AttentionItemBase {
   openHref: string;
 }
 
+/** What the Station keeps a Task's personal state under, beside the chats'. */
+export const taskWorkKey = (taskId: string) => `task:${taskId}`;
+
 export interface ToolRequestAttentionItem extends AttentionItemBase {
   kind: 'tool-request';
   source: { requestId: string };
@@ -1005,6 +1008,10 @@ export interface NeedsYou {
   chatsOf(ids: Iterable<string | undefined>): number;
 }
 
+/** An engine's sign-in names the chat it was found in, which asks nothing. */
+export const isEngineRequest = (request: AttentionItem): boolean =>
+  request.kind === 'session-failed' && request.signInNeeded === true;
+
 /**
  * Whether a request is one chat's or Task's. `ids` are its conversation and
  * every Session it has run in, and for a Task also its own id. A question left
@@ -1014,6 +1021,7 @@ export function isRequestOf(
   request: AttentionItem,
   ids: Iterable<string | undefined>,
 ): boolean {
+  if (isEngineRequest(request)) return false;
   const names =
     request.kind === 'task-question'
       ? [request.source.taskId]
@@ -1024,6 +1032,7 @@ export function isRequestOf(
 
 /** What a request counts as in `chats`. Undefined when it has no chat or Task. */
 function requestChat(request: AttentionItem): string | undefined {
+  if (isEngineRequest(request)) return undefined;
   return (
     request.conversationId ??
     request.sessionId ??

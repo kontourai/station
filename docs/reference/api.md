@@ -384,6 +384,17 @@ The time must be in the future and within 30 days. A stale revision returns
 wakes the chat for everyone who snoozed it. Deleting the chat removes its
 snooze records.
 
+With `keepsTasks:true` in the GET, a Task the caller may read can be snoozed and
+pinned too, under the id `task:<taskId>`. A Task with a chat of its own shares
+that chat's snooze and revision, so changing either changes both.
+
+The GET returns `pins:{[id]:pinnedAt}` in epoch ms. To pin or unpin, PUT
+`{pinned:boolean,ago:number}` under the same admission checks, where `ago` is how
+many milliseconds ago the person chose it. Of two devices the later choice
+stands, and an earlier one is answered 200 without effect. A Task and its chat
+are pinned apart. A host without `pins` in its GET keeps none. Deleting the chat
+removes its pins.
+
 The GET also returns `hidden:{[sessionThreadId]:timestamp}`: third-party
 Sessions the person hid from their inbox. `PUT /api/conversations/:id/inbox-hidden`
 accepts exactly `{hidden:boolean}` for a Session thread id, under the same
@@ -6926,7 +6937,7 @@ Responses for a producer token:
 | `401` | `authentication_required` | No credential, an unknown or revoked token, or a credential in the query string |
 | `403` | `telemetry_producer_expired` | The token passed its expiry |
 | `403` | `telemetry_producer_remote_not_allowed` | The sender is not on this machine and the token was not created with remote access |
-| `429` | `authentication_rate_limited` | Too many unknown tokens (or query-string credentials) from this address; `Retry-After` says when to try again. A recognized token sent as a bearer is not counted |
+| `429` | `authentication_rate_limited` | Too many unknown tokens (or query-string credentials) from this address; `Retry-After` says when to try again. A recognized token sent as a bearer is not counted. A Device, browser session, delegation or relay alias this Station withdrew (revoked, expired, or signed out by managed policy) has its own allowance of 120 a minute, apart from the address |
 | `413`, `429` | `rate_limited` (429) | The ordinary per-credential body and rate budgets; `429` carries `Retry-After` |
 | `503` | `telemetry_producers_unavailable` | The token file is unsafe or unreadable; no token is admitted. Restore it to an owner-only (`0600`) regular file, or delete `<home>/security/telemetry-producers.json` (all tokens are lost) and create the producers again. A file written by an earlier build of this feature, before tokens recorded an owner, reads as unreadable and needs the same remedy |
 
