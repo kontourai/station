@@ -614,9 +614,8 @@ function Section({
     <section className="inbox-page__section" aria-labelledby={id}>
       <header className="inbox-page__heading">
         <h2 id={id}>
-          {title}
-          {count !== undefined && <span> {count}</span>}
-          {note && <span> {note}</span>}
+          {title} {count !== undefined && <span>{count}</span>}
+          {note && <span>{note}</span>}
         </h2>
         {/* In the heading's own line, so its arrival moves no row. */}
         <span className="inbox-page__waiting" role="status">

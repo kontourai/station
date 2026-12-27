@@ -189,7 +189,7 @@ export function ForYou() {
     <section className="inbox-page__section" aria-labelledby="inbox-for-you">
       <header className="inbox-page__heading">
         <h2 id="inbox-for-you">
-          For you{mentions.length > 0 && <span> {mentions.length}</span>}
+          For you {mentions.length > 0 && <span>{mentions.length}</span>}
         </h2>
       </header>
       {feed.isError ? (
