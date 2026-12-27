@@ -840,14 +840,19 @@ async function world(
         );
         if (continuation.startRequired) {
           successorStarts.push(continuation.sessionId);
-          await service.dispatch({
-            type: 'startSession',
-            input: {
-              threadId: continuation.sessionId,
-              provider: adapter.provider,
-              cwd: home,
-            },
-          });
+          await service
+            .dispatch({
+              type: 'startSession',
+              input: {
+                threadId: continuation.sessionId,
+                provider: adapter.provider,
+                cwd: home,
+              },
+            })
+            .catch((error: unknown) => {
+              inboxWarnings('successor start', String(error));
+              throw error;
+            });
         }
         try {
           const result = (await service.dispatch(
@@ -870,6 +875,7 @@ async function world(
         } catch (error) {
           if (isForegroundIndeterminateShape(error))
             return { outcome: 'indeterminate' };
+          inboxWarnings('turn', String(error));
           throw error;
         }
       },
