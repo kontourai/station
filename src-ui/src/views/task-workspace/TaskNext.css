@@ -3,7 +3,8 @@
 .task-next {
   display: grid;
   gap: var(--k-space-3);
-  padding: var(--k-space-4);
+  /* The inset of every card, so its words start where theirs do. */
+  padding: var(--st-card-pad);
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--st-radius-card);
   background: var(--k-panel);

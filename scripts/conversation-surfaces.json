@@ -524,7 +524,7 @@
       "file": "src-ui/src/components/chat/TaskProposalCard.tsx",
       "rule": "G3",
       "symbols": ["raw failure sink"],
-      "fingerprints": ["de6f1a833cf79caea921"],
+      "fingerprints": ["6d6b9c9190cbc4e49cf0"],
       "reason": "Typed task-document/revision capacity refusal uses the server-owned capacity sentence; unknown failures use fixed copy."
     },
     {
