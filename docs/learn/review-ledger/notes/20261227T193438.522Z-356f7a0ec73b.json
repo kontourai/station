@@ -1,0 +1,17 @@
+{
+  "revision": "c97b40944ec2824bbb3335ca969b80c956c01838",
+
+  "notes": [
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"One paragraph was added to The packaged app's start: which Node a debug build takes, and how the lane finds the cause of a server that stays away. The sections these pages point to did not change.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/design/connection-broker.md","note":"One paragraph was added to The packaged app's start: which Node a debug build takes, and how the lane finds the cause of a server that stays away. The sections these pages point to did not change.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"One paragraph was added to The packaged app's start: which Node a debug build takes, and how the lane finds the cause of a server that stays away. The sections these pages point to did not change.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"One paragraph was added to The packaged app's start: which Node a debug build takes, and how the lane finds the cause of a server that stays away. The sections these pages point to did not change.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/testing.md","note":"One paragraph was added to The packaged app's start: which Node a debug build takes, and how the lane finds the cause of a server that stays away. The sections these pages point to did not change.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"One paragraph was added to The packaged app's start: which Node a debug build takes, and how the lane finds the cause of a server that stays away. The sections these pages point to did not change.","inputs":["docs/guides/native-shell-verification.md"]}
+  ]
+}

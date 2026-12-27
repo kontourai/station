@@ -1,0 +1,7 @@
+{
+  "revision": "c97b40944ec2824bbb3335ca969b80c956c01838",
+
+  "notes": [
+    {"path":"docs/guides/native-shell-verification.md","note":"Edited here: checked the new paragraph against packaged-start.e2e.ts, packaged-server.ts and desktop_node_command in lib.rs.","inputs":["docs/guides/native-shell-verification.md"]}
+  ]
+}
