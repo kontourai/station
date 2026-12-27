@@ -408,9 +408,16 @@ strip. On a phone, where the scene is drawn taller, a page's content stands
 on a veil of the page color whose share is `1 − 0.2 / strength`: 69% at
 River valley's stock 65%, lighter for a fainter scene and none below 20%.
 The veil ends with the content, and a route that paints its own background
-keeps it. A wider window's content column stands on the whole page color,
-because its faintest lines (a chart's axis, an info mark) keep 4.5:1 only
-there, and the scene shows beside it. The sky's stars draw only in the open
+keeps it. On a wider window the page stands on the whole page color, because
+its faintest lines (a chart's axis, an info mark) keep 4.5:1 only there. The
+color is drawn behind the scroll area, from edge to edge and with the scroll
+bar's room, because the scroll area clips its content to the left of the bar.
+CSS anchors tie its lower edge to the end of the content, so no script
+follows the page. A color on the narrower content column alone read as a
+sheet lying on the picture; a browser without anchors still shows that. The
+color fades out below the content, never over it, over 24 to 160 px that grow
+with the window, and the scene shows
+from there on. The sky's stars draw only in the open
 sky of the page's area, never behind the sidebar, the toolbar or a dock
 ([`WorkspaceLandscape.tsx`](../../src-ui/src/components/WorkspaceLandscape.tsx)),
 and not on a phone. The typed visual sheet

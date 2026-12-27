@@ -1079,9 +1079,16 @@
   }
 
   .section-navigation__tools {
-    /* Leave room for focus rings inside the scrolling rail. */
-    padding: var(--k-space-1) 0 0 var(--k-space-1);
+    padding-block-start: var(--k-space-1);
     margin-block-end: var(--k-space-3);
+  }
+
+  /* The search box shares the list's edges. The scrolling rail reaches past
+     them on the left, so the box's focus ring isn't cut off there. */
+  .section-navigation:has(> .section-navigation__tools) {
+    flex-basis: calc(200px + var(--k-space-1));
+    margin-inline-start: calc(-1 * var(--k-space-1));
+    padding-inline-start: var(--k-space-1);
   }
 
   .section-nav.section-navigation__links {
