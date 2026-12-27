@@ -1,5 +1,6 @@
 import type { TelemetryPublisherId } from '@kontourai/station-contracts/product-telemetry';
 import { assertRequiredSlotDefaultMutable } from '@kontourai/station-contracts/required-slots';
+import { renameFileSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
 import { pluginTelemetryPublisherId } from '@kontourai/station-shared/plugin-telemetry';
 import { readRegistryCatalogSelection } from '../../providers/registries/registry-source-manager.js';
 import { retirePluginTelemetry } from '../plugin-telemetry-service.js';
@@ -2013,6 +2014,20 @@ function assertPluginAgentOwned(agentDir: string, pluginName: string): void {
   }
 }
 
+/** With retained versions, the mark must also name one of this plugin's. */
+function ownsAgentDefinition(
+  agentDir: string,
+  pluginName: string,
+  generations: readonly string[] | undefined,
+): boolean {
+  if (!generations) return pluginAgentOwner(agentDir) === pluginName;
+  const binding = pluginAgentInstallationBinding(agentDir);
+  return (
+    binding?.plugin === pluginName &&
+    generations.includes(binding.generation ?? '')
+  );
+}
+
 /**
  * Takes an Agent's definition away and leaves the person's chats with it where
  * they are: the plugin brought the Agent, not the chats. The definition goes
@@ -2042,9 +2057,9 @@ function removePluginAgentDefinition(
 
 /**
  * Whether an Agent folder may take this plugin's definition although it is
- * there: it holds chats kept from this plugin, or a publication of this plugin
- * that ended before its `agent.json` arrived. Another plugin that brings an
- * Agent with the same id must not get to read those chats.
+ * there: it holds this plugin's own definition, an unfinished one, or chats
+ * kept from this plugin. Another plugin that brings an Agent with the same id
+ * must not get to read those chats.
  *
  * `unowned` is for chats nobody can be named for: they are put aside.
  */
@@ -2052,11 +2067,14 @@ function admitAgentFolder(
   targetDir: string,
   slug: string,
   pluginName: string,
+  generations: readonly string[] | undefined,
 ): 'own' | 'unowned' {
-  const unfinished =
-    !existsSync(join(targetDir, 'agent.json')) &&
-    pluginAgentOwner(targetDir) === pluginName;
-  if (unfinished) return 'own';
+  if (
+    ownsAgentDefinition(targetDir, pluginName, generations) ||
+    (!existsSync(join(targetDir, 'agent.json')) &&
+      pluginAgentOwner(targetDir) === pluginName)
+  )
+    return 'own';
   const kept = keptPluginAgentChats(targetDir);
   if (!kept)
     throw new Error(
@@ -2091,19 +2109,30 @@ function setUnownedChatsAside(
   });
 }
 
-/** Puts a prepared definition beside the chats that are already there. */
-function publishBesideKeptChats(stagedDir: string, targetDir: string): void {
-  for (const name of readdirSync(targetDir))
-    if (name !== AGENT_CHATS_DIR && name !== KEPT_AGENT_CHATS_FILE)
-      rmSync(join(targetDir, name), { recursive: true, force: true });
-  const move = (name: string) =>
-    renameSync(join(stagedDir, name), join(targetDir, name));
+/**
+ * Puts a prepared definition into the folder that is already there, beside its
+ * chats. An earlier `agent.json` stays until the new one takes its place in one
+ * step: which Project a person gave this Agent is written nowhere else.
+ */
+function publishIntoAgentFolder(stagedDir: string, targetDir: string): void {
+  const incoming = readdirSync(stagedDir).filter(
+    (name) => name !== AGENT_CHATS_DIR,
+  );
+  const move = (name: string) => {
+    const target = join(targetDir, name);
+    if (lstatSync(target, { throwIfNoEntry: false })?.isFile() !== true)
+      rmSync(target, { recursive: true, force: true });
+    renameFileSyncRetrying(join(stagedDir, name), target);
+  };
   // Whose folder this is first, and what makes it an Agent last.
   move(PLUGIN_AGENT_OWNER_FILE);
   rmSync(join(targetDir, KEPT_AGENT_CHATS_FILE), { force: true });
-  for (const name of readdirSync(stagedDir))
-    if (name !== AGENT_CHATS_DIR && name !== 'agent.json') move(name);
+  for (const name of incoming)
+    if (name !== PLUGIN_AGENT_OWNER_FILE && name !== 'agent.json') move(name);
   move('agent.json');
+  for (const name of readdirSync(targetDir))
+    if (name !== AGENT_CHATS_DIR && !incoming.includes(name))
+      rmSync(join(targetDir, name), { recursive: true, force: true });
 }
 
 async function removePluginAgentDefinitions(
@@ -2128,14 +2157,11 @@ async function removePluginAgentDefinitions(
       await acquireAgentIdentityMutationLockAtHome(projectHomeDir);
     try {
       if (existsSync(agentDir)) {
-        if (ownedGenerations) {
-          const binding = pluginAgentInstallationBinding(agentDir);
-          if (
-            binding?.plugin !== pluginName ||
-            !ownedGenerations.includes(binding.generation ?? '')
-          )
-            continue;
-        }
+        if (
+          ownedGenerations &&
+          !ownsAgentDefinition(agentDir, pluginName, ownedGenerations)
+        )
+          continue;
         // Removed before, by an attempt that did not finish the rest.
         if (keptPluginAgentChats(agentDir)) continue;
         assertPluginAgentOwned(agentDir, pluginName);
@@ -2151,11 +2177,10 @@ async function removePluginAgentDefinitions(
  * §3.3 ownership preservation across plugin sync (archive#1004 review
  * HIGH-1): a plugin's own `agent.json` almost never authors `project` — it
  * is a scope a HUMAN assigns after install, not something the plugin author
- * knows about. `synchronizePluginAgentDefinitions` deletes-then-recopies
- * the installed agent directory raw on every sync, which would otherwise
- * silently clear that assignment on every plugin update. Captured BEFORE
- * `removePluginAgentDefinitions` runs, keyed by slug, so it survives the
- * delete.
+ * knows about. `synchronizePluginAgentDefinitions` copies the definition raw
+ * on every sync, which would otherwise silently clear that assignment on every
+ * plugin update. Captured before anything is replaced or removed, keyed by
+ * slug.
  */
 export function capturePersistedAgentOwnership(
   agentsDir: string,
@@ -2415,22 +2440,12 @@ export async function synchronizePluginAgentDefinitions(options: {
       resolvePluginAgentDefinitionSource(options.pluginDir, agent),
     );
   }
-  if (options.previousManifest) {
-    await removePluginAgentDefinitions(
-      options.agentsDir,
-      options.projectHomeDir,
-      options.previousManifest.name || options.pluginName,
-      options.previousManifest,
-      options.cleanupGenerations,
-    );
-  }
-  if (!options.manifest.agents?.length) return;
   const previousAgentSlugs = new Set(
     (options.previousManifest?.agents ?? []).map((agent) => agent.slug),
   );
+  const published = new Set<string>();
   assertPluginNameSegment(options.pluginName);
-  mkdirSync(options.agentsDir, { recursive: true });
-  for (const agent of options.manifest.agents) {
+  for (const agent of options.manifest.agents ?? []) {
     assertPluginNameSegment(agent.slug);
     const slug = agentId(agent.slug);
     if (options.include && !options.include(slug)) continue;
@@ -2452,8 +2467,14 @@ export async function synchronizePluginAgentDefinitions(options: {
         if (registryOwnsAgentAtHomeSync(options.projectHomeDir, slug)) {
           throw new DefaultAgentMutationError(slug);
         }
-        if (existsSync(targetDir))
-          admitAgentFolder(targetDir, slug, options.pluginName);
+        const admit = () =>
+          admitAgentFolder(
+            targetDir,
+            slug,
+            options.pluginName,
+            options.cleanupGenerations,
+          );
+        if (existsSync(targetDir)) admit();
         mkdirSync(options.agentsDir, { recursive: true });
         const stagedDir = mkdtempSync(
           join(options.agentsDir, `.plugin-agent-${slug}-`),
@@ -2501,10 +2522,7 @@ export async function synchronizePluginAgentDefinitions(options: {
           // Publish the definition and its ownership marker together. A crash
           // before rename leaves an ignored staging directory, never an
           // apparently foreign half-copied Agent at its canonical identity.
-          if (
-            existsSync(targetDir) &&
-            admitAgentFolder(targetDir, slug, options.pluginName) === 'unowned'
-          )
+          if (existsSync(targetDir) && admit() === 'unowned')
             setUnownedChatsAside(
               options.agentsDir,
               targetDir,
@@ -2512,8 +2530,9 @@ export async function synchronizePluginAgentDefinitions(options: {
               options.logger,
             );
           if (existsSync(targetDir))
-            publishBesideKeptChats(stagedDir, targetDir);
+            publishIntoAgentFolder(stagedDir, targetDir);
           else renameSync(stagedDir, targetDir);
+          published.add(agent.slug);
         } finally {
           if (existsSync(stagedDir))
             rmSync(stagedDir, { recursive: true, force: true });
@@ -2523,6 +2542,43 @@ export async function synchronizePluginAgentDefinitions(options: {
       }
     }
   }
+  // Last, and only what this version no longer brings: ending partway never
+  // leaves an Agent gone whose replacement was still to come.
+  const { previousManifest } = options;
+  if (previousManifest)
+    await removePluginAgentDefinitions(
+      options.agentsDir,
+      options.projectHomeDir,
+      previousManifest.name || options.pluginName,
+      {
+        ...previousManifest,
+        agents: previousManifest.agents?.filter(
+          (agent) => !published.has(agent.slug),
+        ),
+      },
+      options.cleanupGenerations,
+    );
+}
+
+/**
+ * Every installation of this plugin Station has a record of. A change that was
+ * cut off can leave its Agents marked with any of them.
+ */
+function pluginGenerations(
+  journal: PackageMcpAdmissionJournal | undefined,
+  pluginName: string,
+  known: readonly string[],
+): string[] {
+  const generations = new Set(known);
+  let after: number | undefined;
+  do {
+    const page = journal?.history(pluginName, { after, limit: 100 });
+    if (page?.state !== 'observed') break;
+    for (const { installation } of page.generations)
+      generations.add(installation.incarnation);
+    after = page.nextCursor;
+  } while (after !== undefined);
+  return [...generations];
 }
 
 function sameRegistryCatalogItem(
@@ -4490,10 +4546,10 @@ async function installPluginFromSourceUnderContext(
           persistedOwnership: persistedAgentOwnership,
           installationGeneration: managedLifecycle?.selected.generation,
           cleanupGenerations: isAgentPlugin
-            ? [
+            ? pluginGenerations(deps.packageMcpJournal, pluginName, [
                 managedLifecycle!.selected.generation,
                 ...(priorInstallation ? [priorInstallation.generation] : []),
-              ]
+              ])
             : undefined,
           include: (slug) => !skipSet.has(`agent:${slug}`),
           ...(options?.agentEngineFor
@@ -5431,7 +5487,11 @@ async function uninstallPluginUnderPublication(
         projectHomeDir,
         pluginName,
         manifest,
-        managed ? [priorInstallation!.generation] : undefined,
+        managed
+          ? pluginGenerations(deps.packageMcpJournal, pluginName, [
+              priorInstallation!.generation,
+            ])
+          : undefined,
       );
     }
 

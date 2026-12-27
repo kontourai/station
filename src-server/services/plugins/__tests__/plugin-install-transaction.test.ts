@@ -4942,6 +4942,105 @@ describe('installPluginFromSource', () => {
       ).toBe('demo-project');
     });
 
+    test.each([
+      ['one folder', undefined],
+      ['retained versions', ['first', 'second']],
+    ])(
+      'an update that is cut off keeps every Agent and its Project (%s)',
+      async (_, generations) => {
+        const root = trackedTempDir('station-plugin-ownership-');
+        const agentsDir = join(root, 'agents');
+        const pluginName = 'three-agents-plugin';
+        const version = (number: number, slugs: string[]) => {
+          const pluginDir = join(root, `version-${number}`);
+          const manifest = {
+            name: pluginName,
+            version: `${number}.0.0`,
+            agents: slugs.map((slug) => ({ slug, source: `agents/${slug}` })),
+          };
+          for (const slug of slugs) {
+            mkdirSync(join(pluginDir, 'agents', slug), { recursive: true });
+            writeFileSync(
+              join(pluginDir, 'agents', slug, 'agent.json'),
+              JSON.stringify({ name: slug, prompt: `version ${number}` }),
+            );
+            writeFileSync(
+              join(pluginDir, 'agents', slug, `only-in-${number}.md`),
+              '',
+            );
+          }
+          return {
+            agentsDir,
+            pluginDir,
+            pluginName,
+            projectHomeDir: root,
+            manifest,
+            installationGeneration: generations?.[number - 1],
+            cleanupGenerations: generations,
+          };
+        };
+        const stored = (slug: string) =>
+          existsSync(join(agentsDir, slug, 'agent.json')) &&
+          JSON.parse(
+            readFileSync(join(agentsDir, slug, 'agent.json'), 'utf-8'),
+          );
+        const first = version(1, ['writer', 'editor', 'dropped']);
+        await synchronizePluginAgentDefinitions(first);
+        for (const slug of ['writer', 'editor', 'dropped']) {
+          writeFileSync(
+            join(agentsDir, slug, 'agent.json'),
+            JSON.stringify({ ...stored(slug), project: 'demo-project' }),
+          );
+          mkdirSync(join(agentsDir, slug, 'memory'));
+          writeFileSync(join(agentsDir, slug, 'memory', 'chat.json'), slug);
+        }
+
+        const second = {
+          ...version(2, ['writer', 'editor']),
+          previousManifest: first.manifest,
+        };
+        // As Station would find it after ending here, before the second Agent.
+        await expect(
+          synchronizePluginAgentDefinitions({
+            ...second,
+            engineFor: (slug) => {
+              if (slug === 'editor') throw new Error('cut off');
+              return undefined;
+            },
+          }),
+        ).rejects.toThrow('cut off');
+        expect(stored('writer')).toMatchObject({
+          prompt: 'version 2',
+          project: 'demo-project',
+        });
+        for (const slug of ['editor', 'dropped'])
+          expect(stored(slug)).toMatchObject({
+            prompt: 'version 1',
+            project: 'demo-project',
+          });
+
+        // The next attempt knows only what is stored.
+        await synchronizePluginAgentDefinitions(second);
+        for (const slug of ['writer', 'editor']) {
+          expect(stored(slug)).toMatchObject({
+            prompt: 'version 2',
+            project: 'demo-project',
+          });
+          expect(readdirSync(join(agentsDir, slug)).sort()).toEqual([
+            '.station-plugin-owner.json',
+            'agent.json',
+            'memory',
+            'only-in-2.md',
+          ]);
+        }
+        expect(stored('dropped')).toBe(false);
+        for (const slug of ['writer', 'editor', 'dropped'])
+          expect(
+            readFileSync(join(agentsDir, slug, 'memory', 'chat.json'), 'utf-8'),
+          ).toBe(slug);
+      },
+    );
+
     test('a plugin declaring an unknown owner installs without ownership and logs', async () => {
       const root = mkdtempSync(join(tmpdir(), 'station-plugin-ownership-'));
       cleanupDirs.push(root);
