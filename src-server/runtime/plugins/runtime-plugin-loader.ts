@@ -100,12 +100,20 @@ export async function loadRuntimePluginProviders(
       for (const installed of selected?.installations ?? [])
         names.add(installed.pluginId);
       for (const name of [...names].sort()) {
-        const artifact = capturePluginRuntimeArtifact(
-          pluginsDir,
-          name,
-          context.packageMcpJournal,
-        );
-        if (artifact) artifacts.set(name, artifact);
+        try {
+          const artifact = capturePluginRuntimeArtifact(
+            pluginsDir,
+            name,
+            context.packageMcpJournal,
+          );
+          if (artifact) artifacts.set(name, artifact);
+        } catch (error) {
+          // Each for itself: one that can't be read keeps no other from loading.
+          context.logger.error('A plugin could not be read and stays off', {
+            plugin: name,
+            error: errorMessage(error),
+          });
+        }
       }
       return resolvePluginProviders(
         pluginsDir,
