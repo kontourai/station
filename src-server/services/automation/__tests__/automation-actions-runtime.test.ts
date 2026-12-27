@@ -7982,13 +7982,33 @@ async function ruleInMovedChat(maxWallRuntimeMs = 60 * MINUTE) {
 const chatRuns = (w: World) =>
   w.ledger.listActionIntents({ actionKinds: ['post-to-thread'] });
 
+/** The rule's message is sent after the person's; if not, where it stopped. */
+const secondSend = (w: World) =>
+  vi.waitFor(() =>
+    expect(
+      w.adapter.sends,
+      JSON.stringify({
+        runs: w.ledger.listActionIntents().map((run) => ({
+          kind: run.action.kind,
+          state: run.state,
+          reason: run.reason,
+          entry:
+            run.conversationId &&
+            w.inbox.entry(run.conversationId, `automation:${run.intentId}`),
+        })),
+        started: w.successorStarts,
+        warnings: w.warnings.mock.calls,
+      }),
+    ).toHaveLength(2),
+  );
+
 /** The rule's first run, with its turn at work in the new Session. */
 async function atWorkInNewSession(maxWallRuntimeMs?: number) {
   const { w, chat, rule } = await ruleInMovedChat(maxWallRuntimeMs);
   const interrupts = vi.spyOn(w.service, 'interruptTurn');
   w.intake(laterFailure(w));
   await w.runtime.tick();
-  await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(2));
+  await secondSend(w);
   await vi.waitFor(() => expect(chatRuns(w)[0]?.turnId).toBeTruthy());
   const [session] = w.successorStarts;
   expect(session).toBeTruthy();
@@ -8094,7 +8114,7 @@ test('Station ends just before it wrote down where the run went on: after the re
     });
   w.intake(laterFailure(w));
   await w.runtime.tick();
-  await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(2));
+  await secondSend(w);
   const [session] = w.successorStarts;
   await vi.waitFor(() =>
     expect(lost.mock.calls.some(([, update]) => update.turnId)).toBe(true),
