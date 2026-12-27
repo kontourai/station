@@ -1016,6 +1016,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Runs the nightly's shard admission and merge steps under bash against
   // disposable Git repositories and shard artifacts.
   'scripts/__tests__/gallery-shards.test.ts',
+  // Runs the iOS verdict and runner checks in bounded Bash children with
+  // local job data and a stand-in for the GitHub CLI.
+  'scripts/__tests__/ci-workflow-contract.test.ts',
   // Starts the script once to read a missing part.
   'scripts/__tests__/browser-specs-by-hand.test.ts',
   // Starts the wrapper and a stand-in runner, once through a bash pipe.

@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { posix, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -897,7 +898,7 @@ describe('CI verification workflow contracts', () => {
     );
   });
 
-  it('closes delivery, Gallery and CodeQL health only after their terminal proof, despite expected skips', async () => {
+  it('closes delivery, iOS, Gallery and CodeQL health only after their terminal proof, despite expected skips', async () => {
     const document = readWorkflowDocuments().find(
       ({ file }) => file === '.github/workflows/main-health.yml',
     )?.document as {
@@ -914,6 +915,16 @@ describe('CI verification workflow contracts', () => {
       { importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER },
     )();
     const scenarios = [
+      {
+        workflowName: 'PR: iOS build',
+        requiredNames: ['iOS build attempt 1', 'build-ios-verification'],
+        optionalName: 'iOS build attempt 2',
+      },
+      {
+        workflowName: 'PR: iOS build',
+        requiredNames: ['build-ios-verification', 'iOS build attempt 1'],
+        optionalName: 'iOS build attempt 3',
+      },
       {
         workflowName: 'Nightly',
         requiredNames: [
@@ -949,9 +960,28 @@ describe('CI verification workflow contracts', () => {
         const jobs = requiredNames.flatMap((name, index) =>
           index === 0 && terminalResult === 'absent'
             ? []
-            : [{ name, conclusion: index === 0 ? terminalResult : 'success' }],
+            : [
+                {
+                  name,
+                  run_id: 123,
+                  run_attempt: 2,
+                  conclusion: index === 0 ? terminalResult : 'success',
+                },
+              ],
         );
-        jobs.push({ name: optionalName, conclusion: 'skipped' });
+        jobs.push({
+          name: optionalName,
+          run_id: 123,
+          run_attempt: 2,
+          conclusion: 'skipped',
+        });
+        if (workflowName === 'PR: iOS build')
+          jobs.push({
+            name: requiredNames[0],
+            run_id: 123,
+            run_attempt: 1,
+            conclusion: 'success',
+          });
         const listJobs = vi.fn();
         const listForRepo = vi.fn();
         const tracker = {
@@ -982,7 +1012,7 @@ describe('CI verification workflow contracts', () => {
           github,
           {
             repo: { owner: 'kontourai', repo: 'station' },
-            payload: { workflow_run: { id: 123 } },
+            payload: { workflow_run: { id: 123, run_attempt: 2 } },
           },
           {
             env: {
@@ -5221,6 +5251,299 @@ describe('hosted qualification workflow covers the full regression', () => {
     expect(selections(jobs).flatMap(({ text }) => phaseIds(text))).toEqual([
       'repo-governance',
     ]);
+  });
+});
+
+describe('merge queue iOS runner acquisition', () => {
+  type Job = {
+    if: string;
+    name: string;
+    needs: string | string[];
+    steps: { run?: string; env: Record<string, string> }[];
+    'runs-on': string;
+    'timeout-minutes': number;
+  };
+  const { jobs } = load(workflow('build-ios.yml')) as {
+    jobs: Record<string, Job>;
+  };
+  const first = 'build-ios-verification';
+  const github = { event_name: 'merge_group' };
+  const verdict = jobs['ios-verdict'];
+
+  it('requires the same verdict on every live queue run', () => {
+    expect(jobs[first].name).toBe('iOS build attempt 1');
+    expect(verdict.name).toBe(first);
+    expect(
+      Object.entries(jobs).filter(([id, job]) => (job.name ?? id) === first),
+    ).toEqual([['ios-verdict', verdict]]);
+    expect(verdict.needs).toEqual([
+      'classify',
+      first,
+      'confirm-first',
+      'ios-second',
+      'confirm-second',
+      'ios-third',
+      'confirm-third',
+    ]);
+    expect(evaluateJobIf(verdict.if, { github })).toBe(true);
+    expect(evaluateJobIf(verdict.if, { github, cancelled: true })).toBe(false);
+    for (const event_name of [
+      'pull_request_target',
+      'push',
+      'workflow_dispatch',
+    ]) {
+      for (const result of [
+        'success',
+        'failure',
+        'cancelled',
+        'abandoned',
+        'skipped',
+      ]) {
+        expect(
+          evaluateJobIf(verdict.if, {
+            github: { event_name },
+            needs: { [first]: { result, outputs: { started: 'true' } } },
+          }),
+        ).toBe(result !== 'skipped');
+      }
+    }
+    for (const [result, relevant, expected] of [
+      ['success', 'false', true],
+      ['success', 'true', false],
+      ['failure', 'false', false],
+      ['success', '', false],
+    ]) {
+      const needs = { classify: { result, outputs: { relevant } } };
+      expect(
+        evaluateJobIf(verdict.steps[0].env.EXCLUDED, { github, needs }),
+      ).toBe(expected);
+    }
+  });
+
+  it.each(['cancelled', 'abandoned'])(
+    'leaves a replaced push to Main Health when the Mac is %s before starting',
+    (result) => {
+      const needs = { [first]: { result, outputs: { started: '' } } };
+      for (const event_name of [
+        'push',
+        'pull_request_target',
+        'workflow_dispatch',
+        'merge_group',
+      ]) {
+        expect(
+          evaluateJobIf(verdict.if, { github: { event_name }, needs }),
+        ).toBe(event_name !== 'push');
+      }
+    },
+  );
+
+  it.skipIf(process.platform === 'win32').each([
+    [
+      'success/skipped/skipped',
+      'skipped/skipped/skipped',
+      false,
+      0,
+      'Mac on try 1',
+    ],
+    [
+      'cancelled/success/skipped',
+      'success/skipped/skipped',
+      false,
+      0,
+      'Mac on try 2',
+    ],
+    [
+      'abandoned/cancelled/success',
+      'success/success/skipped',
+      false,
+      0,
+      'Mac on try 3',
+    ],
+    [
+      'cancelled/abandoned/cancelled',
+      'success/success/success',
+      false,
+      1,
+      'No Mac was available three times',
+    ],
+    [
+      'failure/skipped/skipped',
+      'skipped/skipped/skipped',
+      false,
+      1,
+      'The iPhone build failed',
+    ],
+    [
+      'cancelled/failure/skipped',
+      'success/skipped/skipped',
+      false,
+      1,
+      'The iPhone build failed',
+    ],
+    [
+      'cancelled/cancelled/success',
+      'success/failure/skipped',
+      false,
+      1,
+      'could not be verified',
+    ],
+    [
+      'cancelled/success/skipped',
+      'cancelled/skipped/skipped',
+      false,
+      1,
+      'could not be verified',
+    ],
+    [
+      'failure/success/skipped',
+      'success/skipped/skipped',
+      false,
+      1,
+      'could not be verified',
+    ],
+    ['unknown/success/skipped', 'success/skipped/skipped', false, 1, 'unknown'],
+    [
+      'skipped/skipped/skipped',
+      'skipped/skipped/skipped',
+      false,
+      1,
+      'could not be verified',
+    ],
+    [
+      'skipped/skipped/skipped',
+      'skipped/skipped/skipped',
+      true,
+      0,
+      'No native iOS inputs',
+    ],
+  ] as const)(
+    'judges %s with confirmations %s and exclusion %s',
+    (results, confirmations, excluded, status, reason) => {
+      const [FIRST, SECOND, THIRD] = results.split('/');
+      const step = verdict.steps[0];
+      const reply = spawnSync('bash', ['-c', step.run ?? 'exit 99'], {
+        timeout: 5000,
+        windowsHide: true,
+        encoding: 'utf8',
+        env: {
+          PATH: process.env.PATH,
+          GITHUB_EVENT_NAME: 'merge_group',
+          FIRST,
+          SECOND,
+          THIRD,
+          EXCLUDED: String(excluded),
+          CONFIRMATIONS: confirmations,
+        },
+      });
+      expect(reply.status, reply.stderr).toBe(status);
+      expect(reply.stdout).toContain(reason);
+    },
+  );
+
+  it.skipIf(process.platform === 'win32')(
+    'checks the current attempt and rejects assigned runners even with no steps',
+    () => {
+      const job = {
+        name: 'iOS build attempt 1',
+        run_id: 41,
+        run_attempt: 2,
+        status: 'completed',
+        conclusion: 'cancelled',
+        labels: ['macos-26'],
+        runner_id: 0,
+        runner_name: '',
+        steps: [],
+      };
+      const run = jobs['confirm-first'].steps[0].run;
+      expect(run).toBeTruthy();
+      for (const [change, expected] of [
+        [{}, 0],
+        [{ runner_id: 42 }, 1],
+        [{ runner_name: 'mac' }, 1],
+        [{ steps: [{ name: 'started' }] }, 1],
+        [{ run_attempt: 1 }, 1],
+        [{ conclusion: 'failure' }, 1],
+      ] as const) {
+        const reply = spawnSync(
+          'bash',
+          [
+            '-c',
+            `sleep() { :; }
+gh() {
+  [[ "$2" == 'repos/org/repo/actions/runs/41/attempts/2/jobs?per_page=100' ]] || return 1
+  printf '%s' "$PAYLOAD"
+}
+${run}`,
+          ],
+          {
+            timeout: 5000,
+            windowsHide: true,
+            encoding: 'utf8',
+            env: {
+              PATH: process.env.PATH,
+              GITHUB_REPOSITORY: 'org/repo',
+              GITHUB_RUN_ID: '41',
+              GITHUB_RUN_ATTEMPT: '2',
+              GITHUB_STEP_SUMMARY: '/dev/null',
+              RESULT: 'abandoned',
+              ATTEMPT: job.name,
+              PAYLOAD: JSON.stringify({
+                total_count: 1,
+                jobs: [{ ...job, ...change }],
+              }),
+            },
+          },
+        );
+        expect(reply.status, reply.stderr).toBe(expected);
+        expect(reply.stdout).toContain('needs.result=abandoned');
+      }
+    },
+  );
+
+  it.each([
+    [first, 'confirm-first', 'ios-second'],
+    ['ios-second', 'confirm-second', 'ios-third'],
+  ])('asks again only after %s never started', (previous, confirm, retry) => {
+    expect(jobs[confirm].needs).toBe(previous);
+    expect(jobs[retry].needs).toBe(confirm);
+    expect(jobs[retry].steps).toBe(jobs[first].steps);
+    expect(jobs[confirm].steps).toBe(jobs['confirm-third'].steps);
+    expect(jobs[retry]['runs-on']).toBe('macos-26');
+    expect(jobs[retry]['timeout-minutes']).toBe(60);
+    for (const result of [
+      'success',
+      'failure',
+      'skipped',
+      'cancelled',
+      'abandoned',
+      '',
+    ]) {
+      for (const started of ['', 'true']) {
+        const needs = { [previous]: { result, outputs: { started } } };
+        expect(evaluateJobIf(jobs[confirm].if, { github, needs })).toBe(
+          !['success', 'failure', 'skipped'].includes(result) && started === '',
+        );
+      }
+      const needs = { [confirm]: { result } };
+      expect(evaluateJobIf(jobs[retry].if, { github, needs })).toBe(
+        result === 'success',
+      );
+    }
+    const needs = {
+      [previous]: { result: 'cancelled', outputs: { started: '' } },
+      [confirm]: { result: 'success' },
+    };
+    for (const job of [confirm, retry]) {
+      expect(
+        evaluateJobIf(jobs[job].if, { github, needs, cancelled: true }),
+      ).toBe(false);
+      expect(
+        evaluateJobIf(jobs[job].if, {
+          github: { event_name: 'pull_request_target' },
+          needs,
+        }),
+      ).toBe(false);
+    }
   });
 });
 
