@@ -2583,6 +2583,11 @@ fn profile_store_cut_point() {
     static PASSED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
     let passed = PASSED.fetch_add(1, Ordering::SeqCst);
     if std::env::var("STATION_TEST_CUT_OFF").is_ok_and(|at| at == passed.to_string()) {
+        // As hard as a power cut. `abort` would leave a crash report on macOS.
+        #[cfg(unix)]
+        unsafe {
+            libc::kill(libc::getpid(), libc::SIGKILL);
+        }
         std::process::abort();
     }
 }
