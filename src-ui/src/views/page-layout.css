@@ -100,13 +100,9 @@
   background: var(--bg-secondary);
 }
 
+/* A section takes the focus after a jump, like a heading; it is no control. */
 .page-section:focus {
   outline: none;
-}
-
-.page-section:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
 }
 
 .page-section__header {
