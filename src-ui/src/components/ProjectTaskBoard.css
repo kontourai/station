@@ -60,6 +60,10 @@
   margin: 0;
   padding-block: var(--k-space-2);
   border-bottom: 1px solid var(--st-line);
+}
+
+.project-task-board__lane-header,
+.project-task-board__shelf > .disclosure-toggle {
   font: 600 var(--k-text-sm) / var(--k-leading-normal) var(--k-font-ui);
 }
 

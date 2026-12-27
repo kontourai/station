@@ -387,7 +387,7 @@ function TaskShelf({
 
 function activityLabel(at: number) {
   const age = relativeTime(at, Date.now());
-  return age === 'now' || /^\d+[mhd]$/.test(age) ? age : `Active ${age}`;
+  return /^\d+[mhd]$/.test(age) ? `Active ${age} ago` : `Active ${age}`;
 }
 
 function TaskCard({
@@ -420,6 +420,9 @@ function TaskCard({
   const href = `/tasks/${encodeURIComponent(task.id)}`;
   const branch = task.taskWorktree?.branch;
   const factTime = parseEpochMs(derivation.factTime);
+  const activity = factTime !== undefined && (
+    <span>{activityLabel(factTime)}</span>
+  );
   const action = derivation.nextAction;
   const plan = useTaskPlanProgress(derivation.evidence.sessionId, {
     running:
@@ -500,6 +503,7 @@ function TaskCard({
           checkTabIndex={list ? undefined : -1}
         />
       ) : null}
+      {list && activity && <p className="task-card__meta">{activity}</p>}
       {list ? (
         <a
           className="inline-link"
@@ -518,7 +522,7 @@ function TaskCard({
             {task.taskWorktreeUnknown && <Tag>Worktree unknown</Tag>}
             {task.taskWorktree?.kept && <Tag>Worktree kept</Tag>}
             {task.agentId && <span>{task.agentId}</span>}
-            {factTime !== undefined && <span>{activityLabel(factTime)}</span>}
+            {activity}
           </p>
           {action.kind === 'mark-done' ? (
             <MarkTaskDone task={task} />

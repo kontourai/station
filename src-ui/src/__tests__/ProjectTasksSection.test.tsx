@@ -440,11 +440,18 @@ describe('ProjectTasksSection', () => {
   });
 
   test('opens the exact Task from the flat list without starting an agent', () => {
-    tasks[0] = { ...tasks[0], id: 'task/one ?' };
+    tasks[0] = {
+      ...tasks[0],
+      id: 'task/one ?',
+      updatedAt: new Date().toISOString(),
+    };
     render(<ProjectTasksSection slug="project-alpha" />);
     const entry = screen.getByRole('link', {
       name: 'Open Task: Existing task',
     });
+    expect(
+      within(entry.closest('article')!).getByText('Active now'),
+    ).toBeTruthy();
     expect(entry.getAttribute('href')).toBe('/tasks/task%2Fone%20%3F');
     expect(screen.queryByRole('button', { name: 'Dispatch' })).toBeNull();
     fireEvent.click(entry, { metaKey: true });

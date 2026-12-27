@@ -216,6 +216,20 @@ test('the worktree branch fits in both the Task header and Board card at phone a
       await page
         .locator(`.project-task-board[data-layout="${layout}"]`)
         .waitFor();
+      if (layout === 'board') {
+        const headings = await page
+          .locator(
+            '.project-task-board__lane-header, .project-task-board__shelf > button',
+          )
+          .evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const style = getComputedStyle(node);
+              return [style.fontSize, style.fontWeight];
+            }),
+          );
+        expect(headings).toHaveLength(7);
+        expect(headings).toEqual(Array(7).fill(headings[0]));
+      }
       if (width === 320) {
         await page.evaluate(() => {
           document.documentElement.dataset.density = 'compact';

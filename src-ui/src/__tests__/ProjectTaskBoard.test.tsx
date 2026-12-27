@@ -333,15 +333,32 @@ describe('ProjectTaskBoard', () => {
     expect(cardTitles('In progress')).toEqual(['Work approve']);
   });
 
-  test('cards distinguish older activity dates from short ages', () => {
+  test('a kept PR without a current session shows its own status alone', () => {
+    const tasks = [task('kept')];
+    given({
+      tasks,
+      pullRequests: { kept: [pr('12', { readiness: 'clean' })] },
+    });
+    render(<Harness tasks={tasks} />);
+    expect(
+      screen.getByRole('button', { name: 'PR #12 · Ready to merge' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Not started')).toBeNull();
+  });
+
+  test('cards label dates, relative times and current activity consistently', () => {
     const tasks = [
-      task('old', { status: 'done', updatedAt: '2026-10-31T12:00:00Z' }),
+      task('old', { status: 'done', updatedAt: '2026-11-03T12:00:00Z' }),
+      task('current', { updatedAt: new Date(NOW).toISOString() }),
+      task('hour', { updatedAt: '2026-11-15T11:00:00Z' }),
       task('recent', { status: 'review', updatedAt: '2026-11-15T11:40:00Z' }),
     ];
     given({ tasks });
     render(<Harness tasks={tasks} />);
     expect(within(lane('Done')).getByText(/^Active /)).toBeTruthy();
-    expect(within(lane('In review')).getByText('20m')).toBeTruthy();
+    expect(within(lane('In review')).getByText('Active 20m ago')).toBeTruthy();
+    expect(screen.getByText('Active now')).toBeTruthy();
+    expect(screen.getByText('Active 1h ago')).toBeTruthy();
     expect(screen.queryByText('Not started')).toBeNull();
   });
 
