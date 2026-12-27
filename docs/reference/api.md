@@ -2876,6 +2876,13 @@ are `410`, unavailable storage is `503`, and lost current authority is opaque
 `404`. A keep preserves an artifact or reference; it does not establish agent
 attribution, accepted quality or feedback. Exact-version review is described below; it remains a human statement rather than Task acceptance.
 
+`POST /api/orchestration/sessions/:threadId/outputs/:eventId/inspect` reads a
+declared file for a person who may read the Session. The file must be the one the
+agent delivered: no link, inside the workspace, with the declared length and
+digest. Otherwise it answers `503` with code `session-output-changed`; a file
+Station cannot read now is `503` without a code. Neither names the path or the
+cause, which goes to Station's log. Lost authority is an opaque `404`.
+
 An agent on any engine declares a pull request with the Station Control
 `declare_pull_request` tool, which writes the same declared-output record as
 Station's own `declare_output` (see [the tool](../guides/self-configuring-agent.md)).
@@ -11219,9 +11226,12 @@ own bearer and nothing else:
 - The code request (`POST .../pairing/request`), the bearer exchange
   (`POST .../pairing/exchange` without cookie delivery) and the address check
   below carry no credential, so they need none.
+- `GET /.well-known/station/v1` needs none either: which Station answers, its
+  version and what it supports. Station tells that to everybody who asks. Only
+  this one read is meant; nothing below the path is.
 - Every other request is admitted only when it carries an `Authorization`
-  bearer: the compatibility handshake, the authority read and the `/api` routes,
-  same-origin or cross-origin. Its `Cookie` header is removed before anything
+  bearer: the authority read and the `/api` routes, same-origin or
+  cross-origin. Its `Cookie` header is removed before anything
   reads it, deployment-account authentication never runs for it, and a request
   with no bearer is refused (403 `origin_forbidden`, no CORS headers).
 - A same-origin browser read carries no `Origin`, so the address it was sent to

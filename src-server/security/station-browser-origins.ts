@@ -104,8 +104,9 @@ export interface StationOriginPolicy {
   /**
    * {@link admits}, or an address the operator added. Only two things read
    * this: the pairing requests that carry no credential (the code request, the
-   * bearer exchange and the address check), and the HTTP gate for a request
-   * that carries the device's own `Authorization` bearer and no cookie. An
+   * bearer exchange and the address check), and the HTTP gate for the public
+   * handshake and for a request that carries the device's own `Authorization`
+   * bearer and no cookie. An
    * added address is never credentialed: no cookie, no credentialed CORS, no
    * account session, and no WebSocket.
    */

@@ -35,7 +35,7 @@ Then it offers Attach, Saved drafts and Clear message only, because the
 conversation's own actions are not yet available. The bar sits inset from the
 screen's side edges but not its bottom, so above the keyboard the draft keeps
 its two-line floor. An empty draft shows Mic. Typing or showing a suggested prompt replaces
-it with Send. No empty Send slot remains. Hints stay to one line (**Type a message…**,
+it with Send. No empty Send slot remains. Hints stay to one line (**Write a message…**,
 **Start typing…**, **Draft a follow-up…**), so the empty bar keeps one height as
 the hint changes. The field grows as text wraps and scrolls internally once it reaches
 30% of the available height, bounded between 88px and 160px. During a turn,
@@ -48,8 +48,11 @@ out of the draft's uploads and outgoing message. Remove the chip to dismiss its
 reason.
 
 The reply trigger opens Agent & model directly. Its accessible name keeps
-the model when the phone bar only shows marks. A compact picker keeps the Agent
-rail beside search and models. Tap Effort or Run options to edit supported
+the model when the phone bar only shows marks. On phones the Agent’s name
+sits above search and models. Tap the name to see all Agents. When there are
+two and the sheet has room, both names stay visible. If the sheet shrinks,
+the pair stays in place until search needs the space. On larger screens
+the names stay beside the models. Tap Effort or Run options to edit supported
 settings. Autopilot and approvals appear when available. New chats use the
 Agent & model setup panel beside Start. Touch targets stay at least 44px.
 
@@ -585,6 +588,13 @@ reported": a row with a model catalog but no reported model offers **Choose
 model**, and one with neither shows no model control. A row that cannot start
 keeps its Model control, so a choice made before its repair carries through it.
 The Model picker offers search, Favorites, Recent and provider collections.
+For a coding app, the picker and `/model` offer only that app’s models.
+Favorites and Recent follow the app being browsed. Choose a different app
+by name to see its models. The highlight follows the list you are viewing.
+A check stays beside the Agent in use and beside its model when visible.
+If a search matches another app, the link below the message opens its list
+and keeps the search. Browsing alone leaves the chat unchanged.
+An Agent you created can still use compatible engines.
 Filter by capability and adjust the current model's supported settings beside
 the list; on phones, **Models** and **Settings** are separate views. Effort and
 speed remain separate controls. Speed uses reported tier ids and names, so a
@@ -1186,7 +1196,7 @@ status appearing, changing or leaving moves nothing and, at the end, covers no
 message. A phone composer's own frame reaches up around a floating status and
 draws back when it leaves, so an idle chat has nothing above its draft. The
 reply placeholder keeps to one line and never sets the draft's height; a phone
-shows **Type a message…** without the `@` and `/` hints. Anything that takes
+shows **Write a message…** without the `@` and `/` hints. Anything that takes
 room between the transcript and the composer (a
 notice card such as "Couldn't check this chat", the pending list, a banner),
 a shorter transcript, a next-turn or composer notice, scheduled notes or
@@ -1904,7 +1914,9 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   mark when both are the same picture), model
   and reported effort. Its accessible description names the active binding
   and any refusal. Full access and pending or refused approval changes add a
-  warning mark to the chip. Open the picker to browse agents and provider
+  warning triangle beside the marks. An engine without its own mark keeps
+  its name in the accessible description. The bolt appears only on the
+  **Full access** option. Open the picker to browse agents and provider
   sections, adjust options, or read the approval posture. Home and dock starts
   use **Run settings**.
   Once a chat has a Session, the Agent & model
@@ -1922,9 +1934,13 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   engine's product and claims no move. When the Agent now points elsewhere,
   the chip's description names the session engine and Agent default, the closed
   chip adds "Default differs" (a dot on the one-row phone bar), and **Agent & model**
-  states it on its own line. Above its model list, Agent & model always names the
-  engine ("Current engine: …", or "Previous engine: …" before a next-turn move),
-  the connection, and any move ("Agent default: …" or "Next turn on …"). Saving a
+  states it on its own line. The model list shows the connection and any change of engine
+  ("Agent default: …" or "Next turn on …") for the active agent. The routine
+  engine name remains available to screen readers. Browsing another agent
+  hides the active session's note and its **Default for new chats** line.
+  Returning to the chat's agent restores its default in that agent's own
+  model names. When a coding app has no matching model,
+  the picker can open a matching app’s list without choosing a model. Saving a
   model choice says "Model selected" while the engine has yet to serve a turn.
   Once the Session's
   engine binding has ended (`exited`, `closed`, `dead` or `error`), the caption says

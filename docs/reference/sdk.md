@@ -733,7 +733,7 @@ This source addition requires a published version that exports `/agent`.
 | Durable delegation | `discoverDelegationOptions`, `delegateTask`, `observeDelegatedTask`, `observeDelegatedTaskEvents`, `continueDelegatedTask`, `listDelegatedTasks`, `lookupDelegationAttempt` |
 | Decisions and interruption | `respondToDelegatedTaskRequest`, `interruptDelegatedTask`, `respondToRequest`, `interruptTurn` |
 | Session observation | `getOrchestrationSession`, `getOrchestrationSessionDetailWindow`, `getOrchestrationSessionEventPage`, `getOrchestrationSessionEventWindow`, `getOrchestrationConversationEventWindow`, `getConversationUsageTree` |
-| Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types |
+| Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types. A `SessionOutputsRequestError` with status 503 means that Station could not read the file; its `code` is `session-output-changed` when the file was changed, moved or deleted since the agent delivered it |
 | Failure handling | Canonical HTTP/authority errors, `ChatHttpError`, `ForegroundMessageIndeterminateError`, `DelegationApiError`, `SessionOutputsRequestError` |
 
 When the receiver reports the initial provider turn, `delegateTask` exposes

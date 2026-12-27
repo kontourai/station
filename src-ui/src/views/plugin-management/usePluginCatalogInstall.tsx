@@ -20,7 +20,11 @@ import { type AppPlacement, usePlaceInstalledApp } from './appPlacement';
 import { InstallPreviewExtensionAccess } from './InstallPreviewExtensionAccess';
 import { InstallPreviewModal } from './InstallPreviewModal';
 import { installedDependencyPermissions, type PreviewData } from './types';
-import { unappliedMessage, unappliedTone } from './view-utils';
+import {
+  pendingInstallPermissions,
+  unappliedMessage,
+  unappliedTone,
+} from './view-utils';
 
 /** The catalog whose entries install as plugins, through the preview. */
 export type PluginCatalogTab = Extract<RegistryCatalogTab, 'plugins'>;
@@ -207,15 +211,10 @@ export function usePluginCatalogInstall({
       );
       return;
     }
-    const pendingConsent = [
-      ...data.permissions.pendingConsent,
-      ...(data.dependencies ?? []).flatMap((dependency) =>
-        (dependency.consent?.pendingConsent ?? []).map((entry) => ({
-          ...entry,
-          permission: `${dependency.id}: ${entry.permission}`,
-        })),
-      ),
-    ];
+    const pendingConsent = pendingInstallPermissions(
+      data.permissions,
+      data.dependencies,
+    );
     if (pendingConsent.length > 0) {
       const approved = await requestInstallConsent(
         data.manifest?.name || itemId,

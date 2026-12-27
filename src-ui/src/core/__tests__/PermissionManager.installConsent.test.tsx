@@ -1,6 +1,12 @@
 /** @vitest-environment jsdom */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 /**
@@ -28,6 +34,7 @@ vi.mock('../../platform/native/useNativeConsentBroker', () => ({
 }));
 
 import { PermissionManager, usePermissions } from '../PermissionManager';
+import type { ReviewedPermission } from '../permission-vocabulary';
 
 const TRUSTED_AND_ACTIVE = [
   { permission: 'network.fetch', tier: 'active' as const },
@@ -44,7 +51,7 @@ function Harness({
   recovery = false,
 }: {
   onResult: (granted: boolean) => void;
-  permissions: typeof TRUSTED_AND_ACTIVE;
+  permissions: ReviewedPermission[];
   recovery?: boolean;
 }) {
   const { requestInstallConsent } = usePermissions();
@@ -65,7 +72,10 @@ function Harness({
   );
 }
 
-function ask(permissions = TRUSTED_AND_ACTIVE, recovery = false) {
+function ask(
+  permissions: ReviewedPermission[] = TRUSTED_AND_ACTIVE,
+  recovery = false,
+) {
   const results: boolean[] = [];
   render(
     <PermissionManager>
@@ -176,6 +186,39 @@ test('renders the pre-install copy when the only pending permission is trusted',
   // tier this prompt just said it cannot decide.
   expect(fetchMock).not.toHaveBeenCalled();
 });
+
+test.each([
+  ['install', false],
+  ['recovery', true],
+])(
+  'describes a dependency permission by what it does during %s, and keeps a real custom permission custom',
+  async (_action, recovery) => {
+    ask(
+      [
+        { permission: 'tools.invoke', tier: 'active' },
+        {
+          permission: 'tools.invoke',
+          tier: 'active',
+          dependency: 'shared-tools',
+        },
+        {
+          permission: 'acme.widget',
+          tier: 'trusted',
+          dependency: 'shared-tools',
+        },
+      ],
+      recovery,
+    );
+    const rows = within(await screen.findByRole('dialog')).getAllByRole(
+      'listitem',
+    );
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'ActiveUse MCP toolstools.invoke',
+      'ActiveUse MCP toolsDependency shared-tools: tools.invoke',
+      'TrustedCustom permissionDependency shared-tools: acme.widget',
+    ]);
+  },
+);
 
 test('Escape denies the pending decision without granting permission', async () => {
   const results = ask();

@@ -966,7 +966,52 @@ describe('station#1194: resolveBuiltinAgentEngineBinding (rebind + default-selec
     expect(second).toEqual(first);
   });
 
-  test('an explicit choice that no longer resolves to a ready external engine fails safe to Station (never binds to a dangling id)', () => {
+  test('a chosen engine that is only not ready keeps the binding, also beside a ready one and a chat-ready Station', () => {
+    expect(
+      resolveBuiltinAgentEngineBinding({
+        explicitConnectionId: engineConnectionId('claude'),
+        stationChatReady: true,
+        readyExternalEngines: [codexEngine],
+        unreadyExternalEngines: [claudeEngine],
+      }),
+    ).toEqual(claudeEngine);
+  });
+
+  test('a chosen engine whose capability only a handshake shows keeps the binding until Station has met it', () => {
+    const unmet = {
+      connectionId: engineConnectionId('acp-kiro'),
+      matrix: ENGINE_CAPABILITY_MATRICES.acp,
+    };
+    const answeredNo = {
+      ...unmet,
+      controlPlaneObservation: {
+        mcpHttp: false,
+        observedAt: '2026-08-01T12:00:00.000Z',
+      },
+    };
+    const resolve = (engine: typeof unmet) =>
+      resolveBuiltinAgentEngineBinding({
+        explicitConnectionId: engine.connectionId,
+        stationChatReady: false,
+        readyExternalEngines: [],
+        unreadyExternalEngines: [engine],
+      });
+    expect(resolve(unmet)).toEqual(unmet);
+    expect(resolve(answeredNo)).toBeNull();
+  });
+
+  test('an engine that is not ready is never the unchosen default', () => {
+    expect(
+      resolveBuiltinAgentEngineBinding({
+        explicitConnectionId: undefined,
+        stationChatReady: false,
+        readyExternalEngines: [],
+        unreadyExternalEngines: [claudeEngine],
+      }),
+    ).toBeNull();
+  });
+
+  test('an explicit choice that is turned off or removed fails safe to Station (never binds to a dangling id)', () => {
     expect(
       resolveBuiltinAgentEngineBinding({
         explicitConnectionId: engineConnectionId('claude'),

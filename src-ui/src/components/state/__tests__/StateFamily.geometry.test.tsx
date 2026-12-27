@@ -64,6 +64,13 @@ function markup() {
           onRetry={() => {}}
         />
       </div>
+      <div data-case="plain">
+        <ErrorState
+          variant="compact"
+          title="Couldn't load rules"
+          action={<button type="button">Retry</button>}
+        />
+      </div>
       <div data-case="held">
         <HeldReadNote since={0} failed onRefresh={() => {}} />
       </div>
@@ -131,6 +138,7 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
       for (const [name, scope, label] of [
         ['sidebar Retry', 'sidebar', 'Retry'],
         ['dock Retry', 'dock', 'Retry'],
+        ['a plain Retry', 'plain', 'Retry'],
         ['held Refresh', 'held', 'Refresh'],
       ] as const) {
         const box = await page

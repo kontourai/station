@@ -222,7 +222,8 @@ Otherwise, choose **⋯** then **Chat inventory** in the chat header. Pick a gro
 then **View details** on an item to read the authored message, attachment
 metadata, or recorded tool result. **Recorded origin** identifies the Session,
 turn and event; **Open session** opens the surrounding work. Output rows keep
-their **Inspect output** action. Items that cannot be read show an unavailable
+their **Inspect output** action. If a delivered file was changed, moved or
+deleted since, the window says so. Items that cannot be read show an unavailable
 state rather than an empty result. For a single answer, choose **Basis** from
 its footer on desktop or its **⋯** menu on a phone.
 
@@ -767,8 +768,8 @@ show what **Start** will use:
 - **Run settings** shows the Agent’s icon, the model it will use, and any
   effort you chose, such as **Opus · High**. A model reached through a
   provider shows its own name (**GLM-5.4** for `zai-coding-plan/GLM-5.4`). A
-  model without a name of its own shows its ID in readable words, the same on
-  every screen. On
+  model without a name of its own gets a label in the picker based on its ID,
+  such as **Opus 5.5** for `claude-opus-5-5`. On
   a narrow screen the control shows the icon alone and the line under the
   box says **Uses** and the model. Choose an Agent first, then select
   the displayed model to open **Agent & model**. The picker shows that Agent’s

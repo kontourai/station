@@ -709,15 +709,18 @@ On a phone the Station chip shows its dot and a chevron, with a warning triangle
 in place of the dot while the Station has a notice. In words it says only
 **Offline** and a **Busy** that lasts three failed checks; its
 accessible name carries the Station's name and any state word. The app wordmark
-wraps away whole before the chip yields space, and the home logo stays. Up to
-480px wide, a state said in words takes the place of the logo and of the page's
-name; the words then shorten before any button leaves the screen.
+wraps away whole before the chip yields space, and the home logo stays. The chip
+keeps the word's room free while it has nothing to say, and shows the word whole
+and without the chevron, so no button moves when the connection drops. A page's
+name gets the room that is left: about eight letters or more, otherwise it isn't
+shown. The width decides that, not the connection.
 Holding the Station chip reveals the full name. The Inbox badge shows `9+`
 above nine, and the button's accessible name states the exact count.
 
 Reserve space for the toolbar actions before sizing the breadcrumb. On direct
 pane routes up to 480px wide, the Project link sits above the pane title. Long
-names can truncate within that space. The account button stays fully visible
+names can truncate within that space, and leave it where fewer than about eight
+letters would fit. The account button stays fully visible
 and its accessible name includes the displayed initials when the account
 preview is on.
 
