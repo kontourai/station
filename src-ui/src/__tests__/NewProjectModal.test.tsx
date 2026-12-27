@@ -153,6 +153,16 @@ beforeEach(() => {
   repositoryFixture.operationFails = null;
 });
 
+/** What the Station says about a new Project's folder; it can't say it without. */
+const placeFixture = vi.hoisted(() => ({
+  answer: undefined as
+    | undefined
+    | ((search: URLSearchParams) => object | Promise<object>),
+}));
+beforeEach(() => {
+  placeFixture.answer = undefined;
+});
+
 const StationHttpError = vi.hoisted(
   () =>
     class StationHttpError extends Error {
@@ -231,6 +241,14 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
               },
             ],
           },
+        }),
+      );
+    const place = /\/api\/projects\/new-folder(\?.*)?$/.exec(url);
+    if (place && placeFixture.answer)
+      return new Response(
+        JSON.stringify({
+          success: true,
+          data: await placeFixture.answer(new URLSearchParams(place[1])),
         }),
       );
     const acquisition =
@@ -2289,6 +2307,118 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(
       createProjectMock.mock.calls[0]?.[0].workingDirectory,
     ).toBeUndefined();
+  });
+
+  describe('where the folder goes', () => {
+    /** A Station where `taken` is there already. */
+    const folders = (...taken: string[]) => {
+      placeFixture.answer = (search) => {
+        const parent = search.get('parent') ?? '~/Station';
+        const name =
+          search.get('name')?.toLowerCase().replaceAll(' ', '-') ?? 'project';
+        return parent === '~/gone'
+          ? { parent, folder: `${parent}/${name}`, problem: 'missing-parent' }
+          : taken.includes(name)
+            ? { parent, folder: `${parent}/${name}-2`, taken: name }
+            : { parent, folder: `${parent}/${name}` };
+      };
+    };
+    const line = () =>
+      document.querySelector('.new-project-modal__place')?.textContent;
+    const name = (value: string) =>
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value } });
+
+    test('is said under the name, follows it, and is where the Project is made', async () => {
+      folders();
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      name('Harbor map');
+      await waitFor(() =>
+        expect(line()).toBe('Goes to ~/Station/harbor-mapChange'),
+      );
+      fireEvent.click(createProjectButton());
+      await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+      expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
+        name: 'Harbor map',
+        parentDirectory: '~/Station',
+      });
+      expect(
+        createProjectMock.mock.calls[0]?.[0].workingDirectory,
+      ).toBeUndefined();
+    });
+
+    test('a clone goes to the same place, called like the Project', async () => {
+      folders();
+      stationClones({ kind: 'ready', checkout: '/home/me/Station/notes-api' });
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      chooseClone();
+      typeCloneUrl('https://git.example.com/acme/notes-api.git');
+      await waitFor(() =>
+        expect(line()).toBe('Goes to ~/Station/notes-apiChange'),
+      );
+      fireEvent.click(createProjectButton());
+      await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+      expect(repositoryFixture.mutate.mock.calls[0]?.[3]).toMatchObject({
+        projectName: 'Notes API',
+        parentDirectory: '~/Station',
+      });
+      // The clone made the folder; the Project is made in it.
+      expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
+        workingDirectory: '/home/me/Station/notes-api',
+      });
+      expect(createProjectMock.mock.calls[0]?.[0]).not.toHaveProperty(
+        'parentDirectory',
+      );
+    });
+
+    test('a taken name gets the next one, and the folder that has it can be used instead of a clone', async () => {
+      folders('notes-api');
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      chooseClone();
+      typeCloneUrl('https://git.example.com/acme/notes-api.git');
+      await waitFor(() =>
+        expect(line()).toBe(
+          'Goes to ~/Station/notes-api-2 · notes-api is taken there.Use it insteadChange',
+        ),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Use it instead' }));
+      expect(
+        (screen.getByRole('radio', { name: /^A folder/ }) as HTMLInputElement)
+          .checked,
+      ).toBe(true);
+      expect(
+        (screen.getByLabelText('Project folder') as HTMLInputElement).value,
+      ).toBe('~/Station/notes-api');
+      expect(line()).toBeUndefined();
+      expect(repositoryFixture.mutate).not.toHaveBeenCalled();
+    });
+
+    test('can be changed; a folder that isn’t there is said, and nothing is made in it', async () => {
+      folders();
+      savedCreationFixture.realPath = false;
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      name('Harbor map');
+      fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
+      const field = screen.getByLabelText('Project folder');
+      expect((field as HTMLInputElement).value).toBe('~/Station');
+      fireEvent.change(field, { target: { value: '~/gone' } });
+      await waitFor(() => expect(line()).toBe('That folder isn’t there.'));
+      expect((createProjectButton() as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.change(field, { target: { value: '~/work' } });
+      await waitFor(() => expect(line()).toBe('Goes to ~/work/harbor-map'));
+      fireEvent.click(createProjectButton());
+      await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+      expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
+        parentDirectory: '~/work',
+      });
+    });
+
+    test('creating never waits for the look', async () => {
+      placeFixture.answer = () => new Promise(() => {});
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      name('Harbor map');
+      fireEvent.click(createProjectButton());
+      await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+    });
   });
 
   test('Clone from Git offers GitHub, GitLab and URL, and never says provider', () => {
