@@ -52,17 +52,17 @@ jobs:
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           persist-credentials: false
-          path: tools
+          path: .main
       - &setup-node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version-file: tools/.nvmrc
+          node-version-file: .main/.nvmrc
           package-manager-cache: false
       - id: turn
         name: Let pull requests and the merge queue go first
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node tools/scripts/browser-specs-by-hand.mjs wait --minutes=20
+        run: node .main/scripts/browser-specs-by-hand.mjs wait --minutes=20
       - id: branch
         name: Find the branch
         env:
@@ -83,7 +83,7 @@ jobs:
         name: Split the specs
         env:
           SPECS: ${{ inputs.specs }}
-        run: node tools/scripts/browser-specs-by-hand.mjs plan --root=code --specs="$SPECS"
+        run: node .main/scripts/browser-specs-by-hand.mjs plan --root=code --specs="$SPECS"
 
   run:
     name: Part ${{ matrix.part }} (${{ matrix.suite }})
@@ -110,40 +110,39 @@ jobs:
       STATION_CI_ACCOUNTS: absent
       STATION_E2E_STARTUP_DEADLINE_MS: '600000'
     steps:
+      # In the root, where the pnpm step and the runner expect a checkout. It
+      # comes first because it empties the folder. Nothing of it runs before
+      # the step that reads GitHub with a token is over.
+      - name: Check out the branch
+        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        with:
+          persist-credentials: false
+          ref: ${{ needs.choose.outputs.sha }}
       - *tools
       - *setup-node
       - id: turn
         name: Give way if somebody waits for a machine
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node tools/scripts/browser-specs-by-hand.mjs wait --minutes=5
+        run: node .main/scripts/browser-specs-by-hand.mjs wait --minutes=5
       - name: Say that this part did not run
         if: failure() && steps.turn.outputs.gave-way == 'true'
         env:
           SPECS: ${{ matrix.specs }}
-        run: node tools/scripts/browser-specs-by-hand.mjs gave-way --specs="$SPECS" --out=part
-      - name: Check out the branch
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
-        with:
-          persist-credentials: false
-          ref: ${{ needs.choose.outputs.sha }}
-          path: code
+        run: node .main/scripts/browser-specs-by-hand.mjs gave-way --specs="$SPECS" --out=part
       - name: Setup pinned pnpm
         uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
       - name: Trust both checkouts inside the container
         run: git config --global --add safe.directory '*'
-      - run: bash tools/scripts/install-ci-ubuntu-packages.sh build-essential python3
+      - run: bash .main/scripts/install-ci-ubuntu-packages.sh build-essential python3
       - run: npm run dependencies:ci
-        working-directory: code
       - run: npm run build:connect && npm run build:sdk
-        working-directory: code
       # The report says what was red; a red spec must not hide the others.
       - id: specs
         name: Run the specs
         continue-on-error: true
         # Twice what a part is planned for: one that hangs blocks the next run.
         timeout-minutes: 20
-        working-directory: code
         env:
           SUITE: ${{ matrix.suite }}
           SPECS: ${{ matrix.specs }}
@@ -154,7 +153,7 @@ jobs:
         if: always() && steps.specs.outcome != 'skipped'
         env:
           SPECS: ${{ matrix.specs }}
-        run: node tools/scripts/browser-specs-by-hand.mjs collect --root=code --specs="$SPECS" --out=part
+        run: node .main/scripts/browser-specs-by-hand.mjs collect --root=. --specs="$SPECS" --out=part
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && (steps.specs.outcome != 'skipped' || steps.turn.outputs.gave-way == 'true')
         with:
@@ -184,4 +183,4 @@ jobs:
           LEFT: ${{ needs.choose.outputs.left }}
           SHA: ${{ needs.choose.outputs.sha }}
           GAVE_WAY: ${{ needs.choose.outputs.gave-way }}
-        run: node tools/scripts/browser-specs-by-hand.mjs report --from=parts
+        run: node .main/scripts/browser-specs-by-hand.mjs report --from=parts
