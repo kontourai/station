@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { expect as browserExpect, chromium, webkit } from '@playwright/test';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { holdDialogBack } from '../../../tests/helpers/hold-dialog-back';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 const fixture = `
@@ -51,6 +52,11 @@ createRoot(document.getElementById('root')).render(
 const phone = `
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { ChoiceMenu } from './src-ui/src/components/ChoiceMenu';
+import { InlineLink } from './src-ui/src/components/InlineLink';
+import { SectionNavigation } from './src-ui/src/components/SectionNavigation';
+import { NavigationProvider, useNavigation } from './src-ui/src/contexts/NavigationContext';
+import { useSectionNavigation } from './src-ui/src/hooks/useSectionNavigation';
 import { ActionOverflowMenu } from './src-ui/src/components/ActionOverflowMenu';
 import { SearchableChoice } from './src-ui/src/components/SearchableChoice';
 import { ShortcutsCheatsheet } from './src-ui/src/components/ShortcutsCheatsheet';
@@ -59,9 +65,25 @@ import { navigationStore } from './src-ui/src/contexts/navigation-store';
 import { startStationHistory } from './src-ui/src/contexts/station-history';
 
 startStationHistory();
+function Settings() {
+  const [choice,setChoice]=useState("full");
+  const {activeSection,navigateToSection,hrefForSection}=useSectionNavigation(
+    ['chat','appearance','permissions'],'chat',{queryKey:'view',clearHighlightOnNavigate:true}
+  );
+  return <>
+    <ChoiceMenu fieldId="maximize" label="Maximize" value={choice} onChange={setChoice}
+      options={[{id:"full",label:"Fill the screen"},{id:"bar",label:"Keep the bar"}]}/>
+    <InlineLink to="/settings?view=appearance">Appearance</InlineLink>
+    <SectionNavigation label="Settings section" activeKey={activeSection}
+      onNavigate={navigateToSection} items={['chat','appearance','permissions'].map(key=>({key,label:key,href:hrefForSection(key)}))}/>
+  </>;
+}
 function Phone() {
   const [open, setOpen] = useState(false);
+  const {pathname}=useNavigation();
   return <>
+    <InlineLink to="/settings?view=chat">Chat settings</InlineLink>
+    {pathname==='/settings' && <Settings/>}
     <button onClick={() => setOpen(true)}>Shortcuts</button>
     <ShortcutsCheatsheet isOpen={open} onClose={() => setOpen(false)} />
     <ActionOverflowMenu presentation="sheet" label="Actions" actions={[
@@ -75,8 +97,59 @@ function Phone() {
   </>;
 }
 createRoot(document.getElementById('root')).render(
-  <KeyboardShortcutsProvider><Phone/></KeyboardShortcutsProvider>);
+  <NavigationProvider><KeyboardShortcutsProvider><Phone/></KeyboardShortcutsProvider></NavigationProvider>);
 `;
+
+test.for(['chromium', 'webkit'] as const)(
+  'a slow menu Back preserves the link and setting chosen after it (%s)',
+  async (engine, context) => {
+    if (engine === 'webkit' && !existsSync(webkit.executablePath()))
+      context.skip('Playwright WebKit is not installed');
+    const { browser, page, errors } = await scrollBrowserFixture(
+      phone,
+      [],
+      { hasTouch: true, isMobile: true },
+      undefined,
+      { browserType: engine === 'webkit' ? webkit : chromium },
+    );
+    try {
+      if (engine === 'chromium') {
+        const session = await page.context().newCDPSession(page);
+        await session.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      }
+      await page.getByRole('link', { name: 'Chat settings' }).tap();
+      const picker = page.getByRole('combobox', { name: 'Settings section' });
+      await browserExpect(picker).toHaveValue('chat');
+      await page
+        .getByRole('button', { name: 'Maximize, Fill the screen' })
+        .tap();
+      await page.waitForFunction(() => !!history.state?.__stationDialog);
+      const back = await page.evaluateHandle(holdDialogBack);
+      await page.getByRole('menuitemradio', { name: 'Keep the bar' }).tap();
+      await browserExpect(page.getByRole('menu')).toHaveCount(0);
+      expect(await back.evaluate((step) => step.pending())).toBe(true);
+      await page.getByRole('link', { name: 'Appearance' }).tap();
+      await browserExpect(picker).toHaveValue('appearance');
+      await picker.selectOption('permissions');
+      await browserExpect(picker).toHaveValue('permissions');
+      await back.evaluate((step) => step.release());
+      await browserExpect(page).toHaveURL(/view=permissions$/);
+      await browserExpect(picker).toHaveValue('permissions');
+      await page.goBack();
+      await browserExpect(page).toHaveURL(/view=chat$/);
+      await browserExpect(picker).toHaveValue('chat');
+      await browserExpect(
+        page.getByRole('button', { name: 'Maximize, Keep the bar' }),
+      ).toBeVisible();
+      await browserExpect(page.getByRole('menu')).toHaveCount(0);
+      await page.goForward();
+      await browserExpect(picker).toHaveValue('permissions');
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
 
 test.for(['chromium', 'webkit'] as const)(
   'phone sheets close once and the last choice survives a late Back (%s)',
@@ -131,26 +204,14 @@ test.for(['chromium', 'webkit'] as const)(
 
       await button('Shortcuts').click();
       await opened();
-      const release = await page.evaluateHandle(() => {
-        const back = history.back.bind(history);
-        history.back = () => {
-          history.back = back;
-        };
-        return () =>
-          new Promise<void>((resolve) => {
-            window.addEventListener('popstate', () => resolve(), {
-              once: true,
-            });
-            back();
-          });
-      });
+      const release = await page.evaluateHandle(holdDialogBack);
       await button('Close keyboard shortcuts').click();
       await browserExpect(sheet).toHaveCount(0);
       await button('Projects').click();
       await browserExpect(page).toHaveURL('http://station.test/projects');
       await button('Agents').click();
       await browserExpect(page).toHaveURL('http://station.test/agents');
-      await release.evaluate((run) => run());
+      await release.evaluate((step) => step.release());
       await browserExpect(page).toHaveURL('http://station.test/agents');
       await page.goBack();
       await closed();
@@ -163,16 +224,12 @@ test.for(['chromium', 'webkit'] as const)(
       // still opens immediately and the user's next Back is theirs.
       await button('Shortcuts').click();
       await opened();
-      await page.evaluate(() => {
-        const back = history.back.bind(history);
-        history.back = () => {
-          history.back = back;
-        };
-      });
+      const refused = await page.evaluateHandle(holdDialogBack);
       await button('Close keyboard shortcuts').click();
       await browserExpect(sheet).toHaveCount(0);
       await button('Projects').click();
       await browserExpect(page).toHaveURL('http://station.test/projects');
+      expect(await refused.evaluate((step) => step.pending())).toBe(true);
       await page.goBack();
       await closed();
       expect(errors).toEqual([]);

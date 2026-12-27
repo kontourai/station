@@ -649,7 +649,10 @@ function ensureListener() {
   window.navigation?.addEventListener?.('navigate', (event) => {
     if (event.navigationType !== 'traverse') return;
     departedKey = currentEntryKey();
-    if (event.userInitiated && cleanupBack?.page) cleanupBack = undefined;
+    // WebKit can report our Back as user-initiated and the browser's own
+    // Back as scripted. Only our traversal carries the registration token.
+    if (cleanupBack?.page && event.info !== cleanupBack.token)
+      cleanupBack = undefined;
   });
   // The store listens from module initialization. It must see the empty
   // linked fragment entry before this listener gives ordinary fragments state.
@@ -765,7 +768,20 @@ export function registerDialogHistory(
           url: entry.pushedUrl,
           key: currentEntryKey(),
         };
-        window.history.back();
+        if (window.navigation?.back) {
+          const pending = cleanupBack;
+          const { committed, finished } = window.navigation.back({
+            info: pending.token,
+          });
+          // A rejected traversal has no popstate to release the next layer.
+          void Promise.all([committed, finished]).catch(() => {
+            if (cleanupBack !== pending) return;
+            cleanupBack = undefined;
+            flushPendingEntries();
+          });
+        } else {
+          window.history.back();
+        }
         return;
       }
 

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { test as auditedTest } from './helpers/fixture-audit';
+import { holdDialogBack } from './helpers/hold-dialog-back';
 import {
   LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS,
   waitForLocalUiAccessReadiness,
@@ -36,33 +37,7 @@ auditedTest.describe('Command palette real shell qualification', () => {
         });
         await expect(close).toBeVisible();
 
-        // Hold only the cleanup Back. Chromium still owns every traversal and popstate.
-        const back = await page.evaluateHandle(() => {
-          const original = history.back.bind(history);
-          let pending = false;
-          history.back = () => {
-            history.back = original;
-            pending = true;
-          };
-          return {
-            pending: () => pending,
-            release: () =>
-              new Promise<void>((resolve) => {
-                const settled = (event: PopStateEvent) => {
-                  if (
-                    !event.isTrusted ||
-                    history.state?.__stationDialog ||
-                    history.state?.__stationDialogClosed
-                  )
-                    return;
-                  window.removeEventListener('popstate', settled);
-                  resolve();
-                };
-                window.addEventListener('popstate', settled);
-                original();
-              }),
-          };
-        });
+        const back = await page.evaluateHandle(holdDialogBack);
         await close.click();
         await expect(close).toBeHidden();
         expect(await back.evaluate((step) => step.pending())).toBe(true);
