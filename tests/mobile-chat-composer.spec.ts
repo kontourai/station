@@ -5656,6 +5656,7 @@ test('mobile model provider filters keep a non-overlapping horizontal rail (#226
   });
   await expect(agentRail).toBeVisible();
   await expect(sonnet).toBeVisible();
+  await settleModelPicker(picker);
   const railBox = (await agentRail.boundingBox())!;
   const modelsBox = (await models.boundingBox())!;
   await expect(agentRail.getByText('Station', { exact: true })).toBeVisible();
