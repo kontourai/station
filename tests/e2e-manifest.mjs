@@ -2727,6 +2727,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/all-work.spec.ts',
+    bucket: 'extended',
+    surface: 'Shell',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      'All work at 390 and 1440: opened from Home and by search, the same open and waiting numbers as Home for each Project, a finished Task that counts as done, touch targets, and a Task that opens and comes back to the same filters and place. Every API answer is a fixture; WebKit and native shells are not covered.',
+    exceptions: [],
+  },
+  {
     path: 'tests/home-font-swap.spec.ts',
     bucket: 'extended',
     surface: 'Shell',
