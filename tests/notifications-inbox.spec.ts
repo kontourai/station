@@ -744,13 +744,13 @@ for (const width of [1440, 390]) {
         await expect(finished.getByText('Report outline')).toHaveCount(0);
         const notices = page.getByTestId('toast-stack');
         await expect(notices.getByText('Marking 1 update done…')).toBeVisible();
-        // Its time stops while the pointer is on it, however slow the rest is.
-        await notices.getByText('Marking 1 update done…').hover();
         const undo = notices.getByRole('button', { name: 'Undo', exact: true });
         // The offer covers nothing that can be pressed.
         await needs
           .getByRole('button', { name: 'Sign in to Codex', exact: true })
           .click({ trial: true });
+        // Its time stops while the pointer is on it, however slow the rest is.
+        await notices.getByText('Marking 1 update done…').hover();
         await capture(page, testInfo, `inbox-undo-${width}-${theme}`);
         await undo.click();
         await expect(finished.getByText('Report outline')).toBeVisible();

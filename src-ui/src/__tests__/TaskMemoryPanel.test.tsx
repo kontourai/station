@@ -394,6 +394,10 @@ describe('Task memory panel', () => {
         );
         await screen.findByText('Answer: Yes');
         await screen.findByText('This question is answered.');
+        // Whoever comes from the bell reads what was said.
+        const said = screen.getByText('“Yes”').parentElement;
+        // And who said it, by a name and never by an id.
+        expect(said?.textContent).toMatch(/^“Yes”(A person|Station owner)$/);
         expect(screen.queryByText(/changed or closed/)).toBeNull();
         expect(
           store.listOpenQuestions(TASK).map(({ record }) => record.key),
