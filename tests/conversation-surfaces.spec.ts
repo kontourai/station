@@ -65,10 +65,10 @@ test('host and peer dock adopt the same writable conversation controls', async (
   streams[1]!.stream.text('Local approval completed.');
   streams[1]!.stream.finish();
   await expect(transcript).toContainText('Local approval completed.');
-  await expect(page.getByPlaceholder(/^Type a message/)).toBeEditable();
+  await expect(page.getByPlaceholder(/^Write a message/)).toBeEditable();
   await captureConnectionState(page, testInfo, 'host-idle');
   const localDraft = 'Keep the local draft while receiver events arrive.';
-  await page.getByPlaceholder(/^Type a message/).fill(localDraft);
+  await page.getByPlaceholder(/^Write a message/).fill(localDraft);
   await startConnectionChat(
     page,
     'relay',
@@ -81,10 +81,10 @@ test('host and peer dock adopt the same writable conversation controls', async (
   await expect(transcript).toContainText(
     'Receiver uses the shared conversation body.',
   );
-  await expect(page.getByPlaceholder(/^Type a message/)).toBeEditable();
+  await expect(page.getByPlaceholder(/^Write a message/)).toBeEditable();
   await expectChatStation(page, 'Receiver');
   const paired = await addDirectReceiver(page, stations.receiver);
-  const composer = page.getByPlaceholder(/^Type a message/);
+  const composer = page.getByPlaceholder(/^Write a message/);
   const stillRelayed = page.waitForRequest(
     (request) =>
       request.method() === 'POST' &&
@@ -207,7 +207,7 @@ test.describe('delivery recovery in the dock', () => {
     streams[0]!.stream.text('Ready for the follow-up.');
     streams[0]!.stream.finish();
     await expect(transcript).toContainText('Ready for the follow-up.');
-    const composer = page.getByPlaceholder(/^Type a message/);
+    const composer = page.getByPlaceholder(/^Write a message/);
     await expect(composer).toBeEditable();
 
     // Station accepts the send. Withhold the acknowledgement, live events and

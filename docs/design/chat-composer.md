@@ -35,7 +35,7 @@ Then it offers Attach, Saved drafts and Clear message only, because the
 conversation's own actions are not yet available. The bar sits inset from the
 screen's side edges but not its bottom, so above the keyboard the draft keeps
 its two-line floor. An empty draft shows Mic. Typing or showing a suggested prompt replaces
-it with Send. No empty Send slot remains. Hints stay to one line (**Type a message…**,
+it with Send. No empty Send slot remains. Hints stay to one line (**Write a message…**,
 **Start typing…**, **Draft a follow-up…**), so the empty bar keeps one height as
 the hint changes. The field grows as text wraps and scrolls internally once it reaches
 30% of the available height, bounded between 88px and 160px. During a turn,
@@ -1186,7 +1186,7 @@ status appearing, changing or leaving moves nothing and, at the end, covers no
 message. A phone composer's own frame reaches up around a floating status and
 draws back when it leaves, so an idle chat has nothing above its draft. The
 reply placeholder keeps to one line and never sets the draft's height; a phone
-shows **Type a message…** without the `@` and `/` hints. Anything that takes
+shows **Write a message…** without the `@` and `/` hints. Anything that takes
 room between the transcript and the composer (a
 notice card such as "Couldn't check this chat", the pending list, a banner),
 a shorter transcript, a next-turn or composer notice, scheduled notes or

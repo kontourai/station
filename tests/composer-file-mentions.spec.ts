@@ -331,7 +331,7 @@ test('#6606: a chat with no project folder gets the Chats group alone', async ({
   const composer = page.getByRole('textbox');
   await expect(composer).toHaveAttribute(
     'placeholder',
-    'Type a message — @ to mention, / for commands…',
+    'Write a message — @ to mention, / for commands…',
   );
   await composer.click();
   await composer.pressSequentially('@release');
