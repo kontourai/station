@@ -7977,20 +7977,18 @@ function personMentionScreens(): Screen[] {
           );
         },
         async afterGoto(page) {
-          const section = page.getByRole('region', { name: 'For you' });
+          const section = page.getByRole('region', { name: /^For you/ });
           await expect(section).toBeVisible();
           await expect(
             section.getByRole('button', {
-              // The visually hidden ", unread" is its own box, so the
-              // accessible name may carry a space before its comma.
-              name: /Priya Natarajan mentioned you in #general\s*, unread/,
+              name: /^New:\s*Priya Natarajan mentioned you in #general/,
             }),
           ).toBeVisible();
-          const read = section.getByRole('button', {
-            name: /^Jonas Berg mentioned you in #design/,
-          });
-          await expect(read).toBeVisible();
-          await expect(read).not.toHaveAccessibleName(/unread/);
+          await expect(
+            section.getByRole('button', {
+              name: /^Jonas Berg mentioned you in #design/,
+            }),
+          ).toBeVisible();
           if (viewport.width === MOBILE.width)
             await expectTouchTarget(
               section.getByRole('button').first(),

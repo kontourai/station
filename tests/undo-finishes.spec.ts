@@ -91,10 +91,9 @@ const inbox: Subject = {
   },
   ask: async (page, title) => {
     await page.goto('/inbox');
-    const row = page
-      .locator('.notification-history__item')
-      .filter({ hasText: title });
-    await row.getByRole('button', { name: /actions/i }).click();
+    const row = page.locator('.finished-row').filter({ hasText: title });
+    await row.hover();
+    await row.getByRole('button', { name: `Actions for ${title}` }).click();
     await page.getByRole('menuitem', { name: 'Mark done' }).click();
   },
   write: (url, method) =>

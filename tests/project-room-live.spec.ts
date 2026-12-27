@@ -537,13 +537,13 @@ test.describe
       expect(mentionRecord, 'the mention record').toBeTruthy();
       // Opening it from For you lands on the message, in view and marked.
       await operator.page.goto(`${live.ui}/notifications`);
-      const forYou = operator.page.getByRole('region', { name: 'For you' });
+      const forYou = operator.page.getByRole('region', { name: /^For you/ });
       const row = forYou.getByRole('button', {
         name: /mentioned you in #general/,
       });
       await expect(row).toHaveCount(1);
       // Explicitly unread before it is opened.
-      await expect(row).toHaveAccessibleName(/, unread/);
+      await expect(row).toHaveAccessibleName(/^New:/);
       // The ordinary user action: Enter on the focused row.
       await row.focus();
       await operator.page.keyboard.press('Enter');
@@ -557,13 +557,13 @@ test.describe
       // Back on Notifications the same row now reads as read. The For you
       // region must be present: a missing or loading section cannot pass.
       const readRow = async () => {
-        const settled = operator.page.getByRole('region', { name: 'For you' });
+        const settled = operator.page.getByRole('region', { name: /^For you/ });
         await expect(settled).toBeVisible({ timeout: 15_000 });
         const rows = settled.getByRole('button', {
           name: /mentioned you in #general/,
         });
         await expect(rows).toHaveCount(1);
-        await expect(rows).not.toHaveAccessibleName(/, unread/);
+        await expect(rows).not.toHaveAccessibleName(/^New:/);
         return rows;
       };
       await operator.page.goto(`${live.ui}/notifications`);
