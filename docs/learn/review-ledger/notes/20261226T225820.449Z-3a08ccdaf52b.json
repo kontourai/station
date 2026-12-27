@@ -1,0 +1,7 @@
+{
+  "revision": "8e2392b714becc1ea4652c5718df4d24e977f753",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Corrected the phone toolbar passage: a warning triangle takes the dot's place while the Station has a notice, as in HeaderActions. The mark's colour got its current name and is the same colour; sizes, touch targets and breakpoints are unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]}
+  ]
+}
