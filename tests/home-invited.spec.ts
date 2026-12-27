@@ -116,18 +116,25 @@ async function openHome(
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await mockTaskFirstHome(page, { historyCount: 1 });
   await installMockOrchestrationSse(page);
-  await page.route('**/api/auth/authority', (route) =>
-    route.fulfill({
-      json: {
-        ...shellAuthorityObservation(
-          '11111111-1111-4111-8111-111111111111',
-          'invited-browser',
-        ),
-        schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
-        principal: { kind: 'human', id: 'human:account:invited' },
-      },
-    }),
-  );
+  // Who is asking is refused like every other read of a sign-in that ran out.
+  await page.route('**/api/auth/authority', (route) => {
+    const status = options.refusal?.();
+    return status
+      ? route.fulfill({
+          status,
+          json: { success: false, error: 'Sign in again' },
+        })
+      : route.fulfill({
+          json: {
+            ...shellAuthorityObservation(
+              '11111111-1111-4111-8111-111111111111',
+              'invited-browser',
+            ),
+            schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+            principal: { kind: 'human', id: 'human:account:invited' },
+          },
+        });
+  });
   await page.route('**/api/projects', (route) =>
     route.fulfill(json(options.projects?.() ?? PROJECTS)),
   );
@@ -462,21 +469,26 @@ test('all of it is read together, and none twice while an answer is on its way',
   ).toEqual([]);
 });
 
-test('a sign-in that ran out says so, and not that nothing is shared', async ({
-  page,
-}) => {
-  let status: number | undefined;
-  await page.clock.install();
-  await openHome(page, { width: 1440, refusal: () => status });
-  await expect(
-    home(page).getByRole('button', { name: 'Open Acme Web' }),
-  ).toBeVisible();
-  status = 401;
-  await page.clock.fastForward(31_000);
-  // The app puts away what was read for them, and offers the way back.
-  await expect(page.getByText(/^Request access to reconnect/)).toBeVisible();
-  await expect(home(page)).toContainText(
-    'Renew your access to see what is shared with you',
-  );
-  await expect(home(page)).not.toContainText(/Nothing is shared|Loading/);
-});
+for (const reload of [false, true])
+  test(`a sign-in that ran out says so, and shows nobody else's Home, ${reload ? 'also after a reload' : 'on the open page'}`, async ({
+    page,
+  }) => {
+    let status: number | undefined;
+    await page.clock.install();
+    await openHome(page, { width: 1440, refusal: () => status });
+    await expect(
+      home(page).getByRole('button', { name: 'Open Acme Web' }),
+    ).toBeVisible();
+    status = 401;
+    if (reload) await page.reload();
+    else await page.clock.fastForward(31_000);
+    // The app puts away what was read for them, and offers the way back.
+    await expect(page.getByText(/^Request access to reconnect/)).toBeVisible();
+    await expect(home(page)).toContainText(
+      'Renew your access to see what is shared with you',
+    );
+    await expect(home(page)).not.toContainText(/Nothing is shared|Loading/);
+    // Not the owner's, without its content.
+    await expect(home(page).getByRole('textbox')).toHaveCount(0);
+    await expect(home(page)).not.toContainText(/Needs you|Working now/);
+  });
