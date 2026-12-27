@@ -2199,8 +2199,9 @@ After reload, an accepted card offers **Open Task**. The Task description is the
 The Task opens on **Overview**, where you can read its goal, checklist and
 Activity. Choose **Chat** to open the Task room. Press Enter to send, or
 Shift+Enter for a new line. On a phone, Return adds a line and the round send
-button sends. You can write the next message while one is being sent. If Station
-doesn't take a message, its text comes back into the box with the reason.
+button sends. You can write the next message while one is being sent; a reload
+keeps it. If Station doesn't take a message, its text comes back into the box
+with the reason.
 If Station doesn't answer, it keeps trying for ten minutes, and never posts a
 message twice.
 An unsent draft is kept for each room and thread in this tab. Losing the
