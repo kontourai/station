@@ -4,6 +4,7 @@ import type {
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import { useReposQuery } from '@kontourai/station-sdk';
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { useNavigationActions } from '../../contexts/NavigationContext';
 import { Empty, SkeletonBlock } from '../state';
 import { BranchToolbar } from './BranchToolbar';
 import { DiffPanel } from './DiffPanel';
@@ -13,6 +14,11 @@ import {
 } from './PullRequestsPanel';
 import './CodingDiffPaneBody.css';
 
+const TrackChangesCard = lazy(() =>
+  import('./TrackChangesCard').then((module) => ({
+    default: module.TrackChangesCard,
+  })),
+);
 const GitMissingCard = lazy(() =>
   import('../git-install/GitMissingCard').then((module) => ({
     default: module.GitMissingCard,
@@ -58,7 +64,11 @@ export function CodingDiffPaneBody({
   const [jump, setJump] = useState<PullRequestLinkIdentity | null>(null);
   const repoRoot = activeRepoRoot ?? workingDir;
   // The toolbar's own read: it asks about this folder, not a repository in it.
-  const { data: folder } = useReposQuery({ projectSlug, workingDir });
+  const { data: folder, isPending } = useReposQuery({
+    projectSlug,
+    workingDir,
+  });
+  const { navigate } = useNavigationActions();
   const folderMissing = folder?.folderMissing;
   useEffect(() => {
     if (folderMissing) onFolderMissing?.();
@@ -75,6 +85,32 @@ export function CodingDiffPaneBody({
             <Empty
               variant="compact"
               label="Git isn’t installed on this Station"
+            />
+          }
+        />
+      </Suspense>
+    );
+  // Not the diff first and then the card.
+  if (isPending) return <SkeletonBlock />;
+  // No history: one press changes that.
+  if (
+    folder &&
+    folder.answered !== false &&
+    !folder.workspaceIsRepo &&
+    folder.repos.length === 0
+  )
+    return (
+      <Suspense fallback={<SkeletonBlock />}>
+        <TrackChangesCard
+          projectSlug={projectSlug}
+          workingDir={workingDir}
+          onChooseFolder={() =>
+            navigate(`/projects/${encodeURIComponent(projectSlug)}/settings`)
+          }
+          fallback={
+            <Empty
+              variant="compact"
+              label="This folder has no Git repository"
             />
           }
         />

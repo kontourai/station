@@ -1867,6 +1867,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/shared/src/__tests__/windows-powershell-modules.process.test.ts',
   // On Windows, starts a short program through the npm launcher reader.
   'src-server/providers/auth/__tests__/windows-cli-invocation.process.test.ts',
+  // Real git on temporary folders, and processes that are ended hard.
+  'src-server/services/projects/track-changes/__tests__/track-changes.process.test.ts',
   'src-server/services/ssh/__tests__/openssh-worker-probe.test.ts',
   // Holds the system's own keep-awake request and kills its owner.
   'src-server/services/power/__tests__/awake-hold.process.test.ts',

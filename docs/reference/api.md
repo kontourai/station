@@ -804,6 +804,47 @@ station-control `get_project` tool adds this answer as `checkoutFreshness`
 when the route returns one; it leaves the field out otherwise and never fails
 the Project read for it.
 
+## Track changes in a Project folder
+
+For a Project folder without a history. All three are for the Station operator
+in person; anyone else, an Agent included, is refused.
+
+| Route | Answer |
+| --- | --- |
+| `GET /api/coding/git/track-changes?projectSlug=&path=` | `path` is the folder the view shows; only the Project's own folder gets an offer. `offer` with the number of `files` a start saves, what it `leavesOut` (up to 1,000 names, `leavesOutMore` counts the rest) and a `fingerprint` of exactly that, `failed` with the reason of the last start, and `install` when Git is missing; `saving` while the first snapshot is being saved; `refused` with a `reason` and, where one stands in the way, a `path`; or `none`, with `undo` and `leavesOut` while Station's first snapshot is all there is. Reading writes nothing in the folder. |
+| `POST /api/coding/git/track-changes` | `{ projectSlug, path, fingerprint }`. `saving`, to be followed with `GET`; `busy` while an agent works in the folder, inside it or around it, with `unknown` when Station can't tell; or `look-again` with the present offer when the folder isn't what the `fingerprint` names. |
+| `DELETE /api/coding/git/track-changes` | `{ projectSlug, path }`. `undone` with the folder the history was moved to (`kept`), `busy`, or `not-possible` once anything else was saved. |
+
+Station starts only where there is nothing called `.git`: another history, an
+empty one included, is left alone. It makes the whole history in a new folder
+beside the files (`.station-history-new-…`), which only its owner may open: the
+rules, exactly the listed files, and one commit, "Starting point" by "Station".
+Then it asks once more whether the person still may and the Project still is
+this folder, and puts the history in place as `.git` in one step that fails when
+something is there. Cut short before that, nothing has happened, and the next
+start clears what Station itself left, by its exact name. The person's own Git
+settings, templates, hooks and filters have no part in it, except the name of
+the first branch and the ignore rules they keep for all folders.
+
+What stays out is noted in the history's own `info/exclude`: files whose name
+often stands for secrets, small files that begin with a private key,
+`.env.example` and its like with values in them, files over 100 MB, and folders
+a tool makes again (`node_modules`, virtual environments, `.next`). A person's
+own ignore rules count and are stronger. A password in an ordinary file isn't
+recognized and goes in.
+
+The undo moves `.git` to `.station-history-<date>`. It is there while Station's
+commit is the only one, on any branch or in any stash, with no other branch,
+tag, remote or staged file.
+
+A start is refused for the home folder and folders above it, disks, system
+folders, Station's own folder, folders with a repository or another version
+control system in or around them, files Station can't open, files with a
+`filter`, `ident` or `working-tree-encoding` in `.gitattributes` (Git LFS), more
+than 2 GB, more names to leave out than the view could read again, and more than
+50,000 files; that refusal says how many it `found` and the `limit`. It fails
+with `not-private` on a disk that can't keep others from reading the history.
+
 ## Git on the computer Station runs on
 
 `GET /api/coding/git/ready` answers `{ ready }`: whether Git answers when it is

@@ -3,6 +3,7 @@ import type {
   TurnPatchCommentAnchor,
 } from '@kontourai/station-contracts/diff-comment';
 import type { PullRequestReviewComment } from '@kontourai/station-contracts/pull-request-provider';
+import { TRACK_CHANGES_START } from '@kontourai/station-contracts/track-changes';
 import {
   type DiffComment,
   useCodingChangesQuery,
@@ -10,6 +11,7 @@ import {
   useCreateDiffCommentMutation,
   useDeleteDiffCommentMutation,
   useDiffCommentsQuery,
+  useGitStatusQuery,
 } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { Select } from '@kontourai/ui/react';
@@ -46,6 +48,7 @@ import { useDocumentVisible } from '../../lib/documentVisibility';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { RelativeTime } from '../pull-requests/RelativeTime';
 import { DiffCommentThread } from './DiffCommentThread';
+import { TrackedFolder } from './TrackedFolder';
 import { UndrawnFiles } from './UndrawnFiles';
 import './DiffPanel.css';
 import { createPortal } from 'react-dom';
@@ -265,6 +268,18 @@ function diffTotalChangeCounts(files: FileDiffMetadata[]): DiffChangeCounts {
   return { additions, deletions };
 }
 
+/** Right after "Track changes" nothing has changed yet: say what comes. */
+function NoChanges(location: { projectSlug: string; workingDir: string }) {
+  const { data } = useGitStatusQuery(location);
+  const last = data?.isRepo ? data.lastCommit : null;
+  return last?.message === TRACK_CHANGES_START.message &&
+    last.author === TRACK_CHANGES_START.author ? (
+    <TrackedFolder {...location} />
+  ) : (
+    'No changes'
+  );
+}
+
 export function useWorkingTreeLineCounts(
   location: { projectSlug: string; workingDir: string } | undefined,
 ) {
@@ -344,6 +359,9 @@ export function DiffPanel({
       worktree
       observationKey={workingDir}
       projectSlug={projectSlug}
+      noChanges={
+        <NoChanges projectSlug={projectSlug} workingDir={workingDir} />
+      }
     />
   );
 }
@@ -363,6 +381,7 @@ export function ObservedDiffPanel({
   observationKey,
   worktree = false,
   projectSlug,
+  noChanges = 'No changes',
   providerComments,
   turnReview,
 }: {
@@ -386,6 +405,8 @@ export function ObservedDiffPanel({
   /** A combined diff from a merge commit need not indicate a live conflict. */
   worktree?: boolean;
   projectSlug?: string;
+  /** Said in place of an empty diff. */
+  noChanges?: ReactNode;
   /**
    * A forge's inline review comments to show read-only on their lines. Only
    * comments with a line are placed; the caller lists the rest.
@@ -1114,9 +1135,9 @@ export function ObservedDiffPanel({
           !changing &&
           unnamed === 0 &&
           undrawn.length === 0 && (
-            <p className="diff-panel__note">
-              {hasPatchText ? 'Unable to parse diff.' : 'No changes'}
-            </p>
+            <div className="diff-panel__note">
+              {hasPatchText ? 'Unable to parse diff.' : noChanges}
+            </div>
           )}
       </div>
     </div>

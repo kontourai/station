@@ -34,6 +34,8 @@ const [beforeNames, beforePatch, listing] = vi.hoisted(() => [
   /** Right after Git has listed the new files, not before. */
   { once: undefined } as Once,
 ]);
+/** The same, each time and not only once. */
+const listings = vi.hoisted(() => ({ done: () => undefined as void }));
 vi.mock('../../../utils/git-exec.js', async (importActual) => {
   const actual =
     await importActual<typeof import('../../../utils/git-exec.js')>();
@@ -49,7 +51,10 @@ vi.mock('../../../utils/git-exec.js', async (importActual) => {
       if (args.includes('--name-only')) run(beforeNames);
       else if (args.includes('diff')) run(beforePatch);
       const answer = await actual.execGit(...call);
-      if (args.includes('ls-files') && args.includes('--others')) run(listing);
+      if (args.includes('ls-files') && args.includes('--others')) {
+        run(listing);
+        listings.done();
+      }
       return answer;
     },
   };
@@ -228,30 +233,28 @@ describe('bounded worktree additions', () => {
   );
 
   describe('while an agent writes in the folder', () => {
-    /** Writes one new file after another, `count` of them or without an end. */
+    /** A new file right after git has listed them, `count` times in all. */
     async function whileWriting(count: number) {
       const f = fixture();
       f.put('tracked.txt', 'changed\n');
+      f.put('new.txt', 'new\n');
       let written = 0;
-      const timer = setInterval(() => {
+      listings.done = () => {
         if (written === count) return;
         written += 1;
-        f.put(`agent/${String(written).padStart(5, '0')}.txt`, 'new\n');
-      }, 3);
+        f.put(`agent/${written}.txt`, 'new\n');
+      };
       try {
         return (await patch(f, '&undrawn=named')).body;
       } finally {
-        clearInterval(timer);
+        listings.done = () => undefined;
       }
     }
 
     test('it reads again by itself, and the answer is whole', async () => {
-      const body = await whileWriting(4);
+      const body = await whileWriting(1);
       expect(body.data?.changing).toBeUndefined();
-      const all = [
-        ...[1, 2, 3, 4].map((at) => `agent/0000${at}.txt`),
-        'tracked.txt',
-      ];
+      const all = ['agent/1.txt', 'new.txt', 'tracked.txt'];
       expect(drawn(body)).toEqual(all);
       // The list to commit is of the same moment as the patch.
       expect(body.data?.files?.map(({ path }) => path)).toEqual(all);
@@ -261,8 +264,9 @@ describe('bounded worktree additions', () => {
       const body = await whileWriting(Number.POSITIVE_INFINITY);
       expect(body.error).toBeUndefined();
       expect(body.data?.changing).toBe(true);
-      expect(drawn(body)).toContain('tracked.txt');
-      expect(drawn(body)).toContain('agent/00001.txt');
+      expect(drawn(body)).toEqual(
+        expect.arrayContaining(['agent/1.txt', 'new.txt', 'tracked.txt']),
+      );
     });
   });
 
@@ -296,14 +300,18 @@ describe('bounded worktree additions', () => {
     }
   });
 
-  test.each(['mnemonicPrefix = true', 'noprefix = true', 'srcPrefix = old/'])(
+  test.each([
+    ['mnemonicPrefix', 'true'],
+    ['noprefix', 'true'],
+    ['srcPrefix', 'old/'],
+  ])(
     'the names are those of the files, however a person has git write them: %s',
-    async (setting) => {
+    async (name, value) => {
       const f = fixture();
       f.put('w/a.txt', 'x\n');
       commitAll(f);
       const settings = join(makeTempDir('station-diff-names-'), 'config');
-      writeFileSync(settings, `[diff]\n\t${setting}\n`);
+      writeFileSync(settings, `[diff]\n\t${name} = ${value}\n`);
       vi.stubEnv('GIT_CONFIG_GLOBAL', settings);
       try {
         f.put('w/a.txt', 'y\n');
@@ -388,6 +396,23 @@ describe('bounded worktree additions', () => {
     },
     180_000,
   );
+
+  test('200 small folders side by side, each with one inside', async () => {
+    const f = fixture();
+    for (let i = 0; i < 200; i++) {
+      f.put(`customer-${i}/a.txt`, 'x\n');
+      f.put(`customer-${i}/notes/b.txt`, 'x\n');
+    }
+    commitAll(f);
+    f.put('customer-7/a.txt', 'changed\n');
+    f.put('customer-9/notes/new.txt', 'new\n');
+    const { body } = await patch(f);
+    expect(body.error).toBeUndefined();
+    expect(drawn(body)).toEqual([
+      'customer-7/a.txt',
+      'customer-9/notes/new.txt',
+    ]);
+  }, 60_000);
 
   test('5,000 pictures in one folder: a changed one shows, and as many new ones are named', async () => {
     const f = fixture();

@@ -378,6 +378,7 @@ import { sessionCorrelationBindings } from '../../utils/logger-correlation.js';
 import {
   canonicalPath,
   isCanonicalPathStrictlyWithin,
+  isCanonicalPathWithin,
 } from '../../utils/path-containment.js';
 import {
   expandTilde,
@@ -777,7 +778,10 @@ import {
   WorkspaceExecutionBarrier,
   WorkspaceExecutionUnknownError,
 } from './workspace-execution-barrier.js';
-import { resolveWorkspaceIdentity } from './workspace-identity.js';
+import {
+  resolveFolders,
+  resolveWorkspaceIdentity,
+} from './workspace-identity.js';
 
 /** The open point read's one read of the current child, reused by the resolver. */
 interface CurrentConversationOpenRead {
@@ -20035,6 +20039,30 @@ export class OrchestrationService {
         ({ cwd: candidate }) => this.workspaceFolderKey(candidate) === folder,
       )
       .map(({ sessionId }) => sessionId);
+  }
+
+  /**
+   * Whether an agent works in `folder` (resolved), in a folder inside it or in
+   * one around it; background commands and helpers count. `unknown` when one of
+   * their folders gives no answer in time.
+   */
+  async workInFolder(
+    folder: string,
+  ): Promise<'nobody' | 'somebody' | 'unknown'> {
+    this.retryPendingStartsAtOnce();
+    const at = await resolveFolders(
+      this.activeWorkspaceWriters(new Set()).map(({ cwd }) => cwd),
+    );
+    if (
+      at.some(
+        (their) =>
+          their !== undefined &&
+          (isCanonicalPathWithin(folder, their) ||
+            isCanonicalPathWithin(their, folder)),
+      )
+    )
+      return 'somebody';
+    return at.includes(undefined) ? 'unknown' : 'nobody';
   }
 
   private activeWorkspaceWriters(excluded: ReadonlySet<string>) {

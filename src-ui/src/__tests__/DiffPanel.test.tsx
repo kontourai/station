@@ -70,7 +70,12 @@ vi.mock('../contexts/DeviceSettingsContext', () => ({
   }),
 }));
 
+vi.mock('../components/coding-layout/TrackedFolder', () => ({
+  TrackedFolder: () => 'Tracked from now on',
+}));
+const folder = vi.hoisted(() => ({ lastCommit: null as unknown }));
 vi.mock('@kontourai/station-sdk', () => ({
+  useGitStatusQuery: () => ({ data: { isRepo: true, ...folder } }),
   useCodingChangesQuery: () => ({
     data: {
       undrawn: undrawnFiles,
@@ -461,6 +466,17 @@ describe('DiffPanel', () => {
     render(<DiffPanel workingDir="/repo" projectSlug="project" />);
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('boom')).toBeNull();
+  });
+
+  test('right after tracking started it says what comes, not "No changes"', () => {
+    folder.lastCommit = { message: 'Starting point', author: 'Station' };
+    try {
+      diffQueryResult = { data: '', isLoading: false, error: null };
+      render(<DiffPanel workingDir="/w" projectSlug="acme" />);
+      expect(screen.getByText('Tracked from now on')).toBeTruthy();
+    } finally {
+      folder.lastCommit = null;
+    }
   });
 
   test('shows "No changes" for an empty patch', () => {

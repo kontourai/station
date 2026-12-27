@@ -17,13 +17,25 @@ type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
  * and the view goes on by itself. `fallback` is for anyone but the Station
  * operator, and for an older host.
  */
-export function GitMissingCard({ fallback }: { fallback: ReactNode }) {
+export function GitMissingCard({
+  fallback,
+  onArrived,
+  why = 'Station needs it to show what your agents change.',
+}: {
+  fallback: ReactNode;
+  /** What is waiting for it. */
+  why?: string;
+  /** Beside the folder's own reads, which are read again in any case. */
+  onArrived?: () => void;
+}) {
   const scope = useHostRequestAuthorityScope();
   return scope ? (
     <ScopedCard
       key={`${scope.apiBase}:${scope.authorityKey}`}
       scope={scope}
       fallback={fallback}
+      onArrived={onArrived}
+      why={why}
     />
   ) : (
     fallback
@@ -33,16 +45,23 @@ export function GitMissingCard({ fallback }: { fallback: ReactNode }) {
 function ScopedCard({
   scope,
   fallback,
+  onArrived,
+  why,
 }: {
   scope: Scope;
   fallback: ReactNode;
+  why: string;
+  onArrived: (() => void) | undefined;
 }) {
   const { query, arrived } = useGitReadiness(scope);
   const git = useGitInstall({
     scope,
     plan: query.data?.install,
     ready: query.data?.ready === true,
-    onArrived: arrived,
+    onArrived: () => {
+      arrived();
+      onArrived?.();
+    },
   });
   const [showSteps, setShowSteps] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -57,9 +76,7 @@ function ScopedCard({
   return (
     <section className="git-install" aria-label={git.missing}>
       <h3 className="git-install__title">{git.missing}</h3>
-      <p className="git-install__line">
-        Station needs it to show what your agents change.
-      </p>
+      <p className="git-install__line">{why}</p>
       <div className="git-install__actions">
         <Button variant="primary" pending={git.waiting} onClick={git.press}>
           {git.waiting ? git.waitingLabel : git.label}
