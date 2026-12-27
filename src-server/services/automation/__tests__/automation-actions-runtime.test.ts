@@ -8407,6 +8407,40 @@ test('a rule that waits gets its turn where the chat has gone on meanwhile', asy
   expect(run()?.state).toBe('completed');
 });
 
+test('a rule that waits in one chat gets no turn in another', async () => {
+  const { w, chat, run, sent } = await chatWithRule({ working: true });
+  const other = 'another-chat';
+  await w.service.dispatch({
+    type: 'startSession',
+    input: { threadId: other, provider: w.adapter.provider, cwd: w.home },
+  });
+  await vi.waitFor(() =>
+    expect(w.eventStore.conversationForSession(other)).toBeTruthy(),
+  );
+  const { intentId, conversationId } = run()!;
+  const clientTurnId = `automation:${intentId}`;
+  const start = vi.fn(async () => ({ outcome: 'indeterminate' as const }));
+  await expect(
+    w.runtime.runPlacement(
+      {
+        conversationId: conversationId!,
+        threadId: other,
+        clientTurnId,
+        payload: stepPayload(
+          w.inbox.entry(conversationId!, clientTurnId)!.message!,
+          run()!,
+        ),
+      },
+      start,
+    ),
+  ).rejects.toThrow('Automation execution binding changed.');
+  expect(start).not.toHaveBeenCalled();
+  expect(sent()).toHaveLength(1);
+  // It still waits where it did, without a limit.
+  expect(run()).toMatchObject({ state: 'queued', sessionId: chat });
+  expect(run()?.deadlineAt).toBeUndefined();
+});
+
 test('a run whose turn is never found ends after its time and never as worked', async () => {
   slowClock();
   const { w, chat, session, run } = await atWorkInNewSession(10 * MINUTE);

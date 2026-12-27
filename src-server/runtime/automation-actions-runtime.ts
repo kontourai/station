@@ -1192,10 +1192,16 @@ class AutomationActionsRuntime implements AutomationActions {
     if (!intentId) throw new Error('Automation intent is missing.');
     const intent = this.options.ledger().readIntent(intentId);
     // Somebody's chat may have gone on in a new Session while the rule waited
-    // there. It is the same chat, so the rule gets its turn where it is now.
+    // there. In the same chat, the rule gets its turn where that is now.
+    const chatWentOn =
+      nativeIntent(intent) &&
+      waitsForItsTurn(intent) &&
+      intent.conversationId !== undefined &&
+      this.options.eventStore.conversationForSession(input.threadId)
+        ?.conversationId === intent.conversationId;
     if (
       !nativeIntent(intent) ||
-      (intent.sessionId !== input.threadId && !waitsForItsTurn(intent))
+      (intent.sessionId !== input.threadId && !chatWentOn)
     )
       throw new Error('Automation execution binding changed.');
     const stepped = automationRunIsStepped(intent);
