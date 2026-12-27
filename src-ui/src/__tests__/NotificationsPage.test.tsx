@@ -2298,7 +2298,7 @@ test('an automation that needs a decision is under Needs attention, with its rea
       .getAttribute('aria-selected'),
   ).toBe('true');
   expect(
-    screen.getByRole('button', { name: 'Opening hours note', exact: true }),
+    screen.getByRole('button', { name: 'Opening hours note' }),
   ).toBeTruthy();
   const detail = within(
     screen.getByRole('region', { name: 'Notification details' }),
@@ -2325,9 +2325,7 @@ test('a failure Station names for this reader opens its own automation', () => {
   mount();
   // A settled failure is an update: under Activity, opened from its row.
   fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Opening hours note', exact: true }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Opening hours note' }));
   const detail = within(
     screen.getByRole('region', { name: 'Notification details' }),
   );
