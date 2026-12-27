@@ -1,0 +1,133 @@
+/* The one thing that is next. Its edge says whose turn it is; the words say it,
+   too. */
+.task-next {
+  display: grid;
+  gap: var(--k-space-3);
+  /* The inset of every card, so its words start where theirs do. */
+  padding: var(--st-card-pad);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--st-radius-card);
+  background: var(--k-panel);
+}
+/* While it loads: as tall as what comes most often, a line and a button. */
+.task-next[aria-busy] {
+  align-content: start;
+  min-block-size: calc(
+    2.125rem +
+    max(var(--touch-target-min, 0px), var(--st-control-h))
+  );
+  padding-block: 0;
+  border-color: transparent;
+  background: none;
+}
+.task-next[data-coming="agent"] {
+  min-block-size: 12rem;
+}
+/* A finished Task: one line, whether it is still read or nothing was kept. */
+.task-next[data-line] {
+  min-block-size: var(--k-space-6);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.task-next[aria-busy] .skeleton-block {
+  padding: 0;
+}
+.task-next[aria-busy] .skeleton {
+  block-size: 1.25rem;
+  max-inline-size: 16rem;
+}
+.task-next[data-bare] {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.task-next[data-look] {
+  border-color: var(--next-ink);
+  background: color-mix(in oklab, var(--next-ink) 10%, var(--k-panel));
+}
+.task-next[data-look="active"] {
+  --next-ink: var(--k-active);
+}
+.task-next[data-look="attention"] {
+  --next-ink: var(--k-caution);
+}
+.task-overview .task-next > h2 {
+  margin: 0;
+  font-size: var(--st-heading);
+}
+.task-next > .button {
+  justify-self: start;
+}
+.task-next__agent {
+  --room-avatar-size: 30px;
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-3);
+}
+.task-next__agent > p {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* The title already says who; this line says at what. */
+.task-next__agent strong {
+  font-size: var(--k-text-sm);
+}
+.task-next .task-plan-progress {
+  max-width: none;
+}
+.task-next .task-room-results > ul {
+  gap: 0;
+  margin: 0;
+}
+.task-next .task-room-results > ul > li:not(.task-outputs__item) {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  align-items: baseline;
+  justify-items: start;
+  gap: var(--k-space-1) var(--k-space-3);
+}
+/* What it is on the left, everything about it in one column. */
+.task-next
+  .task-room-results
+  > ul
+  > li:not(.task-outputs__item)
+  > :not(.task-room-result-kind) {
+  grid-column: 2;
+}
+.task-next .task-room-results > ul > li {
+  padding: var(--k-space-2) 0;
+}
+.task-next .task-room-results > ul > li:last-child {
+  padding-block-end: 0;
+  border-bottom: 0;
+}
+.task-next .task-room-results .button--link {
+  padding-inline: 0;
+  text-align: start;
+  white-space: normal;
+}
+.task-next__agent span:not(.task-room-avatar) {
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
+}
+.task-next__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+/* The row says which one; this says what it does to the Task. */
+.task-room-result-note {
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
+}
+.task-next__others {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
+}

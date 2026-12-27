@@ -21,6 +21,7 @@ vi.mock('../core/PluginRegistry', () => ({
   pluginRegistry: { reload: vi.fn(), turnOff: { reconcile } },
 }));
 
+import { setSseRelease } from '@kontourai/station-sdk/client';
 import { ClientBootstrapContext } from '../contexts/AuthorityPersistenceContext';
 import { ServerEventsMount } from '../hooks/ServerEventsMount';
 import { useServerEvents } from '../hooks/useServerEvents';
@@ -308,6 +309,30 @@ test('a stream closed on purpose while hidden and rejoined when shown re-checks 
   } finally {
     second?.unmount();
     setHidden(false);
+    await station.close();
+  }
+});
+
+/**
+ * Opened in the background, a tab holds no stream (#6937). Its pages read their
+ * lists then, so its first open, when it is shown, comes with changes missed.
+ */
+test('a tab opened in the background catches up when it first connects', async () => {
+  reconcile.mockClear();
+  setSseRelease('all');
+  const station = await generalStreamServer();
+  const hook = renderHook(() => useServerEvents({}), {
+    wrapper: station.wrapper,
+  });
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(station.requests).toEqual([]);
+    setSseRelease('none');
+    await waitFor(() => expect(station.requests).toHaveLength(1));
+    await waitFor(() => expect(reconcile).toHaveBeenCalledTimes(1));
+  } finally {
+    setSseRelease('none');
+    hook.unmount();
     await station.close();
   }
 });

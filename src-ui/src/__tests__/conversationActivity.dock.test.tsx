@@ -432,7 +432,7 @@ describe('#2309 what the turn is doing', () => {
       ),
     );
     expect(progressText()).toBe(
-      'Last: bash · done· No progress from Claude Code for 12m 0s',
+      'Last: bash · done· Claude Code has been quiet for 12m 0s',
     );
   });
 

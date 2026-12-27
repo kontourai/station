@@ -21,6 +21,7 @@ import {
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { keyedTurnRequest } from '../../../__test-utils__/turn-admission-fixture.js';
 import type {
@@ -244,7 +245,8 @@ async function fixture(observe = true) {
     taskCreatedAt: task.createdAt,
     requesterId: principal.id,
   };
-  const authorize = async () => (allowed ? scope : undefined);
+  let roomAway = false;
+  const authorize = async () => (allowed && !roomAway ? scope : undefined);
   const brief = createTaskRoomContext(
     { taskId: task.id, projectId: 'project', taskCreatedAt: task.createdAt },
     {
@@ -276,6 +278,7 @@ async function fixture(observe = true) {
 
   const conversation = new TaskRoomConversationModule({
     graph,
+    authorOf: () => TEST_AUTHOR,
     work,
     room: () => room,
     authorize,
@@ -430,6 +433,7 @@ async function fixture(observe = true) {
       resolveAttachments: (input) => room.resolveAttachments(input),
       authorize,
       resolveContext: async () => brief,
+      onStarted: (task, request) => conversation.started(task, request),
       onRecorded: (...args) => conversation.recorded(...args),
       onReply: (...args) => conversation.reply(...args),
       admitReply: (...args) => conversation.admission(...args),
@@ -495,6 +499,9 @@ async function fixture(observe = true) {
         await room.history({ taskId: task.id, request, project: true }),
       ),
     brief,
+    loseRoom: () => {
+      roomAway = true;
+    },
     revoke: () => {
       allowed = false;
     },
@@ -893,6 +900,51 @@ test('Task title edits persist for the exact incarnation; room start accepts Rea
     changed: false,
     task: { status: 'blocked' },
   });
+});
+
+test('a request the shared history could not take still moves its Task to In progress', async () => {
+  const f = await fixture();
+  try {
+    vi.spyOn(f.room, 'message').mockRejectedValueOnce(
+      new Error('database is locked'),
+    );
+    await requestAgent(f);
+    expect(f.graph.readTaskView(f.task.id)?.status).toBe('in_progress');
+    expect(f.adapter.turns).toHaveLength(1);
+  } finally {
+    await f.close();
+  }
+});
+
+test('a room that cannot be reached right after the start still leaves its Task In progress', async () => {
+  const f = await fixture();
+  try {
+    // The store of the shared history stops answering once the agent runs.
+    const send = f.adapter.sendTurn.bind(f.adapter);
+    vi.spyOn(f.adapter, 'sendTurn').mockImplementation(async (...args) => {
+      const turn = await send(...args);
+      f.loseRoom();
+      return turn;
+    });
+    const response = await f.post('/delegations', {
+      prompt: 'Investigate',
+      target: {
+        environment: { kind: 'current' },
+        agent: 'researcher',
+        workspace: { kind: 'project', projectSlug: 'project' },
+      },
+      taskRoomRequest: {
+        taskId: f.task.id,
+        taskCreatedAt: f.task.createdAt,
+        operationId: 'request',
+      },
+    });
+    await response.text();
+    expect(f.adapter.turns).toHaveLength(1);
+    expect(f.graph.readTaskView(f.task.id)?.status).toBe('in_progress');
+  } finally {
+    await f.close();
+  }
 });
 
 async function requestAgent(f: Awaited<ReturnType<typeof fixture>>) {

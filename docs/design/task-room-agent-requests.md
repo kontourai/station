@@ -201,8 +201,8 @@ composer refreshes the journal before a fresh request and after its
 acknowledgement. Room SSE refreshes history and Task status. When the
 request settles, the SDK also refreshes the open Task graph. For an
 In progress Task without a lead Session, a readable confirmed dispatch
-clears **Not started** from the header. The status control shows progress
-once. Reconciliation is coalesced. Completed-answer
+records progress. The status control in the header says who is at work, from
+the chats this reader may see. Reconciliation is coalesced. Completed-answer
 reconciliation is scheduled after request responses and runs from canonical turn
 events. Human message/status recording
 retains its confirmed write boundary, with failures isolated from dispatch
@@ -453,7 +453,8 @@ module instances before any provider invocation. A stable execution identity is
 reserved and passed to delegation; it remains in the work record after restart.
 
 `starting` means the request is durable but execution is not confirmed. It does
-not prove a process is alive. `dispatched` records the delegation return against
+not prove a process is alive. After a restart of Station, a request that was
+still starting reads as `indeterminate`, because it may have begun. `dispatched` records the delegation return against
 the reserved identity; it is not Task completion or customer acceptance.
 `indeterminate` means the message may have reached the agent: delegation gave no
 trustworthy acknowledgement and Station's own records cannot rule it out.
@@ -787,8 +788,8 @@ real-provider, native-device, public-sharing or installed-release behavior.
 
 ## Room action hierarchy and draft ownership
 
-Overview is the default Task view. It shows kept work in Activity and separately
-authorized conversations in Linked chats. Chat holds the shared discussion,
+Overview is the default Task view. It shows kept work as what came of the Task
+and separately authorized conversations in Chats. Chat holds the shared discussion,
 Plan holds the shared document, and Details holds identity and execution
 inspection. Opening an
 agent thread replaces its navigation button with answer-local Keep and run

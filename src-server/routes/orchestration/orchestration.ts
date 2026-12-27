@@ -2378,6 +2378,8 @@ function recordDelegationResultRead(
   });
 }
 
+type StartedTask = import('@kontourai/station-contracts/task-graph').TaskRecord;
+
 export function createOrchestrationRoutes(
   orchestrationService: OrchestrationService,
   deps: {
@@ -2466,6 +2468,8 @@ export function createOrchestrationRoutes(
       }): Promise<ChatAttachmentInput[] | undefined>;
       holdPublication?(taskId: string): () => void;
       beforeInvocation?(taskId: string): Promise<void>;
+      /** An agent is given the Task's Plan as it stands. */
+      planGiven?(taskId: string): void;
       continued?(taskId: string): Promise<void>;
       admitReply?(
         input: {
@@ -2478,6 +2482,11 @@ export function createOrchestrationRoutes(
         principal: PrincipalRef,
       ): Promise<TaskRoomInvocationAdmission | undefined>;
       module: TaskRoomWorkModule;
+      /** The agent is at work; answers the Task when that moved its status. */
+      onStarted?(
+        task: { taskId: string; taskCreatedAt: string; agentId: string },
+        request: Request,
+      ): Promise<StartedTask | undefined>;
       /** The Task a busy Session works for, if this requester may see it. */
       busyTask?(
         sessionIds: readonly string[],
@@ -2488,6 +2497,7 @@ export function createOrchestrationRoutes(
         record: import('@kontourai/station-contracts/task-room-work').TaskRoomWorkRecord,
         request: Request,
         principal: PrincipalRef,
+        moved?: StartedTask,
       ): Promise<void>;
       onReply?(
         input: {
@@ -6041,6 +6051,8 @@ export function createOrchestrationRoutes(
           releaseRoomRequestPublication ??=
             deps.taskRoomWork?.holdPublication?.(roomRequest.taskId);
           await deps.taskRoomWork?.beforeInvocation?.(roomRequest.taskId);
+          if (contextSnapshot)
+            deps.taskRoomWork?.planGiven?.(roomRequest.taskId);
         }
         sessionGroupAdmission?.assertCurrent();
         return delegate({
@@ -6176,6 +6188,7 @@ export function createOrchestrationRoutes(
             : undefined;
         };
         class AttachmentsUnavailable extends Error {}
+        let movedTask: StartedTask | undefined;
         try {
           const submitted = await work.module.submit(
             roomRequest.taskId,
@@ -6221,6 +6234,23 @@ export function createOrchestrationRoutes(
                 typeof handle.sessionId !== 'string'
               )
                 throw new Error('Agent execution identity was not returned.');
+              try {
+                movedTask = await work.onStarted?.(
+                  {
+                    taskId: roomRequest.taskId,
+                    taskCreatedAt: scope.taskCreatedAt,
+                    agentId: executionProfileAgentId(
+                      normalizeExecutionTarget(body.target).agent,
+                    ),
+                  },
+                  c.req.raw,
+                );
+              } catch (error) {
+                // The agent is at work either way; `onRecorded` tries again.
+                deps.logger.warn?.('Task status did not follow its agent', {
+                  error: errorMessage(error),
+                });
+              }
               return { sessionId: handle.sessionId };
             },
             () =>
@@ -6259,7 +6289,12 @@ export function createOrchestrationRoutes(
             outcome.record.state !== 'refused'
           ) {
             try {
-              await work.onRecorded?.(outcome.record, c.req.raw, principal);
+              await work.onRecorded?.(
+                outcome.record,
+                c.req.raw,
+                principal,
+                movedTask,
+              );
             } catch (error) {
               deps.logger.warn?.('Task room request publication failed', {
                 error: errorMessage(error),
@@ -7394,6 +7429,7 @@ export function createOrchestrationRoutes(
               },
               409,
             );
+          deps.taskRoomWork?.planGiven?.(roomReply.taskId);
           continuationMessage = formatTaskRoomPrompt(
             continuationMessage,
             context,

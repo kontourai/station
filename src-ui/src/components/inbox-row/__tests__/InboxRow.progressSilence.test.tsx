@@ -128,7 +128,7 @@ describe('InboxRow status line from the server projections (station#4054)', () =
   });
 
   test.each([
-    ['touch', undefined, 'quiet 4m', 'Quiet for 4 minutes'],
+    ['touch', undefined, '4m', 'Quiet for 4 minutes'],
     ['hover', undefined, 'quiet 4m', 'Quiet for 4 minutes'],
     [
       'hover',
@@ -169,12 +169,12 @@ describe('InboxRow status line from the server projections (station#4054)', () =
         chrome,
       );
 
-      expect(visibleStatus()).toBe('No progress');
+      expect(visibleStatus()).toBe('Quiet');
       expect(screen.getByText(duration).getAttribute('aria-hidden')).toBe(
         'true',
       );
       expect(
-        screen.getByRole('button', { name: /No progress/, description }),
+        screen.getByRole('button', { name: /Quiet/, description }),
       ).toBeTruthy();
     },
   );
@@ -186,7 +186,7 @@ describe('InboxRow status line from the server projections (station#4054)', () =
     renderSession({ turnProgress: { lastProgressEventAt: LAST_PROGRESS_AT } });
 
     expect(visibleStatus()).toBe('Working');
-    expect(screen.queryByText(/no progress/i)).toBeNull();
+    expect(screen.queryByText(/quiet/i)).toBeNull();
   });
 
   test.each([

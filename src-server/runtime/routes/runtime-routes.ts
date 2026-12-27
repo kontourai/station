@@ -325,7 +325,10 @@ import {
   ProjectRoomAttachments,
   TaskRoomAttachments,
 } from '../../services/projects/task-room-attachments.js';
-import { createTaskRoomContext } from '../../services/projects/task-room-context.js';
+import {
+  createTaskRoomContext,
+  taskDescriptionBeforePlan,
+} from '../../services/projects/task-room-context.js';
 import { TaskRoomConversationModule } from '../../services/projects/task-room-conversation-module.js';
 import { PullRequestReferenceReads } from '../../services/pull-requests/pull-request-reference-reads.js';
 import { PullRequestReviewGuideService } from '../../services/pull-requests/pull-request-review-guide.js';
@@ -396,6 +399,7 @@ import {
 } from './project-room-setup.js';
 import { createProjectRoomTaskContext } from './project-room-task-context.js';
 import { createProjectSharingStepUp } from './project-sharing-step-up.js';
+import { createRequestChangeAuthor } from './request-change-author.js';
 import { bindWorkFollowUp } from './runtime-work-follow-up.js';
 import { createTaskInboxProjection } from './task-inbox-projection.js';
 import { runtimeToolLibraryDependencies } from './tool-library-runtime.js';
@@ -739,6 +743,7 @@ import { createStandingAgentRoutes } from '../../routes/orchestration/standing-a
 import { createTaskBenchmarkReplayRoutes } from '../../routes/orchestration/task-benchmark-replay-routes.js';
 import { createTaskBenchmarkRoutes } from '../../routes/orchestration/task-benchmark-routes.js';
 import { createTaskBriefRoutes } from '../../routes/orchestration/task-brief.js';
+import { createTaskHistoryRoutes } from '../../routes/orchestration/task-history.js';
 import { createTaskLearningRoutes } from '../../routes/orchestration/task-learning.js';
 import { createTaskMemoryRoutes } from '../../routes/orchestration/task-memory.js';
 import { createTaskOutputRoutes } from '../../routes/orchestration/task-outputs.js';
@@ -857,6 +862,7 @@ import {
   type PairingFailureState,
 } from '../../security/pairing-failure-limiter.js';
 import { refusedOnWebSocket } from '../../security/pairing-route-scopes.js';
+import { personInStationClientRequest } from '../../security/person-authorship.js';
 import { runtimeRemoteStationReadAuthority } from '../../security/remote-station-read-authority.js';
 import {
   attestedBrowserVisibleHost,
@@ -1179,8 +1185,8 @@ import type { StationBasisCompositionInvariantError } from '../../services/proje
 import { createTaskBasisRuntimeComposition } from '../../services/projects/task-basis-runtime-composition.js';
 import { composeTaskBriefSource } from '../../services/projects/task-brief-source.js';
 import { createTaskCloseOut } from '../../services/projects/task-close-out.js';
-import type { TaskDispatcher } from '../../services/projects/task-dispatcher.js';
-import type { TaskGraphService } from '../../services/projects/task-graph-service.js';
+import type { AuthoredTaskDispatcher } from '../../services/projects/task-dispatcher.js';
+import type { AuthoredTaskGraph } from '../../services/projects/task-graph-service.js';
 import { verifyTaskReviewEvidence } from '../../services/projects/task-review-evidence.js';
 import { TaskReviewModule } from '../../services/projects/task-review-module.js';
 import { createSharedTaskHost } from '../../services/projects/task-room-shared-host.js';
@@ -1702,8 +1708,8 @@ export interface ConfigureRuntimeRoutesContext {
   secretBindingAdministration: SecretBindingAdministration &
     IntegrationSecretResolver;
   secretBindingIntegrationAdministration: SecretBindingIntegrationAdministration;
-  taskGraphService: TaskGraphService;
-  taskDispatcher: TaskDispatcher;
+  taskGraphService: AuthoredTaskGraph;
+  taskDispatcher: AuthoredTaskDispatcher;
   /**
    * Exact-identity tracker reads (#4003): the runtime's one observer, shared
    * by Start Task, the Task's linked-item header, `get_task_brief` and (wired
@@ -2311,6 +2317,7 @@ export function configureRuntimeRoutes(
   };
   const roomConversation = new TaskRoomConversationModule({
     graph: context.taskGraphService,
+    authorOf: (request) => changeAuthorOf(request),
     work: taskRoomWork,
     readAgentLabel: async (id) => {
       try {
@@ -2370,7 +2377,7 @@ export function configureRuntimeRoutes(
       },
       {
         title,
-        description,
+        description: taskDescriptionBeforePlan(description, document.text),
         documentRevision: document.revision,
         text: document.text,
       },
@@ -2937,6 +2944,7 @@ export function configureRuntimeRoutes(
       isOwnerDevice: readMarkerOwnerDevice,
     });
   };
+  const signedInAs = new WeakMap<Request, PrincipalRef>();
   const conversationReadAuthorityForRequest = (request: Request) => {
     const authority = conversationRequestAuthorities.get(request);
     if (!authority) {
@@ -2994,6 +3002,7 @@ export function configureRuntimeRoutes(
       throw error;
     }
     conversationRequestAuthorities.set(c.req.raw, authority);
+    signedInAs.set(c.req.raw, resolveOrchestrationRequestPrincipal(c));
     await next();
   };
   /**
@@ -4175,6 +4184,51 @@ export function configureRuntimeRoutes(
   // acting for no one.
   const sessionOwnerForRequest = (principalId: string, request: Request) =>
     sessionOwnerStampFor(principalId, resolveAgentDispatchActor(request));
+  // Who a change made by a request is recorded for.
+  const changeAuthorOf = createRequestChangeAuthor({
+    principalOf: (request) => {
+      const principal = signedInAs.get(request);
+      if (!principal) throw new Error('The request has no resolved sign-in');
+      return principal;
+    },
+    resolveCaller: (request) =>
+      resolveStationControlCallerForRequest(
+        request,
+        resolveStationControlCallerRecord,
+      ),
+    startedMetadata: (sessionId) =>
+      context.orchestrationService.firstStartedMetadataOfThread(sessionId),
+    recordedOwner: (sessionId) =>
+      context.orchestrationService.sessionRecordedOwnerId(sessionId),
+    deviceOf: (request) => {
+      const signedIn = getRuntimeAuthenticatedRequestPrincipal(request);
+      if (signedIn?.kind !== 'credential' || !signedIn.deviceId)
+        return undefined;
+      const id = signedIn.deviceId;
+      const device = context.environmentSecurityService.identifyDevice(
+        signedIn.credential,
+      );
+      const asked = device?.requester;
+      const tiedTo = device?.principalBinding
+        ? principalForDeviceBinding(device.principalBinding).id
+        : context.environmentSecurityService.deviceHasOwnerStanding(id)
+          ? LOCAL_OPERATOR_PRINCIPAL_ID
+          : undefined;
+      return {
+        id: deploymentHumanPrincipal('device', id, id).id,
+        ...(tiedTo ? { tiedTo } : {}),
+        ...(asked
+          ? {
+              askedForBy: deploymentHumanPrincipal(
+                asked.provider,
+                asked.login,
+                asked.login,
+              ).id,
+            }
+          : {}),
+      };
+    },
+  });
   if (context.pluginGatewaySource)
     context.app.route('', createPluginToolGatewayRoutes());
   context.app.route('', createEngineOAuthProxyRoutes());
@@ -7142,6 +7196,7 @@ export function configureRuntimeRoutes(
     createTaskOutputRoutes(taskOutputs, {
       resolveHtmlReply: resolveKeptVisualReply,
       taskGraph: context.taskGraphService,
+      authorOf: changeAuthorOf,
       sessionOutputs: context.orchestrationService.sessionOutputs,
       readAuthorityForRequest: conversationReadAuthorityForRequest,
       canReadSession: (sessionId, authority) =>
@@ -7326,9 +7381,38 @@ export function configureRuntimeRoutes(
     '/api/tasks',
     createTaskRelationshipRoutes(
       context.taskGraphService,
+      changeAuthorOf,
       taskRelationshipAuthority,
     ),
   );
+  if (context.orchestrationEventStore)
+    context.app.route(
+      '/api/tasks',
+      createTaskHistoryRoutes({
+        graph: context.taskGraphService,
+        store: context.orchestrationEventStore.recordedChangesStore(),
+        access: taskRelationshipAuthority,
+        canReadPlan: async (request, taskId) => {
+          const plan = await projectTaskRoomRuntime?.document({
+            taskId,
+            request,
+          });
+          return plan?.kind === 'snapshot' || plan?.kind === 'delta';
+        },
+        chatTitle: (id) =>
+          context.orchestrationEventStore!.conversationTitle([id]),
+        canReadSession: (request, sessionId) =>
+          context.orchestrationService.canUserReadSession(
+            sessionId,
+            conversationReadAuthorityForRequest(request),
+          ),
+        readerId: (request) =>
+          conversationReadAuthorityForRequest(request).userId,
+        operatorId: LOCAL_OPERATOR_PRINCIPAL_ID,
+        authorOf: changeAuthorOf,
+        isPersonInClient: personInStationClientRequest,
+      }),
+    );
   const taskInboxProjection = context.orchestrationEventStore
     ? createTaskInboxProjection({
         graph: context.taskGraphService,
@@ -7339,6 +7423,7 @@ export function configureRuntimeRoutes(
         relationships: taskRelationshipAuthority,
         work: taskRoomWork,
         events: context.orchestrationEventStore,
+        isOperator: isOperatorInPersonNotAgent,
       })
     : undefined;
   // #4511: bound below, once the Automation ledger is composed.
@@ -7542,6 +7627,7 @@ export function configureRuntimeRoutes(
           conversationReadAuthorityForRequest(request).userId,
           request,
         ),
+      authorForRequest: changeAuthorOf,
       canReadSession: (sessionId, authority) =>
         context.orchestrationService.canUserReadSession(sessionId, authority),
       sessionInventory,
@@ -8013,6 +8099,7 @@ export function configureRuntimeRoutes(
           taskOutputs.validateFeedbackTarget(scope, target),
       },
       taskGraph: context.taskGraphService,
+      authorOf: changeAuthorOf,
       projectForId: (id) => {
         const project = context.projectService
           .listProjects()
@@ -9664,6 +9751,7 @@ export function configureRuntimeRoutes(
         if (!principal) return;
         return resolveTaskRoomContext(taskId, request, principal);
       },
+      planGiven: (taskId) => context.taskGraphService.planGiven(taskId),
     });
   }
   // Automations that target a conversation run there as a framed Station
@@ -10346,6 +10434,9 @@ export function configureRuntimeRoutes(
           roomConversation.waitForPublication(taskId),
         continued: (taskId) => roomConversation.reconcile(taskId),
         module: taskRoomWork,
+        onStarted: (task, request) => roomConversation.started(task, request),
+        onRecorded: (record, request, principal, moved) =>
+          roomConversation.recorded(record, request, principal, moved),
         busyTask: busyTaskReader({
           taskOfSession: (sessionId) =>
             context.orchestrationEventStore?.readProjectTaskRoomExecutionBinding(
@@ -10354,14 +10445,13 @@ export function configureRuntimeRoutes(
           authorize: authorizeTaskRoomWork,
           readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
         }),
-        onRecorded: (record, request, principal) =>
-          roomConversation.recorded(record, request, principal),
         admitReply: (input, request, principal) =>
           roomConversation.admission(input, request, principal),
         onReply: (input, request, principal) =>
           roomConversation.reply(input, request, principal),
         authorize: authorizeTaskRoomWork,
         resolveContext: resolveTaskRoomContext,
+        planGiven: (taskId) => context.taskGraphService.planGiven(taskId),
       },
       // #485: the receiver's durable attempt-claim owner, threaded through
       // the route seam into the tool's receiver-local path.
@@ -13036,6 +13126,8 @@ export function configureRuntimeRoutes(
     roomAgents: () => roomAgentRuntime?.module,
     coordinator: () => roomCoordinator?.store ?? null,
     terminals: () => context.scopedTerminals.sessions,
+    recordedChanges: () =>
+      context.orchestrationEventStore?.recordedChangesStore(),
     deviceShares: () => deviceShareStore,
     library: () => projectLibrary?.project.uploads,
     browser: () => browserService,
@@ -14519,7 +14611,9 @@ export function configureRuntimeRoutes(
       listKeptDeclaredPullRequests: (taskId) =>
         context.taskGraphService.listKeptDeclaredPullRequests(taskId),
       holdTaskForPullRequestWatch: (input) =>
-        context.taskGraphService.holdTaskForPullRequestWatch(input),
+        context.taskGraphService
+          .by({ kind: 'station', reason: 'pull_request_watch' })
+          .holdTaskForPullRequestWatch(input),
       // A Task names its Project by id or, for Tasks created against a
       // slug, by slug.
       project: (projectId) => {
@@ -15599,6 +15693,7 @@ export function configureRuntimeRoutes(
                   ),
                 project: (slug) => context.projectService.getProject(slug),
                 tasks: context.taskGraphService,
+                author: changeAuthorOf,
                 room: projectTaskRoomRuntime,
                 history: context.orchestrationEventStore.taskWriteBackStore(),
                 summary: (task) =>
@@ -15676,6 +15771,7 @@ export function configureRuntimeRoutes(
           conversationReadAuthorityForRequest(request).userId,
           request,
         ),
+      changeAuthorForRequest: changeAuthorOf,
       intentBindingDeps: {
         taskGraphService: context.taskGraphService,
         taskDispatcher: context.taskDispatcher,
@@ -17478,6 +17574,13 @@ export function configureRuntimeRoutes(
                 c as Parameters<typeof resolveOrchestrationRequestPrincipal>[0],
               ).id,
               c.req.raw,
+            ),
+          authorForRequest: (c) =>
+            changeAuthorOf(
+              c.req.raw,
+              resolveOrchestrationRequestPrincipal(
+                c as Parameters<typeof resolveOrchestrationRequestPrincipal>[0],
+              ),
             ),
           projectFolder: resolveWorkspacePath,
         },

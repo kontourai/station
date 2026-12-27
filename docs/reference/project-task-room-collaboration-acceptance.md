@@ -3,7 +3,7 @@
 `tests/project-task-room-collaboration.spec.ts` is the retained real-browser acceptance fixture for the personal Station Task room. It starts an isolated production server/UI, creates a Project and Task through shipped HTTP/UI entry points, pairs a second browser as a distinct device, and targets the rendered Task workspace rather than injected pane props.
 
 In the [guest Task journey](../../tests/project-guest-shared-task-live.spec.ts),
-the operator sends a message and edits the brief in a private Task.
+the operator sends a message and edits the plan in a private Task.
 **Share** opens setup. **Enable sharing** must leave the Project’s invitation
 and publication lists empty. With Task collaboration enabled, the operator
 reviews the Project name, Task title and current members in both themes.
@@ -16,7 +16,7 @@ published Tasks the link opens. An unpublished Task in the same Project
 stays out of the list. The recipient sees the role before sign-in without
 any of the three Task titles. The operator also copies a member link. Its
 fragment must contain only the Project and publication IDs. Before joining,
-a signed-out browser sees sign-in and no invitation or Brief. An incomplete
+a signed-out browser sees sign-in and no invitation or plan. An incomplete
 link offers **Shared Projects** without retrying a missing invitation. Verify
 **Show** and **Hide** with an empty password field before entering a password. A second browser creates an account, accepts the invitation and
 requests access. The operator reviews the request in **Devices** and selects
@@ -24,7 +24,7 @@ the guest's Project access. The isolated home has no trusted consent origin.
 The test checks the command offered by the dialog and runs the host CLI with
 the displayed number, explicit local endpoint and noninteractive confirmation.
 This leaves the [owner passkey path](../guides/operator-passkeys.md) untested.
-The guest lands on the brief, activates **Check access** with Enter and still sees
+The guest lands on the plan, activates **Check access** with Enter and still sees
 a read-only Task. The operator finds the browser by its approved account,
 checks its current grant and chooses **Participate in shared Projects**.
 The test saves each theme through Appearance and reopens Devices at 390 and
@@ -60,18 +60,18 @@ holds back a height change to verify the last loaded message stays in view
 until a reader scrolls up or a new reply arrives. The operator posts another message.
 Both readers keep their place, the Commenter keeps a selected draft and
 the Viewer keeps selected message text. **New messages** takes each reader
-to the end independently by keyboard or touch. Returning from the Brief
+to the end independently by keyboard or touch. Returning from the plan
 and refreshing the Task must restore the Commenter's place and draft
 when access still holds. Repeat at 390 and 1440 pixels in each saved theme.
 
 The Commenter returns from the Task to its Project and the Project list, then reopens
-the same Brief with the keyboard. The unpublished Task must stay absent.
+the same plan with the keyboard. The unpublished Task must stay absent.
 The Project must offer **My access** without making an administration request
 or showing a panel about controls the Commenter cannot use.
 
 Closing the invitation returns focus to the sharing button and leaves the
-operator's Brief editor reachable. Save a new time while both guests read
-the Brief. Both must see the change within 15 seconds without reloading.
+operator's plan editor reachable. Save a new time while both guests read
+the plan. Both must see the change within 15 seconds without reloading.
 The Commenter's unsent text and keyboard focus must survive the update.
 Before saving, the Commenter cancels navigation and keeps the draft.
 A later withdrawal must clear the view even with an unsent reply, without
@@ -82,7 +82,7 @@ membership must also remove that action and the Project name.
 | When the operator chooses **Revoke sharing** | What must disappear before navigation |
 | --- | --- |
 | Commenter reading Chat | Visible messages and the editable reply field |
-| Viewer reading Brief | Visible brief text |
+| Viewer reading plan | Visible brief text |
 
 The test gives each open view 15 seconds to clear, less than one idle
 heartbeat. Both browsers reopen their saved links and see the recovery state. History
@@ -112,14 +112,14 @@ presentation only; those fixture actors are not a real two-account browser
 journey or a deployed/native acceptance receipt.
 
 The brief review case uses two tabs of the same operator account. One tab edits
-and saves the brief. In the other, **Preview brief** reads the saved content.
+and saves the plan. In the other, **Preview brief** reads the saved content.
 After another edit, Send must show the updated text before any delegation.
 The case supplies a selectable agent through a discovery fixture and blocks
 delegation. It checks the decision in both themes at 390 and 1440 pixels.
 It does not exercise provider delivery or an invited member's compute access.
 
 The workspace opens on **Overview**. **Chat**, **Plan** and **Details** remain directly
-accessible. **Linked chats** on Overview opens authorized Agent conversations. The selected view is retained in
+accessible. **Chats** on Overview opens authorized Agent conversations. The selected view is retained in
 the URL through authority re-verification; protected pane state is recreated
 for the current authority and Task incarnation.
 
@@ -129,7 +129,7 @@ watch/follow fixture commands and local-input stop; exact revision-bound cursor/
 document convergence over the shared SSE connection; revoked-device access recovery with protected editing and sending controls removed; autosaves leaving immutable revision links unrequested; and same-home SQLite
 restoration after a full server restart. While both browsers are offline, the
 fixture restarts Station to close existing streams, then uses the dispatcher
-to publish a new Brief revision. Reconnect checks the selected
+to publish a new plan revision. Reconnect checks the selected
 Plan tab, the updated preview when shown, and the exact text and revision in
 both editors. Both viewers must join and announce exactly once in the same
 new generation and see only themselves, each other and the Agent. After
@@ -140,9 +140,9 @@ draft or edit-mode continuity across authority re-verification. After restart,
 the fixture waits for the viewer's published presence before issuing heartbeat;
 recovered live snapshots must contain no old cursors or follow panes.
 
-After the owner recovers the saved Brief and room history, the revoked
+After the owner recovers the saved plan and room history, the revoked
 browser opens the original Task link again. It must show the connection
-screen without the Task title, Brief, message, editor or composer. The
+screen without the Task title, plan, message, editor or composer. The
 original Device credential must return 401 for the same room read that
 returned 200 before revocation.
 

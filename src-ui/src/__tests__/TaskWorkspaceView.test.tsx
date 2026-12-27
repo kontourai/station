@@ -5,7 +5,11 @@
 import { createHash, webcrypto } from 'node:crypto';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import type { TaskCodeReviewView } from '@kontourai/station-contracts/task-review';
-import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
+import type { TaskRoomWorkList } from '@kontourai/station-contracts/task-room-work';
+import type {
+  OrchestrationSessionSummary,
+  TaskListRecord,
+} from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import type { FlowGateEvaluationProjection } from '@kontourai/station-sdk/flow-gate-evaluations';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
@@ -33,6 +37,7 @@ import {
 } from 'vitest';
 import { trackTempDirs } from '../../../src-server/__test-utils__/temp-dirs';
 import { PageFrame } from '../components/page-frame';
+import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import {
   codingDiffProcessFixture as codingDiffFixture,
   THREE_NEW_FILES,
@@ -50,7 +55,7 @@ vi.mock('../views/task-workspace/TaskRelationships', async (importOriginal) => {
       props: Parameters<typeof original.TaskRelationships>[0],
     ) =>
       props.kind === 'work-chats' ? (
-        <section aria-label="Linked chats" />
+        <section aria-label="Chats" />
       ) : (
         <original.TaskRelationships {...props} />
       ),
@@ -63,6 +68,9 @@ vi.mock(
       typeof import('@kontourai/station-sdk/task-relationships')
     >()),
     useTaskChildrenQuery: () => ({ isSuccess: true, data: { children: [] } }),
+    // Its own behavior is task-history.test.tsx. A failed read would add an
+    // alert to Details in the middle of another test.
+    useTaskHistoryQuery: () => ({ isLoading: true }),
   }),
 );
 vi.mock('../views/task-workspace/TaskWriteBackSection', () => ({
@@ -196,8 +204,29 @@ const starterQueryClient = vi.hoisted(() => ({
   setQueryData: vi.fn(),
   invalidateQueries: vi.fn(async () => {}),
 }));
+const completed: OrchestrationSessionSummary = {
+  threadId: 'session-alpha',
+  provider: 'claude',
+  status: 'ready',
+  lifecycleState: 'completed',
+  displayTitle: 'Release checks',
+  lifecycleChangedAt: '2026-07-19T00:04:00.000Z',
+  controlMode: 'station-owned',
+  answerability: { answerable: true },
+  isLoaded: true,
+  isPersisted: true,
+  eventCount: 2,
+  createdAt: '2026-07-19T00:00:00.000Z',
+  updatedAt: '2026-07-19T00:04:00.000Z',
+};
+let projectTasks: TaskListRecord[] | undefined;
+let roomRequests: TaskRoomWorkList | undefined;
 let taskSessionSummaries: OrchestrationSessionSummary[] | undefined = [];
 let taskExecutionEvents: CanonicalRuntimeEvent[] = [];
+/** The latest turn of a run at work, as the Overview reads it. */
+let runActivity:
+  | { events: { sequence: number; event: object }[]; session: unknown }
+  | undefined;
 vi.mock('../hooks/orchestration/useSessionTranscriptEvents', () => ({
   useSessionTranscriptEvents: () => ({
     events: taskExecutionEvents,
@@ -224,6 +253,14 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     isPending: false,
     error: null,
     mutate: vi.fn(),
+  }),
+  // A finished Task offers its lessons; their own file tests them.
+  useTaskLearningQuery: () => ({
+    data: undefined,
+    isLoading: true,
+    isFetching: true,
+    error: null,
+    refetch: vi.fn(),
   }),
   useTaskCodeReviewQuery: () => ({
     data: taskReviewView,
@@ -293,6 +330,10 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useQueryClient: () => starterQueryClient,
   useTaskGraphQuery: () => queryResult,
   useOrchestrationSessionsQuery: () => ({ data: taskSessionSummaries }),
+  useOrchestrationSessionActivityQuery: () => ({ data: runActivity }),
+  useTasksQuery: () => ({ data: projectTasks }),
+  taskQueries: { list: () => ({ queryKey: ['tasks'] }) },
+  useTaskRoomAgentRequestsQuery: () => ({ data: roomRequests }),
   useTaskPullRequestFactsQuery: () => ({ data: undefined }),
   useTaskWorkItemQuery: (taskId: string) => useTaskWorkItemQuery(taskId),
   // The Task memory panel's own behavior is TaskMemoryPanel.test.tsx.
@@ -697,6 +738,8 @@ describe('TaskWorkspaceView', () => {
     chatHold.held = false;
     chatHold.reads = [];
     taskSessionSummaries = [];
+    projectTasks = undefined;
+    roomRequests = undefined;
     taskExecutionEvents = [];
     featurePreviews = [];
     flowPreview = false;
@@ -957,7 +1000,7 @@ describe('TaskWorkspaceView', () => {
     expect(window.location.pathname).toBe('/tasks/other');
   });
 
-  test('opens on Overview and preserves the live plan draft across Task views', () => {
+  test('opens on Overview and preserves the live plan draft across Task views', async () => {
     roomDocumentResult.data = {
       kind: 'snapshot',
       revision: 'r1',
@@ -984,23 +1027,23 @@ describe('TaskWorkspaceView', () => {
     ).toBe('true');
     expect(screen.getByRole('tab', { name: 'Overview' }).tabIndex).toBe(0);
     expect(screen.getByRole('tab', { name: 'Plan' }).tabIndex).toBe(-1);
-    expect(screen.queryByRole('textbox', { name: 'Task brief' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Plan' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
     expect(screen.getByRole('tab', { name: 'Chat' }).tabIndex).toBe(-1);
     expect(screen.getByRole('tab', { name: 'Plan' }).tabIndex).toBe(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit brief' }));
-    const editor = screen.getByRole('textbox', { name: 'Task brief' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit plan' }));
+    const editor = screen.getByRole('textbox', { name: 'Plan' });
     fireEvent.change(editor, { target: { value: '# Goal\nA revised room' } });
     fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
     expect(
       (
         screen.getByRole('textbox', {
-          name: 'Task brief',
+          name: 'Plan',
         }) as HTMLTextAreaElement
       ).value,
     ).toBe('# Goal\nA revised room');
-    expect(screen.getByRole('textbox', { name: 'Task brief' })).toBe(editor);
+    expect(screen.getByRole('textbox', { name: 'Plan' })).toBe(editor);
     expect(new URLSearchParams(window.location.search).get('taskView')).toBe(
       'plan',
     );
@@ -1010,9 +1053,11 @@ describe('TaskWorkspaceView', () => {
     expect(window.location.pathname).toBe(
       '/projects/project-alpha/tasks/task-alpha',
     );
-    expect(screen.getByRole('textbox', { name: 'Task brief' })).toBe(editor);
+    expect(screen.getByRole('textbox', { name: 'Plan' })).toBe(editor);
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
-    expect(screen.getByRole('heading', { name: 'Activity' })).toBeTruthy();
+    expect(
+      await screen.findByRole('region', { name: 'Who should work on it?' }),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
     expect(screen.getByText('Raw room history')).toBeTruthy();
     expect(screen.queryByRole('tab', { name: 'Task document' })).toBeNull();
@@ -1650,26 +1695,57 @@ describe('TaskWorkspaceView', () => {
     expect(screen.getByText(/Task room is unavailable/i)).toBeTruthy();
   });
 
-  test('the Task header drops Not started after a confirmed room request without repeating the stored status', () => {
+  test('the status button says who is working, and nobody only when every chat was read', () => {
     const unassigned = { sessionId: undefined, agentId: undefined };
     queryResult.data = graph(unassigned);
     const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
-      openDetails: false,
+      openDetails: true,
     });
-    expect(screen.getByText('Not started')).toBeTruthy();
-    queryResult.data = graph({ ...unassigned, hasDispatchedRoomRequest: true });
+    const status = (words: string) =>
+      screen.getByRole('button', { name: `Status: ${words}. Change status` });
+    const list = (over: object) => {
+      projectTasks = [{ ...queryResult.data.task, ...over }];
+      view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    };
+    expect(status('In progress')).toBeTruthy();
+    list({ workChatConversationIds: [] });
+    expect(status('In progress')).toBeTruthy();
+    list({ workChatConversationIds: [], allWorkChatsReadable: true });
+    expect(status('In progress · nobody working')).toBeTruthy();
+
+    taskSessionSummaries = [
+      {
+        ...completed,
+        threadId: 'asked',
+        lifecycleState: 'running',
+        hasActiveTurn: true,
+      },
+    ];
+    list({ workChatConversationIds: ['asked'] });
+    expect(status('In progress · Claude Code is working')).toBeTruthy();
+    // The same chat on two Tasks says nothing about either.
+    projectTasks = [...projectTasks!, { ...projectTasks![0], id: 'task-beta' }];
     view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
-    expect(screen.queryByText('Not started')).toBeNull();
+    expect(status('In progress')).toBeTruthy();
+  });
+
+  test.each([
+    ['starting', 'In progress · An agent is starting'],
+    ['refused', 'In progress'],
+    ['indeterminate', 'In progress'],
+    ['dispatched', 'In progress'],
+  ] as const)('a request that is %s reads "%s"', (state, words) => {
+    queryResult.data = graph({ sessionId: undefined, agentId: undefined });
+    roomRequests = {
+      kind: 'available',
+      records: [{ state, agentId: 'gone', sessionId: 'asked' } as never],
+    };
+    render(<TaskWorkspaceView taskId="task-alpha" />);
     expect(
       screen.getByRole('button', {
-        name: 'Status: In progress. Change status',
+        name: `Status: ${words}. Change status`,
       }),
     ).toBeTruthy();
-    const activity = within(
-      view.container.querySelector<HTMLElement>('.task-room-attention')!,
-    );
-    expect(activity.queryByText('In progress')).toBeNull();
-    expect(activity.getByText('agent/task-alpha')).toBeTruthy();
   });
 
   test('an unassigned To do Task starts one request for the explicitly chosen agent in the same Project and Task', async () => {
@@ -1768,9 +1844,11 @@ describe('TaskWorkspaceView', () => {
     openAnswerDetails();
 
     expect(
-      within(screen.getByRole('region', { name: 'Answer details' })).getByText(
-        'The exact completed answer.',
-      ),
+      within(
+        screen.getByRole('article', {
+          name: 'Answer: The exact completed answer.',
+        }),
+      ).getByText('The exact completed answer.'),
     ).toBeTruthy();
     expect(
       screen.getByLabelText('Answer provenance for turn turn-answer'),
@@ -2029,10 +2107,9 @@ describe('TaskWorkspaceView', () => {
     expect(
       screen.getByRole('dialog').querySelector('.station-dialog__subtitle')
         ?.textContent,
-    ).toBe('Session session-a · turn turn-a');
-    fireEvent.click(
-      screen.getAllByRole('button', { name: /Session session-b/ })[0],
-    );
+    ).toBe('A');
+    expect(screen.queryByText(/Session session-|turn turn-/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'B' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(createAnswerSupportMutation.mutateAsync).not.toHaveBeenCalled();
   });
@@ -2279,9 +2356,11 @@ describe('TaskWorkspaceView', () => {
     openAnswerDetails();
 
     expect(
-      within(screen.getByRole('region', { name: 'Answer details' })).getByText(
-        'The answer is still readable.',
-      ),
+      within(
+        screen.getByRole('article', {
+          name: 'Answer: The answer is still readable.',
+        }),
+      ).getByText('The answer is still readable.'),
     ).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Inspect evidence' }),
@@ -3255,7 +3334,7 @@ describe('TaskWorkspaceView', () => {
     );
   });
 
-  test('Details holds the capability path and its Linked chats affordance opens Overview', () => {
+  test('Details holds the capability path and its Chats button opens Overview', () => {
     const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
       openDetails: false,
     });
@@ -3268,13 +3347,13 @@ describe('TaskWorkspaceView', () => {
     const path = screen.getByRole('region', {
       name: 'Capabilities and evidence',
     });
-    fireEvent.click(within(path).getByRole('button', { name: 'Linked chats' }));
+    fireEvent.click(within(path).getByRole('button', { name: 'Chats' }));
     expect(
       screen
         .getByRole('tab', { name: 'Overview' })
         .getAttribute('aria-selected'),
     ).toBe('true');
-    expect(screen.getByRole('region', { name: 'Linked chats' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Chats' })).toBeTruthy();
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Overview',
       'Chat',
@@ -3428,7 +3507,14 @@ describe('TaskWorkspaceView', () => {
         render(<TaskWorkspaceView taskId="task-alpha" />, {
           openDetails: false,
         });
-        expect(screen.getByText('Waiting on you')).toBeTruthy();
+        expect(
+          screen.getByRole('button', {
+            name: 'Status: In progress. Change status',
+          }),
+        ).toBeTruthy();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'See the request' }),
+        );
         if (source === 'unrelated') {
           expect(
             screen.queryByRole('region', { name: 'Approvals waiting on you' }),
@@ -3440,11 +3526,6 @@ describe('TaskWorkspaceView', () => {
         const approvals = within(overview).getByRole('region', {
           name: 'Approvals waiting on you',
         });
-        expect(
-          approvals.compareDocumentPosition(
-            within(overview).getByRole('heading', { name: 'Goal' }),
-          ) & Node.DOCUMENT_POSITION_FOLLOWING,
-        ).toBeTruthy();
         expect(
           await within(approvals).findByRole('button', { name: 'Deny' }),
         ).toBeTruthy();
@@ -3469,48 +3550,256 @@ describe('TaskWorkspaceView', () => {
     },
   );
 
-  const completed: OrchestrationSessionSummary = {
-    threadId: 'session-alpha',
-    provider: 'claude',
-    status: 'ready',
-    lifecycleState: 'completed',
-    displayTitle: 'Release checks',
-    lifecycleChangedAt: '2026-07-19T00:04:00.000Z',
-    controlMode: 'station-owned',
-    answerability: { answerable: true },
-    isLoaded: true,
-    isPersisted: true,
-    eventCount: 2,
-    createdAt: '2026-07-19T00:00:00.000Z',
-    updatedAt: '2026-07-19T00:04:00.000Z',
-  };
-
   test('a canceled Task keeps its status while its current run is unreadable and after it finishes', () => {
     queryResult.data = graph({ status: 'canceled' });
     taskSessionSummaries = undefined;
     const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
       openDetails: false,
     });
-    const activity = within(
-      view.container.querySelector<HTMLElement>('.task-room-attention')!,
-    );
-    expect.soft(activity.queryByText('Not started')).toBeNull();
     const original = { ...completed, currentSessionId: 'session-beta' };
     taskSessionSummaries = [original];
     view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
-    expect.soft(activity.queryByText('Run status unavailable')).toBeTruthy();
     taskSessionSummaries = [
       original,
       { ...completed, threadId: 'session-beta' },
     ];
     view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
-    expect(activity.getByText('Idle')).toBeTruthy();
     expect(
       screen.getByText('Canceled', { selector: 'summary span' }),
     ).toBeTruthy();
   });
 
-  test('Activity merges kept answers, file outputs, pull requests and Task sessions newest first', async () => {
+  test('a Task nobody works on offers an agent, and leads to the chat to ask one', async () => {
+    queryResult.data = graph({ sessionId: undefined });
+    projectTasks = [
+      {
+        ...queryResult.data.task,
+        workChatConversationIds: [],
+        allWorkChatsReadable: true,
+      },
+    ];
+    render(<TaskWorkspaceView taskId="task-alpha" />, { openDetails: false });
+    const next = await screen.findByRole('region', {
+      name: 'Nobody is working on it yet',
+    });
+    fireEvent.click(within(next).getByRole('button', { name: 'Ask an agent' }));
+    expect(
+      screen.getByRole('tab', { name: 'Chat' }).getAttribute('aria-selected'),
+    ).toBe('true');
+  });
+
+  test.each([
+    ['phone', true],
+    ['computer', false],
+  ])(
+    'on a %s, the agent at work is where the reader looks first',
+    (_, phone) => {
+      const matchMedia = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        matches: phone && query === MOBILE_MEDIA_QUERY,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      onTestFinished(() => {
+        window.matchMedia = matchMedia;
+      });
+      runActivity = {
+        events: [
+          {
+            sequence: 1,
+            event: {
+              method: 'turn.started',
+              turnId: 'turn-now',
+              createdAt: '2026-07-19T00:03:00.000Z',
+            },
+          },
+        ],
+        session: { lifecycleState: 'running' },
+      };
+      onTestFinished(() => {
+        runActivity = undefined;
+      });
+      queryResult.data = graph({ status: 'in_progress' });
+      taskSessionSummaries = [
+        {
+          ...completed,
+          status: 'running',
+          lifecycleState: 'running',
+          hasActiveTurn: true,
+          activeTurnId: 'turn-now',
+        },
+      ];
+      render(<TaskWorkspaceView taskId="task-alpha" />, { openDetails: false });
+      const next = screen.getByRole('region', {
+        name: 'Claude Code is working',
+      });
+      expect(
+        within(next).getByRole('button', { name: 'Open chat' }),
+      ).toBeTruthy();
+      expect(within(next).getByRole('button', { name: 'Stop' })).toBeTruthy();
+      expect(within(next).getByText(/^since \d/)).toBeTruthy();
+      const goal = within(
+        screen.getByRole('tabpanel', { name: 'Overview' }),
+      ).getByRole('heading', { name: 'Goal' });
+      expect(
+        Boolean(
+          next.compareDocumentPosition(goal) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+      ).toBe(phone);
+    },
+  );
+
+  test.each([
+    ['its result', true],
+    ['that nothing was kept', false],
+  ])(
+    'on a phone, a finished Task says %s above its goal, and the place is kept while it is read',
+    async (_, kept) => {
+      const matchMedia = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        matches: query === MOBILE_MEDIA_QUERY,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      onTestFinished(() => {
+        window.matchMedia = matchMedia;
+      });
+      queryResult.data = graph({ status: 'done' });
+      turnReferencesResult.data = [];
+      taskOutputsResult.data = kept ? [taskOutput()] : [];
+      render(<TaskWorkspaceView taskId="task-alpha" />, {
+        openDetails: false,
+      });
+      const overview = screen.getByRole('tabpanel', { name: 'Overview' });
+      const goal = within(overview).getByText('Goal').closest('[hidden]');
+      // A file that is known already is there at once; only the goal waits.
+      expect(overview.firstElementChild?.getAttribute('aria-busy')).toBe(
+        kept ? null : 'true',
+      );
+      expect(goal).not.toBeNull();
+      const said = kept
+        ? await screen.findByRole('region', { name: 'What came of it' })
+        : await screen.findByText('Nothing was kept from this Task.');
+      expect(overview.firstElementChild).toBe(said);
+      await waitFor(() => expect(goal?.hasAttribute('hidden')).toBe(false));
+    },
+  );
+
+  test.each([
+    ['finished', 'cannot be read', 'done', { error: new Error('offline') }],
+    ['finished', 'is read again later', 'done', { isLoading: false }],
+    ['reviewed', 'is read again later', 'review', { isLoading: false }],
+  ] as const)(
+    'on a phone, a %s Task shows its goal when its result %s',
+    async (_, __, status, then) => {
+      const matchMedia = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        matches: query === MOBILE_MEDIA_QUERY,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      onTestFinished(() => {
+        window.matchMedia = matchMedia;
+      });
+      queryResult.data = graph({ status });
+      turnReferencesResult.data = undefined;
+      turnReferencesResult.isLoading = true;
+      const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
+        openDetails: false,
+      });
+      const overview = screen.getByRole('tabpanel', { name: 'Overview' });
+      const goal = within(overview).getByText('Goal');
+      expect(goal.closest('[hidden]')).not.toBeNull();
+      Object.assign(turnReferencesResult, { isLoading: false, ...then });
+      view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+      await waitFor(() => expect(goal.closest('[hidden]')).toBeNull());
+      // Every later read asks again who may see an answer.
+      Object.assign(turnReferencesResult, {
+        isLoading: true,
+        error: undefined,
+      });
+      view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+      expect(goal.closest('[hidden]')).toBeNull();
+    },
+  );
+
+  test('a kept file says what it is and how old, and has the exact facts behind Details', () => {
+    taskOutputsResult.data = [
+      taskOutput({
+        title: 'Weekly order summary',
+        createdAt: new Date(Date.now() - 3_700_000).toISOString(),
+      }),
+    ];
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    const row = within(
+      screen.getByRole('list', { name: 'Task outputs' }),
+    ).getByRole('listitem');
+    expect(within(row).getByText('Text · 1h ago')).toBeTruthy();
+    const facts = within(row)
+      .getByText('Details', { selector: 'summary' })
+      .closest('details')!;
+    expect(facts.open).toBe(false);
+    for (const exact of ['local.md', 'text/plain', '23 B', /^sha256:a+$/])
+      expect(facts.contains(within(row).getByText(exact))).toBe(true);
+  });
+
+  test('on a phone, the box keeps its place above the goal while the runs are read', () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === MOBILE_MEDIA_QUERY,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    onTestFinished(() => {
+      window.matchMedia = matchMedia;
+    });
+    queryResult.data = graph({ status: 'in_progress' });
+    taskSessionSummaries = undefined;
+    render(<TaskWorkspaceView taskId="task-alpha" />, { openDetails: false });
+    const overview = screen.getByRole('tabpanel', { name: 'Overview' });
+    const box = overview.firstElementChild!;
+    expect(box.getAttribute('aria-busy')).toBe('true');
+    expect(box.getAttribute('data-coming')).toBe('agent');
+    expect(screen.queryByText(/Nobody is working/)).toBeNull();
+  });
+
+  test('of several agents, the one that needs an answer has the box; the others are one line', () => {
+    queryResult.data = graph({ status: 'in_progress', sessionId: undefined });
+    const running = {
+      ...completed,
+      status: 'running' as const,
+      lifecycleState: 'running' as const,
+      hasActiveTurn: true,
+    };
+    taskSessionSummaries = [
+      { ...running, threadId: 'first' },
+      { ...running, threadId: 'second' },
+      {
+        ...running,
+        threadId: 'asks',
+        lifecycleState: 'review_pending',
+        pendingReview: true,
+      },
+    ];
+    projectTasks = [
+      {
+        ...queryResult.data.task,
+        workChatConversationIds: ['first', 'second', 'asks'],
+      },
+    ];
+    render(<TaskWorkspaceView taskId="task-alpha" />, { openDetails: false });
+    const next = screen.getByRole('region', {
+      name: 'Claude Code needs your approval',
+    });
+    expect(within(next).getByText('2 more are working.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+  });
+
+  test('what an agent handed in is there to look at: answers, files and pull requests', async () => {
     taskSessionSummaries = [completed];
     turnReferencesResult.data = [
       {
@@ -3529,7 +3818,7 @@ describe('TaskWorkspaceView', () => {
       taskOutput({
         id: 'file-fixture',
         createdAt: '2026-07-19T00:02:00.000Z',
-        materialization: { fileName: 'checklist.txt' },
+        title: 'checklist.txt',
       }),
     ];
     const sdk = await import('@kontourai/station-sdk');
@@ -3556,29 +3845,13 @@ describe('TaskWorkspaceView', () => {
     );
     try {
       render(<TaskWorkspaceView taskId="task-alpha" />, { openDetails: false });
-      await screen.findByText('Kept PR #12');
-      const heading = screen.getByRole('heading', { name: 'Activity' });
-      const section = heading.closest('section');
-      expect(section).not.toBeNull();
-      expect(
-        within(section!)
-          .getAllByRole('listitem')
-          .map((row) => row.querySelector('span')?.textContent),
-      ).toEqual([
-        'Release checks finished',
-        'Kept PR #12',
-        'Kept checklist.txt',
-        'Kept an answer from Release checks',
-        'Started Release checks',
-      ]);
-      expect(
-        within(section!).queryByRole('heading', {
-          name: /Ready to review|Blockers/,
-        }),
-      ).toBeNull();
-      expect(
-        screen.getAllByRole('heading', { name: 'Ready to review' }),
-      ).toHaveLength(1);
+      const kept = await screen.findByRole('region', {
+        name: 'What came of it so far',
+      });
+      await within(kept).findByText(/#12/);
+      expect(kept.textContent).toContain('The checks passed.');
+      expect(kept.textContent).toContain('checklist.txt');
+      expect(screen.queryByText('Nobody is working on it yet')).toBeNull();
     } finally {
       if (previous) reader.mockImplementation(previous);
     }

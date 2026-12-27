@@ -962,8 +962,10 @@ per second. Hiding the tab or leaving the room cancels the pending mark.
 
 **Mounted Task path.** [TaskWorkspaceView](../../../src-ui/src/views/TaskWorkspaceView.tsx)
 mounts one `ProjectTaskRoomProvider` across Overview, Chat, Plan and Details.
-Overview shows status, completion criteria, subtasks, decisions, blockers and
-kept deliverables. The Linked chats section on Overview checks access to
+Overview shows the goal, completion criteria, decisions, blockers, subtasks and,
+in [TaskNext](../../../src-ui/src/views/task-workspace/TaskNext.tsx), what is
+next: an agent to ask, its run, its question or the kept deliverables. The
+Chats section on Overview checks access to
 each Agent conversation separately. Chat shows the Task room. Plan owns the
 autosaved document.
 
@@ -984,14 +986,21 @@ principal data and failed refreshes remain unavailable. Catalog setup is never
 execution admission or verification evidence. Collapsing inspection, leaving
 Details or disabling the preview unmounts the readers. It adds no engine,
 installer, execution journal or receipt store.
-`ProjectTaskRoomProvider` joins and publishes on mount and departs on teardown;
+`ProjectTaskRoomProvider` joins and publishes on mount and departs on teardown.
+It names its browser tab (`X-Station-Client-Session`), so the runtime takes a
+departure as a heartbeat while another of the person's tabs shows the Task.
+In a hidden tab it only stops its heartbeats, and the runtime records that lapse
+after 12 hours. Every live read drops people whose latest request is no longer
+current, and a membership change sends the new list to everyone watching.
 `TaskRoomEditorPane` stays mounted across tabs and autosaves through edit plans.
 `ProjectTaskRoomConversation` shows named, timed messages and agent threads.
 The provider serializes join, announce and departure across mount replacement.
 A new live room generation after restart triggers one fresh join and announcement
-for the same previously published viewer. A refusal leaves **Retry** available.
+for the same previously published viewer. After a refusal it
+tries again by itself, and **Try now** does so at once.
 Reannouncing an already-published viewer refreshes it. Expired departures settle before a renewed join replaces their handles. Legacy checkpoints can recover a retired handle only from a retained principal whose original announcement receipt matches; a different policy remains unavailable. Browser message history
-filters human presence lifecycle facts separately from the internal history.
+filters human presence lifecycle facts separately from the internal history, and
+reads on until a page is at least half full.
 Shared history pages retain their continuation cursor and human-only filter.
 Room dispatch records a human-authored title separately from the provider prompt
 that includes the brief. Failed runs retain retry and inspection controls.
@@ -1083,7 +1092,10 @@ Final coalescer disposal cancels retry timers and reports undelivered text;
 parking or recovery failures do not skip provider cleanup. History paging waits
 for query refreshes rather than canceling them to fetch another page.
 The request journal refreshes before fresh submissions and after acknowledgements.
-Live presence and history use room SSE. Publication reconciliation is coalesced
+Live presence and history use room SSE. A tab hidden for a while closes that
+stream and lapses from the room until it is shown
+([ADR 0018](../../adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md)).
+Publication reconciliation is coalesced
 and scheduled after HTTP responses. A bounded proposal cache and durable lookup
 skip duplicate writes and history notifications, including after restart. Only
 room-origin turns publish answers; private dock follow-ups stay private. Reply

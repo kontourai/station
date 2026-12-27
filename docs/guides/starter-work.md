@@ -72,10 +72,10 @@ A connected GitHub issue offers **Start Task**, which creates a Task with its
 description and latest comments in the shared document, or opens its existing
 open Task. Other provider items remain read-only.
 
-The Task workspace opens on **Overview** with status, completion criteria,
-Activity, Linked chats and any subtasks. **Chat** opens the shared discussion.
+The Task workspace opens on **Overview** with the goal, completion criteria,
+what is next, chats and any subtasks. **Chat** opens the shared discussion.
 **Plan** edits the autosaved document that supplies the goal and checklist.
-**Linked chats** opens Agent conversations with their own access rules.
+**Chats** on Overview opens Agent conversations with their own access rules.
 **Plan** also shows the linked tracker item, Task memory and, for a done Task,
 lessons for the Project. **Details** contains identity, workspace metadata,
 Basis, references and inspection.

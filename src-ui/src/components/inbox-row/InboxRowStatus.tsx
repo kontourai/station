@@ -89,6 +89,7 @@ export function WorkStatusLineText({ status }: { status: WorkStatus }) {
       <WorkRunDuration
         startedAt={status.turnStartedAt}
         quietSince={quietSince}
+        afterWord
       />
     ) : status.since !== undefined ? (
       <ElapsedDuration since={status.since} />

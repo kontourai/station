@@ -124,6 +124,12 @@ refresh on focus/remount; a hook opts one read back in with
 placeholder content from the answer for the new key. Preserve loading, empty,
 unavailable and error as different states.
 
+The server announces a change once and doesn't replay it. A tab that was hidden
+or lost its connection reads that data again when it reconnects. So a query key
+added to the server's table of changes also belongs in `DATA_CHANGED_KEYS`
+([listener](../../src-ui/src/hooks/useServerEventsListener.ts)); a test fails if
+it is missing there.
+
 For a list that can be refreshed by its reader, use
 [`ListRefresh`](../../src-ui/src/components/refresh/ListRefresh.tsx). The view
 supplies its current scope, the existing queries it needs to re-read, and its

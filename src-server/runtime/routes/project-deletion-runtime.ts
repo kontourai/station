@@ -13,6 +13,7 @@ import type { DeviceShareStore } from '../../services/devices/device-shares.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import type { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
 import type { NotificationService } from '../../services/notifications/notification-service.js';
+import type { RecordedChangesStore } from '../../services/orchestration/recorded-changes-store.js';
 import {
   livingProjects,
   ProjectDeletionCleanup,
@@ -57,6 +58,8 @@ export function composeProjectDeletion(deps: {
   terminals: () =>
     | Pick<TerminalSessions<Request>, 'deleteProject' | 'hasHistory'>
     | undefined;
+  /** Who changed what. The entries of its Tasks stay with them. */
+  recordedChanges: () => Pick<RecordedChangesStore, 'forget'> | undefined;
   /** Kept in memory while devices can be shared. */
   deviceShares: () => Pick<DeviceShareStore, 'forgetProject'> | undefined;
   /** `undefined` on a hosted Station. */
@@ -172,6 +175,13 @@ export function composeProjectDeletion(deps: {
             names.some((name) => name.toLowerCase() === slug.toLowerCase()),
           );
         },
+      },
+      {
+        name: 'record of changes',
+        run: ({ id }) =>
+          ready(deps.recordedChanges(), 'The record of changes').forget({
+            project: id,
+          }),
       },
       {
         name: 'browser',

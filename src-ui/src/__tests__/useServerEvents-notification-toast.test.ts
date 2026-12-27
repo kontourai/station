@@ -110,6 +110,7 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
       expect(playDeliveredNotificationSound).toHaveBeenCalledWith(
         'job-failure',
         expect.objectContaining({ 'job-failure': 'bell' }),
+        undefined,
       ),
     );
   });
@@ -144,6 +145,7 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
         expect(playDeliveredNotificationSound).toHaveBeenCalledWith(
           category,
           expect.any(Object),
+          undefined,
         ),
       );
     },

@@ -158,14 +158,14 @@ describe('deriveChatStatus — one status, by priority', () => {
         },
       },
     });
-    expect(waiting?.label).toBe('No progress');
+    expect(waiting?.label).toBe('Quiet');
     expect(waiting?.details).toContainEqual({
-      text: 'No progress',
+      text: 'Quiet',
       since: Date.parse('2026-09-29T00:00:00Z'),
     });
   });
 
-  test('the expanded silence detail reads like the row: "No progress · 4m"', () => {
+  test('the expanded silence detail reads like the row: "Quiet · 4m"', () => {
     vi.useFakeTimers();
     vi.setSystemTime(Date.parse('2026-09-29T00:04:10Z'));
     const waiting = deriveChatStatus({
@@ -188,8 +188,8 @@ describe('deriveChatStatus — one status, by priority', () => {
     const lines = Array.from(
       document.querySelectorAll('.chat-status-pill__details p'),
     ).map((line) => line.textContent);
-    expect(lines).toContain('No progress · 4m 10s');
-    expect(lines.join('|')).not.toMatch(/No progress for/);
+    expect(lines).toContain('Quiet · 4m 10s');
+    expect(lines.join('|')).not.toMatch(/quiet for/);
   });
 
   test('connection recovery outranks approvals and turn activity', () => {

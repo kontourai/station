@@ -12,8 +12,10 @@ import {
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { createTaskHistoryRoutes } from '../../../routes/orchestration/task-history.js';
 import { createTaskRelationshipRoutes } from '../../../routes/orchestration/task-relationships.js';
 import { createTaskRoutes } from '../../../routes/orchestration/tasks.js';
 import { DeploymentAuthenticationService } from '../../../services/identity/deployment-authentication-service.js';
@@ -114,6 +116,7 @@ async function fixture(
   });
   const work = new TaskRoomWorkModule(join(home, 'room-requests.json'));
   const inbox = createTaskInboxProjection({
+    isOperator: (request) => request.headers.get('operator') === 'yes',
     graph,
     work,
     events: store,
@@ -122,7 +125,10 @@ async function fixture(
       storage.listProjects().map((p) => storage.getProject(p.slug)),
   });
   const app = new Hono()
-    .route('/api/tasks', createTaskRelationshipRoutes(graph, adapters))
+    .route(
+      '/api/tasks',
+      createTaskRelationshipRoutes(graph, () => TEST_AUTHOR, adapters),
+    )
     .route(
       '/api/tasks',
       createTaskRoutes(graph, {
@@ -378,6 +384,75 @@ test('mounted composition uses real Conversation open/read authority, prepares l
   });
   h.seed('child');
   expect((await h.link('child')).status).toBe(404);
+});
+
+test('the history names each reader the linked chats they may open, and no other', async () => {
+  const h = await fixture();
+  const { task } = h;
+  for (const [id, principal] of [
+    ['chat', 'owner'],
+    ['private', 'other'],
+  ] as const) {
+    const linked = await h.app.request(`/api/tasks/${task.id}/work-chats`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', principal },
+      body: JSON.stringify({
+        operationId: `link-${id}`,
+        task: { taskId: task.id, taskCreatedAt: task.createdAt },
+        conversationId: id,
+        expectedRevision: 0,
+      }),
+    });
+    expect(linked.status, await linked.text()).toBe(200);
+  }
+  const record = h.store.recordedChangesStore();
+  record.finish(
+    record.begin('station-1', [
+      {
+        projectId: h.project.id,
+        task: { id: task.id, createdAt: task.createdAt },
+        texts: [
+          { field: 'chat', after: 'chat' },
+          { field: 'chat', after: 'private' },
+        ],
+        author: TEST_AUTHOR,
+      },
+    ]),
+  );
+  const app = new Hono().route(
+    '/api/tasks',
+    createTaskHistoryRoutes({
+      graph: h.graph,
+      store: record,
+      access: h.adapters,
+      chatTitle: (id) => `Title of ${id}`,
+      canReadSession: () => false,
+      canReadPlan: async () => false,
+      readerId: () => 'owner',
+      operatorId: 'human:local:operator',
+      authorOf: () => TEST_AUTHOR,
+      isPersonInClient: () => true,
+    }),
+  );
+  const read = async (principal: string) => {
+    const response = await app.request(
+      `/api/tasks/${task.id}/history?taskCreatedAt=${encodeURIComponent(task.createdAt)}`,
+      { headers: { principal } },
+    );
+    const text = await response.text();
+    expect(response.status, text).toBe(200);
+    return { text, texts: JSON.parse(text).data.entries[0].texts };
+  };
+  const named = (id: string) => ({
+    field: 'chat',
+    link: 'added',
+    opens: { kind: 'chat', conversationId: id, title: `Title of ${id}` },
+  });
+  const unnamed = { field: 'chat', link: 'added' };
+  const owners = await read('owner');
+  expect(owners.texts).toEqual([named('chat'), unnamed]);
+  expect(owners.text).not.toContain('private');
+  expect((await read('other')).texts).toEqual([unnamed, named('private')]);
 });
 
 test.each([
@@ -743,4 +818,26 @@ test('task list omits chats whose Task admission disappeared and propagates unex
       workChatConversationIds: ['chat'],
     }),
   ]);
+});
+
+test('only the operator is told that every chat of a Task was read, and only when it was', async () => {
+  const h = await fixture();
+  const read = async (headers: Record<string, string>) => {
+    const response = await h.app.request('/api/tasks', { headers });
+    const body = (await response.json()) as {
+      data: { id: string; allWorkChatsReadable?: true }[];
+    };
+    const task = body.data.find((row) => row.id === h.task.id);
+    ok(task, 'Task list omitted the requested Task');
+    return task.allWorkChatsReadable;
+  };
+  const operator = { principal: 'owner', operator: 'yes' };
+  // A Task without any chat: everyone else is told nothing at all.
+  expect(await read(operator)).toBe(true);
+  expect(await read({ principal: 'owner' })).toBeUndefined();
+  expect((await h.link('chat')).status).toBe(200);
+  expect(await read(operator)).toBe(true);
+  expect(await read({ principal: 'owner' })).toBeUndefined();
+  // Someone who may not read that chat cannot claim to have read them all.
+  expect(await read({ principal: 'other', operator: 'yes' })).toBeUndefined();
 });

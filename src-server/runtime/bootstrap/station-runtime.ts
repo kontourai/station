@@ -302,8 +302,11 @@ import type { ProposedChangeService } from '../../services/projects/proposed-cha
 import { RepositoryAcquisitionService } from '../../services/projects/repository-acquisition-service.js';
 import { composeTaskBriefSource } from '../../services/projects/task-brief-source.js';
 import { composeTaskDispatcher } from '../../services/projects/task-dispatch-composition.js';
-import type { TaskDispatcher } from '../../services/projects/task-dispatcher.js';
-import { TaskGraphService } from '../../services/projects/task-graph-service.js';
+import type { AuthoredTaskDispatcher } from '../../services/projects/task-dispatcher.js';
+import {
+  type AuthoredTaskGraph,
+  TaskGraphService,
+} from '../../services/projects/task-graph-service.js';
 import { WorktreeOutputSettlementService } from '../../services/projects/worktree-output-settlement-service.js';
 import { WorktreeProvisioningService } from '../../services/projects/worktree-provisioning-service.js';
 import { createRemoteStationForwarder } from '../../services/remote-stations/remote-station-forwarder.js';
@@ -1523,7 +1526,7 @@ export class StationRuntime {
   private knowledgeService!: KnowledgeService;
   private knowledgeStoreProvider!: KnowledgeStoreProvider;
   private fileTreeService!: FileTreeService;
-  private readonly taskGraphService: TaskGraphService;
+  private readonly taskGraphService: AuthoredTaskGraph;
   private runtimeSearch?: RuntimeSearch;
   private searchAdmissionStopped = false;
   private searchRetirementRequired = false;
@@ -1532,7 +1535,7 @@ export class StationRuntime {
     'claim' | 'release' | 'status'
   >;
   private readonly resolveTaskDispatchWorkspace: WorkspacePathResolver;
-  private taskDispatcher!: TaskDispatcher;
+  private taskDispatcher!: AuthoredTaskDispatcher;
   /** #4003: the one exact-identity tracker reader (host `gh` login). */
   private readonly workItemObserver: WorkItemObserver =
     new GitHubWorkItemObserver();
@@ -2820,6 +2823,15 @@ export class StationRuntime {
         // #4507: a Task worktree is never removed while a Session in it has a
         // running turn. Read when finalization runs, not at construction.
         isWorkspaceBusy: (path) => this.isWorkspaceBusy(path),
+        stationId: () => this.stationEnvironmentId,
+        recordedChanges: {
+          store: this.orchestrationEventStore.recordedChangesStore(),
+          stationId: () => {
+            if (!this.stationEnvironmentId)
+              throw new Error('Station has not read its identity yet.');
+            return this.stationEnvironmentId;
+          },
+        },
       });
       this.promptSuggestions = new PromptSuggestions(
         () => this.configLoader.readAppConfigSync().promptSuggestions === true,
@@ -5508,6 +5520,10 @@ export class StationRuntime {
     const identity = await this.environmentSecurityService.initialize();
     this.logManagedCredentialSuspension();
     this.stationEnvironmentId = identity.environmentId;
+    // Not in the constructor: a history's entries name this Station.
+    this.trackTaskLifecycleWrite(this.assignmentClaimUpdates, () =>
+      this.taskGraphService.settleRecordedChanges(),
+    );
     try {
       await this.loadProjectSharing(identity.environmentId);
     } catch (error) {
@@ -6599,6 +6615,10 @@ export class StationRuntime {
           provider: 'task-dispatch',
           sourceSurface: 'e2e-task-room-control',
           fullAccessGrant: null,
+          author: {
+            kind: 'person',
+            person: { id: LOCAL_OPERATOR_PRINCIPAL_ID },
+          },
           ownerUserId: LOCAL_OPERATOR_PRINCIPAL_ID,
         });
         if (dispatched.kind !== 'dispatched')

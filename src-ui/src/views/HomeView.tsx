@@ -103,7 +103,10 @@ function BuiltinHome({ onNavigate }: Pick<HomeViewProps, 'onNavigate'>) {
   const model = useHomeViewModel(onNavigate);
   return (
     <HomeWorkspacePaneBindingProvider binding={{ model, onNavigate }}>
-      <WorkListsUpdatingProbe source={model.workUpdating} />
+      <WorkListsUpdatingProbe
+        source={model.workUpdating}
+        streamApiBase={model.apiBase}
+      />
       <HomeWorkspacePane
         descriptor={WORKSPACE_HOME_PANE_DESCRIPTOR}
         instance={WORKSPACE_HOME_PANE_INSTANCE}

@@ -824,6 +824,15 @@ contracts may differ. These are configured cadences, not delivery guarantees.
 including comments. Hidden pages defer the check until visible, focus or online
 signals; this is transport recovery, not physical-device qualification.
 
+A host can free the browser's connections while its page is not in use:
+`setSseRelease('all')` closes every open `fetchSSE` stream,
+`setSseRelease('secondary')` keeps the ones opened with `primary: true`, and
+`setSseRelease('none')` reconnects each at once from its last accepted event.
+A released stream reports a `StationStreamReleasedError` to `onError`, then
+calls `onRetry` when it resumes. All of these come from
+`@kontourai/station-sdk/client`. Station's web app uses them for
+[hidden tabs](../adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md).
+
 `applyACPStatusEvent(queryClient, payload, scope)` compares an ACP snapshot with
 the last applied status for `scope.apiBase` and `scope.authorityKey`. An unchanged
 reconnect does not refresh readiness queries. A changed snapshot invalidates
@@ -1030,11 +1039,11 @@ unrelated domains remain unchanged; a failed mutation does not invalidate them.
 
 `@kontourai/station-sdk/task-relationships` exports
 `useTaskChildrenQuery`, `useTaskWorkChatsQuery`,
-`useCreateTaskChildMutation`, `useSetTaskParentMutation`, and
-`useSetTaskWorkChatMutation`. The React-free client subpath
+`useTaskHistoryQuery`, `useCreateTaskChildMutation`, `useSetTaskParentMutation`,
+`useSetTaskWorkChatMutation` and `useRemoveTaskHistoryTextsMutation`. The React-free client subpath
 `@kontourai/station-sdk/client/task-relationships` exports
-`fetchTaskChildren`, `fetchTaskWorkChats`, `fetchTaskWorkChat`, `createTaskChild`, `setTaskParent`,
-and `setTaskWorkChat`. Clients require explicit `requestScope`; hooks additionally
+`fetchTaskChildren`, `fetchTaskWorkChats`, `fetchTaskWorkChat`, `fetchTaskHistory`,
+`createTaskChild`, `setTaskParent`, `setTaskWorkChat` and `removeTaskHistoryTexts`. Clients require explicit `requestScope`; hooks additionally
 require a current-authority predicate. Query keys include host, authority, Task
 ID and creation timestamp. Late responses after authority retirement reject the
 waiting caller and do not update relationship caches.
@@ -6230,7 +6239,9 @@ content, while retaining the observed HTTP status (usually 200).
   permission grant. A readable, confirmed independent room request adds
   `hasDispatchedRoomRequest: true`. Use it to distinguish recorded progress
   from a manual chat link. Only run evidence can establish live activity.
-  Older servers may omit both fields.
+  `allWorkChatsReadable: true` reaches only the Station's own operator, when
+  the IDs are every chat of the Task; without it, don't say that nobody works.
+  Older servers may omit these fields.
   If `openQuestionCountUnavailable` is true, keep the Task visible and
   report incomplete counts. With **Task Inbox actions** on, positive counts
   come with `openAutomationWaitIds`. Show automation questions only for

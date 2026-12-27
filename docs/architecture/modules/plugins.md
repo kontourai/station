@@ -305,10 +305,10 @@ emits `plugins:browser-admission-changed` with its name. In the browser,
 once a Station lists a plugin, treats a plugin whose code may have run in the
 window and that a successfully read listing no longer admits (turned off,
 removed, hidden or not ready, but not a row still activating or unreadable)
-as withdrawn, and re-checks admission whenever
-the general stream reopens. Every successful
-install, recovery or direct update records its installer and scope in
-[the attribution record](../../../src-server/services/plugins/plugin-install-attribution.ts),
+as withdrawn. Whenever the general stream reopens, it re-reads the list and
+rebuilds the registry if a plugin's admission, version or permissions changed.
+Every successful install, recovery or direct update records its installer and
+scope in [the attribution record](../../../src-server/services/plugins/plugin-install-attribution.ts),
 display and audit data only; removal clears it. The scope is always `station`
 until user and project plugins exist.
 

@@ -48,6 +48,7 @@ import { roomDraftKey, useRoomDraft } from '../components/room/useRoomDraft';
 import { useWritingOn } from '../components/room/useWritingOn';
 import { SplitPaneCompanion } from '../components/SplitPaneCompanion';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
+import { LiveStatusGlyph } from '../components/status/LiveStatusGlyph';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { openChatsStore } from '../contexts/open-chats-store';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
@@ -58,6 +59,7 @@ import { describeStationFailure } from '../utils/stationFailure';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
 import { TaskRoomAttachmentImages } from './TaskRoomAttachmentImages';
 import { type TaskAgentIntent, TaskRoomComposer } from './TaskRoomComposer';
+import { useAgentNeeds } from './useAgentNeeds';
 
 function RoomAnswer({
   text,
@@ -191,11 +193,14 @@ export function ProjectTaskRoomConversation({
   taskCreatedAt,
   threadAddress,
   active = true,
+  done = false,
 }: {
   taskId: string;
   projectSlug?: string;
   taskCreatedAt?: string;
   active?: boolean;
+  /** A done Task still takes notes, and says so where one is written. */
+  done?: boolean;
   threadAddress?: {
     id: string | undefined;
     open(id: string | undefined): void;
@@ -279,6 +284,7 @@ export function ProjectTaskRoomConversation({
         participant.publication === 'published' &&
         participant.actor.kind === 'agent',
     ) ?? [];
+  const agentNeeds = useAgentNeeds();
   // The Agent whose live work continues this execution's thread (#4800):
   // the room's own live participant record, never a guess.
   const workingOn = (sessionId: string) =>
@@ -674,6 +680,7 @@ export function ProjectTaskRoomConversation({
                   disabled={followup.isPending}
                   onOpen={() => changeThread(execution.sessionId)}
                   working={workingOn(execution.sessionId)}
+                  needs={agentNeeds(execution.sessionId)?.words}
                 />
               ) : undefined,
             actions: (
@@ -735,65 +742,80 @@ export function ProjectTaskRoomConversation({
   };
   const runningRows = running.length ? (
     <div className="task-room-live">
-      {running.map((participant) => (
-        <div
-          className="task-room-running"
-          role="status"
-          key={participant.actor.actorId}
-        >
-          <RoomAvatar name={participant.actor.label} agent />
-          <div className="task-room-running__main">
-            {participant.work.workState === 'blocked' ? (
-              <span className="task-room-running__line">
-                <strong>{participant.actor.label}</strong>
-                <span>Answer couldn't be posted</span>
-              </span>
-            ) : (
-              <span className="task-room-running__text">
+      {running.map((participant) => {
+        const needs = agentNeeds(participant.work.sessionId);
+        return (
+          <div
+            className="task-room-running"
+            role="status"
+            key={participant.actor.actorId}
+          >
+            <RoomAvatar name={participant.actor.label} agent />
+            <div className="task-room-running__main">
+              {participant.work.workState === 'blocked' ? (
                 <span className="task-room-running__line">
                   <strong>{participant.actor.label}</strong>
-                  <span>is {participant.work.workState}</span>
-                  <span className="task-room-live-dots" aria-hidden="true">
-                    <span />
-                    <span />
-                    <span />
-                  </span>
+                  <span>Answer couldn't be posted</span>
                 </span>
-                <TaskRoomRunningMeta work={participant.work} />
-              </span>
-            )}
-            <span className="task-room-running__actions">
-              {participant.work.workState === 'blocked' ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => void openRun(participant.work.sessionId)}
-                >
-                  Open full run
-                </Button>
               ) : (
-                <>
+                <span className="task-room-running__text">
+                  <span className="task-room-running__line">
+                    <strong>{participant.actor.label}</strong>
+                    {needs ? (
+                      <span className="task-room-running__needs">
+                        <LiveStatusGlyph kind="needs-you" />
+                        {needs.words}
+                      </span>
+                    ) : (
+                      <>
+                        <span>is {participant.work.workState}</span>
+                        <span
+                          className="task-room-live-dots"
+                          aria-hidden="true"
+                        >
+                          <span />
+                          <span />
+                          <span />
+                        </span>
+                      </>
+                    )}
+                  </span>
+                  <TaskRoomRunningMeta work={participant.work} />
+                </span>
+              )}
+              <span className="task-room-running__actions">
+                {participant.work.workState === 'blocked' ? (
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => void openRun(participant.work.sessionId)}
                   >
-                    Watch
+                    Open full run
                   </Button>
-                  <ConversationStopControl
-                    intent={{ kind: 'task', name: participant.actor.label }}
-                    capability={stopCapability}
-                    stopPending={stop.isPending}
-                    onCancel={() =>
-                      stop.mutateAsync(participant.work.sessionId)
-                    }
-                  />
-                </>
-              )}
-            </span>
+                ) : (
+                  <>
+                    <Button
+                      variant={needs ? 'secondary' : 'ghost'}
+                      size="sm"
+                      onClick={() => void openRun(participant.work.sessionId)}
+                    >
+                      {needs?.action ?? 'Watch'}
+                    </Button>
+                    <ConversationStopControl
+                      intent={{ kind: 'task', name: participant.actor.label }}
+                      capability={stopCapability}
+                      stopPending={stop.isPending}
+                      onCancel={() =>
+                        stop.mutateAsync(participant.work.sessionId)
+                      }
+                    />
+                  </>
+                )}
+              </span>
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   ) : undefined;
   const previousThread = useRef(thread);
@@ -956,8 +978,14 @@ export function ProjectTaskRoomConversation({
                     variant="prominent"
                     className="task-room-welcome"
                     icon={<MessageGlyph />}
-                    label="What’s next for this Task?"
-                    description="Leave a note for the room or ask an agent to work on this Task."
+                    label={
+                      done ? 'This Task is done' : 'What’s next for this Task?'
+                    }
+                    description={
+                      done
+                        ? 'You can still leave a note.'
+                        : 'Leave a note for the room or ask an agent to work on this Task.'
+                    }
                   />
                 ) : runningRows ? undefined : (
                   list.empty
@@ -983,6 +1011,7 @@ export function ProjectTaskRoomConversation({
           readable={capabilities?.historyRead === true}
           agentIntent={agentIntent}
           onAgentIntentHandled={clearAgentIntent}
+          done={done}
         />
       </SplitPaneCompanion>
       <DiscardModal />

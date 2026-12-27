@@ -170,7 +170,7 @@ export function TaskProposalCard({
             ? // The server's own words carry its capacity figure (#4007);
               // retrying cannot help, so no retry is promised.
               error.message
-            : 'Task creation or brief saving did not finish. Your proposal is kept. Retry Create Task to finish saving; an existing Task will be reused.',
+            : 'Task creation or saving its plan did not finish. Your proposal is kept. Retry Create Task to finish saving; an existing Task will be reused.',
       );
     }
   }

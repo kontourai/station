@@ -60,6 +60,7 @@ import {
 } from '@kontourai/station-shared/station-home-lifecycle';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TEST_AUTHOR } from '../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { adoptNativeEngineConnection } from '../../domain/agent-registry.js';
 import { ConfigLoader } from '../../domain/config-loader.js';
@@ -95,6 +96,7 @@ import type { LoadedLocalAccounts } from '../../services/identity/local-account-
 import { EventStore } from '../../services/orchestration/event-store.js';
 import type { RegistryTrustPolicyAuthority } from '../../services/plugins/registry-trust-policy.js';
 import type { ProjectMembershipService } from '../../services/projects/project-membership-service.js';
+import type { ChangeAuthor } from '../../services/projects/task-change-author.js';
 import { TaskGraphService } from '../../services/projects/task-graph-service.js';
 import { WorktreeProvisioningService } from '../../services/projects/worktree-provisioning-service.js';
 import { openRelayEnrollmentJournal } from '../../services/relay/relay-enrollment-journal.js';
@@ -1182,6 +1184,35 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       await vi.waitFor(() => expect(retry).toHaveBeenCalledTimes(1));
     } finally {
       retry.mockRestore();
+    }
+  });
+
+  // A history's entry names its Station, so settling needs the identity. The
+  // stale claims do not, and must not wait for it or fall with it.
+  it('settles the history of the Tasks once Station has read its identity', async () => {
+    home = await createSchemaHome('station-task-history-startup-');
+    const settle = vi.spyOn(
+      TaskGraphService.prototype,
+      'settleRecordedChanges',
+    );
+    const reconcile = vi.spyOn(
+      TaskGraphService.prototype,
+      'reconcileStaleAssignmentClaims',
+    );
+    try {
+      runtime = new StationRuntime({
+        projectHomeDir: home,
+        port: TEST_PORT,
+        host: '127.0.0.1',
+      });
+      await vi.waitFor(() => expect(reconcile).toHaveBeenCalledTimes(1));
+      expect(settle).not.toHaveBeenCalled();
+      await runtime.initialize();
+      expect(settle).toHaveBeenCalledTimes(1);
+      await expect(settle.mock.results[0]!.value).resolves.toBeUndefined();
+    } finally {
+      settle.mockRestore();
+      reconcile.mockRestore();
     }
   });
 
@@ -2286,7 +2317,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
           },
         );
 
-        const graph = Reflect.get(runtime, 'taskGraphService') as {
+        type Changes = {
           createTask(
             input: object,
             clientOrigin?: undefined,
@@ -2294,6 +2325,9 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
             authorize?: undefined,
             options?: { workItemProvenance?: 'project-board' },
           ): Promise<{ id: string; createdAt: string }>;
+        };
+        const graph = Reflect.get(runtime, 'taskGraphService') as {
+          by(author: ChangeAuthor): Changes;
           readTaskView(id: string): { workItemObservedAt?: string } | null;
           sameProject(a: string, b: string): boolean;
         };
@@ -2312,7 +2346,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         expect(graph.sameProject(project.slug, project.id)).toBe(true);
         expect(graph.sameProject(project.slug, 'another-project')).toBe(false);
         // As a board-checked `POST /api/tasks` records it (#4003 review F4).
-        const task = await graph.createTask(
+        const task = await graph.by(TEST_AUTHOR).createTask(
           {
             projectId: project.slug,
             title: 'Unjam the widgets',
@@ -2354,6 +2388,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         };
         await expect(
           dispatcher.dispatch(task.id, {
+            author: TEST_AUTHOR,
             agentId: 'tracker-agent',
             ownerUserId: 'human:local:operator',
             fullAccessGrant: null,

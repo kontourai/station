@@ -131,6 +131,13 @@ export * from './session-outputs';
 export * from './session-reads';
 export * from './skill-experiences';
 export * from './skills';
+export {
+  getSseRelease,
+  type SseRelease,
+  StationStreamReleasedError,
+  setSseRelease,
+  subscribeSseRelease,
+} from './sse-release';
 export * from './task-basis';
 export * from './task-outputs';
 export {

@@ -38,7 +38,7 @@ import {
 } from '@kontourai/station-contracts/task-resume';
 import { type Context, Hono } from 'hono';
 import {
-  type TaskGraphService,
+  type AuthoredTaskGraph,
   TaskResumeRefusedError,
 } from '../../services/projects/task-graph-service.js';
 import type { TaskFollowUpObservation } from '../../services/work-item-providers/task-follow-up-store.js';
@@ -48,7 +48,7 @@ const FOLLOW_UPS_SHOWN = 20;
 const PASSING_CONCLUSIONS = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
 
 export interface TaskResumeRouteDeps {
-  service: TaskGraphService;
+  service: AuthoredTaskGraph;
   /** The `task-resume` preview's live choice. */
   enabled(): boolean;
   /**
@@ -217,16 +217,18 @@ export function createTaskResumeRoutes(deps: TaskResumeRouteDeps) {
     const request = body as TaskResumeRequest;
     try {
       const clientOrigin = deps.clientOrigin(c.req.raw);
-      const data = await deps.service.resumeTask({
-        taskId: c.req.param('taskId'),
-        request,
-        principalId,
-        ...(clientOrigin ? { clientOrigin } : {}),
-        available: () => deps.enabled(),
-        authorize: (task) => deps.authorizeTask(c.req.raw, principalId, task),
-        isTaskSessionTurnActive: (ids) => deps.isTaskSessionTurnActive(ids),
-        leadOwnerOf: (sessionId) => deps.leadOwnerOf(sessionId),
-      });
+      const data = await deps.service
+        .by({ kind: 'person', person: { id: principalId } })
+        .resumeTask({
+          taskId: c.req.param('taskId'),
+          request,
+          principalId,
+          ...(clientOrigin ? { clientOrigin } : {}),
+          available: () => deps.enabled(),
+          authorize: (task) => deps.authorizeTask(c.req.raw, principalId, task),
+          isTaskSessionTurnActive: (ids) => deps.isTaskSessionTurnActive(ids),
+          leadOwnerOf: (sessionId) => deps.leadOwnerOf(sessionId),
+        });
       c.header('Cache-Control', 'private, no-store');
       return c.json({ success: true, data });
     } catch (error) {

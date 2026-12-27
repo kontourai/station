@@ -1090,22 +1090,30 @@ export function configureRuntimeSupportServices(
         },
       },
       onActionableMonitor: async (input) => {
-        const task = await context.taskGraphService.createTaskIdempotent(
-          {
-            projectId: input.projectId,
-            title: `Review ready: ${input.jobLabel}`,
-            description: input.prompt,
-            agentId: input.agentId,
-            createdBy: 'external-monitor',
-          },
-          'external-monitor',
-          `${input.jobId}:${input.fingerprint}`,
-        );
+        const author = {
+          kind: 'automation',
+          automation: `job:${input.jobId}`,
+          name: input.jobLabel,
+        } as const;
+        const task = await context.taskGraphService
+          .by(author)
+          .createTaskIdempotent(
+            {
+              projectId: input.projectId,
+              title: `Review ready: ${input.jobLabel}`,
+              description: input.prompt,
+              agentId: input.agentId,
+              createdBy: 'external-monitor',
+            },
+            'external-monitor',
+            `${input.jobId}:${input.fingerprint}`,
+          );
         const dispatched = await runWithUnattendedPrincipal(
           input.principal,
           input.principal.runId,
           () =>
             context.taskDispatcher.dispatch(task.id, {
+              author,
               agentId: input.agentId,
               // #4005: a dispatch naming an Agent but no provider now starts
               // the Agent's engine. A monitor keeps the seeded Session it

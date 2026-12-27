@@ -5,6 +5,7 @@ import type {
 } from '@kontourai/station-contracts/work-item-provider';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createWorkItemRoutes } from '../../../routes/orchestration/work-items.js';
 import { requiredPairingScope } from '../../../security/pairing-route-scopes.js';
@@ -182,6 +183,7 @@ function setup(provider: TrackerKind) {
     send,
     tasks,
     origin: () => undefined,
+    author: () => TEST_AUTHOR,
     providers: () => [],
     summary: () => 'Fixed',
     key: async () => ({

@@ -3,6 +3,7 @@ import {
   TASK_STATUSES,
   type TaskChildCreateInput,
   type TaskChildrenResult,
+  type TaskHistory,
   type TaskIdentity,
   type TaskParentMutationInput,
   type TaskParentMutationResult,
@@ -155,4 +156,109 @@ export function fetchTaskWorkChat(
     `${apiBase}${path(task.taskId)}/work-chats/${encodeURIComponent(conversationId)}?taskCreatedAt=${encodeURIComponent(task.taskCreatedAt)}`,
     bounded(options),
   ).then((response) => unwrap(response, chatResult));
+}
+
+const historyPerson = z.object({
+  name: z.string().max(512).optional(),
+  you: z.literal(true).optional(),
+  owner: z.literal(true).optional(),
+  former: z.literal(true).optional(),
+});
+const historyActor = z.discriminatedUnion('kind', [
+  historyPerson.extend({ kind: z.literal('person') }),
+  z.object({
+    kind: z.literal('agent'),
+    id: text.optional(),
+    name: z.string().max(512).optional(),
+    for: historyPerson.optional(),
+    unverified: z.literal(true).optional(),
+  }),
+  z.object({
+    kind: z.literal('automation'),
+    name: z.string().max(512).optional(),
+    setUpBy: historyPerson.optional(),
+  }),
+  z.object({ kind: z.literal('station'), reason: z.string().optional() }),
+  z.object({ kind: z.literal('unknown') }),
+]);
+const historyState = z.object({
+  at: z.iso.datetime(),
+  by: historyActor,
+  agent: z.object({ id: text, name: z.string().optional() }).optional(),
+  status: z
+    .object({
+      before: z.enum(TASK_STATUSES).optional(),
+      after: z.enum(TASK_STATUSES),
+    })
+    .optional(),
+});
+const history = z.object({
+  task: identity,
+  entries: z.array(
+    historyState.extend({
+      id: text,
+      kind: z.enum(['change', 'restored', 'gap']),
+      texts: z.array(
+        z.object({
+          field: text,
+          before: z.string().optional(),
+          after: z.string().optional(),
+          removed: z.literal(true).optional(),
+          link: z.enum(['added', 'taken_off']).optional(),
+          opens: z
+            .discriminatedUnion('kind', [
+              z.object({
+                kind: z.literal('chat'),
+                conversationId: text,
+                title: z.string().optional(),
+              }),
+              z.object({
+                kind: z.literal('task'),
+                taskId: text,
+                title: z.string(),
+              }),
+            ])
+            .optional(),
+        }),
+      ),
+      unconfirmed: z.literal(true).optional(),
+      textsRemovedBy: historyActor.optional(),
+    }),
+  ),
+  total: z.number().int().nonnegative(),
+  before: z.number().int().positive().optional(),
+  states: z.array(historyState),
+  complete: z.boolean(),
+  canRemoveTexts: z.boolean(),
+});
+
+/** Who changed the Task, newest first. `before` comes from the last answer. */
+export function fetchTaskHistory(
+  apiBase: string,
+  task: TaskIdentity,
+  page: { limit?: number; before?: number },
+  options: ScopedOptions,
+): Promise<TaskHistory> {
+  const query = new URLSearchParams({ taskCreatedAt: task.taskCreatedAt });
+  if (page.limit) query.set('limit', String(page.limit));
+  if (page.before) query.set('before', String(page.before));
+  return getJson(
+    `${apiBase}${path(task.taskId)}/history?${query}`,
+    bounded(options),
+  ).then((response) => unwrap(response, history));
+}
+
+/** Takes the old and new text of one change out of the history, for good. */
+export function removeTaskHistoryTexts(
+  apiBase: string,
+  task: TaskIdentity,
+  changeId: string,
+  options: ScopedOptions,
+): Promise<null> {
+  return mutateJson(
+    `${apiBase}${path(task.taskId)}/history/${encodeURIComponent(changeId)}/remove-texts`,
+    'POST',
+    bounded(options),
+    { taskCreatedAt: task.taskCreatedAt },
+  ).then((response) => unwrap(response, z.null()));
 }

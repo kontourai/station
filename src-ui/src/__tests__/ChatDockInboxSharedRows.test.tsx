@@ -1159,6 +1159,32 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
     }
   });
 
+  it.each([
+    ['Harbor Helper is working', 'Running', 'Working'],
+    ['Harbor Helper needs your approval', 'Needs attention', 'Needs you'],
+    ['In progress · nobody working', 'Ready', 'In progress'],
+    ['To do', 'Ready', 'To do'],
+  ] as const)(
+    'a Task’s narrow status column says "%s" briefly',
+    (state, lifecycleLabel, short) => {
+      renderSheetHost(
+        workItem({
+          id: 'task-id',
+          kind: 'task',
+          kindLabel: `Task · ${state}`,
+          lifecycleLabel,
+          chatSessionId: undefined,
+        }),
+      );
+      const row = screen.getByRole('button', {
+        name: /^Open task Shared row title/,
+      });
+      const word = row.querySelector('.inbox-row__word');
+      expect(word?.textContent).toBe(short);
+      expect(word?.getAttribute('title')).toBe(`Task · ${state}`);
+    },
+  );
+
   it('keeps Task identity actions separate from chat commands in mobile Details', async () => {
     enableInboxRowActions();
     renderSheetHost(
@@ -1769,8 +1795,8 @@ it.each([0, 1, 2])(
     expect(
       within(lane).getAllByRole('button', { name: /^Open task One outcome\b/ }),
     ).toHaveLength(1);
-    // The Tasks board's word: the Task names no run of its own (#5057).
-    expect(within(lane).getByText('Not started')).toBeTruthy();
+    // The chats are not in the session list here, so nobody is named.
+    expect(within(lane).getByText('In progress')).toBeTruthy();
     if (count)
       expect(
         within(lane).getByRole('button', {

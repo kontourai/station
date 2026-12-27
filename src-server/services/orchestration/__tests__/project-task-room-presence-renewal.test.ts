@@ -41,6 +41,7 @@ function open(path: string) {
   return { store, runtime };
 }
 const request = new Request('http://station');
+const LAPSED_MS = DEFAULT_LIVE_WORK_BOUNDS.ttlMs + 1;
 
 test('an expired viewer rejoins and announces before and after a runtime restart', async () => {
   let now = Date.now();
@@ -49,21 +50,27 @@ test('an expired viewer rejoins and announces before and after a runtime restart
   let owner = open(path);
   try {
     await owner.runtime.discover({ taskId: task.id, request });
-    for (let i = 0; i < 3; i++) {
+    // Someone back within a working day never left; after that they join anew.
+    for (const [away, joined, announced] of [
+      [0, 'joined', 'updated'],
+      [LAPSED_MS, 'refreshed', 'refreshed'],
+      [13 * 60 * 60 * 1000, 'joined', 'updated'],
+    ] as const) {
+      now += away;
       await expect(
         owner.runtime.live({ taskId: task.id, request, command: 'join' }),
       ).resolves.toMatchObject({
         kind: 'available',
-        result: { outcome: 'joined' },
+        result: { outcome: joined },
       });
       await expect(
         owner.runtime.live({ taskId: task.id, request, command: 'announce' }),
       ).resolves.toMatchObject({
         kind: 'available',
-        result: { outcome: 'updated' },
+        result: { outcome: announced },
       });
-      now += DEFAULT_LIVE_WORK_BOUNDS.ttlMs + 1;
     }
+    now += LAPSED_MS;
     await owner.runtime.close();
     owner.store.close();
     owner = open(path);

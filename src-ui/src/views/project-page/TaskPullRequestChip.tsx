@@ -2,8 +2,7 @@ import {
   describeTaskPullRequest,
   type TaskPullRequestFact,
 } from '@kontourai/station-contracts/task-lane';
-import { StatusChip } from '../../components/StatusChip';
-import { TASK_TONE } from './taskStatusPresentation';
+import { TaskStateChip } from './TaskStateChip';
 import './TaskPullRequestChip.css';
 
 export function TaskPullRequestChip({
@@ -28,10 +27,10 @@ export function TaskPullRequestChip({
       aria-describedby={describedBy}
       onClick={() => onOpen(fact)}
     >
-      <StatusChip tone={TASK_TONE[tone].badge}>
+      <TaskStateChip tone={tone}>
         PR #{fact.ref}
         {facts.length > 1 ? ` +${facts.length - 1}` : ''} · {word}
-      </StatusChip>
+      </TaskStateChip>
     </button>
   );
 }

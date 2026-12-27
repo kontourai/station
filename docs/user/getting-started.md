@@ -88,7 +88,7 @@ Choose **Preview brief** to see the saved text the request will include.
 If it changes before you send, choose **Use updated brief** or **Leave out brief**.
 Send the request. The Task moves from **To do** to **In progress**. If the Agent
 needs approval, review it on the Task’s **Overview** or in **Inbox**. Return to
-**Chat** to read the answer or reply in the same thread. **Linked chats** on
+**Chat** to read the answer or reply in the same thread. **Chats** on
 **Overview** lists the conversations attached to the Task.
 
 Agents asked in Tasks share the Project's folder, so only one of them works in
@@ -869,9 +869,9 @@ When several pull requests are linked, the matching one appears first.
 On a personal Station, enable **Work map** in
 [Feature previews](settings.md#feature-previews). In a Project's Overview,
 open **Work map** and select a Task to see its subtasks. Choose **Open room**
-for the conversation or **Plan** for decisions and the brief. On narrow screens use
-**Back to list** to return to the same filters. A Task's Overview also offers
-the map with that Task selected.
+for the conversation or **Plan** for the goal and decisions. On narrow screens use
+**Back to list** to return to the same filters. On a Task, choose
+**⋯ › Work map** to open the map with that Task selected.
 
 Choose **Graph** to trace the selected item. Follow a parent or subtask to
 refocus the graph, open a linked conversation, or select a PR to review it
@@ -909,14 +909,24 @@ so they can include delivery delays.
 
 In **Tasks**, use **Board** or **List** to see To do, In progress, In review
 and Done. Open a shelf for Blocked, Backlog or Canceled. On a phone, swipe or
-choose a lane. **Needs you** filters either view to Tasks waiting on you.
+choose a lane. **Needs you** filters either view to Tasks waiting on you, and
+opens a shelf that holds one.
 The view refreshes when Task-bound sessions change and when you return to the
 window.
 
 Open a Task to see its current status and the Agent’s activity. The status menu
 offers the moves available from that status. Marking a Task done or canceling it
-asks for confirmation. **Overview** puts a pending execution approval first and
-shows the plan’s goal, checklist, recent Activity and Linked chats. **Chat**
+asks for confirmation. **Overview** shows the plan’s
+goal and checklist, and beside them the one thing that is next:
+
+- **Ask an agent**, while nobody is working on the Task.
+- The agent at work, what it is doing, **Open chat** and **Stop**.
+- Its question, to answer in place, or **See the request** for an approval.
+  When several agents are on the Task, the one that needs you comes first.
+- What came of it: answers, files and pull requests.
+
+On a phone this comes first as soon as an agent is on the Task. **Chats** lists
+the Task's conversations; choose **Link a chat** to add one. **Chat**
 opens the Task discussion. Use **Edit plan** to change the shared Plan and
 **Details** to see workspace and run information. On the operator page, select
 **Share** to see how to share the Task or what setup is needed.
@@ -2004,7 +2014,7 @@ unavailable.
 
 1. Open a Project and choose **New Task**. The normal chat composer opens in **New Task** mode, focused for your idea. Use its Project control or **Run settings** to change the Agent, Model or Approval settings.
 2. Refine the idea in chat, or accept an immediate proposal for a clear one-liner.
-3. Choose **Create Task** on the proposal to keep its brief and link the chat, or **Not now** to go on without a Task. You stay in the chat; **Open Task** on the card leads to the Task. Accepting does not assign an Agent or start an execution Session. The Task lists the chat under **Linked chats**, where you can unlink it.
+3. Choose **Create Task** on the proposal to keep its plan and link the chat, or **Not now** to go on without a Task. You stay in the chat; **Open Task** on the card leads to the Task. Accepting does not assign an Agent or start an execution Session. The Task lists the chat under **Chats**, where you can unlink it.
 4. To start work, [ask an agent inside the Task](#5-ask-an-agent-inside-the-task). You can choose a different Agent from the one that proposed it.
 
 In new chats and New Task conversations, drop an image onto the composer or paste
@@ -2068,7 +2078,7 @@ checklists. Remote images stay unloaded. Open the issue number to see the origin
   To undo them, choose **Restore defaults** and save again.
 - Review the goal, checklist and first step. If the proposal omits the
   original issue or names a different one, choose whether to link the original
-  or create without a link. Ask for a correction if the brief itself is wrong.
+  or create without a link. Ask for a correction if the plan itself is wrong.
   Only **Create Task** accepts a proposal. One open Task can use the issue
   as its primary source.
 - To keep a second link, choose **Attach to an existing Task**.
@@ -2137,7 +2147,7 @@ issue before doing anything else. Station blocks another copy.
 
 There is no background polling or automatic write on a Task change. To remove
 a credential, choose **Disconnect** in the board settings and confirm. This
-keeps the Task, brief, links and history. Revoke the API key with the provider
+keeps the Task, plan, links and history. Revoke the API key with the provider
 if it is no longer needed.
 
 ### Work with a linked Task
@@ -2146,10 +2156,12 @@ On a Project's Tasks board, a GitHub issue offers **Start Task**. It copies the
 issue's description and latest comments into a new Task and links back to the
 issue; if the issue already has an open Task, Station opens that Task instead.
 
-After reload, an accepted card offers **Open Task**. The Task description is the Goal sentence. Its shared Task document keeps the complete accepted brief. If saving that document fails after creation, the proposal shows a recovery error: retry **Create Task** to finish saving the same Task.
+After reload, an accepted card offers **Open Task**. The complete accepted proposal becomes the Task's plan. If saving the plan fails after creation, the proposal shows a recovery error: retry **Create Task** to finish saving the same Task.
 
 The Task opens on **Overview**, where you can read its goal, checklist and
-Activity. Choose **Chat** to open the Task room. Press Enter to send, or
+Activity. **Plan** holds the one text that says what to do. If a Task was made
+with a description only, that stands there until somebody changes it; the first
+change makes it the plan. An agent that starts on the Task reads the same text. Choose **Chat** to open the Task room. Press Enter to send, or
 Shift+Enter for a new line. On a phone, Return adds a line and the round send
 button sends. You can write the next message while one is being sent. If Station
 doesn't take a message, its text comes back into the box with the reason.
@@ -2165,20 +2177,21 @@ history. A Project channel keeps the latest 500 messages in view: at that point
 it says so instead of offering more, and when new messages unload older ones,
 a note says so above **Load earlier messages**. A failed agent request stays in the room
 with **Retry** and **Open run**. When you ask an agent, the latest saved brief is included by default.
-Clear **Include brief** to leave it out of the request. Saved answers appear under **Ready to review** on Overview. Open
-**Answer details** in Details for their source and evidence. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
+Clear **Include brief** to leave it out of the request. Saved answers appear on Overview, under **What came of it so far** or, once the Task is in review, **Waiting for review**. Open
+**Answer details** in Details for their source and evidence. **Details › History** shows where the Task was and for how long, who had it, and who changed what; everybody who can read the Task sees it, with the texts from before. For the plan, one line covers half an hour of one person's changes. A plan longer than 12,000 characters is not kept twice, and the line says so. It names the sign-in a change came from, which does not prove who was at the keyboard. If something was written there that should not be, open the **⋯** of that line and choose **Remove this text…**. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
 
 Create Tasks from a Project; Home no longer offers a first-task card.
 Existing guided starter links keep their focused title entry and dispatch receipt. If the Agent is unavailable, Station
 shows the setup reason without creating a Task. If a start has an uncertain
 outcome, inspect that Task rather than creating another to retry it.
 
-When an Agent reports a plan, its row under **Working now** on Home shows
-**3/5** and a thin bar, except for work on another Station. A running Task also
-shows progress on its board card and Project task row, as **Agent plan 3/5**.
-Home refreshes the plan every few seconds. On those two, **Earlier turn** means
-the latest available plan predates the current turn, and **Canceled** or
-**Failed** follows the count when a turn ends with steps open.
+When an Agent reports a plan, its row under **Working now** on Home shows how
+many steps are done (**3/5**) and a thin bar, except for work on another
+Station. A running Task also shows the step it is on (**Step 4 of 5**) on its
+board card and Project task row. Home refreshes the plan every few seconds. On
+those two, **Earlier turn** means the latest available plan predates the current
+turn, and **Canceled** or **Failed** follows the step when a turn ends with steps
+open.
 Without a plan there is no bar. The count comes from the Agent and never
 marks a Task done or satisfies a gate.
 
@@ -2618,7 +2631,7 @@ The session reader and coding tabs use the same reply controls as the dock.
 Chats search, snooze, Mark done and Undo work across desktop and mobile layouts.
 
 When you open a shared Task as a guest, a dot on **Chat** signals a new
-message while you read the Brief. Choose **New messages** or press **End**
+message while you read the plan. Choose **New messages** or press **End**
 with the message list focused to reach the last loaded message. It stays
 in view as formatting finishes. Scroll up to keep reading earlier messages.
 In a long Chat, use **Load more messages** at

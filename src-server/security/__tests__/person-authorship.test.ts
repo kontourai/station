@@ -2,13 +2,15 @@
  * The person checks, principal by principal. `personTypedRequest` is what
  * settles Station's own question about a chat's default tools (#6067 second
  * review, finding 1); `agentAttributableRequest` is what the Task status
- * route refuses. Each principal is bound as the auth boundary binds it.
+ * route refuses; `personInStationClientRequest` guards removing a text from a
+ * Task's history. Each principal is bound as the auth boundary binds it.
  */
 import { CLIENT_ORIGIN_HEADER } from '@kontourai/station-contracts/client-origin';
 import { describe, expect, test } from 'vitest';
 import {
   agentAttributableRequest,
   personCredentialRequest,
+  personInStationClientRequest,
   personTypedRequest,
 } from '../person-authorship.js';
 import {
@@ -123,10 +125,28 @@ describe('the person checks, by principal', () => {
     }).toEqual(expected);
   });
 
+  test.each([
+    ['the operator in the web app', OPERATOR, surface('web'), true],
+    ['a paired phone', device('device'), surface('mobile'), true],
+    ['the CLI, as an agent’s shell runs it', OPERATOR, surface('cli'), false],
+    ['an MCP client', OPERATOR, surface('mcp'), false],
+    ['no client surface', OPERATOR, {}, false],
+    ['an agent’s tool', OPERATOR, { ...surface('web'), ...MARKED }, false],
+    ['Station itself', INTERNAL, surface('web'), false],
+    ['another Station', device('delegation'), surface('web'), false],
+  ])('in Station’s own window: %s', (_label, principal, headers, expected) => {
+    expect(
+      personInStationClientRequest(
+        request(principal, headers as Record<string, string>),
+      ),
+    ).toBe(expected);
+  });
+
   test('a device the route resolved as a delegation grant is refused whatever the principal says', () => {
     const made = request(device('device'), surface('web'));
     expect(personTypedRequest(made, 'delegation')).toBe(false);
     expect(personCredentialRequest(made, 'delegation')).toBe(false);
     expect(agentAttributableRequest(made, 'delegation')).toBe(true);
+    expect(personInStationClientRequest(made, 'delegation')).toBe(false);
   });
 });

@@ -4,6 +4,7 @@ import { DEFAULT_NOTIFICATION_SOUND_PREFERENCES } from '@kontourai/station-contr
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   notificationSoundForCategory,
+  playDeliveredNotificationSound,
   previewNotificationSound,
 } from '../notification-sounds';
 
@@ -74,4 +75,51 @@ describe('notification sounds', () => {
       ),
     ).toBe('chime');
   });
+
+  test.each([
+    { tab: 'in use', visible: true, focused: true, after: 0 },
+    {
+      tab: 'visible but not in use',
+      visible: true,
+      focused: false,
+      after: 300,
+    },
+    { tab: 'hidden', visible: false, focused: false, after: 600 },
+  ])(
+    'the tab that is $tab plays within $after ms, and nobody plays it again',
+    ({ visible, focused, after }) => {
+      vi.useFakeTimers();
+      localStorage.clear();
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(!visible);
+      vi.spyOn(document, 'hasFocus').mockReturnValue(focused);
+      const AudioContext = vi.fn(function Silent() {
+        throw new Error('no audio here');
+      });
+      vi.stubGlobal('AudioContext', AudioContext);
+      const deliver = (id: string) => {
+        try {
+          playDeliveredNotificationSound(
+            'job-failure',
+            DEFAULT_NOTIFICATION_SOUND_PREFERENCES,
+            id,
+          );
+          vi.advanceTimersByTime(after);
+        } catch {
+          // The stand-in player throws; only whether it was asked matters.
+        }
+      };
+      try {
+        deliver('one');
+        expect(AudioContext).toHaveBeenCalledTimes(1);
+        // Another tab of this browser received the same notification.
+        deliver('one');
+        expect(AudioContext).toHaveBeenCalledTimes(1);
+        deliver('two');
+        expect(AudioContext).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+      }
+    },
+  );
 });

@@ -4,14 +4,14 @@ import type { TaskRelationshipRouteAdapters } from '../../routes/orchestration/t
 import type { EventStore } from '../../services/orchestration/event-store.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import type {
+  AuthoredTaskGraph,
   NewTaskChat,
-  TaskGraphService,
 } from '../../services/projects/task-graph-service.js';
 import type { TaskRelationshipAuthority } from '../../services/projects/task-relationship-state.js';
 
 /** Compose request-local preparation with owner reads repeated under the graph lock. */
 export function createTaskRelationshipAuthority(deps: {
-  graph: TaskGraphService;
+  graph: AuthoredTaskGraph;
   projects(): readonly Pick<ProjectConfig, 'id' | 'slug' | 'createdAt'>[];
   sessions: Pick<
     OrchestrationService,
@@ -204,7 +204,8 @@ export function createTaskRelationshipAuthority(deps: {
       if (conversationId) candidates.add(conversationId);
       else if (
         request.method === 'GET' &&
-        new URL(request.url).pathname.endsWith('/work-chats')
+        // The history names a linked chat where this list would open it.
+        /\/(?:work-chats|history)$/.test(new URL(request.url).pathname)
       ) {
         // Discovery only: collect stored targets without authorizing any of them.
         deps.graph.listTaskWorkChats(

@@ -19,12 +19,12 @@
     {
       "path": "docs/learn/media/shared-task-document.png",
       "kind": "image",
-      "digest": "0ad3e150c7108fbbba92f0cda1fbb2a923b67591676a5c180af908d1af8c7e8c",
+      "digest": "4a0662e9fd11c1a6c6a05fd841ad7846fc0683b9a2c11437c35da01b1a5b748d",
       "alt": "A Task Plan tab displaying a saved Brief above Task memory.",
       "caption": "The Plan tab displays the Brief after autosave and reload.",
       "scenario": "Autosave a shared brief",
-      "evidence": "Isolated Station dev instance (start --watch, temporary home) at 61f5a2371d in Playwright Chromium on macOS. Sample Task brief typed through the live UI and autosaved, then the page was reloaded and reopened on Plan, where the saved Brief is read back. Screenshot inspected at 1440x1032, dark theme. The sidebar Project is the isolated home's sample; the presence avatar shows the capture account's initials; the account display name was substituted in the browser's status response. This frame does not qualify concurrent editing, membership revocation, provider execution, native, hosted or release behavior.",
-      "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
+      "evidence": "Isolated built Station (its own temporary home, interface built at 8b4ba1a8bf, server at 9fefbda912) in Playwright Chromium on macOS. Created the sample Project and Task through the shipped HTTP APIs, typed the sample brief through the live UI until it said Saved, then reloaded the page and reopened Plan, where the saved Brief is read back. Screenshot inspected at 1440x1032, dark theme. The sidebar Project is the isolated home's sample; the Station name and the account's initials were replaced in the page before the capture. This frame does not qualify concurrent editing, membership revocation, provider execution, native, hosted or release behavior.",
+      "capturedRevision": "8b4ba1a8bfdf96bc47cd22c47d992f830fa0b580",
       "documents": [
         "docs/guides/starter-work.md",
         "docs/learn/walkthroughs.md",

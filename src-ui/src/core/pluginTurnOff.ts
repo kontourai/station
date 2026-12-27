@@ -5,8 +5,8 @@
  * Station lists a plugin, so a Station without plugins never pays for it.
  *
  * - A window that missed the event (stream down, asleep, or rebuilt) catches
- *   up when its stream reopens: `reconcile` compares admission and rebuilds
- *   the registry only when it changed. A failed check is retried a few times,
+ *   up when its stream reopens: `reconcile` compares the inventory and
+ *   rebuilds the registry only when a plugin changed. A failed check is retried a few times,
  *   and again when the window is next shown.
  * - A bundle that ignores disposal cannot be force-unloaded. A withdrawn
  *   plugin whose code may have run here is marked (its surfaces say so), and
@@ -31,14 +31,23 @@ export const documentReload = { run: () => window.location.reload() };
 export const RECONCILE_RETRY_DELAYS_MS = [2_000, 8_000, 30_000];
 
 /**
- * What decides whether a plugin's bundle may run here: which plugins are
- * listed, and whether each is turned off, ready and carries a bundle.
+ * What this window's plugins were loaded from: which are listed, whether each
+ * is turned off, ready and carries a bundle, and the version and permissions
+ * it runs with. A hidden tab closes its stream on purpose (ADR 0018), so it
+ * misses updates and permission changes too, not only a turn-off.
  */
 function admissionFingerprint(plugins: readonly any[]): string {
   return plugins
-    .map(
-      (plugin) =>
-        `${String(plugin?.name)}|${plugin?.browserDisabled === true}|${plugin?.installationReadiness?.state ?? ''}|${plugin?.hasBundle === true}`,
+    .map((plugin) =>
+      JSON.stringify([
+        String(plugin?.name),
+        plugin?.browserDisabled === true,
+        plugin?.installationReadiness?.state,
+        plugin?.hasBundle === true,
+        plugin?.version,
+        plugin?.installationGeneration,
+        [...(plugin?.permissions?.granted ?? [])].sort(),
+      ]),
     )
     .sort()
     .join('\n');
@@ -150,7 +159,7 @@ export class PluginTurnOff {
 
   /**
    * After the stream reopens: re-read the inventory and rebuild the registry
-   * only when admission changed meanwhile. One inventory read; no rebuild
+   * only when a plugin changed meanwhile. One inventory read; no rebuild
    * when nothing changed. A failed read is retried on a bounded ladder, then
    * when the window is next shown.
    */

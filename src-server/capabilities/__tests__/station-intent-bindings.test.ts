@@ -25,6 +25,7 @@ import {
   tenantId,
 } from '@kontourai/station-contracts/tenancy';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { TEST_AUTHOR } from '../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import type { TaskDispatcher } from '../../services/projects/task-dispatcher.js';
 import { TaskGraphService } from '../../services/projects/task-graph-service.js';
@@ -153,6 +154,7 @@ describe('createStationHostIntentBindings', () => {
     const taskGraphService = createTempTaskGraphService();
     const orchestrationDispatch = vi.fn(async () => undefined);
     const bindings = createStationHostIntentBindings({
+      getChangeAuthor: () => TEST_AUTHOR,
       taskGraphService,
       taskDispatcher,
       orchestrationService: {
@@ -182,6 +184,7 @@ describe('createStationHostIntentBindings', () => {
     const taskGraphService = createTempTaskGraphService();
     const orchestrationDispatch = vi.fn(async () => undefined);
     const bindings = createStationHostIntentBindings({
+      getChangeAuthor: () => TEST_AUTHOR,
       taskGraphService,
       taskDispatcher,
       orchestrationService: {
@@ -216,6 +219,7 @@ describe('createStationHostIntentBindings', () => {
     // The board request's principal owns the session it dispatches.
     expect(taskDispatcher.dispatch).toHaveBeenCalledWith(task.id, {
       sourceSurface: 'console-board',
+      author: TEST_AUTHOR,
       fullAccessGrant: null,
       ownerUserId: 'intent-test-user',
     });
@@ -225,6 +229,7 @@ describe('createStationHostIntentBindings', () => {
   test('a board "dispatch" intent carries the request\'s owner stamp, including an agent\'s unattributed marker', async () => {
     const taskGraphService = createTempTaskGraphService();
     const bindings = createStationHostIntentBindings({
+      getChangeAuthor: () => TEST_AUTHOR,
       taskGraphService,
       taskDispatcher,
       orchestrationService: {
@@ -254,6 +259,7 @@ describe('createStationHostIntentBindings', () => {
     await resolution.execute(stationIntent('task dispatch', task.id));
     expect(taskDispatcher.dispatch).toHaveBeenCalledWith(task.id, {
       sourceSurface: 'console-board',
+      author: TEST_AUTHOR,
       fullAccessGrant: null,
       ownerUserId: 'human:local:operator',
       ownerAttribution: 'unattributed-agent',
@@ -263,6 +269,7 @@ describe('createStationHostIntentBindings', () => {
   test('a board "dispatch" intent with no request principal dispatches nothing', async () => {
     const taskGraphService = createTempTaskGraphService();
     const bindings = createStationHostIntentBindings({
+      getChangeAuthor: () => TEST_AUTHOR,
       taskGraphService,
       taskDispatcher,
       orchestrationService: {
@@ -289,6 +296,7 @@ describe('createStationHostIntentBindings', () => {
   test('a board "block"/"unblock" intent resolves to the REAL TaskGraphService.updateTaskStatus handler', async () => {
     const taskGraphService = createTempTaskGraphService();
     const bindings = createStationHostIntentBindings({
+      getChangeAuthor: () => TEST_AUTHOR,
       taskGraphService,
       taskDispatcher,
       orchestrationService: {
@@ -328,6 +336,7 @@ describe('createStationHostIntentBindings', () => {
       const dispatchTask = taskDispatcher.dispatch;
       const updateTaskStatus = vi.spyOn(taskGraphService, 'updateTaskStatus');
       const bindings = createStationHostIntentBindings({
+        getChangeAuthor: () => TEST_AUTHOR,
         taskGraphService,
         taskDispatcher,
         orchestrationService: {
@@ -364,6 +373,7 @@ describe('createStationHostIntentBindings', () => {
     const taskGraphService = createTempTaskGraphService();
     const dispatchTaskSpy = taskDispatcher.dispatch;
     const bindings = createStationHostIntentBindings({
+      getChangeAuthor: () => TEST_AUTHOR,
       taskGraphService,
       taskDispatcher,
       orchestrationService: {
@@ -397,6 +407,7 @@ describe('createStationHostIntentBindings', () => {
     const taskGraphService = createTempTaskGraphService();
     const dispatchTaskSpy = taskDispatcher.dispatch;
     const bindings = createStationHostIntentBindings({
+      getChangeAuthor: () => TEST_AUTHOR,
       taskGraphService,
       taskDispatcher,
       orchestrationService: {
@@ -436,6 +447,7 @@ describe('createStationHostIntentBindings', () => {
       return sessionDetail();
     });
     const bindings = createStationHostIntentBindings({
+      getChangeAuthor: () => TEST_AUTHOR,
       taskGraphService,
       taskDispatcher,
       orchestrationService: { dispatch: orchestrationDispatch, readSession },
@@ -469,6 +481,7 @@ describe('createStationHostIntentBindings', () => {
     const dispatch = vi.fn(async () => undefined);
     const authority = hostedAuthority('alpha');
     const bindings = createStationHostIntentBindings({
+      getChangeAuthor: () => TEST_AUTHOR,
       taskGraphService,
       taskDispatcher,
       orchestrationService: { dispatch, readSession },
@@ -509,6 +522,7 @@ describe('createStationHostIntentBindings', () => {
       }),
     );
     const bindings = createStationHostIntentBindings({
+      getChangeAuthor: () => TEST_AUTHOR,
       taskGraphService,
       taskDispatcher,
       orchestrationService: { dispatch: orchestrationDispatch, readSession },
@@ -548,6 +562,7 @@ describe('createStationHostIntentBindings', () => {
     const orchestrationDispatch = vi.fn(async () => undefined);
     const readSession = vi.fn(async () => sessionDetail());
     const bindings = createStationHostIntentBindings({
+      getChangeAuthor: () => TEST_AUTHOR,
       taskGraphService,
       taskDispatcher,
       orchestrationService: { dispatch: orchestrationDispatch, readSession },
@@ -571,6 +586,7 @@ describe('createStationHostIntentBindings', () => {
     const orchestrationDispatch = vi.fn(async () => undefined);
     const readSession = vi.fn(async () => null);
     const bindings = createStationHostIntentBindings({
+      getChangeAuthor: () => TEST_AUTHOR,
       taskGraphService,
       taskDispatcher,
       orchestrationService: { dispatch: orchestrationDispatch, readSession },
@@ -599,6 +615,7 @@ describe('createStationHostIntentBindings', () => {
     const readSession = vi.fn(async () => sessionDetail());
     const dispatch = vi.fn(async () => undefined);
     const bindings = createStationHostIntentBindings({
+      getChangeAuthor: () => TEST_AUTHOR,
       taskGraphService,
       taskDispatcher,
       orchestrationService: { dispatch, readSession },
@@ -621,6 +638,7 @@ describe('createStationHostIntentBindings', () => {
     const readSession = vi.fn(async () => sessionDetail());
     const dispatch = vi.fn(async () => undefined);
     const bindings = createStationHostIntentBindings({
+      getChangeAuthor: () => TEST_AUTHOR,
       taskGraphService,
       taskDispatcher,
       orchestrationService: { dispatch, readSession },
@@ -644,6 +662,7 @@ describe('createStationHostIntentBindings', () => {
     const readSession = vi.fn(async () => null);
     const dispatch = vi.fn(async () => undefined);
     const bindings = createStationHostIntentBindings({
+      getChangeAuthor: () => TEST_AUTHOR,
       taskGraphService,
       taskDispatcher,
       orchestrationService: { dispatch, readSession },
@@ -670,6 +689,7 @@ describe('createStationHostIntentBindings', () => {
     const updateStatusSpy = vi.spyOn(taskGraphService, 'updateTaskStatus');
     const orchestrationDispatch = vi.fn(async () => undefined);
     const bindings = createStationHostIntentBindings({
+      getChangeAuthor: () => TEST_AUTHOR,
       taskGraphService,
       taskDispatcher,
       orchestrationService: {
@@ -718,6 +738,7 @@ describe('createStationHostIntentBindings', () => {
     const { taskGraphService, taskGraphPath } =
       createUnsupportedTaskGraphService();
     const bindingsDeps = {
+      getChangeAuthor: () => TEST_AUTHOR,
       taskGraphService,
       taskDispatcher,
       orchestrationService: {

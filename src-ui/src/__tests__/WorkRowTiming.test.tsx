@@ -269,7 +269,12 @@ describe('work row timing', () => {
         name: /Shared row title/,
         description: 'Running for 34 minutes, quiet for 5 minutes',
       });
-      expect(within(row).getByText('34m · quiet 5m')).not.toBeNull();
+      // On the phone's card "Quiet" stands right above the time.
+      expect(
+        within(row).getByText(
+          surface === 'mobile Inbox' ? '5m' : '34m · quiet 5m',
+        ),
+      ).not.toBeNull();
     },
   );
 

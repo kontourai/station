@@ -26,6 +26,7 @@ import {
   useState,
 } from 'react';
 import { useDocumentVisible } from '../lib/documentVisibility';
+import { holdTabStreamsWhile } from '../lib/hiddenTabStreams';
 import {
   type LiveSurfaceStreamAdmission,
   liveSurfaceStreamAdmission,
@@ -341,6 +342,10 @@ export function useLiveSurface(
   const documentVisible = useDocumentVisible();
   const intersecting = useIntersecting(visibilityRef);
   const visible = documentVisible && intersecting;
+  // An open Browser or Device pane keeps its tab's live updates (#6937).
+  useEffect(() => {
+    if (intersecting) return holdTabStreamsWhile(() => true);
+  }, [intersecting]);
 
   const [status, setStatus] = useState<LiveSurfaceConnectionStatus>(
     visible ? 'connecting' : 'suspended',

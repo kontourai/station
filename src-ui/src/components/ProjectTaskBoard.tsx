@@ -13,6 +13,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -52,6 +53,9 @@ const ROLE_SELECTOR = {
   action: '.task-card__action button',
 } as const;
 
+/** How much of a lane is in view when it counts as the one shown. */
+const SHOWN_SHARE = 0.6;
+
 export interface ProjectTaskBoardProps
   extends Pick<TaskBoardModel, 'partition' | 'derivations' | 'presentations'> {
   tasks: ReadonlyMap<string, TaskListRecord>;
@@ -59,6 +63,8 @@ export interface ProjectTaskBoardProps
   delivery?: TaskBoardModel['delivery'];
   selectedLane?: TaskBoardLane;
   list?: boolean;
+  /** Only the Tasks that match are here, so none of them stays folded away. */
+  filtered?: boolean;
   projectBranch?: string;
   pendingTaskIds?: ReadonlySet<string>;
   startBlockedTaskIds?: ReadonlySet<string>;
@@ -80,6 +86,7 @@ export function ProjectTaskBoard({
   delivery,
   selectedLane,
   list = false,
+  filtered = false,
   projectBranch,
   pendingTaskIds,
   startBlockedTaskIds,
@@ -117,19 +124,35 @@ export function ProjectTaskBoard({
     revealLane(selectedLane, swipe);
   }, [list, revealLane, selectedLane, swipe]);
 
+  // A phone shows one lane, so turning the filter on goes to one with a match.
+  // After that the person chooses, also an empty one.
+  const showMatch = useEffectEvent(() => {
+    const held = partition.lanes.filter((lane) => lane.taskIds.length > 0);
+    if (!held[0] || held.some((lane) => lane.id === activeLane)) return;
+    setActiveLane(held[0].id);
+    revealLane(held[0].id, true);
+  });
+  useEffect(() => {
+    if (filtered && swipe) showMatch();
+  }, [filtered, swipe]);
+
   useEffect(() => {
     if (!swipe || typeof IntersectionObserver === 'undefined') return;
+    // Reports can arrive late, and several at once, so one about a lane that
+    // was left may come after a newer press. A report only says that something
+    // moved. Where the strip stands now says which lane is shown.
     const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.find(
-          (entry) => entry.isIntersecting && entry.intersectionRatio >= 0.6,
-        );
-        if (!visible) return;
+      () => {
+        const strip = laneStrip.current?.getBoundingClientRect();
+        if (!strip) return;
         for (const [id, element] of laneElements.current) {
-          if (element === visible.target) setActiveLane(id);
+          const lane = element.getBoundingClientRect();
+          const shown =
+            Math.min(lane.right, strip.right) - Math.max(lane.left, strip.left);
+          if (shown > 0 && shown >= lane.width * SHOWN_SHARE) setActiveLane(id);
         }
       },
-      { root: laneStrip.current, threshold: 0.6 },
+      { root: laneStrip.current, threshold: SHOWN_SHARE },
     );
     for (const section of laneElements.current.values())
       observer.observe(section);
@@ -291,7 +314,8 @@ export function ProjectTaskBoard({
           const ids = partition.shelves[shelf];
           return (
             <TaskShelf
-              key={shelf}
+              key={`${shelf}:${filtered}`}
+              reveal={filtered}
               label={taskBoardGroupLabel(shelf)}
               count={ids.length}
               waiting={
@@ -318,26 +342,35 @@ function TaskShelf({
   label,
   count,
   waiting,
+  reveal,
   children,
 }: {
   label: string;
   count: number;
   waiting: number;
+  /** Open while it holds something, until the person folds it. */
+  reveal: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState<boolean>();
+  const open = chosen ?? (reveal && count > 0);
   const id = useId();
   return (
     <section className="project-task-board__shelf">
       <DisclosureToggle
         expanded={open}
-        onToggle={() => setOpen(!open)}
+        onToggle={() => setChosen(!open)}
         controls={id}
       >
-        {label} · <Count value={count} quiet />
+        {label} · {/* All of them waiting is one number, not two. */}
+        {(waiting === 0 || waiting < count) && (
+          <>
+            <Count value={count} quiet />
+            {waiting > 0 && ' · '}
+          </>
+        )}
         {waiting > 0 && (
           <>
-            {' · '}
             <span aria-hidden="true">
               <Count value={waiting} attention />
             </span>

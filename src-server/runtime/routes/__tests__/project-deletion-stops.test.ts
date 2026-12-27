@@ -52,6 +52,15 @@ const bucket = (projectSlug: string) =>
     projectSlug,
   });
 
+/** A change of the Project itself, as the member routes will hand it over. */
+const invited = (projectId: string, word: string) => ({
+  id: `invited-${word}`,
+  projectId,
+  at: '2026-12-25T10:00:00.000Z',
+  texts: [{ field: 'invited', after: word }],
+  author: { kind: 'person' as const, person: { id: OPERATOR, name: word } },
+});
+
 async function filled(f: Fixture, name: string, word: string) {
   const project = await f.projects.createProject({
     name,
@@ -95,6 +104,7 @@ async function filled(f: Fixture, name: string, word: string) {
     text: word,
   });
   await fillProjectStores(f.home, { id, slug }, word);
+  f.store.recordedChangesStore().add('station-1', invited(id, word));
   await signIns(f.home).upsert(
     bucket(slug),
     TOOL_SERVER_OAUTH_CREDENTIAL_KEYS[0]!,
@@ -149,6 +159,37 @@ test.each(Array.from({ length: GROUPS }, (_, group) => group))(
   },
   60_000,
 );
+
+test('a deleted Project takes its own history along, and leaves that of its Tasks', async () => {
+  const f = await projectAuthorityFixture();
+  const word = 'qxzimtlaterne';
+  const { id, route } = await filled(f, 'xylopier', word);
+  const record = f.store.recordedChangesStore();
+  const task = { id: 'task-1', createdAt: '2026-12-25T09:00:00.000Z' };
+  record.finish(
+    record.begin('station-1', [
+      {
+        projectId: id,
+        task,
+        texts: [{ field: 'title', after: 'Berth plan' }],
+        author: { kind: 'person', person: { id: OPERATOR, name: 'Maya' } },
+      },
+    ]),
+  );
+  const history = record.chain({ task });
+  expect(record.chain({ projectId: id })).toHaveLength(1);
+
+  const response = await f.operatorRequest(route, { method: 'DELETE' });
+  expect((await json(response)).data).toEqual({ cleaned: true });
+
+  expect(record.chain({ projectId: id })).toEqual([]);
+  expect(tracesInHome(f.home, [word])).toEqual([]);
+  expect(record.chain({ task })).toEqual(history);
+  expect(record.texts(history[0]!.id)).toEqual([
+    { field: 'title', after: 'Berth plan' },
+  ]);
+  expect(record.names(history[0]!.id)).toEqual({ person: 'Maya' });
+});
 
 test('a later attempt leaves the sign-ins and the Discord access of a new Project with the same name', async () => {
   const f = await projectAuthorityFixture();

@@ -43,9 +43,11 @@ const mocks = vi.hoisted(() => ({
   throughSeq: undefined as number | undefined,
   startedAt: undefined as number | undefined,
   markdownRenders: 0,
+  sessions: undefined as object[] | undefined,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: mocks.catalog,
+  useOrchestrationSessionsQuery: () => ({ data: mocks.sessions }),
   useMarkReadMutation: () => ({ mutate: mocks.markRead }),
   useTaskTurnReferencesQuery: () => ({ data: [] }),
   useCreateTaskReferenceMutation: () => ({
@@ -171,7 +173,7 @@ import {
   TaskRoomHistoryDetails,
 } from '../workspace-panes/ProjectTaskRoomConversation';
 
-function mount() {
+function mount({ done = false } = {}) {
   return render(
     <QueryClientProvider
       client={
@@ -182,6 +184,7 @@ function mount() {
         taskId="task-1"
         projectSlug="project"
         taskCreatedAt="2026-10-01T00:00:00.000Z"
+        done={done}
       />
     </QueryClientProvider>,
   );
@@ -232,6 +235,7 @@ beforeEach(() => {
   mocks.writable = true;
   mocks.stream = 'live';
   mocks.running = false;
+  mocks.sessions = undefined;
   mocks.startedAt = undefined;
   mocks.markdownRenders = 0;
   mocks.failedAnswer = false;
@@ -372,6 +376,42 @@ test("a running agent's elapsed time ticks without re-rendering the room's histo
     vi.useRealTimers();
   }
 });
+
+test.each([
+  ['approval', 'needs your approval', 'Approve\u2026'],
+  ['input', 'needs your answer', 'Answer\u2026'],
+] as const)(
+  'an agent that waits for an %s says so instead of working, and leads to it',
+  (kind, words, action) => {
+    mocks.running = true;
+    mocks.sessions = [
+      {
+        threadId: 'session-1',
+        currentSessionId: 'session-1',
+        provider: 'claude',
+        status: 'running',
+        lifecycleState: 'review_pending',
+        pendingReview: true,
+        hasActiveTurn: true,
+        controlMode: 'station-owned',
+        answerability: { answerable: true },
+        blockingOpenRequestIds: ['request'],
+        openRequestKinds: { request: kind },
+      },
+    ];
+    mount();
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.queryByText('is working')).toBeNull();
+    expect(document.querySelector('.task-room-live-dots')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Watch' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: action }));
+    expect(mocks.openConversation).toHaveBeenCalledWith(
+      'session-1',
+      expect.any(Function),
+    );
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy();
+  },
+);
 
 test('running agents have one inline status with functional Watch and Stop', async () => {
   mocks.running = true;
@@ -690,6 +730,14 @@ test('presence-only history shows the room empty state', () => {
   mount();
   expect(screen.getByText('What’s next for this Task?')).toBeTruthy();
   expect(screen.getByText(/Leave a note/)).toBeTruthy();
+});
+
+test('a done Task says so where a note is written', () => {
+  mocks.records = [];
+  mount({ done: true });
+  expect(screen.getByText('This Task is done')).toBeTruthy();
+  expect(screen.getByText('You can still leave a note.')).toBeTruthy();
+  expect(screen.queryByText(/ask an agent/)).toBeNull();
 });
 
 test('an empty read-only room does not invite sending a request', () => {

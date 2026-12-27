@@ -252,10 +252,10 @@ export function deriveChatStatus(
   );
   if (silentSince !== undefined && input.activityHint?.kind !== 'retrying') {
     // The ladder's word for a quiet run, not a second one: the pill says
-    // "No progress" with the clock, and its detail reads exactly like the
-    // row, "No progress · 4m" (the pill appends " · <duration>").
-    if (!running) label = 'No progress';
-    details.push({ text: 'No progress', since: silentSince });
+    // "Quiet" with the clock, and its detail reads exactly like the row,
+    // "Quiet · 4m" (the pill appends " · <duration>").
+    if (!running) label = 'Quiet';
+    details.push({ text: 'Quiet', since: silentSince });
   }
   return {
     kind: 'working',

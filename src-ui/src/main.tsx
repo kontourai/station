@@ -12,6 +12,7 @@ import { AccountPreferencesProvider } from './contexts/AccountPreferencesProvide
 import { ManagedPolicyProvider } from './contexts/ManagedPolicyContext';
 import { installPluginSharedRuntime } from './core/pluginSharedRuntime';
 import { installVisualViewportInset } from './hooks/useMobileVisualViewport';
+import { installHiddenTabStreamRelease } from './lib/hiddenTabStreams';
 import { installAndroidSafeArea } from './platform/androidSafeArea';
 import { clientOriginSurfaceForProfile } from './platform/client-origin-surface';
 import { hasTauriRuntime } from './platform/native';
@@ -38,6 +39,7 @@ installAndroidSafeArea();
 // The visible-viewport bottom inset, on the document element, so every fixed
 // surface reads one value instead of the one its own subtree happens to carry.
 installVisualViewportInset();
+installHiddenTabStreamRelease();
 // A flat browser can acquire a second segment without resizing. Load the
 // platform readers once, when the shell or a segmented window needs them.
 function startFoldReader() {

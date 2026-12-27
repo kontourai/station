@@ -9,13 +9,14 @@ import {
 } from '@kontourai/station-contracts/task-lane';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render as renderUI,
   screen,
   within,
 } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const sdk = vi.hoisted(() => ({
   // The board model reads the previews (#5869); none is on here.
@@ -240,13 +241,15 @@ describe('ProjectTaskBoard', () => {
     render(<Harness tasks={tasks} />);
     expect(cardTitles('In progress')).toEqual(['Work approval']);
     expect(
-      within(lane('In progress')).getByText('Waiting on you'),
+      within(lane('In progress')).getByText('Claude Code needs your approval'),
     ).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Needs you' })).toBeNull();
     const shelf = screen.getByRole('button', {
-      name: /Blocked · 1 · 1 waiting on you/,
+      name: 'Blocked · 1 waiting on you',
     });
     expect(shelf.getAttribute('aria-expanded')).toBe('false');
+    // A shelf on which nothing waits still says how many it holds.
+    expect(screen.getByRole('button', { name: 'Backlog · 0' })).toBeTruthy();
     fireEvent.click(shelf);
     expect(screen.getByRole('link', { name: 'Work blocked' })).toBeTruthy();
   });
@@ -283,7 +286,7 @@ describe('ProjectTaskBoard', () => {
     expect(
       within(card).getByRole('button', { name: /Check delivery/ }),
     ).toBeTruthy();
-    expect(within(card).getByText('Working')).toBeTruthy();
+    expect(within(card).getByText('Claude Code is working')).toBeTruthy();
     expect(card.textContent).not.toContain('private fixture message');
     view.unmount();
     activeChatsStore.removeChat('delivery-chat');
@@ -302,7 +305,9 @@ describe('ProjectTaskBoard', () => {
       ],
     });
     render(<Harness tasks={tasks} />);
-    expect(within(lane('In progress')).getByText('Working')).toBeTruthy();
+    expect(
+      within(lane('In progress')).getByText('Claude Code is working'),
+    ).toBeTruthy();
     expect(screen.queryByText('Failed')).toBeNull();
   });
 
@@ -330,6 +335,49 @@ describe('ProjectTaskBoard', () => {
       1,
     );
     expect(cardTitles('In progress')).toEqual(['Work approve']);
+  });
+
+  test('on a phone the filter goes to a lane with a match, once', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const review = task('review', { status: 'review' });
+    const derivation = deriveTaskLane({
+      task: review,
+      session: undefined,
+      pullRequests: [],
+    });
+    const board = (filtered: boolean) => (
+      <ProjectTaskBoard
+        partition={partitionTaskBoard([derivation])}
+        derivations={new Map([[review.id, derivation]])}
+        presentations={new Map()}
+        tasks={new Map([[review.id, review]])}
+        settled
+        filtered={filtered}
+        onOpenTask={vi.fn()}
+        onAction={vi.fn()}
+      />
+    );
+    const pressed = (name: string) =>
+      screen.getByRole('button', { name }).getAttribute('aria-pressed');
+    try {
+      const { rerender } = render(board(false));
+      expect(pressed('To do · 0')).toBe('true');
+      rerender(board(true));
+      expect(pressed('In review · 1')).toBe('true');
+      // An empty lane can still be chosen while the filter is on.
+      fireEvent.click(screen.getByRole('button', { name: 'To do · 0' }));
+      rerender(board(true));
+      expect(pressed('To do · 0')).toBe('true');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   test('a phone selects the requested lane and exposes the lane picker counts', () => {
@@ -372,5 +420,123 @@ describe('ProjectTaskBoard', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  describe('a phone whose lane reports arrive late', () => {
+    const WIDTH = 360;
+    const LANES = ['To do', 'In progress', 'In review', 'Done'];
+    let report: (() => void) | undefined;
+    let entries: { target: Element; isIntersecting: boolean }[] = [];
+
+    beforeEach(() => {
+      entries = [];
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn(() => ({
+          matches: true,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        })),
+      );
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(callback: (entries: unknown[]) => void) {
+            report = () =>
+              callback(
+                entries.map((entry) => ({
+                  ...entry,
+                  intersectionRatio: entry.isIntersecting ? 1 : 0,
+                })),
+              );
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      // jsdom has no layout: lanes stand side by side, moved by the strip.
+      vi.spyOn(
+        HTMLElement.prototype,
+        'getBoundingClientRect',
+      ).mockImplementation(function (this: HTMLElement) {
+        const at = LANES.indexOf(this.getAttribute('aria-label') ?? '');
+        const left = at < 0 ? 0 : at * WIDTH - this.parentElement!.scrollLeft;
+        return new DOMRect(left, 0, WIDTH, 600);
+      });
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+
+    const board = (selectedLane?: 'in_review') => (
+      <ProjectTaskBoard
+        partition={partitionTaskBoard([])}
+        derivations={new Map()}
+        presentations={new Map()}
+        tasks={new Map()}
+        settled
+        selectedLane={selectedLane}
+        onOpenTask={vi.fn()}
+        onAction={vi.fn()}
+      />
+    );
+    const press = (name: string) =>
+      fireEvent.click(screen.getByRole('button', { name: `${name} · 0` }));
+    const shown = () =>
+      LANES.filter(
+        (name) =>
+          screen
+            .getByRole('button', { name: `${name} · 0` })
+            .getAttribute('aria-pressed') === 'true',
+      );
+    /** What the observer saw at an earlier moment, delivered now. */
+    const saw = (name: string) =>
+      entries.push(
+        ...LANES.map((other) => ({
+          target: lane(other),
+          isIntersecting: other === name,
+        })),
+      );
+
+    test('a report about the lane pressed before does not undo a press', () => {
+      render(board());
+      press('To do');
+      saw('To do');
+      press('Done');
+      act(() => report!());
+      expect(shown()).toEqual(['Done']);
+      expect(lane('Done').hasAttribute('inert')).toBe(false);
+
+      // Swiping still chooses the lane.
+      lane('Done').parentElement!.scrollLeft = WIDTH;
+      entries = [];
+      saw('In progress');
+      act(() => report!());
+      expect(shown()).toEqual(['In progress']);
+    });
+
+    test('a press holds when one report carries both moments, oldest first', () => {
+      render(board());
+      press('To do');
+      press('Done');
+      // A busy page delivers what it saw in between in a single call.
+      entries = [
+        { target: lane('To do'), isIntersecting: true },
+        { target: lane('To do'), isIntersecting: false },
+        { target: lane('Done'), isIntersecting: true },
+      ];
+      act(() => report!());
+      expect(shown()).toEqual(['Done']);
+      expect(lane('Done').hasAttribute('inert')).toBe(false);
+    });
+
+    test('nor does it undo a lane chosen from outside', () => {
+      const view = render(board());
+      saw('To do');
+      view.rerender(board('in_review'));
+      act(() => report!());
+      expect(shown()).toEqual(['In review']);
+    });
   });
 });

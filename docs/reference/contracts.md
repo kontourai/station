@@ -1889,7 +1889,7 @@ server-owned caller declares it, and no production caller does today
 builds the Muse adapter with neither `turnIdleTimeoutMs`
 nor `turnTimeoutMs`), so production Muse turns carry no Station-imposed
 bound. A turn that goes silent is surfaced instead: the stall watchdog's
-`progressSilence` (below) shows "No progress from <engine> for 4m" and the stall notice with a
+`progressSilence` (below) shows "<engine> has been quiet for 4m" and the stall notice with a
 Stop button, and the user decides. The watchdog's window is not armed while a
 tool call is open (`tool.started` without its `tool.completed`); the last
 call's completion re-arms it, so a long silent tool run is shown as the running
@@ -2690,7 +2690,22 @@ stay on the list. The `roomRequest` rung of `deriveTaskLane` uses this fact to s
 **In progress** with **Open Task**. The board groups the Task by stored
 status. The request alone leaves activity idle and does not put the Task
 in **Needs you**. An unanswered Task question still takes precedence.
-A linked chat alone leaves the **Not started** activity fallback.
+
+`allWorkChatsReadable` says that `workChatConversationIds` holds every chat of
+the Task. Only the Station's own operator receives it, so its absence tells
+anyone else nothing.
+
+`describeTaskWorkNow` says who is at work on a Task now, from its own run and
+from the chats in `TaskLaneInput.chatWork`: a run that needs an answer comes
+first, then working ones, then an agent asked and not started. `nobody` is
+returned only for an In progress Task whose chats were all read
+(`TaskChatWork.complete`). `deriveTaskLane` returns it as `now` and files the
+Task by that run; the Task's own failed run stays in front of another agent's
+work. `taskWorkNowWords` has the words. `taskStateLine` is the one line for a
+row that shows nothing else: the agent's state ("Scout is working"), or the
+status when nobody works ("In progress · nobody working"). `sessionNeedsLabel`
+names the next step for a run that waits ("Approve…"). Every place that shows
+a Task's state uses them, and so does the agent's row in the Task's chat.
 
 `isTaskSessionIdShape` says whether a Session id has the shape of a Task's
 dispatched Session (`task-<taskId>-<n>`). A client uses it to skip a read

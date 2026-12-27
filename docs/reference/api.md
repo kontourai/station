@@ -2090,7 +2090,10 @@ delivery. It grants no access and does not modify the Task's lead assignment.
 The list includes `hasDispatchedRoomRequest: true` only when the caller can
 read a confirmed independent Agent request's Conversation. A linked chat or
 an unconfirmed request alone leaves the field absent. It gives no indication
-that a turn is running. Older servers may omit both fields.
+that a turn is running. For the Station's own operator the row carries
+`allWorkChatsReadable: true` when the list holds every chat of the Task. Nobody
+else receives it, with or without a chat they may not read. Older servers may
+omit these fields.
 
 For an `in_progress` Task without a lead Session, `GET /api/tasks/:taskId/graph`
 can include the same flag on `task`. The graph omits the Conversation ID
@@ -2660,6 +2663,43 @@ The sync response includes `contextSync`. On group GET and list requests,
 pass `includeContextSync=1` to inspect a receipt. Older clients can continue
 reading the original group view. A receipt identifies observed completion
 and does not grant native, portable, or financial authority.
+
+## Who changed a Task
+
+`GET /api/tasks/:taskId/history?taskCreatedAt=<ISO>` answers whoever may read
+the Task; anybody else gets the `404` of a Task that is not there. `entries`
+are newest first, 100 unless `limit` (at most 500) says otherwise, and fewer
+when their texts are very long; pass `before` from the answer for the
+ones before them, until it is absent. `total` counts all.
+
+An entry is one save: `at`, `by`, `texts` (the fields that changed, with `before`
+and `after`), `status` when the state changed, and `agent`, the agent that then
+had the Task. `by.kind` is `person`, `agent`, `automation`, `station` or
+`unknown`. A person is a `name`, with `you` for the reader and `owner` for the
+Station's operator; `former` has left and cleared their name. An agent's `for`
+is the person its Session acts for, which does not say who asked. A person's
+sign-in is never part of an answer. The history says which sign-in or tool call
+a change came from, not who was at the keyboard; an agent's `unverified` means
+that its Session is only what the call said. `unconfirmed` means that Station stopped
+while saving. `kind` is `restored` or `gap` when a backup of the Task or of this
+history came back.
+
+A text is given only for the Task's own fields and for a kept pull request this
+reader sees on the Task. For a chat, a Session, another Task or any other link,
+`link` says `added` or `taken_off` and nothing about what it is.
+
+`states` has every change of state, oldest first, whatever page was asked for.
+`complete` is false for a Task older than its history.
+
+`POST /api/tasks/:taskId/history/:changeId/remove-texts` with `{ taskCreatedAt }`
+takes the old and new text of a change away for good, and exactly the same text
+wherever else it stands in this Task's history: in a title, a description or the
+plan. It takes the right to edit the Task, and a person in one of Station's own
+windows (`canRemoveTexts`): a request from an agent, the CLI or another Station
+gets 403. The entry stays and carries `textsRemovedBy`. The Task itself, and
+backups made earlier, keep what they have.
+
+Station refuses both routes to agents' tools.
 
 ## Shared Task agent requests
 

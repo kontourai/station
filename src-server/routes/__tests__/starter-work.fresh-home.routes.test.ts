@@ -5,9 +5,14 @@
  * first-run record is read from the home on disk, to prove the state the
  * launch ran against; only the Agent's readiness gates the launch.
  */
+
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  forAnyAuthor,
+  TEST_AUTHOR,
+} from '../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { loadAppConfigFile } from '../../domain/config-loader-app.js';
 import { StarterRegistry } from '../../services/starter-work/starter-registry.js';
@@ -22,13 +27,13 @@ function route(
 ) {
   const registry = new StarterRegistry(
     new StarterWorkModule(join(root, 'starter-work.json')),
-    {
+    forAnyAuthor({
       readTaskForOpen: async (id: string) =>
         id === 'task-1' ? { id, projectId: 'project-1' } : null,
       createTaskIdempotent: async () =>
         ({ id: 'task-1', projectId: 'project-1', agentId: 'station' }) as never,
       readTaskGraph: async () => ({ links: [] }),
-    } as never,
+    }) as never,
     {
       dispatch: vi.fn(async () => ({
         kind: 'dispatched',
@@ -40,6 +45,7 @@ function route(
   );
   return createStarterWorkRoutes(registry, {
     ownerForRequest: () => ({ ownerUserId: 'owner-1' }),
+    authorForRequest: () => TEST_AUTHOR,
   });
 }
 

@@ -29,7 +29,7 @@ type TurnActivityProgressParts = {
   running?: ToolLine;
   /** "Last: bash · failed", only between tools of the open turn. */
   lastTool?: ToolLine;
-  /** "No progress from Codex for 12m", only while the watchdog holds an observation. */
+  /** "Codex has been quiet for 12m", only while the watchdog holds an observation. */
   silence?: string;
 };
 
@@ -100,8 +100,8 @@ function describeTurnActivity(
     activity.progressSilence?.silentSinceEventAt,
   );
   if (silentSince !== undefined) {
-    // The status ladder's word ("No progress"), naming who went quiet.
-    parts.silence = `No progress from ${engineDisplayLabel(activity.progressSilence?.provider ?? '') ?? 'the agent'} for ${formatDuration(now - silentSince)}`;
+    // The status ladder's word ("Quiet"), naming who went quiet.
+    parts.silence = `${engineDisplayLabel(activity.progressSilence?.provider ?? '') ?? 'The agent'} has been quiet for ${formatDuration(now - silentSince)}`;
   }
   return parts;
 }

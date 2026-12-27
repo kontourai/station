@@ -181,7 +181,7 @@ test('a head waiting for review or needing recovery never says Ready for you', (
     ],
   };
   rerender(<TaskPullRequestWatchPanel task={task} />);
-  expect(screen.getByText('Review needs you')).toBeTruthy();
+  expect(screen.getByText('Waiting for review')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
   expect(state.navigate).toHaveBeenCalledWith(
     '/tasks/task-1?taskView=conversation',
