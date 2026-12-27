@@ -114,9 +114,12 @@ function serve({
   endsWith,
   startEnds,
   refuseStart = false,
+  noInstaller = false,
 }: {
   /** Once an install has been started, the installer exits with this code. */
   endsWith?: number;
+  /** With `refuseStart`: what the installer needs isn't there. */
+  noInstaller?: boolean;
   /**
    * A start makes a new terminal that is already over (and says why) by the
    * first read that sees it: an install that starts and ends between two reads.
@@ -186,8 +189,15 @@ function serve({
           JSON.stringify({
             success: false,
             error: {
-              code: 'engine-installer-changed',
-              message: 'The installer changed. Review it again.',
+              ...(noInstaller
+                ? {
+                    code: 'engine-installer-unavailable',
+                    message: 'Station couldn’t find App Installer.',
+                  }
+                : {
+                    code: 'engine-installer-changed',
+                    message: 'The installer changed. Review it again.',
+                  }),
             },
           }),
           { status: 409, headers: { 'content-type': 'application/json' } },
@@ -1084,6 +1094,30 @@ test('a retry that starts and ends between two reads leaves the review and shows
   expect(
     within(dialog).getByRole('button', { name: 'Try again' }),
   ).toBeTruthy();
+});
+
+test('a computer without the installer’s program says so at the button and offers the guide', async () => {
+  const docsUrl = 'https://example.test/guide';
+  const calls = serve({ docsUrl, refuseStart: true, noInstaller: true });
+  homeDialog();
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Install Google Antigravity',
+  });
+  fireEvent.click(
+    await within(dialog).findByRole('button', { name: 'Install' }),
+  );
+  await within(dialog).findByText('Installer not started');
+  expect(
+    within(dialog).getByText('Station couldn’t find App Installer.'),
+  ).toBeTruthy();
+  expect(
+    within(dialog).queryByText('Installation status unconfirmed'),
+  ).toBeNull();
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Install guide' }),
+  );
+  expect(openExternalLink).toHaveBeenCalledWith(docsUrl);
+  expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
 });
 
 test('a start the host refuses leaves the review standing: no new attempt exists to move to', async () => {

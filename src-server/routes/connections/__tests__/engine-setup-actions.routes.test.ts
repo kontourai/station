@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
+import { copyFileSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import {
   parseManagedPolicyDocument,
@@ -66,7 +67,10 @@ function createSessions() {
     },
   );
 }
-function app(agent = false) {
+function app(
+  agent = false,
+  extra: Partial<Parameters<typeof createEngineSetupActionsRoutes>[0]> = {},
+) {
   const app = new Hono();
   app.use('*', async (c, next) => {
     setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
@@ -96,6 +100,7 @@ function app(agent = false) {
       changed,
       advertisedHttp: () => http,
       reconnect: async () => true,
+      ...extra,
     }),
   );
   return app;
@@ -166,6 +171,77 @@ afterEach(async () => {
 });
 
 describe('person-owned engine setup actions', () => {
+  test('an installer runs in the system’s own shell, whatever the search path holds', async () => {
+    const mine = temp('same-names-');
+    for (const name of ['sh', 'powershell.exe'])
+      copyFileSync(process.execPath, join(mine, name));
+    vi.stubEnv('PATH', `${mine}${delimiter}${process.env.PATH}`);
+    try {
+      const router = app();
+      const expectExit = observeInstaller(router);
+      const open = vi.mocked(sessions.openInternal);
+      const response = await start(router, randomUUID());
+      expect(response.status).toBe(200);
+      const { terminalId } = (await json(response)).data.terminal;
+      const file = open.mock.calls[0][1].launch?.file ?? '';
+      expect(file.toLowerCase()).toMatch(
+        process.platform === 'win32'
+          ? /^[a-z]:\\windows\\system32\\windowspowershell\\v1\.0\\powershell\.exe$/
+          : /^\/bin\/sh$/,
+      );
+      await expectExit(terminalId);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  test('the engine is listed while Windows is still asked for App Installer, and only an install asks', async () => {
+    installCommand = 'winget install X.Y';
+    let answer = (_place: string | null) => {};
+    const winget = vi.fn(
+      () =>
+        new Promise<string | null>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const open = vi.spyOn(sessions, 'openInternal');
+    const router = app(false, { winget });
+    const read = async () =>
+      (
+        await json(
+          await router.request('/registry/fixture-engine/install-terminal'),
+        )
+      ).data;
+    expect((await read()).command).toBe(installCommand);
+    expect(winget).not.toHaveBeenCalled();
+
+    const pending = start(router, randomUUID(), installCommand);
+    await expect.poll(() => winget.mock.calls.length).toBe(1);
+    expect(await read()).toMatchObject({
+      command: installCommand,
+      terminal: null,
+    });
+    answer(null);
+    const refused = await pending;
+    expect(refused.status).toBe(503);
+    expect(await json(refused)).toMatchObject({
+      code: 'engine-installer-unavailable',
+      error: expect.stringContaining('App Installer'),
+    });
+    expect(open).not.toHaveBeenCalled();
+    expect((await read()).terminal).toBeNull();
+
+    // The next press asks again, and starts what it finds by its full path.
+    open.mockRejectedValue(new Error('far enough'));
+    const next = start(router, randomUUID(), installCommand);
+    await expect.poll(() => winget.mock.calls.length).toBe(2);
+    answer('C:\\Apps\\winget.exe');
+    await next;
+    expect(open.mock.calls[0][1].launch?.args.at(-1)).toBe(
+      "& 'C:\\Apps\\winget.exe' install X.Y",
+    );
+  });
+
   test('a reviewed installer runs in a durable terminal and response-loss retries never launch it twice', async () => {
     const router = app();
     const expectExit = observeInstaller(router);

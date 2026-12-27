@@ -37,6 +37,11 @@ import {
 import { classifyInstallFailure } from '../../services/engines/install-failure.js';
 import { buildInstallerEnvironment } from '../../services/engines/installer-environment.js';
 import {
+  findWinget,
+  installerShell,
+  runnableCommand,
+} from '../../services/engines/installer-shell.js';
+import {
   ENGINE_INSTALL_PROJECT_ID,
   type TerminalSessions,
 } from '../../services/terminal/terminal-sessions.js';
@@ -228,6 +233,8 @@ export function createEngineSetupActionsRoutes(deps: {
       ReturnType<ConfigLoader['loadACPConfig']>
     >['connections'][number],
   ) => Promise<boolean>;
+  /** App Installer's own winget. Default: where Windows says it is. */
+  winget?: () => Promise<string | null>;
   /** Where the installer's empty npm config lives. Default: under the home. */
   installerConfigDirectory?: string;
 }) {
@@ -471,13 +478,20 @@ export function createEngineSetupActionsRoutes(deps: {
           },
           409,
         );
-      const file =
-        process.platform === 'win32'
-          ? await findCliBinaryAsync('powershell.exe')
-          : '/bin/sh';
-      if (!file)
+      const file = installerShell();
+      const run =
+        file &&
+        (await runnableCommand(
+          found.install.command,
+          deps.winget ?? findWinget,
+        ));
+      if (!file || !run)
         return c.json(
-          { success: false, error: 'The installer’s shell is unavailable.' },
+          {
+            success: false,
+            code: 'engine-installer-unavailable',
+            error: `Station couldn’t find ${file ? 'Microsoft’s App Installer' : 'Windows PowerShell'} on this computer, so nothing was started. Follow the install guide instead.`,
+          },
           503,
         );
       const environment = buildInstallerEnvironment({
@@ -508,8 +522,8 @@ export function createEngineSetupActionsRoutes(deps: {
               file,
               args:
                 process.platform === 'win32'
-                  ? ['-NoProfile', '-Command', found.install.command]
-                  : ['-c', found.install.command],
+                  ? ['-NoProfile', '-Command', run]
+                  : ['-c', run],
               env: environment,
               environment: 'replace',
             },
