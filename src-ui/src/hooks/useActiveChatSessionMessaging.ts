@@ -1902,16 +1902,18 @@ export function useSendMessage(
               pendingClientTurnId: undefined,
               sendAwaitingTurnStart: undefined,
             });
-            const reason = error.message;
-            return error.needsReload
-              ? { kind: 'refused' as const, reason }
-              : { kind: 'deferred' as const, reason };
+            return {
+              kind: error.needsReload
+                ? ('refused' as const)
+                : ('deferred' as const),
+              reason: error.notice,
+            };
           }
           // This page can't send any more, so its queue couldn't either. And a
           // start with Autopilot must not go out later without it.
           if (error.needsReload || startAutopilot) {
             await live?.refused();
-            return notSentAfterAll(error.message, error.needsReload);
+            return notSentAfterAll(error.notice, error.needsReload);
           }
         }
         if (connection && !connection.isCurrent()) {

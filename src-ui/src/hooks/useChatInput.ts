@@ -721,7 +721,7 @@ export function useChatInput({
       } catch (error) {
         if (!(error instanceof SendPartMissingError)) throw error;
         return {
-          refused: `Not sent. ${error.message} Your words are still here.`,
+          refused: `Not sent. ${error.notice} Your words are still here.`,
           needsReload: error.needsReload,
         };
       }

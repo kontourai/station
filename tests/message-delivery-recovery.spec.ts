@@ -774,6 +774,53 @@ test.describe('A send whose app closed before Station answered', () => {
     ]);
   });
 
+  test('a message sent during an update goes out from the earlier page, whose other files are gone', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    test.setTimeout(240_000);
+    if (!baseURL) throw new Error('Playwright baseURL is required');
+    const authenticatedRequest = createAuthenticatedE2ERequest(request);
+    const fetched: string[] = [];
+    page.on('requestfinished', (finished) => fetched.push(finished.url()));
+    const conversationId = await openFixtureChat(
+      page,
+      authenticatedRequest,
+      baseURL,
+    );
+    // The page fetched what a message needs by itself, before the first one.
+    await expect
+      .poll(
+        () =>
+          fetched.some((url) => url.includes('/composerForegroundDispatch-')),
+        {
+          timeout: 45_000,
+        },
+      )
+      .toBe(true);
+    await page.route('**/*', (route) => route.abort());
+    const text = `Sent during the update ${Date.now()}`;
+    const composer = page.getByPlaceholder(/^Type a message/);
+    await composer.fill(text);
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect.poll(() => outboxRows(page)).toBe(1);
+
+    // Station is back with a new version: none of this page's files is left.
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.route('**/assets/**', (route) => route.fulfill({ status: 404 }));
+    await expect
+      .poll(() => turnPrompts(authenticatedRequest, conversationId), {
+        timeout: 90_000,
+      })
+      .toEqual([FIRST_MESSAGE, text]);
+    await expect.poll(() => outboxRows(page), { timeout: 60_000 }).toBe(0);
+    expect(await turnPrompts(authenticatedRequest, conversationId)).toEqual([
+      FIRST_MESSAGE,
+      text,
+    ]);
+  });
+
   test('a page whose files an update removed keeps the message and offers the reload', async ({
     page,
     request,
