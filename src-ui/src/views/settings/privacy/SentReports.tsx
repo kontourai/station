@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../../components/Button';
 import { PageRow } from '../../../components/PageRow';
-import { ErrorState, SkeletonBlock } from '../../../components/state';
 import { useApiBase } from '../../../contexts/ApiBaseContext';
 import type { UsageReceiver } from '../../../hooks/useUsageSharing';
 import { clockTime, formatDateTime } from '../../../utils/relativeTime';
@@ -84,34 +83,30 @@ export function SentReports({ receiver }: { receiver: UsageReceiver }) {
           </Button>
         ) : undefined
       }
-    >
-      {open && query.isLoading && (
-        <SkeletonBlock count={1} label="Reading this Station’s record" />
-      )}
-      {open && query.isError && !entries && (
-        <ErrorState variant="compact" title="The record can’t be read" />
-      )}
-      {open && entries && (
-        <ol className="sent-reports">
-          {entries.map((entry, index) => (
-            <li key={`${entry.recordedAt}:${index}`}>
-              <details>
-                <summary>
-                  {formatDateTime(entry.recordedAt)} ·{' '}
-                  {isSent(entry)
-                    ? 'Sent'
-                    : (NOT_SENT[entry.reason] ?? 'Not sent')}
-                </summary>
-                {isSent(entry) ? (
-                  <pre>{JSON.stringify(entry.payload, null, 2)}</pre>
-                ) : (
-                  <p>What was not sent is not shown.</p>
-                )}
-              </details>
-            </li>
-          ))}
-        </ol>
-      )}
-    </PageRow>
+      opened={
+        open &&
+        entries && (
+          <ol className="sent-reports">
+            {entries.map((entry, index) => (
+              <li key={`${entry.recordedAt}:${index}`}>
+                <details open={entry === (last ?? entries[0])}>
+                  <summary>
+                    {formatDateTime(entry.recordedAt)} ·{' '}
+                    {isSent(entry)
+                      ? 'Sent'
+                      : (NOT_SENT[entry.reason] ?? 'Not sent')}
+                  </summary>
+                  {isSent(entry) ? (
+                    <pre>{JSON.stringify(entry.payload, null, 2)}</pre>
+                  ) : (
+                    <p>What was not sent is not shown.</p>
+                  )}
+                </details>
+              </li>
+            ))}
+          </ol>
+        )
+      }
+    />
   );
 }

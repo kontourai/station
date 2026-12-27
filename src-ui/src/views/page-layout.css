@@ -322,6 +322,11 @@
   align-items: center;
 }
 
+.page-row__opened {
+  flex: none;
+  inline-size: 100%;
+}
+
 .page-row__status {
   color: var(--text-muted);
   font-size: var(--st-meta);

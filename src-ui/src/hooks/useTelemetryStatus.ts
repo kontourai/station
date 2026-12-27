@@ -34,14 +34,6 @@ export interface TelemetryStatus {
   askedAgain?: boolean;
 }
 
-export function telemetryPublisherLabel(publisher: string): string {
-  return publisher === 'kontour'
-    ? 'Kontour'
-    : publisher === 'operator'
-      ? 'Operator'
-      : publisher.replace(/^publisher:/, '');
-}
-
 export function useTelemetryStatus(enabled = true) {
   const { apiBase } = useApiBase();
   const scope = useOptionalRecoveryScope();

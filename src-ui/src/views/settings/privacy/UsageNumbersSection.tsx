@@ -177,11 +177,13 @@ export function UsageNumbersSection(choice: UsageChoiceProps) {
             </Button>
           ) : undefined
         }
-      >
-        {showContents && status?.liteInventory && (
-          <DailyReportContents counts={status.liteInventory} />
-        )}
-      </PageRow>
+        opened={
+          showContents &&
+          status?.liteInventory && (
+            <DailyReportContents counts={status.liteInventory} />
+          )
+        }
+      />
       {kontour?.installationManagement && <InstallationAnalytics />}
     </SettingsSection>
   );

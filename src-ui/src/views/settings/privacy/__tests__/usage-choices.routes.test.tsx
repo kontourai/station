@@ -469,7 +469,9 @@ test('the record shows what was sent word for word, never what was not, and only
     );
     expect(screen.getAllByRole('listitem')).toHaveLength(50);
     expect(screen.getByText(/Didn’t arrive/)).toBeTruthy();
-    expect(screen.getByText(/sent-54/)).toBeTruthy();
+    const opened = view.container.querySelectorAll('details[open]');
+    expect(opened).toHaveLength(1);
+    expect(opened[0].textContent).toContain('sent-54');
     expect(view.container.textContent).not.toContain('not-sent-must-not');
     expect(view.container.textContent).not.toContain('other-receiver');
   } finally {
