@@ -882,6 +882,26 @@ function allCausalExcerpts({
   const unscoped = findAllCausalDiagnostics(scopedStdout, {
     allowFailShaped: reportsCause,
   });
+  // Veritas prints a check's stderr twice: live and as one escaped JSON
+  // field. A notice at the start of that field can fill the entire receipt
+  // before the filename. Prefer only actual error headers mirrored in both
+  // streams. Only emit the original redacted lines, never decoded text.
+  const mirror = /^\s*"stderr":\s*(".*"),?$/.exec(unscoped[0]);
+  if (mirror) {
+    try {
+      const echoed = new Set(withoutAnsi(JSON.parse(mirror[1])).split(/\r?\n/));
+      const headers = stderrLines.filter(
+        (line, index) =>
+          echoed.has(line) &&
+          diagnosticSeverity(stderrLines, index) === 'error',
+      );
+      if (headers.length)
+        return [...new Set([...headers, ...unscoped.slice(1)])];
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      // A truncated or redacted field can be invalid JSON. Keep the original.
+    }
+  }
   if (unscoped.length) return unscoped;
   const stderrDiagnostics = findAllCausalDiagnostics(stderrLines, {
     preferLast: true,
