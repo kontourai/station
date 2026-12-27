@@ -557,7 +557,7 @@ describe('ExistingAgentSetupImportModule', () => {
     ]);
   });
 
-  test('reads guarded source bytes from one descriptor and rejects growth, link-count, and directory swaps after open', async () => {
+  test('reads guarded source bytes from one descriptor and rejects growth and a new hard link after open', async () => {
     const { root } = await fixture();
     const sourceDir = join(root, 'guarded');
     mkdirSync(sourceDir);
@@ -581,25 +581,34 @@ describe('ExistingAgentSetupImportModule', () => {
         },
       }),
     ).rejects.toThrow('changed during read');
-
-    rmSync(join(sourceDir, 'late-hard-link'));
-    writeFileSync(source, 'safe');
-    const restored = await readGuardedUtf8(source, 64, {
-      parentDirectory: sourceDir,
-      afterOpenForTest: async () => {
-        const moved = join(root, 'guarded-moved');
-        await rename(sourceDir, moved);
-        mkdirSync(sourceDir);
-        await writeFile(join(sourceDir, 'source.md'), 'attacker');
-        // Restore the original directory before the reader's final path
-        // check. Its single descriptor must still return the original bytes,
-        // never the attacker pathname that existed during the read.
-        rmSync(sourceDir, { recursive: true, force: true });
-        await rename(moved, sourceDir);
-      },
-    });
-    expect(restored.content).toBe('safe');
   });
+
+  // Windows refuses to move a folder while a file in it is open.
+  test.skipIf(process.platform === 'win32')(
+    'returns the opened bytes when the folder is swapped and restored during the read',
+    async () => {
+      const { root } = await fixture();
+      const sourceDir = join(root, 'guarded');
+      mkdirSync(sourceDir);
+      const source = join(sourceDir, 'source.md');
+      writeFileSync(source, 'safe');
+      const restored = await readGuardedUtf8(source, 64, {
+        parentDirectory: sourceDir,
+        afterOpenForTest: async () => {
+          const moved = join(root, 'guarded-moved');
+          await rename(sourceDir, moved);
+          mkdirSync(sourceDir);
+          await writeFile(join(sourceDir, 'source.md'), 'attacker');
+          // Restore the original directory before the reader's final path
+          // check. Its single descriptor must still return the original bytes,
+          // never the attacker pathname that existed during the read.
+          rmSync(sourceDir, { recursive: true, force: true });
+          await rename(moved, sourceDir);
+        },
+      });
+      expect(restored.content).toBe('safe');
+    },
+  );
 
   test('refuses a prompt-directory substitution immediately before bound enumeration', async () => {
     const { codex, project, service } = await fixture();
