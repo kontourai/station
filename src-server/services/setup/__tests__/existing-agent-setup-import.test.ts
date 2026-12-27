@@ -747,7 +747,8 @@ describe('ExistingAgentSetupImportModule', () => {
     const timestamp = '2026-01-01T00:00:00.000Z';
     const directory = {
       dev: 1,
-      ino: 1,
+      // As Windows numbers a file: past the safe integers.
+      ino: 2 ** 60,
       nlink: 1,
       size: 1,
       mtimeMs: 1,
@@ -759,7 +760,7 @@ describe('ExistingAgentSetupImportModule', () => {
       size: 256 * 1024,
       digest: hash,
       dev: 1,
-      ino: 1,
+      ino: 2 ** 60,
       mtimeMs: 1,
       skillName: long(128),
       collision: false,
