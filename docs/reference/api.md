@@ -547,8 +547,11 @@ caller without one. Responses carry `Cache-Control: no-store`. The feed is
 durable on this Station and keeps the latest 100 entries per person. Its first
 producer is the Project room mention (#4799): category `room-mention`, a `path`
 target that opens the exact message, written only for the person named and
-checked against their membership at delivery. Push delivery of these entries
-is separate work.
+checked against their membership at delivery. The second is a person who joined
+with an invitation: category `member-joined`, written for the Project's owner and
+for whoever sent the invitation, with a target that opens the Project's people.
+It is silent (`interrupt: 'silent'`). Push delivery of these entries is separate
+work.
 
 ## Endpoint Legend
 
