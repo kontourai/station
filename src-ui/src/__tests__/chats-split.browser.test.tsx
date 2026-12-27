@@ -185,15 +185,16 @@ const activity =`,
       'the row is below the fold here',
     ).toBeGreaterThan(0);
 
-    // Another order while somebody is in the list waits until they leave.
+    // It starts to work and moves up to Working. While somebody is in the
+    // list, the list waits until they leave.
     const before = await list.evaluate((node) => node.scrollTop);
     await list.hover();
     await page.evaluate(() => {
       const shown = window as unknown as {
-        items: { id: string; updatedAt: number }[];
+        items: { id: string; lifecycleLabel: string }[];
         draw(): void;
       };
-      shown.items.find(({ id }) => id === 'review')!.updatedAt = Date.now();
+      shown.items.find(({ id }) => id === 'review')!.lifecycleLabel = 'Running';
       shown.draw();
     });
     await expectBrowser.poll(outside).toBeGreaterThan(1);
