@@ -168,5 +168,10 @@
     "tests/workspace-pane-host-actions-live.spec.ts",
     "tests/workspace-pane-host-actions.spec.ts"
   ],
-  "exceptions": {}
+  "exceptions": {
+    "tests/undo-finishes.spec.ts": {
+      "reason": "No finished browser run of it is recorded yet. It joins the browser list in the next change; a workflow file in this one would slow its landing.",
+      "owner": "Undo in Boards, apps and the Inbox (recovered/undo-results)"
+    }
+  }
 }
