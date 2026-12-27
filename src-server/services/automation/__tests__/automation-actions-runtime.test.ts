@@ -852,17 +852,18 @@ async function world(
                   threadId: continuation.sessionId,
                   provider: adapter.provider,
                   cwd: home,
-                  ...(soFar
-                    ? {
-                        metadata: {
+                  metadata: {
+                    userId: payload.actor.userId,
+                    ...(soFar
+                      ? {
                           conversationStartSeedCarrier: {
                             pinDigest: soFar.pinDigest,
                             seedDigest: soFar.seedDigest,
                             clientTurnId,
                           },
-                        },
-                      }
-                    : {}),
+                        }
+                      : {}),
+                  },
                 },
               },
               { userId: payload.actor.userId },
@@ -7958,7 +7959,12 @@ async function ruleInMovedChat(maxWallRuntimeMs = 60 * MINUTE) {
   await w.service.dispatch(
     {
       type: 'startSession',
-      input: { threadId: chat, provider: w.adapter.provider, cwd: w.home },
+      input: {
+        threadId: chat,
+        provider: w.adapter.provider,
+        cwd: w.home,
+        metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+      },
     },
     { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
   );
