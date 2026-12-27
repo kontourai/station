@@ -1195,7 +1195,16 @@ describe('source verification reconciler API boundary', () => {
     ]);
     expect(steps[0].with).toEqual({
       ref: `\${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.workflow_sha }}`,
+      'fetch-depth': 1,
       'persist-credentials': false,
+      'sparse-checkout-cone-mode': false,
+      'sparse-checkout': [
+        '/.nvmrc',
+        '/scripts/source-verification-policy.mjs',
+        '/scripts/lib/github-evidence-fetch.mjs',
+        '/scripts/lib/module-entry.mjs',
+        '',
+      ].join('\n'),
     });
     expect(steps.some((step) => step.uses?.includes('artifact'))).toBe(false);
   });
