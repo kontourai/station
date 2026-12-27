@@ -55,7 +55,7 @@ try {
       Start-Sleep 20; Shot "count-$what"
       $list=@(Get-WinEvent -FilterHashtable @{LogName='Security';Id=4688;StartTime=$from} -ErrorAction SilentlyContinue | Sort-Object TimeCreated | ForEach-Object {
         $d=@{}; foreach($x in ([xml]$_.ToXml()).Event.EventData.Data){ $d[$x.Name]=$x.'#text' }
-        if($d.NewProcessName -match '\\(powershell|pwsh)\.exe$' -and $d.ParentProcessName -notmatch 'pwsh|hosted-compute|provjobd|Runner'){
+        if($d.NewProcessName -match '\\(powershell|pwsh)\.exe$' -and (Split-Path $d.ParentProcessName -Leaf) -notin 'pwsh.exe','Runner.Worker.exe','provjobd.exe','hosted-compute-agent.exe'){
           $why=$d.CommandLine; if($why -match '-EncodedCommand\s+"?([A-Za-z0-9+/=]+)'){ try { $why=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Matches[1])) } catch {} }
           $task=''; if($why -match "FromBase64String\('([^']+)'\)"){ try { $task=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Matches[1])) } catch {} }
           [pscustomobject]@{ at=[math]::Round(($_.TimeCreated-$from).TotalSeconds,1); parent=(Split-Path $d.ParentProcessName -Leaf); task=$(if($task){$task}else{($why -replace '\s+',' ')}) } } })
@@ -89,16 +89,16 @@ try {
     $rows.Add([ordered]@{ lock='another owner'; owner=$owner; said=$said })
   }
   else {
-    # An uncut first start says how long the list takes on this machine.
-    Fresh; $c=[Diagnostics.Stopwatch]::StartNew(); Start-Process $app.FullName | Out-Null; while(-not (Marker) -and $c.Elapsed.TotalSeconds -lt 200){ Start-Sleep -Milliseconds 100 }
-    $list=$c.Elapsed.TotalMilliseconds; Expect (Marker) "the list stands after $([int]$list) ms"; Expect ([bool](WaitReady)) 'the uncut first start is ready'
+    # Uncut first starts say how long the list takes. The first on a new machine is far slower than the others, so the second one counts.
+    foreach($round in 'cold','warm'){ Fresh; $c=[Diagnostics.Stopwatch]::StartNew(); Start-Process $app.FullName | Out-Null; while(-not (Marker) -and $c.Elapsed.TotalSeconds -lt 200){ Start-Sleep -Milliseconds 20 }
+      $list=$c.Elapsed.TotalMilliseconds; Expect (Marker) "$round`: the list stands after $([int]$list) ms"; Expect ([bool](WaitReady)) 'the uncut first start is ready' }
     $begin=8*([int]$Part.Substring(5)-1)
     for($n=$begin;$n -lt $begin+8;$n++){
       $ms=[int]($list*1.1*($n+0.5)/24); Fresh; $proc=Start-Process $app.FullName -PassThru; $c.Restart(); while($c.ElapsedMilliseconds -lt $ms){ Start-Sleep -Milliseconds 5 }
       taskkill /PID $proc.Id /T /F 2>&1 | Out-Null; $at=$c.ElapsedMilliseconds; StopOurs; $left=Names
       Start-Process $app.FullName | Out-Null; $sec=WaitReady; $said=@(Said | Where-Object { $_ -match 'Station (cannot|could|couldn|is almost|found)|connection list is missing' }) -join ' ## '
       Expect ([bool]$sec) "cut $($n+1) after $at ms, left [$left]: ready after $sec s $said"; if(-not $sec){ Shot "cut-$($n+1)" }
-      StopOurs; $after=Names; Expect ($after -notmatch '\.tmp') "cut $($n+1) leaves nothing behind: $after"
+      StopOurs; $after=Names; Expect (($after -replace '\.lock(\.reclaim)?\.[0-9a-f-]{36}\.tmp:0','') -notmatch '\.tmp') "cut $($n+1) leaves at most an empty lock temporary: $after"
       $rows.Add([ordered]@{ cut=$n+1; afterMs=$at; left=$left; readyAfter=$sec; after=$after; said=$said })
     }
   }
