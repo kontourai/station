@@ -586,14 +586,17 @@ export function HomeStartComposer({
     modelsLoading ||
     contextPending ||
     !selectedContextResolved;
-  const choosingAgent = !agent && agentsUpdating;
+  const choosingAgent = !agent && !needsChoice && agentsUpdating;
   const effectiveChoice = agent ? start.modelFor(agent) : undefined;
   const modelLabel =
     effectiveChoice?.engineName && effectiveChoice.executionAgentId
       ? `${effectiveChoice.label} · ${effectiveChoice.engineName}`
       : effectiveChoice?.label;
   const agentChip: StartAgentChip =
-    loading || choosingAgent
+    // One that is ready can still be picked meanwhile.
+    loading ||
+    (choosingAgent &&
+      !viewModel.flatList.some((entry) => agentRunnability(entry).runnable))
       ? { status: 'loading' }
       : {
           status: 'ready',
@@ -710,6 +713,7 @@ export function HomeStartComposer({
   const addFirst =
     !agent &&
     !needsChoice &&
+    !choosingAgent &&
     firstRun?.found.rows.some(({ step }) => step === 'add') === true;
   // A dock over the whole page (a phone's, or full screen) hides the cards.
   const engineAsk =
@@ -780,6 +784,7 @@ export function HomeStartComposer({
     !chooseEngineFirst &&
     !preparing &&
     !addFirst &&
+    !choosingAgent &&
     !loading &&
     !fixedProjectMissing &&
     !setupError &&

@@ -767,6 +767,22 @@ describe('the default for new chats', () => {
     }
   });
 
+  test('with nothing saved, a list that is not whole yet holds nothing back', () => {
+    state.catalogState = 'reconciling';
+    const claude = engineAgent('claude', 'Claude Code', true);
+    signedIn(engine('claude', 'Claude Code'));
+    const view = renderSelection([claude]);
+    expect(view.result.current.defaultSelection).toMatchObject({
+      defaultUpdating: false,
+      agent: { slug: 'claude' },
+    });
+    view.rerender({ list: [claude, engineAgent('codex', 'Codex', true)] });
+    expect(view.result.current.defaultSelection).toMatchObject({
+      defaultUpdating: false,
+      needsChoice: true,
+    });
+  });
+
   test('a saved engine that cannot start keeps its row beside an Agent someone wrote for it, for the Station and a Project', () => {
     const alias = {
       ...engineAgent('claude', 'Claude Code', false),
