@@ -8,11 +8,9 @@ import type {
   UsageTelemetryEvent,
   UsageTelemetryProperties,
 } from '@kontourai/station-contracts/product-telemetry';
-import {
-  TELEMETRY_ENGINES,
-  telemetrySendingForbidden,
-} from '@kontourai/station-contracts/product-telemetry';
+import { TELEMETRY_ENGINES } from '@kontourai/station-contracts/product-telemetry';
 import { isAcpFamilyEngine } from '@kontourai/station-contracts/provider';
+import { telemetrySendingForbidden } from '@kontourai/station-contracts/telemetry-sending';
 import {
   agreedToEarlierLiteWording,
   LITE_TELEMETRY_INVENTORY_REVISION,

@@ -88,16 +88,6 @@ export interface TelemetryTierResolution {
     | 'environment';
 }
 
-/**
- * Whether a resolution forbids every send, a tier-lowered reason included:
- * Do Not Track, or a managed policy that turns telemetry off.
- */
-export function telemetrySendingForbidden(
-  resolution: Pick<TelemetryTierResolution, 'reason'> | undefined,
-): boolean {
-  return resolution?.reason === 'DNT' || resolution?.reason === 'managed';
-}
-
 /** A publisher's effective resolution alongside its separately saved choice. */
 export interface TelemetryPublisherStatus extends TelemetryTierResolution {
   installationManagement?: 'available' | 'active' | 'paused';

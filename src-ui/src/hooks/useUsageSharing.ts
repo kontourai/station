@@ -3,7 +3,7 @@ import type {
   TelemetryPublisherId,
   TelemetryPublisherStatus,
 } from '@kontourai/station-contracts/product-telemetry';
-import { telemetrySendingForbidden } from '@kontourai/station-contracts/product-telemetry';
+import { telemetrySendingForbidden } from '@kontourai/station-contracts/telemetry-sending';
 import { authenticatedFetch } from '@kontourai/station-sdk';
 import { useQuery } from '@tanstack/react-query';
 import {

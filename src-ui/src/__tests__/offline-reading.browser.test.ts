@@ -276,7 +276,10 @@ test('a real worker update and offline-reading action coexist and reload the new
     const page = await context.newPage();
     const reload = await offerUpdate(page);
     const link = page.getByRole('button', { name: 'Link chat' });
-    await page.locator('summary').first().press('Tab');
+    // The row's switch is the last control before the button in the corner.
+    await page
+      .getByRole('switch', { name: 'Read chats without a connection' })
+      .press('Tab');
     expect(await link.evaluate((el) => el.matches(':focus-visible'))).toBe(
       true,
     );
