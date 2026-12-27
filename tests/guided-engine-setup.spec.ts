@@ -92,14 +92,17 @@ for (const width of [390, 1440]) {
       );
       // By pathname: the SDK asks with a query string (`?failureKinds=…`),
       // which a glob for the bare URL does not match.
+      await page.route('**/acp/installation', async (route) => {
+        if (route.request().method() !== 'GET') {
+          installerStarts++;
+          throw new Error('This render test must not run an installer.');
+        }
+        await route.fulfill(json({ state: 'none', number: 'fixture.1' }));
+      });
       await page.route(
         (url) =>
           url.pathname.endsWith('/acp/registry/antigravity/install-terminal'),
         async (route) => {
-          if (route.request().method() !== 'GET') {
-            installerStarts++;
-            throw new Error('This render test must not run an installer.');
-          }
           await route.fulfill(
             json({
               name: 'Google Antigravity',
@@ -348,14 +351,28 @@ for (const width of [1440, 390]) {
         ]),
       ),
     );
+    await page.route('**/acp/installation', async (route) => {
+      if (route.request().method() !== 'GET')
+        throw new Error('This render test must not run an installer.');
+      await route.fulfill(
+        json({
+          state: 'ended',
+          number: 'fixture.2',
+          tool: { id: 'antigravity', name: 'Google Antigravity' },
+          terminalId: terminal.terminalId,
+          result: {
+            exitCode: 127,
+            failure: { kind: 'missing-node', tool: 'npm', exitCode: 127 },
+          },
+        }),
+      );
+    });
     // By pathname, as above: the SDK's `?failureKinds=…` query is not matched
     // by a glob for the bare URL, and the read would reach the live host.
     await page.route(
       (url) =>
         url.pathname.endsWith('/acp/registry/antigravity/install-terminal'),
       async (route) => {
-        if (route.request().method() !== 'GET')
-          throw new Error('This render test must not run an installer.');
         await route.fulfill(
           json({
             name: 'Google Antigravity',

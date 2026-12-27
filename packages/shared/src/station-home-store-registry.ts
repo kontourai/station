@@ -164,6 +164,7 @@ export const STATION_HOME_ROOTS: Readonly<
   'terminal-history': 'state',
   // Durable terminal session identities and their bounded output journals.
   'terminal-journals': 'state',
+  'installation.json': 'state',
   'terminal-sessions.json': 'state',
   'turn-checkpoints': 'state',
   'turn-checkpoints-evicted': 'state',

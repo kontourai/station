@@ -23,6 +23,7 @@ import {
 } from '@kontourai/station-contracts/environment-security';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { installationsFixture } from '../../../__test-utils__/installations-fixture.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { BUILTIN_ACP_ENGINES } from '../../../providers/llm/builtin-acp-engines.js';
 import {
@@ -216,6 +217,7 @@ async function fixture(extraConnections: ACPConnectionConfig[] = []) {
         } as never,
       },
       service,
+      installations: installationsFixture(makeTempDir('installations-')),
     }),
   );
 

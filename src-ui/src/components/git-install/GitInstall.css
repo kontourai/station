@@ -1,0 +1,46 @@
+.git-install {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--k-space-3);
+  max-width: 34rem;
+  padding: var(--k-space-4);
+}
+
+.git-install__title {
+  margin: 0;
+  font-size: var(--k-text-md);
+}
+
+.git-install__line {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.git-install__toggle {
+  font-size: var(--k-text-sm);
+}
+
+.git-install__actions,
+.git-install__command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+/* Room for its longest message from the start, so nothing below it moves. What
+   it says at rest stays right under the button. */
+.git-install__notice {
+  width: 100%;
+  min-height: 5rem;
+  align-items: start;
+}
+
+.git-install__command code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

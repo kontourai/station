@@ -71,6 +71,22 @@
   display: grid;
   gap: var(--k-space-2);
 }
+/* The numbers keep their place, so the bar doesn't move as they grow. */
+.engine-sign-in__download {
+  display: flex;
+  gap: var(--k-space-2);
+  align-items: center;
+}
+.engine-sign-in__download > progress {
+  flex: 1;
+  min-width: 0;
+  max-width: 20rem;
+  accent-color: var(--k-action);
+}
+.engine-sign-in__download > small {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
 /* The name on its own line, so every key's field and button share one row
    whatever the name's length. */
 .engine-sign-in__key > label {

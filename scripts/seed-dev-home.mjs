@@ -143,6 +143,7 @@ export const ROOT_DECISIONS = Object.freeze({
   '.station-portable-data-root': 'live-state',
   coordination: 'live-state',
   runtime: 'live-state',
+  'installation.json': 'live-state',
   'terminal-sessions.json': 'live-state',
   'terminal-journals': 'live-state',
   'terminal-history': 'live-state',

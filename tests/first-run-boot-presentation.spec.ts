@@ -86,6 +86,10 @@ const FIRST_RUN_READS: Record<string, unknown> = {
   // Nothing installed, connected, integrated or notified yet.
   '/acp/connections': { success: true, data: [] },
   '/acp/registry': { success: true, data: [] },
+  '/acp/installation': {
+    success: true,
+    data: { state: 'none', number: 'fixture.1' },
+  },
   '/integrations': { success: true, data: [] },
   '/notifications': { success: true, data: [] },
 };

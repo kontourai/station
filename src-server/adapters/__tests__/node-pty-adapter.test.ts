@@ -971,6 +971,27 @@ describe.skipIf(process.platform === 'win32')(
       expect(pty.kill).not.toHaveBeenCalled();
     });
 
+    test('an ending that went wrong is tried again, and what is left of it is looked for anew', async () => {
+      const { proc, exit } = await backend('/dev/ttys3994');
+      const signal = vi.spyOn(process, 'kill').mockReturnValue(true);
+      census.read.mockRejectedValueOnce(new Error('census refused'));
+      await expect(proc.terminate!()).rejects.toThrow('census refused');
+      // While its shell is there nobody has to look.
+      const seen = census.read.mock.calls.length;
+      expect(await proc.isGone!()).toBe(false);
+      expect(census.read).toHaveBeenCalledTimes(seen);
+      census.read.mockResolvedValue({ stdout: '4242 1 4242 ttys3994\n' });
+      await proc.terminate!();
+      expect(signal).toHaveBeenCalledWith(-4242, 'SIGKILL');
+      exit();
+      census.read.mockResolvedValue({ stdout: '77 1 77 ttys3994\n' });
+      expect(await proc.isGone!()).toBe(false);
+      census.read.mockRejectedValue(new Error('census refused'));
+      expect(await proc.isGone!()).toBe(false);
+      census.read.mockResolvedValue({ stdout: '77 1 77 ttysOther\n' });
+      expect(await proc.isGone!()).toBe(true);
+    });
+
     test('paused observation retries cap backoff at one second', async () => {
       const { proc, pty } = await backend();
       vi.mocked(execFile).mockImplementation(

@@ -1313,8 +1313,11 @@ stand-in for the developer tools, it is `MISSING_GIT`, a path that does not
 exist, so starting it fails with `ENOENT` as on a computer without git and
 macOS opens no "install the command line developer tools" window. The tool
 folders are looked at on each call, so tools installed later in Apple's
-standard places are used without a restart. Everything in Station that starts
-git names it through this function.
+standard places are used without a restart. The first `git` on the search path
+that can be started decides, with links followed (`programAt(path)`): a link to
+the stand-in counts as the stand-in, and a relative folder doesn't count.
+Everything in Station that starts git names it through this function.
+`gitProgram(env)` is that program by its full path, except on Windows.
 
 ### `resolveGitInfo(hint?: string)`
 

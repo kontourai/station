@@ -3,7 +3,8 @@ import type {
   PullRequestLinkIdentity,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import { useReposQuery } from '@kontourai/station-sdk';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Empty, SkeletonBlock } from '../state';
 import { BranchToolbar } from './BranchToolbar';
 import { DiffPanel } from './DiffPanel';
 import {
@@ -11,6 +12,12 @@ import {
   PullRequestsPanel,
 } from './PullRequestsPanel';
 import './CodingDiffPaneBody.css';
+
+const GitMissingCard = lazy(() =>
+  import('../git-install/GitMissingCard').then((module) => ({
+    default: module.GitMissingCard,
+  })),
+);
 
 type DiffPaneView = 'changes' | 'pulls';
 
@@ -51,8 +58,8 @@ export function CodingDiffPaneBody({
   const [jump, setJump] = useState<PullRequestLinkIdentity | null>(null);
   const repoRoot = activeRepoRoot ?? workingDir;
   // The toolbar's own read: it asks about this folder, not a repository in it.
-  const folderMissing = useReposQuery({ projectSlug, workingDir }).data
-    ?.folderMissing;
+  const { data: folder } = useReposQuery({ projectSlug, workingDir });
+  const folderMissing = folder?.folderMissing;
   useEffect(() => {
     if (folderMissing) onFolderMissing?.();
   }, [folderMissing, onFolderMissing]);
@@ -60,6 +67,19 @@ export function CodingDiffPaneBody({
     if (next === 'pulls' && view !== 'pulls') setJump(null);
     setView(next);
   };
+  if (folder?.gitMissing)
+    return (
+      <Suspense fallback={<SkeletonBlock />}>
+        <GitMissingCard
+          fallback={
+            <Empty
+              variant="compact"
+              label="Git isn’t installed on this Station"
+            />
+          }
+        />
+      </Suspense>
+    );
   return (
     <div className="workspace-coding-diff-pane">
       <BranchToolbar
