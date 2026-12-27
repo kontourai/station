@@ -47,3 +47,12 @@
 :is(.need-row, .finished-row) + .swipe-row {
   border-block-start: 1px solid var(--k-line);
 }
+
+/* In the Inbox and the bell every entry's step has one size, and one width at
+   least, so the times before them share an edge with the cards above
+   (`.attention-item`, AttentionCard.css). */
+.needs-list .need-row__do {
+  min-inline-size: 5.5rem;
+  min-block-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+  font-size: var(--st-body);
+}

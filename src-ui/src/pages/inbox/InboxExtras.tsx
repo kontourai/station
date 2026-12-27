@@ -6,6 +6,11 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AttentionDecisionReceipt } from '../../components/attention/AttentionCard';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
+import {
+  MessageGlyph,
+  PeopleGlyph,
+  TimeGlyph,
+} from '../../components/icons/Glyph';
 import { InboxUpdateRows } from '../../components/notifications/InboxUpdateRows';
 import type {
   InboxUpdate,
@@ -60,7 +65,9 @@ function ExtraRow({
 }) {
   return (
     <>
-      <span className="finished-row__mark" aria-hidden="true" />
+      <span className="finished-row__mark" aria-hidden="true">
+        <TimeGlyph />
+      </span>
       <span className="need-row__text">
         <span className="need-row__title">{title}</span>
         <span className="need-row__detail">{detail}</span>
@@ -211,7 +218,14 @@ export function ForYou() {
                     className="finished-row__mark"
                     data-unread={unread || undefined}
                     aria-hidden="true"
-                  />
+                  >
+                    {!unread &&
+                      (item.category === 'member-joined' ? (
+                        <PeopleGlyph />
+                      ) : (
+                        <MessageGlyph />
+                      ))}
+                  </span>
                   <span className="need-row__text">
                     <span className="need-row__title">
                       {unread && <span className="sr-only">New: </span>}

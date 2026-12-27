@@ -10,7 +10,7 @@ import {
 
 /**
  * What came of finished work, in a few words, or `undefined` when nothing
- * recorded it. A finished turn says how many files it changed; "answered"
+ * recorded it. A finished turn says how many files it changed; "Answered"
  * needs an engine that reports file changes and reported none. Other writers
  * say it in their own text.
  */
@@ -20,11 +20,11 @@ export function finishedResult(notification: Notification): string | undefined {
       const files = turnFilesChanged(notification);
       if (files === undefined) return undefined;
       return files === 0
-        ? 'answered'
+        ? 'Answered'
         : `${files.toLocaleString()} ${files === 1 ? 'file' : 'files'} changed`;
     }
     case 'turn-stopped':
-      return 'stopped';
+      return 'Stopped';
     default:
       return (
         notificationBody(notification) ??

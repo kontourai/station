@@ -18,7 +18,7 @@ const finished = (overrides: Partial<Notification> = {}): Notification => ({
 test.each([
   [6, '6 files changed'],
   [1, '1 file changed'],
-  [0, 'answered'],
+  [0, 'Answered'],
 ])('%i changed files reads "%s"', (filesChanged, expected) => {
   expect(finishedResult(finished({ metadata: { filesChanged } }))).toBe(
     expected,
@@ -39,7 +39,7 @@ test('a stopped turn says so, whatever it changed', () => {
     finishedResult(
       finished({ category: 'turn-stopped', metadata: { filesChanged: 3 } }),
     ),
-  ).toBe('stopped');
+  ).toBe('Stopped');
 });
 
 test("another writer's update keeps its own words", () => {

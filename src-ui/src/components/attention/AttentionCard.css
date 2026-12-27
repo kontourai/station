@@ -254,7 +254,7 @@
     > .attention-item__footer > .attention-open-link:only-child
   ) {
     /* One width for the buttons, so the times before them line up. */
-    grid-template-columns: auto minmax(0, 1fr) minmax(7.5rem, auto);
+    grid-template-columns: auto minmax(0, 1fr) minmax(7.75rem, auto);
   }
   .attention-item
     > .attention-item__footer:has(> .attention-open-link:only-child) {

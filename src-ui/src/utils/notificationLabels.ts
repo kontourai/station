@@ -9,7 +9,7 @@ import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-atten
 const NOTIFICATION_LABELS: Readonly<Record<string, string>> = {
   approval: 'Needs approval',
   'approval-request': 'Needs approval',
-  needs_input: 'Needs input',
+  needs_input: 'Question',
   review_pending: 'Waiting on you',
   'turn-completed': 'Done',
   'turn-failed': 'Failed',

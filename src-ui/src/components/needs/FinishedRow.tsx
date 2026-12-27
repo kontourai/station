@@ -7,6 +7,7 @@ import {
   formatNotificationTime,
   notificationSessionTitle,
 } from '../../utils/notifications';
+import { CheckGlyph, PauseGlyph } from '../icons/Glyph';
 import { DecisionError } from '../notifications/DecisionError';
 import type { InboxContextPart } from '../notifications/inboxContext';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
@@ -23,14 +24,17 @@ export function FinishedLine({
   detail,
   at,
   unread,
+  stopped = false,
 }: {
-  /** In place of the dot, where everything listed is new. */
+  /** In place of the dot or the ✓, where everything listed is new. */
   mark?: ReactNode;
   title: string;
   detail?: string;
   /** When the work finished. */
   at: string;
   unread: boolean;
+  /** Ended before it was done. */
+  stopped?: boolean;
 }) {
   return (
     <>
@@ -39,7 +43,9 @@ export function FinishedLine({
           className="finished-row__mark"
           data-unread={unread || undefined}
           aria-hidden="true"
-        />
+        >
+          {!unread && (stopped ? <PauseGlyph /> : <CheckGlyph />)}
+        </span>
       )}
       <span className="need-row__text">
         <span className="need-row__title">
@@ -118,6 +124,7 @@ export function FinishedRow({
       detail={detail}
       at={finishedAt(notification)}
       unread={unread}
+      stopped={notification.category === 'turn-stopped'}
     />
   );
   const act = onSelect ?? open;

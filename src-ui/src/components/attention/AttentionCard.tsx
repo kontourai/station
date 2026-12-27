@@ -1175,7 +1175,7 @@ function LegacyNeedsInputAction({ item }: { item: NeedsInputAttentionItem }) {
   return (
     <OpenSessionLink
       href={item.openHref}
-      label={item.interrupted ? 'Continue in chat' : undefined}
+      label={item.interrupted ? 'Continue in chat' : 'Answer'}
     />
   );
 }
