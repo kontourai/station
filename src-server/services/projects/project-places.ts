@@ -119,6 +119,9 @@ export function stationProjectsFolder(
   user: string = homedir(),
 ): string {
   const home = resolve(homeDir);
+  // Station's own image: only its data volume outlives the container, and the
+  // volume can lie on the image's disk, where it doesn't look like one.
+  if (env.STATION_IMAGE_SHA !== undefined) return join(home, 'workspaces');
   const root = resolveStationRoot({ ...env, STATION_HOME: home });
   if (root !== resolve(join(user, '.station')))
     return isMountPoint(root) ? join(home, 'workspaces') : `${root}-projects`;

@@ -43,8 +43,12 @@ describe('Station’s own folder', () => {
     expect(at(user, '.station/instances/review')).toBe(
       join(user, 'Station-review'),
     );
-    // A container or a test: beside its own data, and so on the same volume.
+    // A data folder elsewhere: beside it, and so on the same volume.
     expect(at(user, 'data/station')).toBe(join(user, 'data/station-projects'));
+    // Station's own image keeps nothing but its data folder.
+    expect(at(user, 'data/station', { STATION_IMAGE_SHA: 'abc' })).toBe(
+      join(user, 'data/station/workspaces'),
+    );
   });
 
   test.each([

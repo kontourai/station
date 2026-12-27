@@ -1033,7 +1033,8 @@ where the last one went, or in its own folder:
 | --- | --- |
 | The installed app, Nightly or service | `~/Station`, or `~/station-projects` when `~/Station` is somebody's repository |
 | Another instance on the same computer | `~/Station-<instance>` |
-| A data folder elsewhere, as in a container | `<data folder>-projects` beside it, or `<Station home>/workspaces` when the data folder is a volume of its own |
+| Station's container image | `<Station home>/workspaces`, on the data volume |
+| A data folder elsewhere | `<data folder>-projects` beside it, or `<Station home>/workspaces` when the data folder is a volume of its own |
 
 A name that is taken there gets a number (`harbor-map-2`); nothing is replaced.
 `copies` is kept for separate copies of repositories in Station's own folder.
