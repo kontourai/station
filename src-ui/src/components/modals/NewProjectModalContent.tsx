@@ -225,7 +225,7 @@ function NewProjectDetails({
   offerFolder: boolean;
   nameRef: RefObject<HTMLInputElement | null>;
 }) {
-  const { draft, submission } = state;
+  const { draft } = state;
   // A phone shrinks the choices to icon tiles once the person has chosen one.
   const [picked, setPicked] = useState(false);
   const source = draft.source;
@@ -288,9 +288,6 @@ function NewProjectDetails({
         clone={clone}
         stationName={stationName}
       />
-      {submission.error && (
-        <div className="new-project-modal__error">{submission.error}</div>
-      )}
     </>
   );
 }
@@ -323,6 +320,14 @@ function NewProjectForm({
     (!draft.normalizedDirectory || draft.folder.state === 'missing');
   const needsUrl = cloning && !draft.cloneUrl.trim();
   const confirmedFailure = clone?.failure?.nothingCreated;
+  // Whatever kept the Project from being made is said at the button; only a
+  // folder that was typed says it at its own field.
+  const problem =
+    sourceError ??
+    submission.error ??
+    (draft.source === 'folder'
+      ? null
+      : (submission.directoryError ?? submission.directoryNotice));
 
   const hint =
     clone?.notice ||
@@ -367,10 +372,8 @@ function NewProjectForm({
             offerFolder={offerFolder}
           />
         </fieldset>
-        {sourceError && (
-          <ErrorState variant="compact" mark="glyph" title={sourceError} />
-        )}
       </div>
+      {problem && <ErrorState variant="compact" mark="glyph" title={problem} />}
       <ResponsiveSurfaceActions className="new-project-modal__actions">
         {hint && (
           <p

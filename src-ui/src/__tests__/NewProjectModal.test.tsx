@@ -2,7 +2,11 @@
  * @vitest-environment jsdom
  */
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -99,6 +103,11 @@ const createContinuationReference = vi.fn();
 const continuationFlags = new Set<string>();
 const applyProjectLayoutMock = vi.fn();
 const validateDirectoryMock = vi.fn();
+/** The folder check as the app has it: one query that follows the folder. */
+const folderCheckFixture = vi.hoisted(() => ({ real: false }));
+beforeEach(() => {
+  folderCheckFixture.real = false;
+});
 const setProjectMock = vi.fn();
 const setLayoutMock = vi.fn();
 const navigateMock = vi.fn();
@@ -307,7 +316,14 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   }),
   useUpdateProjectMutation: () => ({ mutateAsync: vi.fn() }),
   useReposQuery: () => reposQueryState,
-  useFileSystemBrowseQuery: () => ({ refetch: validateDirectoryMock }),
+  useFileSystemBrowseQuery: (path?: string) => {
+    const query = useQuery({
+      queryKey: ['fs', 'browse', path ?? '~'],
+      queryFn: async () => ({ path: path ?? '~', entries: [] }),
+      enabled: false,
+    });
+    return folderCheckFixture.real ? query : { refetch: validateDirectoryMock };
+  },
   useSshEnvironmentsQuery: () => ({ data: [], isLoading: false }),
   // The environment picker also offers paired Stations (#2289).
   usePeerCredentialsQuery: () => ({ data: [], isLoading: false }),
@@ -2371,6 +2387,79 @@ describe('NewProjectModal: one question, three sources', () => {
       "That doesn't look like a Git URL",
     );
     expect(repositoryFixture.mutate).not.toHaveBeenCalled();
+  });
+
+  describe('one press on Create, from a repository', () => {
+    const startClone = () => {
+      folderCheckFixture.real = true;
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      chooseClone();
+      typeCloneUrl('https://git.example.com/acme/notes-api.git');
+      const create = createProjectButton();
+      fireEvent.click(create);
+      return create;
+    };
+
+    test('makes the Project in the clone', async () => {
+      stationClones({ kind: 'ready', checkout: '/work/notes-api' });
+      startClone();
+      await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+      expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
+        name: 'Notes API',
+        workingDirectory: '/work/notes-api',
+      });
+      await waitFor(() =>
+        expect(setProjectMock).toHaveBeenCalledWith('my-project'),
+      );
+      expect(repositoryFixture.mutate).toHaveBeenCalledTimes(1);
+    });
+
+    test('makes it once when the clone takes long and the button is pressed again', async () => {
+      stationClones({ kind: 'ready', checkout: '/work/notes-api' });
+      const clone = repositoryFixture.mutate.getMockImplementation()!;
+      const arrived = deferred<void>();
+      repositoryFixture.mutate.mockImplementation(async (...args) => {
+        await arrived.promise;
+        return clone(...args);
+      });
+      const create = startClone();
+      fireEvent.click(create);
+      expect(
+        await screen.findByRole('heading', { name: 'Creating Notes API' }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Create project' }),
+      ).toBeNull();
+      expect(createProjectMock).not.toHaveBeenCalled();
+      await act(async () => arrived.resolve());
+      await waitFor(() => expect(setProjectMock).toHaveBeenCalled());
+      expect(repositoryFixture.mutate).toHaveBeenCalledTimes(1);
+      expect(createProjectMock).toHaveBeenCalledTimes(1);
+    });
+
+    test('says at the button why the Project was not made, and the next press uses the same clone', async () => {
+      stationClones({ kind: 'ready', checkout: '/work/notes-api' });
+      createProjectMock.mockRejectedValueOnce(
+        new Error('There is no room left on this computer.'),
+      );
+      startClone();
+      const why = await screen.findByText(
+        'There is no room left on this computer.',
+      );
+      // Not in the part that scrolls away from the button.
+      expect(why.closest('.new-project-modal__draft-scroll')).toBeNull();
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+        'Notes API',
+      );
+      fireEvent.click(createProjectButton());
+      await waitFor(() => expect(setProjectMock).toHaveBeenCalled());
+      expect(repositoryFixture.mutate).toHaveBeenCalledTimes(1);
+      const [first, second] = createProjectMock.mock.calls.map(
+        ([request]) => request.repositoryAcquisitionId,
+      );
+      expect(first).toBeTruthy();
+      expect(second).toBe(first);
+    });
   });
 
   test('one Create clones the repository and then makes the project in the clone', async () => {
