@@ -1214,9 +1214,7 @@ function connectOrchestrationEventStream(
             apiBase,
             station,
             about: raw.about,
-            // A chat's own stream opens only once the chat runs, so what it
-            // did before that is read again, as after a reconnect.
-            isReconnectFallback: !!relay || hasReceivedSnapshot,
+            isReconnectFallback: hasReceivedSnapshot,
             queryClient: currentStreamQueryClient(
               apiBase,
               station?.requestScope.authorityKey,

@@ -698,6 +698,12 @@ function planSnapshot(
 export interface SnapshotSubject {
   readonly chatKey: string;
   readonly threadId: string;
+  /**
+   * This page followed the session before, so it may show what is outdated and
+   * reads its history again. The first time, the read that opened the chat goes
+   * on: starting it over only makes the first words late.
+   */
+  readonly again?: boolean;
 }
 
 export interface ApplyOrchestrationSnapshotOptions {
@@ -770,7 +776,9 @@ export function applyOrchestrationSnapshot(
     payload,
     snapshot,
   );
-  const isReconnectFallback = options?.isReconnectFallback === true;
+  const isReconnectFallback = about
+    ? about.again === true
+    : options?.isReconnectFallback === true;
   // #2309: every row carries its conversation's activity. Feed the store
   // first, keyed by conversation, so liveness is the server's record for
   // every chat on the conversation whichever row speaks for it, and the

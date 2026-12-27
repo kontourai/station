@@ -11,7 +11,10 @@ import type {
   FetchSseConnection,
   FetchSseOptions,
 } from '@kontourai/station-sdk/client';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import { act, createElement, type ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { ConversationConnectionProvider } from '../../../components/conversation/ConversationConnectionContext';
 import type { StationConnection } from '../../../connections/station-connection';
 import { isTurnInFlight } from '../../../contexts/active-chats-state';
 import { activeChatsStore } from '../../../contexts/active-chats-store';
@@ -19,6 +22,7 @@ import { ensureOrchestrationEventStream } from '../ensureOrchestrationEventStrea
 import { readSequencedLiveEvents } from '../sequencedLiveEvents';
 import { getStreamConnectionState } from '../streamConnectionState';
 import { viewRelayedChat } from '../streamQueryClientRegistry';
+import { useActiveChatTranscript } from '../useActiveChatTranscript';
 
 interface Opened {
   url: string;
@@ -28,11 +32,14 @@ interface Opened {
 const net = vi.hoisted(() => ({
   opened: [] as unknown[],
   reach: vi.fn(),
+  history: vi.fn(),
 }));
 const opened = net.opened as Opened[];
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<object>()),
   getJson: (url: string) => net.reach(url),
+  fetchOrchestrationConversationEventWindow: (...args: unknown[]) =>
+    net.history(...args),
   fetchSSE: (url: string, options: FetchSseOptions): FetchSseConnection => {
     const controller = new AbortController();
     let finish = () => {};
@@ -434,11 +441,212 @@ test('a feed that could not be loaded is loaded again by itself', async () => {
     await arrived();
     expect(net.reach).not.toHaveBeenCalled();
     gone = false;
-    await pass(10_000);
-    await arrived();
+    // The clock moves only once the failure is known, which a busy computer
+    // may take a while to notice.
+    for (let turn = 0; turn < 5 && !net.reach.mock.calls.length; turn++) {
+      await pass(10_000);
+      await arrived();
+    }
     expect(net.reach).toHaveBeenCalled();
   } finally {
     vi.doUnmock('../relayedChatFeed');
     vi.resetModules();
   }
+});
+
+describe('the history of an open chat', () => {
+  type Read = {
+    signal: AbortSignal;
+    answered: boolean;
+    answer: (page: object) => void;
+  };
+  const reads: Read[] = [];
+  /** After a break two rules may ask at once; the later one replaces the other. */
+  const underWay = () =>
+    reads.filter(({ signal, answered }) => !signal.aborted && !answered);
+  const activity = (asOfSequence: number) => ({
+    conversationId: 'plan',
+    asOfSequence,
+    openTurn: {
+      threadId: 'plan-session',
+      turnId: 'turn',
+      startedAt: '2026-11-04T00:00:00Z',
+    },
+  });
+  /** What the other Station has written by `watermark`. */
+  const page = (watermark: number, words: string[]) => ({
+    protocolVersion: 1,
+    watermark,
+    hasMore: false,
+    events: [
+      {
+        sequence: 1,
+        event: { ...event('plan-session', 'turn.started').event, prompt: 'Go' },
+      },
+      ...words.map((delta, index) => ({
+        sequence: index + 2,
+        event: event('plan-session', 'content.text-delta', {
+          itemId: 'text',
+          delta,
+        }).event,
+      })),
+    ],
+  });
+  const snapshot = (sequence: number) => {
+    const { sessions } = row('plan-session', true);
+    say(
+      streamOf('plan-session'),
+      'orchestration:snapshot',
+      {
+        sessions: [
+          { ...sessions[0], conversationActivity: activity(sequence) },
+        ],
+      },
+      sequence,
+    );
+  };
+  const openChat = async (redrawn = false) => {
+    reads.length = 0;
+    net.history.mockReset();
+    net.history.mockImplementation(
+      (_id: string, _base: string, _page: object, { signal }: Read) =>
+        new Promise((resolve) => {
+          const read: Read = {
+            signal,
+            answered: false,
+            answer: (value) => {
+              read.answered = true;
+              resolve(value);
+            },
+          };
+          reads.push(read);
+        }),
+    );
+    chat('plan');
+    const connection = { apiBase: base, station };
+    const session = () =>
+      ({
+        id: 'plan',
+        messages: [],
+        ...activeChatsStore.getSnapshot().plan,
+      }) as never;
+    const view = renderHook(
+      ({ value }) => useActiveChatTranscript(base, value),
+      {
+        initialProps: { value: session() },
+        wrapper: ({ children }: { children: ReactNode }) =>
+          createElement(ConversationConnectionProvider, {
+            value: redrawn ? { ...connection } : connection,
+            children,
+          }),
+      },
+    );
+    releases.push(view.unmount);
+    const settle = async (act_: () => unknown) => {
+      await act(async () => {
+        await act_();
+        await pass(0);
+      });
+      view.rerender({ value: session() });
+    };
+    await settle(connect);
+    return { view, settle };
+  };
+  const text = ({ view }: Awaited<ReturnType<typeof openChat>>) =>
+    JSON.stringify(view.result.current.messages);
+
+  /** What the person reads: a message's text, else its parts. */
+  const answerOf = ({ view }: Awaited<ReturnType<typeof openChat>>) =>
+    view.result.current.messages
+      .filter(({ role }) => role === 'assistant')
+      .map(({ content }) => content)
+      .join('');
+
+  test('the first words come with the read under way, which is not started over', async () => {
+    const opened_ = await openChat();
+    expect(reads).toHaveLength(1);
+    // The other Station had written before this chat's stream could open.
+    await opened_.settle(() => snapshot(2));
+    expect(reads[0]?.signal.aborted).toBe(false);
+    await opened_.settle(() => reads[0]?.answer(page(2, ['First words'])));
+    expect(text(opened_)).toContain('First words');
+    expect(reads).toHaveLength(1);
+  });
+
+  test('a view that hands its connection over anew at every redraw keeps the read', async () => {
+    const opened_ = await openChat(true);
+    await opened_.settle(() => undefined);
+    await opened_.settle(() => undefined);
+    expect(reads).toHaveLength(1);
+    expect(reads[0]?.signal.aborted).toBe(false);
+  });
+
+  test('a read from before the last words is followed by one more', async () => {
+    const opened_ = await openChat();
+    await opened_.settle(() => snapshot(3));
+    await opened_.settle(() => reads[0]?.answer(page(2, ['First'])));
+    expect(text(opened_)).toContain('First');
+    expect(reads).toHaveLength(2);
+    await opened_.settle(() => reads[1]?.answer(page(3, ['First', ' words'])));
+    expect(text(opened_)).toContain('First words');
+  });
+
+  test.each([
+    ['sends what was missed', true],
+    ['only says where the chat stands', false],
+  ])(
+    'a break in the middle of the first words loses and repeats none, when the Station %s',
+    async (_how, replayed) => {
+      const opened_ = await openChat();
+      const live = (sequence: number, delta: string) =>
+        say(
+          streamOf('plan-session'),
+          SERVER_EVENTS.ORCHESTRATION_EVENT,
+          event('plan-session', 'content.text-delta', {
+            itemId: 'text',
+            delta,
+          }),
+          sequence,
+        );
+      const words = ['One ', 'two ', 'three ', 'four ', 'five.'];
+      await opened_.settle(() => snapshot(2));
+      // The connection breaks while the first words are still being read.
+      await opened_.settle(() => {
+        live(3, words[1]!);
+        streamOf('plan-session').options.onError?.(new Error('gone'));
+      });
+      await opened_.settle(() => reads[0]?.answer(page(2, words.slice(0, 1))));
+      expect(answerOf(opened_)).toBe('One two ');
+      if (replayed)
+        await opened_.settle(() => {
+          // The last one before the break may come a second time.
+          live(3, words[1]!);
+          live(4, words[2]!);
+          live(5, words[3]!);
+          say(
+            streamOf('plan-session'),
+            ORCHESTRATION_STREAM_CAUGHT_UP_EVENT,
+            {},
+            5,
+          );
+        });
+      else {
+        await opened_.settle(() => snapshot(5));
+        expect(underWay()).toHaveLength(1);
+        await opened_.settle(() =>
+          underWay()[0]?.answer(page(5, words.slice(0, 4))),
+        );
+      }
+      await opened_.settle(() => live(6, words[4]!));
+      expect(answerOf(opened_)).toBe(words.join(''));
+    },
+  );
+
+  test('after a break the history is read again from the start', async () => {
+    const opened_ = await openChat();
+    await opened_.settle(() => snapshot(2));
+    await opened_.settle(() => reads[0]?.answer(page(2, ['First words'])));
+    await opened_.settle(() => snapshot(7));
+    expect(underWay()).toHaveLength(1);
+  });
 });

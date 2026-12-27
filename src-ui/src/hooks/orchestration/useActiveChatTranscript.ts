@@ -412,6 +412,9 @@ export function useActiveChatTranscript(
     session,
     contextTarget?.station,
   );
+  // A Station's own connection names the target. What the view hands down may
+  // be a new object at every render, which must not start the read over.
+  const viewTarget = connection ? null : contextTarget;
   const target = useMemo(
     () =>
       connection
@@ -423,8 +426,8 @@ export function useActiveChatTranscript(
             },
             station: connection,
           }
-        : contextTarget,
-    [connection, contextTarget],
+        : viewTarget,
+    [connection, viewTarget],
   );
   apiBase = target?.apiBase ?? apiBase;
   // A replay has no server record. Its canonical fold owns the transcript;
