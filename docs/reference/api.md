@@ -690,7 +690,7 @@ in a channel (they stay, and are part of the chat count), and the people who
 lose access. It names copies on other Stations, which can't be deleted from
 here. `workRecords` says whether there are reviews, proposed changes or Factory
 runs. `keeps.checkout` is `repository`, `folder` for a folder without one, or
-`false`. `keeps.schedules` is how many schedules work in the Project without
+`false`, and `keeps.folder` says where that is. `keeps.schedules` is how many schedules work in the Project without
 belonging to it. `keeps.olderCopies` says whether a failed update left copies of
 older data that can still contain the Project: `in-updates` when Updates shows
 the asker where they are, `somewhere` when it doesn't, or `false`. `guests` lists folders of

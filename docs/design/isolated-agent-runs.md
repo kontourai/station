@@ -29,7 +29,7 @@ described under [Parallel Station writers](#parallel-station-writers).
 The checkout goes beside the repository, in `<repository>-worktrees/`. For a
 repository in [Station's own folder for Projects](../reference/api.md#where-a-new-project-goes)
 it goes to `copies/<repository>/` there, so that every other folder in it is a
-Project. Checkouts made earlier stay where they are.
+Project. A repository that already has the folder beside it keeps using that one.
 
 [Session metadata](../../packages/contracts/src/workspace-isolation.ts) retains
 both the configured `baseRef` and its resolved `baseCommit`. The
