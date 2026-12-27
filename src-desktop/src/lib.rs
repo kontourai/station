@@ -26314,22 +26314,36 @@ mod tests {
     #[cfg(not(mobile))]
     #[test]
     fn the_next_start_works_wherever_the_first_one_was_cut_off() {
-        let mut cuts = 0;
-        loop {
-            let temp = tempfile::tempdir().unwrap();
-            let root = temp.path().join(".station");
-            if first_start(&root, Some(cuts + 1)) {
-                break;
+        // Beside a home nothing is repaired, so there the order alone has to
+        // hold: a marker is never there before its list.
+        for home in [None, Some("instances/nightly/security")] {
+            let mut cuts = 0;
+            loop {
+                let temp = tempfile::tempdir().unwrap();
+                let root = temp.path().join(".station");
+                let mut expected = FIRST_START.to_vec();
+                if let Some(home) = home {
+                    ensure_station_profile_store_root(&root).unwrap();
+                    std::fs::create_dir_all(root.join(home)).unwrap();
+                    std::fs::write(root.join(home).join("environment.json"), "{}").unwrap();
+                    expected.push("instances");
+                }
+                if first_start(&root, Some(cuts + 1)) {
+                    break;
+                }
+                cuts += 1;
+                assert!(
+                    first_start(&root, None),
+                    "{home:?}: refused after cut {cuts}"
+                );
+                assert_eq!(
+                    names_below(&root),
+                    expected,
+                    "{home:?}: left over after cut {cuts}"
+                );
             }
-            cuts += 1;
-            assert!(first_start(&root, None), "refused after cut {cuts}");
-            assert_eq!(
-                names_below(&root),
-                FIRST_START,
-                "left over after cut {cuts}"
-            );
+            assert!(cuts >= 10, "{home:?}: only {cuts} places were tried");
         }
-        assert!(cuts >= 12, "only {cuts} places were tried");
     }
 
     #[cfg(not(mobile))]

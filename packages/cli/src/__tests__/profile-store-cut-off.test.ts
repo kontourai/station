@@ -150,28 +150,50 @@ describe.skipIf(process.platform === 'win32')(
         },
       );
 
-    test('the next start works, wherever the first one was cut off', () => {
-      reset();
-      const whole = use();
-      expect(whole.stdout, whole.stderr).toBe('stations:0');
-      const changes = Number(/changes:(\d+)/.exec(whole.stderr)?.[1]);
-      expect(changes).toBeGreaterThan(20);
-      const refused: string[] = [];
-      for (let cut = 1; cut <= changes; cut += 1) {
-        reset();
-        expect(use(cut).signal).toBe('SIGKILL');
-        const next = use();
-        if (next.stdout !== 'stations:0')
-          refused.push(`${cut}: ${next.stderr.slice(0, 400)}`);
-        // Also no second name for the list or the marker: `station home
-        // recovery-plan` refuses a file with two links.
-        const extra = list().filter(
-          (name) => !FIRST_START.includes(name) && !/\.lock\./.test(name),
-        );
-        if (extra.length > 0) refused.push(`${cut} left ${extra}`);
-      }
-      expect(refused).toEqual([]);
-    }, 60_000);
+    // Beside a home nothing is repaired, so there the order alone has to
+    // hold: a marker is never there before its list.
+    test.each([
+      ['in an empty root', []],
+      [
+        'beside a home in which no Station ran',
+        ['instances/nightly/security/environment.json'],
+      ],
+    ])(
+      'the next start works, wherever the first one was cut off %s',
+      (_name, homes) => {
+        const begin = () => {
+          reset();
+          for (const file of homes) {
+            mkdirSync(dirname(join(root, file)), { recursive: true });
+            writeFileSync(join(root, file), '{}');
+          }
+        };
+        begin();
+        const whole = use();
+        expect(whole.stdout, whole.stderr).toBe('stations:0');
+        const changes = Number(/changes:(\d+)/.exec(whole.stderr)?.[1]);
+        expect(changes).toBeGreaterThan(20);
+        const refused: string[] = [];
+        for (let cut = 1; cut <= changes; cut += 1) {
+          begin();
+          expect(use(cut).signal).toBe('SIGKILL');
+          const next = use();
+          if (next.stdout !== 'stations:0')
+            refused.push(`${cut}: ${next.stderr.slice(0, 400)}`);
+          // Also no second name for the list or the marker: `station home
+          // recovery-plan` refuses a file with two links.
+          const extra = list().filter(
+            (name) =>
+              !FIRST_START.includes(name) &&
+              !name.startsWith('instances') &&
+              !/\.lock\./.test(name),
+          );
+          if (extra.length > 0) refused.push(`${cut} left ${extra}`);
+        }
+        expect(refused).toEqual([]);
+      },
+      60_000,
+    );
 
     const MARKER = 'station-profile-store-v1\n';
     /** What a version before this one left at each point of its first start. */
