@@ -13,10 +13,10 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import {
   configureOfflineReading,
-  offlineReadingBinding,
   readOfflineReading,
   subscribeOfflineReading,
 } from '../../lib/offlineReading';
+import { offlineReadingBinding } from '../../lib/offlineReadingShelf';
 import { requestPersistentStorage } from '../../lib/persistentStorage';
 import {
   checkServerHealth,

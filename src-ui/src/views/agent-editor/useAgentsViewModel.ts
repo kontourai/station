@@ -437,9 +437,21 @@ export function useAgentsViewModel({
     setIsLocked(true);
   }, [authoritativeLoadedAgent, isCreating]);
 
+  // The default can arrive after the first words are typed. They stay, and
+  // "Runs on" follows it until the person picks something there.
+  const offeredDraft = useRef(savedForm);
   useEffect(() => {
-    if (!isCreating || copySource || draftDirty.current) return;
-    setForm(blankDraft);
+    if (!isCreating || copySource) return;
+    const offered = offeredDraft.current;
+    offeredDraft.current = blankDraft;
+    const { modelId, execution } = blankDraft;
+    setForm((current) => {
+      if (!draftDirty.current) return blankDraft;
+      return current.modelId === offered.modelId &&
+        JSON.stringify(current.execution) === JSON.stringify(offered.execution)
+        ? { ...current, modelId, execution }
+        : current;
+    });
     setSavedForm(blankDraft);
   }, [blankDraft, copySource, isCreating]);
 

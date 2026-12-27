@@ -1,0 +1,7 @@
+{
+  "revision": "f9ac30bac10e5d0c01f851c9958d2d7b63b90eaa",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Checked against service-windows.ts and a real Windows computer: ordinary terminal installs, starts, stops and removes the task; one made by an administrator can be started and stopped, but not replaced or removed.","inputs":["docs/reference/cli.md"]}
+  ]
+}

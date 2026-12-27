@@ -490,12 +490,6 @@
   font-size: var(--st-heading);
 }
 
-.coding-workbench__panel-title:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-
 /* The separator: an 8px grab strip over the panel's edge whose line brightens
    on hover, focus and drag. */
 .coding-workbench__separator {

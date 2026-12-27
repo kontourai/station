@@ -7,7 +7,7 @@ import {
   schedulerJobSlugCandidates,
 } from '@kontourai/station-contracts/scheduler';
 import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { mockChatShell } from './helpers/chat-shell-fixture';
 import { modelConnectionFixture } from './helpers/connection-fixtures';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -25,6 +25,10 @@ import {
   storeConversation,
   THREAD_ID,
 } from './helpers/stored-conversation-fixture';
+
+// The pages say times in the reader's zone; the fixtures' zone is UTC. Without
+// this the test reads 9:00 AM only on a computer that is set to UTC itself.
+test.use({ timezoneId: 'UTC' });
 
 type ScheduleJobRecord = {
   unattendedPrincipal: { kind: 'scheduled-job'; jobId: string };
@@ -880,14 +884,14 @@ test.describe('Schedule Page', () => {
     });
     await expect(editDialog).toBeHidden({ timeout: 15_000 });
     // The name opens the automation's own page, which shows the edited
-    // instructions; the back link returns to the list.
+    // instructions; the way back in the top bar returns to the list.
     await weekly
       .getByRole('link', { name: 'Weekly brief', exact: true })
       .click();
     await expect(page).toHaveURL(/\/automations\/weekly-brief$/);
     await expect(page.getByText(instructions)).toBeVisible();
     await page
-      .locator('#station-main')
+      .locator('.app-toolbar__breadcrumb')
       .getByRole('link', { name: 'Automations', exact: true })
       .click();
     await expect(page).toHaveURL(/\/automations$/);
@@ -927,6 +931,75 @@ test.describe('Schedule Page', () => {
   });
 });
 
+for (const width of [360, 390]) {
+  test(`the new form holds still while Station answers, at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    await seedScheduleCrudApi(page);
+    await page.goto('/automations');
+    await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
+    // What the form asks is answered only when the places were read once.
+    let answer!: () => void;
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    let held = 0;
+    for (const asked of [
+      '**/.well-known/station/v1',
+      '**/scheduler/jobs/preview-schedule*',
+    ])
+      await page.route(asked, async (route) => {
+        held += 1;
+        await answered;
+        await route.fallback();
+      });
+    await page
+      .getByRole('button', { name: 'New automation', exact: true })
+      .click();
+    const form = page.getByRole('dialog', { name: 'New automation' });
+    const waiting = form.getByRole('status', {
+      name: 'Loading where results go',
+    });
+    const places = async () => {
+      const top = async (target: Locator) =>
+        Math.round((await target.boundingBox())?.y ?? Number.NaN);
+      return {
+        results: await top(
+          form.getByRole('heading', { name: 'Where results go' }),
+        ),
+        when: await top(form.getByRole('heading', { name: 'When' })),
+        time: await top(form.getByText('Time', { exact: true })),
+        name: await top(form.getByLabel('Name', { exact: true })),
+        cancel: await top(form.getByRole('button', { name: 'Cancel' })),
+        create: await top(
+          form.getByRole('button', { name: 'Create automation' }),
+        ),
+      };
+    };
+    // Once the sheet has come up, and before anything is answered.
+    await expect(waiting).toBeVisible();
+    let before = await places();
+    await expect
+      .poll(async () => {
+        const last = before;
+        before = await places();
+        return JSON.stringify(last) === JSON.stringify(before);
+      })
+      .toBe(true);
+    await expect(waiting).toBeVisible();
+    expect(held).toBeGreaterThan(0);
+    await captureSchedule(testInfo, 'automation-form-waiting', form);
+    answer();
+    await expect(form.getByText('Its own chat')).toBeVisible();
+    await expect(waiting).toHaveCount(0);
+    await expect(form.getByText('Add instructions')).toBeVisible();
+    await expect(form.getByText(/^Next:/)).toBeVisible();
+    await captureSchedule(testInfo, 'automation-form-answered', form);
+    expect(await places()).toEqual(before);
+  });
+}
+
 for (const viewport of [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
@@ -946,7 +1019,10 @@ for (const viewport of [
     const detailForecast = page.getByText(/^Next:/);
     await expect(detailForecast).toHaveClass('schedule-read-back__next');
     const detailTimes =
-      (await detailForecast.textContent())?.split(' · ') ?? [];
+      // "9:00" and "AM" are kept on one line by a no-break space.
+      (await detailForecast.textContent())
+        ?.replace(/\u00a0/g, ' ')
+        .split(' · ') ?? [];
     expect(detailTimes).toHaveLength(3);
     expect(detailTimes.every((time) => time.includes('9:00 AM'))).toBe(true);
     if (viewport.width === 390) {
@@ -985,9 +1061,7 @@ for (const viewport of [
       expect(box?.width).toBe(44);
       expect(box?.height).toBe(44);
     }
-    const timeLabel = form
-      .locator('.schedule-mode-editor__time-row > label')
-      .filter({ hasText: /^At/ });
+    const timeLabel = form.getByText('Time', { exact: true });
     await expect(timeLabel).toBeVisible();
     const timeLabelStyle = await timeLabel.evaluate((label) => {
       const view = getComputedStyle(label);
@@ -1002,7 +1076,10 @@ for (const viewport of [
     expect(timeLabelStyle[0]).not.toBe(valueStyle[0]);
     const formForecast = form.getByText(/^Next:/);
     await expect(formForecast).toHaveClass('schedule-read-back__next');
-    const formTimes = (await formForecast.textContent())?.split(' · ') ?? [];
+    const formTimes =
+      (await formForecast.textContent())
+        ?.replace(/\u00a0/g, ' ')
+        .split(' · ') ?? [];
     expect(formTimes).toHaveLength(3);
     expect(
       formTimes.every((time) => /(?:Mon|Tue|Wed|Thu|Fri).*8:00 AM/.test(time)),

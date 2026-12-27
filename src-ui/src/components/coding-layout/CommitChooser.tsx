@@ -78,15 +78,22 @@ export function CommitChooser({
   onCommitted: (result: CommitResult) => void;
 }) {
   const changes = useCodingChangesQuery(location);
-  const commit = useGitCommitMutation(location);
-  const [message, setMessage] = useState('');
   const [filter, setFilter] = useState('');
   const { apiBase } = useApiBase();
   const {
+    message,
+    setMessage,
     choices,
     choose: remember,
     recordedTicks,
   } = useCommitChoices(apiBase, location);
+  const settle = () => {
+    recordedTicks();
+    setMessage('');
+  };
+  // Also when another folder's commit box stands here by the time it is done:
+  // the message and the ticks are kept for the folder this commit went to.
+  const commit = useGitCommitMutation(location, { onSuccess: settle });
   const headingId = useId();
 
   const all = changes.data?.files ?? [];
@@ -257,8 +264,7 @@ export function CommitChooser({
             revision,
             paths: new Set(chosen.map(({ path }) => path)),
           });
-          recordedTicks();
-          setMessage('');
+          settle();
           onCommitted({
             title: `Committed ${files(chosen.length)}`,
             ...(changedByHook.length > 0 && {

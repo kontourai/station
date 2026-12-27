@@ -1,0 +1,31 @@
+{
+  "revision": "fd5393da830d7d8419057080cab2b17246745de3",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Read on the joined state. The scheduler contract and route now give unreadable outcomes as unknown and keep the rest; this page makes no claim about a job's recent outcomes or who may read them.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/project-room-coordinator-runtime.ts","packages/contracts/src/scheduler.ts","src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Read on the joined state. The scheduler contract and route now give unreadable outcomes as unknown and keep the rest; this page makes no claim about a job's recent outcomes or who may read them.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Read on the joined state. The scheduler contract and route now give unreadable outcomes as unknown and keep the rest; this page makes no claim about a job's recent outcomes or who may read them. It covers rules, not scheduled chat automations.","inputs":["docs/design/automations.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Read on the joined state. The scheduler contract and route now give unreadable outcomes as unknown and keep the rest; this page makes no claim about a job's recent outcomes or who may read them.","inputs":["docs/reference/contracts.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Read on the joined state. The scheduler contract and route now give unreadable outcomes as unknown and keep the rest; this page makes no claim about a job's recent outcomes or who may read them.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Read on the joined state. recentOutcomes is shown as read-only with the last 12 runs, which still holds; the page doesn't say who may read them.","inputs":["docs/reference/shared.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Read on the joined state. GET /scheduler/jobs says that an unreadable run is unknown, that lastRun needs a readable newest run and that other run-derived fields are withheld, as createSchedulerReadProjection does.","inputs":["docs/reference/api.md","src-server/runtime/routes/project-room-coordinator-runtime.ts","packages/contracts/src/scheduler.ts","src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Read on the joined state. Added that a targeted run fails when its engine exits without a terminal event, as endedWithItsEngine does.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/services/scheduling/scheduled-conversation-runs.ts","src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Read on the joined state. Added the engine's exit to how a targeted run settles, and corrected what the route withholds: pausedItself, while unreadable outcomes are unknown.","inputs":["docs/architecture/modules/background-services.md","src-server/services/scheduling/scheduled-conversation-runs.ts"]},
+
+    {"path":"docs/decisions/automations-unify-schedules.md","note":"Read on the joined state. Settlement now names an engine that exits without ending the turn. The paragraph on withheld fields already matches the route.","inputs":["docs/decisions/automations-unify-schedules.md","src-server/services/scheduling/__tests__/scheduled-conversation-run-dispatch.test.ts","src-server/services/scheduling/scheduled-conversation-runs.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Read on the joined state. Added Waiting for you to the states an automation's page shows, as AutomationStatusPill does. Checked the list's states, whose clock next runs are on, sleep and lateness against the list, the runs section and the scheduler ledger.","inputs":["docs/user/automations.md","src-ui/src/views/schedule/ScheduleAutomationList.tsx","src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read on the joined state. Says that Kept worktrees appears once there is one, as ProjectKeptWorktrees now returns nothing for an empty list.","inputs":["docs/user/getting-started.md","src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Read on the joined state. ProjectSettingsView.test.tsx only gained a test for the empty Kept worktrees section; nothing on this page is about it.","inputs":["docs/guides/knowledge.md","src-ui/src/__tests__/ProjectSettingsView.test.tsx"]}
+  ]
+}

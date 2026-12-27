@@ -28,6 +28,8 @@ import {
   CameraGlyph,
   CloseGlyph,
   EditGlyph,
+  ExpandGlyph,
+  FitGlyph,
   GlobeGlyph,
   glyph,
   LockGlyph,
@@ -84,6 +86,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { type PaneMenuItem, PaneOverflowMenu } from '../PaneOverflowMenu';
 import { BrowserAcquisitionPanel } from './BrowserAcquisitionPanel';
 import { BrowserAnnotationFlow } from './BrowserAnnotationFlow';
+import { BrowserChatAccess } from './BrowserChatAccess';
 import {
   BrowserConsoleDrawer,
   useBrowserConsole,
@@ -110,7 +113,6 @@ import {
   BROWSER_DEVICE_PRESETS,
   presetFor,
   viewportForV1Preference,
-  viewportToFill,
 } from './browserDevicePresets';
 import {
   BrowserApiError,
@@ -123,6 +125,7 @@ import {
 } from './browserPaneApi';
 import { useNativeProjectBrowser } from './NativeProjectBrowser';
 import { useBrowserArtifactIntake } from './useBrowserArtifactIntake';
+import { useBrowserFit } from './useBrowserFit';
 import './BrowserPane.css';
 
 /**
@@ -215,13 +218,16 @@ function MoreGlyph() {
 }
 
 /**
- * Who drives, in one word: "Agent" (a breathing dot while an agent drove
- * recently) or "You". Taking control needs no button: a click or a key on
+ * Who drives, in a word or two: "Agent" (a breathing dot while an agent drove
+ * recently), "You", or whether it is you on another device or somebody else.
+ * Taking control needs no button: a click or a key on
  * the page takes it. When this person holds control, the chip opens a tiny
  * menu to hand it back (disabled while the page's dialog waits).
  */
 function BrowserDriverChip({
   tone,
+  elsewhere,
+  narrow,
   canRelease,
   releaseLabel,
   releaseBlocked,
@@ -231,6 +237,8 @@ function BrowserDriverChip({
   browserSessionId,
 }: {
   tone: LiveSurfaceControllerTone;
+  elsewhere: boolean;
+  narrow: boolean;
   canRelease: boolean;
   releaseLabel: string;
   releaseBlocked: boolean;
@@ -254,10 +262,25 @@ function BrowserDriverChip({
         {DRIVER_TEXT.none}
       </span>
     );
-  const word = tone === 'agent' ? 'Agent' : tone === 'you' ? 'You' : 'Other';
+  const word =
+    tone === 'agent'
+      ? 'Agent'
+      : tone === 'you'
+        ? 'You'
+        : elsewhere
+          ? narrow
+            ? 'Elsewhere'
+            : 'You, elsewhere'
+          : narrow
+            ? 'Someone'
+            : 'Someone else';
+  const says =
+    tone === 'other' && elsewhere
+      ? 'You are in control on another device'
+      : DRIVER_TEXT[tone];
   const live = (
     <span className="sr-only" aria-live="polite">
-      {DRIVER_TEXT[tone]}
+      {says}
     </span>
   );
   return (
@@ -266,11 +289,11 @@ function BrowserDriverChip({
         type="button"
         className="browser-pane__chip browser-pane__chip--button"
         data-tone={tone}
-        aria-label={`${DRIVER_TEXT[tone]}. ${canRelease ? 'Control options' : 'Recent actions'}`}
+        aria-label={`${says}. ${canRelease ? 'Control options' : 'Recent actions'}`}
         title={
           tone === 'agent'
             ? `${DRIVER_TEXT.agent}. ${coarsePointer ? 'Tap' : 'Click'} the page to take over.`
-            : DRIVER_TEXT[tone]
+            : says
         }
         aria-haspopup="menu"
         aria-expanded={open}
@@ -646,15 +669,11 @@ function BrowserMigration({
 }
 
 /**
- * Sessions this tab just opened from its own address field or server list. On
- * a narrow pane, the opening pane sizes the new page to itself once, as soon
- * as it is live (see `NARROW_PANE_WIDTH`). A session someone else opened, or
- * one this pane attaches to later, keeps its viewport: that is shared.
+ * Sessions this tab just opened from its own address field or server list:
+ * the page starts at this pane's size, as nobody else is watching it yet. One
+ * this pane attaches to later keeps its size until its person takes control.
  */
 const sizeToOpeningPane = new Set<string>();
-
-/** Below this stage width (CSS px) a new page opens at the pane's own size. */
-export const NARROW_PANE_WIDTH = 600;
 
 /** A pane with no session yet: open a page, or attach to an existing one. */
 function BrowserNewSession({
@@ -1124,19 +1143,23 @@ function BrowserSessionPane({
   });
   const busy = navigate.isPending || history.isPending;
   const canDriveLive = live && canDrive;
-  // A page this pane just opened, on a narrow pane: size it to the pane once,
-  // so a phone does not start on a desktop page drawn at a quarter scale.
-  // Nobody else is watching a session that has only just opened.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per live session; `viewport.mutate` is stable in effect.
-  useEffect(() => {
-    if (!canDriveLive || !sizeToOpeningPane.has(browserSessionId)) return;
-    sizeToOpeningPane.delete(browserSessionId);
-    const box = stageRef.current?.getBoundingClientRect();
-    if (!box || box.width <= 0 || box.width >= NARROW_PANE_WIDTH) return;
-    const fill = viewportToFill(box.width, box.height);
-    if (fill) viewport.mutate(fill);
-  }, [canDriveLive, browserSessionId]);
+  const [immersive, setImmersive] = useState(false);
+  const fit = useBrowserFit({
+    api,
+    record,
+    stageRef,
+    enabled: canDriveLive && ownsLiveView,
+    immersive,
+    inControl: control?.tone === 'you',
+    openedHere: (id) => sizeToOpeningPane.delete(id),
+    onSession: (next) => {
+      seenViewport.current = viewportKey(next.viewport);
+      apply(next);
+    },
+    onError: (error) => setNotice(describeBrowserFailure(error)),
+  });
   const recordViewport = record ? viewportKey(record.viewport) : null;
+  const recordSizeChosen = record?.fixedSize !== undefined;
   const recordViewportSize = record
     ? `${record.viewport.width} × ${record.viewport.height}`
     : '';
@@ -1144,11 +1167,23 @@ function BrowserSessionPane({
     if (recordViewport === null) return;
     const previous = seenViewport.current;
     seenViewport.current = recordViewport;
-    if (previous !== null && previous !== recordViewport && !viewport.isPending)
+    // A page that follows the person in control changes size by itself; only
+    // a size somebody chose is news.
+    if (
+      previous !== null &&
+      previous !== recordViewport &&
+      recordSizeChosen &&
+      !viewport.isPending
+    )
       setNotice(
         `The page size changed to ${recordViewportSize} for everyone watching.`,
       );
-  }, [recordViewport, recordViewportSize, viewport.isPending]);
+  }, [
+    recordViewport,
+    recordViewportSize,
+    recordSizeChosen,
+    viewport.isPending,
+  ]);
   const zoomFactor = record?.zoomFactor ?? 1;
   const canAnnotate = live && !floating && generation !== undefined;
   const canToggleRecording =
@@ -1166,7 +1201,6 @@ function BrowserSessionPane({
       );
   };
   const rotateViewport = () => {
-    fitToStageRef.current = false;
     if (record)
       viewport.mutate({
         ...record.viewport,
@@ -1503,39 +1537,9 @@ function BrowserSessionPane({
     navigate.mutate({ url: value, revision: draftRevision.current });
   };
 
-  /**
-   * The viewport the person chose follows the view's size ("Fit to this
-   * pane"), so going full screen or back fits it again; a preset or a
-   * rotation is a fixed size and does not.
-   */
-  const fitToStageRef = useRef(false);
-  const fitTo = (stage: Element | null | undefined) => {
-    const box = stage?.getBoundingClientRect();
-    const fill = box ? viewportToFill(box.width, box.height) : null;
-    if (fill) viewport.mutate(fill);
-    return fill !== null;
-  };
   const onViewport = (id: string) => {
-    if (id === 'fill') {
-      fitToStageRef.current = true;
-      if (!fitTo(stageRef.current))
-        setNotice('The pane size could not be measured.');
-      return;
-    }
-    fitToStageRef.current = false;
     const preset = BROWSER_DEVICE_PRESETS.find((p) => p.id === id);
     if (preset) viewport.mutate(preset.viewport);
-  };
-  const onImmersiveChange = (immersive: boolean) => {
-    if (!fitToStageRef.current) return;
-    // After the layout settles: full screen measures the live view's own
-    // stage (laid over the viewport), the pane its stage as before.
-    requestAnimationFrame(() => {
-      const stage = immersive
-        ? stageRef.current?.querySelector('.live-surface__stage')
-        : stageRef.current;
-      fitTo(stage);
-    });
   };
 
   const togglePanel = (next: 'sessions' | 'console' | 'network') =>
@@ -1660,6 +1664,7 @@ function BrowserSessionPane({
         // The pane's control line says who drives and offers Take control
         // and the hand-back; the canvas keeps status, notices and input.
         hostControls
+        pageAtTop
         readOnly={!canDrive}
         visualAssistance={
           artifactsEnabled && flags.has('visual-assistance')
@@ -1668,8 +1673,14 @@ function BrowserSessionPane({
         }
         agentActionsEnabled={experienceEnabled}
         onControlState={setControl}
-        fullScreenButton
-        onImmersiveChange={onImmersiveChange}
+        // On touch it couldn't wait for a hover and would always lie on the
+        // page, so it is in the ⋯ menu there.
+        fullScreenButton={!coarsePointer}
+        onImmersiveChange={setImmersive}
+        onTakingControl={fit.taking}
+        {...(fit.refitsOnControl
+          ? { onRefitPress: () => void fit.fitNow() }
+          : {})}
         renderImmersiveActions={() => (
           <BrowserImmersiveNav
             part="address"
@@ -1820,6 +1831,18 @@ function BrowserSessionPane({
   ] satisfies PaneMenuItem[];
   const menuItems: PaneMenuItem[] = [
     ...(narrow ? historyActions : []),
+    ...(coarsePointer
+      ? [
+          {
+            kind: 'action' as const,
+            id: 'full-screen',
+            label: 'Full screen',
+            glyph: <ExpandGlyph />,
+            disabled: !live || control?.status !== 'live',
+            onSelect: () => control?.enterImmersive(),
+          },
+        ]
+      : []),
     ...nativeSite.items,
     // Zoom, appearance and viewport are the page's, not this pane's: one
     // page is streamed to every viewer and read by agents. Each viewer's own
@@ -1867,24 +1890,14 @@ function BrowserSessionPane({
       choices: [
         {
           id: 'fill',
-          label: 'Match this pane',
-          checked: false,
-          onSelect: () => onViewport('fill'),
-        },
-        {
-          id: 'client',
-          label: 'Match my viewport',
-          checked: false,
-          onSelect: () => {
-            fitToStageRef.current = false;
-            const next = viewportToFill(window.innerWidth, window.innerHeight);
-            if (next) viewport.mutate(next);
-          },
+          label: 'Fit to my screen',
+          checked: fit.follows && fit.fits,
+          onSelect: () => void fit.fitNow(),
         },
         ...BROWSER_DEVICE_PRESETS.map((preset) => ({
           id: preset.id,
           label: preset.label,
-          checked: currentPreset?.id === preset.id,
+          checked: !fit.follows && currentPreset?.id === preset.id,
           onSelect: () => onViewport(preset.id),
         })),
       ],
@@ -2090,6 +2103,8 @@ function BrowserSessionPane({
         </div>
         <BrowserDriverChip
           tone={chipTone}
+          elsewhere={control?.elsewhere === true}
+          narrow={narrow}
           api={api}
           apiBase={apiBase}
           browserSessionId={browserSessionId}
@@ -2106,6 +2121,26 @@ function BrowserSessionPane({
           >
             <MessageGlyph />
           </IconButton>
+        )}
+        {fit.offersFit && (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="browser-pane__fit"
+            title={
+              chipTone === 'agent'
+                ? 'Takes control from the agent, and fits the page.'
+                : chipTone === 'other'
+                  ? 'Takes control, and fits the page.'
+                  : undefined
+            }
+            aria-label="Fit to my screen"
+            pending={fit.fitting}
+            onClick={() => void fit.fitNow()}
+          >
+            <FitGlyph />
+            {narrow ? null : 'Fit to my screen'}
+          </Button>
         )}
         <PaneOverflowMenu
           label="Capture page"
@@ -2129,6 +2164,15 @@ function BrowserSessionPane({
         </PaneOverflowMenu>
       </form>
       {!canDrive ? <p className="browser-pane__hint">View only</p> : null}
+      {canDrive && record && record.state !== 'closed' ? (
+        <BrowserChatAccess
+          api={api}
+          apiBase={apiBase}
+          projectSlug={projectSlug}
+          session={record}
+          narrow={narrow}
+        />
+      ) : null}
       {panel === 'console' ? (
         <BrowserConsoleDrawer read={consoleState.read} live={live} />
       ) : null}

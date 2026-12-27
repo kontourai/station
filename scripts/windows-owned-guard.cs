@@ -57,6 +57,7 @@ class StationWindowsOwnedGuard {
   [DllImport("kernel32.dll", SetLastError=true)] static extern bool UpdateProcThreadAttribute(IntPtr list, uint flags, IntPtr attribute, IntPtr value, IntPtr size, IntPtr previous, IntPtr returned);
   [DllImport("kernel32.dll")] static extern void DeleteProcThreadAttributeList(IntPtr list);
   [DllImport("msvcrt.dll")] static extern IntPtr _get_osfhandle(int fd);
+  [DllImport("msvcrt.dll")] static extern int _close(int fd);
   [DllImport("kernel32.dll", SetLastError=true)] static extern bool TerminateProcess(IntPtr process, uint code);
   [DllImport("kernel32.dll", SetLastError=true)] static extern bool CloseHandle(IntPtr handle);
 
@@ -118,16 +119,20 @@ class StationWindowsOwnedGuard {
     return monitor.State == CONTROL_RESUME;
   }
 
+  static bool ReadJobAccounting(IntPtr job, out JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting) {
+    uint length = (uint)Marshal.SizeOf(typeof(JOBOBJECT_BASIC_ACCOUNTING_INFORMATION));
+    return QueryInformationJobObject(job, JobObjectBasicAccountingInformation, out accounting, length, IntPtr.Zero);
+  }
+
   // Session mode (#4624): Stop and the output cap end the whole Job, and
   // ENDED is reported only once the Job holds no live process. The Job has
   // no breakaway limit, so every process the command started is in it.
   static bool EndJob(IntPtr job) {
     TerminateJobObject(job, 1);
     var deadline = DateTime.UtcNow.AddMilliseconds(JOB_END_DEADLINE_MS);
-    uint length = (uint)Marshal.SizeOf(typeof(JOBOBJECT_BASIC_ACCOUNTING_INFORMATION));
     while (true) {
       JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting;
-      if (!QueryInformationJobObject(job, JobObjectBasicAccountingInformation, out accounting, length, IntPtr.Zero)) return false;
+      if (!ReadJobAccounting(job, out accounting)) return false;
       if (accounting.ActiveProcesses == 0) return true;
       if (DateTime.UtcNow >= deadline) return false;
       Thread.Sleep(20);
@@ -207,6 +212,9 @@ class StationWindowsOwnedGuard {
             if (!created) return FailWin32("create-process");
           } finally { if (handles != IntPtr.Zero) Marshal.FreeHGlobal(handles); DeleteProcThreadAttributeList(list); Marshal.FreeHGlobal(list); CloseHandle(nul); }
           if (!AssignProcessToJobObject(job, child.hProcess)) return FailWin32("assign-job");
+          // The command has its own copies. Without the guard's, its output ends
+          // when it and what it started have ended, so the parent need not guess.
+          if (session) { _close(3); _close(4); _close(5); }
           string childCreation = CreationIsoAtMicrosecondPrecision(child.hProcess); if (String.IsNullOrEmpty(childCreation)) return FailWin32("child-identity");
           Send(writer, "BOUND " + child.dwProcessId + " " + childCreation);
           bound = true;
@@ -245,6 +253,12 @@ class StationWindowsOwnedGuard {
               }
             }
             Send(writer, "COMPLETE " + exitCode.ToString(CultureInfo.InvariantCulture));
+            // RELEASE_UNCAPPED can win just before Stop sends ABORT. COMPLETE
+            // alone allows background children, so confirm an empty Job separately.
+            if (session) {
+              JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting;
+              if (ReadJobAccounting(job, out accounting) && accounting.ActiveProcesses == 0) Send(writer, "ENDED");
+            }
             // COMPLETE carries the target result; a successful guard protocol
             // exits zero so the launcher can distinguish it from guard failure.
             return 0;

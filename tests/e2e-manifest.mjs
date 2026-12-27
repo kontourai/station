@@ -1,6 +1,13 @@
 import { existsSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
-import ts from 'typescript-api';
+
+// Loaded by the two checks that parse a spec, so that reading this list needs
+// no installed package (scripts/browser-specs-by-hand.mjs reads it without).
+let ts;
+const loadTypeScript = () => {
+  ts ??= createRequire(import.meta.url)('typescript-api');
+};
 
 export const E2E_AUDIT_PATTERN =
   /localhost:(3141|3000|5274)|waitForTimeout\(|test\.skip\(/;
@@ -40,6 +47,7 @@ function isGalleryOutputPath(filePath, expression) {
 
 /** Persisted screenshots must use Playwright's per-test output ownership. */
 export function e2eArtifactPathErrors(filePath, text) {
+  loadTypeScript();
   const source = ts.createSourceFile(
     filePath,
     text,
@@ -188,6 +196,7 @@ function isPassThroughRouteHandler(handler) {
  * envelope (`{ success, data }`) is just as load-bearing as the field.
  */
 export function foregroundReceiptFixtureErrors(filePath, text) {
+  loadTypeScript();
   if (filePath === FOREGROUND_RECEIPT_FIXTURE) return [];
   const source = ts.createSourceFile(
     filePath,
@@ -274,7 +283,7 @@ export const E2E_BUCKETS = [
 ];
 
 export const PR_BROWSER_SMOKE_CONTRACT = {
-  budgetMinutes: 12,
+  budgetMinutes: 18,
   workers: 1,
   retries: 0,
   isolation: 'temp-home-and-dynamic-loopback-ports',
@@ -392,6 +401,7 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
         'tests/engine-sign-in-expired.spec.ts',
         'tests/fixtures/stand-in-claude.mjs',
         'tests/helpers/live-station-task.ts',
+        'tests/helpers/stand-in-engine.ts',
         'src-server/providers/adapters/claude-adapter-events.ts',
         'src-server/providers/adapters/claude-usage-limit.ts',
         'src-server/routes/connections/app-home.ts',
@@ -405,6 +415,29 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
         'src-ui/src/components/engine-sign-in/',
         'src-ui/src/hooks/orchestration/turnHandlers.ts',
         'src-ui/src/utils/chatErrorTranslation.ts',
+      ],
+    },
+    {
+      path: 'tests/first-start.spec.ts',
+      journey:
+        'a first start with nothing installed: type once, install, sign in and get the answer; later a refused sign-in is mended in the inbox',
+      inputs: [
+        'tests/first-start.spec.ts',
+        'tests/fixtures/stand-in-claude.mjs',
+        'tests/helpers/live-station-task.ts',
+        'tests/helpers/stand-in-engine.ts',
+        'src-server/domain/agent-registry.ts',
+        'src-server/providers/llm/native-engine-installs.ts',
+        'src-server/routes/connections/app-home.ts',
+        'src-server/services/connections/browser-code-login.ts',
+        'src-server/services/connections/login-attempts.ts',
+        'src-server/services/projects/attention-projection.ts',
+        'src-ui/src/components/attention/AttentionCard.tsx',
+        'src-ui/src/components/engine-sign-in/',
+        'src-ui/src/components/home/',
+        'src-ui/src/hooks/useAddFoundEngine.ts',
+        'src-ui/src/hooks/useNewChatSelectionModel.ts',
+        'src-ui/src/views/home/HomeSurface.tsx',
       ],
     },
   ],
@@ -449,6 +482,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
       'Read-only live shell and new-project form; writes only this browser context’s device-local inbox scope and theme.',
     'tests/chat-history-reopen.spec.ts':
       'Owns a unique temporary SQLite directory; shell requests are page-scoped fixtures and the store is closed and removed in finally.',
+    'tests/left-panel.spec.ts':
+      'Page-scoped Project, chat and request fixtures; opens the Chats page and the dock list in the browser only.',
     'tests/sidebar-geometry.spec.ts':
       'Page-scoped Project and layout fixtures, browser-local workspace map collapse and keyboard focus.',
     'tests/mobile-dock-clearance.spec.ts':
@@ -504,6 +539,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/diagnostics-bundle.spec.ts',
     'tests/monitoring-and-chrome.spec.ts',
     'tests/keyboard-shortcuts.spec.ts',
+    'tests/left-panel.spec.ts',
     'tests/sidebar-geometry.spec.ts',
     'tests/project-lifecycle.spec.ts',
     'tests/project-forms.spec.ts',
@@ -761,7 +797,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "station#4537 item 2: the pr-smoke merge gate's own real send, inside its 12-minute/1-worker/0-retry budget — a lean, single-test journey that seeds a real model connection and agent, dispatches one turn through POST /api/orchestration/chat into a real local model server, and observes the reply render, without touching orchestration-chat-flow.spec.ts / cross-runtime-chat-switching.spec.ts's existing mocked SSE-render-state coverage. Listed in PR_BROWSER_SMOKE_CONTRACT.journeys — the audit's rule is that unlisted coverage reproduces the original finding.",
+      "station#4537 item 2: the pr-smoke merge gate's own real send, within the shared browser budget — a lean, single-test journey that seeds a real model connection and agent, dispatches one turn through POST /api/orchestration/chat into a real local model server, and observes the reply render, without touching orchestration-chat-flow.spec.ts / cross-runtime-chat-switching.spec.ts's existing mocked SSE-render-state coverage. Listed in PR_BROWSER_SMOKE_CONTRACT.journeys — the audit's rule is that unlisted coverage reproduces the original finding.",
     exceptions: [],
   },
   {
@@ -811,7 +847,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "A composer send whose page is reloaded (the app closed) while its request is still open: once after Station started the turn and the answer was lost, once before Station received it. The reloaded app must ask the delivery lookup about the same key and end with exactly one turn in the conversation's durable event window: no resend after started, one same-key resend after not-received. Live because the turn ledger, the in-flight record and the event window are the real server's.",
+      "A composer send whose page is reloaded (the app closed) while its request is still open: once after Station started the turn and the answer was lost, once before Station received it. The reloaded app must ask the delivery lookup about the same key and end with exactly one turn in the conversation's durable event window: no resend after started, one same-key resend after not-received. Also a message sent from a fresh page while Station is away for an update: it stays in the chat and starts one turn when Station is back, also when the update left none of this page's other files; a page whose sending files the update removed keeps the words and offers the reload. Live because the turn ledger, the in-flight record and the event window are the real server's.",
     exceptions: [],
   },
   {
@@ -1097,6 +1133,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'Global ⌘/ shortcuts cheatsheet: opens, derives friendly categories + kbd hints from the registry, Esc closes.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/left-panel.spec.ts',
+    bucket: 'product',
+    surface: 'Shell',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'The left panel lists no chats on desktop and phone; its Chats row counts what needs the person and leads to every chat, and a search finds an old chat in a folded section of the Chats page and the dock list.',
     exceptions: [],
   },
   {
@@ -2178,6 +2224,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'An isolated Station with a stand-in Claude Code program whose login ends: the chat offers Sign in, the code finishes it there, and the refused message goes out once. A second journey cuts work off halfway with two messages waiting: Continue goes on and they follow in order. No provider, account or keychain is reached.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/first-start.spec.ts',
+    bucket: 'extended',
+    surface: 'First start',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'An isolated Station with no engine, a stand-in installer and a stand-in Claude Code program: a typed message, one install, one sign-in and one start give the answer, and the message goes out once. Then the login ends: the inbox asks for one sign-in and mends it there. No vendor, account or keychain is reached.',
     exceptions: [],
   },
   {

@@ -217,6 +217,49 @@ describe('BranchToolbar', () => {
     expect(screen.getByText('main')).toBeTruthy();
   });
 
+  describe('in a repository that uses jj', () => {
+    const inJj = (changes: string[]) => {
+      state.repos = {
+        data: {
+          ...SINGLE_REPO,
+          repos: SINGLE_REPO.repos.map((repo) => ({
+            ...repo,
+            branch: 'HEAD',
+            versionControl: 'jj',
+          })),
+        },
+        isLoading: false,
+        error: null,
+      };
+      state.statusByRoot = {
+        '/repo': {
+          ...makeStatus('HEAD'),
+          versionControl: 'jj',
+          changes,
+          unpushed: 0,
+        },
+      };
+      render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
+    };
+    const advice =
+      'This repository uses jj. Commit and push with jj, or ask an agent.';
+
+    test('"jj" stands where the branch stands, and nothing offers git’s commit, push or branches', () => {
+      inJj([' M a.ts']);
+      expect(screen.getByText('jj')).toBeTruthy();
+      expect(screen.queryByText('HEAD')).toBeNull();
+      expect(screen.getByText(advice)).toBeTruthy();
+      expect(screen.queryAllByRole('button')).toEqual([]);
+      expect(screen.queryAllByRole('textbox')).toEqual([]);
+    });
+
+    test('says nothing about committing when there is nothing to commit', () => {
+      inJj([]);
+      expect(screen.getByText('jj')).toBeTruthy();
+      expect(screen.queryByText(advice)).toBeNull();
+    });
+  });
+
   test('renders branches in the switcher menu', () => {
     render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
     fireEvent.click(screen.getByRole('button', { name: /Switch branch/ }));
@@ -328,7 +371,11 @@ describe('BranchToolbar', () => {
     const repoB = [{ projectSlug: 'acme', workingDir: '/workspace/repo-b' }];
     expect(hookArgs.branches).toEqual(repoB);
     expect(hookArgs.checkout).toEqual(repoB);
-    expect(hookArgs.commit).toEqual(repoB);
+    // The commit also says what to do once it is recorded.
+    expect(hookArgs.commit).toEqual([
+      ...repoB,
+      { onSuccess: expect.any(Function) },
+    ]);
     expect(hookArgs.push).toEqual(repoB);
   });
 

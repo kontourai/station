@@ -168,6 +168,7 @@ test('creates the Project, then scaffolds into it, opens it, and offers a primed
   expect(createProjectMock).toHaveBeenCalledWith({
     name: 'Pulse Board',
     slug: 'pulse-board',
+    slugFromName: true,
     workingDirectory: '/work/pulse',
   });
   // D2: the Station default is not worktree (config unread here), so no
@@ -312,6 +313,7 @@ test('under a worktree Station default, the Project is created with shared isola
   expect(createProjectMock).toHaveBeenCalledWith({
     name: 'Pulse',
     slug: 'pulse',
+    slugFromName: true,
     defaultWorkspaceIsolation: 'shared',
   });
 });

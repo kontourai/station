@@ -76,6 +76,10 @@ function harness(
     surfaceIdFor?: (browserSessionId: string) => string | undefined;
     cdp?: CdpResponder;
     experience?: boolean;
+    fitPane?: Parameters<typeof createBrowserRoutes>[0]['fitPane'];
+    chooseViewport?: Parameters<
+      typeof createBrowserRoutes
+    >[0]['chooseViewport'];
   } = {},
 ) {
   const credentials = new Map([
@@ -185,6 +189,10 @@ function harness(
       suggestLocalTargets,
       resolveProject: (slug) => projects[slug],
       isStationInternalRequest,
+      isAgentRequest: (request) => request.headers.has('x-test-agent'),
+      // `run-1` is the running session of chat `conv-1`, the only readable one.
+      chatFor: async (_request, chat) =>
+        chat === 'conv-1' || chat === 'run-1' ? 'conv-1' : undefined,
       mayDriveBrowser: (request) =>
         runtimeRequestPrincipalMayAccessHttpRoute(request, security, {
           method: 'POST',
@@ -194,6 +202,16 @@ function harness(
       withHumanControl: async (_context, _id, operation) =>
         operation(() => true),
       ...(options.surfaceIdFor ? { surfaceIdFor: options.surfaceIdFor } : {}),
+      ...(options.fitPane ? { fitPane: options.fitPane } : {}),
+      chooseViewport:
+        options.chooseViewport ??
+        (async (_context, id, { viewport, actor, generation }) => {
+          await registry.setViewport(id, viewport, {
+            actor,
+            chosen: 'person',
+            ...(generation === undefined ? {} : { generation }),
+          });
+        }),
       isRequestPrincipalCurrent: (request) => {
         const seen = checks.get(request) ?? 0;
         checks.set(request, seen + 1);
@@ -210,6 +228,7 @@ function harness(
     path: string,
     credential?: string,
     body?: unknown,
+    headers: Record<string, string> = {},
   ) =>
     app.request(
       `/api/browser${path}`,
@@ -218,6 +237,7 @@ function harness(
         headers: {
           ...(credential ? { Authorization: `Bearer ${credential}` } : {}),
           'Content-Type': 'application/json',
+          ...headers,
         },
         ...(body === undefined
           ? {}
@@ -249,6 +269,87 @@ function harness(
     },
   };
 }
+
+describe('browser routes: which chat may use a session', () => {
+  const opened = async (h: ReturnType<typeof harness>) =>
+    (
+      (await (await h.create('operator')).json()) as {
+        data: { browserSessionId: string; threadId?: string };
+      }
+    ).data;
+
+  test('a person lets a chat use their session and takes it back; it starts as no chat’s', async () => {
+    const h = harness();
+    const { browserSessionId: id, threadId } = await opened(h);
+    expect(threadId).toBeUndefined();
+    const put = async (conversationId: unknown) => {
+      const answer = await h.request(
+        'PUT',
+        `/sessions/${id}/chat`,
+        'operator',
+        {
+          conversationId,
+        },
+      );
+      return { status: answer.status, body: await answer.json() };
+    };
+    // Named by its running session, kept as the chat its agents name.
+    expect(await put('run-1')).toMatchObject({
+      status: 200,
+      body: { data: { threadId: 'conv-1' } },
+    });
+    expect(await put('conv-9')).toMatchObject({
+      status: 404,
+      body: { code: 'chat-not-found' },
+    });
+    expect((await put(undefined)).status).toBe(400);
+    expect(h.registry.getSession(id)?.threadId).toBe('conv-1');
+    expect((await put(null)).status).toBe(200);
+    expect(h.registry.getSession(id)?.threadId).toBeUndefined();
+  });
+
+  test('seeing a session is not enough to decide it, also with the right to drive others', async () => {
+    const h = harness();
+    const { browserSessionId: id } = await opened(h);
+    h.authorizeProject.mockImplementation(async (_request, _project, need) =>
+      need === 'view' ? { kind: 'operator' } : undefined,
+    );
+    expect((await h.request('GET', `/sessions/${id}`, 'operator')).status).toBe(
+      200,
+    );
+    expect(
+      (
+        await h.request('PUT', `/sessions/${id}/chat`, 'operator', {
+          conversationId: 'conv-1',
+        })
+      ).status,
+    ).toBe(403);
+    expect(h.registry.getSession(id)?.threadId).toBeUndefined();
+  });
+
+  test('an agent, a viewer and another person cannot decide it, and opening cannot name a chat', async () => {
+    const h = harness({ admins: { 'p-alpha': ['admin-alpha'] } });
+    const { browserSessionId: id } = await opened(h);
+    const body = { conversationId: 'conv-1' };
+    const path = `/sessions/${id}/chat`;
+    expect(
+      (await h.request('PUT', path, 'operator', body, { 'x-test-agent': '1' }))
+        .status,
+    ).toBe(403);
+    for (const who of ['viewer', 'admin-alpha', 'contributor-alpha'])
+      expect((await h.request('PUT', path, who, body)).status).toBe(403);
+    expect(h.registry.getSession(id)?.threadId).toBeUndefined();
+    expect(
+      (
+        await h.request('POST', '/sessions', 'operator', {
+          projectSlug: 'alpha',
+          url: 'https://example.com',
+          threadId: 'conv-1',
+        })
+      ).status,
+    ).toBe(400);
+  });
+});
 
 describe('browser routes: pairing scope classification', () => {
   test('reads sit at orchestration:read; every mutation needs terminal:operate', () => {
@@ -597,6 +698,136 @@ describe('browser routes: validation and typed failures', () => {
     }
   });
 
+  test('a pane says how big it is, and may ask for the page to fit it', async () => {
+    const fitPane = vi.fn(async () => {});
+    const h = harness({ fitPane });
+    const created = (await (await h.create('operator')).json()) as {
+      data: { browserSessionId: string };
+    };
+    const id = created.data.browserSessionId;
+    const viewport = { width: 390, height: 640, deviceScaleFactor: 2 };
+    const pane = 'a-pane-id';
+    const put = (credential: string, body: unknown) =>
+      h.request('PUT', `/sessions/${id}/pane`, credential, body);
+    expect((await put('operator', { pane, viewport })).status).toBe(200);
+    const fitted = await put('operator', {
+      pane,
+      viewport,
+      intent: 'fit',
+    });
+    expect(await fitted.json()).toMatchObject({
+      success: true,
+      data: { browserSessionId: id },
+    });
+    expect(fitPane.mock.calls.map((call) => call.slice(1))).toEqual([
+      [
+        id,
+        {
+          pane,
+          viewport,
+          actor: { kind: 'operator' },
+          allowed: expect.any(Function),
+        },
+      ],
+      [
+        id,
+        {
+          pane,
+          viewport,
+          intent: 'fit',
+          actor: { kind: 'operator' },
+          allowed: expect.any(Function),
+        },
+      ],
+    ]);
+    for (const body of [
+      { pane, viewport: { width: 20, height: 640, deviceScaleFactor: 1 } },
+      { pane, viewport, intent: 'please' },
+      { pane, intent: 'fit' },
+      { pane, viewport, closed: true },
+      { pane, closed: true, intent: 'fit' },
+      { pane, closed: 'yes' },
+      { viewport },
+      { pane: 'x', viewport },
+      { pane: '../../etc', viewport },
+    ])
+      expect((await put('operator', body)).status).toBe(400);
+    // Whoever may not drive the page decides nothing about its size.
+    expect((await put('viewer', { pane, viewport })).status).toBe(403);
+    expect((await put('contributor-alpha', { pane, viewport })).status).toBe(
+      403,
+    );
+    expect(fitPane).toHaveBeenCalledTimes(2);
+    expect((await put('operator', { pane, closed: true })).status).toBe(200);
+    expect(fitPane).toHaveBeenLastCalledWith(expect.anything(), id, {
+      pane,
+      closed: true,
+      actor: { kind: 'operator' },
+      allowed: expect.any(Function),
+    });
+    // A person's preset, unlike a pane's size, is a choice that stays.
+    await h.request('POST', `/sessions/${id}/viewport`, 'operator', {
+      viewport,
+    });
+    expect(h.registry.getSession(id)?.fixedSize).toBe('person');
+  });
+
+  test.each([
+    ['the sign-in', 'sign-in'],
+    ['the Project role', 'role'],
+  ])(
+    'a request that waits is asked again, before the page changes and before the answer: %s',
+    async (_what, ends) => {
+      const answers: boolean[] = [];
+      let end: () => void = () => {};
+      const waits = async (
+        _context: unknown,
+        _id: string,
+        { allowed }: { allowed: () => Promise<boolean> },
+      ) => {
+        answers.push(await allowed());
+        end();
+        answers.push(await allowed());
+      };
+      const h = harness({ fitPane: waits, chooseViewport: waits });
+      const created = (await (await h.create('admin-alpha')).json()) as {
+        data: { browserSessionId: string };
+      };
+      const id = created.data.browserSessionId;
+      const viewport = { width: 390, height: 640, deviceScaleFactor: 1 };
+      const asks = [
+        () =>
+          h.request('PUT', `/sessions/${id}/pane`, 'admin-alpha', {
+            pane: 'a-pane-id',
+            viewport,
+            intent: 'fit',
+          }),
+        () =>
+          h.request('POST', `/sessions/${id}/viewport`, 'admin-alpha', {
+            viewport,
+          }),
+      ];
+      for (const ask of asks) {
+        answers.length = 0;
+        end = () => {};
+        expect((await ask()).status).toBe(200);
+        expect(answers).toEqual([true, true]);
+        answers.length = 0;
+        end = () =>
+          ends === 'role'
+            ? h.authorizeProject.mockResolvedValue(undefined)
+            : h.setPrincipalCurrent(false);
+        const role = h.authorizeProject.getMockImplementation();
+        const late = await ask();
+        expect(late.status).toBe(403);
+        expect(await late.text()).not.toContain(id);
+        expect(answers).toEqual([true, false]);
+        h.setPrincipalCurrent(true);
+        h.authorizeProject.mockImplementation(role!);
+      }
+    },
+  );
+
   test('a stale generation is a typed 409', async () => {
     const h = harness();
     const created = (await (await h.create('operator')).json()) as {
@@ -660,6 +891,7 @@ describe('browser routes: a principal that stopped being current (review M3)', (
       ['GET', '/sessions', undefined],
       ['POST', '/sessions', { projectSlug: 'alpha', url: 'https://a.b' }],
       ['GET', `/sessions/${id}`, undefined],
+      ['PUT', `/sessions/${id}/chat`, { conversationId: 'conv-1' }],
       ['POST', `/sessions/${id}/navigate`, { url: 'https://example.org' }],
       ['POST', `/sessions/${id}/reopen`, {}],
       ['DELETE', `/sessions/${id}`, undefined],
@@ -722,6 +954,7 @@ describe('browser routes: a principal that expires mid-request (review M3)', () 
       ],
       ['GET', '/projects/alpha/access', undefined],
       ['DELETE', `/projects/alpha/local-targets/${target.id}`, undefined],
+      ['PUT', `/sessions/${id}/chat`, { conversationId: 'conv-1' }],
       ['POST', `/sessions/${id}/navigate`, { url: 'https://example.org' }],
       ['DELETE', `/sessions/${id}`, undefined],
     ] as const) {
@@ -735,6 +968,7 @@ describe('browser routes: a principal that expires mid-request (review M3)', () 
     const after = h.registry.getSession(id);
     expect(after?.state).toBe('live');
     expect(after?.viewport).toEqual(before?.viewport);
+    expect(after?.threadId).toBeUndefined();
     expect(after?.history.total).toBe(before?.history.total);
     expect(h.localTargets.list('p-alpha')).toHaveLength(1);
   });

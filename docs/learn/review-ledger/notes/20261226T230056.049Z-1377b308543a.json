@@ -1,0 +1,51 @@
+{
+  "revision": "8b4f43b8093a74610d9ace221fd1ef6d4f119c65",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Read the new paragraph on Tool: Browser specs and its table row against browser-specs.yml and browser-specs-by-hand.mjs: the start command, what is left out and only counted, three machines, giving way, the four results and the artifacts hold.","inputs":["docs/guides/testing.md","scripts/actionlint-gate.mjs","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"The sentence on reviewed workflow-level queues now names four, with browser specs by hand; it matches the list in actionlint-gate.mjs. Nothing about releasing changed.","inputs":["docs/guides/releasing.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"The guide gained one paragraph and one table row about browser specs started by hand. The citing pages link other sections; their anchors and statements are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The guide gained one paragraph and one table row about browser specs started by hand. The citing pages link other sections; their anchors and statements are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"The guide gained one paragraph and one table row about browser specs started by hand. The citing pages link other sections; their anchors and statements are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"The guide gained one paragraph and one table row about browser specs started by hand. The citing pages link other sections; their anchors and statements are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The guide gained one paragraph and one table row about browser specs started by hand. The citing pages link other sections; their anchors and statements are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The guide gained one paragraph and one table row about browser specs started by hand. The citing pages link other sections; their anchors and statements are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The guide gained one paragraph and one table row about browser specs started by hand. The citing pages link other sections; their anchors and statements are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/testing.md","note":"One test that starts a child process was added to the process-heavy list, which is the rule these pages state.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"One test that starts a child process was added to the process-heavy list, which is the rule these pages state.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"One test that starts a child process was added to the process-heavy list, which is the rule these pages state.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"One workflow was added to the gate's list of reviewed workflow-level queues. The rules, pins and checks that these pages describe are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"One workflow was added to the gate's list of reviewed workflow-level queues. The rules, pins and checks that these pages describe are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"One workflow was added to the gate's list of reviewed workflow-level queues. The rules, pins and checks that these pages describe are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"One workflow was added to the gate's list of reviewed workflow-level queues. The rules, pins and checks that these pages describe are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"One workflow was added to the gate's list of reviewed workflow-level queues. The rules, pins and checks that these pages describe are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"One workflow was added to the gate's list of reviewed workflow-level queues. The rules, pins and checks that these pages describe are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"One workflow was added to the gate's list of reviewed workflow-level queues. The rules, pins and checks that these pages describe are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"One workflow was added to the gate's list of reviewed workflow-level queues. The rules, pins and checks that these pages describe are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"One workflow was added to the gate's list of reviewed workflow-level queues. The rules, pins and checks that these pages describe are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"One workflow was added to the gate's list of reviewed workflow-level queues. The rules, pins and checks that these pages describe are unchanged.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"One workflow was added to the gate's list of reviewed workflow-level queues. The rules, pins and checks that these pages describe are unchanged.","inputs":["scripts/actionlint-gate.mjs"]}
+  ]
+}

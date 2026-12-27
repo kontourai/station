@@ -7,7 +7,8 @@ export interface DeliveryPort {
   stationOutlivesApp?: boolean | null;
   canRetry?: boolean;
   canDiscardUnconfirmed: boolean;
-  check?(): Promise<TurnDeliveryOutcome | undefined>;
+  /** `byItself`: nobody pressed Check, so it settles nothing the queue sends. */
+  check?(byItself?: boolean): Promise<TurnDeliveryOutcome | undefined>;
   retry?(): Promise<void>;
   release?(): Promise<void>;
   edit?(): Promise<string | null>;

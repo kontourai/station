@@ -141,7 +141,7 @@ export function MessageDeliveryNote({
       if (checking.current || !port.check) return 'pending';
       checking.current = true;
       try {
-        const outcome = await port.check();
+        const outcome = await port.check(true);
         return outcome === 'started' || outcome === 'not-received'
           ? 'settled'
           : 'pending';

@@ -95,23 +95,59 @@ export function fsyncFileSync(
   }
 }
 
+function retryWindowsOperation(
+  operation: () => void,
+  attempts: number,
+  delayMs: number,
+  codes: readonly string[],
+  wait: (milliseconds: number) => void = (ms) =>
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms),
+): void {
+  let first: unknown;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      operation();
+      return;
+    } catch (error) {
+      first ??= error;
+      if (
+        attempt >= attempts ||
+        !codes.includes((error as NodeJS.ErrnoException)?.code ?? '')
+      )
+        throw first;
+      wait(delayMs);
+    }
+  }
+}
+
+const lockErrors = ['EPERM', 'EACCES', 'EBUSY'];
+const removalErrors = [...lockErrors, 'ENOTEMPTY', 'EMFILE', 'ENFILE'];
+
 /**
- * Recursively remove a directory, retrying on Windows.
- *
- * Right after a child process exits, Windows can briefly hold a file-handle
- * lock that POSIX would have released immediately (POSIX allows unlinking
- * an open file; Windows does not). `maxRetries`/`retryDelay` is Node's own
- * built-in mitigation for this race - this just applies sane defaults so
- * call sites (typically test cleanup) don't have to remember to add them.
+ * Node 24's Windows rmSync can report permission_denied as EPERM after
+ * excluding it from native retries. Own the whole retry budget on Windows
+ * so a briefly held handle gets a real delay and retries never multiply.
+ * With force: false, a missing path is still an error. If it disappears
+ * between attempts, report the first refusal that triggered the retry.
  */
-export function rmDirSyncRetrying(path: string, options?: RmOptions): void {
-  rmSync(path, {
-    recursive: true,
-    force: true,
-    maxRetries: process.platform === 'win32' ? 10 : 0,
-    retryDelay: process.platform === 'win32' ? 200 : 0,
-    ...options,
-  });
+export function rmDirSyncRetrying(path: string, options: RmOptions = {}): void {
+  const settings = { recursive: true, force: true, ...options };
+  const { maxRetries = 10, retryDelay = 200 } = settings;
+  if (
+    process.platform !== 'win32' ||
+    !settings.recursive ||
+    !Number.isSafeInteger(maxRetries) ||
+    maxRetries <= 0
+  ) {
+    rmSync(path, settings);
+    return;
+  }
+  retryWindowsOperation(
+    () => rmSync(path, { ...settings, maxRetries: 0 }),
+    maxRetries + 1,
+    retryDelay,
+    removalErrors,
+  );
 }
 
 /**
@@ -132,35 +168,18 @@ export function renamePathSyncRetrying(
     wait?: (milliseconds: number) => void;
   } = {},
 ): void {
-  const platform = options.platform ?? process.platform;
-  const attempts = options.attempts ?? 10;
   const rename = options.rename ?? renameSync;
-  const wait =
-    options.wait ??
-    ((milliseconds: number) =>
-      Atomics.wait(
-        new Int32Array(new SharedArrayBuffer(4)),
-        0,
-        0,
-        milliseconds,
-      ));
-  let first: unknown;
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      rename(source, destination);
-      return;
-    } catch (error) {
-      const transient =
-        platform === 'win32' &&
-        ['EPERM', 'EACCES', 'EBUSY'].includes(
-          (error as NodeJS.ErrnoException).code ?? '',
-        );
-      if (!transient) throw first ?? error;
-      first ??= error;
-      if (attempt >= attempts) throw first;
-      wait(options.delayMs ?? 500);
-    }
+  if ((options.platform ?? process.platform) !== 'win32') {
+    rename(source, destination);
+    return;
   }
+  retryWindowsOperation(
+    () => rename(source, destination),
+    options.attempts ?? 10,
+    options.delayMs ?? 500,
+    lockErrors,
+    options.wait,
+  );
 }
 
 /** Preserve atomic replacement when a Windows reader briefly holds the target.

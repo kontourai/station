@@ -36,6 +36,10 @@ import { reviewEvidenceId } from '../evidence/review-evidence-identity.js';
 import { requireFeaturePreview } from '../feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewRegistry } from '../feature-previews/feature-preview-registry.js';
 import type { ProjectService } from '../projects/project-service.js';
+import {
+  describeShortNameRemains,
+  type ShortNameRemains,
+} from '../projects/project-short-names.js';
 import type { SchedulerService } from '../scheduling/scheduler-service.js';
 
 import {
@@ -66,6 +70,8 @@ interface SetupBundleOwners {
 interface ImportOptions {
   conflictPolicy?: SetupBundleConflictPolicy;
   expectedPlanDigest?: string;
+  /** Bring earlier Projects back under their short names, with what they left. */
+  takeBack?: boolean;
   creator: SchedulerAutomationCreator;
   assertCurrent(): Promise<void>;
 }
@@ -427,9 +433,11 @@ export class SetupBundleService {
       warnings.push(
         'New Projects will use a shared workspace because the Station defaults to worktrees and bundles carry no checkout.',
       );
-    this.planProjects(bundle.projects, {
+    await this.planProjects(bundle.projects, {
       add,
       overwrite,
+      warnings,
+      takeBack: options.takeBack === true,
       currentProjects,
       knownAgents: knownAgents.values(),
       pinShared,
@@ -469,22 +477,26 @@ export class SetupBundleService {
     return { plan: { digest, entries, warnings }, operations };
   }
 
-  private planProjects(
+  private async planProjects(
     declarations: SetupBundle['projects'],
     {
       add,
       overwrite,
+      warnings,
+      takeBack,
       currentProjects,
       knownAgents,
       pinShared,
     }: {
       add: PlanEntries;
       overwrite: boolean;
+      warnings: string[];
+      takeBack: boolean;
       currentProjects: ReadonlySet<string>;
       knownAgents: Iterable<AgentOwnershipRef>;
       pinShared: boolean;
     },
-  ): void {
+  ): Promise<void> {
     const agentOwnership = [...knownAgents];
     const { projects } = this.owners;
     for (const {
@@ -506,7 +518,12 @@ export class SetupBundleService {
       const listed = currentProjects.has(slug);
       const existing =
         overwrite && listed ? projects.getProject(slug) : undefined;
+      const earlier = listed
+        ? undefined
+        : await this.earlierProject(slug, name, takeBack);
+      if (earlier?.takesBack) warnings.push(earlier.sentence);
       const reason =
+        (earlier && !earlier.takesBack ? earlier.sentence : undefined) ??
         this.pathAlias(currentProjects, slug) ??
         validateProjectAgentScope(
           { slug, agents: refs },
@@ -534,15 +551,48 @@ export class SetupBundleService {
         listed,
         reason,
         () =>
-          projects.createProject({
-            slug,
-            ...update,
-            ...(pinShared ? { defaultWorkspaceIsolation: 'shared' } : {}),
-          }),
+          projects.createProject(
+            {
+              slug,
+              ...update,
+              ...(pinShared ? { defaultWorkspaceIsolation: 'shared' } : {}),
+            },
+            undefined,
+            takeBack ? 'take-back' : 'chosen',
+          ),
         () => projects.updateProject(slug, update),
         !!existing && !changes(existing, update),
       );
     }
+  }
+
+  /**
+   * What a deleted Project of this short name left, in words. Nobody gets it by
+   * accident: without `takeBack` the bundle isn't applied.
+   */
+  private async earlierProject(
+    slug: string,
+    name: string,
+    takeBack: boolean,
+  ): Promise<{ sentence: string; takesBack: boolean } | undefined> {
+    const { shortNames } = this.owners.projects;
+    if (!shortNames) return undefined;
+    let remains: ShortNameRemains;
+    try {
+      remains = await shortNames.remains(slug);
+    } catch {
+      return {
+        sentence: `Station can’t tell now what an earlier “${name}” left. Try again later.`,
+        takesBack: false,
+      };
+    }
+    if (remains.deleting)
+      return {
+        sentence: `An earlier “${name}” is still being deleted. Try again later.`,
+        takesBack: false,
+      };
+    const sentence = describeShortNameRemains(name, remains);
+    return sentence ? { sentence, takesBack: takeBack } : undefined;
   }
 
   private async planSkills(

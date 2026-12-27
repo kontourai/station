@@ -1,6 +1,5 @@
 import type {
   AutomationAction,
-  AutomationEventType,
   AutomationPollStream,
   AutomationPollStreamReason,
   AutomationRefusalReason,
@@ -38,21 +37,7 @@ export const AUTOMATION_ACTION_LABELS: Readonly<
 > = {
   'dispatch-task': 'Start a Task',
   'isolated-repair': 'Isolated repair',
-  'post-to-thread': 'Post to thread',
-};
-
-/** What a rule starts on, as its row says it. */
-export const AUTOMATION_TRIGGER_LABELS: Readonly<
-  Record<AutomationEventType, string>
-> = {
-  'github.workflow_run.completed': 'Workflow run',
-  'github.check_suite.completed': 'Check suite',
-  'github.issue.opened': 'New issue',
-  'github.pull_request.opened': 'New pull request',
-  'github.pull_request.synchronize': 'Pull request updated',
-  'github.pull_request.closed': 'Pull request closed',
-  'github.pull_request.reopened': 'Pull request reopened',
-  'github.pull_request.ready_for_review': 'Pull request ready',
+  'post-to-thread': 'Post to a chat',
 };
 
 /** A source's stream, as its row names it. */
@@ -86,6 +71,7 @@ const AUTOMATION_DELIVERY_REASON_WORDS: Readonly<
   project_unavailable: 'Project not found',
   admission_refused: 'Station couldn’t place the Task',
   clock_behind: 'Dated far after this Station’s clock',
+  no_turn: 'Didn’t get a turn in the chat',
   'episode-active': 'Episode already running',
   'episode-exhausted': 'Episode used every attempt',
   'episode-indeterminate': 'An earlier attempt’s result is unknown',

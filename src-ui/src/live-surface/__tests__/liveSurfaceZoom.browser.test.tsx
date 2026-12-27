@@ -67,12 +67,12 @@ const touch = (pointerId: number, clientX: number, clientY: number) => ({
 });
 
 /** The canvas and stage boxes Chromium lays `markup` out at. */
-async function layOut(markup: string) {
-  const page = await browser.newPage({ viewport: { width: 400, height: 250 } });
+async function layOut(markup: string, size = { width: 400, height: 250 }) {
+  const page = await browser.newPage({ viewport: size });
   try {
     await page.setContent(
       `<!doctype html><html><head><style>${css}</style></head><body style="margin:0">` +
-        `<div style="width:400px;height:250px">${markup}</div></body></html>`,
+        `<div style="width:${size.width}px;height:${size.height}px">${markup}</div></body></html>`,
     );
     return await page.evaluate(() => {
       const box = (selector: string) => {
@@ -84,7 +84,13 @@ async function layOut(markup: string) {
           height: rect.height,
         };
       };
-      return { canvas: box('canvas'), stage: box('.live-surface__stage') };
+      return {
+        canvas: box('canvas'),
+        stage: box('.live-surface__stage'),
+        fullScreen: document.querySelector('.live-surface__fullscreen')
+          ? box('.live-surface__fullscreen')
+          : null,
+      };
     });
   } finally {
     await page.close();
@@ -129,3 +135,40 @@ test('a pinched live view maps a tap to the surface pixel the zoom drew under it
     expect(mapClientPointToSurface(at, zoomed.canvas, frame)).toEqual(expected);
   }
 });
+
+test.each([
+  ['a pane higher than the page', { width: 400, height: 400 }, 0],
+  ['a pane wider than the page', { width: 800, height: 250 }, 200],
+])(
+  '%s: the page starts at its top and is no bigger than what is drawn',
+  async (_name, size, left) => {
+    layoutStage(size);
+    const h = canvasHarness();
+    const { container } = await renderCanvas(h, {
+      // As in the Browser's pane, which has its own control line.
+      hostControls: true,
+      pageAtTop: true,
+      fullScreenButton: true,
+    });
+    const { canvas, stage, fullScreen } = await layOut(
+      (container.querySelector('.live-surface') as HTMLElement).outerHTML,
+      size,
+    );
+    expect(canvas).toEqual({
+      left: stage.left + left,
+      top: stage.top,
+      width: 400,
+      height: 250,
+    });
+    // Full screen is inside the page's corner, as far from one edge as the other.
+    const right = (box: typeof canvas) => box.left + box.width;
+    const bottom = (box: typeof canvas) => box.top + box.height;
+    expect(right(canvas) - right(fullScreen!)).toBe(8);
+    expect(bottom(canvas) - bottom(fullScreen!)).toBe(8);
+    // The mapping takes the canvas for the page: its corners are the page's.
+    const frame = { width: 1280, height: 800, deviceScaleFactor: 2 };
+    expect(
+      mapClientPointToSurface({ x: canvas.left, y: canvas.top }, canvas, frame),
+    ).toEqual({ x: 0, y: 0 });
+  },
+);

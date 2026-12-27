@@ -189,7 +189,6 @@ export function PluginManagementView() {
                 also the person who might want to build one. */}
             <Button
               variant="secondary"
-              size="sm"
               className="plugins__registry-btn"
               onClick={() => setShowNewPlugin(true)}
             >

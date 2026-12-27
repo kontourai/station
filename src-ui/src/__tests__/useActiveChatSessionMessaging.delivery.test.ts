@@ -2500,6 +2500,66 @@ describe('useSendMessage: a composed message leaves the composer alone', () => {
     expect(activeChatsStore.getSnapshot()[chat]?.input).toBe('');
   });
 
+  it('kept while offline and refused because somebody else is here: it waits, and goes once when its writer is back', async () => {
+    await outboundDispatch.enqueue({
+      clientTurnId: 'kept-key',
+      sessionId: chat,
+      agentSlug: 'codex',
+      content: 'sent while offline',
+    });
+    sendExecutionMessageMock.mockRejectedValueOnce(
+      new ChatHttpError(
+        409,
+        'Somebody else is signed in now.',
+        'written_for_somebody_else',
+      ),
+    );
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    const pass = () =>
+      act(async () => {
+        await outboundDispatch.flush(async (turn, claim) => {
+          const outcome = await result.current(
+            turn.sessionId,
+            turn.agentSlug,
+            turn.conversationId,
+            turn.content,
+            turn.attachments,
+            turn.ambientContext,
+            turn.clientTurnId,
+            { skipInMemoryQueueOnBusy: true, dispatch: claim },
+          );
+          return outcome && typeof outcome === 'object' && 'kind' in outcome
+            ? outcome
+            : { kind: 'not-invoked' as const };
+        });
+      });
+    await pass();
+    expect(await outboundDispatch.snapshot()).toEqual([
+      expect.objectContaining({
+        clientTurnId: 'kept-key',
+        content: 'sent while offline',
+        status: 'pending',
+      }),
+    ]);
+    const state = activeChatsStore.getSnapshot()[chat];
+    expect(state?.status).toBe('idle');
+    expect(state?.input).toBe('my unsent draft');
+    expect(state?.ephemeralMessages ?? []).toEqual([]);
+    const later = Date.now() + 60_000;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    try {
+      await pass();
+      await pass();
+    } finally {
+      vi.mocked(Date.now).mockRestore();
+    }
+    expect(
+      sendExecutionMessageMock.mock.calls.map(
+        ([, body]) => (body as { clientTurnId: string }).clientTurnId,
+      ),
+    ).toEqual(['kept-key', 'kept-key']);
+  });
+
   it('through the outbox flush: a refused replay stays in the outbox and the composer keeps its newer draft and staged files', async () => {
     await outboundDispatch.enqueue({
       clientTurnId: 'flushed-key',

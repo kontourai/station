@@ -55,7 +55,7 @@ Station ownership of its native loop or every tool it executes.
 | Admit a turn without replaying an uncertain effect | [Session execution coordinator](../../../src-server/services/orchestration/session-execution-coordinator.ts) and [durable invocation boundary](../../../packages/monument/src/session-boundary.ts) | Client-turn deduplication, provider acceptance, lifecycle exclusion, and retained uncertainty |
 | Record and read history | [EventStore](../../../src-server/services/orchestration/event-store.ts) | Persisted events, projections, and replay |
 | Change Session lifecycle | [SessionLifecycleModule](../../../src-server/services/orchestration/session-lifecycle-module.ts) | Transition ownership and concurrency with a new turn |
-| Attach an optional Flow run | [Flow policy owner](../../../src-server/services/orchestration/flow-policy-sidecar.ts) | Explicit `metadata.flowDefinition`, eligible definition, evidence, and completion verdict |
+| Attach an optional Flow run | [Flow policy owner](../../../src-server/services/orchestration/flow-policy-sidecar.ts) | Explicit `metadata.flowDefinition`, eligible definition, evidence, and completion verdict. The public start command does not accept it, so no chat or Task can be started with a Flow today |
 
 A Session can contain several turns. `idle` means a finished turn between
 messages; `completed` closes the Session. `failed` and `canceled` are stopped
@@ -2121,7 +2121,7 @@ receives owner/member/guest history projections and paging ports without changin
 their publication or redaction rules. [useInboxPanelController](../../../src-ui/src/components/chat-dock/useInboxPanelController.ts)
 owns activation, scope, status filtering, snooze, dismissal and undo for the Inbox.
 [ChatWorkspaceLists](../../../src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx)
-uses that controller for the sidebar and chat palette. The activation stays
+uses that controller for the chat palette. The activation stays
 current while a stored conversation opens and the palette closes on success.
 
 The owning connection also scopes the managed approval-policy summary; remote

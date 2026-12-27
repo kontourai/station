@@ -1,6 +1,5 @@
 import { proposedChangeInstance } from '@kontourai/station-contracts/attention-request-instance';
 import {
-  useBulkApproveProposedChangesMutation,
   useBulkRejectProposedChangesMutation,
   useProposedChangesQuery,
   useReviewEvidenceQuery,
@@ -39,7 +38,6 @@ import {
 
 /** The exact changes a bulk confirmation was opened for. */
 interface BulkIntent {
-  action: ProposedChangeDecision;
   ids: string[];
   /** How many of them the search was hiding. */
   hidden: number;
@@ -54,6 +52,9 @@ interface UnconfirmedDecision {
 }
 
 const PROPOSED_CHANGES_SECTION = 'Proposed changes';
+
+/** Longer than a double press, shorter than anybody reads a change. */
+const OPENED_PAUSE_MS = 700;
 
 function changeCount(count: number) {
   return `${count} proposed change${count === 1 ? '' : 's'}`;
@@ -125,6 +126,17 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
   /** The linked item while its absence would still be news to the person. */
   const [unseenLink, setUnseenLink] = useState(deepLink);
   const [bulkIntent, setBulkIntent] = useState<BulkIntent | null>(null);
+  /**
+   * The change Station opened after a decision. Its own buttons stand where
+   * the last ones were, so for a moment they take no press: a double press
+   * must not decide a change nobody has seen.
+   */
+  const [justOpened, setJustOpened] = useState<string | null>(null);
+  useEffect(() => {
+    if (justOpened === null) return;
+    const settled = setTimeout(() => setJustOpened(null), OPENED_PAUSE_MS);
+    return () => clearTimeout(settled);
+  }, [justOpened]);
   const [unconfirmed, setUnconfirmed] = useState<UnconfirmedDecision | null>(
     null,
   );
@@ -209,7 +221,6 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
 
   const recordDecision = useRecordInboxDecision();
   const changeDecision = useProposedChangeDecision(REVIEW_LAYOUT_SURFACE);
-  const bulkApproveMutation = useBulkApproveProposedChangesMutation();
   const bulkRejectMutation = useBulkRejectProposedChangesMutation();
 
   const query = search.trim().toLowerCase();
@@ -321,7 +332,6 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
   // A decision needs a settled, successful read: after any write the rows on
   // screen are out of date until the list has been read again.
   const decisionsDisabled =
-    bulkApproveMutation.isPending ||
     bulkRejectMutation.isPending ||
     changeDecision.pending ||
     changesRefreshing ||
@@ -372,19 +382,26 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
   function decideSelected(action: ProposedChangeDecision) {
     if (!selectedChange || decisionsDisabled) return;
     const { id, path } = selectedChange;
-    watchDecision(changeDecision.decide(id, action), {
-      action,
-      ids: [id],
-      label: path,
+    if (id === justOpened) return;
+    const waiting = items
+      .filter((item) => item.section === PROPOSED_CHANGES_SECTION)
+      .map((item) => item.id);
+    const others = waiting.filter((other) => other !== id);
+    const next = waiting[waiting.indexOf(id) + 1] ?? others[0] ?? null;
+    const request = changeDecision.decide(id, action);
+    watchDecision(request, { action, ids: [id], label: path });
+    publishInboxDecision(request, () => {
+      // Only from the change that was decided: the reader may have moved on.
+      setSelectedId((current) => (current === id ? next : current));
+      setJustOpened(next);
     });
   }
 
-  function openBulk(action: ProposedChangeDecision) {
+  function openBulk() {
     const shown = items.filter(
       (item) => item.section === PROPOSED_CHANGES_SECTION,
     ).length;
     setBulkIntent({
-      action,
       ids: pendingIds,
       hidden: pendingIds.length - shown,
     });
@@ -392,30 +409,28 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
 
   function confirmBulk() {
     if (!bulkIntent || bulkBlocked || decisionsDisabled) return;
-    const { action, ids } = bulkIntent;
-    const input = {
-      ids,
-      reason: `${action === 'approve' ? 'Bulk approved' : 'Bulk rejected'} from the ${projectSlug} review layout`,
-    };
+    const { ids } = bulkIntent;
     const pending = new Map(
       ids.map((id) => [
         id,
-        recordDecision(
-          proposedChangeInstance(id),
-          action === 'approve' ? 'Approved.' : 'Rejected.',
-        ),
+        recordDecision(proposedChangeInstance(id), 'Rejected.'),
       ]),
     );
-    const mutation =
-      action === 'approve' ? bulkApproveMutation : bulkRejectMutation;
-    const request = mutation.mutateAsync(input);
+    const request = bulkRejectMutation.mutateAsync({
+      ids,
+      reason: `Bulk rejected from the ${projectSlug} review layout`,
+    });
     publishInboxDecision(request, (results) => {
       for (const result of results) {
         if (result.status !== 'pending') pending.get(result.id)?.();
       }
       setSelectedId((id) => (id && ids.includes(id) ? null : id));
     });
-    watchDecision(request, { action, ids, label: changeCount(ids.length) });
+    watchDecision(request, {
+      action: 'reject',
+      ids,
+      label: changeCount(ids.length),
+    });
     setBulkIntent(null);
   }
 
@@ -527,26 +542,15 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
               </Button>
             ) : null}
             {pendingIds.length > 0 ? (
-              <div className="review-queue__bulk-actions">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={decisionsDisabled}
-                  pending={bulkApproveMutation.isPending}
-                  onClick={() => openBulk('approve')}
-                >
-                  Approve all
-                </Button>
-                <Button
-                  size="sm"
-                  variant="danger"
-                  disabled={decisionsDisabled}
-                  pending={bulkRejectMutation.isPending}
-                  onClick={() => openBulk('reject')}
-                >
-                  Reject all
-                </Button>
-              </div>
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={decisionsDisabled}
+                pending={bulkRejectMutation.isPending}
+                onClick={openBulk}
+              >
+                Reject all
+              </Button>
             ) : null}
           </>
         }
@@ -555,7 +559,8 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
           <ProposedChangeDetail
             change={selectedChange}
             projectName={projectName}
-            pending={decisionsDisabled}
+            pending={decisionsDisabled || justOpened === selectedChange.id}
+            focused={justOpened === selectedChange.id}
             onApprove={() => decideSelected('approve')}
             onReject={() => decideSelected('reject')}
           />
@@ -579,18 +584,12 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
 
       <ConfirmModal
         isOpen={bulkIntent !== null}
-        title={
-          bulkIntent?.action === 'approve'
-            ? 'Approve pending changes'
-            : 'Reject pending changes'
-        }
+        title="Reject pending changes"
         message={bulkMessage}
-        confirmLabel={
-          bulkIntent?.action === 'approve' ? 'Approve all' : 'Reject all'
-        }
+        confirmLabel="Reject all"
         confirmDisabled={bulkBlocked !== null || decisionsDisabled}
         error={bulkBlocked}
-        variant={bulkIntent?.action === 'reject' ? 'danger' : 'warning'}
+        variant="danger"
         onConfirm={confirmBulk}
         onCancel={() => setBulkIntent(null)}
       />

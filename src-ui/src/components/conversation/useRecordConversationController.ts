@@ -271,7 +271,7 @@ export function useRecordConversationController({
       canRetry: writable && row.status === 'failed',
       canDiscardUnconfirmed:
         row.status === 'may-have-started' && !row.liveInFlight,
-      check: async () => {
+      check: async (byItself) => {
         current();
         const { outboundDispatch } = await loadOutbox();
         return outboundDispatch.check(
@@ -283,6 +283,7 @@ export function useRecordConversationController({
             ),
           station,
           conversationId,
+          byItself,
         );
       },
       retry: async () => {

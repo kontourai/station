@@ -11,6 +11,7 @@ import {
   GROUP_MANIFEST_DIR_ENV,
   MANIFEST_DIR_ENV,
 } from './scripts/lib/qualification-failure-manifest.mjs';
+import { refuseRunningStation } from './src-server/__test-utils__/no-running-station.js';
 import { enableFixtureSqliteSynchronousOffForTest } from './src-server/utils/sqlite-fixture-durability.js';
 
 /**
@@ -50,6 +51,8 @@ process.env.STATION_PUBLIC_AGENT_REGISTRY = 'off';
 process.env.STATION_LOG_REPEAT_LIMIT = '0';
 
 installNodeHttpCompatibility();
+
+refuseRunningStation();
 
 /**
  * Testing Library's `waitFor` / `findBy*` give up after 1,000 ms by default.

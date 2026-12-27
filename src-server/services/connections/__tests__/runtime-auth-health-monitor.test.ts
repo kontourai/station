@@ -258,6 +258,70 @@ describe('runtime auth health monitor', () => {
     }
   });
 
+  test('a login written after the refusal is a sign-in made outside Station', async () => {
+    const bus = new EventBus();
+    const recheck = vi.fn();
+    bus.subscribe((event) => {
+      if (event.data?.status === 'recheck_due') recheck();
+    });
+    const refusedAt = Date.parse('2026-12-24T12:00:00.000Z');
+    let clock = 0;
+    let writtenAt: number | undefined;
+    const loginChangedAt = vi.fn(async () =>
+      writtenAt === undefined ? undefined : new Date(writtenAt),
+    );
+    const work = usageCredentialAccountKey('claude', 'work');
+    const monitor = new RuntimeAuthHealthMonitor(bus, {
+      now: () => new Date(refusedAt + clock),
+      monotonicNow: () => clock,
+      loginChangedAt,
+      accountKeyOf: (id) => (id === 'on-work' ? work : undefined),
+    });
+    const chat = { provider: 'claude' as const, threadId: 'on-default' };
+    /** One look at the row, and the next moment at which it looks again. */
+    const look = async () => {
+      monitor.chatSignInWorkingSince(chat);
+      await Promise.resolve();
+      await Promise.resolve();
+      clock += 10_000;
+      return monitor.chatSignInWorkingSince(chat);
+    };
+    try {
+      expect(await look()).toBeUndefined();
+      // Nothing was refused, so nobody's login is looked at.
+      expect(loginChangedAt).not.toHaveBeenCalled();
+      clock = 0;
+      for (const threadId of ['on-default', 'on-work'])
+        bus.emit(
+          SERVER_EVENTS.ORCHESTRATION_EVENT,
+          runtimeEvent('claude', {
+            threadId,
+            method: 'runtime.error',
+            severity: 'error',
+            code: 'engine-sign-in-required',
+            message: 'Failed to authenticate: OAuth session expired',
+          }),
+        );
+      writtenAt = refusedAt - 60_000;
+      expect(await look()).toBeUndefined();
+      // Rewritten by the engine itself as it was refused.
+      writtenAt = refusedAt + 1_000;
+      expect(await look()).toBeUndefined();
+      expect(recheck).not.toHaveBeenCalled();
+
+      writtenAt = refusedAt + 30_000;
+      await look();
+      expect(await look()).toBeDefined();
+      expect(recheck).toHaveBeenCalledTimes(1);
+      // A saved account's login is not the engine's own.
+      expect(
+        monitor.chatSignInWorkingSince({ ...chat, threadId: 'on-work' }),
+      ).toBeUndefined();
+    } finally {
+      monitor.dispose();
+    }
+  });
+
   test('temporarily blocks a provider without retaining the raw error', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-07-13T12:00:00.000Z'));

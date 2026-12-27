@@ -1,0 +1,25 @@
+{
+  "revision": "e7e667ecbf63ff5c39d0d2581d356dabff8f4269",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for the Task proposal card: it does not name it. No module, owner or boundary changed; the card's note and buttons only stand in a different wrapper.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the paragraphs on the card: only Create Task accepts the brief, Not now folds the card to one line, the first step has Show all, and Create Task explains when it is unavailable. All still right. The page does not say how the buttons are laid out, which is the only thing that changed.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the Task proposal paragraph (exact title, Goal and brief, 409 on a mismatch, the length limit). The card sends the same request; only the layout of its last row changed.","inputs":["docs/reference/api.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The page does not describe the proposal card. The card uses the same SDK calls as before; only the layout of its last row changed.","inputs":["docs/reference/sdk.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the proposal section: only Create Task on the card accepts it, the person stays in the chat, and the card becomes Task created with Open Task. Still right; the section does not describe the layout of the buttons.","inputs":["docs/reference/station-docs.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the steps that name Create Task, Not now and Open Task, and the retry after a failed save. The buttons keep their names, order and effect; only where they stand in a narrow card is decided differently.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the inventory paragraph: action surfaces are recorded in responsive-action-surfaces.txt, and the mobile CSS ratchet limits page-local responsive rules. The new TaskProposalCard row follows this, and TaskShaping.css no longer has a page-local rule for narrow screens. Both ratchets pass without a raised limit.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"The page does not name the Task card or its inventory row. It leaves touch floors to the responsive guide, which still holds: the card's buttons take theirs from the shared rule. No color, type role or token changed.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"The page makes no claim about presentation or the inventory of action surfaces. The new row describes a client surface only; no backend rule is affected.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the section on styling and responsive behavior, which refers to the responsive guide for touch targets and the inventory. The new TaskProposalCard row meets that. The page does not describe the card's button row.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

@@ -104,8 +104,11 @@ export function StartAgentMenu({
   notice,
   onClose,
   newChatDefaultSlug,
+  asking,
 }: {
   anchor: HTMLElement | null;
+  /** Several are ready and nothing says which: Start opened this to ask. */
+  asking?: boolean;
   layer: MenuLayer;
   /** The Agent the Station's default for new chats names, if one is recorded. */
   newChatDefaultSlug?: string;
@@ -151,7 +154,8 @@ export function StartAgentMenu({
       panelClassName="composer-popover-panel start-menu__panel"
     >
       <ResponsiveDialogHeader
-        title="Agent"
+        title={asking ? 'Who should do this?' : 'Agent'}
+        subtitle={asking ? 'Your message is kept.' : undefined}
         closeLabel="Close agent list"
         onClose={onClose}
       />

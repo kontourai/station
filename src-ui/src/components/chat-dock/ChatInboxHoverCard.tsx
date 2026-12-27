@@ -31,6 +31,7 @@ import {
   type InboxDetailsMenu,
 } from './InboxDetailsActions';
 import './ChatInboxHoverCard.css';
+import { branchLabel } from '../../utils/branchLabel';
 
 /** Hover-card geometry: fixed width, clamped into the viewport beside the row. */
 const CARD_WIDTH = 340;
@@ -346,7 +347,7 @@ function ChatInboxCardBody({
   // that have Git. A checkout the endpoint positively reported as a non-repo
   // suppresses the section; "unknown yet" does not (explicit and Task-kept
   // links stay visible while git is still being read or has no local cwd).
-  const gitIsNonRepo = git.data != null && git.data.isRepo === false;
+  const gitIsNonRepo = git.data?.isRepo === false && !git.data.folderMissing;
   const cachedLinks = hostDetails ? facts?.pullRequests : undefined;
   const links = useQuery({
     queryKey: [
@@ -678,7 +679,7 @@ function GitFacts({
     <>
       <p className="chat-dock-inbox-hover-card__branch">
         <span className="chat-dock-inbox-hover-card__branch-name">
-          {git.branch}
+          {branchLabel(git)}
         </span>
         {dirty > 0 && (
           <span className="chat-dock-inbox-hover-card__dirty">

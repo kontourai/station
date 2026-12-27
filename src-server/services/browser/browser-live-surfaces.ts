@@ -29,9 +29,11 @@ import type {
   LiveSurfaceController,
   LiveSurfaceInput,
 } from '@kontourai/station-contracts/live-surface';
-import type {
-  LiveSurfaceAuthorizationContext,
-  LiveSurfaceRegistry,
+import {
+  claimHumanControl,
+  type LiveSurfaceAuthorizationContext,
+  type LiveSurfaceRegistry,
+  releaseAgentControl,
 } from '../live-surface/registry.js';
 import type { BrowserProjectAuthorizer } from './browser-access.js';
 import { browserAgentGrantAllows } from './browser-agent-authority.js';
@@ -40,6 +42,7 @@ import {
   BrowserConsoleLog,
   type BrowserConsoleSnapshot,
 } from './browser-console-log.js';
+import { BrowserFit } from './browser-fit.js';
 import type { CdpTransport } from './browser-host.js';
 import { BrowserNetworkLog } from './browser-network-log.js';
 import {
@@ -65,6 +68,8 @@ export function browserSurfaceId(
 interface Binding {
   surfaceId: string;
   generation: number;
+  /** The chat whose agents may use the session, as last seen here. */
+  threadId: string | undefined;
   producer: ChromiumScreencastProducer;
   console: BrowserConsoleLog;
   network?: BrowserNetworkLog;
@@ -87,6 +92,7 @@ export interface BrowserLiveSurfacesOptions {
     | 'noteInput'
     | 'recordControlChange'
     | 'recordDialogAnswer'
+    | 'setViewport'
   >;
   surfaces: Pick<LiveSurfaceRegistry, 'register' | 'get'>;
   authorizeProject: BrowserProjectAuthorizer;
@@ -181,8 +187,39 @@ export class BrowserLiveSurfaces {
   private readonly bindings = new Map<string, Binding>();
   private readonly offChange: () => void;
   private disposed = false;
+  /** The page's size follows the pane of the person in control. */
+  readonly fit: BrowserFit;
 
   constructor(private readonly options: BrowserLiveSurfacesOptions) {
+    this.fit = new BrowserFit({
+      sessions: options.sessions,
+      holder: (id) => {
+        const surfaceId = this.surfaceIdFor(id);
+        return surfaceId
+          ? (options.surfaces.get(surfaceId)?.lease.snapshot().holder ?? null)
+          : null;
+      },
+      claim: (id, viewer) => {
+        const surfaceId = this.surfaceIdFor(id);
+        const entry = surfaceId ? options.surfaces.get(surfaceId) : undefined;
+        return (
+          !!entry &&
+          claimHumanControl(entry, {
+            kind: 'human',
+            principal: viewer.principal,
+            ...(viewer.device !== undefined ? { device: viewer.device } : {}),
+          }).ok
+        );
+      },
+      watching: (id, viewer) => {
+        const surfaceId = this.surfaceIdFor(id);
+        return (
+          !!surfaceId &&
+          options.surfaces.get(surfaceId)?.hub.isWatchedBy(viewer) === true
+        );
+      },
+      ...(options.onError ? { onError: options.onError } : {}),
+    });
     this.offChange = options.sessions.onSessionChange((record) =>
       this.reconcile(record),
     );
@@ -280,18 +317,29 @@ export class BrowserLiveSurfaces {
   private reconcile(
     record: Pick<
       BrowserSessionRecord,
-      'browserSessionId' | 'state' | 'generation' | 'projectId' | 'principalKey'
+      | 'browserSessionId'
+      | 'state'
+      | 'generation'
+      | 'projectId'
+      | 'principalKey'
+      | 'threadId'
     >,
   ): void {
     if (this.disposed) return;
     const id = record.browserSessionId;
     const current = this.bindings.get(id);
-    if (record.state === 'live' && current?.generation === record.generation)
+    if (record.state === 'live' && current?.generation === record.generation) {
+      if (current.threadId !== record.threadId) {
+        current.threadId = record.threadId;
+        this.endAgentHold(current.surfaceId);
+      }
       return;
+    }
     if (current) {
       this.bindings.delete(id);
       void this.release(current);
     }
+    if (record.state === 'closed') this.fit.forget(id);
     if (record.state !== 'live') return;
     const live = this.options.sessions.liveTarget(id);
     if (!live || live.generation !== record.generation) return;
@@ -307,6 +355,8 @@ export class BrowserLiveSurfaces {
         surfaceId,
         cdp,
         cdpSessionId: live.target.cdpSessionId,
+        pixelRatio: () =>
+          this.options.sessions.getSession(id)?.viewport.deviceScaleFactor ?? 1,
         keepAwake: async () =>
           (await live.host.keepAwake?.(live.target.targetId)) ?? (() => {}),
         ...(this.options.dispatchTimeoutMs !== undefined
@@ -450,6 +500,12 @@ export class BrowserLiveSurfaces {
         // nobody is left behind a modal page (the pane renews the person's
         // hold while it shows them the dialog).
         if (holder?.kind !== 'human') producer.releaseHeldDialog();
+        if (holder?.kind === 'human')
+          this.fit.controlTaken(
+            id,
+            holder,
+            actorForController(record.principalKey, holder),
+          );
         // Nobody holding (a lapse or a release) says nothing about who
         // drives next; the last holder is remembered across it.
         if (!holder) return;
@@ -464,6 +520,7 @@ export class BrowserLiveSurfaces {
     this.bindings.set(id, {
       surfaceId,
       generation,
+      threadId: record.threadId,
       producer,
       console: consoleLog,
       networkCdp: cdp,
@@ -472,6 +529,18 @@ export class BrowserLiveSurfaces {
       offNavigated,
       offLease,
     });
+  }
+
+  /**
+   * The session changed chat: whatever an agent was still doing on it ends
+   * here, between two events. Ending the hold also releases a key or button it
+   * had down, the button outside the page.
+   */
+  private endAgentHold(surfaceId: string): void {
+    const entry = this.options.surfaces.get(surfaceId);
+    const { holder, fence } = entry?.lease.snapshot() ?? {};
+    if (entry && holder?.kind === 'agent' && fence !== undefined)
+      releaseAgentControl(entry, holder, fence);
   }
 
   private async release(binding: Binding): Promise<void> {

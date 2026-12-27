@@ -161,6 +161,7 @@ import {
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gitCommand } from '@kontourai/station-shared/git';
 import {
   omitEnv,
   overlayEnv,
@@ -453,20 +454,29 @@ function operatorReadArgs(args: readonly string[]): string[] {
   );
 }
 
+/** The git a call with `env` starts; none on a Mac without developer tools. */
+function startedGit(env?: NodeJS.ProcessEnv): string {
+  return gitCommand(env ? { ...process.env, ...env } : process.env);
+}
+
 async function readOperatorSettings(
   args: readonly string[],
   cwd: string | URL | undefined,
   env?: NodeJS.ProcessEnv,
 ): Promise<OperatorNetworkSettings> {
   try {
-    const { stdout } = await runInProcessGroup('git', operatorReadArgs(args), {
-      cwd,
-      // The caller's own environment, so a command run with no global
-      // configuration (`NO_GLOBAL_GIT_CONFIG_ENV`) does not read the account's
-      // files here either.
-      env: hardenedGitEnv(env),
-      timeout: 5000,
-    });
+    const { stdout } = await runInProcessGroup(
+      startedGit(env),
+      operatorReadArgs(args),
+      {
+        cwd,
+        // The caller's own environment, so a command run with no global
+        // configuration (`NO_GLOBAL_GIT_CONFIG_ENV`) does not read the account's
+        // files here either.
+        env: hardenedGitEnv(env),
+        timeout: 5000,
+      },
+    );
     return parseOperatorSettings(stdout);
   } catch {
     // Exit 1: none set. Anything else: the command then runs with no
@@ -481,7 +491,7 @@ function readOperatorSettingsSync(
   env?: NodeJS.ProcessEnv,
 ): OperatorNetworkSettings {
   try {
-    const stdout = execFileSync('git', operatorReadArgs(args), {
+    const stdout = execFileSync(startedGit(env), operatorReadArgs(args), {
       cwd,
       env: hardenedGitEnv(env),
       encoding: 'utf-8',
@@ -665,19 +675,23 @@ export async function execGit(
     ? await readOperatorSettings(args, execOptions.cwd, execOptions.env)
     : null;
   execOptions.assertCurrent?.();
-  return runInProcessGroup('git', hardenedArgs(args, hardening), {
-    cwd: execOptions.cwd,
-    timeout: execOptions.timeout,
-    maxBuffer: execOptions.maxBuffer,
-    input: execOptions.input,
-    env: appendConfigPairs(
-      mergeEnv(
-        hardenedGitEnv(execOptions.env, hardening),
-        networkEnv(operator),
+  return runInProcessGroup(
+    startedGit(execOptions.env),
+    hardenedArgs(args, hardening),
+    {
+      cwd: execOptions.cwd,
+      timeout: execOptions.timeout,
+      maxBuffer: execOptions.maxBuffer,
+      input: execOptions.input,
+      env: appendConfigPairs(
+        mergeEnv(
+          hardenedGitEnv(execOptions.env, hardening),
+          networkEnv(operator),
+        ),
+        credentialSettings(operator),
       ),
-      credentialSettings(operator),
-    ),
-  });
+    },
+  );
 }
 
 /**
@@ -724,17 +738,21 @@ export function execGitSync(
   const operator = needsOperatorSettings(args)
     ? readOperatorSettingsSync(args, execOptions.cwd, execOptions.env)
     : null;
-  return execFileSync('git', hardenedArgs(args, hardening), {
-    ...execOptions,
-    env: appendConfigPairs(
-      mergeEnv(
-        hardenedGitEnv(execOptions.env, hardening),
-        networkEnv(operator),
+  return execFileSync(
+    startedGit(execOptions.env),
+    hardenedArgs(args, hardening),
+    {
+      ...execOptions,
+      env: appendConfigPairs(
+        mergeEnv(
+          hardenedGitEnv(execOptions.env, hardening),
+          networkEnv(operator),
+        ),
+        credentialSettings(operator),
       ),
-      credentialSettings(operator),
-    ),
-    windowsHide: true,
-  });
+      windowsHide: true,
+    },
+  );
 }
 
 /** `spawn('git', …)`, scrubbed and hardened (see header). */
@@ -752,7 +770,7 @@ export function spawnGit(
   // Its own process group, so a caller that stops it can stop everything
   // under it (`killGitProcessTree`).
   return trackGroup(
-    spawn('git', hardenedArgs(args, hardening), {
+    spawn(startedGit(spawnOptions.env), hardenedArgs(args, hardening), {
       detached: OWN_PROCESS_GROUP,
       ...spawnOptions,
       env: appendConfigPairs(

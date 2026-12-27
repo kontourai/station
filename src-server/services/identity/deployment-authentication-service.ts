@@ -18,6 +18,7 @@ import {
   humanPrincipal,
   type PrincipalRef,
 } from '@kontourai/station-contracts/principal';
+import { AccountSessionChecks } from '../../security/account-session-checks.js';
 import {
   awaitSettlementWithin,
   raceWithSignal,
@@ -81,6 +82,8 @@ export class DeploymentAuthenticationService {
     { result: ResolvedDeploymentAuthentication; directFingerprint?: string }
   >();
   private readonly admissions = new WeakMap<Request, PrincipalRef>();
+  private readonly checks: AccountSessionChecks;
+  private readonly callerAddresses = new WeakMap<Request, string>();
   private closing = false;
   private closePromise?: Promise<void>;
   private continuation?: ApplicationSessionResolver;
@@ -98,6 +101,7 @@ export class DeploymentAuthenticationService {
       offers?: (endpoint: DeploymentAuthenticationEndpoint) => boolean;
     } = {},
   ) {
+    this.checks = new AccountSessionChecks({ now });
     this.description = readDeploymentAuthenticationDescriptor(provider);
   }
 
@@ -543,12 +547,22 @@ export class DeploymentAuthenticationService {
     return principal ? structuredClone(principal) : undefined;
   }
 
+  /**
+   * The address a request came from, as the request boundary established it.
+   * Only bounds how many checks one address has in progress.
+   */
+  setCallerAddress(request: Request, address: string): void {
+    this.callerAddresses.set(request, address);
+  }
+
   /** Carry only a previously verified result through the runtime's bounded-body replacement. */
   transferRequest(source: Request, replacement: Request): void {
     if (source.url !== replacement.url || source.method !== replacement.method)
       throw new Error(
         'Account authority cannot move to a different request target.',
       );
+    const address = this.callerAddresses.get(source);
+    if (address) this.callerAddresses.set(replacement, address);
     const original = this.requests.get(source);
     if (original) {
       const transferred = structuredClone(original);
@@ -738,22 +752,40 @@ export class DeploymentAuthenticationService {
         !presented[0]!.split('=').slice(1).join('=').trim()
       )
         return { kind: 'invalid', reason: 'invalid-credential' };
-      const signal = AbortSignal.any([
-        request.signal,
-        AbortSignal.timeout(10_000),
-      ]);
-      if (signal.aborted) return { kind: 'unavailable' };
-      const result: unknown = await raceWithSignal(
-        this.provider.authenticate({
-          url: request.url,
-          method: request.method,
-          headers: new Headers(request.headers),
-          signal,
-        }),
-        signal,
+      const verify = async (signal: AbortSignal) =>
+        this.resolveResult(
+          await this.provider.authenticate({
+            url: request.url,
+            method: request.method,
+            headers: new Headers(request.headers),
+            signal,
+          }),
+        );
+      const checked = await this.checks.run<ResolvedDeploymentAuthentication>(
+        presented[0]!.trim(),
+        this.callerAddresses.get(request) ?? '<absent>',
+        async (hold) => {
+          const signal = AbortSignal.any([
+            request.signal,
+            AbortSignal.timeout(10_000),
+          ]);
+          if (signal.aborted) return { kind: 'unavailable' };
+          const result = await raceWithSignal(hold(verify(signal)), signal);
+          return request.signal.aborted ? { kind: 'unavailable' } : result;
+        },
+        // Remember a verified session for its own lifetime, under the person,
+        // so someone returning after a break still has their own places. Each
+        // person has their own share of what is remembered.
+        (result) =>
+          result.kind === 'authenticated'
+            ? {
+                principal: result.principal.id,
+                expiresAt: Date.parse(result.session.expiresAt),
+              }
+            : undefined,
       );
-      if (request.signal.aborted) return { kind: 'unavailable' };
-      return this.resolveResult(result);
+      // No place came free: the session was not judged.
+      return checked ?? { kind: 'unavailable' };
     } catch {
       // Provider exceptions may contain credentials or callback query values.
       logger.error(

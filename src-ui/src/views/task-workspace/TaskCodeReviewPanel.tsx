@@ -164,6 +164,11 @@ export function TaskCodeReviewPanel({
   const requestsWithoutReceipt = view.requests.filter(
     (entry) => !entry.receiptId,
   );
+  const checkoutLabel =
+    view.workspace.versionControl ??
+    (view.workspace.branch === 'HEAD'
+      ? 'Detached head'
+      : view.workspace.branch);
   const selectedReviewer = reviewer || view.reviewers[0]?.slug || '';
   const selectedBase = base ?? view.workspace.baseSha ?? '';
   const blocked = !view.canRequest
@@ -253,12 +258,10 @@ export function TaskCodeReviewPanel({
                 ? 'Project checkout'
                 : 'Checkout unknown'}
           </span>
-          {view.workspace.branch && (
+          {checkoutLabel && (
             <span className="detail-meta">
-              <BranchGlyph />
-              {view.workspace.branch === 'HEAD'
-                ? 'Detached head'
-                : view.workspace.branch}
+              {!view.workspace.versionControl && <BranchGlyph />}
+              {checkoutLabel}
             </span>
           )}
         </span>
@@ -308,7 +311,7 @@ export function TaskCodeReviewPanel({
               <dt>Path</dt>
               <dd>{view.workspace.path ?? 'Unavailable'}</dd>
             </div>
-            {!view.workspace.branch && (
+            {!checkoutLabel && (
               <div>
                 <dt>Branch</dt>
                 <dd>Unavailable</dd>

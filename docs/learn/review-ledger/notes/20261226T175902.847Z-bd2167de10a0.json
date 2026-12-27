@@ -1,0 +1,117 @@
+{
+  "revision": "369e5c07c13e44895af219592e7ad254e1e0a8f2",
+
+  "notes": [
+    {"path":"docs/README.md","note":"One read-only question added: whether this person's device has a picture of the surface open. Attaching, frames, queues and resuming a stream are unchanged.","inputs":["src-server/services/live-surface/surface-hub.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"One read-only question added: whether this person's device has a picture of the surface open. Attaching, frames, queues and resuming a stream are unchanged.","inputs":["src-server/services/live-surface/surface-hub.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"One read-only question added: whether this person's device has a picture of the surface open. Attaching, frames, queues and resuming a stream are unchanged.","inputs":["src-server/services/live-surface/surface-hub.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"One read-only question added: whether this person's device has a picture of the surface open. Attaching, frames, queues and resuming a stream are unchanged.","inputs":["src-server/services/live-surface/surface-hub.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"One read-only question added: whether this person's device has a picture of the surface open. Attaching, frames, queues and resuming a stream are unchanged.","inputs":["src-server/services/live-surface/surface-hub.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"One read-only question added: whether this person's device has a picture of the surface open. Attaching, frames, queues and resuming a stream are unchanged.","inputs":["src-server/services/live-surface/surface-hub.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"One read-only question added: whether this person's device has a picture of the surface open. Attaching, frames, queues and resuming a stream are unchanged.","inputs":["src-server/services/live-surface/surface-hub.ts"]},
+
+    {"path":"docs/glossary.md","note":"One read-only question added: whether this person's device has a picture of the surface open. Attaching, frames, queues and resuming a stream are unchanged.","inputs":["src-server/services/live-surface/surface-hub.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"One read-only question added: whether this person's device has a picture of the surface open. Attaching, frames, queues and resuming a stream are unchanged.","inputs":["src-server/services/live-surface/surface-hub.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"One read-only question added: whether this person's device has a picture of the surface open. Attaching, frames, queues and resuming a stream are unchanged.","inputs":["src-server/services/live-surface/surface-hub.ts"]},
+
+    {"path":"docs/README.md","note":"The service carries one more part, the page's size following the pane in control. Where the browser runs, its limits and its shutdown are unchanged.","inputs":["src-server/services/browser/browser-service.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The service carries one more part, the page's size following the pane in control. Where the browser runs, its limits and its shutdown are unchanged.","inputs":["src-server/services/browser/browser-service.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The service carries one more part, the page's size following the pane in control. Where the browser runs, its limits and its shutdown are unchanged.","inputs":["src-server/services/browser/browser-service.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"The service carries one more part, the page's size following the pane in control. Where the browser runs, its limits and its shutdown are unchanged.","inputs":["src-server/services/browser/browser-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The service carries one more part, the page's size following the pane in control. Where the browser runs, its limits and its shutdown are unchanged.","inputs":["src-server/services/browser/browser-service.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The service carries one more part, the page's size following the pane in control. Where the browser runs, its limits and its shutdown are unchanged.","inputs":["src-server/services/browser/browser-service.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The service carries one more part, the page's size following the pane in control. Where the browser runs, its limits and its shutdown are unchanged.","inputs":["src-server/services/browser/browser-service.ts"]},
+
+    {"path":"docs/glossary.md","note":"The service carries one more part, the page's size following the pane in control. Where the browser runs, its limits and its shutdown are unchanged.","inputs":["src-server/services/browser/browser-service.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The service carries one more part, the page's size following the pane in control. Where the browser runs, its limits and its shutdown are unchanged.","inputs":["src-server/services/browser/browser-service.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The service carries one more part, the page's size following the pane in control. Where the browser runs, its limits and its shutdown are unchanged.","inputs":["src-server/services/browser/browser-service.ts"]},
+
+    {"path":"docs/README.md","note":"Tells its host when a claim, or input that claims, is about to be sent, so the pane says which one it is. What is sent, and how a stream resumes, is unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Tells its host when a claim, or input that claims, is about to be sent, so the pane says which one it is. What is sent, and how a stream resumes, is unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Tells its host when a claim, or input that claims, is about to be sent, so the pane says which one it is. What is sent, and how a stream resumes, is unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Tells its host when a claim, or input that claims, is about to be sent, so the pane says which one it is. What is sent, and how a stream resumes, is unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Tells its host when a claim, or input that claims, is about to be sent, so the pane says which one it is. What is sent, and how a stream resumes, is unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Tells its host when a claim, or input that claims, is about to be sent, so the pane says which one it is. What is sent, and how a stream resumes, is unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Tells its host when a claim, or input that claims, is about to be sent, so the pane says which one it is. What is sent, and how a stream resumes, is unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/glossary.md","note":"Tells its host when a claim, or input that claims, is about to be sent, so the pane says which one it is. What is sent, and how a stream resumes, is unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Tells its host when a claim, or input that claims, is about to be sent, so the pane says which one it is. What is sent, and how a stream resumes, is unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Tells its host when a claim, or input that claims, is about to be sent, so the pane says which one it is. What is sent, and how a stream resumes, is unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/README.md","note":"Open browser on a phone is left out while that tab is on the screen, and the floating view passes on Fit to my screen. Which view shows a tab is decided as before.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Open browser on a phone is left out while that tab is on the screen, and the floating view passes on Fit to my screen. Which view shows a tab is decided as before.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Open browser on a phone is left out while that tab is on the screen, and the floating view passes on Fit to my screen. Which view shows a tab is decided as before.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Open browser on a phone is left out while that tab is on the screen, and the floating view passes on Fit to my screen. Which view shows a tab is decided as before.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Open browser on a phone is left out while that tab is on the screen, and the floating view passes on Fit to my screen. Which view shows a tab is decided as before.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Open browser on a phone is left out while that tab is on the screen, and the floating view passes on Fit to my screen. Which view shows a tab is decided as before.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Open browser on a phone is left out while that tab is on the screen, and the floating view passes on Fit to my screen. Which view shows a tab is decided as before.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Open browser on a phone is left out while that tab is on the screen, and the floating view passes on Fit to my screen. Which view shows a tab is decided as before.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Open browser on a phone is left out while that tab is on the screen, and the floating view passes on Fit to my screen. Which view shows a tab is decided as before.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Open browser on a phone is left out while that tab is on the screen, and the floating view passes on Fit to my screen. Which view shows a tab is decided as before.","inputs":["src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The small views report their window as the pane, so the page fits the window. Control and streaming are unchanged.","inputs":["src-ui/src/float-over-chat/BrowserSessionSurface.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The small views report their window as the pane, so the page fits the window. Control and streaming are unchanged.","inputs":["src-ui/src/float-over-chat/BrowserSessionSurface.tsx"]},
+
+    {"path":"docs/README.md","note":"A first press that changes the layout only takes control, and two fingers never do. Keys, their escape chord and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"A first press that changes the layout only takes control, and two fingers never do. Keys, their escape chord and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"A first press that changes the layout only takes control, and two fingers never do. Keys, their escape chord and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"A first press that changes the layout only takes control, and two fingers never do. Keys, their escape chord and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A first press that changes the layout only takes control, and two fingers never do. Keys, their escape chord and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"A first press that changes the layout only takes control, and two fingers never do. Keys, their escape chord and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"A first press that changes the layout only takes control, and two fingers never do. Keys, their escape chord and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/glossary.md","note":"A first press that changes the layout only takes control, and two fingers never do. Keys, their escape chord and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"A first press that changes the layout only takes control, and two fingers never do. Keys, their escape chord and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"A first press that changes the layout only takes control, and two fingers never do. Keys, their escape chord and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"A first press that changes the layout only takes control, and two fingers never do. Keys, their escape chord and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"A first press that changes the layout only takes control, and two fingers never do. Keys, their escape chord and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The stage behind a page takes the app's background, and the picture steps back while a new layout is on its way.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.css"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The stage behind a page takes the app's background, and the picture steps back while a new layout is on its way.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.css"]}
+  ]
+}

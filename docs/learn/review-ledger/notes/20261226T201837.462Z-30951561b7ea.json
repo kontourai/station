@@ -1,0 +1,31 @@
+{
+  "revision": "3ec664e334f26c7f0826334eece8b9285ccf91cd",
+
+  "notes": [
+    {"path":"docs/learn/media/project-with-task.png","note":"After merging main: this branch changes only one preview's sentence in runtime-routes.ts. None of the sign-in or step-up screens in this picture come from it, so the picture stays true.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"After merging main: this branch changes only one preview's sentence in runtime-routes.ts. None of the sign-in or step-up screens in this picture come from it, so the picture stays true.","inputs":["docs/learn/media/inspect-request.png","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"After merging main: this branch changes only one preview's sentence in runtime-routes.ts. None of the sign-in or step-up screens in this picture come from it, so the picture stays true.","inputs":["docs/learn/media/inspect-request.webm","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"After merging main: this branch changes only one preview's sentence in runtime-routes.ts. None of the sign-in or step-up screens in this picture come from it, so the picture stays true.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"After merging main: this branch changes only one preview's sentence in runtime-routes.ts. None of the sign-in or step-up screens in this picture come from it, so the picture stays true.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"After merging main: this branch changes only one preview's sentence in runtime-routes.ts. None of the sign-in or step-up screens in this picture come from it, so the picture stays true.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"After merging main: this branch changes only one preview's sentence in runtime-routes.ts. None of the sign-in or step-up screens in this picture come from it, so the picture stays true.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"After merging main: this branch changes only one preview's sentence in runtime-routes.ts. None of the sign-in or step-up screens in this picture come from it, so the picture stays true.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"After merging main: this branch changes only one preview's sentence in runtime-routes.ts. None of the sign-in or step-up screens in this picture come from it, so the picture stays true.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"After merging main: this branch changes only one preview's sentence in runtime-routes.ts. None of the sign-in or step-up screens in this picture come from it, so the picture stays true.","inputs":["docs/learn/media/project-invitation-before-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"After merging main: this branch changes only one preview's sentence in runtime-routes.ts. None of the sign-in or step-up screens in this picture come from it, so the picture stays true.","inputs":["docs/learn/media/project-invitation-before-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"After merging main: this branch changes only one preview's sentence in runtime-routes.ts. None of the sign-in or step-up screens in this picture come from it, so the picture stays true.","inputs":["docs/learn/media/project-invitation-after-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"After merging main: this branch changes only one preview's sentence in runtime-routes.ts. None of the sign-in or step-up screens in this picture come from it, so the picture stays true.","inputs":["docs/learn/media/project-invitation-after-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]}
+  ]
+}

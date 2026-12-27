@@ -1,0 +1,7 @@
+{
+  "revision": "9f3c211d6f87ac078203b38057a9ba48d390d4e4",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Read the nightly Gallery section against nightly-gallery.yml, gallery-shards.mjs and gallery-ui-findings.mjs after the merge that gives both Gallery jobs 90 minutes: three stages, two shards of at most 400 screens, the job and artifact names, the no-verdict and failed-screen outcomes and the theme rule hold. The page names no limit for a shard, so the new cap changes no sentence.","inputs":["docs/guides/testing.md","scripts/gallery-shards.mjs","tests/screenshots.spec.ts","scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

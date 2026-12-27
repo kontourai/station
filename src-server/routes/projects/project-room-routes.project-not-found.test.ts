@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
+import { PROJECT_IDENTITY_NOT_PREPARED_CODE } from '@kontourai/station-contracts/project-identity';
 import { PROJECT_ROOM_PROJECT_NOT_FOUND_CODE } from '@kontourai/station-contracts/project-room';
 import { Hono } from 'hono';
 import { afterEach, expect, test } from 'vitest';
@@ -82,6 +83,16 @@ test('an unknown Project answers 404 "no such Project" for its channels and its 
   expect(PROJECT_ROOM_PROJECT_NOT_FOUND_CODE).toBe(
     'project_room_project_not_found',
   );
+});
+
+test('a Project without its identity says that its setup is unfinished, not that access changed', async () => {
+  const { home, get } = await station();
+  rmSync(join(home, 'projects', 'example', 'manifest.json'));
+  for (const path of ['/example/channels', '/example/room'])
+    expect(await get(path), path).toEqual({
+      status: 409,
+      body: { error: { code: PROJECT_IDENTITY_NOT_PREPARED_CODE } },
+    });
 });
 
 test('a Project record that cannot be read is still an outage: 503', async () => {

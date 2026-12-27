@@ -18,11 +18,10 @@ Station is an agent workspace for directing work, following execution, and
 inspecting its results and available evidence.
 
 An Agent's completion message is not proof that the requested outcome was
-achieved. A Session or turn can complete without an evidence-gated workflow.
-Flow gating is optional: the current start caller requires a Flow service, a
-working directory, and an explicit non-retired `metadata.flowDefinition` before
-attempting to attach a run. For attached work, inspect the actual gate verdicts,
-evidence, exceptions, and unresolved checks. Report unverified claims plainly.
+achieved. A chat or Task cannot be started with a Flow yet: Flow runs are started
+in a Project's folder, with the Station CLI or another tool. For such a run,
+inspect the actual gate verdicts, evidence, exceptions, and unresolved checks.
+Report unverified claims plainly.
 
 Station is local-first and does not require a cloud account for local operation. The Station-owned root defaults to `~/.station`; `STATION_HOME` selects one runtime home, such as `~/.station/instances/stable`. Persistence includes files and databases. Use the documented archive and recovery operations when moving a home; a directory copy is not automatically a consistent backup.
 
@@ -214,7 +213,7 @@ its required control tools.
 
 ## Sessions, turns, and runs
 
-A session is a bounded episode of agent work. It can be associated with a project, a layout, an agent, and an evidence-gated Flow run. Starting a direct chat creates a session; it does not silently create a durable Task.
+A session is a bounded episode of agent work. It can be associated with a project, a layout, and an agent. Starting a direct chat creates a session; it does not silently create a durable Task.
 
 A turn is one user-to-agent interaction inside a session. A turn may stream text, reasoning, tool calls, approval requests, and terminal or artifact events.
 
@@ -223,8 +222,8 @@ A run is the execution accounting: status, attempt count, retry eligibility, out
 Adapters project reported engine events into a shared canonical model.
 Capabilities and available evidence still differ: an absent event, usage value,
 or terminal result must not be invented to make engines look uniform. An idle
-turn is not necessarily a terminal Session, and optional Flow gating must not
-be inferred from ordinary execution completion.
+turn is not necessarily a terminal Session, and a finished turn says nothing
+about a Flow run's gates.
 
 ## Tasks and the task workspace
 
@@ -233,15 +232,15 @@ A Task is a durable, user-addressable work identity belonging to a Project. It s
 **New Task** on a Project, its Tasks layout, or Home starts a shaping
 chat in the normal composer, with a compact, removable **Shaping a Task** chip and the existing Project and Agent choices. Describe a rough idea or a clear one-liner. The
 Agent can ask questions or return a proposal with a title, goal, **Done when**
-checklist and suggested first step. Only **Create Task** on that card accepts
-it: Station saves the Goal sentence as the description, seeds the complete brief into the shared Task document with the accepting person's document authority, and links the shaping Session without assigning an Agent or execution Session. After Start, the conversation keeps the full chat height; **Stop shaping this Task** in More removes the mode. Shaping mode persists through clarifying questions until acceptance or mode removal. A reloaded accepted card offers **Open Task**. A failed seed shows a recovery error; retrying acceptance reuses the same Task and preserves subsequent document edits. Ordinary direct chat creates no Task.
+checklist and, more quietly, what it would start with. **Not now** folds the card to one line on this device, with **Show
+again**. Only **Create Task** on that card accepts it: Station saves the Goal sentence as the description, seeds the complete brief into the shared Task document with the accepting person's document authority, and links the chat, without assigning an Agent or execution Session. The person stays in the chat, and the card becomes **Task created** with **Open Task**. A chat of the Task's own Project also appears under **Linked chats**, where **Unlink** takes it out again. After Start, the conversation keeps the full chat height; **Stop shaping this Task** in More removes the mode. Shaping mode persists through clarifying questions until acceptance or mode removal. A reloaded accepted card offers **Open Task**. A failed seed shows a recovery error; retrying acceptance reuses the same Task and preserves subsequent document edits. Ordinary direct chat creates no Task.
 
-Choose **New Task from this** in a chat's More menu to prepare a shaping request
+Choose **Make this a Task** in a chat's More menu to prepare a shaping request
 in that conversation. Station keeps your unsent draft and staged files; if a
 turn is running, the request waits as a follow-up rather than steering it.
 Navigating away or changing Station while preparation is pending cancels the
 entry. Add any focus as your next chat message.
-**Add to Task** offers **New Task from this** even when no Tasks exist;
+**Add to Task** offers **Make this a Task** even when no Tasks exist;
 it shapes the selected answer or input in the same conversation. The chat and
 its existing answers remain available. An unavailable engine or malformed
 proposal remains a chat, without an accepted Task.
@@ -390,13 +389,8 @@ action name for its description; approvals sit beside selected actions.
 controls source availability across all Projects on this Station. External sources
 also offer **Check for new tools** and **Edit connection**; built-in sources do not. Station-classified reads
 default to Always allow; changes and unknown actions default to Ask me on
-Station and Claude. An engine's own tool servers have their own section, as do
-**Station's instructions** and **Browser tools**. Browser delivery currently connects
-Claude Code to Station's Project browser; other engines show its unavailability. Changes apply to new chats.
-Claude and Codex can keep their configured harness MCP integrations while adding
-Station's selections. Claude also offers native on-demand tool loading. Generic
-connected engines receive whole integrations and disclose unsupported restrictions.
-The [Agent guide](../guides/agent-configuration.md#mcp-tool-configuration) owns setup and limits.
+Station and Claude: the action waits for your approval.
+Changes apply to new chats.
 
 Mutating tools remain subject to their authorization and approval rules.
 Inspect the specific tool result and the approval or execution evidence
@@ -404,6 +398,16 @@ available for that operation. A successful tool response alone does not prove
 that a Flow receipt was persisted or that a gate passed. See the
 [Session API](session-api.md) for the current request, decision, and evidence
 surfaces.
+
+### What each engine receives
+
+An engine's own tool servers have their own section, as do
+**Station's instructions** and **Browser tools**. Browser delivery currently connects
+Claude Code to Station's Project browser; other engines show its unavailability.
+Claude and Codex can keep their configured harness MCP integrations while adding
+Station's selections. Claude also offers native on-demand tool loading. Generic
+connected engines receive whole integrations and disclose unsupported restrictions.
+The [Agent guide](../guides/agent-configuration.md#mcp-tool-configuration) owns setup and limits.
 
 ## Trust, gates, evidence, and receipts
 

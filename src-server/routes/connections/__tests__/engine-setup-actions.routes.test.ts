@@ -24,6 +24,7 @@ import {
 import { installManagedEngineLimits } from '../../../security/managed-engine-limits.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
+import { createInstallerAttempts } from '../../../services/engines/installer-attempts.js';
 import { InProcessShellHost } from '../../../services/terminal/shell-host.js';
 import { TerminalSessions } from '../../../services/terminal/terminal-sessions.js';
 import { createEngineSetupActionsRoutes } from '../engine-setup-actions.js';
@@ -66,7 +67,10 @@ function createSessions() {
     },
   );
 }
-function app(agent = false) {
+function app(
+  agent = false,
+  extra: Partial<Parameters<typeof createEngineSetupActionsRoutes>[0]> = {},
+) {
   const app = new Hono();
   app.use('*', async (c, next) => {
     setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
@@ -96,6 +100,7 @@ function app(agent = false) {
       changed,
       advertisedHttp: () => http,
       reconnect: async () => true,
+      ...extra,
     }),
   );
   return app;
@@ -234,13 +239,72 @@ describe('person-owned engine setup actions', () => {
     } finally {
       installManagedEngineLimits(null);
     }
+    // Stopped is not finished: no exit code, and the read says it stopped.
     expect(
       (
         await json(
           await router.request('/registry/fixture-engine/install-terminal'),
         )
-      ).data.terminal.status,
-    ).toBe('exited');
+      ).data,
+    ).toMatchObject({
+      terminal: { status: 'exited', exitCode: null },
+      failure: { kind: 'stopped', exitCode: null },
+    });
+  });
+
+  describe('an installer that waits for an answer', () => {
+    const asks =
+      process.platform === 'win32'
+        ? "Write-Output 'Start it now? [y/N]'; Start-Sleep -Seconds 60"
+        : "printf 'Start it now? [y/N] '; sleep 60";
+    async function endOf(
+      router: Hono,
+      operationId: string,
+      kinds = '?failureKinds=needs-answer',
+    ) {
+      installCommand = asks;
+      const started = await start(router, operationId, asks);
+      expect(started.status).toBe(200);
+      return vi.waitFor(
+        async () => {
+          const { data } = await json(
+            await router.request(
+              `/registry/fixture-engine/install-terminal${kinds}`,
+            ),
+          );
+          expect(data.terminal).toMatchObject({
+            operationId,
+            status: 'exited',
+          });
+          return data;
+        },
+        { timeout: 20_000, interval: 100 },
+      );
+    }
+    const soon = () => createInstallerAttempts({ quietMs: 300, pollMs: 50 });
+
+    test('is stopped, and the read says it asked', async () => {
+      const starts = vi.fn(async () => false);
+      const router = app(false, { attempts: soon(), programStarts: starts });
+      const data = await endOf(router, randomUUID());
+      expect(data.failure).toEqual({ kind: 'needs-answer', exitCode: null });
+      expect(data).not.toHaveProperty('installed');
+      expect(starts).toHaveBeenCalledWith('fixture-engine');
+      // A client that does not know the kind still reads that it stopped.
+      const older = await json(
+        await router.request('/registry/fixture-engine/install-terminal'),
+      );
+      expect(older.data.failure).toEqual({ kind: 'stopped', exitCode: null });
+    }, 30_000);
+
+    test('counts as installed when its program is there and starts', async () => {
+      const data = await endOf(
+        app(false, { attempts: soon(), programStarts: async () => true }),
+        randomUUID(),
+      );
+      expect(data.installed).toBe(true);
+      expect(data).not.toHaveProperty('failure');
+    }, 30_000);
   });
 
   describe('an installer that ends badly says why', () => {

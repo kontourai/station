@@ -10,6 +10,7 @@ import { FeaturePreviewRegistry } from '../../../services/feature-previews/featu
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
+import { KeepAwake } from '../../../services/power/keep-awake.js';
 import { createLogger } from '../../../utils/logger.js';
 
 const temporaryHome = trackTempDirs();
@@ -33,7 +34,12 @@ const STARTUP_FAILURE = new Error('startup failed after route composition');
 
 vi.mock('../runtime-initialize.js', () => ({
   initializeRuntime: vi.fn(
-    async (deps: { configureRoutes: (app: unknown) => void }) => {
+    async (deps: {
+      onCoreConfigReady: (core: { appConfig: unknown }) => void;
+      configureRoutes: (app: unknown) => void;
+    }) => {
+      // As in a real start: the configuration first, then the routes.
+      deps.onCoreConfigReady({ appConfig: {} });
       deps.configureRoutes(new Hono());
       throw STARTUP_FAILURE;
     },
@@ -47,6 +53,7 @@ vi.mock('../runtime-initialize-deps.js', () => ({
 vi.mock('../../routes/runtime-routes.js', () => ({
   configureRuntimeRoutes: () => ({
     kitLifecycleReady: Promise.resolve(),
+    schedulerService: { countRunning: () => 0, stop: async () => {} },
     taskRecordings: {
       dispose: async () => {
         order.push('task recordings');
@@ -194,6 +201,29 @@ describe('StationRuntime failed initialization (#2443)', () => {
     expect(Reflect.get(runtime, 'deviceHosts')).toBeDefined();
     expect(Reflect.get(runtime, 'deviceSessions')).toBeUndefined();
     expect(Reflect.get(runtime, 'deviceToolchainService')).toBeUndefined();
+  });
+
+  test('a failed start lets the computer sleep again, and a retry starts afresh', async () => {
+    const start = vi.spyOn(KeepAwake.prototype, 'start');
+    try {
+      const runtime = failingRuntime();
+      const runtimeSearch = Reflect.get(runtime, 'runtimeSearch');
+      await expect(runtime.initialize()).rejects.toBe(STARTUP_FAILURE);
+      // The failed start retired its search; the retry gets the stand-in again.
+      Object.assign(runtime, { runtimeSearch });
+      await expect(runtime.initialize()).rejects.toBe(STARTUP_FAILURE);
+      expect(start).toHaveBeenCalledTimes(2);
+      const [first, second] = start.mock.contexts;
+      // Its five-second check is over; nothing else holds the computer awake.
+      expect(Reflect.get(first as object, 'timer')).toBeUndefined();
+      expect(Reflect.get(second as object, 'timer')).toBeUndefined();
+      // Kept, it would count the first start's automations a second time.
+      expect(second).not.toBe(first);
+    } finally {
+      for (const keepAwake of start.mock.contexts)
+        (keepAwake as KeepAwake).stop();
+      start.mockRestore();
+    }
   });
 });
 

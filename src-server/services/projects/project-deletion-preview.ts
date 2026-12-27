@@ -43,12 +43,16 @@ export interface ProjectDeletionSources {
   runningSessions?: Count;
   tasks?: Count;
   sessions?: Count;
-  checkout?: () => boolean;
+  checkout?: () => Promise<'repository' | 'folder' | false>;
+  /** Copies of all data that failed updates left. */
+  olderCopies?: () => Promise<'in-updates' | 'somewhere' | false>;
   /** Folders of something else inside this Project's own. */
-  guests?: () => string[];
+  guests?: () => Promise<string[]>;
   /** Absent when this Station has no channels. */
   channels?: () => ProjectDeletionChannels;
   automations?: Count;
+  /** Schedules that work here and don't belong to it. */
+  schedulesHere?: Count;
   agents?: Count;
   /** A count that could not be read is reported as unknown, never as 0. */
   unreadable: (what: string, error: unknown) => void;
@@ -172,9 +176,15 @@ export async function readProjectDeletion(
       tasks: await count('Tasks', sources.tasks),
       sessions: await count('chats', sources.sessions),
       automations: await count('automations', sources.automations),
+      ...(sources.schedulesHere
+        ? { schedules: await count('schedules here', sources.schedulesHere) }
+        : {}),
       agents: await count('agents', sources.agents),
       ...(sources.checkout
         ? { checkout: await known('checkout', sources.checkout) }
+        : {}),
+      ...(sources.olderCopies
+        ? { olderCopies: await known('older copies', sources.olderCopies) }
         : {}),
       knowledgeLibraries: libraries?.kept ?? null,
     },

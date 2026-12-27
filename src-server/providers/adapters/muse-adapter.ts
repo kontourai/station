@@ -1,11 +1,5 @@
 import crypto from 'node:crypto';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
@@ -48,6 +42,7 @@ import {
   type SessionGoalRead,
 } from '@kontourai/station-contracts/session-goal';
 import type { Prerequisite } from '@kontourai/station-contracts/tool';
+import { rmDirSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
 import {
   ManagedApprovalCeilingStartRefusedError,
@@ -81,6 +76,7 @@ import {
   agentCapabilityUndelivered,
   providerOps,
 } from '../../telemetry/metrics.js';
+import { onExitAfterLastOutput } from '../../utils/child-last-output.js';
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
@@ -2548,7 +2544,7 @@ export class MuseAdapter implements ProviderAdapterShape {
     const cleanupImages = () => {
       if (!imageDirectory) return;
       try {
-        rmSync(imageDirectory, { recursive: true, force: true, maxRetries: 3 });
+        rmDirSyncRetrying(imageDirectory, { maxRetries: 3, retryDelay: 100 });
       } catch {
         this.options.logger?.warn?.('Muse image staging cleanup was deferred.');
       }
@@ -3179,7 +3175,10 @@ export class MuseAdapter implements ProviderAdapterShape {
         typeof chunk === 'string' ? chunk : stderr.write(chunk),
       );
     });
-    turn.process.on('exit', (code) => {
+    let over = false;
+    const ended = (code: number | null) => {
+      if (over) return;
+      over = true;
       stdout.end();
       // A per-turn child exiting is normal; it is NOT a session exit. But the
       // turn must still close, or `hasOpenTurn` stays true forever.
@@ -3255,7 +3254,20 @@ export class MuseAdapter implements ProviderAdapterShape {
       // `--session-id`, and would un-register a child that can still wedge.
       this.releaseOwnedChild(turn);
       this.finishTurn(record, turn);
+    };
+    // A turn that has its result, or that someone stopped, is over at once. A
+    // turn without one waits for the last output: its result may be in there.
+    turn.process.once('exit', (code) => {
+      if (turn.settled || turn.interrupted) ended(code);
     });
+    onExitAfterLastOutput(
+      turn.process,
+      [
+        (closed) => turn.process.stdout.once('close', closed),
+        (closed) => turn.process.stderr.once('close', closed),
+      ],
+      (code) => ended(code),
+    );
     turn.process.on('error', (error) => {
       // A child that failed to start emits `error` and may never emit `exit`
       // (spawn ENOENT), so this path frees the slot itself.

@@ -30,7 +30,12 @@ in five minutes.
 outcomes, stable operation IDs, explicit deduplication keys, and async action
 feedback. Updating an ID changes the existing card. Actionable messages group
 only when a caller supplies a deduplication key; the current callbacks replace
-the earlier ones. Reading time pauses while a card is hovered, focused, expanded,
+the earlier ones. A chat that was just started has one notice: when its turn
+ends, that notice takes the place of **Started**, and **Started** does not appear
+once the turn has ended. The [turn notice](../../src-ui/src/hooks/orchestration/turnAttentionNotifications.ts)
+names the chat by the same [title rule](../../src-ui/src/utils/derive-session-title.ts)
+as the chat list. A chat on screen gets no such notice, and one that is showing goes
+away when its chat is opened. Reading time pauses while a card is hovered, focused, expanded,
 queued, or the app is hidden. Visibility uses viewport intersection and document
 visibility; it does not detect an overlapping dialog or another occluding surface.
 Actions that transfer from Station details close that dialog before reporting their
@@ -91,7 +96,10 @@ before the event stream connects refreshes once after the first connection
 catches up. This brings in updates saved during startup without replaying
 their alerts or sounds.
 
-The bell shows up to three **Needs you** rows and five **Updates**.
+The bell shows up to three **Needs you** rows and five **Updates**. When
+Station's answer about what needs the person cannot be read, the
+[bell](../../src-ui/src/components/header/HeaderBell.tsx) shows no number; a fault
+while it draws removes the bell, not the page around it.
 **Open inbox** opens the full list, where the person can filter by Project or
 search. The bell and the Inbox use the same viewer-scoped count and context
 line. Each row can include the Agent, Project and chat that Station recorded.
@@ -282,13 +290,9 @@ and the thread's next completion is admitted once the store drains. Failures,
 stops, approvals and questions never enter the store. An unreadable or
 oversized file replays nothing and is logged.
 
-One Station process writes a home. `station start` refuses a second instance
-on the same home
-([lifecycle.ts](../../packages/cli/src/commands/lifecycle.ts)), and the
-unsupported `--allow-shared-home` override already warns that two processes
-can lose each other's writes; this file shares that limit. The server holds no
-home lock of its own, so entry paths that bypass the CLI are not shown to be
-exclusive. A race reproduced on a supported path is a bug to fix.
+One Station process writes a home: whoever runs it holds the home's one lock
+([home-lock.ts](../../packages/supervisor/src/home-lock.ts)). A race reproduced
+on a supported path is a bug to fix.
 
 The agent-activity card reads the same episodes
 ([finished-alert-episodes.ts](../../src-server/services/orchestration/finished-alert-episodes.ts)),

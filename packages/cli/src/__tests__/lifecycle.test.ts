@@ -89,6 +89,7 @@ import {
   renderWindowsServiceCommand,
   windowsRegistration,
 } from '../commands/service-windows.js';
+import { holdStationHome } from './helpers/hold-station-home.js';
 import { plutilJson } from './helpers/launchd-plist-fixture.js';
 import {
   reapAllLongRunningFixtureChildren,
@@ -391,6 +392,7 @@ async function loadLifecycleModule(
     // test's childProcessMock keeps owning the sha a build records.
     const childProcess = await import('node:child_process');
     return {
+      gitCommand: () => 'git',
       readGitHeadSha: (cwd: string) =>
         String(
           childProcess.execSync('git rev-parse HEAD', {
@@ -3179,7 +3181,7 @@ describe('lifecycle instance state', () => {
     killSpy.mockRestore();
   });
 
-  it('INJECTION (station#3677 review MED 4): a foreign process answering the consent port cannot produce a green consent line — readiness derives from the runtime self-report', async () => {
+  async function startWithConsentReport(report: () => Promise<Response>) {
     ensureDir(TEST_CWD);
     ensureBuildOutputs('squatted-consent');
     ensureDir(TEST_ALT_HOME);
@@ -3190,26 +3192,13 @@ describe('lifecycle instance state', () => {
     const killSpy = vi
       .spyOn(process, 'kill')
       .mockImplementation((() => true) as typeof process.kill);
-    // The runtime reports its OWN consent listener failed to bind…
-    const fetchMock = vi.fn((url: string | URL | Request) => {
-      const parsed = new URL(String(url));
-      if (parsed.pathname === '/api/system/instance') {
-        return Promise.resolve(
-          new Response(
-            JSON.stringify({
-              component: 'command-station',
-              consent: { status: 'unavailable' },
-            }),
-            { status: 200 },
-          ),
-        );
-      }
-      return readyLifecycleFetch(url);
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    // …while an UNRELATED process happily accepts every TCP connection,
-    // including on the consent port. Pre-fix, that socket accept alone
-    // printed "✓ Consent" for a Station whose approvals had failed closed.
+    vi.stubGlobal('fetch', (url: string | URL | Request) =>
+      new URL(String(url)).pathname === '/api/system/instance'
+        ? report()
+        : readyLifecycleFetch(url),
+    );
+    // A foreign process accepts every TCP connection, including on the
+    // consent port. Only the runtime's own report can confirm readiness.
     const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {});
     const { lifecycle } = await loadLifecycleModule({
       childProcessMock: { execSync: vi.fn(), spawn },
@@ -3224,17 +3213,45 @@ describe('lifecycle instance state', () => {
         serverPort: 3262,
         uiPort: 5294,
       });
-      const lines = consoleLog.mock.calls.map((call) => String(call[0]));
-      expect(
-        lines.some((line) =>
-          line.includes('Consent listener unavailable (expected port 3265)'),
-        ),
-      ).toBe(true);
-      expect(lines.some((line) => line.includes('✓ Consent'))).toBe(false);
+      return consoleLog.mock.calls
+        .map(([line]) => String(line).trim())
+        .filter((line) => /approvals/i.test(line));
     } finally {
       consoleLog.mockRestore();
       killSpy.mockRestore();
     }
+  }
+
+  it('reports approvals after the first status request times out', async () => {
+    const report = vi
+      .fn<() => Promise<Response>>()
+      .mockRejectedValueOnce(new DOMException('Timed out', 'TimeoutError'))
+      .mockImplementation(async () =>
+        Response.json({ consent: { status: 'listening', port: 3265 } }),
+      );
+    const output = await startWithConsentReport(report);
+    expect(output).toEqual(['✓ Approvals: http://localhost:3265']);
+    expect(report).toHaveBeenCalledTimes(2);
+  });
+
+  it('distinguishes a missing approval status from a closed port', async () => {
+    const report = vi.fn(async () => Response.json({}));
+    const output = await startWithConsentReport(report);
+    expect(output).toEqual([
+      "Station hasn't reported whether approvals are available.",
+    ]);
+    expect(report).toHaveBeenCalledTimes(2);
+  });
+
+  it('a foreign listener cannot turn a reported approvals failure into success', async () => {
+    const report = vi.fn(async () =>
+      Response.json({ consent: { status: 'unavailable' } }),
+    );
+    const output = await startWithConsentReport(report);
+    expect(output).toEqual([
+      "✗ Approvals aren't available. Station could not open port 3265. Close any program using it, then restart Station.",
+    ]);
+    expect(report).toHaveBeenCalledTimes(2);
   });
 
   it('starts a hosted instance by probing both identities through the UI authority', async () => {
@@ -3626,75 +3643,106 @@ describe('lifecycle instance state', () => {
     PROCESS_INTEGRATION_TEST_TIMEOUT_MS,
   );
 
-  it(
-    'refuses a start whose band overlaps a registered sibling, naming it (#3253)',
-    async () => {
-      ensureDir(TEST_CWD);
-      ensureBuildOutputs('registry-b');
-      ensureOwnerControlledStationHome(TEST_ALT_HOME);
-      ensureStationHomeSchemaSync(TEST_ALT_HOME);
+  it('refuses a folder that a Station uses, before it writes or spawns, with two commands that work', async () => {
+    ensureDir(TEST_CWD);
+    ensureBuildOutputs('second');
+    ensureOwnerControlledStationHome(TEST_ALT_HOME);
+    ensureStationHomeSchemaSync(TEST_ALT_HOME);
+    const holder = await holdStationHome(TEST_ALT_HOME);
+    const spawnChild = vi.fn();
+    const { lifecycle } = await loadLifecycleModule({
+      childProcessMock: { execSync: vi.fn(() => ''), spawn: spawnChild },
+    });
+    const before = readdirSync(TEST_ALT_HOME).sort();
+    try {
       const base = await reserveFreePortBase();
-      const siblingPid = await spawnLongRunning();
-      upsertInstance(
-        'registered-a',
-        {
-          port: base - 1,
-          uiPort: base + 20,
-          type: 'worktree',
-          status: 'running',
-          pid: siblingPid,
-          checkout: '/elsewhere/checkout',
-        },
-        TEST_ALT_HOME,
+      const refused = await lifecycle
+        .start({
+          baseDir: TEST_ALT_HOME,
+          homeSource: '--home',
+          instanceName: 'second',
+          serverPort: base,
+          uiPort: base + 10,
+        })
+        .catch((error: Error) => error);
+      const lines = String((refused as Error).message).split('\n');
+      expect(lines).toHaveLength(3);
+      expect(lines[0]).toMatch(
+        /^Station is already running with this data \(.+\)\.$/,
       );
-      const spawnChild = vi.fn(() => {
-        throw new Error('band check passed');
+      expect(lines[1]).toMatch(/^Open it: .*station open/);
+      expect(lines[2]).toMatch(
+        /^Start another one: {2}(STATION_HOME=~\/station-\d+ .*station start|.*station start --home=".+")$/,
+      );
+      expect(spawnChild).not.toHaveBeenCalled();
+      expect(readdirSync(TEST_ALT_HOME).sort()).toEqual(before);
+    } finally {
+      holder.kill('SIGKILL');
+    }
+  });
+
+  it('refuses a folder that an older Station uses, which holds no lock, and starts once that one is gone', async () => {
+    ensureDir(TEST_CWD);
+    ensureBuildOutputs('second');
+    ensureOwnerControlledStationHome(TEST_ALT_HOME);
+    ensureStationHomeSchemaSync(TEST_ALT_HOME);
+    const older = spawn(
+      process.execPath,
+      ['-e', 'setInterval(() => {}, 1000)'],
+      { stdio: 'ignore', windowsHide: true },
+    );
+    const { lookupProcessBirthFingerprint } = await vi.importActual<
+      typeof import('@kontourai/station-shared/process-identity')
+    >('@kontourai/station-shared/process-identity');
+    // The name every Station has unless told otherwise.
+    upsertInstance(
+      'second',
+      {
+        port: 40_301,
+        uiPort: 40_311,
+        type: 'inline',
+        status: 'running',
+        pid: older.pid,
+        birth: lookupProcessBirthFingerprint(older.pid!) ?? undefined,
+      },
+      TEST_ALT_HOME,
+    );
+    const spawnChild = vi.fn(() => {
+      throw new Error('it starts');
+    });
+    const { lifecycle } = await loadLifecycleModule({
+      childProcessMock: { execSync: vi.fn(() => ''), spawn: spawnChild },
+    });
+    const files = () =>
+      readdirSync(TEST_ALT_HOME)
+        .sort()
+        .map((name) => [name, statSync(join(TEST_ALT_HOME, name)).mtimeMs]);
+    const before = files();
+    const base = await reserveFreePortBase();
+    const start = (homeIsTaken?: () => boolean) =>
+      lifecycle.start({
+        homeIsTaken,
+        baseDir: TEST_ALT_HOME,
+        homeSource: '--home',
+        instanceName: 'second',
+        serverPort: base,
+        uiPort: base + 10,
       });
-      const { lifecycle } = await loadLifecycleModule({
-        childProcessMock: { execSync: vi.fn(() => ''), spawn: spawnChild },
-      });
-      try {
-        // registered-a reserves base-1 .. base+2 plus its UI port base+20.
-        await expect(
-          lifecycle.start({
-            allowSharedHome: true,
-            baseDir: TEST_ALT_HOME,
-            instanceName: 'registry-b',
-            serverPort: base,
-            uiPort: base + 10,
-          }),
-        ).rejects.toThrow(
-          /overlap another registered Station instance[\s\S]*registered-a/,
-        );
-        // Its UI port can collide too, even when the server bands are apart.
-        await expect(
-          lifecycle.start({
-            allowSharedHome: true,
-            baseDir: TEST_ALT_HOME,
-            instanceName: 'registry-b',
-            serverPort: base + 30,
-            uiPort: base + 20,
-          }),
-        ).rejects.toThrow(/registered-a/);
-        expect(spawnChild).not.toHaveBeenCalled();
-        // False-positive control: a disjoint band passes the check and reaches
-        // the spawn.
-        await expect(
-          lifecycle.start({
-            allowSharedHome: true,
-            baseDir: TEST_ALT_HOME,
-            instanceName: 'registry-b',
-            serverPort: base + 4,
-            uiPort: base + 10,
-          }),
-        ).rejects.toThrow('band check passed');
-        expect(spawnChild).toHaveBeenCalledTimes(1);
-      } finally {
-        process.kill(siblingPid, 'SIGKILL');
-      }
-    },
-    PROCESS_INTEGRATION_TEST_TIMEOUT_MS,
-  );
+    try {
+      await expect(start()).rejects.toThrow(
+        /^Station is already running with this data .+\nOpen it: .+\(http:\/\/localhost:40311\)/,
+      );
+      expect(spawnChild).not.toHaveBeenCalled();
+      expect(files()).toEqual(before);
+      // A service has looked itself: this one is its own launcher.
+      await expect(start(() => false)).rejects.toThrow('it starts');
+    } finally {
+      const gone = new Promise((done) => older.once('exit', done));
+      older.kill('SIGKILL');
+      await gone;
+    }
+    await expect(start()).rejects.toThrow('it starts');
+  });
 
   it('keeps startup when aggregate status hangs but authenticated identity becomes ready', async () => {
     ensureDir(TEST_CWD);
@@ -3910,6 +3958,131 @@ describe('lifecycle instance state', () => {
     await vi.advanceTimersByTimeAsync(300);
     await waiting;
     expect(settled).toBe('resolved');
+  });
+
+  describe('a supervised start: the supervisor judges, the command passes it on', () => {
+    const url = 'http://localhost:3246/api/system/identity';
+    const says = 'the last start stood still at “tasks” (40 of 125).';
+    const record = (failures: number, lastAt: number) => ({
+      version: 1 as const,
+      failures,
+      firstAt: 1,
+      lastAt,
+      reason: 'stood-still' as const,
+      says: `Failed ${failures}: ${says}`,
+    });
+    const waitFor = async (keepTrying: boolean) => {
+      vi.useFakeTimers();
+      let answering = false;
+      let alive = true;
+      let failed: ReturnType<typeof record> | undefined = record(7, 1);
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() =>
+          answering
+            ? Promise.resolve({
+                ok: true,
+                json: () =>
+                  Promise.resolve({ instanceId: 'i', sha: 's', bootId: 'b' }),
+              } as unknown as Response)
+            : Promise.reject(new TypeError('fetch failed')),
+        ),
+      );
+      const { lifecycle } = await loadLifecycleModule();
+      const log = vi.fn();
+      let settled: 'ok' | Error | null = null;
+      void lifecycle
+        .waitForIdentity(
+          url,
+          { instanceId: 'i', sha: 's', bootId: 'b' },
+          1_000,
+          undefined,
+          {
+            childAlive: () => alive,
+            extensionMs: 500,
+            maxExtensions: 2,
+            log,
+            keepTrying,
+            failedStarts: () => failed,
+          },
+        )
+        .then(
+          () => {
+            settled = 'ok';
+          },
+          (error: Error) => {
+            settled = error;
+          },
+        );
+      return {
+        log,
+        settled: () => settled,
+        answer: () => {
+          answering = true;
+        },
+        die: () => {
+          alive = false;
+        },
+        fail: (failures: number) => {
+          failed = record(failures, failures * 10);
+        },
+        pass: (ms: number) => vi.advanceTimersByTimeAsync(ms),
+      };
+    };
+
+    it('waits as long as the supervisor lets a start go on', async () => {
+      const start = await waitFor(false);
+      // Far past the deadline and its two extensions.
+      await start.pass(20 * 60_000);
+      expect(start.settled()).toBeNull();
+      start.answer();
+      await start.pass(1_000);
+      expect(start.settled()).toBe('ok');
+      // An older failure is not this start's.
+      expect(start.log).not.toHaveBeenCalledWith(
+        expect.stringContaining('Failed 7'),
+      );
+    });
+
+    it('says each failed try once, and stops at the third with the reason', async () => {
+      const start = await waitFor(false);
+      await start.pass(500);
+      start.fail(8);
+      await start.pass(1_000);
+      start.fail(9);
+      await start.pass(1_000);
+      expect(start.settled()).toBeNull();
+      expect(
+        start.log.mock.calls.flat().filter((line) => /Failed/.test(line)),
+      ).toEqual([
+        `Failed 8: ${says} Trying again.`,
+        `Failed 9: ${says} Trying again.`,
+      ]);
+      start.fail(10);
+      await start.pass(1_000);
+      expect(String(start.settled())).toContain(`Failed 10: ${says}`);
+      expect(String(start.settled())).toContain('`station doctor`');
+    });
+
+    it('a service goes on after the third', async () => {
+      const start = await waitFor(true);
+      for (const failures of [8, 9, 10, 11]) {
+        start.fail(failures);
+        await start.pass(60_000);
+      }
+      expect(start.settled()).toBeNull();
+      start.answer();
+      await start.pass(1_000);
+      expect(start.settled()).toBe('ok');
+    });
+
+    it('a supervisor that is gone ends the wait at once', async () => {
+      const start = await waitFor(true);
+      await start.pass(500);
+      start.die();
+      await start.pass(1_000);
+      expect(start.settled()).toBeInstanceOf(Error);
+    });
   });
 
   it('never extends past an identity mismatch: the port answering with the wrong triple fails at the base deadline (#2646)', async () => {
@@ -6879,6 +7052,7 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
     backendPrefixes?: string[];
     backendNavigationPrefixes?: string[];
     readinessFile?: string;
+    startRecordFile?: string;
     identity?: {
       instanceId: string;
       sha: string;
@@ -6919,6 +7093,7 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
         opts?.backendNavigationPrefixes ??
         lifecycle.UI_PROXY_BACKEND_NAVIGATION_PREFIXES,
       readinessFile: opts?.readinessFile,
+      startRecordFile: opts?.startRecordFile,
       identity: opts?.identity,
       internalApiToken:
         opts?.internalApiToken ?? 'test-only-internal-api-token',
@@ -7364,13 +7539,14 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
     await expect(readiness.json()).resolves.toEqual({
       ready: false,
       status: 'unavailable',
+      starting: true,
     });
     const navigation = await fetch(
       `http://127.0.0.1:${serverModule.port}/projects`,
       { headers: { Accept: 'text/html' } },
     );
     expect(navigation.status).toBe(503);
-    expect(await navigation.text()).toContain('Station is recovering');
+    expect(await navigation.text()).toContain('Station is starting');
     const identityResponse = await fetch(
       `http://127.0.0.1:${serverModule.port}/__station/identity`,
     );
@@ -7516,10 +7692,65 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
       await expect(response.json()).resolves.toEqual({
         ready: false,
         status: 'unavailable',
+        starting: true,
       });
       const page = await navigate();
       expect(page.status).toBe(503);
-      expect(await page.text()).toContain('Station is recovering');
+      expect(await page.text()).toContain('Station is starting');
+    }, 15_000);
+
+    it('says why earlier starts failed, once there were three', async () => {
+      const readinessFile = declareReady();
+      await startUpstream(() => {});
+      const startRecordFile = join(uiDir, 'start-t.json');
+      const write = (failures: number, says = 'It stood still at <tasks>.') =>
+        writeFileSync(
+          startRecordFile,
+          JSON.stringify({ version: 1, failures, says }),
+        );
+      serverModule = await startServer({
+        readinessFile,
+        identity,
+        startRecordFile,
+      });
+      await new Promise<void>((r) => {
+        upstream!.close(() => r());
+        (upstream as import('node:http').Server).closeAllConnections();
+      });
+      upstream = null;
+      const said = async () =>
+        ((await (await readiness()).json()) as { failedStarts?: string })
+          .failedStarts;
+      write(2);
+      expect(await said()).toBeUndefined();
+      write(3);
+      expect(await said()).toBe('It stood still at <tasks>.');
+      const page = await (await navigate()).text();
+      expect(page).toContain('Station is starting');
+      expect(page).toContain('<p>It stood still at &#60;tasks&#62;.</p>');
+      writeFileSync(startRecordFile, 'not json');
+      expect(await said()).toBeUndefined();
+    }, 15_000);
+
+    it('says recovering, not starting, once the host has answered', async () => {
+      const readinessFile = declareReady();
+      await startUpstream(answerIdentityAfter(0));
+      serverModule = await startServer({ readinessFile, identity });
+      expect((await readiness()).status).toBe(200);
+      await new Promise<void>((r) => {
+        upstream!.close(() => r());
+        (upstream as import('node:http').Server).closeAllConnections();
+      });
+      upstream = null;
+
+      await expect((await readiness()).json()).resolves.toEqual({
+        ready: false,
+        status: 'unavailable',
+      });
+      const page = await (await navigate()).text();
+      expect(page).toContain('Station is recovering');
+      // Both pages open by themselves.
+      expect(page).toContain('http-equiv="refresh"');
     }, 15_000);
 
     it('fails an identity mismatch closed at once, without waiting on the budget', async () => {
@@ -7542,10 +7773,11 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
       await expect(response.json()).resolves.toEqual({
         ready: false,
         status: 'unavailable',
+        starting: true,
       });
       const page = await navigate();
       expect(page.status).toBe(503);
-      expect(await page.text()).toContain('Station is recovering');
+      expect(await page.text()).toContain('Station is starting');
     }, 15_000);
 
     it("honours a caller's longer budget, so a long confirmation probe can observe a slow backend", async () => {
@@ -7609,6 +7841,7 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
       await expect(response.json()).resolves.toEqual({
         ready: false,
         status: 'unavailable',
+        starting: true,
       });
     }, 15_000);
 
@@ -8401,6 +8634,7 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
       await expect(res.json()).resolves.toEqual({
         ready: false,
         status: 'unavailable',
+        starting: true,
       });
     } finally {
       server.close();
@@ -11156,7 +11390,10 @@ describe('lifecycle build + restart ergonomics', () => {
       ).rejects.toThrow('original build failure');
       expect(cleanup).toHaveBeenCalledWith(
         expect.stringContaining('cleanupbusy-'),
-        expect.objectContaining({ recursive: true, maxRetries: 3 }),
+        expect.objectContaining({
+          recursive: true,
+          maxRetries: process.platform === 'win32' ? 0 : 3,
+        }),
       );
       expect(warning).toHaveBeenCalledWith(
         expect.stringContaining('Build cleanup deferred:'),

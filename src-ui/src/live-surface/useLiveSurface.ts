@@ -145,6 +145,8 @@ export interface UseLiveSurfaceOptions {
    * ask, gets the records an earlier client can read.
    */
   acceptFold?: boolean;
+  /** A claim, or input that claims, is about to be sent. */
+  onTakingControl?: () => void;
   /** Test seam; defaults to the page-wide frame-stream admission. */
   streamAdmission?: LiveSurfaceStreamAdmission;
 }
@@ -290,6 +292,15 @@ function pressId(event: LiveSurfaceInput): string | null {
 function isRelease(event: LiveSurfaceInput): boolean {
   return (
     (event.kind === 'pointer' || event.kind === 'key') && event.type === 'up'
+  );
+}
+
+/** Input that claims control: moves, wheel and releases never do. */
+function startsSomething(event: LiveSurfaceInput): boolean {
+  return (
+    event.kind === 'text' ||
+    ((event.kind === 'pointer' || event.kind === 'key') &&
+      event.type === 'down')
   );
 }
 
@@ -948,8 +959,11 @@ export function useLiveSurface(
     if (queueRef.current.length > 0) void flush();
   }, [adoptLease, showHostBusy, keepUndelivered, discardRefusedInput]);
 
+  const onTakingRef = useRef(options.onTakingControl);
+  onTakingRef.current = options.onTakingControl;
   const sendInput = useCallback(
     (events: LiveSurfaceInput[]) => {
+      if (events.some(startsSomething)) onTakingRef.current?.();
       for (const event of normalizeEvents(events)) {
         const id = pressId(event);
         const kept = undeliveredRef.current;
@@ -1025,6 +1039,7 @@ export function useLiveSurface(
 
   const claimControl = useCallback(async () => {
     const generation = targetGenerationRef.current;
+    onTakingRef.current?.();
     try {
       const response = await transportRef.current(
         `${apiBase}/api/live-surfaces/${encodeURIComponent(surfaceId)}/lease${contextQuery(projectSlug)}`,

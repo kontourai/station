@@ -30,6 +30,9 @@ describe('validateGitRemoteUrl', () => {
     ['/tmp/bare.git', 'unsupported-transport'],
     ['../bare.git', 'unsupported-transport'],
     ['./bare', 'unsupported-transport'],
+    // A folder on a Windows computer, not an SSH host named C.
+    ['C:\\work\\bare.git', 'unsupported-transport'],
+    ['c:/work/bare.git', 'unsupported-transport'],
     ['ext::sh -c touch% /tmp/pwned', 'malformed'],
     ['ext::sh%20-c%20id', 'unsupported-transport'],
     ['fd::17', 'unsupported-transport'],

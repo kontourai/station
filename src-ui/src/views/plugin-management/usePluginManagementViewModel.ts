@@ -1024,10 +1024,10 @@ export function usePluginManagementViewModel() {
     if (!layoutAssignment) return;
     setAssigningLayout(true);
     try {
-      const slug = slugifyProjectName(quickProjectName);
-      await createProjectMutation.mutateAsync({
+      const { slug } = await createProjectMutation.mutateAsync({
         name: quickProjectName,
-        slug,
+        slug: slugifyProjectName(quickProjectName),
+        slugFromName: true,
       });
       const createdLayout = await addLayoutFromPluginMutation.mutateAsync({
         projectSlug: slug,

@@ -1,6 +1,9 @@
 import { surfaceDeepLink } from '@kontourai/station-contracts/surface-deep-link';
 import { idleAfterFirstView } from '../../app-shell/after-home-paint';
-import { requestCenterChatPage } from '../../app-shell/chat-placement';
+import {
+  requestCenterChatPage,
+  subscribeChatListRequests,
+} from '../../app-shell/chat-placement';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { DEVELOPER_TOOLS_FLAG } from '../../app-shell/destination-registry';
 import {
@@ -1538,6 +1541,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     keptNewChatTextFor,
     reserveNewChatText,
     takeNewChatBoundStart,
+    onDraftFirstSend,
     reportNewChatDraft,
     newChatDraftHasContent,
     setShowNewChatModal,
@@ -1650,6 +1654,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     mobileInboxShown,
     closeMobileInbox,
   ]);
+  // A phone's sidebar asks for what this bar's Chats control does.
+  useEffect(
+    () =>
+      subscribeChatListRequests(() => {
+        if (!mobileInboxShown) toggleMobileInbox();
+      }),
+    [mobileInboxShown, toggleMobileInbox],
+  );
   useEffect(
     () =>
       fullscreenOnScreen && !readerCovered
@@ -1704,7 +1716,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const inspectorInline = inChatsRoute && !isMobile && workspaceWidth >= 800;
   const chatViewInputs = {
     activeSessionId,
-    readSessionGit: chatWorkspace,
     availableModels,
     globalModelsLoading,
     globalModelsLiveConfirmed,
@@ -5291,7 +5302,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             group: 'chat' as const,
             label: activeSession?.taskShaping
               ? 'Stop shaping this Task'
-              : 'New Task from this',
+              : 'Make this a Task',
             onSelect: turnIntoTask,
           },
         ]
@@ -5300,7 +5311,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             {
               key: 'turn-into-task',
               group: 'chat' as const,
-              label: 'New Task from this',
+              label: 'Make this a Task',
               disabled: true,
               disabledReason: automationHeldReason,
               onSelect: () => {},
@@ -6853,7 +6864,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           pending={null}
           componentProps={{
             ...desktopInboxPanelProps,
-            status: workspaceStatus,
             sideChatInventory: sideChatsEnabled ? inventoryById : undefined,
             paletteId,
             paletteOpen,
@@ -6870,9 +6880,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               paletteProjectSlug && projectName
                 ? { slug: paletteProjectSlug, name: projectName }
                 : undefined,
-            onShowPalette: openChatPalette,
             onClosePalette: closeChatPalette,
-            onActivated: revealCenterChat,
             onSelectChat: (item: (typeof taskItems)[number]) => {
               revealCenterChat();
               return focusPaletteChatComposer(item);
@@ -7240,7 +7248,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       onTurnIntoTask: turnIntoTask,
                       turnIntoTaskLabel: activeSession?.taskShaping
                         ? 'Stop shaping this Task'
-                        : 'New Task from this',
+                        : 'Make this a Task',
                       onOpenConversation: requestOpenConversation,
                       onOpenInbox: mobileInboxShown
                         ? undefined
@@ -7582,7 +7590,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               session: activeSession,
                               gitStatus,
                               link: markdownLinkContext,
-                              readsSessionDirectory: chatWorkspace,
                               onClose: () => setActiveWorkPanel(null),
                               onOpenProjectContext: () =>
                                 setProject(activeSession.projectSlug!),
@@ -7598,6 +7605,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             shareAcrossMounts
                             componentProps={{
                               ...desktopInboxPanelProps,
+                              status: workspaceStatus,
                               onNewChat: openNewChatFromDesktopInbox,
                             }}
                             pending={<SkeletonBlock label="Loading chats" />}
@@ -7662,6 +7670,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   startBindingInvalid:
                                     newChatRequest?.bindingInvalid === true,
                                   onBoundStart: newChatRequest?.onBoundStart,
+                                  onFirstSend: onDraftFirstSend,
                                   startRefusal: newChatRequest?.startRefusal,
                                   onDraftChange: reportNewChatDraft,
                                   onProjectChosen: moveDraftToProject,
@@ -7686,9 +7695,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     // A start held for a sign-in: the first send carries the
                                     // account (and namespace) that was signed in to, and the
                                     // runtime refuses it if its own selection differs.
-                                    const boundVerdict = newChatRequest?.binding
-                                      ? takeNewChatBoundStart()
-                                      : undefined;
+                                    const boundVerdict =
+                                      takeNewChatBoundStart();
                                     if (sessionId && newChatRequest?.binding)
                                       updateChat(sessionId, {
                                         expectedCredential: {
@@ -8250,7 +8258,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     session: activeSession,
                     gitStatus,
                     link: markdownLinkContext,
-                    readsSessionDirectory: chatWorkspace,
                     returnFocusTarget: mobileChatActionsTrigger(
                       activeWorkPanelTriggerRef.current ??
                         composerMenuTriggerRef.current,

@@ -23,18 +23,13 @@ import {
 } from './client-command.ts';
 import { createEntryBoundary } from './entry-boundary.ts';
 import {
-  breakInstanceLock,
-  breakLockCommandFor,
-  SupervisorStartError,
-} from './instance-lock.ts';
-import {
   type ControlEndpoint,
   isValidInstanceId,
   resolveControlEndpoint,
   unixSocketPathLimit,
   WORKLOAD_HOST_BUNDLE_NAME,
 } from './protocol.ts';
-import { runSupervisor } from './supervisor.ts';
+import { runSupervisor, SupervisorStartError } from './supervisor.ts';
 
 const DURATION_FLAGS = {
   'park-timeout-ms': ['handoff', 'parkTimeoutMs'],
@@ -49,7 +44,6 @@ const DURATION_FLAGS = {
   'restart-stable-ms': ['restart', 'stableAfterMs'],
   'restart-window-ms': ['restart', 'failureWindowMs'],
   'restart-max-failures': ['restart', 'maxFailures'],
-  'lock-pending-grace-ms': ['lock', 'pendingGraceMs'],
 } as const;
 
 const MAX_FLAG_VALUE = 24 * 60 * 60_000;
@@ -70,9 +64,6 @@ const USAGE = [
   '  Sends one control request to the supervisor serving that home and instance',
   '  and prints its replies as NDJSON. Exit 3: no supervisor is running there.',
   '',
-  'usage: station-supervisor --break-lock --home <dir> --instance <id> [--force] [--reason <text>]',
-  '  Marks a stuck instance lock released. Refuses while the holder is a running',
-  '  supervisor; asks for --force when the holder cannot be verified.',
   `  tuning flags:  ${Object.keys(DURATION_FLAGS)
     .map((flag) => `--${flag}`)
     .join(', ')}`,
@@ -103,7 +94,6 @@ function parseCommandLine(): Record<string, string | boolean | undefined> {
     return parseArgs({
       options: {
         help: { type: 'boolean', short: 'h' },
-        'break-lock': { type: 'boolean' },
         request: { type: 'string' },
         force: { type: 'boolean' },
         reason: { type: 'string' },
@@ -150,29 +140,6 @@ async function main(): Promise<void> {
   if (parsed.help === true) {
     process.stdout.write(`${USAGE}\n`);
     process.exit(0);
-  }
-  if (parsed['break-lock'] === true) {
-    const home = parsed.home;
-    const instance = parsed.instance;
-    if (typeof home !== 'string' || typeof instance !== 'string') {
-      fail('--break-lock needs --home and --instance', true);
-    }
-    if (!isValidInstanceId(instance)) fail(`invalid --instance: ${instance}`);
-    const runDir = dirname(endpointOrFail({ home, instance }).tokenPath);
-    const result = await breakInstanceLock({
-      runDir,
-      instance,
-      force: parsed.force === true,
-      reason:
-        typeof parsed.reason === 'string'
-          ? parsed.reason
-          : 'operator break-lock',
-      breakLockCommand: breakLockCommandFor(resolve(home), instance),
-    });
-    (result.code === 0 ? process.stdout : process.stderr).write(
-      `station-supervisor: ${result.message}\n`,
-    );
-    process.exit(result.code);
   }
   if (parsed.request !== undefined) {
     const request = parsed.request;
@@ -278,13 +245,11 @@ async function main(): Promise<void> {
 
   const handoff: Record<string, number> = {};
   const restart: Record<string, number> = {};
-  let lockPendingGraceMs: number | undefined;
   for (const [flag, [group, key]] of Object.entries(DURATION_FLAGS)) {
     const value = raw[flag];
     if (value === undefined) continue;
     const parsed = parsePositiveInteger(flag, value);
-    if (group === 'lock') lockPendingGraceMs = parsed;
-    else (group === 'handoff' ? handoff : restart)[key] = parsed;
+    (group === 'handoff' ? handoff : restart)[key] = parsed;
   }
   const exitWithParent = parsed['exit-with-parent'] === true;
   if (exitWithParent && typeof process.send !== 'function') {
@@ -299,7 +264,6 @@ async function main(): Promise<void> {
     instance: raw.instance,
     handoff,
     restart,
-    lockPendingGraceMs,
     ...(exitWithParent ? { exitWithParent } : {}),
     workloadHost,
   });

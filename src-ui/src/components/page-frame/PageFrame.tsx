@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import './page-frame.css';
 import {
   PageFrameContext,
@@ -16,6 +17,7 @@ import {
   useIsPageFramed,
   usePageFrameActionsSlot,
 } from './page-frame-context';
+import { usePublishPageName, useTrailInTopBar } from './top-bar-trail';
 
 /**
  * How a route's frame is shaped. Declared once per route in
@@ -129,7 +131,14 @@ function FramedPage({
 
   // A published slot wins over the route table's default, per slot: a view
   // that only knows its subtitle does not have to restate its own title.
-  const eyebrow = override?.eyebrow ?? spec.eyebrow;
+  // On a computer the top bar shows the way, with the page's own name last.
+  const isMobile = useIsMobile();
+  const trailInTopBar = useTrailInTopBar() && !isMobile;
+  const eyebrow = trailInTopBar
+    ? undefined
+    : (override?.eyebrow ?? spec.eyebrow);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  usePublishPageName(headingRef);
   const title = override?.title ?? spec.title;
   const subtitle = override?.subtitle ?? spec.subtitle;
 
@@ -155,7 +164,9 @@ function FramedPage({
           <div className="page__header">
             <div className="page__header-text">
               {eyebrow ? <div className="page__label">{eyebrow}</div> : null}
-              <h1 className="page__title">{title}</h1>
+              <h1 ref={headingRef} className="page__title">
+                {title}
+              </h1>
               {subtitle ? <p className="page__subtitle">{subtitle}</p> : null}
             </div>
             {/*

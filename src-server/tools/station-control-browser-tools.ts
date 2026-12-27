@@ -214,7 +214,7 @@ async function callBrowser(
 export function registerBrowserTools(registry: StationControlToolRegistry) {
   registry.tool(
     'browser_status',
-    'List Browser pane sessions you may drive in this Project, newest first (URL, viewport, controller, live viewers), and JavaScript evaluation permission. A null nextCursor ends the list.',
+    'List the Browser pane sessions this chat may use, newest first (URL, viewport, controller, live viewers), and JavaScript evaluation permission. A null nextCursor ends the list.',
     {
       limit: z
         .number()
@@ -239,7 +239,7 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_open',
-    "Open a page in this Project's shared Browser pane or reuse your session. Returns browserSessionId.",
+    "Open a page in this Project's shared Browser pane or reuse your session.",
     {
       url: z
         .string()
@@ -273,7 +273,7 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_close',
-    'Close a browser session you opened in this conversation. Refused for a session a person opened, one from another conversation, or one a person or another agent is driving right now.',
+    'Close a browser session you opened in this conversation. Refused for a session a person opened, or one a person or another agent is driving right now.',
     { browserSessionId: sessionId },
     async (args) =>
       callBrowser('close', { browserSessionId: args.browserSessionId }),
@@ -300,23 +300,50 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_resize',
-    'Resize the viewport to a device preset.',
+    "Resize to a preset, width and height, or fit (the person's screen). Stays when a person takes control.",
     {
       browserSessionId: sessionId,
-      preset: z.enum(
-        Object.keys(VIEWPORT_PRESETS) as [keyof typeof VIEWPORT_PRESETS],
-      ),
+      preset: z
+        .enum([
+          'fit',
+          ...(Object.keys(
+            VIEWPORT_PRESETS,
+          ) as (keyof typeof VIEWPORT_PRESETS)[]),
+        ])
+        .optional(),
+      width: z.number().optional(),
+      height: z.number().optional(),
+      mobile: z.boolean().optional(),
     },
-    async (args) =>
-      callBrowser('resize', {
-        browserSessionId: args.browserSessionId,
-        viewport: VIEWPORT_PRESETS[args.preset],
-      }),
+    async ({ browserSessionId, preset, width, height, mobile }) => {
+      const sides = [width, height].filter((side) => side !== undefined);
+      if (sides.length !== (preset === undefined ? 2 : 0))
+        return jsonToolResult({
+          ok: false,
+          code: 'invalid-request',
+          message: 'Give a preset, or a width with a height (100 to 4096).',
+        });
+      return callBrowser('resize', {
+        browserSessionId,
+        ...(preset === 'fit'
+          ? { fit: true }
+          : {
+              viewport: preset
+                ? VIEWPORT_PRESETS[preset]
+                : {
+                    width,
+                    height,
+                    deviceScaleFactor: 1,
+                    ...(mobile ? { mobile } : {}),
+                  },
+            }),
+      });
+    },
   );
 
   registry.tool(
     'browser_capture_to_task',
-    'Save a Screen in the bound Task, pinned to its clean workspace commit. Commit changes first; submodules are refused. Omit browserSessionId only with one live session in your Project profile. Returns captureId, commit, digest and the image.',
+    'Save a Screen in the bound Task, pinned to its clean workspace commit. Commit changes first; submodules are refused. Omit browserSessionId only with one live session in your Project profile.',
     {
       browserSessionId: sessionId.optional(),
       label: z.string().min(1).max(120).optional(),
@@ -436,7 +463,7 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_select',
-    'Select one enabled native <select> option. Match exactly by value or label, never both. Fires input and change. No page evaluation permission needed.',
+    'Select one enabled native <select> option. Match by value or label, never both. Fires input and change.',
     {
       browserSessionId: sessionId,
       ref: targetShape.ref,
@@ -455,7 +482,7 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_color_scheme',
-    'Emulate prefers-color-scheme for this page: light, dark, or system (clear the override). Cleared on human takeover or when the browser session is reopened.',
+    'Emulate prefers-color-scheme for this page: light, dark, or system (clear the override). Cleared when a person takes over or on reopen.',
     {
       browserSessionId: sessionId,
       scheme: z.enum(['light', 'dark', 'system']),

@@ -1140,6 +1140,38 @@ describe('fetchSSE', () => {
       stream.close();
     });
 
+    it('an ended account session is not terminal, and signing in again reconnects at once', async () => {
+      vi.useFakeTimers();
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response('', {
+            status: 401,
+            headers: { 'X-Station-Authentication-Failure': 'account' },
+          }),
+        )
+        .mockImplementationOnce(
+          async () => new Promise<Response>(() => undefined),
+        );
+      vi.stubGlobal('fetch', fetchMock);
+      const onTerminal = vi.fn();
+      const onError = vi.fn();
+      const stream = fetchSSE('https://station.example.test/events', {
+        retryDelayMs: 25_000,
+        onMessage: () => undefined,
+        onTerminal,
+        onError,
+      });
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      notifyCredentialChanged('https://station.example.test');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(onTerminal).not.toHaveBeenCalled();
+      stream.close();
+    });
+
     it('notifyCredentialChanged() accepts a full request URL, normalizing to its origin', async () => {
       vi.useFakeTimers();
       const fetchMock = vi

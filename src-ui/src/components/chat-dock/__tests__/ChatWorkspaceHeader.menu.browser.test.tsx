@@ -157,8 +157,10 @@ test('the phone chat menu fits one screen, on one grid, at 390px in both themes'
         'Details',
         'Rename',
         'Jump to a turn…',
+        'Make this a Task',
         'Agent',
-        'Continue elsewhere',
+        // A group with one row shows that row instead of its own name.
+        'Put in Orbit…',
         'View',
         'Event replay',
         'New chat',

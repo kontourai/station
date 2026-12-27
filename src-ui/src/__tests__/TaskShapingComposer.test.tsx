@@ -201,7 +201,7 @@ test('New Task does not deliver a cold draft after leaving its Project', async (
   }
 });
 
-test('Turn into Task requests a composer-preserving send in the same conversation', async () => {
+test('Make this a Task requests a composer-preserving send in the same conversation', async () => {
   host.chats = {
     'chat-key': {
       agentSlug: 'station',

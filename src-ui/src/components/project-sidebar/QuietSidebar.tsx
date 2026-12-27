@@ -34,14 +34,14 @@ const withRoutePreload =
 
 /**
  * The quiet sidebar's parts (`docs/design/first-release-navigation.md`,
- * `navigation-06` to `navigation-11`): New chat, Automations, Apps and the
- * footer. `ProjectSidebar` keeps the frame, the header, the Home row and the
+ * `navigation-06` to `navigation-11`): New chat, Apps and the footer.
+ * `ProjectSidebar` keeps the frame, the header, the place rows and the
  * Projects list, and loads this chunk after them.
  */
 interface QuietSidebarPartProps {
   hideHeading?: boolean;
   shortcutsFolded?: boolean;
-  part: 'new-chat' | 'places' | 'apps' | 'footer';
+  part: 'new-chat' | 'apps' | 'footer';
   collapsed: boolean;
   isMobile: boolean;
   navigate: (path: string) => void;
@@ -68,6 +68,17 @@ function QuietFooter({
   onAfterNavigate,
 }: Omit<QuietSidebarPartProps, 'part'>) {
   const view = resolveViewFromPath(activePath);
+  // Warms every destination row's page once Home has painted and the browser
+  // is idle, so a first visit does not wait on its code.
+  const onHome = activePath === '/';
+  useEffect(
+    () =>
+      idleAfterHomeStartPaint(
+        onHome,
+        withRoutePreload((m) => m.warmDestinations()),
+      ),
+    [onHome],
+  );
   const [needsAttention, setNeedsAttention] = useState(false);
   const { pinned } = useSidebarPins();
   const item = customizeItemForView(view);
@@ -234,41 +245,5 @@ export default function QuietSidebarPart({
       </>
     );
   }
-  if (part === 'footer') return <QuietFooter {...props} />;
-  return <QuietPlaces {...props} />;
-}
-
-/**
- * Automations. It also warms every destination row's page once Home has
- * painted and the browser is idle, so a first visit does not wait on its code.
- */
-function QuietPlaces(props: Omit<QuietSidebarPartProps, 'part'>) {
-  const onHome = props.activePath === '/';
-  useEffect(
-    () =>
-      idleAfterHomeStartPaint(
-        onHome,
-        withRoutePreload((m) => m.warmDestinations()),
-      ),
-    [onHome],
-  );
-  const automations = APP_DESTINATION_REGISTRY.get('schedule');
-  if (!automations) return null;
-  const current =
-    APP_DESTINATION_REGISTRY.getDestinationForView(
-      resolveViewFromPath(props.activePath),
-    )?.id === automations.id;
-  return (
-    <QuietRow
-      label={automations.label()}
-      icon={SIDEBAR_ICONS.schedule}
-      current={current}
-      collapsed={props.collapsed}
-      onSelect={() => {
-        props.navigate(automations.route);
-        if (props.isMobile) props.onAfterNavigate?.();
-      }}
-      onIntent={withRoutePreload((m) => m.preloadRoute(automations.route))}
-    />
-  );
+  return <QuietFooter {...props} />;
 }

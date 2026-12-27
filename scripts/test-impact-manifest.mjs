@@ -1078,6 +1078,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   // Walks src-server for a place that stores something of a Project and that
   // Delete doesn't know; a new store has no import edge to this suite.
   'src-server/services/projects/__tests__/project-deletion-places.scan.test.ts',
+  // Walks src-server for a place that keeps a Project's short name and that a
+  // new Project's name isn't checked against; it has no import edge either.
+  'src-server/services/projects/__tests__/project-short-names.scan.test.ts',
   'src-ui/src/__tests__/board-surface-single-mounter.test.ts',
   'src-ui/src/__tests__/connection-host-copy.test.ts',
   'src-ui/src/__tests__/copy-affordance-cascade.test.ts',
@@ -1111,6 +1114,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   // #5899: walks src-ui/src for raw <kbd> elements and keycap height overrides;
   // a new keyboard hint has no import edge to this suite.
   'src-ui/src/components/__tests__/Keycap.test.tsx',
+  // Walks src-ui/src for every place that can call a paired Station; a new one
+  // has no import edge to this suite.
+  'src-ui/src/connections/__tests__/relayed-calls.test.ts',
 ]);
 
 export const SPAWNED_SCRIPT_EDGES = Object.freeze([
@@ -1668,6 +1674,25 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     tests: ['src-ui/src/__tests__/session-state-word-consistency.test.ts'],
     reason: 'status vocabulary scan reads the work-surface sources by path',
   })),
+  // Bundled registration opens default.json and loads its Kontour sibling by
+  // path. Neither file reaches the registry route through the import graph.
+  ...['examples/registry/default.json', 'examples/registry/kontour.json'].map(
+    (pattern) => ({
+      pattern,
+      supplemental: true,
+      tests: [
+        'src-server/providers/registries/__tests__/register-manifest-registry.test.ts',
+        'src-server/routes/plugins/__tests__/registry-app-facts.routes.test.ts',
+      ],
+      reason: 'bundled registry and plugin route read both shipped catalogs',
+    }),
+  ),
+  {
+    pattern: 'examples/registry/kontour.json',
+    supplemental: true,
+    tests: ['src-ui/src/views/apps/__tests__/DiscoverView.test.tsx'],
+    reason: 'Discover renders the shipped Kontour catalog',
+  },
   {
     // #2401: the example-manifest field check reads every examples/*/plugin.json
     // by path, so no import edge reaches it. Supplemental: it ADDS the check to

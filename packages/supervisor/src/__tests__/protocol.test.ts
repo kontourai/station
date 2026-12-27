@@ -293,7 +293,7 @@ describe('supervisor control protocol (real processes)', () => {
     const exit = await second.exited;
     expect(exit.code).toBe(1);
     expect(second.output()).toContain(
-      `another supervisor (pid ${first.child.pid}) holds instance test`,
+      `Station is already running with this data (${home}).`,
     );
     // The loser never replaced the running supervisor's token.
     expect(readFileSync(first.endpoint.tokenPath, 'utf8')).toBe(token);

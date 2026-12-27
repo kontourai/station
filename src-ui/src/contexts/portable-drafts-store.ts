@@ -177,4 +177,11 @@ export const portableDraftsStore = {
   clear(): void {
     savePortable(() => []);
   },
+  /** Rewrites every saved draft, on this page even if storage refuses. */
+  rewrite(change: (drafts: PortableDraft[]) => PortableDraft[]): void {
+    const latest = readDraftState();
+    const portable = change(latest ? readPortable(latest.portable) : prompts);
+    if (latest) writeDraftState({ ...latest, portable });
+    publish(portable);
+  },
 };
