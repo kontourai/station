@@ -450,6 +450,28 @@ describe('what a silent engine may decide', () => {
     },
   );
 
+  test('with a chosen engine neither the start nor a reload asks any engine', async () => {
+    const asked = vi.fn(() => new Promise<Prerequisite[]>(() => undefined));
+    const { start, reload } = createRuntime({
+      chosen: engineConnectionId('claude'),
+      adapters: [engine('claude', asked), engine('codex', asked)],
+    });
+    expect((await within(start()))?.connectionId).toBe('claude');
+    await within(reload());
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  test('a chosen engine that is turned off or gone is not used, and nothing waits to find out', async () => {
+    const asked = vi.fn(() => new Promise<Prerequisite[]>(() => undefined));
+    const { start, stored } = createRuntime({
+      chosen: engineConnectionId('claude'),
+      adapters: [engine('codex', asked)],
+    });
+    expect(await within(start())).toBeNull();
+    expect(asked).not.toHaveBeenCalled();
+    expect(stored).toEqual({ builtinAgentEngineConnectionId: 'claude' });
+  });
+
   test('a chosen engine already in use is kept when only its check goes silent', async () => {
     let answers = true;
     const { start, reload } = createRuntime({
