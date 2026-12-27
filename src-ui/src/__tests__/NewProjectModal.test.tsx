@@ -1941,7 +1941,7 @@ describe('NewProjectModal: one question, three sources', () => {
         .getAllByRole('radio')
         .map((radio) => radio.parentElement?.textContent),
     ).toEqual([
-      'Start emptyA new, empty workspace on Kontour Station',
+      'Start emptyA new, empty folder on Kontour Station',
       'A folderA folder already on Kontour Station',
       'Clone from GitGitHub, GitLab or any Git URL',
     ]);

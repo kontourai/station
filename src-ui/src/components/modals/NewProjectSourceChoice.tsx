@@ -27,7 +27,7 @@ export function NewProjectSourceChoice({
     {
       value: 'empty',
       title: 'Start empty',
-      description: `A new, empty workspace on ${stationName}`,
+      description: `A new, empty folder on ${stationName}`,
       Icon: PlusGlyph,
       offered: true,
     },
