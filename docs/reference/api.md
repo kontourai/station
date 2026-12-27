@@ -3908,7 +3908,10 @@ values; clients use the returned metadata when editing. A failed lookup returns
 `PUT /integrations/:id` accepts a partial definition and returns
 `{success: true}`. Environment updates are merged by key: omission preserves
 stored values, `{env: {}}` clears nothing, and removal uses
-`removeSecretEnvKeys`. Package-supplied definitions are read-only; the MCP
+`removeSecretEnvKeys`. Reads return a `revision`; send it back as
+`expectedRevision` and a definition saved since then is kept, with HTTP 409
+`code: "tool-server-changed"`. Without it, the update applies to whatever is
+stored. Package-supplied definitions are read-only; the MCP
 service refuses changes that would create a shadow copy. An explicit person edit or reset of
 `contentTrust`, `untrustedContentPermissions` or `trustReadOnlyHints`, through
 this route or `POST /integrations`, appends a receipt to

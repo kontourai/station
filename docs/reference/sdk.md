@@ -503,6 +503,12 @@ returns the bound id as `oauthClientSecretBindingId`.
 
 ## Integration discovery
 
+`useIntegrationQuery(id)` returns the saved tool server’s `revision`.
+Pass that value as `expectedRevision` to `useSaveIntegrationMutation` when
+editing a server. Send only the fields that changed. If another edit reached
+Station first, the request fails with `tool-server-changed` (HTTP 409).
+Read the latest settings before deciding which changes to keep.
+
 `useReconnectIntegrationMutation` returns the redacted `IntegrationViewModel`
 from the connection check and invalidates the integrations query. Inspect
 `result.probe.ok`: a completed HTTP request can still report a failed discovery.

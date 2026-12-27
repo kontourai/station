@@ -57,6 +57,7 @@ export function IntegrationEditorPanel({
   onToggleTool,
   dirtyCount = 0,
   onDiscard,
+  changedElsewhere,
   restartRequired,
   renderAllowed = true,
   renderPermPending = false,
@@ -94,6 +95,8 @@ export function IntegrationEditorPanel({
   onToggleTool?: (name: string) => void;
   dirtyCount?: number;
   onDiscard?: () => void;
+  /** Takes the place of the unsaved count beside Save. */
+  changedElsewhere?: ReactNode;
   restartRequired?: boolean;
   renderAllowed?: boolean;
   renderPermPending?: boolean;
@@ -539,6 +542,7 @@ export function IntegrationEditorPanel({
       onRemove={onDelete}
       onSave={onSave}
       onDiscard={onDiscard}
+      changedElsewhere={changedElsewhere}
       restartRequired={restartRequired}
     />
   );
