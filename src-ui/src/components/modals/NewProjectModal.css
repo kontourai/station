@@ -352,13 +352,22 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: var(--k-space-2);
+  column-gap: var(--k-space-1);
   margin: var(--k-space-2) 0 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
 .new-project-modal__place > span {
   min-width: 0;
+}
+.new-project-modal__place-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--k-space-3);
+}
+.new-project-modal__place .button {
+  padding-inline: 0;
 }
 .new-project-modal__place-path {
   color: var(--k-text);
@@ -367,6 +376,15 @@
 }
 .new-project-modal__place--problem {
   color: var(--st-danger-ink);
+}
+@media (max-width: 780px) {
+  /* What can be done has its own line, so a taken name moves nothing. */
+  .new-project-modal__place-more {
+    flex-basis: 100%;
+  }
+  .new-project-modal__place-dot {
+    display: none;
+  }
 }
 
 .new-project-modal__detected {

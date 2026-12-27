@@ -2380,7 +2380,7 @@ describe('NewProjectModal: one question, three sources', () => {
       typeCloneUrl('https://git.example.com/acme/notes-api.git');
       await waitFor(() =>
         expect(line()).toBe(
-          'Goes to ~/Station/notes-api-2 · notes-api is taken there.Use it insteadChange',
+          'Goes to ~/Station/notes-api-2· notes-api is taken there.Use it insteadChange',
         ),
       );
       fireEvent.click(screen.getByRole('button', { name: 'Use it instead' }));
@@ -2532,6 +2532,8 @@ describe('NewProjectModal: one question, three sources', () => {
       repositoryAcquisitionId: requestId,
     });
     await waitFor(() => expect(setProjectMock).toHaveBeenCalled());
+    // The folder's own check still asks about the folder before the clone.
+    expect(validateDirectoryMock).not.toHaveBeenCalled();
     // The person never meets an operation id or a "use this checkout" step.
     expect(screen.queryByText(/Operation/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Use this copy/ })).toBeNull();

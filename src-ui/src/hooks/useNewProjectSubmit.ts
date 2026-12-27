@@ -276,7 +276,12 @@ export function useNewProjectSubmit({
         project = fromRecovery(confirmedOutcome);
       }
       if (!project) {
-        if (!retained && normalizedDirectory) {
+        // Station checks a clone itself when it makes the Project.
+        if (
+          !retained &&
+          normalizedDirectory &&
+          !draft.repositoryAcquisitionId
+        ) {
           const directoryProblem = await checkDirectory();
           if (directoryProblem) {
             setRejectedDirectory({

@@ -71,22 +71,35 @@ export function NewProjectPlace({
               {place.folder}
             </code>
             {elsewhere && ` on ${station}`}
-            {place.taken && ` · ${place.taken} is taken there.`}
           </span>
         )}
-        {place.taken && onUseFolder && (
-          <Button
-            variant="ghost"
-            tone="link"
-            onClick={() => onUseFolder(inside(place.parent, place.taken!))}
-          >
-            Use it instead
-          </Button>
-        )}
-        {!changing && (
-          <Button variant="ghost" tone="link" onClick={() => setChanging(true)}>
-            Change
-          </Button>
+        {(place.taken || !changing) && (
+          <span className="new-project-modal__place-more">
+            {place.taken && (
+              <span>
+                <span className="new-project-modal__place-dot">· </span>
+                {place.taken} is taken there.
+              </span>
+            )}
+            {place.taken && onUseFolder && (
+              <Button
+                variant="ghost"
+                tone="link"
+                onClick={() => onUseFolder(inside(place.parent, place.taken!))}
+              >
+                Use it instead
+              </Button>
+            )}
+            {!changing && (
+              <Button
+                variant="ghost"
+                tone="link"
+                onClick={() => setChanging(true)}
+              >
+                Change
+              </Button>
+            )}
+          </span>
         )}
       </p>
     </>
