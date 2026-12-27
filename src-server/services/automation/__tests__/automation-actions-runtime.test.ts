@@ -8083,7 +8083,7 @@ function hours() {
   });
 }
 
-test('a rule’s run follows its chat into a new session: it ends with its turn, and the next build starts the next one', async () => {
+test('a run follows its chat into a new session and ends with its turn', async () => {
   const { w, session, run } = await atWorkInNewSession();
   expect(run()).toMatchObject({ state: 'running', sessionId: session });
   await endChatTurn(w, session);
@@ -8096,7 +8096,7 @@ test('a rule’s run follows its chat into a new session: it ends with its turn,
   expect(chatRuns(w).map(({ state }) => state)).not.toContain('refused');
 });
 
-test('a rule’s run in a new session ends when its working time is over', async () => {
+test('a run in a new session ends when its working time is over', async () => {
   hours();
   const { chat, interrupts, session } = await atWorkInNewSession(10 * MINUTE);
   await vi.advanceTimersByTimeAsync(9 * MINUTE);
@@ -8107,7 +8107,7 @@ test('a rule’s run in a new session ends when its working time is over', async
   expect(interrupts).not.toHaveBeenCalledWith(chat);
 });
 
-test('a rule’s run in a new session ends when its tokens are used up', async () => {
+test('a run in a new session ends when its tokens are used up', async () => {
   const { w, interrupts, session, run } = await atWorkInNewSession();
   await useTokens(w, run().intentId, 5_000);
   expect(interrupts).not.toHaveBeenCalled();
@@ -8122,7 +8122,7 @@ test('switching the rule off stops its run in the new session', async () => {
   expect(interrupts).toHaveBeenCalledWith(session);
 });
 
-test('a person’s Stop in the new session reads as stopped', async () => {
+test('a Stop by a person in the new session reads as stopped', async () => {
   const { w, session, run } = await atWorkInNewSession();
   w.adapter.acknowledgeInterrupts = true;
   await stopThroughRoute(w, session, OPERATOR);
@@ -8130,7 +8130,7 @@ test('a person’s Stop in the new session reads as stopped', async () => {
   expect(run().state).toBe('stopped');
 });
 
-test('Station ends just before it wrote down where the run went on: after the restart it finds out', async () => {
+test('a restart finds out where a run went on', async () => {
   const { w, chat } = await ruleInMovedChat();
   const write = w.ledger.updateIntent.bind(w.ledger);
   const lost = vi
@@ -8161,7 +8161,7 @@ test('Station ends just before it wrote down where the run went on: after the re
   expect(w.ledger.readIntent(intentId)?.state).toBe('completed');
 });
 
-test('a run recorded in the chat’s old session is put right, and ends as its turn did', async () => {
+test('a run recorded in the old session is put right and ends as its turn did', async () => {
   const { w, chat, session, run } = await atWorkInNewSession();
   // As an earlier version left it: the right turn, the wrong session.
   w.ledger.updateIntent(run().intentId, { sessionId: chat }, Date.now());
@@ -8174,7 +8174,7 @@ test('a run recorded in the chat’s old session is put right, and ends as its t
   expect(run()).toMatchObject({ state: 'failed', sessionId: session });
 });
 
-test('a run whose turn can’t be found didn’t finish: it ends after its time, and never as worked', async () => {
+test('a run whose turn is never found ends after its time and never as worked', async () => {
   hours();
   const { w, chat, session, run } = await atWorkInNewSession(10 * MINUTE);
   const inTheChat = { ...run(), sessionId: session };
