@@ -502,8 +502,7 @@ describe('SessionOutputsModule', () => {
   ])(
     'tells a delivered file that %s from one it cannot read, and logs why',
     async (_, change) => {
-      const root = mkdtempSync(join(tmpdir(), 'station-output-inspection-'));
-      directories.push(root);
+      const root = makeTempDir('station-output-inspection-');
       const path = join(root, 'report.txt');
       writeFileSync(path, 'ok');
       change(path);
