@@ -11,18 +11,39 @@
  * then runs first, as before an update: both share what the WebView keeps,
  * because the app's identifier decides where that is.
  *
+ * It is a debug build, which takes Node from the login shell. So the packaged
+ * server is started on its own first, then the app with an empty home, then the
+ * scene: the first that fails names the cause (`packaged-server.ts`). After a
+ * failure the folder of the pictures also has the app's and the server's logs,
+ * each state the server went through, and the processes and ports.
+ *
  * NOT shown here: a signed release build, and the updater. The times are a
  * hint only, since the computer they are taken on is shared.
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   type DirectWebDriver,
   startTauriShellFixture,
   type TauriShellFixture,
 } from './direct-webdriver.js';
+import {
+  forPublic,
+  loginShellNode,
+  processesAndPorts,
+  type ServerStart,
+  shellThatFindsNode,
+  startServerAlone,
+} from './packaged-server.js';
 
 const OUTPUT = resolve(
   import.meta.dirname,
@@ -46,11 +67,30 @@ const LATE_PAGES = [
 const MISSING =
   /Couldn.t (?:load|open)|Trying again|Station was updated since you opened it|Reload Station/u;
 
+/** The states the app's own server went through, as the app reports them. */
+interface ServerState {
+  phase?: string;
+  attempt?: number;
+  generation?: number;
+  port?: number;
+  lastExitCode?: number;
+  message?: string;
+  detail?: string;
+  desktopLogPath?: string;
+  error?: string;
+}
+
 const result: {
+  servers: ServerStart[];
+  /** What the app did with the login shell as it is, when that has no Node. */
+  asIs?: string;
+  states: Record<string, ServerState[]>;
   starts: Array<{ version: string; homeAfterMs: number }>;
   pages: Array<{ version: string; page: string; afterMs: number }>;
   cut?: { seen: string[]; backAfterMs: number };
-} = { starts: [], pages: [] };
+} = { servers: [], states: {}, starts: [], pages: [] };
+
+type ShellEnv = Record<string, string>;
 
 function addProject({ stationHome }: { stationHome: string }) {
   const folder = join(stationHome, '..', '..', 'trail-notes');
@@ -141,7 +181,58 @@ async function press(driver: DirectWebDriver, name: string) {
   await driver.clickElement(entry!);
 }
 
-async function start(binary: string): Promise<{
+function serverState(driver: DirectWebDriver): Promise<ServerState> {
+  return driver.executeAsync((done: (state: ServerState) => void) => {
+    const { __TAURI_INTERNALS__: app } = window as unknown as {
+      __TAURI_INTERNALS__: { invoke(name: string): Promise<ServerState> };
+    };
+    app
+      .invoke('bundled_server_status')
+      .then(done, (error) => done({ error: String(error) }));
+  });
+}
+
+/** Notes each new state until the server runs or the app has given up. */
+async function watchServer(driver: DirectWebDriver, scene: string) {
+  const states: ServerState[] = [];
+  result.states[scene] = states;
+  const until = Date.now() + 90_000;
+  while (Date.now() < until) {
+    const { desktopLogPath: _path, ...state } = await serverState(driver);
+    const known = JSON.stringify(state);
+    if (known !== JSON.stringify(states.at(-1))) states.push(state);
+    if (/running|failed/iu.test(state.phase ?? '')) return;
+    await driver.pause(250);
+  }
+}
+
+/** What a failure leaves behind, before the fixture's home is removed. */
+async function keepEvidence(fixture: TauriShellFixture, scene: string) {
+  const keep = (name: string, text: string) =>
+    writeFileSync(
+      join(OUTPUT, `${scene}-${name}`),
+      forPublic(text.slice(-400_000)),
+    );
+  keep('processes-and-ports.txt', processesAndPorts());
+  const { desktopLogPath } = await serverState(fixture.driver).catch(
+    (): ServerState => ({}),
+  );
+  if (desktopLogPath && existsSync(desktopLogPath))
+    keep('desktop.log', readFileSync(desktopLogPath, 'utf8'));
+  const logs = join(fixture.stationHome, 'logs');
+  if (existsSync(logs))
+    for (const name of readdirSync(logs))
+      if (/\.(?:log|jsonl)$/u.test(name))
+        keep(`server-${name}`, readFileSync(join(logs, name), 'utf8'));
+  const app = join(OUTPUT, '..', 'app.log');
+  if (existsSync(app)) keep('app.log', readFileSync(app, 'utf8'));
+}
+
+async function start(
+  binary: string,
+  scene: string,
+  { project = true, env = {} }: { project?: boolean; env?: ShellEnv } = {},
+): Promise<{
   fixture: TauriShellFixture;
   version: string;
 }> {
@@ -152,7 +243,8 @@ async function start(binary: string): Promise<{
   try {
     fixture = await startTauriShellFixture({
       seedRemoteProfile: false,
-      beforeLaunch: addProject,
+      env,
+      beforeLaunch: project ? addProject : undefined,
     });
   } finally {
     process.env.STATION_TAURI_E2E_BINARY = chosen;
@@ -160,6 +252,7 @@ async function start(binary: string): Promise<{
   try {
     const { driver } = fixture;
     await driver.reportVisible();
+    await watchServer(driver, scene);
     await waitFor(driver, 'Home', async () =>
       Boolean(await driver.findElement('main .start-composer textarea')),
     );
@@ -172,12 +265,46 @@ async function start(binary: string): Promise<{
     );
     assert.match(version, /^[0-9a-f]{7,40}$/u, 'the page names its version');
     result.starts.push({ version, homeAfterMs });
-    await photograph(driver, `home-${version}`);
+    await photograph(driver, `${scene}-${version}`);
     return { fixture, version };
   } catch (error) {
+    await keepEvidence(fixture, scene).catch((lost) => console.error(lost));
     await fixture.stop();
     throw error;
   }
+}
+
+/**
+ * Starts the server and the app from the least to the most of what the scene
+ * adds. Returns the environment in which the app finds a fitting Node.
+ */
+async function findCause(binary: string): Promise<ShellEnv> {
+  for (const [how, node] of [
+    ["the login shell's Node, as a debug app takes it", loginShellNode()],
+    ["this check's own Node", process.execPath],
+  ] as const) {
+    result.servers.push(await startServerAlone(binary, node, how));
+    console.log(JSON.stringify(result.servers.at(-1)));
+  }
+  const [asTheApp, asItShould] = result.servers;
+  if (!asItShould!.started)
+    throw new Error('The packaged server does not start on its own either.');
+  let env: ShellEnv = {};
+  try {
+    const { fixture } = await start(binary, 'empty-home', { project: false });
+    await fixture.stop();
+  } catch (error) {
+    // Only a Node that does not fit explains this away.
+    if (asTheApp!.started) throw error;
+    result.asIs = forPublic(String(error));
+    env = shellThatFindsNode();
+    const { fixture } = await start(binary, 'empty-home-fitting-node', {
+      project: false,
+      env,
+    });
+    await fixture.stop();
+  }
+  return env;
 }
 
 async function openLatePages(driver: DirectWebDriver, version: string) {
@@ -222,7 +349,9 @@ function serverProcesses(port: number) {
  */
 async function openWhileCut(fixture: TauriShellFixture) {
   const { driver } = fixture;
-  const pids = serverProcesses(fixture.serverPort);
+  const { port } = await serverState(driver);
+  assert.ok(port, 'the app names no port of its server');
+  const pids = serverProcesses(port);
   const seen = new Set<string>();
   let blank = 0;
   for (const pid of pids) process.kill(pid, 'SIGSTOP');
@@ -260,10 +389,11 @@ async function main() {
   const binary = process.env.STATION_TAURI_E2E_BINARY;
   assert.ok(binary, 'STATION_TAURI_E2E_BINARY is required.');
   try {
+    const env = await findCause(binary);
     let before: string | undefined;
     const older = process.env.STATION_TAURI_E2E_OLDER_BINARY;
     if (older) {
-      const { fixture, version } = await start(older);
+      const { fixture, version } = await start(older, 'older', { env });
       before = version;
       try {
         await openLatePages(fixture.driver, version);
@@ -272,7 +402,7 @@ async function main() {
       }
     }
 
-    const first = await start(binary);
+    const first = await start(binary, 'home', { env });
     try {
       assert.ok(
         process.env.STATION_TAURI_E2E_SOURCE_SHA?.startsWith(first.version),
@@ -284,7 +414,7 @@ async function main() {
       await first.fixture.stop();
     }
 
-    const second = await start(binary);
+    const second = await start(binary, 'again', { env });
     try {
       await openWhileCut(second.fixture);
     } finally {
@@ -293,9 +423,9 @@ async function main() {
   } finally {
     writeFileSync(
       join(OUTPUT, 'result.json'),
-      `${JSON.stringify(result, null, 2)}\n`,
+      `${forPublic(JSON.stringify(result, null, 2))}\n`,
     );
-    console.log(JSON.stringify(result));
+    console.log(forPublic(JSON.stringify(result)));
   }
 }
 

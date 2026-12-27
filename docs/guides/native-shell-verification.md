@@ -516,6 +516,14 @@ gh workflow run daily-driver.yml --ref <branch> -f only_packaged_start=true -f o
 The app is an unsigned debug build. A signed release and the updater need their
 own check.
 
+A debug build takes Node from the login shell; a release brings its own. So the
+lane first starts the packaged server on its own, with the login shell's Node and
+with the lane's, then the app with an empty home, then the scene. The first that
+fails names the cause. After a failure the same folder has the app's and the
+server's logs, each state of the server, and the processes and ports, without
+names, home folders or keys. If only the login shell's Node doesn't fit, the lane
+says so in `result.json` and goes on with a shell that finds the lane's Node.
+
 ### A Station already running on this computer
 
 To watch the desktop app adopt a local Station over the pinned listener
