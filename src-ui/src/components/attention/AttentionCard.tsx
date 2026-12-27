@@ -1351,20 +1351,18 @@ function OneStepThere({
   onOpen?: () => void;
 }) {
   return (
-    <div className="notice-actions">
-      <a
-        className="button notice-action notice-action--primary"
-        href={href}
-        onClick={(event) => {
-          if (!isPlainLeftClick(event)) return;
-          event.preventDefault();
-          navigateToAttentionTarget(href);
-          onOpen?.();
-        }}
-      >
-        {label}
-      </a>
-    </div>
+    <a
+      className="attention-open-link"
+      href={href}
+      onClick={(event) => {
+        if (!isPlainLeftClick(event)) return;
+        event.preventDefault();
+        navigateToAttentionTarget(href);
+        onOpen?.();
+      }}
+    >
+      {label}
+    </a>
   );
 }
 

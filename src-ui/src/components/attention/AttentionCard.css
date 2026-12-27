@@ -153,14 +153,17 @@
   align-items: center;
   box-sizing: border-box;
   margin-top: var(--k-space-3);
-  min-height: var(--touch-target-min, 36px);
+  /* A step that leads elsewhere looks the same in every entry: the quiet
+     button. The filled one is for what is decided here. */
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
   padding: 0 var(--k-space-3);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-control);
-  background: var(--k-panel-raised);
-  color: var(--k-text);
-  font-size: var(--k-text-sm);
-  font-weight: 600;
+  border: 1px solid var(--st-line-strong);
+  border-radius: var(--st-radius-control);
+  background: var(--st-surface);
+  color: var(--st-text);
+  font-size: var(--st-body);
+  font-weight: var(--st-w-medium);
+  white-space: nowrap;
   text-decoration: none;
 }
 
@@ -243,6 +246,22 @@
 .attention-item__footer .attention-open-link,
 .attention-item__footer .attention-dismiss-link {
   margin: 0;
+}
+/* An entry whose only step leads elsewhere has it beside the text, as the
+   one-line rows do, where there is room for both. */
+@container (inline-size >= 40rem) {
+  .attention-item:has(
+    > .attention-item__footer > .attention-open-link:only-child
+  ) {
+    /* One width for the buttons, so the times before them line up. */
+    grid-template-columns: auto minmax(0, 1fr) minmax(7.5rem, auto);
+  }
+  .attention-item
+    > .attention-item__footer:has(> .attention-open-link:only-child) {
+    grid-column: 3;
+    align-self: center;
+    margin-top: 0;
+  }
 }
 .attention-item__footer > .attention-item__buttons,
 .attention-item__footer > .attention-answer,
