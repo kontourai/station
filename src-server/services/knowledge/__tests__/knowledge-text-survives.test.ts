@@ -4,7 +4,10 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { putProject } from '../../../domain/__tests__/file-storage-test-helpers.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
-import { LanceDBProvider } from '../../../providers/lancedb-provider.js';
+import {
+  LanceDBProvider,
+  vectorsFile,
+} from '../../../providers/lancedb-provider.js';
 import { KnowledgeService } from '../knowledge-service.js';
 
 /**
@@ -130,6 +133,6 @@ test('another Station with a Project of the same name keeps its text in a shared
 
   expect(await there.found()).toEqual([other]);
   expect(
-    readFileSync(join(index, 'project-pier:field', 'vectors.json'), 'utf8'),
+    readFileSync(vectorsFile(index, 'project-pier:field'), 'utf8'),
   ).not.toContain(TEXT);
 });

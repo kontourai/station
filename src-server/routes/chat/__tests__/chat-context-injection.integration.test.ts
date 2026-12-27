@@ -25,7 +25,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { StationAgentAdapter } from '../../../providers/adapters/station-agent-adapter.js';
-import { LanceDBProvider } from '../../../providers/lancedb-provider.js';
+import {
+  LanceDBProvider,
+  vectorsFolder,
+} from '../../../providers/lancedb-provider.js';
 import { captureRuntimeConfigurationLease } from '../../../runtime/plugins/runtime-configuration-lease.js';
 import { ApprovalRegistry } from '../../../services/approvals/approval-registry.js';
 import { buildKnowledgeRagContextDetailed } from '../../../services/knowledge/knowledge-context.js';
@@ -633,7 +636,10 @@ describe('a source, from its import to its removal', () => {
       f.call('/ns/notes/upload', 'POST', { filename, content });
     await note('lighthouse.md', `The lighthouse: ${WORD}.`);
     await note('ferry.md', 'The ferry leaves at noon.');
-    const folder = join(f.home, 'vectordb', 'project-proj-1:notes');
+    const folder = vectorsFolder(
+      join(f.home, 'vectordb'),
+      'project-proj-1:notes',
+    );
     const file = join(folder, 'vectors.json');
     writeFileSync(file, readFileSync(file, 'utf8').slice(0, -20));
 
