@@ -185,6 +185,24 @@ describe('Project Library routes', () => {
     expect(readdirSync(home, { recursive: true })).toEqual(before);
   });
 
+  test('a name Windows keeps for itself is refused there, and is a name like any other elsewhere', async () => {
+    const { app } = station();
+    for (const path of ['con.txt', 'notes/NUL', 'COM1/note.txt']) {
+      const answer = await app.request(
+        `/api/projects/research/library/uploads?path=${encodeURIComponent(path)}`,
+        { method: 'PUT', body: 'x' },
+      );
+      if (process.platform === 'win32') {
+        expect(answer.status).toBe(400);
+        expect(await json(answer)).toMatchObject({
+          code: 'library-name-reserved',
+          error:
+            'Windows doesn’t allow this name. Rename the file and add it again.',
+        });
+      } else expect(answer.status).toBe(201);
+    }
+  });
+
   test('a folder in the Library that leads outside takes no file', async () => {
     const { app, home, workspace } = station();
     const folder = join(home, 'project-library', PROJECT.id);

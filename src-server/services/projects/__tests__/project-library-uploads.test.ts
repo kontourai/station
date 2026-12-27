@@ -14,6 +14,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import * as pinned from '../project-library-directory.js';
 import {
+  namesWindowsDevice,
   ProjectLibraryPathError,
   ProjectLibraryPermissionError,
   ProjectLibraryUnavailableError,
@@ -510,4 +511,21 @@ test('on a volume whose timestamps are too coarse to bind names, reads and listi
   expect(
     (await library.read('project', 'notes/report.txt')).bytes.toString('utf8'),
   ).toBe('Report');
+});
+
+test.each([
+  ['CON', true],
+  ['con.txt', true],
+  ['nul .txt', true],
+  ['notes/Aux.md', true],
+  ['com1/note.txt', true],
+  ['LPT\u00b2', true],
+  ['CONIN$', true],
+  ['console.txt', false],
+  ['com10.txt', false],
+  ['com.txt', false],
+  ['notes/my con.txt', false],
+  ['null.txt', false],
+])('%s is a Windows device: %s', (path, device) => {
+  expect(namesWindowsDevice(path)).toBe(device);
 });
