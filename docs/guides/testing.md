@@ -1585,8 +1585,10 @@ gh workflow run browser-specs.yml -f branch=<branch> -f specs="task-first-home s
 
 Without `specs` it runs every spec that may run there, in parts of about ten
 minutes, three at a time. The branch must be in this repository. The result is one
-line for each file: passed, failed with the first failure, skipped or not finished;
-pictures and traces of the failures are its artifacts. It waits while pull requests
+line for each file: passed, failed with the first failure, skipped or not finished.
+A part with a red file is red too, and the run's page names the red files; pictures
+and traces are its artifacts. The run's title shows the branch and the names you
+typed, and everybody can read it. It waits while pull requests
 or the merge queue wait for a Linux machine, or for any once all 20 places are
 taken. If they still do after 20 minutes, the
 result begins with **Not run, others needed the machines**, and is red so that it

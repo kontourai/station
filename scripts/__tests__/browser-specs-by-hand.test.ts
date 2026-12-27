@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
@@ -163,7 +163,7 @@ describe('the result', () => {
   };
 
   it('names each file with its first failure, and what did not finish', () => {
-    const { red, text } = renderReport(
+    const { red, text, note } = renderReport(
       specResults(asked, results()),
       2,
       'a'.repeat(40),
@@ -177,6 +177,9 @@ describe('the result', () => {
       '| alpha.spec.ts | passed | 2 of 2 |  |',
     ]);
     expect(text).toContain('2 not run here');
+    expect(note).toBe(
+      '1 of 4 files failed: beta.spec.ts. 1 of 4 files did not finish: delta.spec.ts.',
+    );
   });
 
   it('is green only when every asked file has passed or was skipped', () => {
@@ -240,6 +243,38 @@ describe('the result', () => {
     );
     expect(status).toBe(1);
     expect(stdout).toContain('| alpha.spec.ts | did not finish |');
+    expect(stdout).toContain(
+      '::error title=Browser specs::1 of 1 files did not finish: alpha.spec.ts.',
+    );
+  });
+
+  it('names the red files of a part on the page, and nothing in a green one', () => {
+    const root = makeTempDir('browser-specs-by-hand-part-');
+    mkdirSync(join(root, 'tests'));
+    copyFileSync(
+      'tests/e2e-manifest.mjs',
+      join(root, 'tests/e2e-manifest.mjs'),
+    );
+    writeFileSync(join(root, 'results.ndjson'), results());
+    const collect = (specs: string) =>
+      spawnSync(
+        process.execPath,
+        [
+          SCRIPT,
+          'collect',
+          `--root=${root}`,
+          `--specs=${specs}`,
+          `--results=${join(root, 'results.ndjson')}`,
+          `--out=${join(root, 'part')}`,
+        ],
+        { encoding: 'utf8', windowsHide: true },
+      );
+    const red = collect('tests/alpha.spec.ts tests/beta.spec.ts');
+    expect(red.stderr).toBe('');
+    expect(red.stdout).toContain(
+      '::error title=Red in this part::1 of 2 files failed: beta.spec.ts.',
+    );
+    expect(collect('tests/alpha.spec.ts').stdout).toBe('');
   });
 });
 
@@ -312,4 +347,9 @@ it('gives the branch no secret, no write access and no cache', () => {
   expect(workflow).not.toMatch(/secrets\.|: write|actions\/cache|[^-]cache: /);
   expect(workflow).toContain("if: github.ref == 'refs/heads/main'");
   expect(workflow).toContain('max-parallel: 3');
+  // A part with a red spec is red itself.
+  expect(workflow.match(/continue-on-error/g)).toHaveLength(1);
+  expect(workflow).toMatch(
+    /download-artifact[^\n]*\n[^\n]*\n {8}continue-on-error/,
+  );
 });

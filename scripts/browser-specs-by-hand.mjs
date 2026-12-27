@@ -152,6 +152,13 @@ const cell = (text) =>
 const NOT_RUN =
   '**Not run, others needed the machines.** This says nothing about the specs. Use "Re-run failed jobs" later.';
 
+/** `2 of 3 files failed: a.spec.ts, b.spec.ts`, for the note on the run's page. */
+const named = (rows, total, state) => {
+  const names = rows.map(({ path }) => cell(path.replace(/^tests\//, '')));
+  const more = names.length > 5 ? ` and ${names.length - 5} more` : '';
+  return `${names.length} of ${total} files ${state}: ${names.slice(0, 5).join(', ')}${more}.`;
+};
+
 /** Red first. Only a run in which every file ran is ever green. */
 export function renderReport(results, left, sha) {
   const state = ({ gaveWay, passed, skipped, open, failed }) => {
@@ -169,8 +176,19 @@ export function renderReport(results, left, sha) {
         order.indexOf(a.state) - order.indexOf(b.state) ||
         a.path.localeCompare(b.path),
     );
-  const count = (wanted) => rows.filter((row) => row.state === wanted).length;
+  const only = (wanted) => rows.filter((row) => row.state === wanted);
+  const count = (wanted) => only(wanted).length;
   return {
+    note: ['failed', 'did not finish', 'not run']
+      .filter((wanted) => count(wanted) > 0)
+      .map((wanted) =>
+        named(
+          only(wanted),
+          rows.length,
+          wanted === 'not run' ? 'were not run' : wanted,
+        ),
+      )
+      .join(' '),
     red:
       rows.length === 0 ||
       count('failed') + count('did not finish') + count('not run') > 0,
@@ -250,7 +268,10 @@ async function machinesAreFree(minutes) {
         if (COMES_FIRST.has(run.event)) first.push(...jobs);
       }
     const waiting = waitingJobs(first, all);
-    if (waiting === 0) return true;
+    if (waiting === 0) {
+      console.log('Nobody else waits for a machine: going ahead.');
+      return true;
+    }
     console.log(`${waiting} job(s) of others wait for a machine.`);
     if (Date.now() >= end) return false;
     await new Promise((done) => setTimeout(done, 120_000));
@@ -306,10 +327,10 @@ async function main([command, ...args]) {
     const lines = existsSync(options.results)
       ? readFileSync(options.results, 'utf8')
       : '';
-    writeFileSync(
-      join(options.out, 'results.json'),
-      JSON.stringify(specResults(names, lines)),
-    );
+    const results = specResults(names, lines);
+    writeFileSync(join(options.out, 'results.json'), JSON.stringify(results));
+    const { red, note } = renderReport(results, 0, '');
+    if (red) console.log(`::error title=Red in this part::${note}`);
   } else if (command === 'report' && process.env.GAVE_WAY === 'true') {
     console.log(NOT_RUN);
     if (GITHUB_STEP_SUMMARY)
@@ -331,7 +352,7 @@ async function main([command, ...args]) {
         )
         .map((result) => [result.path, result]),
     );
-    const { red, text } = renderReport(
+    const { red, text, note } = renderReport(
       planned.map(
         (path) =>
           delivered.get(path) ?? { path, passed: 0, skipped: 0, failed: [] },
@@ -341,7 +362,10 @@ async function main([command, ...args]) {
     );
     console.log(text);
     if (GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY, `${text}\n`);
-    if (red) process.exitCode = 1;
+    if (red) {
+      console.log(`::error title=Browser specs::${note}`);
+      process.exitCode = 1;
+    }
   } else
     throw new Error(
       'usage: browser-specs-by-hand.mjs wait|plan|collect|gave-way|report',

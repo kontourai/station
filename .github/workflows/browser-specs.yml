@@ -1,4 +1,5 @@
 name: "Tool: Browser specs"
+run-name: "Browser specs of ${{ inputs.branch }}: ${{ inputs.specs || 'all' }}"
 
 # Browser specs of a branch, started by hand:
 #
@@ -14,11 +15,11 @@ on:
   workflow_dispatch:
     inputs:
       branch:
-        description: A branch of this repository
+        description: A branch of this repository. Pull requests go first, so the run may wait 20 minutes or not run.
         required: true
         type: string
       specs:
-        description: Spec names, separated by spaces (empty means all)
+        description: Spec names, separated by spaces; empty means all. Those about access, sign-in or devices are left out. Everybody can read what you type.
         type: string
         default: ''
 
@@ -136,10 +137,10 @@ jobs:
       - run: bash .main/scripts/install-ci-ubuntu-packages.sh build-essential python3
       - run: npm run dependencies:ci
       - run: npm run build:connect && npm run build:sdk
-      # The report says what was red; a red spec must not hide the others.
+      # A red spec makes its part red. The steps after it and the other parts
+      # still run, so the report has every file.
       - id: specs
         name: Run the specs
-        continue-on-error: true
         # Twice what a part is planned for: one that hangs blocks the next run.
         timeout-minutes: 20
         env:
