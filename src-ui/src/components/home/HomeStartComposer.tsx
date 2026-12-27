@@ -174,6 +174,53 @@ export function reloadHeldHomeDraftsForTests() {
   for (const store of homeDraftStores.values()) store.reload();
 }
 
+// Only the field and its links need every edit. Setup observes whether
+// there is text, while dispatch and dictation can read the latest draft
+// synchronously, even during a hand-off to the dock.
+function createPromptStore() {
+  let prompt = '';
+  const listeners = new Set<() => void>();
+  return {
+    read: () => prompt,
+    hasText: () => Boolean(prompt.trim()),
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    set: (next: string) => {
+      if (next === prompt) return;
+      prompt = next;
+      for (const listener of listeners) listener();
+    },
+  };
+}
+
+function HomePromptComposer({
+  promptStore,
+  context,
+  overflowActions = [],
+  ...props
+}: Omit<React.ComponentProps<typeof StartComposer>, 'prompt'> & {
+  context: string;
+  promptStore: ReturnType<typeof createPromptStore>;
+}) {
+  const prompt = useSyncExternalStore(
+    promptStore.subscribe,
+    promptStore.read,
+    promptStore.read,
+  );
+  const links = usePromptLinkActions({ prompt, context });
+  return (
+    <StartComposer
+      {...props}
+      prompt={prompt}
+      overflowActions={[...overflowActions, ...links]}
+    />
+  );
+}
+
 /**
  * Home's start: the same `StartComposer`, chips and memory as the dock's
  * draft (`NewChatModal`), over the same start context
@@ -365,14 +412,13 @@ export function HomeStartComposer({
       };
     },
   };
-  const [prompt, setPromptState] = useState('');
-  // The field's current text, readable synchronously by a draft that comes
-  // back while a dispatch is still running.
-  const promptRef = useRef('');
-  const setPrompt = (next: string) => {
-    promptRef.current = next;
-    setPromptState(next);
-  };
+  const [promptStore] = useState(createPromptStore);
+  const { read: readDraft, set: setPrompt } = promptStore;
+  const hasMessage = useSyncExternalStore(
+    promptStore.subscribe,
+    promptStore.hasText,
+    promptStore.hasText,
+  );
   // Files go to the dock with the prompt and leave this field only once a
   // chat started with them; a dismissed start keeps them here.
   const [startFiles, setStartFiles] = useState<File[]>([]);
@@ -422,7 +468,7 @@ export function HomeStartComposer({
         setHeldAnnouncement('');
         return;
       }
-      if (promptRef.current.trim()) {
+      if (readDraft().trim()) {
         // The Earlier draft group appears while someone is typing: say so.
         if (grew)
           setHeldAnnouncement(
@@ -481,7 +527,6 @@ export function HomeStartComposer({
   const agent = signInTarget?.agent ?? start.agent;
   // Several engines are ready and nobody chose one: Start asks.
   const needsChoice = !agent && defaultSelection?.needsChoice === true;
-  const promptLinkActions = usePromptLinkActions({ prompt, context });
   const enabler = useAgentEnable({
     scopedAgents: viewModel.scopedAgents ?? [],
     selectedProjectSlug: viewModel.selectedProject?.slug,
@@ -500,7 +545,7 @@ export function HomeStartComposer({
    * earlier draft waiting to come back takes the empty field.
    */
   const clearSent = (sent: string) => {
-    if (promptRef.current !== sent) return;
+    if (readDraft() !== sent) return;
     const [first, ...rest] = draftStore.snapshot();
     if (first === undefined) setPrompt('');
     else restoreDraft(first, rest);
@@ -523,6 +568,7 @@ export function HomeStartComposer({
       : undefined;
     setMenu(null);
     if (projectSlug) setDockState(true);
+    const prompt = readDraft();
     const accepted = dispatchNewChatIntent({
       initialPrompt: prompt,
       ...(startFiles.length ? { initialFiles: startFiles } : {}),
@@ -720,6 +766,7 @@ export function HomeStartComposer({
   // the open chat. The held-draft store can only keep verified text.
   const takeDraftToFleet = useEffectEvent(
     (event: CustomEvent<FleetRequest>) => {
+      const prompt = readDraft();
       if (event.defaultPrevented || !(prompt || startFiles.length)) return;
       if (
         composerHidden &&
@@ -749,7 +796,7 @@ export function HomeStartComposer({
 
   const canStart =
     !worktreeBaseNote &&
-    Boolean(prompt.trim()) &&
+    hasMessage &&
     !chooseEngineFirst &&
     !preparing &&
     !addFirst &&
@@ -794,10 +841,10 @@ export function HomeStartComposer({
     // default belongs to the record, and nothing here releases it.
     let committed = false;
     if (projectSlug) setDockState(true);
-    const sentText = prompt;
+    const sentText = readDraft();
     const intent: NewChatIntent = {
       startWithDefault: true,
-      initialPrompt: prompt,
+      initialPrompt: sentText,
       ...(startFiles.length ? { initialFiles: startFiles } : {}),
       // No Agent to offer: the dock prepares one (first run).
       selection: target
@@ -836,7 +883,7 @@ export function HomeStartComposer({
           const returned = dockDraft ?? sentText;
           // The field moved on (or Home is gone): the dock's draft
           // waits behind Restore rather than being dropped.
-          if (!mounted.current || promptRef.current !== sentText)
+          if (!mounted.current || readDraft() !== sentText)
             draftStore.hold(returned);
           // Untouched here: the dock's edits replace what was sent.
           else if (returned.trim() && returned !== sentText)
@@ -909,7 +956,6 @@ export function HomeStartComposer({
   const kept = useKeptStart(() => begin());
 
   // The sign-in sheet says "Your message is kept" while there is one to keep.
-  const hasMessage = Boolean(prompt.trim());
   const setMessageKept = firstRun?.setMessageKept;
   useEffect(() => {
     setMessageKept?.(hasMessage);
@@ -1025,7 +1071,7 @@ export function HomeStartComposer({
         return;
       }
       // The message was emptied while signing in: nothing is left to send.
-      if (!promptRef.current.trim()) {
+      if (!readDraft().trim()) {
         firstRun?.declineDefault();
         return;
       }
@@ -1049,7 +1095,7 @@ export function HomeStartComposer({
       : undefined;
   const startSurface = (
     <div hidden={composerHidden}>
-      <StartComposer
+      <HomePromptComposer
         compact={compact}
         placeholder={line ? 'What would you like to do?' : projectPrompt}
         rest={line ? 'line' : undefined}
@@ -1078,7 +1124,8 @@ export function HomeStartComposer({
         lede={firstSession ? lede : undefined}
         firstRun={firstSession}
         textareaRef={textareaRef}
-        prompt={prompt}
+        context={context}
+        promptStore={promptStore}
         onPromptChange={(value) => {
           setPrompt(value);
           if (feedback && !pending) setFeedback(null);
@@ -1123,9 +1170,8 @@ export function HomeStartComposer({
             haspopup: 'dialog' as const,
             onSelect: () => handOff({ kind: 'skills' }),
           },
-          ...promptLinkActions,
         ]}
-        canStart={onShapeTask ? Boolean(prompt.trim()) : canStart}
+        canStart={onShapeTask ? hasMessage : canStart}
         pending={starting}
         files={{
           list: startFiles,
@@ -1138,7 +1184,7 @@ export function HomeStartComposer({
         voice={
           projectSlug || homePainted
             ? {
-                readDraft: () => promptRef.current,
+                readDraft,
                 onDraft: setPrompt,
                 hidden: composerHidden,
               }
@@ -1148,7 +1194,7 @@ export function HomeStartComposer({
         }
         onStart={(button) => {
           if (onShapeTask) {
-            onShapeTask(prompt.trim());
+            onShapeTask(readDraft().trim());
             return;
           }
           // An engine that needs a sign-in: sign in first; the message starts
@@ -1204,7 +1250,7 @@ export function HomeStartComposer({
                   // A swap, never a loss: the field's text waits in its place.
                   const [first, ...rest] = draftStore.snapshot();
                   if (first === undefined) return;
-                  const current = promptRef.current;
+                  const current = readDraft();
                   const next = current.trim() ? [current, ...rest] : rest;
                   draftStore.set(next);
                   setPrompt(first);
@@ -1260,7 +1306,7 @@ export function HomeStartComposer({
             }}
           />
         )}
-      </StartComposer>
+      </HomePromptComposer>
       {menu && (
         <StartPickerMenusOnDemand
           onUnavailable={() => {

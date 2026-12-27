@@ -48,6 +48,7 @@ import {
 } from '../hooks/lastChosenModel';
 import { publishStationReachability } from '../hooks/useOwnFailure';
 import * as speech from '../hooks/useSTT';
+import * as selectionHooks from '../hooks/useStartSelection';
 import {
   resetStartChoicesForTests,
   seedHomeStartProjectForTests,
@@ -1340,6 +1341,33 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
 });
 
 describe('Home and the dock start the same way', () => {
+  test('editing a nonempty Home message does not repeat setup selection', async () => {
+    const selection = vi.spyOn(selectionHooks, 'useStartSelection');
+    try {
+      render(<HomeStartComposer />);
+      const startButton = () =>
+        screen.getByRole('button', { name: 'Start' }) as HTMLButtonElement;
+      const input = screen.getByRole('textbox', {
+        name: 'What would you like done?',
+      }) as HTMLTextAreaElement;
+      fireEvent.change(input, { target: { value: 'A' } });
+      await waitFor(() => expect(startButton().disabled).toBe(false));
+      expect(selection).toHaveBeenCalled();
+      selection.mockClear();
+      for (const letter of ' draft!!') {
+        fireEvent.change(input, { target: { value: input.value + letter } });
+      }
+      expect(input.value).toBe('A draft!!');
+      const repeated = selection.mock.calls.length;
+      fireEvent.change(input, { target: { value: '' } });
+      expect(startButton().disabled).toBe(true);
+      expect(selection.mock.calls.length).toBeGreaterThan(repeated);
+      expect(repeated).toBe(0);
+    } finally {
+      selection.mockRestore();
+    }
+  });
+
   test('startup permissions show the saved account default and name its source before Start', async () => {
     state.agents = [
       {
@@ -2883,6 +2911,33 @@ describe('Home and the dock start the same way', () => {
       expect(field().value).toBe('');
       await handOffSkills();
       expect(field().value).toBe('Draft A');
+    });
+
+    test('a draft returned while a chat hides Home waits behind the newer message', async () => {
+      const { taken, closed } = dismissingDock();
+      state.activeChat = 'chat-1';
+      render(<HomeWithDockToggle />);
+      fireEvent.change(field(), { target: { value: 'Earlier' } });
+      await handOffSkills();
+      fireEvent.change(field(), { target: { value: 'New' } });
+      fireEvent.change(field(), { target: { value: 'New work' } });
+      const toggle = screen.getByRole('button', { name: 'Toggle dock' });
+      fireEvent.click(toggle);
+      expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+      const draft = taken.at(-1)!;
+      closed.add(draft);
+      act(() => draft.detail.onClosed('dismissed', 'Earlier, edited in dock'));
+      expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+      fireEvent.click(toggle);
+      expect(field().value).toBe('New work');
+      const restore = () =>
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Restore your earlier draft' }),
+        );
+      restore();
+      expect(field().value).toBe('Earlier, edited in dock');
+      restore();
+      expect(field().value).toBe('New work');
     });
 
     // Review round 3 M1: a dismissed Start whose field moved on keeps the

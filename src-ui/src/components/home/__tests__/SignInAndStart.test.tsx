@@ -780,7 +780,7 @@ describe('Sign in and start', () => {
     ]);
   });
 
-  test('waits for Station to see the sign-in before it sends, then sends once', async () => {
+  test('waits for Station to see the sign-in and sends the latest visible edit once', async () => {
     renderHome();
     fireEvent.change(message(), { target: { value: DRAFT } });
     fireEvent.click(
@@ -805,7 +805,16 @@ describe('Sign in and start', () => {
     );
     expect(intents).toHaveLength(0);
     expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
+    // The sheet has closed, but the engine is not ready. Home still owns
+    // the text until it hands a message to the dock.
+    const draft = message() as HTMLTextAreaElement;
+    expect(draft.readOnly).toBe(false);
+    expect(draft.disabled).toBe(false);
+    const edited = DRAFT + ' and include the HTTP status';
+    fireEvent.change(draft, { target: { value: edited } });
+    expect(draft.value).toBe(edited);
     await waitFor(() => expect(intents).toHaveLength(1), { timeout: 15_000 });
+    expect(intents[0].detail.initialPrompt).toBe(edited);
     expect(intents[0].detail.selection).toMatchObject({ agentSlug: 'claude' });
     // One message, sent once.
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
