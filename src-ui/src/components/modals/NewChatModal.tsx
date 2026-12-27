@@ -1852,9 +1852,10 @@ export function NewChatModal({
     modelsLoading ||
     contextPending ||
     !selectedContextResolved ||
-    // One that is ready can still be picked meanwhile.
+    // One that is ready can still be picked meanwhile, whatever the menu's
+    // search shows.
     (choosingAgent &&
-      !flatList.some((agent) => agentRunnability(agent).runnable))
+      !scopedAgents.some((agent) => agentRunnability(agent).runnable))
       ? { status: 'loading' }
       : {
           status: 'ready',

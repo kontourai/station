@@ -593,10 +593,13 @@ export function HomeStartComposer({
       ? `${effectiveChoice.label} · ${effectiveChoice.engineName}`
       : effectiveChoice?.label;
   const agentChip: StartAgentChip =
-    // One that is ready can still be picked meanwhile.
+    // One that is ready can still be picked meanwhile, whatever the menu's
+    // search shows.
     loading ||
     (choosingAgent &&
-      !viewModel.flatList.some((entry) => agentRunnability(entry).runnable))
+      !(viewModel.scopedAgents ?? []).some(
+        (entry) => agentRunnability(entry).runnable,
+      ))
       ? { status: 'loading' }
       : {
           status: 'ready',
