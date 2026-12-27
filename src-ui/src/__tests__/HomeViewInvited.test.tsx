@@ -15,6 +15,9 @@ const seam = vi.hoisted(() => ({
 vi.mock('../contexts/AuthorityPersistenceContext', () => ({
   useAuthorityPersistence: () => ({ observation: seam.observation }),
 }));
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: 'https://station.example.test' }),
+}));
 vi.mock('../views/home/invited/InvitedHome', () => ({
   InvitedHome: () => <div data-testid="invited-home" />,
 }));
@@ -50,6 +53,7 @@ const device = { kind: 'device', deviceId: 'd1', grantedScopes: [] };
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.clearAllMocks();
 });
 
@@ -73,4 +77,25 @@ test('an invited person gets their own Home, and the reads of the owner’s neve
   expect(await screen.findByTestId('invited-home')).toBeTruthy();
   expect(screen.queryByTestId('owners-home')).toBeNull();
   expect(seam.ownersModel).not.toHaveBeenCalled();
+});
+
+test('while Station does not say who is looking, each keeps their own Home', async () => {
+  const visit = (observation: unknown) => {
+    seam.observation = observation;
+    return render(
+      <HomeView continuation={null} onNavigate={() => undefined} />,
+    );
+  };
+  visit(observed('human:account:lin', device)).unmount();
+  // Their sign-in ran out, or Station is away for a moment.
+  const away = visit(null);
+  expect(await screen.findByTestId('invited-home')).toBeTruthy();
+  expect(screen.queryByTestId('owners-home')).toBeNull();
+  away.unmount();
+
+  // The owner signed in on the same device since.
+  visit(observed('human:local:operator', device)).unmount();
+  visit(null);
+  expect(screen.getByTestId('owners-home')).toBeTruthy();
+  expect(screen.queryByTestId('invited-home')).toBeNull();
 });

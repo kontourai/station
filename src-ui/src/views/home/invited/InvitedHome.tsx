@@ -1,3 +1,4 @@
+import { useConnections } from '@kontourai/station-connect';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
 import { useState } from 'react';
 import { Button } from '../../../components/Button';
@@ -24,24 +25,17 @@ const tasksPath = (slug: string) => `${projectPath(slug)}/layouts/tasks`;
  */
 export function InvitedHome() {
   const { navigate } = useNavigationActions();
+  // Their sign-in ran out: the app put away what it had read for them.
+  const locked =
+    useConnections().activeConnection?.credentialState === 'required';
   const [all, setAll] = useState(false);
   const { feed, mentions, open } = usePersonMentions();
   const readMentions = () => void feed.refetch({ cancelRefetch: false });
-  const {
-    locked,
-    ready,
-    stands,
-    lookNow,
-    shared,
-    more,
-    total,
-    nameOf,
-    failed,
-    retry,
-  } = useSharedWithMe(
-    all ? Number.POSITIVE_INFINITY : HOME_LIST_ROWS,
-    readMentions,
-  );
+  const { ready, stands, lookNow, shared, more, total, nameOf, failed, retry } =
+    useSharedWithMe(
+      all ? Number.POSITIVE_INFINITY : HOME_LIST_ROWS,
+      readMentions,
+    );
   const waiting = mentions.filter(
     (item) => !readNotificationEnvelope(item)?.readAt,
   );
