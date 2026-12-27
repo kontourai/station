@@ -1,0 +1,9 @@
+{
+  "revision": "7805208a91f77b8d68995afaa7053f9db6f46880",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Joined train 9: the Appearance shortcut hint draws with Keycap (#5899); settings behaviour unchanged.","inputs":["src-ui/src/pages/AppearancePage.tsx"]},
+
+    {"path":"docs/user/appearance.md","note":"Joined train 9: the Appearance shortcut hint draws with Keycap (#5899); settings behaviour unchanged.","inputs":["src-ui/src/pages/AppearancePage.tsx"]}
+  ]
+}

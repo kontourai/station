@@ -56,6 +56,7 @@ export function AttachedNotice({
   notice,
   place = 'line',
   side = 'bottom',
+  id,
   className,
   children,
 }: {
@@ -63,6 +64,8 @@ export function AttachedNotice({
   place?: 'line' | 'over';
   /** For `over`: the edge of the parent it hangs from. */
   side?: 'top' | 'bottom';
+  /** Of the text, for the control it is about to be described by. */
+  id?: string;
   className?: string;
   children?: ReactNode;
 }) {
@@ -109,7 +112,7 @@ export function AttachedNotice({
             <Glyph />
           </span>
         )}
-        <div className="attached-notice__text" role="status">
+        <div className="attached-notice__text" role="status" id={id}>
           {notice && (
             <>
               <span

@@ -17,6 +17,12 @@ An absent Codex tier leaves the session's speed unchanged on continuation;
 `serviceTier: null` explicitly clears it. Legacy `fastMode: false` supplies no
 override. Catalog defaults describe the model, not local CLI configuration.
 
+`isDetectedEngineApp` in [agent-identity.ts](../../packages/contracts/src/agent-identity.ts)
+identifies detected coding apps before and after Station writes an agent
+file. An authored agent can share an app’s name or serve as the default
+for an engine. Neither makes it a coding app. Station’s own agent is
+always separate.
+
 A `ModelOption` can carry `catalogRoute` when the engine reports separate
 provider and model IDs. Compact labels use the route's display name or model ID
 and can show the provider as secondary detail. Selection uses the exact
@@ -1245,7 +1251,10 @@ terminal identity is named. `activeTurnId` and `activeInvocationId` name the
 running turn by the lifecycle's anchor, present only while a turn is open.
 `lastTurnTerminalSequence` and `activeTurnSequence` are the event store's global
 sequence of the terminal event and of the running turn's start event. They are
-present only where the host built the summary from persisted rows.
+present only where the host built the summary from persisted rows. When a
+process-level error ends a turn, `lastTurnTerminalSequence` is that error's own
+sequence: the error is not assigned to a turn, so no terminal identity is named,
+but a client still orders it against a card by sequence rather than by time.
 
 What each one establishes differs. Turn and invocation ids say whether two facts
 name the same turn: they cannot say which is later. The global sequence says
@@ -2557,6 +2566,9 @@ the forge opening time independently of when Station linked it.
 `PullRequest.headSha` and `baseSha` carry exact revisions when the
 provider supplies them. `pullRequestWording` names a link's number by
 provider: a GitLab merge request reads `!42`, any other pull request `#42`.
+`pullRequestListWording` names a list by the providers it holds: "Merge
+requests" for GitLab only, "Pull and merge requests" for both, and "Pull
+requests" otherwise, including an empty list.
 
 With the Pull request agent feedback preview enabled, conversation
 inventory pages carry optional linked observations and local workspace

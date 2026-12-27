@@ -473,6 +473,27 @@ export function isWindowsFixedDrive(root: string): boolean {
   return api().functions.GetDriveTypeW(root) === 3;
 }
 
+let programData: string | undefined;
+
+/** Windows can place the shared application data folder on another drive. */
+export function windowsProgramDataDirectory(): string {
+  if (programData) return programData;
+  const shell = api().koffi.load('shell32.dll');
+  const getFolder = shell.func(
+    'int32_t __stdcall SHGetFolderPathW(intptr_t window, int folder, intptr_t token, uint32_t flags, _Out_ uint8_t *path)',
+  );
+  const buffer = Buffer.alloc(260 * 2);
+  // CSIDL_COMMON_APPDATA | CSIDL_FLAG_DONT_VERIFY. Only ask for the name.
+  const result = getFolder(0, 0x23 | 0x4000, 0, 0, buffer);
+  const directory = buffer.toString('utf16le').split('\0')[0];
+  if (result !== 0 || !directory || !/^[a-z]:\\/i.test(directory))
+    throw new Error(
+      'Windows could not locate the shared application data folder',
+    );
+  programData = directory;
+  return directory;
+}
+
 /** Create with the final DACL, never repair or take ownership of a pre-existing directory. */
 export function verifyWindowsPrivateTree(
   directory: string,

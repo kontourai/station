@@ -3,6 +3,10 @@ import {
   chatStationToolsDelivery,
   stationToolsReasonMessage,
 } from '@kontourai/station-contracts/chat-station-tools';
+import {
+  pullRequestListWording,
+  pullRequestWording,
+} from '@kontourai/station-contracts/conversation-pull-request-links';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { GitStatusResult } from '@kontourai/station-sdk';
 import type { SessionWorktreeSettlementRead } from '@kontourai/station-sdk/worktree-settlement';
@@ -196,15 +200,16 @@ function PullRequestsRow({
   // Nothing linked says nothing: a row appears over real links or a failed
   // read (a named gap), never over silence or a read in flight.
   if (!links.error && observed.length === 0) return null;
+  const list = pullRequestListWording(observed);
   return (
     <Row
-      label="Pull requests"
+      label={list.heading}
       onSelect={onOpenChatDetails}
       actionHint="Open chat details"
     >
       {links.error ? (
         <span className="session-context-card__gap">
-          Pull requests unavailable
+          {list.heading} unavailable
         </span>
       ) : (
         <ul className="session-context-card__prs">
@@ -212,7 +217,9 @@ function PullRequestsRow({
             <li
               key={`${link.source}:${link.host}/${link.repository.owner}/${link.repository.name}#${link.ref}`}
             >
-              <span className="session-context-card__pr-ref">#{link.ref}</span>
+              <span className="session-context-card__pr-ref">
+                {pullRequestWording(link).reference}
+              </span>
               <bdi className="session-context-card__pr-title">
                 {link.status.state === 'current'
                   ? link.status.title

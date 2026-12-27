@@ -363,6 +363,15 @@ describe('how a recognised link looks', () => {
     expect(anchor.querySelector('svg')).not.toBeNull();
   });
 
+  // #4834: GitLab numbers a merge request `!n`, its own cross-project form.
+  test('a raw GitLab merge-request URL reads as owner/repo!number', () => {
+    const url = 'https://gitlab.com/kontourai/station/-/merge_requests/2049';
+    const anchor = mount(url, CONVERSATION, url);
+    expect(anchor.textContent).toBe('kontourai/station!2049');
+    expect(anchor.className).toContain('chat-link-chip--pull-request');
+    expect(anchor.getAttribute('title')).toBe(url);
+  });
+
   test('a host that has not earned a forge mark keeps its own URL as the text', () => {
     // A compact `o/r#1` would hide that this leaves for another host.
     const url = 'https://attacker.example/kontourai/station/pull/1';

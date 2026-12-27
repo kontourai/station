@@ -733,7 +733,7 @@ This source addition requires a published version that exports `/agent`.
 | Durable delegation | `discoverDelegationOptions`, `delegateTask`, `observeDelegatedTask`, `observeDelegatedTaskEvents`, `continueDelegatedTask`, `listDelegatedTasks`, `lookupDelegationAttempt` |
 | Decisions and interruption | `respondToDelegatedTaskRequest`, `interruptDelegatedTask`, `respondToRequest`, `interruptTurn` |
 | Session observation | `getOrchestrationSession`, `getOrchestrationSessionDetailWindow`, `getOrchestrationSessionEventPage`, `getOrchestrationSessionEventWindow`, `getOrchestrationConversationEventWindow`, `getConversationUsageTree` |
-| Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types |
+| Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types. A `SessionOutputsRequestError` with status 503 means that Station could not read the file; its `code` is `session-output-changed` when the file was changed, moved or deleted since the agent delivered it |
 | Failure handling | Canonical HTTP/authority errors, `ChatHttpError`, `ForegroundMessageIndeterminateError`, `DelegationApiError`, `SessionOutputsRequestError` |
 
 When the receiver reports the initial provider turn, `delegateTask` exposes
@@ -2646,6 +2646,12 @@ their conversation read scope. A missing or unreadable Project answers
 `UnifiedSearchRequestError.kind: 'project-not-found'`. A 400 without this code,
 including on older Stations, still reads as `'unavailable'`. Unfiltered Task
 search and Task open also respect the caller's readable Projects.
+
+A chat result from the linked pull request search carries `provider`, the
+forge of the pull request it matched (`github` or `gitlab`), so Find can head
+the rows "Linked pull requests", "Linked merge requests" or "Linked pull and
+merge requests". Other results carry no `provider`. `searchStation` accepts
+it only as text.
 
 Import `searchStation`, `resolveSearchOpen`, and `UnifiedSearchRequestError`
 from `@kontourai/station-sdk/client`. The root `@kontourai/station-sdk` entry

@@ -1,0 +1,13 @@
+{
+  "revision": "7805208a91f77b8d68995afaa7053f9db6f46880",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Joined train 9: the card's menu imports AnchoredMenu directly (#6215); decisions and wording unchanged.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Joined train 9: the card's menu imports AnchoredMenu directly (#6215); decisions and wording unchanged.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Joined train 9: the card's menu imports AnchoredMenu directly (#6215); decisions and wording unchanged.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Joined train 9: the card's menu imports AnchoredMenu directly (#6215); decisions and wording unchanged.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]}
+  ]
+}

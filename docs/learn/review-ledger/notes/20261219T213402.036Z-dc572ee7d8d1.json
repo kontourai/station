@@ -1,0 +1,7 @@
+{
+  "revision": "354ff3d895b73b6b49a89d0fadcb18d2944635f0",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the Chats linked pull request and Search passages against GlobalFind and ChatDockInboxRows: matching and chips are unchanged; the new result labels and phone sub-agent recency do not contradict anything stated here.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]}
+  ]
+}

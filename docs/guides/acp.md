@@ -64,7 +64,11 @@ Closing setup leaves the chat intact. Only the Station operator can start, watch
 permission to run and view terminals; that notice links to **Device access**.
 Only Station’s own reviewed recipes (built-in engines, Claude Code and Codex)
 can run this way. Public/plugin listings retain their own inspection/install
-paths. Every installer starts with a clean environment, so it doesn’t see Station’s
+paths. Installers run in the system’s own shell (`/bin/sh`, or Windows
+PowerShell in System32), and a `winget` recipe starts App Installer’s own
+program by its full path. Station looks for them when you press Install. If one
+isn’t there, nothing starts and the engine’s install guide is offered. Every
+installer starts with a clean environment, so it doesn’t see Station’s
 keys or the tokens in your shell, and npm reads empty user and global config
 with the public registry; only your npm `prefix` carries over. An installer
 still runs as the account Station runs as, with that account’s access to your

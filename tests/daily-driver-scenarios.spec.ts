@@ -387,7 +387,7 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
       // let it settle unseen so the resume restores a stale live flag ──
       await openScenarioChat(page, settleThread);
       const transcript = transcriptLocator(page);
-      const textarea = page.locator('textarea[placeholder*="Type a message"]');
+      const textarea = page.locator('textarea[placeholder*="Write a message"]');
       await expect(textarea).toBeVisible({ timeout: 15_000 });
       const requestsBefore = shell.executionRequests.length;
       await textarea.fill('Do the long thing.');
@@ -659,7 +659,7 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
       ]);
 
       await openScenarioChat(page, path.conversationId);
-      const textarea = page.locator('textarea[placeholder*="Type a message"]');
+      const textarea = page.locator('textarea[placeholder*="Write a message"]');
       await expect(textarea).toBeVisible({ timeout: 15_000 });
       const transcript = transcriptLocator(page);
 

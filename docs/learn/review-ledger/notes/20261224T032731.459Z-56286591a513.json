@@ -1,0 +1,7 @@
+{
+  "revision": "a4cac5a85e26724ea03b2d6b1d40fae7d6cffa4c",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"searchStation no longer sends ?include=provider; rows carry provider when the linked pull request search knows it, checked as text.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/unified-search.ts","src-server/routes/plugins/registry.ts","src-server/routes/search.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]}
+  ]
+}

@@ -98,6 +98,12 @@ const key = (scope: ApiRequestScope, id: string, kind: string) => [
 const base = (scope: ApiRequestScope, id: string) =>
   `${scope.apiBase}/acp/registry/${encodeURIComponent(id)}/install-terminal`;
 
+/**
+ * How long a start may take to answer. On Windows Station first asks the
+ * system for its own programs, and a cold PowerShell needs most of a minute.
+ */
+const START_TIMEOUT_MS = 4 * 60_000;
+
 export function useEngineInstallTerminal(id: string, scope: ApiRequestScope) {
   const queryClient = useQueryClient();
   const queryKey = key(scope, id, 'installer');
@@ -128,7 +134,7 @@ export function useEngineInstallTerminal(id: string, scope: ApiRequestScope) {
       mutateJson(
         base(scope, id),
         'POST',
-        { requestScope: scope },
+        { requestScope: scope, timeoutMs: START_TIMEOUT_MS },
         { command, operationId },
       ).then((value) =>
         body(value, z.object({ terminal: terminalSchema.nullable() })),

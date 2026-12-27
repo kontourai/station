@@ -1,0 +1,7 @@
+{
+  "revision": "354ff3d895b73b6b49a89d0fadcb18d2944635f0",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Glossary changed only the Live lanes durations rule (live status pill and no-progress banner keep seconds; sub-agent recency on phones and desktop). The context map's routes and terms are unaffected.","inputs":["CONTEXT-MAP.md","docs/glossary.md"]}
+  ]
+}

@@ -147,7 +147,7 @@ async function sendHeldOpen(
     resolveSent(body);
     // Never fulfilled: the page is reloaded with this request still open.
   });
-  const composer = page.getByPlaceholder(/^Type a message/);
+  const composer = page.getByPlaceholder(/^Write a message/);
   await expect(composer).toBeVisible({ timeout: 20_000 });
   await composer.fill(text);
   await page.getByRole('button', { name: 'Send', exact: true }).click();
@@ -750,7 +750,7 @@ test.describe('A send whose app closed before Station answered', () => {
       );
       await page.route('**/*', (route) => route.abort());
       const text = `Hold two bike spaces ${Date.now()}`;
-      const composer = page.getByPlaceholder(/^Type a message/);
+      const composer = page.getByPlaceholder(/^Write a message/);
       await expect(composer).toBeVisible({ timeout: 20_000 });
       await composer.fill(text);
       await page.getByRole('button', { name: 'Send', exact: true }).click();
@@ -805,7 +805,7 @@ test.describe('A send whose app closed before Station answered', () => {
         .toBe(true);
       await page.route('**/*', (route) => route.abort());
       const text = `Sent during the update ${Date.now()}`;
-      const composer = page.getByPlaceholder(/^Type a message/);
+      const composer = page.getByPlaceholder(/^Write a message/);
       await composer.fill(text);
       await page.getByRole('button', { name: 'Send', exact: true }).click();
       await expect.poll(() => outboxRows(page)).toBe(1);
@@ -842,7 +842,7 @@ test.describe('A send whose app closed before Station answered', () => {
         baseURL,
       );
       const text = `Keep these words ${Date.now()}`;
-      const composer = page.getByPlaceholder(/^Type a message/);
+      const composer = page.getByPlaceholder(/^Write a message/);
       await expect(composer).toBeVisible({ timeout: 20_000 });
       await composer.fill(text);
       await page.getByRole('button', { name: 'Send', exact: true }).click();
