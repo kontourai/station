@@ -84,17 +84,6 @@ export interface EngineInstallTerminalSetup {
   canStop: boolean;
   terminal: EngineInstallTerminalView | null;
   /**
-   * The number of a start that is on its way to its terminal. Absent on an
-   * older host.
-   */
-  preparing?: string | null;
-  /**
-   * The number for the next start, a new one with every read. One number
-   * starts at most one installer, and none after the server has started again.
-   * Absent on an older host, which takes the caller's own.
-   */
-  operation?: string;
-  /**
    * Set when the latest installer ended badly, or ended with exit code 0 but
    * downloaded nothing and its program is not there. Absent on a host that does
    * not classify installer output, and while the installer runs or succeeded.
@@ -140,6 +129,12 @@ export interface InstallationRecord {
   /** Which of the operator's devices started it. Never sent to a client. */
   startedFrom?: string;
 }
+
+/** The record as a client reads it. */
+export type InstallationView = Omit<InstallationRecord, 'startedFrom'> & {
+  /** Another of the operator's devices started it. */
+  startedElsewhere?: true;
+};
 
 export interface EngineStationToolsSetup {
   agentSlug: string | null;

@@ -8,6 +8,7 @@ import {
   LookingForEngine,
   SETTINGS_UNREADABLE_LINE,
 } from '../engine-install/LookingForEngine';
+import { useOneInstallation } from '../engine-install/useOneInstallation';
 import { AgentIcon } from '../icons/AgentIcon';
 import { DownloadGlyph, LockGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
@@ -91,7 +92,10 @@ function ScopedNativeCard({
   installCheck: InstallCheckState;
   onInstall: (engine: NativeInstallEngine) => void;
 }) {
-  const { query } = useEngineInstallTerminal(props.engine.id, scope);
+  const { running } = useOneInstallation(props.engine.id, scope);
+  const query = useEngineInstallTerminal(props.engine.id, scope, {
+    follow: running,
+  });
   const terminal = query.data?.terminal;
   const status = terminal?.status;
   // Home watches the install, so a finish is looked for once whether or not
@@ -110,7 +114,7 @@ function ScopedNativeCard({
           : query.data === null
             ? 'viewer'
             : 'operator',
-        running: status === 'running' || status === 'starting',
+        running,
         finishedWell: status === 'exited' && terminal?.exitCode === 0,
         readError: query.isError,
       }}

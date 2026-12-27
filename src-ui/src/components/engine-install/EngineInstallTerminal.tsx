@@ -1,10 +1,8 @@
 import type { EngineInstallFailure } from '@kontourai/station-contracts/acp';
 import { useEngineInstallTerminal } from '@kontourai/station-sdk/engine-setup';
-import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
-import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { ActionRow } from '../ActionRow';
@@ -24,6 +22,7 @@ import {
 } from './InstalledButNotFound';
 import { LookingForEngine } from './LookingForEngine';
 import '../engine-sign-in/EngineSignInPanel.css';
+import { useOneInstallation } from './useOneInstallation';
 import './EngineInstallHint.css';
 import './EngineInstallTerminal.css';
 
@@ -154,26 +153,26 @@ function ScopedInstaller({
   onFinished: (() => void) | undefined;
   lookup: Lookup | undefined;
 }) {
-  const { query, start, stop } = useEngineInstallTerminal(id, scope);
+  const installation = useOneInstallation(id, scope);
+  const { record, running, result } = installation;
+  const query = useEngineInstallTerminal(id, scope, { follow: running });
   const { navigate } = useNavigationActions();
   const hostName = hostLabel(useDevicePresentation());
-  const request = useRef<string | null>(null);
-  const [confirmation, setConfirmation] = useState<{
-    command: string;
-    operationId: string;
-  } | null>(null);
-  // The host looked for what the installer needs and started nothing.
-  const cannotStart =
-    start.error &&
-    'code' in start.error &&
-    start.error.code === 'engine-installer-unavailable'
-      ? start.error
-      : null;
+  const [confirmation, setConfirmation] = useState<string | null>(null);
+  const [clearing, setClearing] = useState(false);
   const activeTerminal = useRef<string | null>(null);
   const view = query.data;
-  const terminal = view?.terminal;
-  const running =
-    terminal?.status === 'running' || terminal?.status === 'starting';
+  // Until the present one has its terminal, there is only an earlier one's.
+  const terminal =
+    running && view?.terminal?.terminalId !== record?.terminalId
+      ? null
+      : view?.terminal;
+  // What it printed and how it ended are read once more when it's over.
+  const { refetch } = query;
+  const state = record?.state;
+  useEffect(() => {
+    if (state === 'ended') void refetch();
+  }, [state, refetch]);
   // The installer ended well, or badly but with its program there and starting.
   // A good exit code with a failure beside it is a download that never came.
   const finishedWell =
@@ -200,46 +199,17 @@ function ScopedInstaller({
     return () => onRunningChange?.(false);
   }, [query.isPending, running, onRunningChange]);
   useEffect(() => {
-    if (
-      start.error &&
-      terminal &&
-      terminal.operationId === request.current &&
-      (terminal.status === 'running' || terminal.exitCode === 0)
-    )
-      start.reset();
-  }, [terminal, start.error, start.reset]);
-  useEffect(() => {
-    if (running && terminal) activeTerminal.current = terminal.terminalId;
+    if (running && record?.terminalId)
+      activeTerminal.current = record.terminalId;
     if (
       terminal &&
       finishedWell &&
-      (activeTerminal.current === terminal.terminalId ||
-        request.current === terminal.operationId)
+      activeTerminal.current === terminal.terminalId
     ) {
       activeTerminal.current = null;
-      request.current = null;
       onFinished?.();
     }
-  }, [terminal, running, finishedWell, onFinished]);
-  const errorReconcile = useBackgroundStatusReconciliation({
-    active: Boolean((start.error && !cannotStart) || stop.error),
-    resetKey: `${scope.apiBase}:${scope.authorityKey}:${id}:${Boolean(start.error)}:${Boolean(stop.error)}`,
-    initialDelayMs: 1_500,
-    intervalsMs: [3_000],
-    check: async () => {
-      const result = await query.refetch();
-      const next = result.data?.terminal;
-      if (
-        start.error &&
-        next &&
-        next.operationId === request.current &&
-        (next.status === 'running' || next.exitCode === 0)
-      )
-        return 'settled';
-      if (stop.error && (!next || next.status === 'exited')) return 'settled';
-      return 'pending';
-    },
-  });
+  }, [terminal, running, record?.terminalId, finishedWell, onFinished]);
   const attempt = Boolean(lookup) && finishedWell && installNeeded;
   useInstallStepMode(
     !query.isError && (running || attempt) ? 'managed' : 'offer',
@@ -264,28 +234,12 @@ function ScopedInstaller({
   const explained = Boolean(failure) && view.allowed;
   const chooseAnother =
     onChooseAnother ?? (() => navigate('/customize/engines'));
-  // One number per attempt, from the host: a request that was lost is pressed
-  // again with the same one, and only an attempt that has ended, or that the
-  // host knows nothing of any more, gets a new one.
-  const operation = () => {
-    if (
-      !request.current ||
-      (start.error &&
-        'code' in start.error &&
-        start.error.code === 'engine-install-look-again') ||
-      (terminal &&
-        terminal.operationId === request.current &&
-        (terminal.status === 'exited' || terminal.status === 'failed'))
-    )
-      request.current = view.operation ?? randomCorrelationId();
-    return { command: view.command, operationId: request.current };
-  };
   // In a dialog the review is the dialog itself: the command is on screen and
   // its Install is the confirmation. Elsewhere a confirm dialog opens over the
   // page.
   const review = inDialog
     ? () => setReviewedAfter({ attempt: shownAttempt })
-    : () => setConfirmation(operation());
+    : () => setConfirmation(view.command);
   // The host still checks that what runs is exactly the reviewed command.
   const reviewedHere =
     inDialog &&
@@ -300,28 +254,26 @@ function ScopedInstaller({
   const looking =
     attempt &&
     (lookup?.looking === true ||
-      activeTerminal.current === terminal?.terminalId ||
-      request.current === terminal?.operationId);
+      activeTerminal.current === terminal?.terminalId);
   const couldNotCheck = attempt && !looking && lookup?.couldNotCheck === true;
   const notFound = attempt && !looking && !couldNotCheck;
 
-  /** Started from another view, or from this one before it was opened again. */
-  const onTheWay = !running && !start.isPending ? view.preparing : null;
+  const ending = record?.state === 'ending';
   const stopButton = (
     <Button
-      pending={stop.isPending}
-      onClick={() => {
-        if (onTheWay) stop.mutate({ operationId: onTheWay });
-        else if (terminal?.operationId)
-          stop.mutate({
-            terminalId: terminal.terminalId,
-            operationId: terminal.operationId,
-          });
-      }}
+      pending={ending || installation.pending}
+      onClick={installation.stop}
     >
       Stop installation
     </Button>
   );
+  const doing = record?.unclear
+    ? 'Station can’t tell whether the installer has ended.'
+    : ending
+      ? 'Ending the installation…'
+      : installation.preparing
+        ? 'Preparing the installer…'
+        : 'Installing…';
   /** The installer is what the page is about: its state, Stop, its output. */
   const showsRunning =
     running &&
@@ -337,15 +289,13 @@ function ScopedInstaller({
         title={`Install ${view.name} on ${hostName}`}
         message={`Station downloads and runs this installer on ${hostName}.`}
         details={
-          <code className="provider-detail__code">
-            {confirmation?.command ?? ''}
-          </code>
+          <code className="provider-detail__code">{confirmation ?? ''}</code>
         }
         confirmLabel="Install"
         cancelLabel="Cancel"
         onCancel={() => setConfirmation(null)}
         onConfirm={() => {
-          if (confirmation) start.mutate(confirmation);
+          if (confirmation) installation.install(confirmation);
           setConfirmation(null);
         }}
       />
@@ -394,16 +344,14 @@ function ScopedInstaller({
           {reviewedHere ? (
             <code className="engine-install-hint__command">{view.command}</code>
           ) : null}
-          {onTheWay ? (
-            <p className="editor-help" role="status">
-              Preparing the installer…
-            </p>
-          ) : null}
-          {(onTheWay || (running && !showsRunning)) && view.canStop ? (
-            stopButton
+          {running && !showsRunning ? (
+            <InstallationNow
+              says={doing}
+              startedElsewhere={record?.startedElsewhere}
+              stop={view.canStop && !record?.unclear ? stopButton : null}
+            />
           ) : view.allowed &&
             !running &&
-            !onTheWay &&
             (!explained || reviewedHere) &&
             engineOn &&
             !looking &&
@@ -413,10 +361,12 @@ function ScopedInstaller({
               {...(reviewedHere || named
                 ? { variant: 'primary' as const }
                 : {})}
-              pending={start.isPending}
-              onClick={reviewedHere ? () => start.mutate(operation()) : review}
+              pending={installation.pending}
+              onClick={
+                reviewedHere ? () => installation.install(view.command) : review
+              }
             >
-              {start.isPending
+              {installation.preparing
                 ? 'Preparing the installer…'
                 : reviewedHere
                   ? 'Install'
@@ -426,6 +376,17 @@ function ScopedInstaller({
                       ? `Install on ${hostName}`
                       : `Install ${view.name} on ${hostName}`}
             </Button>
+          ) : null}
+          {running && record?.unclear && view.canStop ? (
+            <div className="git-install__actions">
+              <Button
+                pending={installation.pending}
+                onClick={installation.checkAgain}
+              >
+                Check again
+              </Button>
+              <Button onClick={() => setClearing(true)}>It has ended</Button>
+            </div>
           ) : null}
           {terminal && !reviewedHere ? (
             <>
@@ -437,7 +398,7 @@ function ScopedInstaller({
                   docsUrl={view.docsUrl}
                   actions={
                     view.allowed && engineOn
-                      ? { pending: start.isPending, review, chooseAnother }
+                      ? { pending: installation.pending, review, chooseAnother }
                       : undefined
                   }
                 />
@@ -456,17 +417,18 @@ function ScopedInstaller({
                   docsUrl={view.docsUrl}
                   onCheckAgain={lookup?.checkAgain ?? (() => undefined)}
                 />
-              ) : showsRunning && view.canStop ? (
-                <div className="engine-install-running">
-                  <span role="status">Installing…</span>
-                  {stopButton}
-                </div>
+              ) : showsRunning ? (
+                <InstallationNow
+                  says={doing}
+                  startedElsewhere={record?.startedElsewhere}
+                  stop={view.canStop && !record?.unclear ? stopButton : null}
+                />
               ) : (
                 <p role="status">
-                  {running
-                    ? 'Installing…'
-                    : finishedWell
-                      ? 'Installer finished.'
+                  {finishedWell
+                    ? 'Installer finished.'
+                    : result?.stopped
+                      ? 'Installation stopped.'
                       : 'Installation ended. Review the terminal before retrying.'}
                 </p>
               )}
@@ -482,10 +444,10 @@ function ScopedInstaller({
           ) : null}
         </>
       )}
-      {cannotStart ? (
+      {result?.reason ? (
         <ErrorState
           title="Installer not started"
-          description={cannotStart.message}
+          description={result.reason}
           action={
             view.docsUrl ? (
               <Button
@@ -496,17 +458,45 @@ function ScopedInstaller({
             ) : undefined
           }
         />
-      ) : start.error || stop.error ? (
-        <ErrorState
-          title="Installation status unconfirmed"
-          description={(start.error ?? stop.error)?.message}
-          action={
-            errorReconcile.exhausted ? (
-              <Button onClick={() => void query.refetch()}>Check status</Button>
-            ) : undefined
-          }
-        />
       ) : null}
+      {installation.said ? (
+        <p className="editor-help" role="status">
+          {installation.said}
+        </p>
+      ) : null}
+      <ConfirmModal
+        isOpen={clearing}
+        title={`Has the installer ended on ${hostName}?`}
+        message="Station can’t see it any more. If it still runs, another installation could get in its way."
+        confirmLabel="It has ended"
+        cancelLabel="Cancel"
+        onCancel={() => setClearing(false)}
+        onConfirm={() => {
+          setClearing(false);
+          installation.clear();
+        }}
+      />
+    </div>
+  );
+}
+
+/** What Station does now, from whichever device it began, and the way out. */
+function InstallationNow({
+  says,
+  startedElsewhere,
+  stop,
+}: {
+  says: string;
+  startedElsewhere?: true | undefined;
+  stop: ReactNode;
+}) {
+  return (
+    <div className="engine-install-running">
+      <span role="status">
+        {says}
+        {startedElsewhere ? ' Started on another device.' : ''}
+      </span>
+      {stop}
     </div>
   );
 }

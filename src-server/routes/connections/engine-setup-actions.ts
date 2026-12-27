@@ -7,6 +7,7 @@ import {
   type EngineInstallOutputState,
   type EngineInstallTerminalSetup,
   type GitInstallPlan,
+  type InstallationView,
   installRecipeForPlatform,
 } from '@kontourai/station-contracts/acp';
 import { BUILTIN_STATION_AGENT_MCP_SERVER_IDS } from '@kontourai/station-contracts/agent';
@@ -571,7 +572,7 @@ export function createEngineSetupActionsRoutes(deps: {
     });
   });
   /** What a page shows of the record: nobody learns which device it was. */
-  async function shown(c: Context) {
+  async function shown(c: Context): Promise<InstallationView> {
     const { startedFrom, ...record } = await installations.read();
     return {
       ...record,

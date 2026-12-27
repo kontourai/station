@@ -3,6 +3,7 @@ import { type ReactNode, useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
+import { ConfirmModal } from '../modals/ConfirmModal';
 import { SkeletonBlock } from '../state';
 import { AttachedNotice } from '../state/AttachedNotice';
 import { CopyCommand } from './CopyCommand';
@@ -44,10 +45,15 @@ function ScopedCard({
     onArrived: arrived,
   });
   const [showSteps, setShowSteps] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const stepsId = useId();
-  // Git is there: the view that asked for it is on its way.
-  if (query.isPending || query.data?.ready) return <SkeletonBlock />;
-  if (!query.data?.install) return fallback;
+  if (query.isPending) return <SkeletonBlock />;
+  // What is being installed comes first, whatever Git says meanwhile.
+  if (!git.running) {
+    // Git is there: the view that asked for it is on its way.
+    if (query.data?.ready) return <SkeletonBlock />;
+    if (!query.data?.install) return fallback;
+  }
   return (
     <section className="git-install" aria-label={git.missing}>
       <h3 className="git-install__title">{git.missing}</h3>
@@ -58,7 +64,9 @@ function ScopedCard({
         <Button variant="primary" pending={git.waiting} onClick={git.press}>
           {git.waiting ? git.waitingLabel : git.label}
         </Button>
-        {git.waiting && git.mayStop ? (
+        {git.unclear ? (
+          <Button onClick={() => setClearing(true)}>It has ended</Button>
+        ) : git.waiting ? (
           <Button pending={git.stopping} onClick={git.stop}>
             {git.stopLabel}
           </Button>
@@ -85,6 +93,18 @@ function ScopedCard({
           ) : null}
         </>
       ) : null}
+      <ConfirmModal
+        isOpen={clearing}
+        title={`Has the installer ended on ${git.hostName}?`}
+        message="Station can’t see it any more. If it still runs, another installation could get in its way."
+        confirmLabel="It has ended"
+        cancelLabel="Cancel"
+        onCancel={() => setClearing(false)}
+        onConfirm={() => {
+          setClearing(false);
+          git.clear();
+        }}
+      />
       {/* Last, so its place is no gap while it is empty and nothing moves. */}
       <AttachedNotice notice={git.notice} className="git-install__notice" />
     </section>

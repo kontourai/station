@@ -5,6 +5,7 @@ import {
   type EngineStationToolsSetup,
   type GitInstallPlan,
   type GitReadiness,
+  type InstallationView,
 } from '@kontourai/station-contracts/acp';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
@@ -16,7 +17,7 @@ import {
   readEnvelopeOrThrow,
 } from './client/http';
 
-export type { GitInstallPlan };
+export type { GitInstallPlan, InstallationView };
 
 const terminalSchema = z.object({
   projectSlug: z.string(),
@@ -44,8 +45,6 @@ const installSchema: z.ZodType<EngineInstallTerminalSetup> = z.object({
   allowed: z.boolean(),
   canStop: z.boolean(),
   terminal: terminalSchema.nullable(),
-  preparing: z.string().nullable().optional(),
-  operation: z.string().optional(),
   failure: failureSchema.optional(),
   installed: z.boolean().optional(),
   output: z
@@ -105,77 +104,91 @@ const key = (scope: ApiRequestScope, id: string, kind: string) => [
 const base = (scope: ApiRequestScope, id: string) =>
   `${scope.apiBase}/acp/registry/${encodeURIComponent(id)}/install-terminal`;
 
-/**
- * How long a start may take to answer. On Windows Station first asks the
- * system for its own programs, and a cold PowerShell needs most of a minute.
- */
-const START_TIMEOUT_MS = 4 * 60_000;
+const failureKinds = `failureKinds=${ENGINE_INSTALL_FAILURE_KINDS.join(',')}`;
 
 /**
- * An installer and what became of it, as the host says. Its view hands out the
- * number (`operation`) for the next start; a host too old to do so gets one
- * from the caller. `follow` keeps asking, also when nothing runs yet.
+ * An engine's installer: its command, and what its last run printed. Whether
+ * one runs is the installation's record (`useInstallation`); `follow` reads
+ * again while that is about this engine.
  */
 export function useEngineInstallTerminal(
   id: string,
   scope: ApiRequestScope,
   { follow = false }: { follow?: boolean } = {},
 ) {
-  const queryClient = useQueryClient();
-  const queryKey = key(scope, id, 'installer');
-  const query = useQuery({
-    queryKey,
+  return useQuery({
+    queryKey: key(scope, id, 'installer'),
     queryFn: () =>
-      read(
-        `${base(scope, id)}?failureKinds=${ENGINE_INSTALL_FAILURE_KINDS.join(',')}`,
-        scope,
-        installSchema,
-      ),
+      read(`${base(scope, id)}?${failureKinds}`, scope, installSchema),
     retry: false,
     gcTime: 0,
     // What a view remembers of an installer is old when it opens.
     refetchOnMount: 'always',
-    // One failed read is no news about the installer: it is asked again.
-    refetchInterval: ({ state: { data, status } }) => {
-      const active =
-        Boolean(data?.preparing) ||
-        ['running', 'starting'].includes(data?.terminal?.status ?? '');
-      if (!active && !follow) return false;
-      return active && status !== 'error' ? 1000 : 3000;
-    },
+    refetchInterval: follow ? 1000 : false,
   });
-  const start = useMutation({
+}
+
+const resultSchema = z.object({
+  exitCode: z.number().nullable(),
+  failure: failureSchema.optional(),
+  installed: z.literal(true).optional(),
+  stopped: z.literal(true).optional(),
+  cleared: z.literal(true).optional(),
+  reason: z.string().optional(),
+});
+const installationSchema: z.ZodType<InstallationView> = z.object({
+  state: z.enum(['none', 'preparing', 'running', 'ending', 'ended']),
+  number: z.string(),
+  tool: z.object({ id: z.string(), name: z.string() }).optional(),
+  terminalId: z.string().optional(),
+  unclear: z.literal(true).optional(),
+  startedElsewhere: z.literal(true).optional(),
+  result: resultSchema.optional(),
+});
+
+/** Whether something is being installed. */
+export const isInstalling = (record: InstallationView | null | undefined) =>
+  record != null && record.state !== 'none' && record.state !== 'ended';
+
+/**
+ * The one installation of a Station, as the host says. Every change carries the
+ * number that was read. Whatever comes of it, an answer or none, the record is
+ * read again: nothing here is ever sent a second time by itself.
+ */
+export function useInstallation(scope: ApiRequestScope) {
+  const client = useQueryClient();
+  const queryKey = ['installation', scope.apiBase, scope.authorityKey];
+  const url = `${scope.apiBase}/acp/installation`;
+  const query = useQuery({
+    queryKey,
+    queryFn: () => read(url, scope, installationSchema.nullable()),
+    retry: false,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    // One failed read is no news, so it is asked again.
+    refetchInterval: ({ state: { data, status } }) =>
+      status === 'error' ? 3000 : isInstalling(data) ? 1000 : false,
+  });
+  const change = useMutation({
     mutationFn: ({
-      command,
-      operationId,
+      method = 'POST',
+      path = '',
+      ...send
     }: {
-      command: string;
-      operationId: string;
+      method?: 'POST' | 'DELETE';
+      path?: '' | '/check' | '/clear';
+      number: string;
+      id?: string;
+      command?: string;
     }) =>
-      mutateJson(
-        base(scope, id),
-        'POST',
-        { requestScope: scope, timeoutMs: START_TIMEOUT_MS },
-        { command, operationId },
-      ).then((value) =>
-        body(value, z.object({ terminal: terminalSchema.nullable() })),
+      mutateJson(`${url}${path}`, method, { requestScope: scope }, send).then(
+        (response) => body(response, installationSchema),
       ),
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
     retry: false,
+    onSuccess: (record) => client.setQueryData(queryKey, record),
+    onError: () => client.invalidateQueries({ queryKey }),
   });
-  const stop = useMutation({
-    // Without a terminal: what this person started, before Station answered.
-    mutationFn: (target: { terminalId?: string; operationId: string }) =>
-      mutateJson(
-        base(scope, id),
-        'DELETE',
-        { requestScope: scope },
-        target,
-      ).then(readEnvelopeOrThrow),
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
-    retry: false,
-  });
-  return { query, start, stop };
+  return { query, change };
 }
 const readGit = async (scope: ApiRequestScope, search = '') =>
   readEnvelopeOrThrow<GitReadiness>(
