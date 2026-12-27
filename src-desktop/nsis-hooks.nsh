@@ -34,22 +34,30 @@
 !macroend
 !endif
 
+; Jumps to `busy` while Windows would refuse to replace this program because it
+; is running. Append mode asks for write access and changes nothing.
+!macro StationJumpIfRunning program busy
+  ${If} ${FileExists} "$INSTDIR\${program}"
+    ClearErrors
+    FileOpen $0 "$INSTDIR\${program}" a
+    IfErrors ${busy}
+    FileClose $0
+  ${EndIf}
+!macroend
+
 ; Station's own server runs from station-node.exe and can outlive the app by up
 ; to 35 seconds. Windows does not let a running program be replaced, so wait
-; for it here, while the installation is still whole. The server is never ended
-; by this installer: it may be finishing work.
+; for it here, while the installation is still whole. The app is looked at as
+; well: somebody may open it again while the message below stands. Neither is
+; ended here, because it may be finishing work.
 !macro StationWaitForServer
   Push $0
   Push $1
   station_server_wait:
   StrCpy $1 0
   station_server_look:
-  IfFileExists "$INSTDIR\station-node.exe" 0 station_server_gone
-  ; Append mode asks Windows for write access and changes nothing.
-  ClearErrors
-  FileOpen $0 "$INSTDIR\station-node.exe" a
-  IfErrors station_server_runs
-  FileClose $0
+  !insertmacro StationJumpIfRunning "station-node.exe" station_server_runs
+  !insertmacro StationJumpIfRunning "${MAINBINARYNAME}.exe" station_server_runs
   Goto station_server_gone
   station_server_runs:
   StrCmp $1 0 0 +2
@@ -59,7 +67,7 @@
   IntOp $1 $1 + 1
   Goto station_server_look
   station_server_stays:
-  MessageBox MB_ICONEXCLAMATION|MB_RETRYCANCEL "Station is still running. Close it and try again. Nothing was changed." /SD IDCANCEL IDRETRY station_server_wait
+  MessageBox MB_ICONEXCLAMATION|MB_RETRYCANCEL "Station is still finishing its work. Wait a moment, then press Retry. Nothing was changed." /SD IDCANCEL IDRETRY station_server_wait
   !insertmacro StationStartAgain
   SetErrorLevel 5
   Quit
