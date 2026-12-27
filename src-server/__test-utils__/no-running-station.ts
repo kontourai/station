@@ -1,4 +1,4 @@
-import { type NetConnectOpts, Socket } from 'node:net';
+import { type NetConnectOpts, Server, Socket } from 'node:net';
 import {
   DEFAULT_SERVER_PORT,
   DEFAULT_UI_PORT,
@@ -29,10 +29,17 @@ const GUARDED = Symbol.for('station.test.no-running-station');
  * somebody's own data, could change it, and passes or fails with what happens
  * to run there. So its address is taken out of the environment, and its usual
  * ports refuse as they do on a computer without one. A test that wants a
- * server starts its own, on a port of its own.
+ * server starts its own and lets the system choose the port (`listen(0)`).
+ *
+ * The system may choose one of those ports, on Linux above all. Then nothing
+ * else holds it, and the test reaches its server. A port asked for by number
+ * says nothing of the kind: a server on `::` can get one that a Station holds
+ * on `127.0.0.1`, and a connection there would reach the Station.
  *
  * This covers the test's own process. A process it starts inherits the
- * environment without the address, and has to be given one.
+ * environment without the address, and has to be given one. A server in such
+ * a process that is given one of these ports stays out of reach: nothing here
+ * tells it from a Station.
  */
 export function refuseRunningStation(): void {
   for (const name of STATION_ADDRESS_VARIABLES) delete process.env[name];
@@ -40,9 +47,20 @@ export function refuseRunningStation(): void {
   if (prototype[GUARDED]) return;
   const connect = prototype.connect as (...args: unknown[]) => Socket;
   prototype[GUARDED] = true;
+  const listen = Server.prototype.listen as (...args: unknown[]) => Server;
+  Server.prototype.listen = function remembered(
+    this: Server,
+    ...args: unknown[]
+  ) {
+    if (systemChooses(args)) {
+      ownServers.add(this);
+      this.once('close', () => ownServers.delete(this));
+    } else ownServers.delete(this);
+    return listen.apply(this, args);
+  } as typeof Server.prototype.listen;
   prototype.connect = function guarded(this: Socket, ...args: unknown[]) {
     const target = targetOf(args);
-    if (!target) return connect.apply(this, args);
+    if (!target || isOwn(target)) return connect.apply(this, args);
     process.nextTick(() =>
       this.destroy(
         Object.assign(
@@ -55,6 +73,39 @@ export function refuseRunningStation(): void {
     );
     return this;
   } as typeof prototype.connect;
+}
+
+/** The test's own servers whose port the system chose. */
+const ownServers = new Set<Server>();
+
+/** Whether a `listen` names no port: `listen()`, `listen(0)`, `{ port: 0 }`. */
+function systemChooses([first]: unknown[]): boolean {
+  if (typeof first === 'function') return true;
+  if (typeof first !== 'object' || first === null)
+    return Number(first ?? 0) === 0;
+  return 'port' in first && Number(first.port ?? 0) === 0;
+}
+
+/**
+ * Whether such a server listens there now. One on `::1` alone says nothing
+ * about the same port on `127.0.0.1`, which is where `localhost` and
+ * `0.0.0.0` may lead.
+ */
+function isOwn({ host, port }: { host: string; port: number }): boolean {
+  const name = host.replace(/^\[|\]$/g, '').toLowerCase();
+  const reached =
+    name === 'localhost' || name === '0.0.0.0'
+      ? ['127.0.0.1', '0.0.0.0', '::']
+      : [name, '0.0.0.0', '::'];
+  return [...ownServers].some((server) => {
+    const at = server.address();
+    return (
+      at !== null &&
+      typeof at !== 'string' &&
+      at.port === port &&
+      reached.includes(at.address)
+    );
+  });
 }
 
 /** The running Station a connection would reach, if it is one's address. */
