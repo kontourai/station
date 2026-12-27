@@ -310,8 +310,11 @@ describe('UsageRollupPanel (station#4135)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Tokens & costs' }));
       // The table names a row as the chart above it does.
       expect(screen.getByRole('button', { name: /^Aug 25 / })).toBeTruthy();
+      const table = screen.getByRole('table', { name: 'Tokens & costs' });
       expect(
-        screen.getAllByRole('rowheader').map((row) => row.textContent),
+        within(table)
+          .getAllByRole('rowheader')
+          .map((row) => row.textContent),
       ).toEqual(['Aug 25', 'Unattributed']);
     } finally {
       result.data.rows = originalRows;
