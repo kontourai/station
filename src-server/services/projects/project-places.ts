@@ -122,7 +122,14 @@ export function stationProjectsFolder(
   // Station's own image: only its data volume outlives the container, and the
   // volume can lie on the image's disk, where it doesn't look like one.
   if (env.STATION_IMAGE_SHA !== undefined) return join(home, 'workspaces');
-  const root = resolveStationRoot({ ...env, STATION_HOME: home });
+  const named = resolveStationRoot({ ...env, STATION_HOME: home });
+  // `STATION_ROOT` can name the first Station's while this data lies elsewhere.
+  const root = isCanonicalPathWithin(
+    canonicalPathThroughExistingAncestor(named),
+    canonicalPathThroughExistingAncestor(home),
+  )
+    ? named
+    : home;
   if (root !== resolve(join(user, '.station')))
     return isMountPoint(root) ? join(home, 'workspaces') : `${root}-projects`;
   const main =

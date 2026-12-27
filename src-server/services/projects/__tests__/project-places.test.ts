@@ -9,6 +9,7 @@ import {
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { shortenHome } from '../../../utils/paths.js';
 import {
   copiesFolderOf,
   ProjectPlaces,
@@ -45,6 +46,10 @@ describe('Station’s own folder', () => {
     );
     // A data folder elsewhere: beside it, and so on the same volume.
     expect(at(user, 'data/station')).toBe(join(user, 'data/station-projects'));
+    // Also when the first Station's root is named: this data isn't in it.
+    expect(
+      at(user, 'data/station', { STATION_ROOT: join(user, '.station') }),
+    ).toBe(join(user, 'data/station-projects'));
     // Station's own image keeps nothing but its data folder.
     expect(at(user, 'data/station', { STATION_IMAGE_SHA: 'abc' })).toBe(
       join(user, 'data/station/workspaces'),
@@ -97,12 +102,12 @@ describe('a new folder', () => {
   test('is told before it is made, and telling makes nothing', async () => {
     const f = fixture();
     expect(await f.places.propose({ name: 'Harbor map' })).toEqual({
-      parent: f.own,
-      folder: join(f.own, 'harbor-map'),
+      parent: shortenHome(f.own),
+      folder: shortenHome(join(f.own, 'harbor-map')),
     });
     expect(await f.places.propose({ name: '' })).toEqual({
-      parent: f.own,
-      folder: f.own,
+      parent: shortenHome(f.own),
+      folder: shortenHome(f.own),
     });
     expect(existsSync(f.own)).toBe(false);
   });
@@ -112,7 +117,7 @@ describe('a new folder', () => {
     mkdirSync(join(f.own, 'Harbor-Map'), { recursive: true });
     writeFileSync(join(f.own, 'Harbor-Map', 'mine.md'), 'mine');
     expect(await f.places.propose({ name: 'Harbor map' })).toMatchObject({
-      folder: join(f.own, 'harbor-map-2'),
+      folder: shortenHome(join(f.own, 'harbor-map-2')),
     });
     expect(
       await Promise.all([
@@ -174,17 +179,21 @@ describe('a new folder', () => {
     mkdirSync(parent);
     f.places.remember(parent);
     const later = new ProjectPlaces(f.home, () => []);
-    expect((await later.propose({ name: 'Harbor map' })).parent).toBe(parent);
+    expect((await later.propose({ name: 'Harbor map' })).parent).toBe(
+      shortenHome(parent),
+    );
     // The page offers the way back, and an emptied field is the same as it.
     expect(await later.propose({ name: 'Harbor map' })).toMatchObject({
-      usual: f.own,
+      usual: shortenHome(f.own),
     });
     expect(await later.propose({ name: 'Harbor map', parent: '' })).toEqual({
-      parent: f.own,
-      folder: join(f.own, 'harbor-map'),
+      parent: shortenHome(f.own),
+      folder: shortenHome(join(f.own, 'harbor-map')),
     });
     f.places.remember(join(f.root, 'gone'));
-    expect((await later.propose({ name: 'Harbor map' })).parent).toBe(f.own);
+    expect((await later.propose({ name: 'Harbor map' })).parent).toBe(
+      shortenHome(f.own),
+    );
   });
 
   test('a finished folder replaces nothing, not even an empty one', async () => {

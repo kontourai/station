@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { shortenHome } from '../../../utils/paths.js';
 import {
   ProjectCreationService,
   requestedProjectPublisher,
@@ -479,7 +480,7 @@ describe('a Project’s folder where people find it', () => {
     expect(project).not.toHaveProperty('parentDirectory');
     expect(readdirSync(join(f.parent, 'harbor-map'))).toEqual(['mine.md']);
     expect((await f.places.propose({ name: 'Notes' })).folder).toBe(
-      join(f.parent, 'notes'),
+      shortenHome(join(f.parent, 'notes')),
     );
   });
 
@@ -690,6 +691,8 @@ test('a cloned repository named with ~ is found by its real folder', async () =>
     expect.objectContaining({ workingDirectory: folder }),
     'reserved',
     'chosen',
+    // It names its folder, so nothing is said about a new one.
+    {},
   );
 
   await publish('reserved', {

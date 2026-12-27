@@ -57,6 +57,7 @@ import {
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../../utils/internal-api-token.js';
 import { createLogger } from '../../../utils/logger.js';
+import { shortenHome } from '../../../utils/paths.js';
 import { createProjectRoutes } from '../projects.js';
 
 const roots: string[] = [];
@@ -347,9 +348,9 @@ test('where a new Project goes is told to the operator only, and choosing it nee
   expect(await ask(f.operator.credential, f.folderA)).toEqual({
     available: true,
     folder: {
-      parent: f.folderA,
-      folder: join(f.folderA, 'harbor-map'),
-      usual: `${f.projectHome}-projects`,
+      parent: shortenHome(f.folderA),
+      folder: shortenHome(join(f.folderA, 'harbor-map')),
+      usual: shortenHome(`${f.projectHome}-projects`),
     },
   });
   expect(await ask(f.operator.credential, f.projectHome)).toMatchObject({
