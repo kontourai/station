@@ -826,9 +826,9 @@ test('an engine Station downloads waits for another installation: said at the pr
   ).toHaveLength(1);
 });
 
-test('a download that runs says how far it is, and that it can’t be stopped', async () => {
+test('a download shows how far it is, also after leaving the page and coming back', async () => {
   const { install } = bundleView.hostAuth;
-  serve({
+  const at = (receivedBytes: number, totalBytes?: number) => ({
     ...bundleView,
     hostAuth: {
       ...bundleView.hostAuth,
@@ -837,18 +837,37 @@ test('a download that runs says how far it is, and that it can’t be stopped', 
         state: {
           kind: 'installing',
           startedAt: '2026-11-13T10:00:01.000Z',
-          receivedBytes: 3_000_000,
-          totalBytes: 54_000_000,
+          receivedBytes,
+          ...(totalBytes ? { totalBytes } : {}),
         },
       },
     },
   });
-  renderPanel();
+  // Its size isn't known yet: a bar without a number.
+  let now = at(0);
+  const calls = serve(bundleView, (call) =>
+    call.path.endsWith('/sign-in') ? { data: now } : undefined,
+  );
+  const page = renderPanel();
+  const bar = () =>
+    screen.findByRole<HTMLProgressElement>('progressbar', {
+      name: 'Download of Kiro (KAS, no CLI)',
+    });
+  expect((await bar()).hasAttribute('value')).toBe(false);
+  expect(screen.queryByText(/ MB$/)).toBeNull();
+  expect(screen.getByText('This finishes by itself.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^(Install|Stop)/ })).toBeNull();
+  now = at(3_400_000, 54_000_000);
   expect(
-    await screen.findByText(
-      /3\.0 MB of 54\.0 MB\. It ends by itself and can’t be stopped\./,
-    ),
+    await screen.findByText('3 of 54 MB', undefined, { timeout: 5_000 }),
   ).toBeTruthy();
+  page.unmount();
+  now = at(20_000_000, 54_000_000);
+  renderPanel();
+  expect(await screen.findByText('20 of 54 MB')).toBeTruthy();
+  expect((await bar()).value).toBe(20_000_000);
+  expect(screen.getByText('This finishes by itself.')).toBeTruthy();
+  expect(calls.every((call) => call.method === 'GET')).toBe(true);
 });
 
 test('Identity Center needs a start URL and region before it can start', async () => {
