@@ -222,7 +222,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.new-project-modal__namesake--refused {
+.new-project-modal__hint.new-project-modal__namesake--refused {
   color: var(--st-danger-ink);
 }
 
