@@ -199,15 +199,6 @@
   background: var(--st-overlay);
 }
 
-.new-project-modal__error {
-  padding: var(--k-space-3) var(--k-space-4);
-  border: 1px solid var(--error-border);
-  border-radius: 12px;
-  background: var(--error-bg);
-  color: var(--error-text);
-  font-size: var(--k-text-md);
-}
-
 /* Field-level refusal (4-HOME-007/008): sits under the input it belongs to,
    not in the form-wide error block, so the message names the field. */
 .new-project-modal__field-error {

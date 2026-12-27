@@ -1,11 +1,11 @@
 import type { NewProjectFolder } from '@kontourai/station-contracts/project';
 import { getJson, readEnvelopeOrThrow } from '@kontourai/station-sdk';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 
-/** How long typing has to stop before Station looks whether a name is free. */
-const SETTLE_MS = 250;
+/** While a name is typed the line follows it this often, not at every key. */
+const FOLLOW_MS = 200;
 
 /** What the Station said, and whether it is about the name that stands there. */
 export type NewProjectPlace = NewProjectFolder & { current: boolean };
@@ -31,11 +31,21 @@ export function useNewProjectPlace({
     ...(parent ? { parent } : {}),
   }).toString();
   const [settled, setSettled] = useState(search);
+  const latest = useRef(search);
   useEffect(() => {
-    if (search === settled) return;
-    const timer = window.setTimeout(() => setSettled(search), SETTLE_MS);
+    latest.current = search;
+  }, [search]);
+  // Another key doesn't start the wait again, or the line would stand still
+  // until typing stops.
+  const behind = search !== settled;
+  useEffect(() => {
+    if (!behind) return;
+    const timer = window.setTimeout(
+      () => setSettled(latest.current),
+      FOLLOW_MS,
+    );
     return () => window.clearTimeout(timer);
-  }, [search, settled]);
+  }, [behind]);
   const asked = useQuery({
     queryKey: [
       'new-project-folder',

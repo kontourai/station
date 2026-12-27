@@ -2331,6 +2331,23 @@ describe('NewProjectModal: one question, three sources', () => {
     const name = (value: string) =>
       fireEvent.change(screen.getByLabelText('Name'), { target: { value } });
 
+    test('follows the name while it is typed, without waiting for the end', async () => {
+      folders();
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      name('Harbor');
+      await waitFor(() => expect(line()).toContain('~/Station/harbor'));
+      let typed = 'Harbor';
+      await waitFor(
+        () => {
+          // Another key at every look, faster than the line asks.
+          typed += 's';
+          name(typed);
+          expect(line()).toMatch(/harbors+Change$/);
+        },
+        { interval: 50 },
+      );
+    });
+
     test('is said under the name, follows it, and is where the Project is made', async () => {
       folders();
       render(<NewProjectModal isOpen onClose={onCloseMock} />);
@@ -2506,8 +2523,31 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(repositoryFixture.mutate).not.toHaveBeenCalled();
   });
 
+  test('a clone whose Project is refused keeps the form, and says why at the button', async () => {
+    stationClones({ kind: 'ready', checkout: '/work/notes-api' });
+    createProjectMock.mockRejectedValueOnce(
+      new Error('There is no room left on this computer.'),
+    );
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('https://git.example.com/acme/notes-api.git');
+    fireEvent.click(createProjectButton());
+    const why = await screen.findByText(
+      'There is no room left on this computer.',
+    );
+    // Outside the part that scrolls, so it is in sight with the button.
+    expect(why.closest('.new-project-modal__draft-scroll')).toBeNull();
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+      'Notes API',
+    );
+    expect(onCloseMock).not.toHaveBeenCalled();
+  });
+
   test('one Create clones the repository and then makes the project in the clone', async () => {
     stationClones({ kind: 'ready', checkout: '/work/notes-api' });
+    // What the folder field's check answers here: it was asked about the
+    // folder from before the clone, and that question was dropped.
+    validateDirectoryMock.mockResolvedValue({ error: null });
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
     chooseClone();
     typeCloneUrl('https://git.example.com/acme/notes-api.git');
@@ -2532,8 +2572,6 @@ describe('NewProjectModal: one question, three sources', () => {
       repositoryAcquisitionId: requestId,
     });
     await waitFor(() => expect(setProjectMock).toHaveBeenCalled());
-    // The folder's own check still asks about the folder before the clone.
-    expect(validateDirectoryMock).not.toHaveBeenCalled();
     // The person never meets an operation id or a "use this checkout" step.
     expect(screen.queryByText(/Operation/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Use this copy/ })).toBeNull();
