@@ -95,7 +95,7 @@ export function RepositoryProviderRecovery({
         authority={authority}
         stationName={stationName}
         title="Your GitHub repositories"
-        startNow={missing}
+        startNow={toolReady}
         onSignedIn={onRetry}
       />
     );

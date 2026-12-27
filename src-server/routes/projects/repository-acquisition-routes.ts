@@ -33,20 +33,26 @@ export function createRepositoryAcquisitionRoutes(
   const app = new Hono();
   // Signs this computer's `gh` in, so only the operator in person may start,
   // read or end it: the answer carries the code to approve.
-  app.on(
-    ['GET', 'POST', 'DELETE'],
-    '/repository-providers/github/sign-in',
-    async (c) => {
+  const githubSignIn =
+    (press?: (manager: GitHubSignInManager, current: () => boolean) => void) =>
+    async (c: Context) => {
       const mayOperateNow = () => mayOperate(c.req.raw);
       if (!mayOperateNow()) return denied(c);
       const manager = signIn();
-      if (c.req.method === 'POST') manager.start(mayOperateNow);
-      else if (c.req.method === 'DELETE') manager.cancel();
+      press?.(manager, mayOperateNow);
       return guardProjectResponse(
         c.json({ success: true, data: await manager.view() }),
         async () => mayOperateNow() && !c.req.raw.signal.aborted,
       );
-    },
+    };
+  app.get('/repository-providers/github/sign-in', githubSignIn());
+  app.post(
+    '/repository-providers/github/sign-in',
+    githubSignIn((manager, current) => manager.start(current)),
+  );
+  app.delete(
+    '/repository-providers/github/sign-in',
+    githubSignIn((manager) => manager.cancel()),
   );
   app.get('/repository-providers/github/account', async (c) => {
     const current = () => mayOperate(c.req.raw) && !c.req.raw.signal.aborted;
