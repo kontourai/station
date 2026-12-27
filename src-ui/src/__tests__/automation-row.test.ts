@@ -139,7 +139,7 @@ describe('status and flag', () => {
       runId: 'r-1',
     };
     expect(automationStatus(job({ stoppedAtTool }), false, now)).toBe(
-      attentionKindLabel('automation-stopped'),
+      attentionKindLabel({ kind: 'automation-stopped' }),
     );
     expect(
       automationStatus(job({ stoppedAtTool, enabled: false }), false, now),

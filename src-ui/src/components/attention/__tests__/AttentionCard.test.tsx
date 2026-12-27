@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import type { TaskQuestionAttentionItem } from '@kontourai/station-contracts/attention';
 import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
 import {
   AMBIGUOUS_AGENT_MODEL_CONNECTION_MESSAGE,
@@ -18,7 +19,6 @@ import type {
   PullRequestFeedbackAttentionItem,
   SessionFailedAttentionItem,
   SetupIncompleteAttentionItem,
-  TaskQuestionAttentionItem,
 } from '@kontourai/station-sdk';
 import { evaluateFlowGate } from '@kontourai/station-sdk';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
