@@ -868,7 +868,9 @@ Choose **All work** on Home or in command search to see open Tasks across
 Projects. Tasks that need you come first. Search by title or filter by
 Project and state. **All states** includes done and canceled Tasks. The
 count includes every matching Task, even before you choose **Show more**.
-Select a title to open the Task.
+Select a title to open the Task. If you have no Tasks yet, **Choose a Project**
+opens the new Task form in the Project you select. If there are no Projects
+you can use, start with **New Project**.
 
 On a personal Station with the **Work map** preview enabled, **Follow-ups**
 on All work opens your saved reminders and linked work. Choose a Project

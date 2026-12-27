@@ -12,11 +12,12 @@ import {
 } from '@kontourai/station-sdk';
 import { Input, Select, Tooltip } from '@kontourai/ui/react';
 import { useMemo } from 'react';
+import { ActionOverflowMenu } from '../components/ActionOverflowMenu';
 import { Button } from '../components/Button';
 import { Count } from '../components/Count';
 import { InlineLink } from '../components/InlineLink';
 import { AgentIcon } from '../components/icons/AgentIcon';
-import { SearchGlyph } from '../components/icons/Glyph';
+import { ArrowDownGlyph, SearchGlyph } from '../components/icons/Glyph';
 import { usePageHeader } from '../components/page-frame';
 import { StatusChip } from '../components/StatusChip';
 import {
@@ -101,7 +102,7 @@ export default function AllWorkPage() {
   const sessions = useOrchestrationSessionsQuery();
   const agents = useAgents();
   const flags = useSurfaceVisibilityFlags();
-  const { updateParams } = useNavigation();
+  const { updateParams, navigate, setLayout } = useNavigation();
   const params = new URLSearchParams(useProjectSearch());
   const query = params.get('q') ?? '';
   const project = params.get('project') ?? '';
@@ -128,9 +129,11 @@ export default function AllWorkPage() {
   );
   const projectsById = new Map<string, string>();
   const names = new Map<string, string>();
+  const writable = new Set<string>();
   if (!isStationReadAccessRefusal(projects.error)) {
     for (const p of projects.data ?? []) {
       projectsById.set(p.id, p.slug);
+      if (p.kind !== 'member-project' && !p.lifecycle) writable.add(p.slug);
       names.set(p.slug, p.name || p.slug);
     }
   }
@@ -178,6 +181,24 @@ export default function AllWorkPage() {
   function filter(change: Record<string, string | null>) {
     updateParams({ ...change, show: null });
   }
+  const projectPicker = (
+    <Select
+      aria-label="Project"
+      value={project}
+      onChange={(e) => filter({ project: e.target.value || null })}
+    >
+      <option value="">All Projects</option>
+      {project && !choices.includes(project) && (
+        <option value={project}>Project unavailable</option>
+      )}
+      {choices.map((id) => (
+        <option key={id} value={id}>
+          {names.get(id)}
+        </option>
+      ))}
+    </Select>
+  );
+  const destinations = choices.filter((id) => writable.has(id));
   const agentsById = new Map(
     agents.map((agent) => [String(agent.slug), agent]),
   );
@@ -210,62 +231,69 @@ export default function AllWorkPage() {
         />
       )}
 
-      <div className="all-work__filters">
-        <div className="all-work__search">
-          <SearchGlyph />
-          <Input
-            type="search"
-            aria-label="Find a Task"
-            placeholder="Find a Task"
-            value={query}
-            onChange={(e) => filter({ q: e.target.value || null })}
-          />
+      {rows.length > 0 && (
+        <div className="all-work__filters">
+          <div className="all-work__search">
+            <SearchGlyph />
+            <Input
+              type="search"
+              aria-label="Find a Task"
+              placeholder="Find a Task"
+              value={query}
+              onChange={(e) => filter({ q: e.target.value || null })}
+            />
+          </div>
+          {projectPicker}
+          <Select
+            aria-label="Task state"
+            value={state}
+            onChange={(e) =>
+              filter({
+                state: e.target.value === 'open' ? null : e.target.value,
+              })
+            }
+          >
+            <option value="open">Open</option>
+            <option value="all">All states</option>
+            {groups.map((group) => (
+              <option key={group} value={group}>
+                {taskBoardGroupLabel(group)}
+              </option>
+            ))}
+          </Select>
+          <Button
+            active={needsYou}
+            aria-pressed={needsYou}
+            onClick={() => filter({ filter: needsYou ? null : 'needs-you' })}
+          >
+            Needs you{' '}
+            {sessions.data && !sessions.error && (
+              <Count quiet value={waiting.length} />
+            )}
+          </Button>
         </div>
-        <Select
-          aria-label="Project"
-          value={project}
-          onChange={(e) => filter({ project: e.target.value || null })}
-        >
-          <option value="">All Projects</option>
-          {project && !choices.includes(project) && (
-            <option value={project}>Project unavailable</option>
-          )}
-          {choices.map((id) => (
-            <option key={id} value={id}>
-              {names.get(id)}
-            </option>
-          ))}
-        </Select>
-        <Select
-          aria-label="Task state"
-          value={state}
-          onChange={(e) =>
-            filter({ state: e.target.value === 'open' ? null : e.target.value })
-          }
-        >
-          <option value="open">Open</option>
-          <option value="all">All states</option>
-          {groups.map((group) => (
-            <option key={group} value={group}>
-              {taskBoardGroupLabel(group)}
-            </option>
-          ))}
-        </Select>
-        <Button
-          active={needsYou}
-          aria-pressed={needsYou}
-          onClick={() => filter({ filter: needsYou ? null : 'needs-you' })}
-        >
-          Needs you{' '}
-          {sessions.data && !sessions.error && (
-            <Count quiet value={waiting.length} />
-          )}
-        </Button>
-      </div>
+      )}
       {!rows.length ? (
         <Empty
           label="No Tasks yet"
-          description="Create a Task from a Project."
+          action={
+            destinations.length > 0 ? (
+              <ActionOverflowMenu
+                label="Choose a Project"
+                triggerText="Choose a Project"
+                triggerGlyph={<ArrowDownGlyph />}
+                actions={destinations.map((slug) => ({
+                  key: slug,
+                  label: names.get(slug) ?? slug,
+                  onSelect: () => setLayout(slug, 'tasks', { newTask: true }),
+                }))}
+              />
+            ) : projects.data && !projects.error ? (
+              <Button onClick={() => navigate('/projects/new')}>
+                New Project
+              </Button>
+            ) : undefined
+          }
         />
       ) : !visible.length ? (
         <FilteredEmpty
@@ -331,7 +359,10 @@ export default function AllWorkPage() {
         </div>
       )}
       {flags.has('work-follow-up') && (!project || names.has(project)) && (
-        <LazyWorkMap slug={project || undefined} />
+        <LazyWorkMap
+          slug={project || undefined}
+          projectPicker={!rows.length && projectPicker}
+        />
       )}
     </div>
   );

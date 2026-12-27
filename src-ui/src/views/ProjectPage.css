@@ -296,9 +296,21 @@
   margin-bottom: var(--k-space-3);
 }
 
-.project-page__task-options {
-  margin-top: var(--k-space-1);
-  grid-column: 1 / -1;
+.project-page__task-form[data-expanded] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-3);
+}
+
+.project-page__task-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+
+.project-page__task-actions .action-row {
+  margin-inline-start: auto;
 }
 
 .project-page__task-form button[aria-expanded] {
@@ -328,10 +340,6 @@
 @media (max-width: 768px) {
   .project-page__task-form {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .project-page__task-form .action-row {
-    justify-content: space-between;
   }
 }
 

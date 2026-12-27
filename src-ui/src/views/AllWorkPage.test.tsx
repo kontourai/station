@@ -12,6 +12,7 @@ const data = vi.hoisted(() => ({
   error: null as Error | null,
   refetch: vi.fn(),
   navigate: vi.fn(),
+  setLayout: vi.fn(),
 }));
 
 vi.mock('@kontourai/station-sdk', async (load) => ({
@@ -55,13 +56,23 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => data.previews,
 }));
 vi.mock('./work-follow-up/LazyWorkMap', () => ({
-  LazyWorkMap: ({ slug }: { slug?: string }) => (
-    <span>Follow-ups for {slug ?? 'all'}</span>
+  LazyWorkMap: ({
+    slug,
+    projectPicker,
+  }: {
+    slug?: string;
+    projectPicker?: import('react').ReactNode;
+  }) => (
+    <>
+      {projectPicker}
+      <span>Follow-ups for {slug ?? 'all'}</span>
+    </>
   ),
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({
     navigate: data.navigate,
+    setLayout: data.setLayout,
     updateParams: (changes: Record<string, string | null>) => {
       const url = new URL(location.href);
       for (const [k, v] of Object.entries(changes)) {
@@ -200,6 +211,29 @@ test('the current run names the reviewer, with the assigned agent on a Task ques
   });
   expect(screen.getAllByRole('link')).toHaveLength(2);
   expect(within(review).getByText('Website')).toBeTruthy();
+});
+
+test('Choose a Project opens the empty Project’s Tasks with the new title ready', async () => {
+  data.tasks = [];
+  render(<AllWorkPage />);
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(screen.queryByRole('button', { name: /Needs you/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Choose a Project' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Website' }));
+  expect(data.setLayout).toHaveBeenCalledWith('web', 'tasks', {
+    newTask: true,
+  });
+});
+
+test('a Project with only finished Tasks still has all filters', () => {
+  data.tasks = [task('Old receipt', 'done')];
+  render(<AllWorkPage />);
+  expect(screen.getByText('No matching Tasks')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Task state'), {
+    target: { value: 'all' },
+  });
+  expect(screen.getByRole('link', { name: /Old receipt/ })).toBeTruthy();
 });
 
 test('saved follow-ups can be reached for a Project even when it has no Tasks', () => {

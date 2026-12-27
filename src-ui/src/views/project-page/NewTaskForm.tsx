@@ -42,6 +42,7 @@ export function NewTaskForm({
     <form
       ref={form}
       className="project-page__task-form"
+      data-expanded={more || undefined}
       aria-label="New Task"
       onSubmit={(event) => {
         event.preventDefault();
@@ -55,29 +56,6 @@ export function NewTaskForm({
         placeholder="Task title"
         aria-label="Task title"
         disabled={pending}
-      />
-      <ActionRow
-        overflowLabel="Task options"
-        secondary={
-          <Button
-            type="button"
-            variant="secondary"
-            aria-expanded={more}
-            aria-controls={id}
-            onClick={() => setMore(!more)}
-          >
-            {more ? 'Less' : 'More'}
-          </Button>
-        }
-        primary={
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={!draft.title.trim() || pending}
-          >
-            Create
-          </Button>
-        }
       />
       <div className="project-page__task-options" id={id} hidden={!more}>
         <div className="content-stack">
@@ -111,24 +89,50 @@ export function NewTaskForm({
               </Select>
             </Field>
           )}
-          <div>
-            <Button
-              type="button"
-              disabled={pending}
-              onClick={() =>
-                requestTaskShaping({
-                  projectSlug: slug,
-                  initialPrompt:
-                    [draft.title.trim(), draft.plan.trim()]
-                      .filter(Boolean)
-                      .join('\n\n') || undefined,
-                })
-              }
-            >
-              Plan in chat
-            </Button>
-          </div>
         </div>
+      </div>
+      <div className="project-page__task-actions">
+        <Button
+          type="button"
+          variant="secondary"
+          aria-expanded={more}
+          aria-controls={id}
+          onClick={() => setMore(!more)}
+        >
+          {more ? 'Less' : 'More'}
+        </Button>
+        <ActionRow
+          overflowLabel="Task options"
+          align="end"
+          secondary={
+            more && (
+              <Button
+                type="button"
+                disabled={pending}
+                onClick={() =>
+                  requestTaskShaping({
+                    projectSlug: slug,
+                    initialPrompt:
+                      [draft.title.trim(), draft.plan.trim()]
+                        .filter(Boolean)
+                        .join('\n\n') || undefined,
+                  })
+                }
+              >
+                Plan in chat
+              </Button>
+            )
+          }
+          primary={
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={!draft.title.trim() || pending}
+            >
+              Create
+            </Button>
+          }
+        />
       </div>
     </form>
   );

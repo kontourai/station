@@ -2,6 +2,15 @@
   container-type: inline-size;
 }
 
+.all-work > .empty.empty--compact {
+  padding-inline: 0;
+}
+
+.all-work > .empty .button--link {
+  padding-inline-end: 0;
+  border-inline-end-width: 0;
+}
+
 .all-work__filters {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 12rem) minmax(0, 10rem) auto;

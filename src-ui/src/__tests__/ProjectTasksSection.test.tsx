@@ -1098,6 +1098,17 @@ describe('ProjectTasksSection', () => {
     fireEvent.change(form.getByLabelText('Agent'), {
       target: { value: 'builder' },
     });
+    const fieldsAndActions = screen
+      .getByRole('form', { name: 'New Task' })
+      .querySelectorAll('input,textarea,select,button');
+    expect([...fieldsAndActions]).toEqual([
+      form.getByLabelText('Task title'),
+      form.getByLabelText('Plan'),
+      form.getByLabelText('Agent'),
+      form.getByRole('button', { name: 'Less' }),
+      form.getByRole('button', { name: 'Plan in chat' }),
+      form.getByRole('button', { name: 'Create' }),
+    ]);
     fireEvent.click(form.getByRole('button', { name: 'Less' }));
     fireEvent.click(form.getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(showToast).toHaveBeenCalled());
