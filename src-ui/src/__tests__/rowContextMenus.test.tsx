@@ -9,6 +9,7 @@ import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   createEvent,
   fireEvent,
@@ -140,6 +141,23 @@ describe('an automation row', () => {
     expect(onOpen).not.toHaveBeenCalled();
   });
 
+  test('a hold leaves the automation name to the platform', () => {
+    list();
+    const name = screen.getByRole('link', { name: 'Morning digest' });
+    vi.useFakeTimers();
+    try {
+      fireEvent.pointerDown(name, { pointerType: 'touch', button: 0 });
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+      expect(rightClick(name)).toBe(false);
+      fireEvent.pointerUp(name, { pointerType: 'touch' });
+      expect(screen.queryByRole('menu')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test('a run in progress refuses Run now there too', () => {
     list({ isRunning: () => true });
     rightClick(screen.getByRole('link', { name: 'Morning digest' }));
@@ -262,7 +280,10 @@ test('an Inbox message opens its ⋯ on a right-click but not on a finger’s ho
   const dismiss = vi.fn();
   render(
     <NotificationHistoryRow
-      items={[{ id: 'mute', label: 'Mute this agent', onSelect: dismiss }]}
+      items={[
+        { id: 'snooze', label: 'Snooze', unavailable: true, onSelect: dismiss },
+        { id: 'mute', label: 'Mute this agent', onSelect: dismiss },
+      ]}
       title="Build finished"
       label="Update"
       mark={{ tone: 'neutral', Glyph: () => null }}
@@ -278,7 +299,15 @@ test('an Inbox message opens its ⋯ on a right-click but not on a finger’s ho
   fireEvent.pointerUp(body, { pointerType: 'touch', button: 0 });
   expect(rightClick(body)).toBe(true);
   // What the message is for comes first.
-  expect(rows('Message actions')).toEqual(['Open chat', 'Mute this agent']);
+  expect(rows('Message actions')).toEqual([
+    'Open chat',
+    'Snooze',
+    'Mute this agent',
+  ]);
+  const snooze = screen.getByRole('menuitem', { name: 'Snooze' });
+  expect(snooze.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(snooze);
+  expect(dismiss).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('menuitem', { name: 'Mute this agent' }));
   expect(dismiss).toHaveBeenCalledTimes(1);
 });

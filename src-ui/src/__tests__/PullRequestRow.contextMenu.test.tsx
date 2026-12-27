@@ -121,6 +121,9 @@ describe('pull request row context menu', () => {
     act(() => {
       vi.advanceTimersByTime(200);
     });
+    expect(
+      screen.queryByRole('menuitem', { name: 'Open pull request' }),
+    ).toBeNull();
     // Inside the 700ms swallow window. The menu is a body portal, but React
     // bubbles its events through the row: this click is the menu's, not the
     // hold's trailing one.

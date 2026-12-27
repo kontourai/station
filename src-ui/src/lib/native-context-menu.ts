@@ -26,6 +26,11 @@ interface PlatformMenuEvent {
   clientY: number;
 }
 
+export function isTouchContextMenu(event: MouseEvent) {
+  const { pointerType } = event as Partial<PointerEvent>;
+  return pointerType === 'touch' || pointerType === 'pen';
+}
+
 /**
  * Whether the press is on a link inside an item that leads somewhere else, so
  * the link's own menu (open in a new tab, copy the address) is the one meant.
@@ -118,17 +123,35 @@ export function rowButtons(group?: Element | null) {
   if (group?.getAttribute('data-row-buttons') === 'last') controls.reverse();
   return controls.map((control, index) => {
     const box = control instanceof HTMLInputElement ? control : undefined;
+    const disabled = control.matches(':disabled, [aria-disabled="true"]');
+    const description = control.getAttribute('aria-describedby');
+    const disabledReason = disabled
+      ? description
+          ?.split(/\s+/)
+          .map((id) => document.getElementById(id)?.textContent)
+          .join(' ')
+          .trim() ||
+        control.title ||
+        undefined
+      : undefined;
     return {
       key: `row-${index}`,
       label:
         (box?.closest('label') ?? control).textContent?.trim() ||
         (control.getAttribute('aria-label') ?? ''),
-      disabled: control.matches(':disabled, [aria-disabled="true"]'),
+      disabled,
+      disabledReason,
       checked: box?.checked,
       tone: control.hasAttribute('data-danger')
         ? ('danger' as const)
         : undefined,
-      onSelect: () => control.click(),
+      onSelect: () => {
+        if (
+          control.isConnected &&
+          !control.matches(':disabled, [aria-disabled="true"]')
+        )
+          control.click();
+      },
     };
   });
 }

@@ -12,6 +12,7 @@ import {
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import type { ContextMenuPoint } from '../hooks/useContextMenuGesture';
 import {
+  isTouchContextMenu,
   onInnerLink,
   rowButtons,
   wantsNativeContextMenu,
@@ -559,7 +560,7 @@ export function ActionOverflowMenu({
     const onContextMenu = (event: MouseEvent) => {
       if (
         event.defaultPrevented ||
-        (event as Partial<PointerEvent>).pointerType === 'touch' ||
+        isTouchContextMenu(event) ||
         wantsNativeContextMenu(event) ||
         onInnerLink(event.target, row)
       )

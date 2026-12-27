@@ -94,7 +94,6 @@ export function NotificationHistoryRow({
     actions: contextMenuActions(menuItems, () =>
       menuHost.current?.querySelector('button'),
     ),
-    touchHold: false,
   });
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the row's `⋯` is the keyboard's way to the same menu.

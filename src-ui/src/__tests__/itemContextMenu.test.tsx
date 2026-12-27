@@ -25,8 +25,13 @@ import {
   useItemContextMenu,
 } from '../components/ContextMenu';
 import { useContextMenuGesture } from '../hooks/useContextMenuGesture';
+import { selectTextAt } from './selection-stub';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.getSelection()?.removeAllRanges();
+  vi.restoreAllMocks();
+});
 
 const pin = vi.fn();
 
@@ -279,6 +284,27 @@ describe('an item with only buttons', () => {
     expect(document.activeElement).toBe(card);
   });
 
+  test('Escape only closes the menu and never selects the focused command', () => {
+    const action = vi.fn();
+    const parentKey = vi.fn();
+    render(
+      <dialog open onKeyDown={parentKey}>
+        <ButtonsItem
+          actions={[{ key: 'run', label: 'Run', onSelect: action }]}
+        />
+      </dialog>,
+    );
+    const card = screen.getByRole('button', { name: 'Card' });
+    rightClick(card);
+    const run = screen.getByRole('menuitem', { name: 'Run' });
+    expect(document.activeElement).toBe(run);
+    fireEvent.keyDown(run, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(card);
+    expect(parentKey).not.toHaveBeenCalled();
+    expect(action).not.toHaveBeenCalled();
+  });
+
   test('with none, the platform keeps its menu', () => {
     render(<ButtonsItem actions={[]} />);
     expect(rightClick(screen.getByTestId('card'))).toBe(false);
@@ -313,12 +339,8 @@ describe('a row marked for its ⋯', () => {
     Object.defineProperty(finger, 'pointerType', { value: 'touch' });
     fireEvent(text, finger);
     expect(finger.defaultPrevented).toBe(false);
-    const range = document.createRange();
-    range.selectNodeContents(text);
-    range.getClientRects = () => [new DOMRect(0, 0, 99, 99)] as never;
-    getSelection()!.addRange(range);
+    selectTextAt(text, { left: 0, top: 0, right: 99, bottom: 99 });
     expect(rightClick(text)).toBe(false);
-    getSelection()!.removeAllRanges();
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
@@ -364,6 +386,38 @@ describe('a row marked for its ⋯', () => {
     // The ⋯ itself keeps to what is folded behind it.
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
     expect(listed()).toEqual(['Copy']);
+  });
+
+  test('a disabled button keeps its explanation and pressing it leaves the menu open', () => {
+    const start = vi.fn();
+    render(
+      <div data-row-menu="">
+        <p id="blocked">A run is already active</p>
+        <ActionRow
+          primary={
+            <button
+              type="button"
+              aria-disabled="true"
+              aria-describedby="blocked"
+              onClick={start}
+            >
+              Start
+            </button>
+          }
+          overflow={[{ key: 'edit', label: 'Edit', onSelect: pin }]}
+          overflowLabel="More"
+        />
+      </div>,
+    );
+    rightClick(screen.getByText('A run is already active'));
+    const item = screen.getByRole('menuitem', {
+      name: 'Start',
+      description: 'A run is already active',
+    });
+    expect(item.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(item);
+    expect(start).not.toHaveBeenCalled();
+    expect(screen.getByRole('menu')).toBeTruthy();
   });
 
   test('a switch beside the ⋯ is listed with its state', () => {

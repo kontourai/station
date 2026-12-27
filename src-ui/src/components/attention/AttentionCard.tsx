@@ -200,7 +200,6 @@ export function AttentionCard({
     actions: contextMenuActions(rowMenuItems, () =>
       cardRef.current?.querySelector('.row-menu button'),
     ),
-    touchHold: false,
   });
   useEffect(() => {
     if (!focused) return;

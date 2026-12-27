@@ -39,7 +39,7 @@ interface PageRowProps {
    * stretched over the content when a separate action is present.
    */
   onSelect?: () => void;
-  /** The row's own menu (`useItemContextMenu`, `useRowMenuGesture`). */
+  /** The row's own menu (`useItemContextMenu`). */
   gesture?: ContextMenuGestureHandlers;
 }
 
@@ -83,7 +83,7 @@ export function PageRow({
   const words = to ? (
     <InlineLink
       to={to}
-      itemLink
+      itemLink={Boolean(gesture)}
       className="page-row__link"
       aria-describedby={describedBy}
       onNavigate={onNavigate}

@@ -75,6 +75,7 @@ function TaskTitleMenuArea({
   children: ReactNode;
 }) {
   const gesture = useContextMenuGesture({
+    touchHold: false,
     onOpen: (_title, point) => menu.current?.open(point) ?? false,
   });
   return (

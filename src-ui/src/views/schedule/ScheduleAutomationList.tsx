@@ -245,6 +245,7 @@ function AutomationRow({
   const { navigate } = useNavigation();
   const menu = useRef<OverflowMenuHandle>(null);
   const gesture = useContextMenuGesture({
+    touchHold: false,
     onOpen: (_row, point) =>
       menu.current?.open(point, [
         { key: 'open', label: 'Open automation', onSelect: () => onOpen(job) },

@@ -45,6 +45,7 @@ export function contextMenuActions(
     group: item.group,
     hint: item.hint,
     disabled: item.disabled,
+    unavailable: item.unavailable,
     tone: item.danger ? 'danger' : undefined,
     onSelect: () => {
       const button = trigger();

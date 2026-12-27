@@ -848,9 +848,10 @@ success.
 
 ### Context menus and holds
 
-A right-click, the keyboard's context-menu key, or a touch hold on an item opens
-the menu that item already has, at the pointer. It adds no item actions that are
-not reachable another way. There are four ways to wire it:
+A right-click opens the item's own menu at the pointer. The menu key or
+Shift+F10 opens it from the keyboard. Keep existing touch gestures, including
+text selection and scrolling. Only wire a hold where the item already uses one.
+There are four ways to connect a menu.
 
 - **The item has a `⋯`.** Give
   [`ActionOverflowMenu`](../../src-ui/src/components/ActionOverflowMenu.tsx) a
@@ -885,7 +886,8 @@ confirmation come with it: Task moves are `taskStatusMoves` and
 `useTaskStatusMove`. A phone inbox row's hold opens its Details sheet; in the
 phone Chats list it selects the row.
 
-A menu opened at a point closes on Escape, an outside press or scrolling. A
+Escape closes the menu and returns focus without choosing an action. An outside
+press or a wheel gesture on the backdrop closes a menu opened at a point. A
 right-click elsewhere closes it and opens that item's menu instead.
 
 macOS raises no `contextmenu` for the menu key or Shift+F10.
@@ -913,10 +915,10 @@ selectable text: chat messages and Inbox messages open their menu only on a
 mouse right-click, because a held finger there selects text. `useLongPress` is a different
 gesture: one control whose click it owns, plus a second act behind a hold.
 
-A link inside an item keeps its own menu when it leads somewhere else, such as a
-pull request in an Inbox card. The link that opens the item itself is marked
-`data-item-link` and opens the item's menu. A finger's hold does not look at
-links.
+Links in messages and descriptions keep the browser's menu. Mark only the
+link that opens the row itself with `data-item-link`. A right-click on that name
+opens the row's menu just as it does on the surrounding space. Shift+right-click
+still opens the browser's menu.
 
 [`wantsNativeContextMenu`](../../src-ui/src/lib/native-context-menu.ts) leaves
 three cases to the platform: Shift held on a mouse right-click (`button === 2`),

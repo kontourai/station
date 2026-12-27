@@ -326,9 +326,6 @@ export function AnchoredMenu({
           // backdrop takes the wheel, so a transcript that scrolls itself as
           // it streams closes nothing.
           onWheel={at && onClose}
-          // The finger that opened this menu by holding ends in a mouse press
-          // here; it must not take focus from the menu, which would close it.
-          onMouseDown={(event) => event.preventDefault()}
           onPointerUp={releaseBackdrop}
           onClick={dismissBackdrop}
           onPointerCancel={releaseBackdrop}

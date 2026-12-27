@@ -28,6 +28,8 @@ export interface ContextMenuAction {
   hint?: string;
   /** The row's own control is disabled, so the row is too. */
   disabled?: boolean;
+  disabledReason?: string;
+  unavailable?: boolean;
   onSelect: () => void;
 }
 
@@ -106,16 +108,40 @@ export function ContextMenu({
           <button
             type="button"
             role="menuitem"
-            className={`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}`}
-            disabled={action.disabled}
-            aria-describedby={action.group && groupId(action.group)}
+            className={`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}${action.disabledReason || action.unavailable ? ' action-overflow__row--explained' : ''}`}
+            disabled={action.disabled && !action.disabledReason}
+            aria-disabled={
+              action.unavailable || !!action.disabledReason || undefined
+            }
+            aria-label={action.disabledReason ? action.label : undefined}
+            aria-describedby={
+              [
+                action.group && groupId(action.group),
+                action.disabledReason && `${id}-reason-${index}`,
+              ]
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
             onClick={(event) => {
               event.stopPropagation();
+              if (action.unavailable || action.disabled) return;
               onClose();
               action.onSelect();
             }}
           >
-            {action.label}
+            {action.disabledReason ? (
+              <span className="action-overflow__row-text">
+                <span>{action.label}</span>
+                <span
+                  id={`${id}-reason-${index}`}
+                  className="action-overflow__reason"
+                >
+                  {action.disabledReason}
+                </span>
+              </span>
+            ) : (
+              action.label
+            )}
             {action.hint && (
               <span className="action-overflow__hint">{action.hint}</span>
             )}
@@ -127,8 +153,7 @@ export function ContextMenu({
 }
 
 /**
- * A menu at the pointer for an item with no `⋯` handle to open: a right-click,
- * a hold or the menu key lists the item's own actions. Spread `gesture` on the
+ * A menu for an item with no `⋯` handle. Spread `gesture` on the
  * item and render `menu` inside it. The keyboard opens it under what is
  * focused, and closing it puts focus back there.
  *
@@ -139,13 +164,10 @@ export function ContextMenu({
 export function useItemContextMenu({
   label,
   actions,
-  touchHold,
 }: {
   /** The menu's accessible name ("Actions for Fix the dock"). */
   label: string;
   actions: readonly ContextMenuAction[];
-  /** Off where a held finger selects text (`useContextMenuGesture`). */
-  touchHold?: boolean;
 }): { gesture: ContextMenuGestureHandlers; menu: ReactNode } {
   const [open, setOpen] = useState<{
     at: ContextMenuPoint;
@@ -156,7 +178,7 @@ export function useItemContextMenu({
   const enabled = actions.length > 0;
   const gesture = useContextMenuGesture({
     enabled,
-    touchHold,
+    touchHold: false,
     onOpen: (origin, point) => {
       const active = document.activeElement;
       const returnFocus =
