@@ -26699,7 +26699,11 @@ mod tests {
         // A whole marker alone is also what a lost list leaves, and the
         // temporary of a first start that did finish proves nothing either.
         let whole_temporary = (old_temporary.as_str(), EMPTY_STATION_PROFILE_STORE);
-        for files in [vec![marker], vec![marker, whole_temporary]] {
+        for files in [
+            vec![marker],
+            vec![marker, whole_temporary],
+            vec![marker, ("config/profiles.json.lock", "{}")],
+        ] {
             let (_temp, root) = lay(&files);
             let before = names_below(&root);
             assert!(establish_station_profile_store(&root, false).is_err());
