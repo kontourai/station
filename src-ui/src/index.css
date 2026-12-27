@@ -5326,7 +5326,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     flex: 1 1 auto;
     gap: var(--k-space-1);
     min-width: 0;
-    margin-right: 0;
+    /* Every pixel of a phone's row is the name's; its parts clip themselves. */
+    overflow-x: visible;
+    margin-inline: 0;
+    padding-inline: 0;
     white-space: nowrap;
   }
 

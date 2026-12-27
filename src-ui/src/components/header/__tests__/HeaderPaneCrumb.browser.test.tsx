@@ -320,12 +320,19 @@ test('in a narrow window the page name keeps its room and nothing runs under the
     // The Station's button as `HeaderActions` draws it. When the connection
     // drops, the word takes the name's place: the button, the search glyph and
     // the trail stay where they are, and no button leaves the bar.
-    for (const name of ['Studio', 'Workshop computer upstairs']) {
+    // The word has to fit there in this test's fallback font too, so the longest
+    // one goes with a long name.
+    for (const [name, dropped] of [
+      ['Studio', 'Offline'],
+      ['Workshop computer upstairs', 'Reconnecting…'],
+    ] as const) {
       const at = (word: string | null) =>
         page.evaluate(
           ([name, word]) => {
             const bar = document.querySelector('.app-toolbar')!;
             const actions = bar.lastElementChild as HTMLElement;
+            // One row, like the bar's own actions.
+            actions.className = 'app-toolbar__actions';
             actions.style.inlineSize = 'auto';
             actions.innerHTML =
               '<button type="button" class="app-toolbar__icon-btn app-toolbar__conn">' +
@@ -335,7 +342,7 @@ test('in a narrow window the page name keeps its room and nothing runs under the
                 ? ` <span class="app-toolbar__conn-state">${word}</span>`
                 : '') +
               '<svg class="choice-caret" width="12" height="12"></svg></button>' +
-              '<span style="display:inline-block;inline-size:130px"></span>';
+              '<span style="flex:none;inline-size:130px"></span>';
             const box = (selector: string) => {
               const { left, right } = document
                 .querySelector(selector)!
@@ -365,7 +372,7 @@ test('in a narrow window the page name keeps its room and nothing runs under the
         );
       const calm = await at(null);
       expect(calm).toMatchObject({ name: true, word: false, overflow: 0 });
-      expect(await at('Reconnecting…')).toEqual({
+      expect(await at(dropped)).toEqual({
         ...calm,
         name: false,
         word: true,
