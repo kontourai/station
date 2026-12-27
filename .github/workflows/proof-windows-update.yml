@@ -114,14 +114,14 @@ jobs:
     name: Attempt ${{ matrix.attempt }}
     needs: [build, first-start]
     # Three machines at a time in all, so one after the other, whatever the first says.
-    if: ${{ false }} # had its own run: 52165221653
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: windows-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       max-parallel: 3
       matrix:
-        attempt: [0, 1, 2, 3, 4, 5]
+        attempt: [0, 1] # the others had their own run: 52165221653
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }

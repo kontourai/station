@@ -142,7 +142,12 @@ try {
   }
 } catch { Expect $false "the try could not finish: $_ (line $($_.InvocationInfo.ScriptLineNumber))"; Shot "$Attempt-broken" }
 finally { if($holder -and -not $holder.HasExited){ $holder.Kill() } }
-if ($Attempt -notin 3,4) { StopOurs; Expect ([bool](StartStation)) 'the new version starts by hand'; Shot "$Attempt-after" }
+# The lists' files with size, age and beginning: who holds them, or who left them.
+function Held { @(@(Get-ChildItem $env:USERPROFILE -Force -File -Filter '..station.*' -ErrorAction SilentlyContinue)+@(Get-ChildItem (Join-Path $roots[0] 'config') -Force -File -Filter 'profiles*' -ErrorAction SilentlyContinue) | ForEach-Object { $text=try { ([IO.File]::ReadAllText($_.FullName) -replace '\s+',' ') } catch { 'in use' }; "$($_.Name):$($_.Length) bytes, $([int]((Get-Date)-$_.LastWriteTime).TotalSeconds) s old, $($text.Substring(0,[math]::Min(110,$text.Length)))" }) -join ' ## ' }
+if ($Attempt -notin 3,4) { StopOurs; Write-Host "before the start by hand: $(Held)"; $c=[Diagnostics.Stopwatch]::StartNew(); $soon=StartStation 100; Shot "$Attempt-after"
+  # An empty lock that the older version left when it was ended is free after five minutes, and the app then goes on by itself.
+  if(-not $soon){ Write-Host "not ready yet: $(Held)"; $c2=[Diagnostics.Stopwatch]::StartNew(); while($c2.Elapsed.TotalSeconds -lt 330 -and -not $soon){ $s=Servers; $soon=$s.Count -and @(Get-NetTCPConnection -State Listen -OwningProcess $s[0].ProcessId -ErrorAction SilentlyContinue).Count; Start-Sleep 1 }; Shot "$Attempt-after-waiting" }
+  Expect ([bool]$soon) "the new version starts, after $([int]$c.Elapsed.TotalSeconds) s $(if(-not $soon){Held})"; Expect (@(Get-Process -Name (AppExe).BaseName -ErrorAction SilentlyContinue).Count -eq 1) 'and is there once' }
 $logs=Join-Path $env:LOCALAPPDATA 'io.kontourai.station.nightly\logs'; if(Test-Path $logs){ Copy-Item $logs (Join-Path $Out 'app-logs') -Recurse }
 Clean
 [ordered]@{ attempt=$Attempt; from=$oldVersion; to=$newVersion; waitingLine=$script:shown.waiting; windowHungLooks=$script:hungFor; failed=$problems } | ConvertTo-Json | Tee-Object (Join-Path $Out "result-$Attempt.json")
