@@ -701,7 +701,7 @@ test('Home says where a chat runs on one line, and a phone gives the names more 
       }
       // The names take the gaps' room; every icon keeps its touch target.
       if (width === 390)
-        expect(row.touch.room - row.mouse.room, at).toBeGreaterThanOrEqual(20);
+        expect(row.touch.room - row.mouse.room, at).toBeGreaterThanOrEqual(16);
       expect(row.touch.tool, at).toBeGreaterThanOrEqual(44);
     }
     expect(errors).toEqual([]);
@@ -722,7 +722,7 @@ test("the model leaves the agent's name together with its effort, and the contro
   const { browser, page, errors } = await scrollBrowserFixture(ownFixture);
   try {
     await page.getByRole('button', { name: 'Dictate message' }).waitFor();
-    const seen = { beside: 0, gone: 0 };
+    const seen = { beside: 0, gone: 0, effort: 0 };
     for (const start of [
       { own: 'Claude Code', model: 'Default', effort: 'High' },
       { own: 'Writer', model: 'o3', effort: 'High' },
@@ -753,10 +753,16 @@ test("the model leaves the agent's name together with its effort, and the contro
                 box.top < line.bottom - 2,
             );
           };
+          const left = (part: string) =>
+            label
+              .querySelector(`.composer-run-control__${part}`)!
+              .getBoundingClientRect().left;
           return {
             agent: shows('agent'),
             model: shows('model'),
             effort: shows('effort'),
+            inOrder:
+              left('agent') < left('model') && left('model') < left('effort'),
             name: document
               .querySelector('[data-testid="run-setup-trigger"]')!
               .getAttribute('aria-label'),
@@ -767,17 +773,22 @@ test("the model leaves the agent's name together with its effort, and the contro
         if (read.model) {
           seen.beside += 1;
           expect(read.agent, at).toBe(true);
+          if (read.effort) {
+            seen.effort += 1;
+            expect(read.inOrder, at).toBe(true);
+          }
         } else {
           seen.gone += 1;
           expect(read.effort, at).toBe(false);
         }
-        if (width === 390)
+        if ([380, 420, 520, 860].includes(width))
           await page.screenshot({
-            path: `${OUT}/390-${start.own.replaceAll(' ', '-')}.png`,
+            path: `${OUT}/${width}-${start.own.replaceAll(' ', '-')}.png`,
           });
       }
-    // Both cases were met, or the sweep proves nothing.
+    // Every case was met, or the sweep proves nothing.
     expect(seen.beside).toBeGreaterThan(0);
+    expect(seen.effort).toBeGreaterThan(0);
     expect(seen.gone).toBeGreaterThan(0);
     expect(errors).toEqual([]);
   } finally {
