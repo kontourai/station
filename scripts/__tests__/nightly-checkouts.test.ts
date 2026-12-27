@@ -46,6 +46,13 @@ it('bounds the trusted policy fetch on both attempts without losing ancestry che
 
 it('leaves time after checkout in each Nightly job, including called workflows', () => {
   const workflows = new Set([nightly]);
+  const nativeBuilds = [
+    'stage-android',
+    'stage-linux',
+    'stage-macos',
+    'stage-windows',
+  ];
+  const found: string[] = [];
   for (const file of workflows) {
     for (const [id, job] of Object.entries(jobs(file))) {
       if (job.uses?.startsWith('./.github/workflows/')) workflows.add(job.uses);
@@ -54,21 +61,33 @@ it('leaves time after checkout in each Nightly job, including called workflows',
       );
       if (!checkouts?.length) continue;
       const where = `${file} / ${id}`;
-      // A successful full-history Windows checkout took 24m30s.
-      const fullWindows =
+      // Android took 28m50s in run 52029003497 and Windows took 24m30s
+      // in run 52041594201. Only these four builds get the longer limit.
+      const nativeBuild =
         file === './.github/workflows/nightly-native-stage.yml' &&
-        id === 'stage-windows';
+        nativeBuilds.includes(id);
       let minutes = 0;
       for (const step of checkouts) {
+        if (nativeBuild) {
+          expect(step.with?.['fetch-depth'], where).toBe(0);
+          found.push(id);
+        }
         expect(step, where).toMatchObject({
-          'timeout-minutes': fullWindows ? 30 : 5,
+          'timeout-minutes': nativeBuild ? 35 : 5,
           env: { GIT_HTTP_LOW_SPEED_LIMIT: '1', GIT_HTTP_LOW_SPEED_TIME: '60' },
         });
         minutes += step['timeout-minutes'] ?? 0;
       }
       expect(job['timeout-minutes'], where).toBeGreaterThan(minutes);
+      if (nativeBuild) {
+        expect(
+          (job['timeout-minutes'] ?? 0) - minutes,
+          where,
+        ).toBeGreaterThanOrEqual(id === 'stage-android' ? 65 : 85);
+      }
     }
   }
+  expect(found.sort()).toEqual(nativeBuilds);
 });
 
 it('cannot approve a retry with a missing policy, an incomplete scan or an earlier decision', () => {

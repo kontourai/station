@@ -185,12 +185,15 @@ gh run list --repo kontourai/station --workflow nightly.yml --limit 200 \
 
 ### When checkout stalls
 
-Nightly gives each checkout five minutes, except the Windows installer
-build. Its full-history checkout gets 30 minutes because a
-[successful Windows fetch](https://github.com/kontourai/station/actions/runs/52041594201/job/160911332236)
-took 24 minutes and 30 seconds. During checkout, Git aborts an HTTP transfer
-that stays below one byte per second for a minute so the action can retry
-within the step limit.
+Nightly allows 35 minutes for the full-history checkouts that build Android,
+macOS, Linux and Windows. Successful checkouts have taken
+[28 minutes 50 seconds on Android](https://github.com/kontourai/station/actions/runs/52029003497/job/160895217761)
+and [24 minutes 30 seconds on Windows](https://github.com/kontourai/station/actions/runs/52041594201/job/160911332236).
+Every other checkout gets five minutes. Git aborts an HTTP transfer that
+stays below one byte per second for a minute so the action can retry within
+the step limit. A trickling download can still exceed five minutes and
+require a rerun, as the [397-second shallow fetch to read the reserved Nightly version](https://github.com/kontourai/station/actions/runs/51935722478/job/160591003860)
+would under this limit.
 
 On both the first attempt and a rerun, the native dependency scan fetches
 the full default-branch history to verify the trusted policy revision. If

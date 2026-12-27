@@ -246,7 +246,7 @@ jobs:
       STATION_FIREBASE_APP_ID: ${{ vars.STATION_FIREBASE_APP_ID_NIGHTLY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 5
+        timeout-minutes: 35
         env:
           GIT_HTTP_LOW_SPEED_LIMIT: '1'
           GIT_HTTP_LOW_SPEED_TIME: '60'
@@ -401,7 +401,7 @@ jobs:
           cleanup_reserve_seconds=$((15 * 60))
           echo "epoch=$(( $(date -u +%s) + (120 * 60) - cleanup_reserve_seconds ))" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 5
+        timeout-minutes: 35
         env:
           GIT_HTTP_LOW_SPEED_LIMIT: '1'
           GIT_HTTP_LOW_SPEED_TIME: '60'
@@ -549,7 +549,7 @@ jobs:
     permissions: { contents: read, id-token: write, attestations: write }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 5
+        timeout-minutes: 35
         env:
           GIT_HTTP_LOW_SPEED_LIMIT: '1'
           GIT_HTTP_LOW_SPEED_TIME: '60'
@@ -618,7 +618,7 @@ jobs:
     permissions: { contents: read, id-token: write, attestations: write }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 30
+        timeout-minutes: 35
         env:
           GIT_HTTP_LOW_SPEED_LIMIT: '1'
           GIT_HTTP_LOW_SPEED_TIME: '60'
