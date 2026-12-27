@@ -90,7 +90,7 @@ export function useNewProjectModalState(
     { enabled: isOpen && directoryLikelyExists },
   );
   const chosenParent = draft.parentFolder?.trim();
-  const { place, waiting: placeWaiting } = useNewProjectPlace({
+  const { place, unanswered: placeUnanswered } = useNewProjectPlace({
     enabled: isOpen && draft.source !== 'folder',
     scope: authority,
     name: draft.resolvedName,
@@ -247,7 +247,7 @@ export function useNewProjectModalState(
     opensProject,
     parentDirectory,
     place,
-    placeWaiting,
+    placeUnanswered,
     submission,
   };
 }

@@ -220,7 +220,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.new-project-modal__hint.new-project-modal__namesake--refused {
+.new-project-modal__hint.new-project-modal__hint--failed {
   color: var(--st-danger-ink);
 }
 

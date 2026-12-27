@@ -7,13 +7,18 @@ import type { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 /** While a name is typed the line follows it this often, not at every key. */
 const FOLLOW_MS = 200;
 
+/** A question that got lost ends, and is asked again until there is an answer. */
+const DEADLINE_MS = 10_000;
+const ASK_AGAIN_MS = 2_000;
+
 /** What the Station said, and whether it is about the name that stands there. */
 export type NewProjectPlace = NewProjectFolder & { current: boolean };
 
 /**
  * Where Station would make this Project's folder. It only tells: the Station
- * looks again when it makes the folder. `waiting` lasts until the first
- * answer, so that Create can pass on the place; an older Station has none.
+ * looks again when it makes the folder. `unanswered` lasts until the first
+ * answer, also while the Station can't be reached, so that Create never goes on
+ * without the place. An older Station answers that it has none.
  */
 export function useNewProjectPlace({
   enabled,
@@ -26,7 +31,7 @@ export function useNewProjectPlace({
   name: string;
   /** Absent: where the last one went. Empty: Station's own folder. */
   parent?: string;
-}): { place?: NewProjectPlace; waiting: boolean } {
+}): { place?: NewProjectPlace; unanswered: boolean } {
   const search = new URLSearchParams({
     name,
     ...(parent === undefined ? {} : { parent }),
@@ -47,6 +52,7 @@ export function useNewProjectPlace({
     );
     return () => window.clearTimeout(timer);
   }, [behind]);
+  const asking = enabled && scope !== undefined;
   const asked = useQuery({
     queryKey: [
       'new-project-folder',
@@ -54,27 +60,33 @@ export function useNewProjectPlace({
       scope?.authorityKey,
       settled,
     ],
-    enabled: enabled && scope !== undefined,
-    retry: false,
+    enabled: asking,
+    // Until it answers: the last line stays meanwhile, and nothing flickers.
+    retry: true,
+    retryDelay: ASK_AGAIN_MS,
     staleTime: 0,
     // The line stays while a name is typed: nothing below it may jump.
     placeholderData: keepPreviousData,
-    queryFn: async () =>
-      (
-        await readEnvelopeOrThrow<{ folder?: NewProjectFolder }>(
-          await getJson(
-            `${scope!.apiBase}/api/projects/creation-requests?${settled}`,
-            { requestScope: scope! },
-          ),
-        )
-      )?.folder ?? null,
+    queryFn: async () => {
+      const response = await getJson(
+        `${scope!.apiBase}/api/projects/creation-requests?${settled}`,
+        { requestScope: scope!, timeoutMs: DEADLINE_MS },
+      );
+      // A refusal is an answer too; creating says why itself.
+      if (response.status >= 400 && response.status < 500) return null;
+      return (
+        (await readEnvelopeOrThrow<{ folder?: NewProjectFolder }>(response))
+          ?.folder ?? null
+      );
+    },
   });
-  if (!enabled || !asked.data) return { waiting: enabled && asked.isLoading };
+  if (!enabled || !asked.data)
+    return { unanswered: asking && asked.data === undefined };
   return {
     place: {
       ...asked.data,
       current: search === settled && !asked.isPlaceholderData,
     },
-    waiting: false,
+    unanswered: false,
   };
 }

@@ -379,16 +379,26 @@ function NewProjectForm({
   // Create was pressed before the Station said where the Project goes: it goes
   // on by itself with the answer, or stays when that place can't be used.
   const [pressed, setPressed] = useState(false);
+  const [silent, setSilent] = useState(false);
   function create() {
     if (cloning && clone) clone.create();
     else void submit({ preventDefault() {} });
   }
   // biome-ignore lint/correctness/useExhaustiveDependencies: one press goes on once, when the answer is there.
   useEffect(() => {
-    if (!pressed || state.placeWaiting) return;
-    setPressed(false);
-    if (canSubmit) create();
-  }, [pressed, state.placeWaiting]);
+    if (!state.placeUnanswered) setSilent(false);
+    if (!pressed) return;
+    if (!state.placeUnanswered) {
+      setPressed(false);
+      if (canSubmit) create();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setPressed(false);
+      setSilent(true);
+    }, ANSWER_MS);
+    return () => window.clearTimeout(timer);
+  }, [pressed, state.placeUnanswered]);
   const busy = submission.submitting || pressed;
 
   return (
@@ -399,7 +409,8 @@ function NewProjectForm({
         event.preventDefault();
         if (needsFolder || needsUrl || busy) return;
         // A malformed address is said at once, without asking anything.
-        if (state.placeWaiting && !(cloning && clone?.malformedUrl)) {
+        if (state.placeUnanswered && !(cloning && clone?.malformedUrl)) {
+          setSilent(false);
           setPressed(true);
           return;
         }
@@ -420,12 +431,17 @@ function NewProjectForm({
       </div>
       {problem && <ErrorState variant="compact" mark="glyph" title={problem} />}
       <ResponsiveSurfaceActions className="new-project-modal__actions">
-        {nameIsTaken(state) && !clone?.notice && !clone?.failure ? (
+        {silent ? (
+          <p
+            className="new-project-modal__hint new-project-modal__hint--failed"
+            role="alert"
+          >
+            Station didn't answer. Try again.
+          </p>
+        ) : nameIsTaken(state) && !clone?.notice && !clone?.failure ? (
           <p
             className={`new-project-modal__hint new-project-modal__namesake${
-              nameIsRefused(state)
-                ? ' new-project-modal__namesake--refused'
-                : ''
+              nameIsRefused(state) ? ' new-project-modal__hint--failed' : ''
             }`}
             id={NAME_NOTICE_ID}
             role="status"
@@ -475,6 +491,8 @@ function NewProjectForm({
   );
 }
 
+/** How long Create waits for where the Project goes before it says so. */
+const ANSWER_MS = 5_000;
 const KEEP_OPEN =
   'Keep this window open until setup finishes. If it closes early, New project offers to finish the setup next time.';
 const UNCONFIRMED = "Station couldn't confirm the project was created.";

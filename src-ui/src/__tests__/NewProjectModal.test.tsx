@@ -286,7 +286,11 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
             { status: 404 },
           );
     }
-    if (url === 'http://localhost:3000/api/projects/creation-requests')
+    // An older Station doesn't know the question and answers without a folder.
+    if (
+      url.replace(/\?.*$/, '') ===
+      'http://localhost:3000/api/projects/creation-requests'
+    )
       return new Response(
         JSON.stringify({
           success: true,
@@ -2431,6 +2435,60 @@ describe('NewProjectModal: one question, three sources', () => {
           ...(source === 'Clone from Git'
             ? { projectName: 'Harbor map' }
             : { name: 'Harbor map' }),
+        });
+      },
+    );
+
+    test.each(['never comes', 'fails'])(
+      'Create says so when the answer about where %s, keeps what was typed, and works later',
+      async (what) => {
+        const answer = deferred<{ parent: string; folder: string }>();
+        placeFixture.answer = () => {
+          if (what === 'fails') throw new TypeError('Failed to fetch');
+          return answer.promise;
+        };
+        stationClones({ kind: 'ready', checkout: '/home/me/work/harbor-map' });
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        try {
+          render(<NewProjectModal isOpen onClose={onCloseMock} />);
+          chooseClone();
+          typeCloneUrl('https://git.example.com/acme/notes-api.git');
+          name('Harbor map');
+          fireEvent.click(createProjectButton());
+          await act(() => vi.advanceTimersByTimeAsync(5_000));
+          expect(screen.getByRole('alert').textContent).toBe(
+            "Station didn't answer. Try again.",
+          );
+          const field = screen.getByLabelText('Name') as HTMLInputElement;
+          expect(field.value).toBe('Harbor map');
+          expect(field.matches(':disabled')).toBe(false);
+          expect(
+            (
+              screen.getByLabelText(
+                'Address of the repository',
+              ) as HTMLInputElement
+            ).value,
+          ).toBe('https://git.example.com/acme/notes-api.git');
+          // Never without the place: that clone would lie somewhere else.
+          expect(repositoryFixture.mutate).not.toHaveBeenCalled();
+
+          placeFixture.answer = () => ({
+            parent: '~/work',
+            folder: '~/work/harbor-map',
+          });
+          answer.resolve({ parent: '~/work', folder: '~/work/harbor-map' });
+          await act(() => vi.advanceTimersByTimeAsync(2_500));
+          expect(screen.queryByRole('alert')).toBeNull();
+          fireEvent.click(createProjectButton());
+          await waitFor(() =>
+            expect(repositoryFixture.mutate).toHaveBeenCalled(),
+          );
+        } finally {
+          vi.useRealTimers();
+        }
+        expect(repositoryFixture.mutate.mock.calls[0]?.[3]).toMatchObject({
+          projectName: 'Harbor map',
+          parentDirectory: '~/work',
         });
       },
     );
