@@ -14276,8 +14276,8 @@ const BUSY_STORE_RESTARTS: u32 = 3;
 const BUSY_STORE_RESTART_WINDOW: Duration = Duration::from_secs(2 * 60);
 
 /// How often Station just restarted by itself because of a busy store, kept as
-/// `<count> <unix seconds>` beside the logs. A file, because a restart on macOS
-/// goes through `open`, which passes no environment on, and one more argument
+/// `<count> <unix seconds>` beside the logs. A file, because an environment
+/// value would reach the server and everything it starts, and one more argument
 /// would hide the link the app may have been opened with.
 #[cfg(not(mobile))]
 fn recent_busy_store_restarts(record: &Path, now: SystemTime) -> u32 {
