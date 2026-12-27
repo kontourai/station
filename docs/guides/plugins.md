@@ -366,7 +366,7 @@ plugin renderer.
 
 On a paired `tauri://localhost` client, allow extensions from a trusted
 Station, open the pane and check the destination before choosing **Open app**.
-Station uses the paired HTTPS `<machine>.<tailnet>.ts.net` hostname and the
+The app opens on the paired Station’s Tailscale HTTPS hostname and the
 declared port (1024–65535, different from Station's). Keep the service
 tailnet-only and require its own authentication. A hostname alone cannot
 establish who can reach the service.
