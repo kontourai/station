@@ -19,7 +19,10 @@ import {
   setTaskProposalDeclined,
   taskProposalDeclined,
 } from '../../lib/task-proposal-answer';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeStationFailure,
+  describeTaskProposalFailure,
+} from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { TrackerBrand } from '../icons/TrackerBrand';
 import { LazyTaskMarkdown } from '../LazyTaskMarkdown';
@@ -161,17 +164,7 @@ export function TaskProposalCard({
           ? (error.details as { taskId: string }).taskId
           : undefined;
       if (createdTaskId) setAcceptedId(createdTaskId);
-      setFailure(
-        error instanceof StationHttpError && error.status === 409
-          ? "This proposal no longer matches the agent's answer. Ask the agent for a fresh proposal."
-          : error instanceof StationHttpError &&
-              (error.code === 'task-document-full' ||
-                error.code === 'revision-history-full')
-            ? // The server's own words carry its capacity figure (#4007);
-              // retrying cannot help, so no retry is promised.
-              error.message
-            : "The Task wasn't saved completely. Press Create Task again. You won't get a second one.",
-      );
+      setFailure(describeTaskProposalFailure(error));
     }
   }
   if (taskId)

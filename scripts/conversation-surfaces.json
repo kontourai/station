@@ -516,13 +516,6 @@
       "reason": "Forwarded hint restrictions, unchanged, to MessageContent and the shared domain translator. This metadata grants no operation."
     },
     {
-      "file": "src-ui/src/components/chat/TaskProposalCard.tsx",
-      "rule": "G3",
-      "symbols": ["raw failure sink"],
-      "fingerprints": ["de6f1a833cf79caea921"],
-      "reason": "Typed task-document/revision capacity refusal uses the server-owned capacity sentence; unknown failures use fixed copy."
-    },
-    {
       "file": "src-ui/src/components/conversation/ConversationBody.tsx",
       "rule": "G3",
       "symbols": ["raw failure sink"],
@@ -678,6 +671,10 @@
     }
   ],
   "failureSurfaces": [
+    {
+      "file": "src-ui/src/components/chat/TaskProposalCard.tsx",
+      "reason": "Task proposal and issue failures use the shared Station translator."
+    },
     {
       "file": "src-ui/src/views/standing-agents/StandingAgentsView.tsx",
       "reason": "Standing Agent setup and home chat failures use the Station formatter."

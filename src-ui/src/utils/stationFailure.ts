@@ -5,7 +5,10 @@ import {
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import { parsePeerChatTargetRefusal } from '@kontourai/station-contracts/peer-chat';
 import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
-import { envelopeReasons } from '@kontourai/station-sdk/client';
+import {
+  envelopeReasons,
+  StationHttpError,
+} from '@kontourai/station-sdk/client';
 import { hostLabel } from '../components/host-action/host-action-copy';
 import type { StationConnection } from '../connections/station-connection';
 import {
@@ -372,6 +375,21 @@ export function describeFailedAction(
   failure: Pick<StationFailure, 'body' | 'unexplained'>,
 ): string {
   return failure.unexplained ? outcome : `${outcome} ${failure.body}`;
+}
+
+export function describeTaskProposalFailure(error: unknown): string {
+  if (error instanceof StationHttpError) {
+    if (error.status === 409)
+      return "This proposal no longer matches the agent's answer. Ask the agent for a fresh proposal.";
+    // Only these capacity refusals carry a server-written explanation with
+    // the document limit or the outcome of saving the brief (#4007).
+    if (
+      error.code === 'task-document-full' ||
+      error.code === 'revision-history-full'
+    )
+      return error.message;
+  }
+  return "The Task wasn't saved completely. Press Create Task again. You won't get a second one.";
 }
 
 const READ: StationFailureAction = { kind: 'read' };
