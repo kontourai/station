@@ -769,6 +769,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/shared/src/__tests__/lifecycle-events.test.ts',
   // Real child processes contend for a lock whose release was made to fail.
   'packages/shared/src/__tests__/file-mutation-lock-release.test.ts',
+  // Real child processes migrate and open one home at the same moment. Its
+  // waits prove that nobody passes; no step has to finish within a fixed time.
+  'packages/shared/src/__tests__/station-home-schema.test.ts',
   // #2012: a real child runtime races the home maintenance ownership fence.
   'packages/shared/src/__tests__/station-home-lifecycle.test.ts',
   'scripts/__tests__/builder-delivery-viewer-import-gate.test.ts',
