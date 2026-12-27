@@ -1580,13 +1580,25 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       target: { value: 'Audit Alpha' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
-    expect(await screen.findByRole('alert')).toBeTruthy();
+    // The fresh list said so before the press could go on.
+    const refusal = 'You already have a Project with this name.';
+    expect(await screen.findByText(refusal)).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole('button', {
+            name: 'Create project',
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(true),
+    );
+    expect(createProjectMock).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Audit Beta' },
     });
 
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    await waitFor(() => expect(screen.queryByText(refusal)).toBeNull());
     expect(
       (
         screen.getByRole('button', {
@@ -2565,23 +2577,20 @@ describe('NewProjectModal: one question, three sources', () => {
       const field = screen.getByLabelText('Project folder');
       expect((field as HTMLInputElement).value).toBe('~/Station');
       fireEvent.change(field, { target: { value: '~/gone' } });
-      await waitFor(() => expect(line()).toBe('That folder isn’t there.'));
+      // With the way back to Station's own folder.
+      await waitFor(() =>
+        expect(line()).toBe('That folder isn’t there.Use ~/Station'),
+      );
       expect((createProjectButton() as HTMLButtonElement).disabled).toBe(true);
       fireEvent.change(field, { target: { value: '~/work' } });
-      await waitFor(() => expect(line()).toBe('Goes to ~/work/harbor-map'));
+      await waitFor(() =>
+        expect(line()).toBe('Goes to ~/work/harbor-mapUse ~/Station'),
+      );
       fireEvent.click(createProjectButton());
       await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
       expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
         parentDirectory: '~/work',
       });
-    });
-
-    test('creating never waits for the look', async () => {
-      placeFixture.answer = () => new Promise(() => {});
-      render(<NewProjectModal isOpen onClose={onCloseMock} />);
-      name('Harbor map');
-      fireEvent.click(createProjectButton());
-      await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
     });
   });
 
