@@ -36,6 +36,7 @@ import { OrchestrationService } from '../../../services/orchestration/orchestrat
 import { restartContinuationEntry } from '../../../services/orchestration/restart-continuation.js';
 import { UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION } from '../../../services/orchestration/session-owner-attribution.js';
 import { taskQuestionWakeKey } from '../../../services/orchestration/task-question-wake.js';
+import { AttentionProjectionService } from '../../../services/projects/attention-projection.js';
 import { composeTaskDispatcher } from '../../../services/projects/task-dispatch-composition.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
@@ -60,6 +61,8 @@ const support = vi.hoisted(() => ({
           | undefined;
       }
     | undefined,
+  /** The bell's own projection, over this test's stores. */
+  attentionProjection: undefined as unknown,
   /** The follow-up wake the support services would compose (#4508). */
   taskFollowUpWake: undefined as unknown,
 }));
@@ -76,7 +79,7 @@ vi.mock('../runtime-route-support.js', () => {
       return {
         schedulerService: stub,
         notificationService: support.notificationService,
-        attentionProjection: stub,
+        attentionProjection: support.attentionProjection ?? stub,
         webPushService: stub,
         webPushEnabled: false,
         taskFollowUpWake: support.taskFollowUpWake,
@@ -146,6 +149,11 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
     closers.unshift(async () => {
       await orchestration.shutdown();
     });
+    support.attentionProjection = new AttentionProjectionService(
+      notifications,
+      orchestration,
+      {} as never,
+    );
     const projectService = {
       listProjects: () => [{ id: PROJECT, slug: PROJECT }],
       getProject: (slug: string) => {
@@ -815,6 +823,37 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       author: { kind: 'person', principalId: LOCAL_OPERATOR_PRINCIPAL_ID },
     });
     expect((await listed())?.openQuestionCount).toBeUndefined();
+  });
+
+  test("an agent's question rings the bell of the person who may answer, until they do", async () => {
+    const e = await setup();
+    const { taskId, sessionId } = await e.dispatchedTask();
+    const bell = async () =>
+      (await e.asOperator('GET', '/api/attention')).json.data;
+    expect((await bell()).needsYouCount).toBe(0);
+    const call = await e.connect(sessionId);
+    await call('task_record', {
+      kind: 'question',
+      key: 'scope',
+      text: 'CLI too?',
+    });
+    expect(await bell()).toMatchObject({
+      needsYouCount: 1,
+      items: [
+        {
+          kind: 'task-question',
+          body: 'CLI too?',
+          source: { taskId, key: 'scope', version: 1 },
+        },
+      ],
+    });
+    const answered = await e.asOperator(
+      'POST',
+      `/api/tasks/${taskId}/room/memory/records`,
+      { kind: 'question', key: 'scope', action: 'answer', text: 'No.' },
+    );
+    expect(answered.status, JSON.stringify(answered.json)).toBe(200);
+    expect(await bell()).toMatchObject({ needsYouCount: 0, items: [] });
   });
 
   test("the production composition wakes the lead's conversation inbox with a person's answer, once", async () => {

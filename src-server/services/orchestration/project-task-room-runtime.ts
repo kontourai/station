@@ -32,10 +32,12 @@ import {
   type TaskDispatchResult,
   type TaskRecord,
 } from '@kontourai/station-contracts/task-graph';
-import type {
-  TaskMemoryRecord,
-  TaskRecordWrite,
-  TaskSummaryRevision,
+import {
+  type TaskMemoryRecord,
+  type TaskRecordAutomationMark,
+  type TaskRecordWrite,
+  type TaskSummaryRevision,
+  taskAwaitsAnswer,
 } from '@kontourai/station-contracts/task-memory';
 import {
   isSharedResultRef,
@@ -945,6 +947,57 @@ export class ProjectTaskRoomRuntime {
     const access = await this.#personMemoryAccess(input.taskId, input.request);
     if (access.kind !== 'granted') return access;
     return this.#afterRecord(access, this.#writeRecord(access, input.write));
+  }
+
+  /**
+   * The open questions agents left on these Tasks that this person may answer.
+   * The right to answer decides, so nobody is asked what they can't settle: a
+   * run's own question goes to whom `mayAnswerRun` names, any other to a
+   * person who may write the Task's records.
+   */
+  async openQuestionsFor(input: {
+    readonly tasks: readonly TaskRecord[];
+    readonly request: Request;
+    readonly mayAnswerRun: (
+      task: TaskRecord,
+      mark: TaskRecordAutomationMark,
+    ) => boolean;
+  }): Promise<
+    { task: TaskRecord; projectSlug?: string; record: TaskMemoryRecord }[]
+  > {
+    const memory = this.#deps.memory;
+    if (!memory || this.#closed || this.#deps.hosted?.()) return [];
+    const incarnation = (task: TaskRecord) => ({
+      taskId: task.id,
+      taskCreatedAt: task.createdAt,
+    });
+    const counts = memory.countOpenQuestions(input.tasks.map(incarnation));
+    const asking = input.tasks.filter((task) =>
+      taskAwaitsAnswer({
+        status: task.status,
+        openQuestionCount: counts.get(task.id),
+      }),
+    );
+    const questions = await Promise.all(
+      asking.map(async (task) => {
+        const access = await this.#personMemoryAccess(task.id, input.request);
+        if (
+          access.kind !== 'granted' ||
+          access.write.taskCreatedAt !== task.createdAt
+        )
+          return [];
+        const projectSlug = this.#deps.projectForId(task.projectId)?.slug;
+        return memory
+          .listOpenQuestions(incarnation(task))
+          .flatMap(({ record }) =>
+            record.author.kind === 'session' &&
+            (!record.automation || input.mayAnswerRun(task, record.automation))
+              ? [{ task, record, ...(projectSlug ? { projectSlug } : {}) }]
+              : [],
+          );
+      }),
+    );
+    return questions.flat();
   }
 
   /** The Task's memory for a person allowed to read its room. */

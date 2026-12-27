@@ -1,9 +1,6 @@
 import type { ConversationListItem } from '@kontourai/station-contracts/orchestration';
 import { ownedWorkUnknownReasons } from '@kontourai/station-contracts/session-attention';
-import {
-  type TaskMemoryRecord,
-  taskAwaitsAnswer,
-} from '@kontourai/station-contracts/task-memory';
+import { taskAwaitsAnswer } from '@kontourai/station-contracts/task-memory';
 import type {
   OrchestrationSessionSummary,
   TaskListRecord,
@@ -83,19 +80,17 @@ export interface WorkActivity {
   childWorkCount?: number;
 }
 
-export function taskQuestionTarget(
-  createdAt: string,
-  record: TaskMemoryRecord,
-) {
-  return JSON.stringify([createdAt, record.key, record.version]);
-}
-
 export interface WorkFacts {
   /**
    * When a durable Task was created (`TaskRecord.createdAt`). The one fact a
    * list row can show that differs between Tasks named alike.
    */
   taskCreatedAt?: string;
+  /**
+   * The Session a durable Task runs in now, once its conversation has moved on
+   * from the first one the Task names (`currentExecution`).
+   */
+  taskRunSessionId?: string;
   taskOpenQuestionCount?: number;
   taskQuestionsUnavailable?: true;
   taskAttention?:
@@ -390,6 +385,11 @@ export function buildWorkFacts({
       entry.cutOff = true;
     const task = item.kind === 'task' ? taskById.get(item.id) : undefined;
     if (task?.createdAt) entry.taskCreatedAt = task.createdAt;
+    const taskRun = sessionByThread
+      .get(task?.sessionId?.trim() ?? '')
+      ?.currentSessionId?.trim();
+    if (taskRun && taskRun !== task?.sessionId?.trim())
+      entry.taskRunSessionId = taskRun;
     if (task?.openQuestionCountUnavailable)
       entry.taskQuestionsUnavailable = true;
     if (item.lifecycleLabel === 'Needs attention') {

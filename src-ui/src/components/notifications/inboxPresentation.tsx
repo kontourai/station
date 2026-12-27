@@ -79,6 +79,7 @@ export function attentionKindMark(kind: AttentionItem['kind']): InboxMark {
     case 'gate-blocked':
       return { Glyph: LockGlyph, tone: 'negative' };
     case 'needs_input':
+    case 'task-question':
       return { Glyph: MessageGlyph, tone: 'active' };
     case 'review_pending':
     case 'gate-review':

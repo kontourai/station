@@ -369,11 +369,7 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
             graph={graph}
             projectSlug={taskProject.slug}
             projectId={taskProject.id}
-            question={
-              tab === 'Plan' && previews.has('task-inbox-actions')
-                ? question
-                : null
-            }
+            question={tab === 'Plan' ? question : null}
             reviewEnabled={reviewEnabled}
             collaborationEnabled={previews.has('task-collaboration')}
             tab={tab}
