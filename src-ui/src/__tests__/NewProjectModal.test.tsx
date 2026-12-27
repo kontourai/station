@@ -445,6 +445,13 @@ function chooseClone() {
   fireEvent.click(screen.getByRole('radio', { name: /^Clone from Git/ }));
 }
 
+/** What screen readers hear: a notice keeps its empty place ready for them. */
+const statusSays = () =>
+  screen
+    .queryAllByRole('status')
+    .map(({ textContent }) => textContent)
+    .join('');
+
 describe('NewProjectModal', () => {
   test('an unsubmitted chat draft stays off other Projects and follows the created Project after renaming', async () => {
     continuationFlags.add('continue-in-project');
@@ -1625,7 +1632,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     });
 
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(statusSays()).toBe('');
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
     await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
   });
@@ -2119,7 +2126,7 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(alert.textContent).toBe(
       "That folder doesn't exist on Kontour Station",
     );
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(statusSays()).toBe('');
     expect(input.getAttribute('aria-invalid')).toBe('true');
   });
 
@@ -2273,7 +2280,7 @@ describe('NewProjectModal: one question, three sources', () => {
       ),
     );
     expect(screen.queryByText(/Git repository/)).toBeNull();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(statusSays()).toBe('');
   });
 
   test('a half-typed folder does not name the project until the server has answered', async () => {
