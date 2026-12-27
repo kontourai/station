@@ -8,11 +8,12 @@
   color: var(--k-text-muted);
 }
 
+/* The blue of "new", as in a channel. */
 .finished-row__mark[data-unread]::before {
   width: var(--k-space-2);
   height: var(--k-space-2);
   border-radius: 50%;
-  background: var(--k-brand);
+  background: var(--k-active);
   content: "";
 }
 

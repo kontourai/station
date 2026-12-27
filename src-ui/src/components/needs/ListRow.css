@@ -56,3 +56,21 @@
   min-block-size: max(var(--st-control-h), var(--touch-target-min, 0px));
   font-size: var(--st-body);
 }
+
+/* A finger holds the row for its menu, so the button has no room there. It is
+   hidden from the eye only: a screen reader finds it and can press it, which
+   an invisible button that takes no press would not allow. */
+@media (hover: none) {
+  :is(.needs-list .need-row__menu, .finished-row .finished-row__menu):not(
+    :focus-within,
+    :has([aria-expanded="true"])
+  ) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
