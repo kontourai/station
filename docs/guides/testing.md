@@ -1634,6 +1634,11 @@ ceilings in [`source-size-baseline.json`](../../scripts/source-size-baseline.jso
   build continues, including for PRs already armed when the ratchet lands.
   `npm run source-size:ratchet -- --update` records current sizes, including
   increases.
+Only sources a branch changes since its common ancestor with `origin/main`
+count. A file or function already over its ceiling that a pull request leaves
+alone never fails that pull request; it counts again once a change touches
+it. Without a common ancestor every source counts.
+
 - **Enforced (`"enforced": true`).** Overages fail the check. After shrinking
   a large file or function, run the same update command to lower its ceiling
   or drop its entry if it fits the default. If a necessary edit adds lines
@@ -1656,11 +1661,10 @@ including imports and other code, must fit within that ceiling. The source
 file gives up the transferred lines, down to the 1,000-line default. Run
 the update command to record the new paths and measured sizes.
 
-The owner enables enforcement in a follow-up PR when the queue is ready.
-Merge current `origin/main`, run the update command while still in advisory
-mode, set `"enforced": true`, and commit both changes together. Run the
-ratchet again to verify the refreshed snapshot. The advisory base allows
-that refresh, and subsequent branches inherit shrink-only ceilings.
+Enforcement is switched on by merging current `origin/main`, running the
+update command while still in advisory mode, and setting `"enforced": true`
+in the same change (#6136). Branches that start after it lands inherit
+shrink-only ceilings for the files they change.
 
 ### Pre-push orchestration transfer gate
 
