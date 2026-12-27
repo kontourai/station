@@ -238,7 +238,8 @@ export function useConnectionStatus({
               signal,
             )
           : checkHealth(endpoint.url, credentialProvider.getCredential()),
-    onSuccess: (endpoint, result) => {
+    endpointInUse: () => activeConnection?.selectedEndpointId,
+    onSuccess: (endpoint, result, searchedFrom) => {
       if (!activeConnection) return;
       // The logical broker target is not an HTTP endpoint and must never be
       // committed as one of the Station's direct endpoint candidates.
@@ -251,6 +252,7 @@ export function useConnectionStatus({
         endpoint.url,
         undefined,
         result.bootId,
+        searchedFrom,
       );
     },
     onFailure: (reason) => {

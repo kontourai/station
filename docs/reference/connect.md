@@ -315,7 +315,10 @@ This health coordinator does not queue mutations.
 Each run also records `routes` on the snapshot: one `ConnectionRouteResult`
 per route with `in-use`, `failed` (with its reason), `blocked` (the page cannot
 use it, with its reason) or `not-checked` (ranked after the route that
-answered, so never probed). `connectionRoutes.ts` classifies a route by its
+answered, so never probed). When the route in use fails and another one answers,
+the connection goes over to it, unless someone chose a different address after
+the run began: a success on its own is evidence for its address and selects
+nothing. `connectionRoutes.ts` classifies a route by its
 address (`connectionRouteKind`, `CONNECTION_ROUTE_LABELS`) and backs three
 `ConnectionStore` operations: `applyAdvertisedRoutes` merges a Station's own
 report only when its `environmentId` matches the saved one, marking learned
