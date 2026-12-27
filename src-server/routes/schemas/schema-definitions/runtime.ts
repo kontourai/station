@@ -413,6 +413,11 @@ function isAuthorizationServerIssuer(value: string): boolean {
   }
 }
 
+export const integrationUpdateSchema = integrationSchema.partial().extend({
+  /** The `revision` the page was shown; a save over a newer one is refused. */
+  expectedRevision: z.string().max(128).optional(),
+});
+
 export const integrationEnabledSchema = z.object({
   enabled: z.boolean(),
   executionReview: z
