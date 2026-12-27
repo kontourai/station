@@ -63,7 +63,9 @@ function ScopedCard({
       onArrived?.();
     },
   });
+  const [showSteps, setShowSteps] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const stepsId = useId();
   if (query.isPending || git.isAsking) return <SkeletonBlock />;
   // What is being installed comes first, whatever Git says meanwhile.
   if (!git.running) {
@@ -87,30 +89,6 @@ function ScopedCard({
           </Button>
         ) : null}
       </div>
-      <GitInstallMore
-        git={git}
-        clearing={clearing}
-        onCleared={() => setClearing(false)}
-      />
-    </section>
-  );
-}
-
-/** What comes with it, what will run, and what happens or went wrong. */
-export function GitInstallMore({
-  git,
-  clearing,
-  onCleared,
-}: {
-  git: ReturnType<typeof useGitInstall>;
-  /** Asks whether the installer has ended that Station can't see any more. */
-  clearing: boolean;
-  onCleared: () => void;
-}) {
-  const [showSteps, setShowSteps] = useState(false);
-  const stepsId = useId();
-  return (
-    <>
       {git.comesWith ? (
         <p className="git-install__line">{git.comesWith}</p>
       ) : null}
@@ -132,20 +110,39 @@ export function GitInstallMore({
           ) : null}
         </>
       ) : null}
-      <ConfirmModal
+      <HasInstallerEnded
         isOpen={clearing}
-        title={`Has the installer ended on ${git.hostName}?`}
-        message="Station can’t see it any more. If it still runs, another installation could get in its way."
-        confirmLabel="It has ended"
-        cancelLabel="Cancel"
-        onCancel={onCleared}
-        onConfirm={() => {
-          onCleared();
-          git.clear();
-        }}
+        onClose={() => setClearing(false)}
+        git={git}
       />
       {/* Last, so its place is no gap while it is empty and nothing moves. */}
       <AttachedNotice notice={git.notice} className="git-install__notice" />
-    </>
+    </section>
+  );
+}
+
+/** A person says that an installer is over which Station can't see any more. */
+export function HasInstallerEnded({
+  isOpen,
+  onClose,
+  git,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  git: Pick<ReturnType<typeof useGitInstall>, 'hostName' | 'clear'>;
+}) {
+  return (
+    <ConfirmModal
+      isOpen={isOpen}
+      title={`Has the installer ended on ${git.hostName}?`}
+      message="Station can’t see it any more. If it still runs, another installation could get in its way."
+      confirmLabel="It has ended"
+      cancelLabel="Cancel"
+      onCancel={onClose}
+      onConfirm={() => {
+        onClose();
+        git.clear();
+      }}
+    />
   );
 }

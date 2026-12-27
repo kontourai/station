@@ -755,6 +755,19 @@ for (const width of [390, 1440]) {
           (await tools.boundingBox())?.y ?? 0,
         );
         await expect(tools.getByText('GitHub', { exact: true })).toBeVisible();
+        // One button each, beside the name and not under it.
+        for (const row of await tools.locator('.page-row').all()) {
+          const button = row.locator('.page-row__control button');
+          if ((await button.count()) === 0) continue;
+          await expect(button).toHaveCount(1);
+          const name = await row.locator('.page-row__title').boundingBox();
+          const place = await button.boundingBox();
+          expect(place?.x).toBeGreaterThan((name?.x ?? 0) + (name?.width ?? 0));
+          const whole = await row.boundingBox();
+          expect(place?.y).toBeLessThan(
+            (whole?.y ?? 0) + (whole?.height ?? 0) / 2,
+          );
+        }
         await noSidewaysScroll(page);
         await tools.scrollIntoViewIfNeeded();
         await capture(
@@ -764,6 +777,7 @@ for (const width of [390, 1440]) {
         );
       }
       await expect(tools.getByText('Signed in as maya')).toBeVisible();
+      // Everything is fine: two calm rows, one of them without a button.
       await expect(tools.getByRole('button')).toHaveCount(1);
     });
   }

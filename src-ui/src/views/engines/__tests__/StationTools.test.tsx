@@ -110,10 +110,12 @@ const mount = () =>
   );
 const tick = (ms = 100) => act(() => vi.advanceTimersByTimeAsync(ms));
 const row = (name: string) =>
-  within(screen.getByText(name).closest('.page-row') as HTMLElement);
+  within(screen.getByText(name).closest('.station-tools__tool') as HTMLElement);
+/** The buttons of a row itself, without a fold in its words. */
 const buttons = (name: string) =>
   row(name)
     .queryAllByRole('button')
+    .filter((button) => !button.hasAttribute('aria-expanded'))
     .map((button) => button.textContent);
 
 beforeEach(() => {
