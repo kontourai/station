@@ -91,6 +91,10 @@ function markup(
   return document.body.innerHTML;
 }
 
+/** The shared Button's own sheet, for the small size the room's header uses. */
+const BUTTON_CSS = resolveCssImports(
+  resolve(REPO_ROOT, 'packages/sdk/src/components/ActionControl.css'),
+);
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
 afterEach(cleanup);
 
@@ -271,14 +275,14 @@ describe.skipIf(!chromiumAvailable)(
         expect(title).not.toBeNull();
         const body = `<section class="project-room project-room--full"><header class="project-room__header">${title?.[0].replace('</header>', '')}
           <div class="project-room__presence"><span class="project-room__faces"><i style="display:block;width:20px;height:20px"></i></span><span class="project-room__names">Maya, Alex</span></div>
-          <nav class="project-room__tabs"><button class="button button--sm">Conversation</button><button class="button button--sm">Notes</button></nav>
-          <button class="button button--sm" data-open>Open room</button></header></section>`;
+          <nav class="project-room__tabs"><button class="button button--small">Conversation</button><button class="button button--small">Notes</button></nav>
+          <button class="button button--small" data-open>Open room</button></header></section>`;
         const page = await browser.newPage({
           viewport: { width, height: 700 },
         });
         try {
           await page.setContent(
-            `<!doctype html><style>${css()}</style><body style="margin:0">${body}</body>`,
+            `<!doctype html><style>${css()} ${BUTTON_CSS}</style><body style="margin:0">${body}</body>`,
           );
           const middle = await page.evaluate(() => {
             const at = (selector: string) => {

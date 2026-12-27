@@ -63,6 +63,8 @@
   min-height: var(--room-name-row, 0px);
 }
 .room-channel__trigger {
+  /* Its touch area stays 44px (control-recipes.css). */
+  position: relative;
   min-height: var(--room-name-row, 44px);
   /* The hover wash extends past the text; the text stays on the content edge. */
   margin-inline-start: calc(-1 * var(--k-space-2));
