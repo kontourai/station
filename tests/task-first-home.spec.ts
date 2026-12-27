@@ -1143,7 +1143,6 @@ test.describe('Task-first Home (#332, mocked)', () => {
     // still names it after the picker closed.
     await expect(agentChip).toBeVisible();
     await sendDraft(opened, 'Send with the chosen model.');
-    await page.getByRole('button', { name: 'Show Chat', exact: true }).click();
     await expect
       .poll(() =>
         commands.some((command) => command.type === 'sendExecutionMessage'),
@@ -1172,7 +1171,6 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await mockStationModelProviders(page);
     await page.goto('/');
     await startProjectTask(page);
-    await page.getByRole('button', { name: 'Show Chat', exact: true }).click();
     await completeStartedTurn(page, 'Start the project task.', 'station-agent');
 
     // The reply trigger opens the shared Agent & model picker (#6559),
@@ -1182,7 +1180,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
       page,
       'Station Agent, Codex · Work, Shared model',
     );
-    await modelButton.click();
+    // By keyboard, from the trigger: a press while the message box has the
+    // focus leaves it there.
+    await modelButton.press('Enter');
     const picker = modelPicker(page);
     await expect(picker).toBeVisible();
     await expect(
@@ -1780,7 +1780,6 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await mockTaskFirstHome(page);
     await page.goto('/');
     await startProjectTask(page);
-    await page.getByRole('button', { name: 'Show Chat', exact: true }).click();
     await completeStartedTurn(page, 'Start the project task.');
 
     await profileJourney(
