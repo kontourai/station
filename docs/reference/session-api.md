@@ -702,7 +702,11 @@ was not signed out everywhere since the message was queued); otherwise the messa
 refused one carries `coordinator_retired`, `coordinator_wake_expired`,
 `coordinator_source_unreadable` or `coordinator_preview_disabled`. Station
 also rechecks its own [restart continuations](../user/settings.md#feature-previews)
-before sending. A replacement Session causes `conversation_binding_changed`.
+before sending. A replacement Session causes `conversation_binding_changed`,
+except for a person's message after the engine refused the earlier Session's
+sign-in: it goes to the Session that continues the conversation when Agent,
+engine and folder are unchanged. Messages wait behind such a refusal until the
+engine has taken another one.
 An automatic continuation without its original Session binding, with the
 preview off, or for work that is no longer eligible is `refused` with
 `restart_continuation_stale`. A person's **Continue** uses the same turn key
@@ -2912,12 +2916,26 @@ the two that used to be reachable only from `/review-queue`:
 - `kind: 'proposed-change'` — one pending proposed change, derived from
   `status: 'pending'` on the proposed-change store. Its `source.proposedChangeId`
   is what the existing `POST /api/proposed-changes/:id/approve|reject` routes
-  act on; the projection itself decides nothing.
+  act on; the projection itself decides nothing. Each change is approved on its
+  own: `POST /api/proposed-changes/bulk/reject` rejects several at once, and no
+  address approves several.
 - `kind: 'gate-review'` — one Survey/Flow gate review session with items awaiting
   a recorded decision, derived from `pendingDecisions > 0` on the same aggregate
   `GET /api/survey-flow-reviews` serves. It carries no decision affordance:
   continuation runs through the review workbench
   (`POST /api/projects/:slug/flow/runs/:runId/reviews/continue`).
+
+`kind: 'gate-exception'` also covers a Flow run no chat is bound to. Station
+reads the runs in each Project's folder and projects one item for every gate
+that is out of attempts and has no accepted exception. Such an item has no
+`source.threadId`. A caller is sent it only when it may read the Project and is
+a person whom the run's exception route admits; the item then carries
+`viewerCanAccept: true`. Project members, agents, paired Stations, unknown
+callers and hosted tenant reads are sent none. A run does not record who started
+it, so that person is not told apart. `step`, `run` and `missing` carry the
+definition's own words, and `stoppedAt` says when the last attempt failed. A
+decision made through this Station shows on the next read, one made by another
+tool within ten seconds.
 
 `pendingDecisions` is counted by the review service. It is not
 `summary.unresolved`: an escalated or resolved item can still lack a decision
@@ -3136,7 +3154,7 @@ Elapsed displays share `src-ui/src/utils/relativeTime.ts` and use `45s`,
 
 ## Third-party history
 
-A Station owner can browse the host's provider transcripts on a personal
+A Station operator can browse the host's provider transcripts on a personal
 Station while the **Third-party history** setting is on and the provider is
 consented ([Settings](../user/settings.md#third-party-history)). Hosted
 Stations mount none of these routes. Every route needs owner standing: the

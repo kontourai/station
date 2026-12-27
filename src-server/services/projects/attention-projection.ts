@@ -1,10 +1,13 @@
 import type { FlowConsoleGateProjection } from '@kontourai/flow';
+import type { EngineId } from '@kontourai/station-contracts/agent-identity';
 import {
   type AttentionItem,
   type AttentionProjection,
   type AttentionSourceUnavailable,
+  type AutomationStoppedAttentionItem,
   attentionProjectCounts,
   type DevicePairingAttentionItem,
+  type GateExceptionAttentionItem,
   type GateReviewAttentionItem,
   isAcknowledgeableAttentionKind,
   isNeedsYouAttentionItem,
@@ -38,6 +41,7 @@ import {
 } from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
+import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   type SessionAwaitingVia,
@@ -62,6 +66,7 @@ import {
   attentionProjectionResults,
   attentionRequestEvidenceScanDuration,
 } from '../../telemetry/metrics.js';
+import { createLogger } from '../../utils/logger.js';
 import type { ApprovalRegistry } from '../approvals/approval-registry.js';
 import { FeaturePreviewDisabledError } from '../feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
@@ -69,6 +74,10 @@ import type {
   FlowRunService,
   FlowRunStatus,
 } from '../flow/flow-run-service.js';
+import {
+  type StoppedFlowRun,
+  stoppedFlowRunAttention,
+} from '../flow/stopped-flow-runs.js';
 import { resolveNotificationOpenHref } from '../notifications/notification-deep-link.js';
 import type { NotificationService } from '../notifications/notification-service.js';
 import {
@@ -107,6 +116,8 @@ import { DEVICE_PAIRING_NOTIFICATION_SOURCE } from '../ssh/device-pairing-notifi
 import type { FileAttentionSnoozeStore } from './attention-snooze-store.js';
 import type { ProposedChangeService } from './proposed-change-service.js';
 
+const logger = createLogger({ name: 'attention-projection' });
+
 const ACTIVE_NOTIFICATION_STATUSES = ['delivered', 'pending'];
 
 /** Bound the cost of readSessionFlowRun (it reads session events) across reads. */
@@ -118,6 +129,8 @@ const OPEN_REQUEST_EVENTS = {
 
 /** See `AttentionProjectionService.gateReviewCache` (#2064 review LOW-4). */
 const GATE_REVIEW_CACHE_TTL_MS = 5_000;
+/** See `AttentionProjectionService.stoppedFlowRunCache`. */
+const STOPPED_FLOW_RUN_CACHE_TTL_MS = 10_000;
 
 type FlowRunBinding = {
   runId: string;
@@ -174,6 +187,53 @@ export interface PausedGateReviewAggregate {
  * gate items resolve through Flow's own `/api/projects/:slug/flow/runs`
  * evaluate/exception routes, never through this projection.
  */
+/** An automation that stops at a tool nobody is there to allow. */
+export interface StoppedAutomation {
+  jobName: string;
+  jobId?: string;
+  /** What people call it. */
+  label: string;
+  at: string;
+  reason: string;
+  runId: string;
+}
+
+/**
+ * None while the scheduler can't be read: an approval somebody is waiting on
+ * must not disappear with it, and the Automations page says what is wrong.
+ */
+async function readableStoppedAutomations(
+  read: (() => Promise<readonly StoppedAutomation[]>) | undefined,
+): Promise<readonly StoppedAutomation[]> {
+  if (!read) return [];
+  try {
+    return await read();
+  } catch (error) {
+    logger.warn('Stopped automations could not be read for Needs you', {
+      error,
+    });
+    return [];
+  }
+}
+
+function stoppedAutomationItem(
+  stopped: StoppedAutomation,
+): AutomationStoppedAttentionItem {
+  return {
+    id: `automation-stopped:${stopped.jobId ?? stopped.jobName}`,
+    kind: 'automation-stopped',
+    title: stopped.label,
+    body: stopped.reason,
+    createdAt: stopped.at,
+    updatedAt: stopped.at,
+    source: {
+      jobName: stopped.jobName,
+      ...(stopped.jobId ? { jobId: stopped.jobId } : {}),
+    },
+    openHref: `/automations?job=${encodeURIComponent(stopped.jobName)}&run=${encodeURIComponent(stopped.runId)}`,
+  };
+}
+
 export class AttentionProjectionService {
   private readonly flowRunCache = new Map<
     string,
@@ -211,6 +271,42 @@ export class AttentionProjectionService {
   };
 
   /**
+   * Reading a Project's runs opens each run's files, and every client polls
+   * this list, so all readers share one read. A decision made in this Station
+   * ends it at once; one made by another tool shows after at most one TTL.
+   */
+  private stoppedFlowRunCache?: {
+    runs: Promise<StoppedFlowRun[]>;
+    decisionCount: number | undefined;
+    expiresAt: number;
+  };
+
+  /**
+   * Once the sign-in works again, a chat it had stopped needs nobody: the
+   * person writes on. One that stopped in the middle of a job does, or that
+   * job is lost quietly.
+   */
+  private afterSignIn(
+    item: AttentionItem | null,
+    sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
+  ): AttentionItem | null {
+    if (
+      item?.kind !== 'session-failed' ||
+      item.failureCode !== ENGINE_SIGN_IN_REQUIRED_CODE
+    )
+      return item;
+    const session = sessionsById.get(item.source.threadId);
+    const since = session && this.sources.signInWorkingSince?.(session);
+    if (!since || since < item.updatedAt) return item;
+    if (!this.sources.errorCutOffWork?.(session.threadId)) return null;
+    const { failureCode: _signIn, ...rest } = item;
+    return {
+      ...rest,
+      body: 'It stopped halfway when the sign-in expired. Open the chat to go on.',
+    };
+  }
+
+  /**
    * When the CURRENT setup requirement was first observed (#1536 review M2).
    * Reset when the requirement resolves or changes, so "since when" is a fact
    * about this requirement and not about this process's uptime.
@@ -223,7 +319,8 @@ export class AttentionProjectionService {
       OrchestrationService,
       'listSessionReadModel' | 'readSessionFlowRun' | 'readSession'
     >,
-    private readonly flowRunService: Pick<FlowRunService, 'getRunConsole'>,
+    private readonly flowRunService: Pick<FlowRunService, 'getRunConsole'> &
+      Partial<Pick<FlowRunService, 'decisionCount'>>,
     /**
      * Registry-backed approval liveness oracle. Optional so every existing
      * caller/test that predates orphan expiry keeps compiling; when absent,
@@ -336,6 +433,19 @@ export class AttentionProjectionService {
       pullRequestFeedback?: {
         attentionSources(): readonly PullRequestFeedbackAttentionSource[];
       };
+      /**
+       * Flow runs that are out of attempts, over the live project inventory
+       * the composition root owns. Every Project's: {@link
+       * AttentionProjectionService.projectStoppedFlowRuns} filters by reader.
+       */
+      stoppedFlowRuns?: () => Promise<StoppedFlowRun[]>;
+      /** Since when the sign-in a chat runs on works again after a refusal. */
+      signInWorkingSince?: (chat: {
+        provider: EngineId;
+        threadId: string;
+      }) => string | undefined;
+      /** Whether the turn a chat's latest error ended had used a tool. */
+      errorCutOffWork?: (threadId: string) => boolean;
     } = {},
   ) {}
 
@@ -383,6 +493,21 @@ export class AttentionProjectionService {
         mayShareLoad?: true;
       };
       /**
+       * The slugs of the Projects the caller may read, asked at the HTTP seam
+       * and only when an item needs it. Absent means unknown, which projects
+       * no item that was found by its Project alone.
+       */
+      readableProjectSlugs?: () => Promise<ReadonlySet<string>>;
+      /**
+       * Whether the caller is a person whom this run's exception route admits,
+       * evaluated at the HTTP seam. Absent means unknown: no item claims the
+       * caller can accept it.
+       */
+      mayAcceptFlowException?: (
+        projectSlug: string,
+        runId: string,
+      ) => Promise<boolean>;
+      /**
        * #2323 S5 review M6: whether the caller is the Station operator.
        * Plugin lifecycle proposals are addressed to the operator alone;
        * absent means unknown, which projects none.
@@ -406,6 +531,12 @@ export class AttentionProjectionService {
        * claims the caller can change it.
        */
       mayChangePullRequestFeedback?: (conversationId: string) => boolean;
+      /**
+       * The automations stopped at a tool that this caller may open, read
+       * under the automations' own rules at the HTTP seam. Absent projects
+       * none.
+       */
+      stoppedAutomations?: () => Promise<readonly StoppedAutomation[]>;
     },
   ): Promise<AttentionProjection> {
     const readAuthority = authority ?? this.defaultReadAuthority();
@@ -514,11 +645,22 @@ export class AttentionProjectionService {
       ? this.projectPluginProposals(readAuthority)
       : [];
     const gateReviews = await this.projectGateReviews(readAuthority);
+    const stoppedFlowRuns = await this.projectStoppedFlowRuns(
+      readAuthority,
+      viewer?.readableProjectSlugs,
+      gateItems,
+    );
 
     const undecorated = [
       ...approvals,
-      ...foldSupersededFailures(lifecycle, sessionsById),
-      ...gateItems,
+      ...foldSupersededFailures(
+        lifecycle.map((item) => this.afterSignIn(item, sessionsById)),
+        sessionsById,
+      ),
+      ...(await this.forWhoMayAccept(
+        [...gateItems, ...stoppedFlowRuns],
+        viewer?.mayAcceptFlowException,
+      )),
       ...proposedChangeItems,
       ...pluginProposalItems,
       ...(viewer?.isOperator &&
@@ -545,6 +687,9 @@ export class AttentionProjectionService {
       ...gateReviews.items,
       ...pairingItems,
       ...pullRequestFeedbackItems,
+      ...(await readableStoppedAutomations(viewer?.stoppedAutomations)).map(
+        stoppedAutomationItem,
+      ),
       ...setupItems,
     ];
     // The inventory's key (`conversationAcknowledgementKey`), so a person's
@@ -667,6 +812,7 @@ export class AttentionProjectionService {
     itemId: string,
     authority?: SessionReadAuthority,
     expectedUpdate?: string,
+    viewer?: Parameters<AttentionProjectionService['list']>[1],
   ): Promise<boolean> {
     if (!this.acknowledgementStore) return false;
     const readAuthority = authority ?? this.defaultReadAuthority();
@@ -675,7 +821,7 @@ export class AttentionProjectionService {
       this.acknowledgementStore.isOwnerDevice,
     );
     if (!acknowledgementKey) return false;
-    const { items } = await this.list(readAuthority);
+    const { items } = await this.list(readAuthority, viewer);
     const item = items.find((candidate) => candidate.id === itemId);
     if (!item) return false;
     if (
@@ -1460,6 +1606,86 @@ export class AttentionProjectionService {
     };
   }
 
+  /**
+   * Flow runs that wait for a person, found by Project: a run started with
+   * `station flow` or by another tool has no chat to be found through.
+   *
+   * A Project's runs are for the people who may read that Project, in the
+   * list and so in every count made from it. The filter is here and nowhere
+   * else, and an unknown reader is shown none.
+   */
+  private async projectStoppedFlowRuns(
+    authority: SessionReadAuthority,
+    readableProjectSlugs: (() => Promise<ReadonlySet<string>>) | undefined,
+    found: readonly AttentionItem[],
+  ): Promise<GateExceptionAttentionItem[]> {
+    if (!this.sources.stoppedFlowRuns || !readableProjectSlugs) return [];
+    if (isHostedSessionReadAuthority(authority)) return [];
+    const stopped = await this.readStoppedFlowRuns();
+    if (stopped.length === 0) return [];
+    const readable = await readableProjectSlugs();
+    // A chat's own item says which chat; the same stop is not said twice.
+    const throughChat = new Set(
+      found.flatMap((item) =>
+        item.kind === 'gate-exception'
+          ? [
+              `${item.source.projectSlug}:${item.source.runId}:${item.source.gateId}`,
+            ]
+          : [],
+      ),
+    );
+    return stopped
+      .filter(
+        ({ projectSlug, runId, gateId }) =>
+          readable.has(projectSlug) &&
+          !throughChat.has(`${projectSlug}:${runId}:${gateId}`),
+      )
+      .map(stoppedFlowRunAttention);
+  }
+
+  /**
+   * A pending exception asks for one decision, so it is for whoever may make
+   * it. Nobody else is sent it, and so every count made from the list agrees.
+   * A run does not record who started it: that person is not told apart here.
+   */
+  private async forWhoMayAccept<T extends AttentionItem>(
+    items: readonly T[],
+    mayAccept:
+      | ((projectSlug: string, runId: string) => Promise<boolean>)
+      | undefined,
+  ): Promise<T[]> {
+    if (!mayAccept) return [...items];
+    const shown = await Promise.all(
+      items.map(async (item) => {
+        if (item.kind !== 'gate-exception') return [item];
+        const { projectSlug, runId } = item.source;
+        return (await mayAccept(projectSlug, runId))
+          ? [{ ...item, viewerCanAccept: true }]
+          : [];
+      }),
+    );
+    return shown.flat();
+  }
+
+  /** See `stoppedFlowRunCache`: one read at a time, for every reader. */
+  private readStoppedFlowRuns(): Promise<StoppedFlowRun[]> {
+    const now = Date.now();
+    const { decisionCount } = this.flowRunService;
+    if (
+      this.stoppedFlowRunCache &&
+      this.stoppedFlowRunCache.decisionCount === decisionCount &&
+      this.stoppedFlowRunCache.expiresAt > now
+    )
+      return this.stoppedFlowRunCache.runs;
+    const runs = this.sources.stoppedFlowRuns!().catch(() => []);
+    this.stoppedFlowRunCache = {
+      runs,
+      decisionCount,
+      expiresAt: now + STOPPED_FLOW_RUN_CACHE_TTL_MS,
+    };
+    return runs;
+  }
+
   /** See `gateReviewCache`. */
   private async readGateReviews(): Promise<PausedGateReviewAggregate> {
     const now = Date.now();
@@ -1821,8 +2047,8 @@ const MAX_SESSION_TITLE_LENGTH = 120;
 
 /**
  * A Flow gate's console-projected outcome, translated into the inbox's
- * verdict vocabulary (never "approval" — a gate evaluates evidence, root
- * CONTEXT.md ~624). `route-back` asks for rework at an earlier step
+ * verdict vocabulary (never "approval" — a gate evaluates evidence,
+ * docs/glossary.md). `route-back` asks for rework at an earlier step
  * (including the recovery-step-escalation case), a `block` without an
  * exhausted retry budget is a routine in-progress block (nothing for a
  * human to decide yet), and a `block` with `limit_exceeded` is the point a
@@ -1870,9 +2096,14 @@ function projectGateOutcome(
     if (gate.limit_exceeded) {
       return {
         ...base,
-        id: `gate-exception:${runId}:${gate.id}`,
+        id: `gate-exception:${projectSlug}:${runId}:${gate.id}`,
         kind: 'gate-exception',
-        requestInstanceId: gateExceptionInstance(runId, gate.id, gate.attempt),
+        requestInstanceId: gateExceptionInstance(
+          projectSlug,
+          runId,
+          gate.id,
+          gate.attempt,
+        ),
         title: `Exception pending: ${gate.step_id}`,
         limitExceeded: true,
       };
@@ -1956,6 +2187,39 @@ export function buildSessionFailedItem(
 }
 
 /**
+ * One expired sign-in stops every chat and every automation run on that
+ * engine, and one sign-in repairs them all: the newest row stands for them.
+ */
+function foldSignInRefusals(
+  visible: AttentionItem[],
+  earlier: Map<string, string[]>,
+): void {
+  const newest = new Map<string, SessionFailedAttentionItem>();
+  const refusals = visible.filter(
+    (item): item is SessionFailedAttentionItem =>
+      item.kind === 'session-failed' &&
+      item.failureCode === ENGINE_SIGN_IN_REQUIRED_CODE &&
+      item.engine !== undefined,
+  );
+  for (const item of refusals) {
+    const known = newest.get(item.engine!);
+    if (!known || item.updatedAt > known.updatedAt)
+      newest.set(item.engine!, item);
+  }
+  for (const item of refusals) {
+    const row = newest.get(item.engine!)!;
+    if (row === item) continue;
+    const { threadId } = item.source;
+    earlier.set(row.source.threadId, [
+      ...(earlier.get(row.source.threadId) ?? []),
+      threadId,
+      ...(earlier.get(threadId) ?? []),
+    ]);
+    visible.splice(visible.indexOf(item), 1);
+  }
+}
+
+/**
  * Only a readable current Session can supersede a failure. If it recovered,
  * the old failure leaves attention. If it failed too, its row also represents
  * the earlier threads' stored notifications. Keep the current id and version
@@ -1981,6 +2245,7 @@ function foldSupersededFailures(
     }
     visible.push(item);
   }
+  foldSignInRefusals(visible, earlier);
   return visible.map((item) => {
     if (item.kind !== 'session-failed') return item;
     const ids = earlier.get(item.source.threadId);

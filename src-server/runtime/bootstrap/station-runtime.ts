@@ -286,6 +286,10 @@ import type { MCPService } from '../../services/plugins/mcp-service.js';
 import { FocusPresence } from '../../services/presence/focus-presence.js';
 import type { FileTreeService } from '../../services/projects/file-tree-service.js';
 import type { LayoutService } from '../../services/projects/layout-service.js';
+import {
+  ProjectCreationService,
+  requestedProjectPublisher,
+} from '../../services/projects/project-creation-service.js';
 import { localProjectIdFor } from '../../services/projects/project-local-id.js';
 import { ProjectResourceResolver } from '../../services/projects/project-resource-resolver.js';
 import type { ProjectService } from '../../services/projects/project-service.js';
@@ -5748,6 +5752,17 @@ export class StationRuntime {
           configLoader: this.configLoader,
           storageAdapter: this.storageAdapter,
           repositoryAcquisitions: this.repositoryAcquisitions,
+          finishProjectCreations: () =>
+            new ProjectCreationService(
+              this.configLoader.getProjectHomeDir(),
+              this.storageAdapter,
+            ).finishInterrupted(
+              requestedProjectPublisher(
+                this.projectService,
+                this.repositoryAcquisitions,
+              ),
+              (slug) => this.projectService.completeProject(slug),
+            ),
           validateProjectTools: async (slug, spec, input) => {
             this.assertAgentMayWork(slug);
             const policy = new ToolLibraryService(
@@ -7920,11 +7935,10 @@ export class StationRuntime {
     } catch (error) {
       failures.push(error);
     }
-    if (this.runtimeSearch) {
-      const retirement = await this.runtimeSearch.close();
-      if (retirement.state !== 'closed')
-        failures.push(new Error('Task search reader shutdown pending'));
-    }
+    // Ends beside the teardown below and is joined after all of it: it only
+    // reads the Task file and answers nobody any more, so neither the stores
+    // nor the home lease wait for a reader that is slow to end.
+    const searchRetirement = this.runtimeSearch?.close();
     try {
       await this.browserService?.shutdown();
       this.browserService = undefined;
@@ -8154,6 +8168,8 @@ export class StationRuntime {
         }
       }
     }
+    if (searchRetirement && (await searchRetirement).state !== 'closed')
+      failures.push(new Error('Task search reader shutdown pending'));
     if (failures.length === 1) throw failures[0];
     if (failures.length > 1) {
       throw new AggregateError(

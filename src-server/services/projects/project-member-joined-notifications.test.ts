@@ -1,8 +1,10 @@
+import { defaultNotificationPreferences } from '@kontourai/station-contracts/notification-preferences';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
 import { afterEach, expect, test } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
+import { plan } from '../notifications/delivery/policy.js';
 import { NotificationService } from '../notifications/notification-service.js';
 import { EventBus } from '../orchestration/event-bus.js';
 import { ProjectManifestStore } from './project-manifest-store.js';
@@ -106,6 +108,37 @@ test('the owner and the person who sent the link learn who came in with it, once
     kind: 'path',
     path: '/projects/atlas/settings?section=people',
   });
+});
+
+test('it is a line in the Inbox and nothing else, with every alert switched on', async () => {
+  const f = await fixture();
+  await f.membership.service.accept(
+    await f.invite(owner, 'viewer'),
+    f.as(maya),
+  );
+  await notifyProjectMemberJoined(f.service, f.joined[0]!);
+  const [line] = await f.service.listForPrincipal(owner.id);
+  expect(line?.status).toBe('delivered');
+  const env = readNotificationEnvelope(line)!;
+  const steps = (envelope: typeof env) =>
+    plan({
+      env: envelope,
+      now: Date.now(),
+      prefs: defaultNotificationPreferences(),
+      surfaces: [
+        {
+          id: 'device:phone',
+          principalId: owner.id,
+          channels: ['in-app', 'web-push'],
+        },
+      ],
+      focus: new Map(),
+      liveInApp: new Set(['device:phone'] as const),
+      priorDeliveries: new Set(),
+    }).map(({ channel, action }) => `${channel}: ${action}`);
+  expect(steps(env)).toEqual(['in-app: send', 'web-push: skip']);
+  // The same line, if it could interrupt, would reach the phone.
+  expect(steps({ ...env, interrupt: 'default' })).toContain('web-push: send');
 });
 
 test('a refused invitation announces nobody', async () => {

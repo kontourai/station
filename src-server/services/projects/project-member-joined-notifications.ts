@@ -9,8 +9,9 @@ const PROJECT_MEMBER_JOINED_SOURCE = 'project-membership';
 
 /**
  * Tells the Project's owner, and whoever sent the invitation, that somebody
- * accepted it. The notification service re-checks each reader's membership at
- * delivery.
+ * accepted it: a line in their Inbox and nothing else. It asks for nothing, so
+ * it never interrupts, whatever the alerts setting says. The notification
+ * service re-checks each reader's membership at delivery.
  */
 export async function notifyProjectMemberJoined(
   notificationService: Pick<NotificationService, 'scheduleEnveloped'>,
@@ -29,12 +30,12 @@ export async function notifyProjectMemberJoined(
         principalId,
         projectId: event.scope.localProjectId,
       },
-      urgency: 'attention',
+      urgency: 'info',
       target: {
         kind: 'path',
         path: `/projects/${encodeURIComponent(event.scope.localProjectSlug)}/settings?section=people`,
       },
-      interrupt: 'default',
+      interrupt: 'silent',
     };
     await notificationService.scheduleEnveloped(
       PROJECT_MEMBER_JOINED_SOURCE,

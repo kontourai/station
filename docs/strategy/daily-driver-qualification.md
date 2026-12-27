@@ -5,8 +5,8 @@ on Tuesdays at 05:17 UTC. Run it manually in Actions to check one revision.
 The workflow retains the three qualification reports, first-run measurement
 and completed review screenshots for 30 days. It also checks the
 [combined-preview journey](../guides/testing.md#combined-preview-journey),
-mobile navigation, skill import, monitoring, automation saves, plugin recovery,
-connection setup, browser pairing, access decisions, history, held messages,
+mobile navigation, the left panel, skill import, monitoring, automation saves,
+plugin recovery, connection setup, browser pairing, access decisions, history, held messages,
 Task restart and review. The capture step requires walkthrough player and
 Timeline images at both widths in both themes. It runs independently of
 release promotion. Missing observations or failed scenarios need investigation.

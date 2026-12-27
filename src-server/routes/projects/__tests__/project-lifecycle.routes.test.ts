@@ -5,12 +5,17 @@
  */
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import type { ProjectDeletionChannels } from '@kontourai/station-contracts/project-deletion';
 import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { putProject } from '../../../domain/__tests__/file-storage-test-helpers.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
-import { ProjectLibraryUploads } from '../../../services/projects/project-library-uploads.js';
+import { ProjectDeletionCleanup } from '../../../services/projects/project-deletion-cleanup.js';
+import {
+  ProjectLibraryPathError,
+  ProjectLibraryUploads,
+} from '../../../services/projects/project-library-uploads.js';
 import { ProjectLifecycleService } from '../../../services/projects/project-lifecycle-service.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { createProjectRoutes } from '../projects.js';
@@ -24,8 +29,9 @@ async function harness(
     stuck?: string;
     duringStop?: (storage: FileStorageAdapter) => Promise<void>;
     duringScheduleRead?: (storage: FileStorageAdapter) => Promise<void>;
-    failedRemoval?: string;
+    failedCleanup?: boolean;
     library?: boolean;
+    channels?: () => ProjectDeletionChannels;
   } = {},
 ) {
   const previewOn = options.previewOn ?? true;
@@ -54,7 +60,8 @@ async function harness(
         await options.duringStop(storage);
       running.delete(threadId);
     },
-    stopWaitMs: 50,
+    // Only a chat that never stops should run into it.
+    stopWaitMs: options.stuck ? 50 : 5_000,
     pollMs: 1,
   });
   const library = options.library
@@ -86,18 +93,27 @@ async function harness(
             unattendedPrincipal: { kind: 'scheduled-job', jobId: `${name}-id` },
           }));
       },
-      remove: async (job) => {
-        if (job.name === options.failedRemoval)
-          throw new Error('Schedule unavailable');
-        jobs.delete(job.name);
-      },
     },
+    deletionCleanup: new ProjectDeletionCleanup(home, {
+      steps: [
+        {
+          name: 'schedules',
+          run: ({ jobIds = [] }) => {
+            if (options.failedCleanup) throw new Error('Schedule unavailable');
+            for (const id of jobIds) jobs.delete(id.replace(/-id$/, ''));
+          },
+        },
+      ],
+      report: vi.fn(),
+    }),
     countProjectTasks: () => 7,
     countProjectSessions: () => 12,
     ...(library ? { libraryUploads: library } : {}),
+    ...(options.channels ? { projectChannels: options.channels } : {}),
   });
   return {
     app,
+    home,
     projects,
     endProjectTerminals,
     storage,
@@ -296,6 +312,169 @@ describe('Delete', () => {
     expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
   });
 
+  test.each([
+    ['holds the safety copy', 'standby' as const, /safety copy .* on Studio/],
+    ['is moving its channels', 'moving' as const, /being moved/],
+    [
+      'waits for its copy to get the last messages',
+      'unconfirmed' as const,
+      /haven’t reached the copy on Studio yet/,
+    ],
+  ])(
+    'Delete is refused while this Station %s, and nothing changes',
+    async (_name, blocked, says) => {
+      const { app, storage, running, jobs } = await harness({
+        channels: () => ({
+          messages: 3,
+          byOtherPeople: 1,
+          agentChats: 0,
+          copies: [{ station: 'Studio', goesOn: true }],
+          blocked,
+          losingAccess: 0,
+        }),
+      });
+      const response = await app.request('/atlas', { method: 'DELETE' });
+      expect(response.status).toBe(409);
+      expect((await json(response)).error).toMatch(says);
+      expect(storage.getProject('atlas').lifecycle).toBeUndefined();
+      expect(running.size).toBe(3);
+      expect(jobs.size).toBe(3);
+    },
+  );
+
+  test('of two Deletes at once one deletes, and the other says so and undoes nothing', async () => {
+    let second: Response | undefined;
+    const { app, jobs } = await harness({
+      // While the first waits for a chat to stop.
+      duringStop: async () => {
+        second = await app.request('/atlas', { method: 'DELETE' });
+      },
+    });
+    const first = await app.request('/atlas', { method: 'DELETE' });
+    expect(second?.status).toBe(409);
+    expect((await json(second!)).error).toContain('being deleted already');
+    expect(first.status).toBe(200);
+    expect((await json(first)).data).toEqual({ cleaned: true });
+    expect([...jobs.keys()]).toEqual(['elsewhere']);
+    // Nothing keeps a later Delete away.
+    expect((await app.request('/atlas', { method: 'DELETE' })).status).toBe(
+      404,
+    );
+  });
+
+  test.each([
+    ['its own checkout', 'atlas'],
+    ['the checkout of another Project', 'pier'],
+  ])(
+    'while %s lies in its folder, nothing is deleted or stopped',
+    async (_, owner) => {
+      const { app, home, storage, running } = await harness();
+      const checkout = join(home, 'projects', 'atlas', 'code');
+      await mkdir(checkout, { recursive: true });
+      await writeFile(join(checkout, 'README.md'), 'Only here');
+      await putProject(storage, {
+        ...(owner === 'atlas'
+          ? storage.getProject('atlas')
+          : {
+              id: 'id-pier',
+              slug: 'pier',
+              name: 'Pier',
+              createdAt: '2026-11-01T00:00:00.000Z',
+              updatedAt: '2026-11-01T00:00:00.000Z',
+            }),
+        workingDirectory: checkout,
+      });
+      const preview = await app.request('/atlas/deletion-preview');
+      expect((await json(preview)).data.guests).toEqual([checkout]);
+
+      const response = await app.request('/atlas', { method: 'DELETE' });
+
+      expect(response.status).toBe(409);
+      expect((await json(response)).error).toContain(`${checkout} lies in`);
+      expect(await readFile(join(checkout, 'README.md'), 'utf8')).toBe(
+        'Only here',
+      );
+      expect(storage.getProject('atlas').lifecycle).toBeUndefined();
+      expect(running.size).toBe(3);
+    },
+  );
+
+  test.each([
+    ['is deleted', [], 200],
+    ['stays while something unknown lies in its folder', ['code'], 409],
+  ] as const)(
+    'beside a damaged Project, another one %s',
+    async (_, inside, status) => {
+      const { app, home } = await harness();
+      await mkdir(join(home, 'projects', 'broken'), { recursive: true });
+      await writeFile(
+        join(home, 'projects', 'broken', 'project.json'),
+        '{"id"',
+      );
+      for (const name of inside)
+        await mkdir(join(home, 'projects', 'atlas', name));
+      const response = await app.request('/atlas', { method: 'DELETE' });
+      expect(response.status).toBe(status);
+    },
+  );
+
+  test('a Project that isn’t there answers so, whatever its channels say', async () => {
+    const { app } = await harness({
+      channels: () => {
+        throw new Error('Not found');
+      },
+    });
+    expect((await app.request('/pier', { method: 'DELETE' })).status).toBe(404);
+  });
+
+  test('a damaged list of deletions leaves the Project off hold and deletes it', async () => {
+    const { app, home } = await harness();
+    const list = join(home, 'config', 'project-deletions.json');
+    await mkdir(dirname(list), { recursive: true });
+    await writeFile(list, '[{"id":');
+    expect((await app.request('/atlas', { method: 'DELETE' })).status).toBe(
+      200,
+    );
+  });
+
+  test('while no note can be written, nothing is held or stopped', async () => {
+    const { app, home, storage, running } = await harness();
+    await mkdir(join(home, 'config', 'project-deletions.json'), {
+      recursive: true,
+    });
+    expect((await app.request('/atlas', { method: 'DELETE' })).ok).toBe(false);
+    expect(storage.getProject('atlas').lifecycle).toBeUndefined();
+    expect(running.size).toBe(3);
+  });
+
+  test('channels that cannot be read are neither counted as none nor deleted', async () => {
+    const { app, storage } = await harness({
+      channels: () => {
+        throw new Error('Damaged');
+      },
+    });
+    const preview = await app.request('/atlas/deletion-preview');
+    expect((await json(preview)).data.channels).toBeNull();
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(response.status).toBe(409);
+    expect(storage.getProject('atlas').name).toBe('Atlas');
+  });
+
+  test('a count that fails is unknown, and the others are still told', async () => {
+    const { app, storage, library } = await harness({ library: true });
+    vi.spyOn(storage, 'listLayouts').mockImplementation(() => {
+      throw new Error('Views are unreadable');
+    });
+    vi.spyOn(library!, 'list').mockRejectedValue(new Error('Library is busy'));
+    const preview = await app.request('/atlas/deletion-preview');
+    expect(preview.status).toBe(200);
+    expect((await json(preview)).data.removes).toMatchObject({
+      layouts: null,
+      libraryFiles: null,
+      schedules: 2,
+    });
+  });
+
   test('Delete removes the counted Library files with the Project', async () => {
     const { app, library } = await harness({ library: true });
     await library!.write('id-atlas', 'notes/brief.md', Buffer.from('brief'));
@@ -372,12 +551,44 @@ describe('Delete', () => {
     expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
   });
 
-  test('a failed schedule cleanup leaves Delete committed and still attempts other jobs', async () => {
-    const { app, jobs } = await harness({ failedRemoval: 'digest' });
+  test('a Library folder that cannot be moved refuses Delete, and leaves no order behind', async () => {
+    const { app, home, storage, library, jobs } = await harness({
+      library: true,
+    });
+    vi.spyOn(library!, 'removeProject').mockRejectedValue(
+      new ProjectLibraryPathError('Library path changed'),
+    );
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(response.status).toBe(409);
+    expect((await json(response)).error).toContain('nothing was deleted');
+    expect(storage.getProject('atlas').id).toBe('id-atlas');
+    expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
+    expect(
+      JSON.parse(
+        await readFile(join(home, 'config', 'project-deletions.json'), 'utf8'),
+      ),
+    ).toEqual([]);
+  });
+
+  test('a failed cleanup leaves Delete committed, and is written down for the next start', async () => {
+    const { app, home, jobs } = await harness({ failedCleanup: true });
     const response = await app.request('/atlas', { method: 'DELETE' });
     expect(response.status).toBe(200);
     expect((await app.request('/atlas')).status).toBe(404);
-    expect([...jobs.keys()]).toEqual(['digest', 'elsewhere']);
+    expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
+    expect(
+      JSON.parse(
+        await readFile(join(home, 'config', 'project-deletions.json'), 'utf8'),
+      ),
+    ).toEqual([
+      {
+        id: 'id-atlas',
+        slug: 'atlas',
+        jobIds: ['digest-id', 'report-id'],
+        at: expect.any(String),
+        removed: true,
+      },
+    ]);
   });
 
   test('the preview counts what the delete then removes, stops and keeps', async () => {
@@ -391,9 +602,29 @@ describe('Delete', () => {
     const preview = await app.request('/atlas/deletion-preview');
     expect(preview.status).toBe(200);
     expect((await json(preview)).data).toEqual({
-      removes: { layouts: 1, knowledgeDocuments: 0, schedules: 2 },
+      removes: {
+        layouts: 1,
+        // This Station was built without these readers: unknown, never 0.
+        knowledgeDocuments: null,
+        memoryNotes: 0,
+        recordings: 0,
+        skills: 0,
+        appData: 0,
+        knowledgeLibraries: 0,
+        otherFiles: 0,
+        workRecords: false,
+        schedules: 2,
+      },
       stops: { runningSessions: 3 },
-      keeps: { tasks: 7, sessions: 12 },
+      keeps: {
+        tasks: 7,
+        sessions: 12,
+        automations: null,
+        agents: 0,
+        checkout: false,
+        knowledgeLibraries: [],
+      },
+      guests: [],
     });
 
     const deleted = await app.request('/atlas', { method: 'DELETE' });

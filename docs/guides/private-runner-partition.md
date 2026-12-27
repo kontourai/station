@@ -35,7 +35,8 @@ the Linux rate. The Windows check runs on the provider only in the merge queue.
 The iOS build of a commit that already landed on `main` runs on GitHub.
 
 PR checks normally share three static-check slots and five test-shard slots,
-sized for GitHub's pool. With `depot` or `blacksmith` each PR run gets its own,
+sized for GitHub's pool. Trains (`train/…` branches) share two and eight of
+their own. With `depot` or `blacksmith` each PR run gets its own,
 so PRs do not wait for each other and use more paid minutes at once.
 
 To go back to GitHub's runners, which are free for this public repository:
@@ -75,6 +76,11 @@ These jobs name a GitHub-hosted image directly and ignore the switch:
   warning they read as an unclean result.
 - The secret scan, whose shared workflow treats every self-hosted runner as a
   physical host that needs a capacity lease.
+
+Short helper jobs, such as the status publishers and the jobs that decide what a
+pull request needs, name `ubuntu-24.04` as their GitHub image. At busy times
+GitHub hands out `ubuntu-22.04` more slowly, and a late status holds back a
+finished pull request. Jobs that build for shipping stay on Ubuntu 22.04.
 
 [`scripts/lib/ci-runners.mjs`](../../scripts/lib/ci-runners.mjs) lists the
 reviewed images. `npm run gate:workflows` refuses any other provider image, a

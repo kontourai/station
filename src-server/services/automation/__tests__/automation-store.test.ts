@@ -216,26 +216,37 @@ describe('AutomationStore', () => {
     });
   });
 
-  test('a new issue rule refuses an authorized webhook source', async () => {
-    const { source } = await store.createSource({
-      kind: 'github-webhook',
-      name: 'webhook',
-      repository: 'kontourai/station',
-      grants: [GRANT],
-    });
+  test('webhook-only events refuse a github-poll source while new issue rules accept a github-webhook source', async () => {
+    const { source: pollSource } = await grantedSource();
     await expect(
       store.createRule(
-        ruleInput(source.id, {
+        ruleInput(pollSource.id, {
           match: {
-            type: 'github.issue.opened',
-            where: { 'issue.author_association': 'OWNER' },
+            type: 'github.check_suite.completed',
+            where: { 'check_suite.conclusion': 'failure' },
           },
           episode: undefined,
         }),
       ),
     ).rejects.toMatchObject({
-      problems: [expect.stringContaining('require a github-poll source')],
+      problems: [expect.stringContaining('require a github-webhook source')],
     });
+    const { source: webhookSource } = await store.createSource({
+      kind: 'github-webhook',
+      name: 'webhook',
+      repository: 'kontourai/station',
+      grants: [GRANT],
+    });
+    const rule = await store.createRule(
+      ruleInput(webhookSource.id, {
+        match: {
+          type: 'github.issue.opened',
+          where: { 'issue.author_association': 'OWNER' },
+        },
+        episode: undefined,
+      }),
+    );
+    expect(rule.match.type).toBe('github.issue.opened');
   });
 
   test('writes the file 0600 inside a 0700 security directory', async () => {

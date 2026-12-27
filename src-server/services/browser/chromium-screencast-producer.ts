@@ -104,6 +104,8 @@ export interface ChromiumScreencastProducerOptions {
   cdp: CdpTransport;
   /** The page target's CDP session. */
   cdpSessionId: string;
+  /** Keeps the page drawing while it is watched; returns the release. */
+  keepAwake?: () => Promise<() => void>;
   /** Bound on each CDP input call. */
   dispatchTimeoutMs?: number;
   onDialog?: (dialog: HandledJavaScriptDialog) => void;
@@ -297,6 +299,7 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
   /** Input calls waiting on CDP; a held dialog opening settles them. */
   private readonly dialogWaiters = new Set<() => void>();
   private offFrame: (() => void) | null = null;
+  private letSleep: (() => void) | null = null;
   private seq = 0;
   /** seq → the screencast frame's own ack id. */
   private readonly pendingAcks = new Map<number, number>();
@@ -454,6 +457,10 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
     });
     this.params = { ...params };
     try {
+      const release = await this.options.keepAwake?.();
+      this.letSleep?.();
+      this.letSleep = release ?? null;
+      if (this.disposed) this.endWatch();
       await this.cdp.send(
         'Page.startScreencast',
         screencastParams(params),
@@ -463,6 +470,7 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
       this.offFrame?.();
       this.offFrame = null;
       this.params = null;
+      this.endWatch();
       throw error;
     }
   }
@@ -487,11 +495,17 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
     this.offFrame = null;
     this.pendingAcks.clear();
     this.params = null;
+    this.endWatch();
     await this.cdp
       .send('Page.stopScreencast', {}, this.session)
       .catch((error: unknown) =>
         this.options.onError?.('screencast stop failed', error),
       );
+  }
+
+  private endWatch(): void {
+    this.letSleep?.();
+    this.letSleep = null;
   }
 
   async updateParams(params: LiveSurfaceStreamParams): Promise<void> {
@@ -584,13 +598,22 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
             : 'mouseMoved',
       x: input.x,
       y: input.y,
-      button: input.type === 'move' ? 'none' : (button ?? 'left'),
+      // Chromium drags (a slider, a text selection, drag and drop) only when
+      // the move names the held button; `buttons` alone is not enough.
+      button: input.type === 'move' ? this.heldButton() : (button ?? 'left'),
       buttons,
       clickCount: input.type === 'move' ? 0 : (input.clickCount ?? 1),
       modifiers: modifierBits(input.modifiers),
       ...(input.pointerType === 'pen' ? { pointerType: 'pen' } : {}),
     });
     this.heldButtons = buttons;
+  }
+
+  private heldButton(): LiveSurfacePointerButton | 'none' {
+    const held = (Object.keys(BUTTON_BITS) as LiveSurfacePointerButton[]).find(
+      (name) => this.heldButtons & BUTTON_BITS[name],
+    );
+    return held ?? 'none';
   }
 
   async cancelHeldInput(held: LiveSurfaceHeldInput): Promise<void> {
@@ -661,6 +684,7 @@ export class ChromiumScreencastProducer implements LiveSurfaceProducer {
     this.releaseDialogWaiters();
     this.offFrame?.();
     this.offFrame = null;
+    this.endWatch();
     this.pendingAcks.clear();
   }
 

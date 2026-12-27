@@ -1,0 +1,7 @@
+{
+  "revision": "a531ae21e9f3e085faf6e4ac73e528e608637f4e",
+
+  "notes": [
+    {"path":"scripts/AGENTS.md","note":"The rule that a child-process test is classified in vitest-resource-manifest.mjs is unchanged; one test was added under it.","inputs":["scripts/AGENTS.md","scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

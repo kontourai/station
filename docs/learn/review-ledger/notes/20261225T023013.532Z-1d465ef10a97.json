@@ -1,0 +1,19 @@
+{
+  "revision": "5be3348d652c9f116547f7ed7d82469c322ad001",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Searched every page that cites it for claims about its lock, a running review or the smoke's steps: none is made wrong by recognising a former process with the same pid.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Searched every page that cites it for claims about its lock, a running review or the smoke's steps: none is made wrong by recognising a former process with the same pid.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Searched every page that cites it for claims about its lock, a running review or the smoke's steps: none is made wrong by recognising a former process with the same pid.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Searched every page that cites it for claims about its lock, a running review or the smoke's steps: none is made wrong by recognising a former process with the same pid.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Searched every page that cites it for claims about its lock, a running review or the smoke's steps: none is made wrong by recognising a former process with the same pid.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Searched every page that cites it for claims about its lock, a running review or the smoke's steps: none is made wrong by recognising a former process with the same pid.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Searched every page that cites it for claims about its lock, a running review or the smoke's steps: none is made wrong by recognising a former process with the same pid.","inputs":["src-server/services/ssh/environment-security-service.ts"]}
+  ]
+}

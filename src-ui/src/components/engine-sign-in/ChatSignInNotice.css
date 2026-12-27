@@ -1,0 +1,16 @@
+.chat-sign-in-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1) var(--k-space-2);
+  padding: var(--k-space-1) var(--k-space-2);
+  border: 1px solid var(--k-caution);
+  border-radius: var(--st-radius-control);
+  background: var(--k-caution-soft);
+  font-size: var(--st-body);
+}
+
+.chat-sign-in-notice p {
+  flex: 1 1 12rem;
+  margin: 0;
+}

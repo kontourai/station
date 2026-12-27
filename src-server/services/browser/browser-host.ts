@@ -79,6 +79,12 @@ export interface BrowserHost {
    * context is no longer `uniqueId`. A page cannot alter it.
    */
   mainWorldOrigin?(targetId: string, uniqueId: string): string | undefined;
+  /**
+   * Keep this page running as if it were the tab in front, until released:
+   * for as long as somebody watches it or an agent works in it. A page
+   * nobody holds pauses shortly afterwards, like a background tab.
+   */
+  keepAwake?(targetId: string): Promise<() => void>;
   /** Admit an exact popup target as its own session; false closes it. */
   onPopup?(
     fn: (openerTargetId: string, target: BrowserTarget, url: string) => boolean,

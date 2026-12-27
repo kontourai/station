@@ -1,0 +1,7 @@
+{
+  "revision": "1970b8bb17ff8b9786d89ca84406c0cd69be1c89",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Added Main: Guardian section and workflow table row describing .github/workflows/main-guardian.yml and scripts/main-guardian-incident.mjs consuming @kontourai/plumb/incident and @kontourai/plumb/lease; verified triggers, permissions, concurrency, artifact retention, and label policy against the workflow and unit tests.","inputs":["docs/guides/testing.md",".github/workflows/main-guardian.yml","scripts/main-guardian-incident.mjs"]}
+  ]
+}

@@ -7,7 +7,10 @@ import {
   useApiQuery,
   useApiQueryRefetchingInvalidatedOnMount,
 } from '../query-core';
-import { readCodingWriteResponse } from './coding-write-response';
+import {
+  readCodingWriteResponse,
+  refreshWrittenFolder,
+} from './coding-write-response';
 
 /**
  * Where a coding request acts (#2412): the Project it belongs to and the
@@ -428,8 +431,19 @@ export async function fetchVoicePort(apiBase?: string): Promise<number> {
   const result = (await response.json()) as {
     port?: number;
     voice?: boolean;
+    unavailable?: { port: number; portInUse: boolean };
     data?: { port?: number };
   };
+  // The Station runs without voice and keeps trying to open its port.
+  if (result.unavailable)
+    throw Object.assign(
+      new Error(
+        result.unavailable.portInUse
+          ? `Voice isn’t available: another program on the Station’s computer uses port ${result.unavailable.port}. Close it, then try again.`
+          : `Voice isn’t available: the Station couldn’t open port ${result.unavailable.port}. It keeps trying.`,
+      ),
+      { code: 'voice_port_unavailable' },
+    );
   // A Station answers a page on an address it only added to its list that the
   // voice socket is closed to it, so the page can say so and offer the way on.
   if (result.voice === false)
@@ -664,13 +678,11 @@ function requireCodingLocation(
   return location;
 }
 
-/** Invalidate the file tree for `workingDir` after a successful mutation. */
+/** A made, renamed or deleted file is also a change to commit. */
 function useInvalidateCodingFiles(workingDir: string | undefined) {
   const queryClient = useQueryClient();
   return () =>
-    queryClient.invalidateQueries({
-      queryKey: ['coding-files', workingDir ?? ''],
-    });
+    workingDir ? refreshWrittenFolder(queryClient, workingDir) : undefined;
 }
 
 export function useCreateCodingFileMutation(

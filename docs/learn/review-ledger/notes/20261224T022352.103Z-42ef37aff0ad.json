@@ -1,0 +1,11 @@
+{
+  "revision": "3101fb315c91a40926184f273a25351c89d52007",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"One link in the scheduler section changed target. These pages cite the reference for channels, the terminal and integration; nothing they say about it changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"One link in the scheduler section changed target. These pages cite the reference for channels, the terminal and integration; nothing they say about it changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"One link in the scheduler section changed target. These pages cite the reference for channels, the terminal and integration; nothing they say about it changed.","inputs":["docs/reference/api.md"]}
+  ]
+}

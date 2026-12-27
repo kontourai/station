@@ -81,6 +81,7 @@ describe('GET /plugins carries app facts', () => {
       (item) => item.catalogSourceName === 'Kontour AI',
     );
     expect(official.map((item) => item.catalog?.itemId).sort()).toEqual([
+      'ci-guardian',
       'drops',
       'knowledge-library',
       'matt-pocock-engineering',

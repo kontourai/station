@@ -222,7 +222,8 @@ height below the app toolbar. Resize controls keep their saved sizes within
 the space available. A vertical separator uses 16px arrow steps, and
 double-click restores its default. The app toolbar stays above the workspace.
 
-The preview adds **Chats** to the sidebar. The `/chats` route gives the shared
+**Chats** sits in the sidebar between Home and Automations. With the preview off
+it opens the dock at its chat list. The `/chats` route gives the shared
 conversation pane the full height below the app toolbar. Opening a conversation
 from the list selects `/chats/<id>` and creates a browser history entry. Starting
 the first chat from the empty route, closing the selected chat, and resolving its
@@ -1993,8 +1994,11 @@ into from it.
   Coding host derives the same answer, so no frame mounts two Chat controllers.
   Until the layout record is known — the layout query `isPending`, which
   includes the idle frame while the persisted query cache restores — App
-  mounts no Chat anywhere: not the dock's, which the record could suspend a
-  frame later, and not a layout's, which has no layout yet.
+  mounts no new Chat: not the dock's, which the record could suspend a
+  frame later, and not a layout's, which has no layout yet. Away from a phone,
+  a dock that already held Chat keeps it through the wait, with what is typed
+  there, and gives way in the same commit when the record names a Chat of its
+  own.
 - **The ambient `chat` surface is suspended, not moved.** While the centre
   owns Chat, `RegionShells` and the toolbar wrap their readers in
   `SuspendRegionSurfaces` ([RegionModelContext.tsx](../../src-ui/src/contexts/RegionModelContext.tsx)):
@@ -2462,8 +2466,8 @@ pane, a region or a side panel of the Coding workbench, and it adds no
 server read beyond the pull request links Chat details already reads.
 
 - **Rows are facts the dock already holds.** Workspace (the session's
-  project and directory; opens Open in Coding under the composer menu's own gate,
-  otherwise the project page), Branch (`gitStatus`: branch, changed-file
+  project and directory; opens Open in Chats, or a plugin layout's own entry,
+  under the composer menu's own gate, otherwise the project page), Branch (`gitStatus`: branch, changed-file
   count, ahead/behind; opens the Active work Changed files panel), Activity
   (the inbox row's status-ladder line for this chat from
   `useOptionalObservedWorkStatus`, the Background tasks count and the
@@ -2601,7 +2605,8 @@ the main window can also open.
 ## Project frame
 
 Overview, Tasks, app views, Files and Settings share one project frame.
-The sidebar expands the open project to its views, then channels and chats.
+The sidebar expands the open project to its views, then its channels. Chats
+are listed on the Chats page and in the dock.
 The project bar uses the View label. The layout route and stored Layout
 record retain their existing names. Tasks is built in and saves a record
 only when customized. Item-specific Review links and the Flow console open

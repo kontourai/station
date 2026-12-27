@@ -441,6 +441,32 @@ export class ProposedChangeService {
     return changes;
   }
 
+  /**
+   * The Project is gone, and with it the changes proposed in it. A change can
+   * name it by its slug, which a new Project can have by now.
+   */
+  async forgetProject(project: {
+    id: string;
+    slug: string;
+    at: string;
+  }): Promise<void> {
+    const its = ({ projectId, createdAt }: ProposedChange) =>
+      projectId === project.id ||
+      (projectId === project.slug && createdAt <= project.at);
+    const release = await this.acquireMutationLock(`${this.filePath}.mutation`);
+    try {
+      const { changes } = this.read();
+      const kept = changes.filter((change) => !its(change));
+      if (
+        kept.length < changes.length ||
+        this.store.holds(JSON.stringify(project.id))
+      )
+        this.store.writeForGood(validateStoreData({ changes: kept }));
+    } finally {
+      await release();
+    }
+  }
+
   get(id: string): ProposedChange | null {
     return this.read().changes.find((change) => change.id === id) ?? null;
   }
@@ -459,22 +485,11 @@ export class ProposedChangeService {
     return this.decide(id, 'rejected', input);
   }
 
-  async bulkApprove(
-    input: ProposedChangeBulkDecisionInput,
-  ): Promise<ProposedChange[]> {
-    return this.bulkDecide('approved', input);
-  }
-
+  /** Several at once only to reject: a change is approved after it was read. */
   async bulkReject(
     input: ProposedChangeBulkDecisionInput,
   ): Promise<ProposedChange[]> {
-    return this.bulkDecide('rejected', input);
-  }
-
-  private async bulkDecide(
-    decision: ProposedChangeDecisionStatus,
-    input: ProposedChangeBulkDecisionInput,
-  ): Promise<ProposedChange[]> {
+    const decision = 'rejected';
     const bulkDecisionId = randomUUID();
     if (new Set(input.ids).size !== input.ids.length) {
       throw new ProposedChangeValidationError(['ids must be unique']);

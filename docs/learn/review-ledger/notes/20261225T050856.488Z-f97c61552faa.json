@@ -1,0 +1,7 @@
+{
+  "revision": "327a806a3d70c3f6175137c47e662b19892d2cfd",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"The retention suite now prints when each command was asked for, ran, wrote and ended if it fails; what the page says about retained terminals is unchanged.","inputs":["docs/design/terminal.md","src-server/services/terminal/__tests__/terminal-retention.process.test.ts"]}
+  ]
+}

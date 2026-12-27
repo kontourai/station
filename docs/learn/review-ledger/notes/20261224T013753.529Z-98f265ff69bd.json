@@ -1,0 +1,7 @@
+{
+  "revision": "846c55602675326d31ca04ed71b5aedf5ef89114",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Read the change: the repair link in the New automation form sits one pixel further left, on the text edge. The page makes no claim about that form's layout.","inputs":["docs/user/getting-started.md","src-ui/src/views/ScheduleView.css"]}
+  ]
+}

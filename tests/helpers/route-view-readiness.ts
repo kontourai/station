@@ -11,7 +11,7 @@ import {
  * The failure this replaces: three independently retained Playwright captures
  * of `first-run-live.spec.ts` show the Connections route sitting in its own
  * rendered pending state — `status "Loading view"` — for the whole budget,
- * while the shell header beside it read "Can't connect". The assertion reported
+ * while the shell header beside it read "Offline". The assertion reported
  * `waiting for getByRole('button', { name: 'Add model connection' })`, which
  * names a locator and not one fact about what happened. Same shape as the
  * access-gate wait #1617 replaced, one layer further in.

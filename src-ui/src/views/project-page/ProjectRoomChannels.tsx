@@ -29,6 +29,7 @@ import {
   ResponsiveDialogSurface,
 } from '../../components/ResponsiveDialogSurface';
 import { ErrorState, SkeletonBlock } from '../../components/state';
+import { isUnfinishedProject } from '../../lib/unfinished-project';
 import './ProjectRoomChannels.css';
 import { StatusChip } from '../../components/StatusChip';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
@@ -241,14 +242,17 @@ export function ProjectRoomChannelHeader({
             </div>
           ) : (
             <div className="room-channel__bar-title">
-              <h2 className="room-channel__name">
-                <span className="room-channel__label" title={name}>
-                  <span className="room-channel__hash" aria-hidden="true">
-                    #
+              {/* No made-up name while it is unknown, or there is none yet. */}
+              {name && (
+                <h2 className="room-channel__name">
+                  <span className="room-channel__label" title={name}>
+                    <span className="room-channel__hash" aria-hidden="true">
+                      #
+                    </span>
+                    {name}
                   </span>
-                  {name ?? 'Room'}
-                </span>
-              </h2>
+                </h2>
+              )}
               {current?.topic ? (
                 <p className="room-channel__topic" title={current.topic}>
                   {current.topic}
@@ -343,17 +347,19 @@ export function ProjectRoomChannelHeader({
           The channel was not updated. Try again.
         </p>
       )}
-      {channels.list.isError && !channels.unsupported && (
-        <ErrorState
-          variant="compact"
-          title="Channels unavailable"
-          action={
-            <Button size="sm" onClick={() => void channels.list.refetch()}>
-              Retry
-            </Button>
-          }
-        />
-      )}
+      {channels.list.isError &&
+        !channels.unsupported &&
+        !isUnfinishedProject(channels.list.error) && (
+          <ErrorState
+            variant="compact"
+            title="Channels unavailable"
+            action={
+              <Button size="sm" onClick={() => void channels.list.refetch()}>
+                Retry
+              </Button>
+            }
+          />
+        )}
       {panel?.kind === 'switch' && list && (
         <ChannelSwitcher
           channels={list}

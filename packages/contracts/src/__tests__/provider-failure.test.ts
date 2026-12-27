@@ -150,6 +150,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['principal_unresolved', 'auth', false],
     ['project_held', 'conflict', false],
     ['project_identity_not_prepared', 'input_unsupported', false],
+    ['project_setup_unfinished', 'conflict', false],
     // #5065: a full Project memory is a state refusal, like project_held.
     ['project_memory_full', 'conflict', false],
     ['project_room_disk_low', 'conflict', false],
@@ -177,6 +178,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['workload-memory-pressure-cleared', 'warning', false],
     ['worktree_unavailable', 'permission_denied', false],
     ['parallel_writer_refused', 'permission_denied', false],
+    ['tool_not_allowed', 'permission_denied', false],
   ];
 
 describe('provider failure wire contract', () => {

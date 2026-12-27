@@ -1,0 +1,7 @@
+{
+  "revision": "51bec8755e8acebec84fb337c072ecd4416bf665",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"The page now leaves the notice's step empty until Station has said whether it runs chats, then shows it. Read the guide's section on a run that stops at a tool: the step it names, Use its own chat, and Edit in the menu are still what a person finds.","inputs":["docs/user/automations.md","src-ui/src/__tests__/AutomationPage.test.tsx","src-ui/src/views/schedule/AutomationPage.tsx"]}
+  ]
+}

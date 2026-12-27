@@ -1,0 +1,7 @@
+{
+  "revision": "5950dc9efe6de98dd86a030831e1f3633f443769",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the New automation steps against the changed form. The steps and labels are unchanged; Create only waits until Station has said where results can go.","inputs":["docs/user/getting-started.md","src-ui/src/components/scheduler/JobFormModal.tsx"]}
+  ]
+}

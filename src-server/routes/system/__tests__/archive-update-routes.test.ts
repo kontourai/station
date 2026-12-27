@@ -997,7 +997,7 @@ describe('GET /core-update/service-update', () => {
     ).toEqual(progress);
     const post = await app.request('/core-update', { method: 'POST' });
     expect(post.status).toBe(409);
-    expect((await json(post)).error).toMatch(/needs an operator/);
+    expect((await json(post)).error).toMatch(/needs a decision on the host/);
     expect(existsSync(paths.request)).toBe(false);
   });
 

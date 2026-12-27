@@ -2,6 +2,11 @@
   "policy": "Legacy outline suppressions remain keyboard-visible through the global :focus-visible floor. New suppressions require explicit review and inventory.",
   "exceptions": [
     {
+      "path": "src-ui/src/views/KnowledgeConnectionView.css",
+      "selector": ".knowledge-status__leftover:focus",
+      "reason": "The list of leftover libraries takes programmatic focus (tabIndex -1) when its last row goes; it is a container, not a control. Every control inside keeps the global keyboard ring."
+    },
+    {
       "path": "src-ui/src/views/agent-editor/AgentPage.css",
       "selector": ".agent-page__panel:focus, .agent-page__panel [tabindex=\"-1\"]:focus, .agent-page__mobile-actions:focus, .agent-page__mobile-actions [tabindex=\"-1\"]:focus",
       "reason": "Agent panels and the phone action bar take programmatic transition focus. Controls retain their focus treatment. first-release-s1.browser.test.tsx checks the focused containers at desktop and phone widths."
@@ -100,11 +105,6 @@
       "path": "src-ui/src/components/room/RoomComposer.css",
       "selector": ".room-composer textarea.room-composer__field:focus, .room-composer textarea.room-composer__field:focus-visible",
       "reason": "The room composer frame draws a 2px focus border while its field is focused (.room-composer__frame:has(textarea:focus)); the room-mention gallery scenes show it at 390 and 1440."
-    },
-    {
-      "path": "src-ui/src/index.css",
-      "selector": ".form-group input:focus, .form-group textarea:focus, .form-group select:focus",
-      "reason": "Legacy suppression covered by the global keyboard-focus floor."
     },
     {
       "path": "src-ui/src/index.css",

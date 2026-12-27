@@ -271,7 +271,9 @@ A direct server launch can set
 `STATION_SHELL_SAFE_MODE=1`. The startup option stays in effect until an
 operator leaves Safe mode or the server starts without it.
 
-If the initial recovery check fails, choose **Retry** to check again.
+Station can't open before it knows whether to start in Safe mode. If that check
+fails, it asks again by itself and opens as soon as it has an answer. After a
+few seconds without one it says so and offers **Try now**, which asks at once.
 
 The recovery screen uses normal sign-in and Station access checks. The
 operator can see installed packages and choose **Disable browser code**
@@ -678,7 +680,7 @@ and need registry access; a local catalog does not promise a network-free build.
 
 Releases using the default catalog also show **Kontour AI** in
 **Apps → Discover**. This separate source is a [local copy](../../examples/registry/kontour.json)
-of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/437fbdbede7c087ed9385c7f6f7497d0d898573f/distributions/kontour-default/manifest.json).
+of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/beca5cd566dc7ce53df61a8ec14385b8254b88cf/distributions/kontour-default/manifest.json).
 Browsing works offline. Desktop and portable server releases include the
 Project Board package for offline installation. Other listings and source
 checkouts use Git tags and may need npm access. Review each installation
@@ -726,6 +728,13 @@ A configured `registryUrl` replaces both default catalogs.
   shows Builder tasks in a read-only Project layout. After installation, add
   it to a Project. Choose a stage or **Needs attention** to find blocked work.
   The original Board and its saved placements stay available.
+- [CI Guardian](https://github.com/kontourai/station-plugins/tree/ci-guardian-v1.2.0)
+  shows checks on main and tracks recovery. Add its pane to a Project and
+  follow the plugin setup guide to connect GitHub for selected repositories.
+  Choose a check for its steps or search past incidents. **Open agent session**
+  returns to the chat you started for that incident in this tab. A passing
+  workflow can skip a failed check, so look for [verified recovery](../decisions/ci-guardian.md)
+  before treating an incident as resolved.
 - [Drops](https://github.com/kontourai/drops) helps prepare for timed product
   releases. Checkout stays manual.
 
@@ -1221,6 +1230,16 @@ export default Main;
   isolated frames use the supported host-message contract rather than the
   host's React context
 - `@tanstack/react-query` hooks share the host's QueryClient
+
+### Styles
+
+CSS that `index.tsx` imports is built into `dist/bundle.css`. Station provides
+the shared `--k-*` tokens and the light and dark skin on every page. It does not
+load the product themes of `@kontourai/ui`. A plugin that sets a class such as
+`theme-survey` imports those styles itself, from `@kontourai/ui/themes.css` or
+from a package that contains them. The
+[Survey example](../../examples/survey-review-workbench/src/index.tsx) gets its
+theme from `@kontourai/survey/review-workbench.css`.
 
 ### Optional desktop reminders
 

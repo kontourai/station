@@ -1,22 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import {
-  type BigIntStats,
-  constants,
-  realpathSync,
-  renameSync,
-  statSync,
-} from 'node:fs';
-import {
-  chmod,
-  lstat,
-  mkdir,
-  open,
-  readFile,
-  rm,
-  stat,
-} from 'node:fs/promises';
+import { type BigIntStats, constants, realpathSync, renameSync } from 'node:fs';
+import { chmod, lstat, mkdir, open, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { AppConfig } from '@kontourai/station-contracts/config';
+import {
+  type AppConfig,
+  SETTINGS_FILE_CHANGED_MESSAGE,
+} from '@kontourai/station-contracts/config';
 import {
   INTERNAL_APP_CONFIG_FIELDS,
   NULLABLE_APP_CONFIG_KEYS,
@@ -26,6 +15,7 @@ import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycl
 import { FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION } from '@kontourai/station-shared/product-telemetry';
 import { assertSafeContextText } from '../services/orchestration/context-safety.js';
 import { APP_CONFIG_SEED } from './app-config-seed.js';
+import { fileContentSignature } from './file-content-signature.js';
 import { overlayManagedAppSettings } from './managed-settings.js';
 import { validator } from './validator.js';
 import { seedValleyDefault } from './workspace-background.js';
@@ -52,47 +42,19 @@ function getAppConfigPath(projectHomeDir: string): string {
 
 export class AppConfigConflictError extends Error {
   constructor() {
-    super('App configuration changed before the update could commit.');
+    super(SETTINGS_FILE_CHANGED_MESSAGE);
     this.name = 'AppConfigConflictError';
   }
 }
 
-export async function appConfigFileSignature(
+/** The exact stored bytes a save starts from; null when there is no file. */
+export function appConfigSourceSignature(
   projectHomeDir: string,
-): Promise<string | null> {
-  try {
-    const stats = await stat(getAppConfigPath(projectHomeDir), {
-      bigint: true,
-    });
-    return [
-      stats.dev,
-      stats.ino,
-      stats.size,
-      stats.mtimeNs,
-      stats.ctimeNs,
-    ].join(':');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw error;
-  }
-}
-
-function appConfigFileSignatureSync(projectHomeDir: string): string | null {
-  try {
-    const stats = statSync(getAppConfigPath(projectHomeDir), {
-      bigint: true,
-    });
-    return [
-      stats.dev,
-      stats.ino,
-      stats.size,
-      stats.mtimeNs,
-      stats.ctimeNs,
-    ].join(':');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw error;
-  }
+): string | null {
+  return fileContentSignature(
+    getAppConfigPath(projectHomeDir),
+    APP_CONFIG_MAX_BYTES,
+  );
 }
 
 function assertSafeAppConfig(config: AppConfig): void {
@@ -287,7 +249,7 @@ async function saveAppConfigFileInternal(
     const commit = (): void => {
       if (
         Object.hasOwn(options, 'expectedSourceSignature') &&
-        appConfigFileSignatureSync(projectHomeDir) !==
+        appConfigSourceSignature(projectHomeDir) !==
           options.expectedSourceSignature
       ) {
         throw new AppConfigConflictError();
@@ -335,7 +297,7 @@ async function loadAppConfigFileInternal(
 ): Promise<AppConfig> {
   const path = getAppConfigPath(projectHomeDir);
   for (let attempt = 0; attempt < APP_CONFIG_LOAD_MAX_ATTEMPTS; attempt += 1) {
-    const sourceSignature = await appConfigFileSignature(projectHomeDir);
+    const sourceSignature = appConfigSourceSignature(projectHomeDir);
     if (sourceSignature === null) {
       const defaultConfig: AppConfig = {
         defaultModel: DEFAULT_MODEL,
@@ -372,7 +334,7 @@ async function loadAppConfigFileInternal(
     }
 
     const content = await readAppConfigBounded(path);
-    if ((await appConfigFileSignature(projectHomeDir)) !== sourceSignature) {
+    if (appConfigSourceSignature(projectHomeDir) !== sourceSignature) {
       continue;
     }
     const data = JSON.parse(content) as AppConfig & {

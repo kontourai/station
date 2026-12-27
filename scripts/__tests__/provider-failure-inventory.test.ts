@@ -6,6 +6,10 @@ import { PROVIDER_FAILURE_KINDS } from '../../packages/contracts/src/provider-fa
 
 const root = resolve(import.meta.dirname, '../..');
 const exclusions = {
+  'packages/contracts/src/config.ts:SETTINGS_FILE_CHANGED_CODE': [
+    'settings_file_changed',
+    'Request refusal: a settings save answers 409 with this code when the settings file was edited meanwhile, and nothing is saved; no turn, start or engine failure.',
+  ],
   'packages/contracts/src/catalog.ts:SKILL_CHANGED_CODE': [
     'skill-changed',
     'Request refusal (#7013): saving a skill answers 409 with this code when a newer version was saved in the meantime; no turn, start or engine failure.',

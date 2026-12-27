@@ -948,14 +948,17 @@ describe.skipIf(process.platform === 'win32')(
         expect(ledgerEquivalentSources(head, { cwd: clone })).toContain(
           fixture.sourceSha,
         );
-        // main-qualification and publish-packages ignore exactly the paths
-        // every generated commit touches.
+        // main-qualification is schedule/dispatch-only (no push trigger), so
+        // ledger commits cannot start or displace a run; publish-packages
+        // ignores exactly the paths every generated commit touches.
         for (const commit of fixture.commitsSince(fixture.sourceSha))
           expect(commit.paths.sort()).toEqual(LEDGER_PATHS);
-        for (const name of ['main-qualification.yml', 'publish-packages.yml'])
-          expect(workflowText(name)).toMatch(
-            /paths-ignore:\n\s+- docs\/reference\/deploy-ledger\.json\n\s+- docs\/reference\/deploy-ledger\.md\n\s+- docs\/user\/whats-new\.md\n/,
-          );
+        expect(workflowText('main-qualification.yml')).not.toMatch(
+          /^on:[\s\S]*?^\s{2}push:/m,
+        );
+        expect(workflowText('publish-packages.yml')).toMatch(
+          /paths-ignore:\n\s+- docs\/reference\/deploy-ledger\.json\n\s+- docs\/reference\/deploy-ledger\.md\n\s+- docs\/user\/whats-new\.md\n/,
+        );
         // The documentation review's generated-output contract.
         const hash = (bytes: string) =>
           createHash('sha256').update(bytes).digest('hex');

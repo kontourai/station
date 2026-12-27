@@ -26,6 +26,15 @@
   animation: none;
 }
 
+/* Status and pull request filters share the row under the search tools, and
+   take a row each where the list is too narrow for both. */
+.chats-split .chat-dock-inbox__toolbar > .chat-dock-inbox__pr-filter {
+  flex: 1 0 calc(50% - var(--k-space-2));
+  min-inline-size: 9rem;
+  /* As high as the scope picker above it. */
+  min-block-size: 44px;
+}
+
 .chats-split__footer {
   display: flex;
   flex-wrap: wrap;

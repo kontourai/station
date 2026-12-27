@@ -171,6 +171,17 @@ describe.skipIf(!chromiumAvailable)(
           expect(m.segThumb).not.toBe(m.segOffBg);
           expect(m.segTrack).not.toBe('rgba(0, 0, 0, 0)');
           expect(m.segShadow).not.toBe('none');
+          // Under the mouse only the words darken, or two would look chosen.
+          const fill = (selector: string) =>
+            page
+              .locator(selector)
+              .evaluate((option) => getComputedStyle(option).backgroundColor);
+          for (const option of ['#seg-off', '#sched-off']) {
+            await page.hover(option);
+            expect(await fill(option)).toBe('rgba(0, 0, 0, 0)');
+          }
+          await page.hover('#seg-on');
+          expect(await fill('#seg-on')).toBe(m.segThumb);
           // Switch: the accent only when on.
           expect(m.swOn).toBe(m.accent);
           expect(m.swOff).not.toBe(m.accent);
@@ -474,11 +485,12 @@ describe.skipIf(!chromiumAvailable)(
               <button type="submit" class="button button--primary start-composer__start">${startLabel}</button>
               ${surface === 'Home' ? '' : '</div>'}
             </div></div>
-          </div>
+          <div class="attached-notice attached-notice--line start-composer__edge"><div class="attached-notice__rest">
           <div class="start-composer__location">
             <button type="button" class="choice-trigger start-composer__station">Runs on this Station</button>
             ${select}
             <span class="start-composer__folder">Runs in kontourai/station</span>
+          </div></div></div>
           </div>
         </form></main></body></html>`);
           const workspace = page.getByRole('combobox', { name: 'Workspace' });

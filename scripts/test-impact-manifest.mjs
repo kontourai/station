@@ -466,6 +466,8 @@ export const GOVERNED_REPO_DATA_EDGES = Object.freeze([
       'scripts/__tests__/backlog-priority-policy.test.ts',
       // Derives the event-scoped env scrub list from the workflows (#2922).
       'scripts/__tests__/ci-event-environment.test.ts',
+      // Runs ci.yml's own shell on GNU tools, so it can only pass on Linux.
+      'scripts/__tests__/ci-fast-checks-job-graph.test.ts',
       'scripts/__tests__/ci-workflow-contract.test.ts',
       'scripts/__tests__/ci-workflow-governance.test.ts',
       'scripts/__tests__/container-release.test.ts',
@@ -476,6 +478,8 @@ export const GOVERNED_REPO_DATA_EDGES = Object.freeze([
       // Lists the workflows to find every full-regression.yml caller.
       'scripts/__tests__/promotion-full-regression-workflow.test.ts',
       'scripts/__tests__/publish-oidc-exchange-status.test.ts',
+      // Reads every workflow for a release that could become the latest one.
+      'scripts/__tests__/publish-package-releases.test.ts',
       'scripts/__tests__/release-cargo-producer.test.ts',
       'scripts/__tests__/release-ring-workflow.test.ts',
       'scripts/__tests__/release-workflow.test.ts',
@@ -533,6 +537,11 @@ export const GOVERNED_REPO_DATA_EDGES = Object.freeze([
     pattern: 'veritas.claims.json',
     tests: Object.freeze(['scripts/__tests__/veritas-repo-map.test.ts']),
     reason: 'Veritas claims are governed as repository data',
+  }),
+  Object.freeze({
+    pattern: 'biome.json',
+    tests: Object.freeze(['scripts/__tests__/veritas-repo-map.test.ts']),
+    reason: 'the attested Veritas files must stay out of the formatter',
   }),
   Object.freeze({
     pattern: 'scripts/dependency-advisory-exceptions.json',
@@ -1006,6 +1015,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'scripts/__tests__/docs-index-reachability.test.ts',
   'scripts/__tests__/docs-reference-gate.test.ts',
   'scripts/__tests__/docs-snippets.test.ts',
+  // Reads every workflow for the browser specs it starts: a call the runner
+  // would refuse, or a spec no workflow runs, can come with any of them.
+  'scripts/__tests__/e2e-runner-callers.scan.test.ts',
   'scripts/__tests__/first-release-design.test.ts',
   'scripts/__tests__/dogfood-evidence-retention.test.ts',
   // Reads the Gallery's scenes and every helper they import for a cleanup that
@@ -1063,6 +1075,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-server/services/orchestration/__tests__/orchestration-service.scan.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-source-invariants.test.ts',
   'src-server/services/plugins/__tests__/reserved-plugin-identities.test.ts',
+  // Walks src-server for a place that stores something of a Project and that
+  // Delete doesn't know; a new store has no import edge to this suite.
+  'src-server/services/projects/__tests__/project-deletion-places.scan.test.ts',
   'src-ui/src/__tests__/board-surface-single-mounter.test.ts',
   'src-ui/src/__tests__/connection-host-copy.test.ts',
   'src-ui/src/__tests__/copy-affordance-cascade.test.ts',
@@ -1653,6 +1668,25 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     tests: ['src-ui/src/__tests__/session-state-word-consistency.test.ts'],
     reason: 'status vocabulary scan reads the work-surface sources by path',
   })),
+  // Bundled registration opens default.json and loads its Kontour sibling by
+  // path. Neither file reaches the registry route through the import graph.
+  ...['examples/registry/default.json', 'examples/registry/kontour.json'].map(
+    (pattern) => ({
+      pattern,
+      supplemental: true,
+      tests: [
+        'src-server/providers/registries/__tests__/register-manifest-registry.test.ts',
+        'src-server/routes/plugins/__tests__/registry-app-facts.routes.test.ts',
+      ],
+      reason: 'bundled registry and plugin route read both shipped catalogs',
+    }),
+  ),
+  {
+    pattern: 'examples/registry/kontour.json',
+    supplemental: true,
+    tests: ['src-ui/src/views/apps/__tests__/DiscoverView.test.tsx'],
+    reason: 'Discover renders the shipped Kontour catalog',
+  },
   {
     // #2401: the example-manifest field check reads every examples/*/plugin.json
     // by path, so no import edge reaches it. Supplemental: it ADDS the check to
