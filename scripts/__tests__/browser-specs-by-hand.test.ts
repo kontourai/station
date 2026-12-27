@@ -1,10 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import { e2eManifest } from '../../tests/e2e-manifest.mjs';
 import {
   planParts,
+  readManifest,
   renderReport,
   specResults,
   waitingJobs,
@@ -25,7 +27,7 @@ const manifest = [
   spec('screenshots', 'screenshot'),
   spec('login-page', 'product', 'Sign-in'),
   spec('two-computers', 'product'),
-  spec('agents-new-cli-turn', 'smoke-live'),
+  { ...spec('real-engine', 'smoke-live'), needsAccount: true },
 ];
 const files: Record<string, string> = {
   'tests/alpha.spec.ts': 'test('.repeat(30),
@@ -35,6 +37,49 @@ const files: Record<string, string> = {
 const read = (path: string) => files[path] ?? 'test(';
 
 describe('the plan', () => {
+  it('reads the list of specs as text, and finds every entry', () => {
+    const text = readFileSync('tests/e2e-manifest.mjs', 'utf8');
+    expect(readManifest(text)).toEqual(
+      e2eManifest.map(({ path, bucket, surface, ...entry }) => ({
+        path,
+        bucket,
+        surface,
+        needsAccount: 'requiresAccount' in entry,
+      })),
+    );
+  });
+
+  it('needs no installed package, as on a fresh machine', () => {
+    const root = makeTempDir('browser-specs-by-hand-bare-');
+    for (const file of [
+      'scripts/browser-specs-by-hand.mjs',
+      'scripts/e2e-public-failures.mjs',
+      'scripts/lib/module-entry.mjs',
+      'tests/e2e-manifest.mjs',
+      'tests/schedule.spec.ts',
+    ]) {
+      mkdirSync(dirname(join(root, file)), { recursive: true });
+      copyFileSync(file, join(root, file));
+    }
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      [
+        join(root, 'scripts/browser-specs-by-hand.mjs'),
+        'plan',
+        `--root=${root}`,
+        '--specs=schedule',
+      ],
+      {
+        encoding: 'utf8',
+        windowsHide: true,
+        env: { ...process.env, GITHUB_OUTPUT: '' },
+      },
+    );
+    expect(stderr).toBe('');
+    expect(stdout).toContain('Part 1, product: tests/schedule.spec.ts');
+    expect(status).toBe(0);
+  });
+
   it('runs every public spec once, by suite, in parts of limited size', () => {
     expect(planParts([], manifest, read)).toEqual({
       left: 4,

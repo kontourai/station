@@ -16,8 +16,7 @@ import {
   readFileSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { basename, join } from 'node:path';
 import {
   collectPublicFailures,
   isPrivateSpec,
@@ -32,19 +31,29 @@ const SUITES = new Set([
   'first-run',
   'starter-clean-install',
 ]);
-/** These answer only with a real account of an engine. */
-const NEEDS_ACCOUNT = new Set([
-  'tests/agents-new-cli-turn.spec.ts',
-  'tests/agents-new-muse-echo-turn.spec.ts',
-]);
 /** A spec that pairs two Stations is about devices, whatever its area says. */
 const PAIRS_STATIONS = /from '\.\/helpers\/peer-/;
 /** `test(` calls one part may hold: about ten minutes of specs. */
 const TESTS_PER_PART = 45;
 
-const manifestOf = async (root) =>
-  (await import(pathToFileURL(resolve(root, 'tests/e2e-manifest.mjs')).href))
-    .e2eManifest;
+/**
+ * The branch's list of specs, read as text: nothing of the branch runs where
+ * the parts are chosen, and no package is installed there. An entry written in
+ * another form is not found, which leaves its spec out.
+ */
+export const readManifest = (text) =>
+  [
+    ...text.matchAll(
+      /\bpath: '([^']+)',\s+bucket: '([^']+)',((?:(?!\bpath: ')[\s\S])*?)\bsurface: '([^']+)'/g,
+    ),
+  ].map(([, path, bucket, between, surface]) => ({
+    path,
+    bucket,
+    surface,
+    needsAccount: between.includes('requiresAccount:'),
+  }));
+const manifestOf = (root) =>
+  readManifest(readFileSync(join(root, 'tests/e2e-manifest.mjs'), 'utf8'));
 
 /** `tests/a.spec.ts`, `a.spec.ts` and `a` all name the same spec. */
 const pathOf = (name) =>
@@ -67,7 +76,7 @@ export function planParts(names, manifest, read) {
   const runs = asked.filter(
     (path) =>
       SUITES.has(entries.get(path).bucket) &&
-      !NEEDS_ACCOUNT.has(path) &&
+      !entries.get(path).needsAccount &&
       !isPrivateSpec(path, manifest) &&
       !PAIRS_STATIONS.test(read(path)),
   );
@@ -274,7 +283,7 @@ async function main([command, ...args]) {
     );
   } else if (command === 'plan') {
     const read = (path) => readFileSync(join(options.root, path), 'utf8');
-    const plan = planParts(names, await manifestOf(options.root), read);
+    const plan = planParts(names, manifestOf(options.root), read);
     for (const { part, suite, specs } of plan.parts)
       console.log(`Part ${part}, ${suite}: ${specs}`);
     console.log(`${plan.left} spec(s) are not run here.`);
@@ -290,7 +299,7 @@ async function main([command, ...args]) {
     collectPublicFailures(
       results,
       join(options.out, 'failed'),
-      await manifestOf(options.root),
+      manifestOf(options.root),
     );
     writeFileSync(
       join(options.out, 'results.json'),
