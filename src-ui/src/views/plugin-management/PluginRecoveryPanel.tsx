@@ -110,8 +110,9 @@ export function PluginRecoveryPanel({
   async function recover() {
     if (busy.current || !basis) return;
     busy.current = true;
+    let approved = false;
     try {
-      const approved = await requestInstallConsent(
+      approved = await requestInstallConsent(
         plugin.name,
         plugin.displayName || plugin.name,
         [
@@ -190,7 +191,9 @@ export function PluginRecoveryPanel({
           : 'Recovery is unavailable. Review the current installation before retrying.',
       );
     } finally {
-      setReviewedRevision(undefined);
+      // A declined recovery used nothing: the review, and the button that focus
+      // returns to, stay. The server still checks the exact revision.
+      if (approved) setReviewedRevision(undefined);
       busy.current = false;
     }
   }

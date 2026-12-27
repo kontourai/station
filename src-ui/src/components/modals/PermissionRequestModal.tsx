@@ -123,6 +123,10 @@ export function PermissionRequestModal({
                   background: style.bg,
                   color: style.color,
                   border: `1px solid ${style.border}`,
+                  // The widest tier sets the column, so the names line up.
+                  minWidth: '4.75rem',
+                  boxSizing: 'border-box',
+                  textAlign: 'center',
                   textTransform: 'uppercase',
                   letterSpacing: '0.5px',
                 }}
@@ -140,7 +144,9 @@ export function PermissionRequestModal({
                   }}
                 >
                   {p.dependency && `Dependency ${p.dependency}: `}
-                  <code>{p.permission}</code>
+                  <code style={{ fontFamily: 'var(--font-mono)' }}>
+                    {p.permission}
+                  </code>
                 </div>
               </div>
             </li>
