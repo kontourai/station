@@ -613,6 +613,67 @@ describe('pull request facts that were not observed claim nothing', () => {
     expect(derived.nextAction.kind).toBe('open-pull-request');
   });
 
+  // #4834: a GitLab merge request is named `!n`, and counted as MRs.
+  test('a GitLab merge request is named !n and counted as MRs', () => {
+    const mr = (ref: string, status: Parameters<typeof pr>[1] = {}) => ({
+      ...pr(ref, status),
+      provider: 'gitlab',
+      host: 'gitlab.com',
+    });
+    expect(derive({ pullRequests: [mr('8')] }).detail).toBe('!8');
+    expect(
+      derive({
+        pullRequests: [
+          mr('7', { readiness: 'clean' }),
+          mr('8', { readiness: 'clean' }),
+        ],
+      }).detail,
+    ).toBe('2 MRs');
+    expect(
+      derive({
+        pullRequests: [
+          pr('7', { pullRequestState: 'MERGED' }),
+          mr('8', { pullRequestState: 'MERGED' }),
+        ],
+      }).detail,
+    ).toBe('2 PRs and MRs');
+  });
+
+  test('a GitLab merge request card says MR in its word and its action', () => {
+    const mr = (ref: string, status: Parameters<typeof pr>[1] = {}) => ({
+      ...pr(ref, status),
+      provider: 'gitlab',
+      host: 'gitlab.com',
+    });
+    const card = (input: Partial<TaskLaneInput>) => {
+      const derived = derive(input);
+      return [
+        derived.word,
+        derived.detail,
+        'label' in derived.nextAction ? derived.nextAction.label : undefined,
+      ];
+    };
+    expect(
+      card({ pullRequests: [mr('42', { readiness: 'unknown' })] }),
+    ).toEqual(['MR open', '!42', 'Open MR']);
+    expect(
+      card({ pullRequests: [mr('42', { draft: true, readiness: 'draft' })] }),
+    ).toEqual(['Draft MR', '!42', 'Open MR']);
+    expect(
+      card({
+        session: session({ lifecycleState: 'completed' }),
+        pullRequests: [mr('42', { pullRequestState: 'MERGED' })],
+      }),
+    ).toEqual(['MR merged', '!42', 'Mark done']);
+    expect(
+      card({ pullRequests: [{ ...unreadPr('42'), provider: 'gitlab' }] }),
+    ).toEqual(['MR status unavailable', '!42', 'Open MR']);
+    // A GitHub card still says PR.
+    expect(card({ pullRequests: [pr('7', { readiness: 'unknown' })] })).toEqual(
+      ['PR open', '#7', 'Open PR'],
+    );
+  });
+
   test('the worst open PR wins and is the one named', () => {
     const derived = derive({
       pullRequests: [

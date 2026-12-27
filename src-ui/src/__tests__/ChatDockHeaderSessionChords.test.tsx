@@ -69,6 +69,14 @@ describe('working chat rows show per-session chords (#1649)', () => {
     ).map((node) => node.textContent);
 
     expect(badges).toEqual(['Ctrl+1', 'Ctrl+2']);
+    // #5899: each chord is drawn as the shared keycap.
+    expect(
+      Array.from(
+        document.querySelectorAll(
+          '[role=menuitem] .action-overflow__shortcut > kbd.keycap',
+        ),
+      ).map((node) => node.textContent),
+    ).toEqual(['Ctrl+1', 'Ctrl+2']);
     // The literal this replaced. Asserting its absence is what makes the
     // assertion above a regression guard rather than a snapshot.
     expect(container.textContent).not.toContain('⌘');

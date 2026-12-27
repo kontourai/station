@@ -1,0 +1,7 @@
+{
+  "revision": "a180114b8c762c40c7bfa60b3075c1707d216725",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Merged main; TaskWorkspaceView still mounts one ProjectTaskRoomProvider across Overview, Chat, Plan and Details; the added test names a kept GitLab MR !n in Activity.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]}
+  ]
+}

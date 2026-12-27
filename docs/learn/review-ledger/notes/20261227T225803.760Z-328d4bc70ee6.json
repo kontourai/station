@@ -1,0 +1,7 @@
+{
+  "revision": "6e97f36e78bceb0f11b0833a27db55207d58c429",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated after the train 9 join.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

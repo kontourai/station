@@ -1,10 +1,7 @@
 /* The one keycap (#5899). Its line is tight, so with its border it is shorter
    than the text line beside it, and a row with a chord is the height of a row
-   without one (the font's normal line made it two pixels taller).
-   `.command-palette__key` is the palette's and Find's spelling of the same
-   keycap until those surfaces render `Keycap`. */
-.keycap,
-.command-palette__key {
+   without one (the font's normal line made it two pixels taller). */
+.keycap {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
