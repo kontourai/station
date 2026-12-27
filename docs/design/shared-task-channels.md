@@ -152,7 +152,7 @@ implemented. Detailed execution opens in the existing dock.
 Preserve uncertainty when completion or cancellation cannot be established.
 Agents should not respond to every human message or create reply loops.
 
-The shared brief, selected thread, and explicit references establish context.
+The Task's Plan, the selected thread, and explicit references establish context.
 Private engine transcripts and credentials are not implicitly shared with the
 channel or a public audience. Contributors must be able to understand what
 context they are sending and what result the agent can return.
