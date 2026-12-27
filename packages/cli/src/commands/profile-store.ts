@@ -770,10 +770,13 @@ function lockThatStays(path: string): string | undefined {
   const info = lstatSync(path, { throwIfNoEntry: false });
   if (!info?.isFile() || info.size !== 0 || !isStaleLockMtime(path))
     return undefined;
-  const windows = process.platform === 'win32';
-  if (windows ? isAbandonedWindowsLock(path) : info.uid === process.getuid?.())
+  if (
+    process.platform === 'win32'
+      ? isAbandonedWindowsLock(path)
+      : info.uid === process.getuid?.()
+  )
     return undefined;
-  return `Station found an old empty lock that it may not clear: ${path}. ${windows ? 'Start Station once as administrator, or delete' : 'Delete'} this one empty file.`;
+  return `Station found an old empty lock that it may not clear: ${path}. Delete this one empty file.`;
 }
 
 /** Exact also on Windows, where a file number does not fit into a `number`. */
