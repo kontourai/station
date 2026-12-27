@@ -118,7 +118,7 @@ function hostDeps(): GitHubSignInDeps {
     gitKeepsOwn: gitKeepsOwnGitHubSignIn,
     onlyForStation: async () => {
       const file = await findCliBinaryAsync('gh');
-      return file !== undefined && isStationsGitHubTool(file);
+      return file ? isStationsGitHubTool(file) : false;
     },
     program: async () => {
       const file = await findCliBinaryAsync('gh');

@@ -1,10 +1,10 @@
 import type { GitHubSignInView } from '@kontourai/station-contracts/project';
-import { readEnvelopeOrThrow } from '@kontourai/station-sdk';
 import {
-  type ApiRequestScope,
   getJson,
   mutateJson,
-} from '@kontourai/station-sdk/client';
+  readEnvelopeOrThrow,
+} from '@kontourai/station-sdk';
+import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { describeStationFailure } from '../utils/stationFailure';
