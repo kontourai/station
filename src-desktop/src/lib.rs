@@ -3078,12 +3078,10 @@ fn station_profile_store_is_initialized(root: &std::path::Path) -> Result<bool, 
     }
 }
 
+/// Before the genesis lock: on Windows also the protection of `config/`, which
+/// reading the list requires.
 #[cfg(not(mobile))]
-fn ensure_station_profile_store_genesis_after_schema(
-    app: &AppHandle,
-    root: &std::path::Path,
-    fresh_schema: bool,
-) -> Result<(), String> {
+fn prepare_station_profile_directories(root: &std::path::Path) -> Result<(), String> {
     ensure_station_profile_store_root(root)?;
     #[cfg(windows)]
     {
@@ -3093,6 +3091,16 @@ fn ensure_station_profile_store_genesis_after_schema(
             (crate::windows_path_trust::TrustKind::Directory, &config),
         ])?;
     }
+    Ok(())
+}
+
+#[cfg(not(mobile))]
+fn ensure_station_profile_store_genesis_after_schema(
+    app: &AppHandle,
+    root: &std::path::Path,
+    fresh_schema: bool,
+) -> Result<(), String> {
+    prepare_station_profile_directories(root)?;
     // This lives beside the root rather than under `config/`, so contenders
     // serialize before either can create the directory whose presence is
     // evidence of a non-virgin/cutover root.  A waiter always re-reads after
@@ -26460,7 +26468,7 @@ mod tests {
             return;
         };
         let root = std::path::PathBuf::from(root);
-        ensure_station_profile_store_root(&root).unwrap();
+        prepare_station_profile_directories(&root).unwrap();
         let target = station_profile_store_genesis_lock_target(&root).unwrap();
         let birth = |_| Ok(None);
         let lock = lock_station_profiles_with_identity(&target, "test-birth", &birth).unwrap();
@@ -26562,8 +26570,8 @@ mod tests {
         let lay = |files: &[(&str, &str)]| {
             let temp = tempfile::tempdir().unwrap();
             let root = temp.path().join(".station");
-            ensure_station_profile_store_root(&root).unwrap();
-            std::fs::create_dir(root.join("config")).unwrap();
+            prepare_station_profile_directories(&root).unwrap();
+            std::fs::create_dir_all(root.join("config")).unwrap();
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
@@ -26583,6 +26591,13 @@ mod tests {
                     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
                         .unwrap();
                 }
+            }
+            // Station protects a file before it writes into it, so on Windows
+            // only an empty one can have been left without.
+            for (name, _) in files.iter().filter(|(_, contents)| !contents.is_empty()) {
+                let path = root.join(name);
+                windows_path_trust::ensure(&[(windows_path_trust::TrustKind::File, &path)])
+                    .unwrap();
             }
             (temp, root)
         };
