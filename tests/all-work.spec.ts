@@ -112,6 +112,23 @@ async function open(page: Page, width: number, theme: 'light' | 'dark') {
       ? route.fulfill(json(tasks(room.taskId)))
       : route.fallback(),
   );
+  // The Task's page asks whether it is shared; it is not.
+  await page.route(
+    `**/api/projects/station/shared-work/${room.taskId}/publication`,
+    (route) =>
+      route.fulfill(
+        json({
+          kind: 'unshared',
+          project: {
+            stationId: 'fixture',
+            localProjectId: 'id-station',
+            localProjectSlug: 'station',
+            portableProjectId: 'portable-station',
+          },
+          task: { id: room.taskId, createdAt: '2026-11-04T12:00:00.000Z' },
+        }),
+      ),
+  );
   await page.route('**/api/projects', (route) =>
     route.fulfill(
       json(
