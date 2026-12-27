@@ -866,7 +866,7 @@ Search to include older local chats. For results in one Project, choose
 **Search** in its view bar or tap **Search project** beside the tabs on a phone.
 When several pull requests are linked, the matching one appears first.
 
-Choose **All work** on Home or in command search to see open Tasks across
+Choose **All Tasks** on Home or in command search to see open Tasks across
 Projects. **Needs you** shows Tasks with an open request for you in the
 bell. Those Tasks come first. Choose **Waiting** for blocked Tasks and
 Tasks ready for review when no agent is working and nobody has asked
@@ -878,7 +878,7 @@ opens the new Task form in the Project you select. If there are no Projects
 you can use, start with **New Project**.
 
 On a personal Station with the **Work map** preview enabled, **Follow-ups**
-on All work opens your saved reminders and linked work. Choose a Project
+on All Tasks opens your saved reminders and linked work. Choose a Project
 first to use its saved grouping. Choose **Open room** for a Task’s
 conversation or **Plan** for the goal and decisions.
 
@@ -894,8 +894,9 @@ seek its recorded result, or its start if the result is missing. Unknown
 durations include calls without a confirmed end. These are replay timestamps,
 so they can include delivery delays.
 
-- Choose **All work** and group by **Tracker item** to see references alongside
-  ready GitHub issues from the Project's configured board. **Start Task**
+- In **Follow-ups**, choose **All work** and group by **Tracker item** to see
+  references alongside ready GitHub issues from the Project's configured board.
+  **Start Task**
   opens the active Task for that issue in this Project or creates one. If another
   Project has the open Task, Station tells you and leaves you on the map.
   If Station can’t copy the description and comments, it warns you and opens
@@ -911,7 +912,7 @@ so they can include delivery delays.
   Station first. You can also choose **Add follow-up** in **Follow-ups**. Review
   the next action before saving. The owner and resume text are private
   notes. Saving them does not assign work or send a message.
-- In **All work**, open **Follow-ups** with **All Projects** selected.
+- In **All Tasks**, open **Follow-ups** with **All Projects** selected.
   Choose **Notifications** to opt into alerts or a
   daily summary. Completed reminders remain in activity. Open the item under
   **All work** to edit or reopen one.

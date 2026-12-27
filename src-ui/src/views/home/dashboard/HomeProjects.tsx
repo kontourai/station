@@ -143,7 +143,7 @@ export function HomeProjects({
         <HomeRest fit={fit} opened={opened} onToggle={onToggle} />
         {model.projects.length > 0 && (
           <InlineLink to="/tasks" className="home-board__link">
-            All work
+            All Tasks
           </InlineLink>
         )}
         {model.projects.length > 0 && (

@@ -652,9 +652,9 @@ describe('app-shell routing', () => {
     ).toEqual({ type: 'home' });
   });
 
-  test('All work has its own page and command, preserving Task deep links', () => {
+  test('All Tasks has its own page and command, preserving Task deep links', () => {
     const command = APP_DESTINATION_REGISTRY.getPalette().find(
-      (entry) => entry.label() === 'All work',
+      (entry) => entry.label() === 'All Tasks',
     );
     expect(command?.route).toBe('/tasks');
     expect(getLegacyPathRedirect('/tasks')).toBeNull();

@@ -255,11 +255,11 @@ test('300 Tasks are searched before paging, including older finished Tasks', () 
   data.tasks = Array.from({ length: 299 }, (_, i) => task(`Booking ${i}`));
   data.tasks.push(task('Weekend refunds', 'done'));
   render(
-    <PageFrame spec={{ title: 'All work' }} routeIdentity="all-work">
+    <PageFrame spec={{ title: 'All Tasks' }} routeIdentity="all-work">
       <AllWorkPage />
     </PageFrame>,
   );
-  const heading = screen.getByRole('heading', { name: 'All work' });
+  const heading = screen.getByRole('heading', { name: 'All Tasks' });
   expect(heading.textContent).toContain('299');
   expect(screen.getAllByRole('link')).toHaveLength(50);
   fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
@@ -271,9 +271,9 @@ test('300 Tasks are searched before paging, including older finished Tasks', () 
   });
   expect(screen.getAllByRole('link')).toHaveLength(1);
   expect(screen.getByText('Weekend refunds')).toBeTruthy();
-  expect(heading.textContent).toContain('All work 1');
+  expect(heading.textContent).toContain('All Tasks 1');
   chooseState('To do');
-  expect(heading.textContent).toContain('All work 0');
+  expect(heading.textContent).toContain('All Tasks 0');
   fireEvent.click(screen.getByRole('button', { name: 'Show all Tasks' }));
   expect(screen.getAllByRole('link')).toHaveLength(50);
 });
@@ -360,13 +360,13 @@ test('a second chat identifies the working agent only while it belongs to one Ta
 test('Choose a Project opens the empty Project’s Tasks with the new title ready', async () => {
   data.tasks = [];
   render(
-    <PageFrame spec={{ title: 'All work' }} routeIdentity="all-work">
+    <PageFrame spec={{ title: 'All Tasks' }} routeIdentity="all-work">
       <AllWorkPage />
     </PageFrame>,
   );
   expect(
-    screen.getByRole('heading', { name: 'All work' }).textContent?.trim(),
-  ).toBe('All work');
+    screen.getByRole('heading', { name: 'All Tasks' }).textContent?.trim(),
+  ).toBe('All Tasks');
   expect(screen.queryByRole('searchbox')).toBeNull();
   expect(
     screen.queryByRole('button', { name: /^(Project|Task state),/ }),
@@ -412,7 +412,7 @@ test('a refused refresh hides previously cached Task titles', () => {
   expect(screen.getByText("Couldn't load Tasks")).toBeTruthy();
 });
 
-test('Home and All work say the same numbers for the same Tasks', () => {
+test('Home and All Tasks say the same numbers for the same Tasks', () => {
   data.tasks = [
     // Two chats, one of them at work: open, and waiting for nobody.
     {

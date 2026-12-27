@@ -145,7 +145,7 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   'project-files': null,
 
   'all-work': {
-    title: 'All work',
+    title: 'All Tasks',
     width: 'full',
     className: 'page-frame--all-work',
   },

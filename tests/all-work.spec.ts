@@ -8,7 +8,7 @@ import { json, mockTaskFirstHome } from './helpers/task-first-home';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 /**
- * All work: every Task of every Project on one page, reached from Home and by
+ * All Tasks: every Task of every Project on one page, reached from Home and by
  * search. The Tasks, Projects, chats and requests are fixtures; Home, the
  * page, the search and the way back are real.
  */
@@ -178,7 +178,7 @@ async function open(page: Page, width: number, theme: 'light' | 'dark') {
 }
 
 const heading = (page: Page) =>
-  page.getByRole('heading', { name: 'All work', exact: true, level: 1 });
+  page.getByRole('heading', { name: 'All Tasks', exact: true, level: 1 });
 const rows = (page: Page) => page.locator('.all-work__list > li');
 const row = (page: Page, title: string) =>
   rows(page).getByRole('link', { name: new RegExp(title) });
@@ -216,7 +216,7 @@ for (const width of [390, 1440]) {
   test.describe(`${width}px`, () => {
     test.use({ hasTouch: phone, isMobile: phone });
 
-    test(`Home and All work say the same numbers at ${width}px, and a finished Task is not open`, async ({
+    test(`Home and All Tasks say the same numbers at ${width}px, and a finished Task is not open`, async ({
       page,
     }, testInfo) => {
       const room = await open(page, width, 'dark');
@@ -236,7 +236,7 @@ for (const width of [390, 1440]) {
         );
       }
       await projects
-        .getByRole('link', { name: 'All work', exact: true })
+        .getByRole('link', { name: 'All Tasks', exact: true })
         .click();
       await expect(heading(page)).toBeVisible();
       await expect(page).toHaveURL(/\/tasks$/);
@@ -289,7 +289,7 @@ for (const width of [390, 1440]) {
       await room.cleanup();
     });
 
-    test(`search leads to All work, and a Task comes back to its place at ${width}px`, async ({
+    test(`search leads to All Tasks, and a Task comes back to its place at ${width}px`, async ({
       page,
     }, testInfo) => {
       const room = await open(page, width, 'light');
@@ -298,8 +298,8 @@ for (const width of [390, 1440]) {
         .getByRole('button', { name: 'Search or run a command' })
         .click();
       const search = page.getByRole('dialog', { name: 'Command palette' });
-      await search.getByRole('combobox').fill('all work');
-      await search.getByRole('option', { name: /^All work/ }).click();
+      await search.getByRole('combobox').fill('all tasks');
+      await search.getByRole('option', { name: /^All Tasks/ }).click();
       await expect(heading(page)).toBeVisible();
 
       await chooseProject(page, 'Station');

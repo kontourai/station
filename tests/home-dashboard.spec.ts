@@ -767,12 +767,12 @@ for (const [width, scale] of [
   [375, 1.15],
   [1440, 1],
 ] as const)
-  test(`All work stands beside New project, and the heading stays whole: ${Math.round(scale * 100)}% at ${width}px`, async ({
+  test(`All Tasks stands beside New project, and the heading stays whole: ${Math.round(scale * 100)}% at ${width}px`, async ({
     page,
   }) => {
     await openHome(page, { width });
     const projects = part(page, /^Your projects$/);
-    const all = projects.getByRole('link', { name: 'All work', exact: true });
+    const all = projects.getByRole('link', { name: 'All Tasks', exact: true });
     // Read out in full, also where only its mark is drawn.
     const add = projects.getByRole('button', {
       name: 'New project',
@@ -818,13 +818,13 @@ for (const [width, scale] of [
       }
   });
 
-test('All work opens the page of every Task', async ({ page }) => {
+test('All Tasks opens the page of every Task', async ({ page }) => {
   await openHome(page, { width: 1440 });
   await part(page, /^Your projects$/)
-    .getByRole('link', { name: 'All work', exact: true })
+    .getByRole('link', { name: 'All Tasks', exact: true })
     .click();
   await expect(
-    page.getByRole('heading', { name: 'All work', exact: true, level: 1 }),
+    page.getByRole('heading', { name: 'All Tasks', exact: true, level: 1 }),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/tasks$/);
 });

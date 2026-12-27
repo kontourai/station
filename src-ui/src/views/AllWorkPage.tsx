@@ -170,7 +170,7 @@ export default function AllWorkPage() {
   const title = useMemo(
     () => (
       <>
-        All work{' '}
+        All Tasks{' '}
         {count !== undefined && <Count quiet aria-hidden value={count} />}
       </>
     ),

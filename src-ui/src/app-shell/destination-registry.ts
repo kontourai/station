@@ -564,7 +564,7 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
   {
     id: 'all-work',
     route: '/tasks',
-    label: () => 'All work',
+    label: () => 'All Tasks',
     keywords: ['tasks', 'projects', 'needs you'],
     palette: { order: 58 },
     view: { type: 'all-work' },

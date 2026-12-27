@@ -20,7 +20,7 @@ export interface ProjectTaskRow {
 }
 
 /**
- * Tasks by Project, counted by the function behind All work, so both say the
+ * Tasks by Project, counted by the function behind All Tasks, so both say the
  * same numbers. Pull requests are not read here, so a Task waiting only on its
  * pull request stays where its run and its own status put it. None is counted
  * as waiting until the bell and the chats have answered.

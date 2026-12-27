@@ -220,7 +220,7 @@ describe('DestinationRegistry', () => {
   // silently; ranked by the palette's own scorer over the same label and
   // keywords the palette builds from each destination.
   test.each([
-    ['All work', 'all-work'],
+    ['All Tasks', 'all-work'],
     ['tasks', 'all-work'],
     ['tool servers', 'tools'],
     ['tool server', 'tools'],
