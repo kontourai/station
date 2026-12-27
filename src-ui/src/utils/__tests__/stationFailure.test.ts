@@ -56,6 +56,17 @@ describe('Station authority failure translation', () => {
       'raw_machine_code',
     );
   });
+  it('asks to check the newer tool server settings without repeating diagnostics', () => {
+    const refusal = new StationHttpError(409, 'raw diagnostic', {
+      code: 'tool-server-changed',
+    });
+    expect(describeStationFailure(refusal)).toMatchObject({
+      title: 'Not saved',
+      body: 'This tool server was changed elsewhere. Nothing was saved.',
+      retryable: false,
+      recovery: 'check',
+    });
+  });
   it('says a settings change was not saved when the file was edited meanwhile', () => {
     // The shape `updateAppConfig` throws for a refused settings save.
     const refusal = Object.assign(new Error('raw_machine_text'), {

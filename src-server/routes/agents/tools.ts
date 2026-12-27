@@ -5,6 +5,7 @@
 import { principalIdMatchesKind } from '@kontourai/station-contracts/principal';
 import {
   TOOL_SERVER_CHANGED_CODE,
+  TOOL_SERVER_CHANGED_MESSAGE,
   type ToolDef,
   type ToolServerEventStreamFrame,
 } from '@kontourai/station-contracts/tool';
@@ -1499,7 +1500,7 @@ export function createToolRoutes(
           {
             success: false,
             code: TOOL_SERVER_CHANGED_CODE,
-            error: error.message,
+            error: TOOL_SERVER_CHANGED_MESSAGE,
           },
           409,
         );
