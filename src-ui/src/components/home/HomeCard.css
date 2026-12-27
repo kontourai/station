@@ -5,8 +5,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas:
     "icon title dismiss"
-    ". main main"
-    ". below below";
+    ". main main";
   align-items: start;
   gap: var(--k-space-2) var(--k-space-3);
   margin: var(--k-space-4) 0;
@@ -19,8 +18,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   grid-template-areas:
     "icon title action dismiss"
-    ". main action ."
-    ". below below below";
+    ". main action .";
 }
 .home-card__icon {
   grid-area: icon;
@@ -67,7 +65,8 @@
 }
 /* As wide as the text above it: choices that need the room. */
 .home-card__below {
-  grid-area: below;
+  /* A line of its own, and none where a card has nothing here. */
+  grid-column: 2 / -1;
   display: flex;
   flex-direction: column;
   gap: var(--k-space-3);
@@ -88,14 +87,6 @@
 /* Flush with the boxes above it: the link's own padding read as an indent. */
 .home-card__footer > .button--link {
   padding-inline: 0;
-}
-
-/* The tip about apps draws its glyph in the accent colour, in a tinted square. */
-.home-card__icon--accent {
-  padding: var(--k-space-1);
-  border-radius: var(--k-radius-sm);
-  background: color-mix(in srgb, var(--k-brand) 12%, var(--k-panel));
-  color: var(--k-brand);
 }
 
 /* The question about usage numbers: two answers of the same weight. */

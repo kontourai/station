@@ -47,8 +47,7 @@
     grid-template-areas:
       "icon title dismiss"
       ". main main"
-      ". action action"
-      ". below below";
+      ". action action";
   }
   .home-card .home-card__action {
     align-self: stretch;
@@ -71,8 +70,8 @@
   /* The link stays at the left; only the choice spans the card. */
   .home-card .home-card__footer > :first-child:not(:last-child) {
     align-self: flex-start;
-    /* Its touch height already keeps it apart from the text. */
-    margin-block-start: calc(var(--k-space-2) * -1);
+    /* Its touch height already keeps it apart from the text and the answers. */
+    margin-block: calc(var(--k-space-2) * -1);
   }
   /* Two answers of the same weight, each as wide as the text. */
   .home-card .usage-numbers-card__choices {
