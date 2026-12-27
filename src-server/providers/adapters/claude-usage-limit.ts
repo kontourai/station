@@ -19,6 +19,22 @@ export interface ClaudeUsageLimitState {
   rejectedUsageLimits?: Map<string, string | null>;
   /** The running turn's reply was the SDK's synthetic `rate_limit` error. */
   usageLimitReply?: boolean;
+  /** The running turn's reply was the SDK's synthetic "not signed in" error. */
+  signInReply?: boolean;
+}
+
+/**
+ * Reads, and clears for the next turn, whether the engine refused the turn a
+ * `result` closes because its sign-in no longer works. Claude labels a 403
+ * the same way, and signing in again would not lift that one.
+ */
+export function takeClaudeSignInRefusal(
+  state: ClaudeUsageLimitState,
+  result: { is_error: boolean; api_error_status?: number | null },
+): boolean {
+  const refused = state.signInReply === true;
+  state.signInReply = undefined;
+  return refused && result.is_error && result.api_error_status !== 403;
 }
 
 /** Records one `rate_limit_event`'s `rate_limit_info`. */
@@ -27,6 +43,9 @@ export function observeClaudeRateLimit(
   info: SDKRateLimitInfo | undefined,
 ): void {
   if (!info) return;
+  // #6855: spent extra-usage credits are not a plan window. Their reset can be
+  // days after the plan's, and a plan limit is reported by its own window.
+  if (info.rateLimitType === 'overage') return;
   const window = info.rateLimitType ?? 'unknown';
   // Overage keeps the session running past a rejected window; that is not a
   // stop, and its reset says nothing about when work can continue.

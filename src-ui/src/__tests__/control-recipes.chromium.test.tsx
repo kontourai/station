@@ -171,6 +171,17 @@ describe.skipIf(!chromiumAvailable)(
           expect(m.segThumb).not.toBe(m.segOffBg);
           expect(m.segTrack).not.toBe('rgba(0, 0, 0, 0)');
           expect(m.segShadow).not.toBe('none');
+          // Under the mouse only the words darken, or two would look chosen.
+          const fill = (selector: string) =>
+            page
+              .locator(selector)
+              .evaluate((option) => getComputedStyle(option).backgroundColor);
+          for (const option of ['#seg-off', '#sched-off']) {
+            await page.hover(option);
+            expect(await fill(option)).toBe('rgba(0, 0, 0, 0)');
+          }
+          await page.hover('#seg-on');
+          expect(await fill('#seg-on')).toBe(m.segThumb);
           // Switch: the accent only when on.
           expect(m.swOn).toBe(m.accent);
           expect(m.swOff).not.toBe(m.accent);
@@ -346,6 +357,45 @@ describe.skipIf(!chromiumAvailable)(
     // Forced colours hand a native select back to the system: its own arrow
     // shows, so neither of the shell's drawn chevrons (the dark SVG, nor the
     // light one under `:root[data-theme="light"]`) may remain beside it.
+    // The sheet every page loads, without a page's own: a chat has no
+    // page-layout.css, and the reset used to live there.
+    test.each(['light', 'dark'] as const)(
+      'a plain select is the system one in forced colours with the start-up styles alone (%s)',
+      async (theme) => {
+        const css = resolveCssImports(
+          resolve(import.meta.dirname, '../index.css'),
+        );
+        assertNoImportsSurvive(css);
+        const browser = await chromium.launch();
+        try {
+          const page = await browser.newPage();
+          await page.setContent(
+            `<!doctype html><html data-theme="${theme}"><head><style>${css}</style></head><body><select id="plain"><option>One</option></select></body></html>`,
+          );
+          const read = () =>
+            page.$eval('#plain', (select) => {
+              const style = getComputedStyle(select);
+              return {
+                appearance: style.appearance,
+                drawnArrow: style.backgroundImage !== 'none',
+              };
+            });
+          expect(await read()).toEqual({
+            appearance: 'none',
+            drawnArrow: true,
+          });
+          await page.emulateMedia({ forcedColors: 'active' });
+          expect(await read()).toEqual({
+            appearance: 'auto',
+            drawnArrow: false,
+          });
+        } finally {
+          await browser.close();
+        }
+      },
+      60_000,
+    );
+
     test.each(['light', 'dark'] as const)(
       'under forced colours a native select is the system control with no drawn chevron (%s)',
       async (theme) => {
@@ -474,11 +524,12 @@ describe.skipIf(!chromiumAvailable)(
               <button type="submit" class="button button--primary start-composer__start">${startLabel}</button>
               ${surface === 'Home' ? '' : '</div>'}
             </div></div>
-          </div>
+          <div class="attached-notice attached-notice--line start-composer__edge"><div class="attached-notice__rest">
           <div class="start-composer__location">
             <button type="button" class="choice-trigger start-composer__station">Runs on this Station</button>
             ${select}
             <span class="start-composer__folder">Runs in kontourai/station</span>
+          </div></div></div>
           </div>
         </form></main></body></html>`);
           const workspace = page.getByRole('combobox', { name: 'Workspace' });

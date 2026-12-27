@@ -1,0 +1,7 @@
+{
+  "revision": "c3f07733f752f3c779e765a4da96d9149fc659a0",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"station-docs-content.ts is regenerated output carrying the plugins module sentence that a row still activating or unreadable is not counted as withdrawn. The station_docs tool contract this reference describes is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

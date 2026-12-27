@@ -91,6 +91,27 @@ export const PLUGIN_IDENTITY_ROUTES: readonly PluginIdentityRoute[] = [
   },
   {
     method: 'GET',
+    path: '/api/plugins/:name/permissions',
+    disposition: 'projected',
+    rationale:
+      "The plugin's declared and granted permissions. Hidden equals absent: the same 404, before the installation or its grants are read.",
+  },
+  {
+    method: 'GET',
+    path: '/api/plugins/:name/bundle.js',
+    disposition: 'projected',
+    rationale:
+      'Serves the screen code of a plugin in the caller’s projection (authority model E-6). A plugin outside it answers with the same 404 as a name nobody installed, before the turned-off marker or the installed tree is read.',
+  },
+  {
+    method: 'GET',
+    path: '/api/plugins/:name/bundle.css',
+    disposition: 'projected',
+    rationale:
+      'The stylesheet beside bundle.js. A plugin outside the caller’s projection answers as an absent one does here: an empty stylesheet, with nothing read.',
+  },
+  {
+    method: 'GET',
     path: '/api/plugins',
     disposition: 'projected',
     rationale:

@@ -1797,6 +1797,10 @@ which kiro-cli
 
 If the binary is installed but not on the server's PATH, use an absolute path in `command`.
 
+On Windows npm installs a program as a `.cmd`. Station reads which program is
+behind it and starts that one, never a shell. It knows npm's launchers and
+Cursor's; for any other it says so, and `command` needs the program itself.
+
 ### Probe does not establish availability
 
 The reason shown in Station (`lastError.message`) is written for people: it names the engine, says a time-out as the wait that ran out ("didn't answer within a minute"), and says a command that cannot be found or run, including one with its arguments typed into the command, in words. The raw error is in the server log. An engine whose built-in entry sets a `minimumVersion` and whose installed version is older says so instead (`lastError.code` `engine-update-required`), with the update step. Check server logs for `[ACPProcess]` entries and `ACPProbe failed` warnings. Common causes:
@@ -1821,6 +1825,12 @@ in: some engines refuse only at the first prompt. An `auth_required` refusal
 (from a chat or a probe) and a finished Station sign-in are shown in the
 engine's sign-in panel but never gate readiness, because only a later answered
 prompt clears a refusal.
+
+A first contact the engine refuses for its sign-in ends with
+`lastError.code: 'engine-sign-in-required'`, so adding it opens the sign-in instead
+of reporting a failure. When a sign-in Station ran ends well, Station contacts the
+engine again by itself and registers one that never answered before, whichever
+screen started the sign-in.
 
 Some engines refuse to start at all when signed out: Kiro CLI prints "Not
 logged in. … run `kiro-cli login` first." on stderr and exits before
@@ -1937,9 +1947,11 @@ required", the ACP SDK's `RequestError.authRequired` shape; any other `-32000`
 stays a generic error) is refused the same settled way, with the
 `engine-sign-in-required` code (kind `auth`): the announced session ends with
 that cause and the thread is not fenced. The same error on a prompt is that
-turn's `runtime.error` with the same code. Chat shows **Sign in to this engine**
-with the engine's own words, and a **Sign in** action that opens the engine's
-page. Any other `session/new` failure keeps the
+turn's `runtime.error` with the same code. Claude Code and Codex report a login
+they can no longer use with it too. Chat says that the engine needs you to sign
+in, or that its sign-in has expired, with a **Sign in** action: for Claude Code
+and Codex it opens the sign-in right there, for the others the engine's page.
+Any other `session/new` failure keeps the
 uncertain-start behaviour.
 
 OpenCode's own model listing and Station's ACP model listing are different

@@ -1,0 +1,7 @@
+{
+  "revision": "8e6d3fe2181ab6db7c220960bd983559496b735e",
+
+  "notes": [
+    {"path":"docs/design/event-content-spill.md","note":"Cites only the SessionQueryModule section of the orchestration page; #6915 edited the Conversation history paragraph there. No claim about the list read, inventory or revisions in this document.","inputs":["docs/design/event-content-spill.md","docs/architecture/modules/orchestration.md"]}
+  ]
+}

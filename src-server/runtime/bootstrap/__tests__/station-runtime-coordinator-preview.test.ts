@@ -116,7 +116,9 @@ describe('#3628 coordinator-session preview in the runtime', () => {
     const app = new Hono();
     const publication = vi.spyOn(runtime.consentChannel, 'withPublication');
     try {
+      // A real start has both before it composes the routes.
       runtime.stationEnvironmentId = 'station-test';
+      runtime.appConfig = {};
       runtime.runtimeSearch = { stop() {}, close: async () => {} };
       expect(() => runtime.configureRoutes(app)).toThrow(StopComposition);
       app.get('/publication-probe', (context) => context.text('reached'));
@@ -189,7 +191,9 @@ describe('#3628 coordinator-session preview in the runtime', () => {
       // that follows is not under test.
       await runtime.runInitialize(undefined).catch(() => {});
       expect(composed.initialize?.coordinatorSessionPreview).toBe(bound);
+      // A real start has both before it composes the routes.
       runtime.stationEnvironmentId = 'station-test';
+      runtime.appConfig = {};
       runtime.runtimeSearch = { stop() {}, close: async () => {} };
       expect(() => runtime.configureRoutes(new Hono())).toThrow(
         StopComposition,

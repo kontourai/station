@@ -30,20 +30,22 @@ import {
 import type { PluginManifest } from '@kontourai/station-contracts/plugin';
 import {
   describeProjectSlugConflict,
-  findProjectSlugConflict,
+  nextAvailableProjectSlug,
   type ProjectConfig,
   type ProjectRunLocations,
+  type ProjectSlugConflict,
 } from '@kontourai/station-contracts/project';
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
 import {
   PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID,
   type ProjectCheckoutFreshness,
 } from '@kontourai/station-contracts/project-checkout-freshness';
-import type { ProjectResourceBindOutcome } from '@kontourai/station-contracts/project-identity';
 import {
-  PROJECT_LIFECYCLE_ACTIONS,
-  type ProjectDeletionPreview,
-} from '@kontourai/station-contracts/project-lifecycle';
+  type ProjectDeletionChannels,
+  projectDeletionRefusal,
+} from '@kontourai/station-contracts/project-deletion';
+import type { ProjectResourceBindOutcome } from '@kontourai/station-contracts/project-identity';
+import { PROJECT_LIFECYCLE_ACTIONS } from '@kontourai/station-contracts/project-lifecycle';
 import type {
   ProjectMemberAction,
   ProjectMembershipScope,
@@ -106,6 +108,7 @@ import {
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { StationKitObservabilityRegistry } from '../../services/kits/kit-observability-registry.js';
+import type { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
 import {
   layoutPluginBindingWithheld,
   resolveLayoutPaneReferences,
@@ -126,14 +129,29 @@ import { findGitEntryOnPath } from '../../services/projects/checkout-remote-read
 import type { ProjectBindingsStore } from '../../services/projects/project-binding-store.js';
 import {
   ProjectCreationConflict,
+  ProjectCreationRunning,
   ProjectCreationService,
+  requestedProjectPublisher,
 } from '../../services/projects/project-creation-service.js';
+import type { ProjectDeletionCleanup } from '../../services/projects/project-deletion-cleanup.js';
+import { readProjectDeletion } from '../../services/projects/project-deletion-preview.js';
+import { hasWorkRecords } from '../../services/projects/project-deletion-stores.js';
+import {
+  type FolderReader,
+  guestsInProjectFolder,
+  projectCheckout,
+} from '../../services/projects/project-folder-guests.js';
 import {
   discoverProjectIconCandidates,
   withDiscoveredProjectIcon,
 } from '../../services/projects/project-icon-discovery.js';
 import { ProjectIdentityService } from '../../services/projects/project-identity-service.js';
-import type { ProjectLibraryUploads } from '../../services/projects/project-library-uploads.js';
+import {
+  ProjectLibraryPathError,
+  ProjectLibraryPermissionError,
+  ProjectLibraryUnavailableError,
+  type ProjectLibraryUploads,
+} from '../../services/projects/project-library-uploads.js';
 import type { ProjectLifecycleService } from '../../services/projects/project-lifecycle-service.js';
 import {
   describeProjectResolution,
@@ -152,6 +170,7 @@ import {
   ProjectFullAccessDefaultRefusal,
   type ProjectService,
 } from '../../services/projects/project-service.js';
+import { ShortNameInUseError } from '../../services/projects/project-short-names.js';
 import { resolveProjectWorkspacePath } from '../../services/projects/project-workspace-path.js';
 import {
   RepositoryAcquisitionConflict,
@@ -185,6 +204,7 @@ import {
   projectUpdateSchema,
   validate,
 } from '../schemas/schemas.js';
+import { keptHomeDataFor } from '../system/kept-home-data.js';
 import {
   layoutRepositoryId,
   withDerivedWorkingDirectory,
@@ -378,11 +398,40 @@ interface ProjectRouteDeps {
   /** #5070: the scheduled jobs that belong to a Project. */
   projectSchedules?: {
     list(projectId: string): Promise<ProjectSchedule[]>;
-    remove(job: ProjectSchedule): Promise<void>;
   };
+  /** Counts the documents Delete removes, and clears their search index. */
+  knowledge?: Pick<KnowledgeService, 'countDocumentsInProject' | 'indexesOf'>;
+  /** Removes what a Project left outside its folder, now or at the next start. */
+  deletionCleanup?: Pick<
+    ProjectDeletionCleanup,
+    'claim' | 'ready' | 'begin' | 'removed' | 'abandon' | 'finish'
+  >;
   /** #5069: what Delete keeps, for its confirmation. */
   countProjectTasks?: (project: Pick<ProjectConfig, 'id' | 'slug'>) => number;
   countProjectSessions?: (slug: string) => number;
+  /** Where the Tasks of any Project work. */
+  workspaceRoots?: () => readonly string[];
+  /** Overridden in tests; otherwise Station's one helper process. */
+  folders?: FolderReader;
+  /** Channels and people, for the question before Delete and its refusal. */
+  projectChannels?: (
+    project: Pick<ProjectConfig, 'id'>,
+    request: Request,
+  ) => ProjectDeletionChannels;
+  principalIdOf?: (request: Request) => string | undefined;
+  /** Whether the Project's Browser keeps logins and visited pages. */
+  hasProjectBrowserData?: (project: Pick<ProjectConfig, 'id'>) => boolean;
+  /** Whether what was typed and shown in its terminals is kept. */
+  hasProjectTerminalHistory?: (
+    project: Pick<ProjectConfig, 'id'>,
+  ) => Promise<boolean>;
+  /** Schedules that work in the Project and don't belong to it. */
+  countSchedulesIn?: (
+    project: Pick<ProjectConfig, 'id' | 'slug'>,
+  ) => Promise<number>;
+  countProjectAutomations?: (
+    project: Pick<ProjectConfig, 'id' | 'slug'>,
+  ) => number;
   /**
    * archive#3778 — `OperatingStateService.hasBuilderRun`, the ONE Builder-run
    * predicate the Board's nav entry and route guard already consume. Injected
@@ -484,6 +533,10 @@ function projectMutationStatus(
   if (error instanceof FileStorageConflictError) return 409;
   if (error instanceof FileStorageNotFoundError) return 404;
   if (error instanceof FileStorageUnavailableError) return 503;
+  // Delete refused before anything was removed.
+  if (error instanceof ProjectLibraryPermissionError) return 503;
+  if (error instanceof ProjectLibraryPathError) return 409;
+  if (error instanceof ProjectLibraryUnavailableError) return 503;
   return fallback;
 }
 
@@ -506,6 +559,12 @@ function projectMutationMessage(error: unknown): string {
   if (error instanceof FileStorageUnavailableError) {
     return 'Project storage is unavailable';
   }
+  if (error instanceof ProjectLibraryPermissionError)
+    return "Station doesn't have permission to move this Project's Library folder, so nothing was deleted. Check the folder's permissions and try again.";
+  if (error instanceof ProjectLibraryPathError)
+    return "The Project's Library folder changed, so nothing was deleted. Try again.";
+  if (error instanceof ProjectLibraryUnavailableError)
+    return 'The Library is unavailable on this host, so nothing was deleted.';
   return errorMessage(error);
 }
 
@@ -660,6 +719,13 @@ export function createProjectCatalogueReader(
       );
     }
   };
+}
+
+function bound<T>(
+  count: ((subject: T) => number) | undefined,
+  subject: T,
+): (() => number) | undefined {
+  return count && (() => count(subject));
 }
 
 export function createProjectRoutes(
@@ -941,22 +1007,14 @@ export function createProjectRoutes(
    * The declared set comes from the manifest RECORD. When there is none, the
    * shape checks still run and the declared-id check is skipped.
    *
-   * **That skip rests on a coincidence of two facts, not on a rule** — say so
-   * rather than stating the conclusion (archive#1503 delta review, R3). It is
-   * safe only while BOTH hold:
-   *
-   *   1. Nothing backfills a manifest sidecar for an EXISTING project.
-   *      `ensureProjectManifest` has exactly one caller today, inside
-   *      `ProjectService.createProject`.
-   *   2. That caller cannot carry an anchor — `createProject` overwrites
-   *      `knowledgeNamespaces` with the built-ins (see R2 at the call site).
-   *
-   * The resolver's own docblock notes that essentially every project on disk
-   * predates manifests, so the population under this skip is large. **The day
-   * any write path backfills a sidecar for an existing project, every
-   * compat-era project that accepted an anchor here becomes `unreadable` at
-   * once.** Whoever adds that backfill owes this branch a re-validation pass
-   * over existing `knowledgeNamespaces`, not just a new call site.
+   * That skip is safe because an identity is never written over an anchor it
+   * does not name: `createProject` sets the built-in namespaces, which have no
+   * anchor, and `ProjectManifestStore.completeProjectManifest`, the one way an
+   * existing Project gets its identity, compares the stored anchors with the
+   * repository it found and refuses if one is missing (archive#1503). A new
+   * way to write an identity owes the same check: essentially every Project on
+   * disk predates manifests, and one that carries an unnamed anchor would
+   * become `unreadable` at once.
    */
   function refuseInvalidRepoAnchors(
     slug: string,
@@ -1350,23 +1408,7 @@ export function createProjectRoutes(
           400,
         );
       const { creationRequestId, ...request } = body;
-      const publish = async (reservedId?: string, admitted = request) => {
-        const {
-          repositoryAcquisitionId,
-          starterLayoutId: _starterLayoutId,
-          ...input
-        } = admitted;
-        const acquired = repositoryAcquisitionId
-          ? await acquisitions.projectSource(
-              repositoryAcquisitionId,
-              input.workingDirectory,
-            )
-          : {};
-        const config = { ...input, ...acquired };
-        return reservedId
-          ? projectService.createProject(config, reservedId)
-          : projectService.createProject(config);
-      };
+      const publish = requestedProjectPublisher(projectService, acquisitions);
       let project: ProjectConfig;
       if (creationRequestId) {
         if (typeof request.slug !== 'string' || !request.slug.trim())
@@ -1395,11 +1437,20 @@ export function createProjectRoutes(
         }
         project = outcome.project;
       } else {
-        project = await publish();
+        project = await publish(undefined, request);
       }
       projectOps.add(1, { op: 'create' });
       return c.json({ success: true, data: project }, 201);
     } catch (error: unknown) {
+      if (error instanceof ProjectCreationRunning)
+        return c.json(
+          {
+            success: false,
+            code: 'project_creation_running',
+            error: 'This Project is still being created.',
+          },
+          409,
+        );
       if (
         error instanceof RepositoryAcquisitionConflict ||
         error instanceof ProjectCreationConflict
@@ -1413,6 +1464,8 @@ export function createProjectRoutes(
           409,
         );
       }
+      if (error instanceof ShortNameInUseError)
+        return c.json(error.answer(), 409);
       // 4-HOME-007: a name collision and a lost CAS race are both 409s from
       // the storage layer, and reporting both as "Project storage changed
       // before the operation could commit" told a user creating a second
@@ -1420,10 +1473,16 @@ export function createProjectRoutes(
       // computed from the store that just refused the write, through the same
       // contracts helper the modal's pre-POST check uses.
       if (error instanceof FileStorageAlreadyExistsError) {
-        const conflict = findProjectSlugConflict(
-          error.takenSlug,
-          storageAdapter.listProjects().map((project) => project.slug),
-        ) ?? { takenSlug: error.takenSlug, suggestedSlug: error.takenSlug };
+        const suggestedSlug = projectService.shortNames
+          ? await projectService.shortNames.free(error.takenSlug)
+          : nextAvailableProjectSlug(
+              error.takenSlug,
+              storageAdapter.listProjects().map((project) => project.slug),
+            );
+        const conflict: ProjectSlugConflict = {
+          takenSlug: error.takenSlug,
+          suggestedSlug,
+        };
         const name =
           typeof body.name === 'string' && body.name.trim()
             ? body.name.trim()
@@ -1607,9 +1666,13 @@ export function createProjectRoutes(
     async (c) => {
       try {
         const slug = param(c, 'slug');
-        const { rulesAdopted, rulesDismissed, ...body } = normalizeProjectBody(
-          getBody(c),
-        );
+        const {
+          rulesAdopted,
+          rulesDismissed,
+          // Says something about a new Project only.
+          slugFromName: _slugFromName,
+          ...body
+        } = normalizeProjectBody(getBody(c));
         if (
           Object.hasOwn(body, 'instructionsMigratedAt') ||
           Object.hasOwn(body, 'legacyRulesResolution') ||
@@ -1747,6 +1810,17 @@ export function createProjectRoutes(
     },
   );
 
+  const guests = (project: Pick<ProjectConfig, 'id' | 'slug'>) =>
+    guestsInProjectFolder(
+      project,
+      {
+        homeDir: projectHomeDir,
+        storage: storageAdapter,
+        workspaceRoots: deps.workspaceRoots?.() ?? [],
+      },
+      deps.folders,
+    );
+
   /** #5069: the counts Delete's confirmation states, from the records it acts on. */
   app.get('/:slug/deletion-preview', async (c) => {
     try {
@@ -1754,28 +1828,51 @@ export function createProjectRoutes(
       if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
         return c.json({ success: false, error: 'Project not found' }, 404);
       const project = storageAdapter.getProject(slug);
-      const preview: ProjectDeletionPreview = {
-        removes: {
-          layouts: storageAdapter.listLayouts(slug).length,
-          knowledgeDocuments: storageAdapter.listDocuments(slug).length,
-          schedules:
-            (await deps.projectSchedules?.list(project.id))?.length ?? 0,
-          ...(deps.libraryUploads
-            ? {
-                libraryFiles: (await deps.libraryUploads.list(project.id))
-                  .uploads.length,
-              }
-            : {}),
-        },
-        stops: {
-          runningSessions:
-            deps.projectLifecycle?.runningThreadIds(slug).length ?? 0,
-        },
-        keeps: {
-          tasks: deps.countProjectTasks?.(project) ?? 0,
-          sessions: deps.countProjectSessions?.(slug) ?? 0,
-        },
-      };
+      const { knowledge, libraryUploads, projectLifecycle, projectSchedules } =
+        deps;
+      const preview = await readProjectDeletion(project, {
+        storage: storageAdapter,
+        homeDir: projectHomeDir,
+        knowledgeDocuments:
+          knowledge && (() => knowledge.countDocumentsInProject(slug)),
+        libraryFiles:
+          libraryUploads &&
+          (async () => (await libraryUploads.list(project.id)).uploads.length),
+        schedules:
+          projectSchedules &&
+          (async () => (await projectSchedules.list(project.id)).length),
+        runningSessions:
+          projectLifecycle &&
+          (() => projectLifecycle.runningThreadIds(slug).length),
+        browserData:
+          deps.hasProjectBrowserData &&
+          (() => deps.hasProjectBrowserData!(project)),
+        terminalHistory:
+          deps.hasProjectTerminalHistory &&
+          (() => deps.hasProjectTerminalHistory!(project)),
+        workRecords: () => hasWorkRecords(projectHomeDir, project),
+        checkout: () => projectCheckout(projectHomeDir, project, deps.folders),
+        olderCopies: () => keptHomeDataFor(c.req.raw, projectHomeDir),
+        guests: () => guests(project),
+        tasks: bound(deps.countProjectTasks, project),
+        sessions: bound(deps.countProjectSessions, slug),
+        channels:
+          deps.projectChannels &&
+          (() => deps.projectChannels!(project, c.req.raw)),
+        automations: bound(deps.countProjectAutomations, project),
+        schedulesHere:
+          deps.countSchedulesIn && (() => deps.countSchedulesIn!(project)),
+        agents:
+          deps.listAgents &&
+          (async () =>
+            (await deps.listAgents!()).filter((agent) => agent.project === slug)
+              .length),
+        unreadable: (what, error) =>
+          logger.warn('Delete preview count is unavailable', {
+            what,
+            error: errorMessage(error),
+          }),
+      });
       return c.json({ success: true, data: preview });
     } catch (error: unknown) {
       const failure = projectReadFailure(error, 'Project');
@@ -1783,12 +1880,57 @@ export function createProjectRoutes(
     }
   });
 
+  /** `false`: something is left, and Station tries again by itself. */
+  const finishDeletion = async (projectId: string): Promise<boolean> => {
+    try {
+      return (await deps.deletionCleanup?.finish(projectId)) ?? true;
+    } catch (error) {
+      logger.error('Finishing a Project deletion failed', {
+        error: errorMessage(error),
+      });
+      return false;
+    }
+  };
+
   // Stop work before removal. A failed revision check must leave schedules intact.
   app.delete('/:slug', async (c) => {
+    let release: (() => void) | undefined;
     try {
       const slug = param(c, 'slug');
       if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
         return c.json({ success: false, error: 'Project not found' }, 404);
+      const project = storageAdapter.getProject(slug);
+      // Two at once would each undo the other's hold and note.
+      release = deps.deletionCleanup?.claim(project.id);
+      if (deps.deletionCleanup && !release)
+        return c.json(
+          { success: false, error: 'This Project is being deleted already.' },
+          409,
+        );
+      // Before the hold: a refused Delete leaves the Project as it was.
+      await deps.deletionCleanup?.ready();
+      const unlessUnreadable = async <T>(
+        what: string,
+        read: () => T | Promise<T>,
+      ): Promise<T | null> => {
+        try {
+          return await read();
+        } catch (error) {
+          logger.warn(`Whether a Project can be deleted is unknown: ${what}`, {
+            error: errorMessage(error),
+          });
+          return null;
+        }
+      };
+      const refusal = projectDeletionRefusal({
+        guests: await unlessUnreadable('folders', () => guests(project)),
+        ...(deps.projectChannels && {
+          channels: await unlessUnreadable('channels', () =>
+            deps.projectChannels!(project, c.req.raw),
+          ),
+        }),
+      });
+      if (refusal) return c.json({ success: false, error: refusal }, 409);
       const held = deps.projectLifecycle
         ? await deps.projectLifecycle.hold(slug, 'paused')
         : undefined;
@@ -1807,24 +1949,52 @@ export function createProjectRoutes(
           409,
         );
       const schedules = await deps.projectSchedules?.list(projectId);
-      // The Library folder moves aside and returns if the bound delete fails.
-      if (deps.libraryUploads)
-        await deps.libraryUploads.removeProject(projectId, () =>
-          projectService.deleteProject(revision),
-        );
-      else await projectService.deleteProject(revision);
+      const indexes = await deps.knowledge?.indexesOf(slug);
+      await deps.deletionCleanup?.begin({
+        id: projectId,
+        slug,
+        jobIds: (schedules ?? []).flatMap(
+          (job) => job.unattendedPrincipal?.jobId ?? [],
+        ),
+        ...(indexes ? { indexes } : {}),
+        by: deps.principalIdOf?.(c.req.raw),
+      });
+      try {
+        // The Library folder moves aside and returns if the bound delete fails;
+        // once the record is gone, its removal cannot fail the delete.
+        if (deps.libraryUploads)
+          await deps.libraryUploads.removeProject(projectId, () =>
+            projectService.deleteProject(revision),
+          );
+        else await projectService.deleteProject(revision);
+      } catch (error) {
+        const refused =
+          error instanceof FileStorageConflictError ||
+          error instanceof FileStorageNotFoundError ||
+          error instanceof ProjectLibraryPathError ||
+          error instanceof ProjectLibraryUnavailableError;
+        if (refused)
+          await deps.deletionCleanup
+            ?.abandon(projectId)
+            .catch((failure: unknown) =>
+              logger.error('A refused Project deletion is still noted', {
+                error: errorMessage(failure),
+              }),
+            );
+        else await finishDeletion(projectId);
+        throw error;
+      }
+      // Without this mark the next start is only more careful, so a failure
+      // here must not make an applied Delete look failed.
+      await deps.deletionCleanup?.removed(projectId).catch((error: unknown) =>
+        logger.error('A deleted Project could not be marked', {
+          error: errorMessage(error),
+        }),
+      );
       deps.projectLifecycle?.forget(slug);
       projectOps.add(1, { op: 'delete' });
-      // Missing Projects hold their jobs. A cleanup failure cannot undo Delete.
-      for (const job of schedules ?? []) {
-        try {
-          await deps.projectSchedules?.remove(job);
-        } catch (error) {
-          logger.error("Removing a deleted Project's schedule failed", {
-            error: errorMessage(error),
-          });
-        }
-      }
+      // Its schedules go here too. Until then they hold: their Project is missing.
+      const cleaned = await finishDeletion(projectId);
       // The Project is gone either way; a shell that will not end is logged,
       // not reported as a failed delete.
       if (projectId && deps.endProjectTerminals)
@@ -1833,12 +2003,14 @@ export function createProjectRoutes(
             error: errorMessage(error),
           }),
         );
-      return c.json({ success: true }, 200);
+      return c.json({ success: true, data: { cleaned } }, 200);
     } catch (error: unknown) {
       return c.json(
         { success: false, error: projectMutationMessage(error) },
         projectMutationStatus(error),
       );
+    } finally {
+      release?.();
     }
   });
 

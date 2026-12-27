@@ -1,0 +1,7 @@
+{
+  "revision": "8028b3f81dd484c0a71005bdf65e74764ff876cf",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Orbit shares Houston's home in Execution and orchestration, as the maintainer decided on 2026-12-24; the standing agents service lives there. The map says it is an off-by-default preview without a settled future.","inputs":["CONTEXT-MAP.md"]}
+  ]
+}

@@ -1,11 +1,12 @@
 import React from 'react';
-import { ActionControl } from './ActionControl';
+import { ActionControl, type ActionControlProps } from './ActionControl';
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'success' | 'ghost';
   size?: 'sm' | 'md' | 'lg';
   loading?: boolean;
+  outcome?: ActionControlProps['outcome'];
 }
 
 /** SDK defaults and loading state over the shared Station action control. */

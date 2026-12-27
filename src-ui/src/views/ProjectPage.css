@@ -530,8 +530,8 @@
 
 .project-page__ns-tabs {
   display: flex;
-  gap: 4px;
-  margin-bottom: 12px;
+  gap: var(--k-space-2);
+  margin-block: var(--k-space-3);
   flex-wrap: wrap;
 }
 
@@ -900,6 +900,10 @@
   color: var(--st-text-muted);
   font-size: var(--st-meta);
   white-space: nowrap;
+}
+
+.project-page__doc-lost {
+  color: var(--st-warning-ink);
 }
 
 .project-page__doc-remove {

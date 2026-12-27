@@ -137,6 +137,12 @@ vi.mock('../contexts/ProjectsContext', () => ({
   }),
 }));
 
+const waitingChats = vi.hoisted(() => ({ ids: [] as string[] }));
+vi.mock('../hooks/useWaitingChats', () => ({
+  useWaitingChats: (_scope: unknown, enabled: boolean) =>
+    new Set(enabled ? waitingChats.ids : []),
+}));
+
 vi.mock('../hooks/useScheduler', () => ({
   useSchedulerJobs: (weekStart?: string, zone?: string) => {
     if (weekStart === undefined)
@@ -174,6 +180,8 @@ vi.mock('../hooks/useScheduler', () => ({
   useRunJob: () => runMutation,
   useToggleJob: () => toggleMutation,
   useDeleteJob: () => deleteMutation,
+  useEditJob: () => ({ mutate: vi.fn(), reset: vi.fn(), error: null }),
+  useScheduledConversationTargetCapability: () => ({ data: true }),
   // Added when useScheduler gained it and the view adopted it. This
   // factory must name EVERY export the view reaches, so each new hook
   // reds this suite until listed (archive#4292). The partial-mock form
@@ -1333,6 +1341,54 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     expect(
       within(screen.getByTestId('job-row-never-ran')).getByText('No runs yet'),
     ).toBeTruthy();
+  });
+
+  test('a run held up by a question says so, first in the list, on every load', () => {
+    const chat = 'conversation:opening-hours';
+    schedulerHooks.jobs.data = [
+      job({ name: 'a-first', displayName: 'A first' }),
+      job({
+        name: 'opening-hours',
+        displayName: 'Opening hours',
+        target: { kind: 'dedicated', agent: 'helper', conversationId: chat },
+        recentOutcomes: { outcomes: [], more: false },
+      }),
+    ];
+    const [, asking] = schedulerHooks.jobs.data as { provider: string }[];
+    const running = {
+      source: 'schedule',
+      status: 'running',
+      providerId: asking!.provider,
+      sourceId: 'opening-hours',
+      startedAt: '2026-11-23T08:00:00.000Z',
+    };
+    schedulerHooks.runs = [running];
+    waitingChats.ids = [chat];
+    try {
+      const view = render(<ScheduleView />);
+      const row = screen.getByTestId('job-row-opening-hours');
+      expect(within(row).getByText('Waiting for you')).toBeTruthy();
+      expect(within(row).queryByText('Active')).toBeNull();
+      expect(within(row).queryByText('No runs yet')).toBeNull();
+      const names = () =>
+        screen.getAllByTestId(/^job-row-/).map((item) => item.dataset.testid);
+      expect(names()).toEqual(['job-row-opening-hours', 'job-row-a-first']);
+
+      // Answered: it goes on, and nothing asks any more.
+      waitingChats.ids = [];
+      schedulerHooks.runs = [{ ...running }];
+      view.unmount();
+      render(<ScheduleView />);
+      expect(
+        within(screen.getByTestId('job-row-opening-hours')).getByText(
+          'Running',
+        ),
+      ).toBeTruthy();
+      expect(names()).toEqual(['job-row-a-first', 'job-row-opening-hours']);
+    } finally {
+      waitingChats.ids = [];
+      schedulerHooks.runs = [];
+    }
   });
 
   test('a flagged row says its last run once, in the flag, with no "Last run failed" line beside it', () => {

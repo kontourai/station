@@ -39,9 +39,15 @@ pub fn base64_utf8(value: &str) -> String {
     base64(value.as_bytes())
 }
 
+/// `windowsPowerShellProgram` in packages/shared: load only the modules Windows
+/// ships. Started from PowerShell 7, this app inherits a module path whose
+/// modules Windows PowerShell cannot load. It changes only the child process.
+#[cfg(any(windows, test))]
+const WINDOWS_MODULES: &str = r"$env:PSModulePath = $PSHOME + '\Modules'";
+
 #[cfg(any(windows, test))]
 pub fn encoded_powershell_command(program: &str) -> Vec<String> {
-    let utf16le = program
+    let utf16le = format!("{WINDOWS_MODULES}; {program}")
         .encode_utf16()
         .flat_map(u16::to_le_bytes)
         .collect::<Vec<_>>();
@@ -303,6 +309,28 @@ mod tests {
         let args = encoded_powershell_command("Write-Output ok");
         assert_eq!(args.len(), 4);
         assert_eq!(args[2], "-EncodedCommand");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_powershell_7_module_path_does_not_reach_the_program() {
+        let missing = std::env::temp_dir().join("station-no-such-modules");
+        let output = std::process::Command::new(super::powershell_path().unwrap())
+            .args(encoded_powershell_command(
+                "$ErrorActionPreference = 'Stop'; (Get-Acl -LiteralPath $PSHOME).GetType().Name",
+            ))
+            .env("PSModulePath", missing)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout).trim(),
+            "DirectorySecurity"
+        );
     }
 
     #[test]

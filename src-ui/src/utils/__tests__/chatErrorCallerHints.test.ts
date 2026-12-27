@@ -154,7 +154,7 @@ describe("full access keeps main's hints exactly", () => {
     ],
     [
       { message: OAUTH, code: ENGINE_TURN_FAILED_CODE },
-      'Sign in on that computer and try again, or switch to another agent.',
+      'Sign in, then send it again here.',
     ],
     [
       {

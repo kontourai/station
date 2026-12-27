@@ -1,0 +1,7 @@
+{
+  "revision": "128e9a45d57e3e146d52ad73dc964107d143a445",
+
+  "notes": [
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"projects.ts change only adds the Library permission refusal (503) to Project delete; this page's claims about Project routes are unchanged.","inputs":["docs/strategy/station-delivery-retirement.md","src-server/routes/projects/projects.ts"]}
+  ]
+}

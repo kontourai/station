@@ -30,6 +30,11 @@ const layoutAction = vi.hoisted(() => ({
   isPending: false,
   error: null as Error | null,
 }));
+/** The server's operator answer, which the shell has already read. */
+const operator = vi.hoisted(() => ({ canManage: true as boolean | undefined }));
+vi.mock('../../views/plugin-management/usePluginManagementAuthority', () => ({
+  usePluginManagementAuthority: () => operator.canManage,
+}));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useRegistryLayoutActionMutation: () => layoutAction,
@@ -317,6 +322,26 @@ describe('WorkspacePaneAvailabilityList', () => {
     ).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  test.each([
+    ['someone who is not the operator', false],
+    ['anyone while the operator answer is unknown', undefined],
+  ] as const)(
+    '%s is not offered Turn on, which only the operator may do',
+    (_who, canManage) => {
+      operator.canManage = canManage;
+      try {
+        render(
+          <TurnOnLayout
+            layout={{ id: 'plugin:review:parity', name: 'Stack Parity' }}
+          />,
+        );
+        expect(screen.queryByRole('button')).toBeNull();
+      } finally {
+        operator.canManage = true;
+      }
+    },
+  );
 
   test('says why a layout could not be turned on', () => {
     layoutAction.error = new Error('offline');

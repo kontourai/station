@@ -9,6 +9,10 @@ import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtim
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createAttachmentRoutes } from '../../../routes/orchestration/attachments.js';
+import {
+  AttachmentBlobStore,
+  AttachmentRefusedError,
+} from '../attachment-blob-store.js';
 import { EventStore, MAX_EVENT_STORE_INGRESS_BYTES } from '../event-store.js';
 
 /**
@@ -282,6 +286,24 @@ describe('EventStore ingress for tool-returned images', () => {
     );
     const htmlRef = `sha256-${createHash('sha256').update(html).digest('hex')}`;
     expect(store.readAttachmentBlob(htmlRef)).toBeUndefined();
+  });
+
+  test('on an almost full disk the tool’s answer stays and says why its image does not', () => {
+    const refusal = vi
+      .spyOn(AttachmentBlobStore.prototype, 'diskRefusal')
+      .mockReturnValue(
+        new AttachmentRefusedError('attachment_disk_low', 'full'),
+      );
+    try {
+      store.appendEvent(screenshotResult('thread-full'));
+    } finally {
+      refusal.mockRestore();
+    }
+    const { payload } = persistedToolRow('thread-full');
+    expect(payload.status).toBe('success');
+    expect(payload.output).toBe(
+      'Captured the page.\n[image not shown: image-1.png could not be stored: the computer Station runs on is almost full]',
+    );
   });
 
   test('a tool image is charged to the chat attachment budget, and is dropped with a note when it is spent', () => {

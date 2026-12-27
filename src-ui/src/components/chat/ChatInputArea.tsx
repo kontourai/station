@@ -1,5 +1,8 @@
 import type { ChatSendMode } from '@kontourai/station-contracts/account-preferences';
-import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import {
+  type EngineId,
+  parseEngineId,
+} from '@kontourai/station-contracts/agent-identity';
 import type {
   AcpApprovalControl,
   ToolPolicyDelivery,
@@ -90,6 +93,7 @@ import { PENDING_START_DRAFT_REASON } from '../chat-start/startChatSelection';
 import { ConversationManagedPolicyProvider } from '../conversation/ConversationConnectionContext';
 import { ConversationStopControl } from '../conversation/ConversationStopControl';
 import { AgentIcon } from '../icons/AgentIcon';
+import { sameEngineMark } from '../icons/BrandIcon';
 import {
   CloseGlyph,
   SendGlyph,
@@ -521,7 +525,7 @@ interface ChatInputAreaProps {
   /** The visible, context-preserving Agent handoff entry point. */
   agentLabel?: string;
   agentIcon?: React.ReactNode;
-  agentIconEngine?: string;
+  agentIconEngine?: EngineId;
   /**
    * How the Agent is reached ("via model-proxy (home-server)"), when it is
    * not direct. Kept apart from the name so a narrow composer drops it first
@@ -1321,7 +1325,7 @@ function ChatInputAreaContent({
   const returnSends =
     chatReturnBehavior === 'send' ||
     (chatReturnBehavior === 'auto' && !coarsePointer);
-  const submitPending = useRef(false);
+  const submitsPending = useRef(0);
   const sendPointerDraft = useRef<HTMLTextAreaElement | null>(null);
   const [submission, setSubmission] = useState<{
     sessionId: typeof sessionId;
@@ -1357,14 +1361,17 @@ function ChatInputAreaContent({
       ? attachmentError
       : null;
   const submit = async (suggestedText?: string) => {
-    if (editingQueue || submitPending.current || sendQueuedForUploads) return;
+    if (editingQueue || sendQueuedForUploads) return;
+    // The box is empty once its message was taken, so text in it is the next
+    // message; without any, this is a second press of the same Enter.
+    if (submitsPending.current && !textareaRef.current?.value.trim()) return;
     if (uploadsInFlight) {
       setSendAfterUploads(true);
       return;
     }
     const steer = turnInFlight && steeringSelected;
     const queue = turnInFlight && onQueueFollowUp;
-    submitPending.current = true;
+    submitsPending.current += 1;
     setSubmission({
       sessionId,
       mode: steer ? 'steer' : queue ? 'queue' : 'send',
@@ -1380,8 +1387,8 @@ function ChatInputAreaContent({
         await onSend();
       }
     } finally {
-      submitPending.current = false;
-      setSubmission(null);
+      submitsPending.current -= 1;
+      if (!submitsPending.current) setSubmission(null);
     }
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: `submit` is this render's closure over the settled draft; the wait's own state is the trigger.
@@ -1722,7 +1729,7 @@ function ChatInputAreaContent({
       !field ||
       field.value ||
       field.disabled ||
-      submitPending.current ||
+      submitsPending.current > 0 ||
       isComposing.current
     )
       return;
@@ -3479,7 +3486,7 @@ function ChatInputAreaContent({
                 buttonRef={modelButtonRef}
                 agentMark={agentIcon}
                 engineId={
-                  agentIcon && agentIconEngine === sessionEngineId
+                  agentIcon && sameEngineMark(agentIconEngine, sessionEngineId)
                     ? undefined
                     : sessionEngineId
                 }
@@ -3605,7 +3612,7 @@ function ChatInputAreaContent({
                 disabled={
                   editingQueue ||
                   disabled ||
-                  !!submission ||
+                  (!!submission && !input.trim()) ||
                   waitingForUploads ||
                   isOverLimit ||
                   !!sendBlockedReason ||

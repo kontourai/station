@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { JsonManifestRegistryProvider } from '../../../providers/registries/json-manifest-registry.js';
 import { replacePluginProvidersForSource } from '../../../providers/registries/registry.js';
@@ -176,7 +177,7 @@ describe('managed dependency graph uses canonical lifecycle owners', () => {
       ...installDeps,
       projectVisiblePlugins: () => (installed) => installed,
     });
-    const response = await app.request('/preview', {
+    const response = await withOperatorPrincipal(app).request('/preview', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ source: parent }),
@@ -236,7 +237,10 @@ describe('managed dependency graph uses canonical lifecycle owners', () => {
     expect(
       f.installDeps.packageMcpJournal.currentInstallation('leaf').state,
     ).toBe('not-observed');
-    expect(existsSync(join(f.root, 'agents', 'child-agent'))).toBe(false);
+    const childAgent = join(f.root, 'agents', 'child-agent');
+    expect(existsSync(join(childAgent, 'agent.json'))).toBe(false);
+    // Only the plugin's name stays, so its chats keep an owner.
+    expect(existsSync(join(childAgent, '.station-kept-chats.json'))).toBe(true);
     expect(existsSync(child.packageRoot)).toBe(true);
     expect(existsSync(leaf.packageRoot)).toBe(true);
     expect(readFileSync(join(child.dataRoot!, 'state'), 'utf8')).toBe(
@@ -528,7 +532,7 @@ test('a legacy parent’s local portable dependency with a root .git installs as
     ...installDeps,
     projectVisiblePlugins: () => (installed) => installed,
   });
-  const response = await app.request('/preview', {
+  const response = await withOperatorPrincipal(app).request('/preview', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ source: parent }),
@@ -599,9 +603,10 @@ test('a legacy parent’s consented provider dependency lists its settings and a
     ...installDeps,
     projectVisiblePlugins: () => (installed) => installed,
   });
-  registerPluginConfigRoutes(app, installDeps);
+  // The operator sees every plugin; visibility has its own route test.
+  registerPluginConfigRoutes(app, { ...installDeps, canSeePlugin: () => true });
   const preview = (await (
-    await app.request('/preview', {
+    await withOperatorPrincipal(app).request('/preview', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ source: parent }),
@@ -633,7 +638,8 @@ test('a legacy parent’s consented provider dependency lists its settings and a
     },
   });
   const listed = async () =>
-    ((await (await app.request('/')).json()) as any).plugins as Array<{
+    ((await (await withOperatorPrincipal(app).request('/')).json()) as any)
+      .plugins as Array<{
       name: string;
       hasSettings: boolean;
       permissions: {
@@ -652,7 +658,8 @@ test('a legacy parent’s consented provider dependency lists its settings and a
   expect(providerRow.permissions.missing).toContainEqual(
     expect.objectContaining({ permission: 'providers.register' }),
   );
-  const settings = await app.request('/provider/settings');
+  const settings =
+    await withOperatorPrincipal(app).request('/provider/settings');
   expect(settings.status).toBe(200);
   expect(((await settings.json()) as any).schema).toContainEqual(
     expect.objectContaining({ key: 'fixtureLabel', type: 'text' }),
@@ -660,7 +667,9 @@ test('a legacy parent’s consented provider dependency lists its settings and a
 
   await uninstallInstalledPlugin('parent', installDeps);
   expect(await listed()).toEqual([]);
-  expect((await app.request('/provider/settings')).status).toBe(404);
+  expect(
+    (await withOperatorPrincipal(app).request('/provider/settings')).status,
+  ).toBe(404);
 });
 
 test('retained diamond recovery checks every version edge before deduplicating shared dependencies', async () => {
@@ -698,7 +707,7 @@ test('retained diamond recovery checks every version edge before deduplicating s
     path: string,
     activationSession?: ReturnType<typeof createPluginActivationSession>,
   ) => {
-    const response = await app.request('/preview', {
+    const response = await withOperatorPrincipal(app).request('/preview', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ source: path }),

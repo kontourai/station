@@ -443,11 +443,20 @@ it('forwards one decision to every Nightly publisher and keeps staging independe
   const jobs = workflow('nightly').jobs;
   for (const name of ['native-cohort', 'portable-nightly']) {
     expect(jobs[name].needs).toEqual(
-      expect.arrayContaining(['advisory', 'security-exception']),
+      expect.arrayContaining([
+        'advisory',
+        'security-exception',
+        'advisory-rerun',
+      ]),
     );
+    // nightly-retry.test.ts evaluates both expressions for each attempt.
     expect(jobs[name].with).toMatchObject({
-      security_decision: nightlyDecision,
-      security_policy: expr('needs.advisory.outputs.policy_sha'),
+      security_decision: expr(
+        "github.run_attempt == '1' && (needs.advisory.outputs.decision || needs.security-exception.outputs.decision) || needs.advisory-rerun.outputs.decision",
+      ),
+      security_policy: expr(
+        "github.run_attempt == '1' && needs.advisory.outputs.policy_sha || needs.advisory-rerun.outputs.policy_sha",
+      ),
     });
   }
   expect(

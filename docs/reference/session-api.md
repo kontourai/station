@@ -702,7 +702,11 @@ was not signed out everywhere since the message was queued); otherwise the messa
 refused one carries `coordinator_retired`, `coordinator_wake_expired`,
 `coordinator_source_unreadable` or `coordinator_preview_disabled`. Station
 also rechecks its own [restart continuations](../user/settings.md#feature-previews)
-before sending. A replacement Session causes `conversation_binding_changed`.
+before sending. A replacement Session causes `conversation_binding_changed`,
+except for a person's message after the engine refused the earlier Session's
+sign-in: it goes to the Session that continues the conversation when Agent,
+engine and folder are unchanged. Messages wait behind such a refusal until the
+engine has taken another one.
 An automatic continuation without its original Session binding, with the
 preview off, or for work that is no longer eligible is `refused` with
 `restart_continuation_stale`. A person's **Continue** uses the same turn key
@@ -751,7 +755,9 @@ own text). `reasonCode` is one of `not_permitted`, `device_not_permitted`,
 `continuation_workspace_different_project`,
 `continuation_workspace_worktree_moved`, `attachment_unavailable` (a held
 file was no longer stored when it was due to be sent; nothing was sent),
-`attachment_input_unsupported` (the engine takes no files), or `start_refused`
+`attachment_input_unsupported` (the engine takes no files), `attachment_disk_low`
+(the computer Station runs on is almost full), `attachment_limit_reached` (the
+Station's own limit for files is reached), or `start_refused`
 for any other refusal. Every client of the conversation sees the same list, except that
 someone else's message that may still be sent (`queued`, `sending`,
 `unconfirmed`) is shown without its `clientTurnId`. A
@@ -866,7 +872,7 @@ protocol.
 
 The browser hands eligible busy sends and IndexedDB replay to the server inbox
 with `whenBusy: 'queue'`; a definitive unqueued refusal of a composer send
-restores the draft. A replay neither clears nor restores the composer.
+puts the text back in front of what was typed since. A replay neither clears nor restores the composer.
 Legacy sessionStorage records lack a Station/authority identity and remain
 review-only, without automatic drain or reassignment to the current account.
 New hosts expose `steerHead` in the inbox snapshot. Pass it as the steer’s
@@ -1046,7 +1052,9 @@ attachments it cannot take (its handshake did not advertise image input, or a
 non-image file) is refused before any engine effect with
 `code: "attachment_input_unsupported"`. The same request is refused again, so it
 is not a retry candidate. Staged uploads the refused send had bound are released
-from that turn, so the same references can be sent on another turn. Codex and Muse refuse a non-image file with a plain
+from that turn, so the same references can be sent on another turn. The same holds
+for a send refused with `attachment_disk_low` or `attachment_limit_reached` (see
+[chat attachments](config.md#chat-attachments)). Codex and Muse refuse a non-image file with a plain
 error that carries no code.
 
 A start or send to an engine that takes only a person's own chat (the
@@ -1794,7 +1802,7 @@ server. The
 local operator owns every attached transcript whatever its attribution, so the
 operator's paired devices with `orchestration:read` can read it through
 `personalConversationAccess`. Imported turns enter the owner-scoped message
-search projection. `AppConfig.attachedSessionsOutsideProjects: false` stops
+search projection. `AppConfig.attachedSessionsOutsideProjects` other than `true` stops
 following unattributed transcripts from the next poll, already listed ones
 included; it deletes no imported event, search entry or read grant. A hosted runtime
 (`STATION_HOSTED_TENANT_REGISTRY_FILE` set) never follows unattributed
@@ -2589,7 +2597,8 @@ connection's config home, or the global one); the adapter records that config
 home with the reference, so a profile session's transcript is read from its
 own profile. Codex writes each child thread to its own rollout file under the
 `CODEX_HOME` the session's app-server ran with,
-`sessions/YYYY/MM/DD/rollout-*-<thread id>.jsonl`; the reference names the
+`sessions/YYYY/MM/DD/rollout-*-<thread id>.jsonl`, and later compresses an
+idle one to `.jsonl.zst`, which reads the same; the reference names the
 thread id and that home, the server looks only in the day directories the
 id's own time names (then the most recent 31), and refuses a file whose first
 `session_meta` record names another thread. Symbolic links below either home
@@ -2703,10 +2712,12 @@ the boot advertisement is separate from the capabilities section. A capable
 host acknowledges the stream request with the response header
 `X-Station-General-Stream: 1`. Without that acknowledgement, the browser uses
 the legacy `/events` connection as well; general events remain ephemeral and can
-be missed while either connection is reconnecting. When the connection that
-carries them re-opens after a failure, the UI invalidates the queries those
-events keep current (not its whole cache); missed toasts, navigation and
-plugin registry reloads are not replayed. These frames use `event: station:general` and contain a
+be missed while either connection is reconnecting. Whenever the connection
+that carries them opens again in the same document (after a failure, a restart
+after a long sleep or an authority change, or a stream built again), the UI
+invalidates the queries those events keep current (not its whole cache) and
+re-checks plugin admission; missed toasts, navigation and unconditional plugin
+registry reloads are not replayed. These frames use `event: station:general` and contain a
 JSON envelope with the original `event` and `data` strings. They have no SSE
 `id`, so they do not advance the orchestration replay cursor. General and
 orchestration events retain their respective request-authority checks. The bare
@@ -2906,12 +2917,33 @@ the two that used to be reachable only from `/review-queue`:
 - `kind: 'proposed-change'` — one pending proposed change, derived from
   `status: 'pending'` on the proposed-change store. Its `source.proposedChangeId`
   is what the existing `POST /api/proposed-changes/:id/approve|reject` routes
-  act on; the projection itself decides nothing.
+  act on; the projection itself decides nothing. Each change is approved on its
+  own: `POST /api/proposed-changes/bulk/reject` rejects several at once, and no
+  address approves several.
 - `kind: 'gate-review'` — one Survey/Flow gate review session with items awaiting
   a recorded decision, derived from `pendingDecisions > 0` on the same aggregate
   `GET /api/survey-flow-reviews` serves. It carries no decision affordance:
   continuation runs through the review workbench
   (`POST /api/projects/:slug/flow/runs/:runId/reviews/continue`).
+
+`kind: 'gate-exception'` also covers a Flow run no chat is bound to. Station
+reads the runs in each Project's folder and projects one item for every gate
+that is out of attempts and has no accepted exception. Such an item has no
+`source.threadId`. A caller is sent it only when it may read the Project and is
+a person whom the run's exception route admits; the item then carries
+`viewerCanAccept: true`. Project members, agents, paired Stations, unknown
+callers and hosted tenant reads are sent none. A run does not record who started
+it, so that person is not told apart. `step`, `run` and `missing` carry the
+definition's own words, and `stoppedAt` says when the last attempt failed. A
+decision made through this Station shows on the next read, one made by another
+tool within ten seconds.
+
+After `POST /api/projects/:slug/flow/runs/:runId/exception`, Station checks that
+one gate, so that the exception counts and the run goes on. If the check fails,
+the exception stands, and for a day Station tries again whenever it reads the
+runs. It doesn't check a run for which another tool accepted the exception. Such
+a run, and an older one, goes on when it is next evaluated
+(`POST .../runs/:runId/evaluate`).
 
 `pendingDecisions` is counted by the review service. It is not
 `summary.unresolved`: an escalated or resolved item can still lack a decision
@@ -3130,7 +3162,7 @@ Elapsed displays share `src-ui/src/utils/relativeTime.ts` and use `45s`,
 
 ## Third-party history
 
-A Station owner can browse the host's provider transcripts on a personal
+A Station operator can browse the host's provider transcripts on a personal
 Station while the **Third-party history** setting is on and the provider is
 consented ([Settings](../user/settings.md#third-party-history)). Hosted
 Stations mount none of these routes. Every route needs owner standing: the

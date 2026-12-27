@@ -23,6 +23,7 @@ import {
   worktreeBaseNoteForStation,
 } from '../../hooks/startContext';
 import { effectiveExecutionStationId } from '../../hooks/useExecutionStationCatalog';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { usePromptLinkActions } from '../../hooks/usePromptLinkActions';
@@ -55,11 +56,16 @@ import {
 } from '../chat-start/StartComposer';
 import type { StartPickerMenu } from '../chat-start/StartPickerMenus';
 import {
+  MENU_UNAVAILABLE,
+  StartPickerMenusOnDemand,
+} from '../chat-start/StartPickerMenusOnDemand';
+import {
   StationChoiceTrigger,
   useStartStationChoice,
 } from '../chat-start/StartStationControl';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
 import { storedProjectIcon } from '../icons/ProjectIcon';
+import { LazyBoundary } from '../LazyBoundary';
 import {
   GLOBAL_CONTEXT,
   NO_PROJECT_LABEL,
@@ -70,16 +76,15 @@ import {
   workspaceHintText,
 } from '../modals/new-chat-modal-utils';
 import { describeReadFailure, SkeletonList } from '../state';
+import type { AttachedNoticeMessage } from '../state/AttachedNotice';
 import { engineAgentFor, signInTargetFor } from './first-run-sign-in';
 import { useFirstRunStart, useHomeAutopilotStation } from './first-run-start';
+import { publishHomeEngineAsk } from './homeEngineAsk';
+import { useKeptStart } from './useKeptStart';
+import { useSettlingEngine } from './useSettlingEngine';
 
-// The pickers and setup guidance load on first use, outside Home's bundle.
-const StartPickerMenus = React.lazy(() =>
-  import('../chat-start/StartPickerMenus').then((module) => ({
-    default: module.StartPickerMenus,
-  })),
-);
-const HomeChatSetupHelper = React.lazy(() => import('./HomeChatSetupHelper'));
+// The setup guidance loads on first use, outside Home's bundle.
+const loadHomeChatSetupHelper = () => import('./HomeChatSetupHelper');
 
 /**
  * Personal Home draft returns stay with their originating verified authority,
@@ -220,7 +225,9 @@ export function HomeStartComposer({
 }) {
   const { namespace, status } = useAuthorityPersistence();
   const currentStationKey = useHomeAutopilotStation();
-  const { setDockState, isDockOpen, activeChat } = useNavigation();
+  const { setDockState, isDockOpen, isDockMaximized, activeChat } =
+    useNavigation();
+  const isMobile = useIsMobile();
   const dockDraftOpen = useDockNewChatDraftOpen();
   const [homePainted, setHomePainted] = useState(false);
   // An open dock showing a chat or its New chat draft has a composer of its
@@ -229,12 +236,14 @@ export function HomeStartComposer({
   const dockHoldsComposer =
     isDockOpen && (Boolean(activeChat) || dockDraftOpen);
   useEffect(() => {
-    if (projectSlug || dockHoldsComposer) return;
+    if (projectSlug) return;
     // The first callback runs before the browser paints the mounted form.
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
+        // Beside an open New chat Home has no box, but it is still the first
+        // view: what waits for it (the engines' marks) must not wait for one.
         markHomeStartPainted();
-        setHomePainted(true);
+        if (!dockHoldsComposer) setHomePainted(true);
       });
     });
     return () => cancelAnimationFrame(frame);
@@ -378,10 +387,7 @@ export function HomeStartComposer({
   const homeInputRef = useRef<HTMLTextAreaElement | null>(null);
   const textareaRef = projectInputRef ?? homeInputRef;
   /** What happened to a draft sent to the dock, in a sentence. */
-  const [notice, setNotice] = useState<{
-    text: string;
-    tone: 'status' | 'alert';
-  } | null>(null);
+  const [notice, setNotice] = useState<AttachedNoticeMessage | null>(null);
   const restoreDraft = (first: string, rest: string[]) => {
     // Publish the new value before the synchronous store notification,
     // so another waiting draft cannot replace the one being restored.
@@ -389,7 +395,7 @@ export function HomeStartComposer({
     draftStore.set(rest);
     setNotice({
       text: 'Your draft is back from the chat dock.',
-      tone: 'status',
+      tone: 'info',
     });
   };
   // A draft that comes back goes into the field only while the field is
@@ -465,6 +471,8 @@ export function HomeStartComposer({
       ? signInCandidate
       : undefined;
   const agent = signInTarget?.agent ?? start.agent;
+  // Several engines are ready and nobody chose one: Start asks.
+  const needsChoice = !agent && defaultSelection?.needsChoice === true;
   const promptLinkActions = usePromptLinkActions({ prompt, context });
   const enabler = useAgentEnable({
     scopedAgents: viewModel.scopedAgents ?? [],
@@ -493,7 +501,7 @@ export function HomeStartComposer({
   const noDock = () =>
     setNotice({
       text: 'No chat dock is open to take this. Open the chat dock and try again; your message is kept here.',
-      tone: 'alert',
+      tone: 'warning',
     });
 
   /**
@@ -529,7 +537,7 @@ export function HomeStartComposer({
     clearSent(prompt);
     setNotice({
       text: 'Your draft moved to the chat dock to finish there.',
-      tone: 'status',
+      tone: 'info',
     });
   };
 
@@ -647,10 +655,41 @@ export function HomeStartComposer({
   // prepares an engine; the dock's draft owns the setup card then.
   // The sign-in sheet is the fix for an engine that needs one, so the setup
   // guidance does not repeat it.
-  const setupAgent =
+  const cannotStart =
     agent && !signInTarget && !agentRunnability(agent).runnable
       ? agent
       : undefined;
+  // Its engine is signed in, so its Agent can start in a moment: that is a
+  // wait Station ends by looking again, not a setup the person has to do.
+  const settling = useSettlingEngine(
+    cannotStart &&
+      firstRun?.found.rows.find(
+        ({ id, step }) =>
+          id === cannotStart.execution?.agentConnectionId &&
+          (step === 'signed-in' || step === 'ready'),
+      )?.name,
+    refreshSetup,
+  );
+  const preparing = firstRun?.preparing ?? settling;
+  // Found on the computer, and the person adds it: the button is right below.
+  const addFirst =
+    !agent &&
+    !needsChoice &&
+    firstRun?.found.rows.some(({ step }) => step === 'add') === true;
+  // A dock over the whole page (a phone's, or full screen) hides the cards.
+  const engineAsk =
+    projectSlug || isMobile || (isDockOpen && isDockMaximized)
+      ? undefined
+      : chooseEngineFirst
+        ? 'choose'
+        : addFirst
+          ? 'add'
+          : undefined;
+  useEffect(() => {
+    publishHomeEngineAsk(engineAsk);
+    return () => publishHomeEngineAsk(undefined);
+  }, [engineAsk]);
+  const setupAgent = preparing ? undefined : cannotStart;
   const worktreeBaseNoteFor = (target: typeof agent) =>
     worktreeBaseNoteForStation(
       selection.projectChatDefaults,
@@ -704,6 +743,8 @@ export function HomeStartComposer({
     !worktreeBaseNote &&
     Boolean(prompt.trim()) &&
     !chooseEngineFirst &&
+    !preparing &&
+    !addFirst &&
     !loading &&
     !fixedProjectMissing &&
     !setupError &&
@@ -711,6 +752,7 @@ export function HomeStartComposer({
     !runtimeFetching &&
     !modelsFetching &&
     (Boolean(signInTarget) ||
+      needsChoice ||
       (agent ? agentRunnability(agent).runnable : canHandOffSetup));
 
   const stationChoice = useStartStationChoice({
@@ -732,6 +774,14 @@ export function HomeStartComposer({
       return;
     }
     if (inFlight.current) return;
+    // The chat may not be able to load, which would put the message out of
+    // sight, so it stays here and the box says so.
+    if (kept.away) {
+      if (bound) firstRun?.declineDefault();
+      setNotice(null);
+      kept.press();
+      return;
+    }
     // Whether the dock accepted the bound start and said so: after that the
     // default belongs to the record, and nothing here releases it.
     let committed = false;
@@ -757,7 +807,15 @@ export function HomeStartComposer({
               } else firstRun?.declineDefault();
             },
           }
-        : {}),
+        : target && start.agentSource === 'picked'
+          ? {
+              // Saving it makes Station update its Agents, so not before
+              // the message is in.
+              onBoundStart: (result: 'verified' | 'refused') => {
+                if (result === 'verified') selection.recordAnswer?.(target);
+              },
+            }
+          : {}),
       onClosed: (outcome, dockDraft) => {
         inFlight.current = false;
         // A bound start that was dismissed records nothing. One that started
@@ -806,6 +864,19 @@ export function HomeStartComposer({
       if (isCurrentStart()) noDock();
     });
   };
+
+  const startButton = useRef<HTMLButtonElement | null>(null);
+  /** Start: with several engines ready and none chosen, ask first. */
+  const begin = () => {
+    // A Station that is away answers first; it cannot show the list either.
+    if (needsChoice && !kept.away) {
+      setAgentSearch('');
+      setMenu({ kind: 'agents', trigger: startButton.current, asking: true });
+      return;
+    }
+    startWith(agent);
+  };
+  const kept = useKeptStart(() => begin());
 
   // The sign-in sheet says "Your message is kept" while there is one to keep.
   const hasMessage = Boolean(prompt.trim());
@@ -871,7 +942,7 @@ export function HomeStartComposer({
     firstRun?.declineDefault();
     setNotice({
       text: `Signed in, but your message was not sent: ${reason}. It is kept here; choose where it should go and press Start.`,
-      tone: 'status',
+      tone: 'info',
     });
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: one wait per pending start, keyed by its token; the closures read the latest refs.
@@ -883,7 +954,7 @@ export function HomeStartComposer({
       firstRun?.declineDefault();
       setNotice({
         text: `Signed in, but ${resumeName} isn’t ready yet. Your message is kept; press Start when it is.`,
-        tone: 'status',
+        tone: 'info',
       });
     }, 30_000);
     return () => clearTimeout(giveUp);
@@ -934,12 +1005,13 @@ export function HomeStartComposer({
 
   // "Use …" on a row: that engine becomes the chip's choice for this message.
   const chosen = firstRun?.chosen;
+  // The Agent of an engine that was just added may arrive a moment later.
+  const chosenSlug =
+    chosen && engineAgentFor(chosen.connectionId, viewModel.flatList)?.slug;
   // biome-ignore lint/correctness/useExhaustiveDependencies: one choice per click, keyed by its token.
   useEffect(() => {
-    if (!chosen) return;
-    const target = engineAgentFor(chosen.connectionId, viewModel.flatList);
-    if (target) start.chooseAgent(target.slug);
-  }, [chosen?.token]);
+    if (chosenSlug) start.chooseAgent(chosenSlug);
+  }, [chosen?.token, chosenSlug]);
 
   const firstHeading =
     firstSession && !chooseEngineFirst
@@ -958,7 +1030,13 @@ export function HomeStartComposer({
         headingLevel={firstSession ? 1 : 2}
         hideHeading={chooseEngineFirst || Boolean(projectPrompt)}
         startBlockedReason={
-          chooseEngineFirst ? 'Choose an engine above to start' : undefined
+          chooseEngineFirst
+            ? 'Choose an engine above to start'
+            : preparing
+              ? `Getting ${preparing} ready…`
+              : addFirst
+                ? 'Add an engine below to start'
+                : undefined
         }
         startUnavailableReason={worktreeBaseNote}
         workspace={
@@ -972,6 +1050,7 @@ export function HomeStartComposer({
           setPrompt(value);
           if (feedback && !pending) setFeedback(null);
           if (notice) setNotice(null);
+          kept.clear();
         }}
         agent={agentChip}
         onOpenModel={(trigger) =>
@@ -1034,7 +1113,7 @@ export function HomeStartComposer({
               ? undefined
               : 'pending'
         }
-        onStart={() => {
+        onStart={(button) => {
           if (onShapeTask) {
             onShapeTask(prompt.trim());
             return;
@@ -1048,8 +1127,19 @@ export function HomeStartComposer({
             });
             return;
           }
-          startWith(agent);
+          startButton.current = button ?? null;
+          begin();
         }}
+        notice={
+          kept.notice ??
+          (feedback
+            ? {
+                tone: 'warning',
+                text: feedback,
+                onDismiss: () => setFeedback(null),
+              }
+            : notice && { ...notice, onDismiss: () => setNotice(null) })
+        }
         signInFirst={!onShapeTask && Boolean(signInTarget)}
         note={signInNote}
       >
@@ -1065,7 +1155,6 @@ export function HomeStartComposer({
             an Agent to continue.
           </p>
         )}
-        {notice && <p role={notice.tone}>{notice.text}</p>}
         <p className="sr-only" aria-live="polite">
           {held.length > 0 ? heldAnnouncement : ''}
         </p>
@@ -1105,78 +1194,85 @@ export function HomeStartComposer({
             </div>
           </fieldset>
         )}
-        {(feedback || setupError) && (
+        {!feedback && setupError && (
           // A failed setup read offers its own retry beside the sentence; it
           // used to be bare text under the composer with no way forward.
           <p role="alert" className="start-composer__alert">
-            <span>{feedback ?? describeReadFailure(setupError)}</span>
-            {!feedback && (
-              <Button
-                variant="link"
-                // A retry that fails again leaves `setupError` saying so; the
-                // rethrown error's own message is the parser text this
-                // alert exists to hide.
-                onClick={() => void refreshSetup().catch(() => undefined)}
-              >
-                Retry
-              </Button>
-            )}
+            <span>{describeReadFailure(setupError)}</span>
+            <Button
+              variant="link"
+              // A retry that fails again leaves `setupError` saying so; the
+              // rethrown error's own message is the parser text this
+              // alert exists to hide.
+              onClick={() => void refreshSetup().catch(() => undefined)}
+            >
+              Retry
+            </Button>
           </p>
         )}
         {!loading && setupAgent && (
-          <React.Suspense
-            fallback={<SkeletonList count={1} label="Loading setup options" />}
-          >
-            <HomeChatSetupHelper
-              agent={setupAgent}
-              connections={agentConnections}
-              busy={enabler.inFlight || setupFetching}
-              onRepair={repair}
-              onConnect={() => handOff({ kind: 'connections' })}
+          <LazyBoundary
+            load={loadHomeChatSetupHelper}
+            surface={{ id: 'home-chat-setup', label: 'setup options' }}
+            pending={<SkeletonList count={1} label="Loading setup options" />}
+            componentProps={{
+              agent: setupAgent,
+              connections: agentConnections,
+              busy: enabler.inFlight || setupFetching,
+              onRepair: repair,
+              onConnect: () => handOff({ kind: 'connections' }),
               // A failed check leaves `setupError` saying so (with its own
               // retry); feedback here would outlive a later success.
-              onCheck={() => void refreshSetup().catch(() => undefined)}
-            />
-          </React.Suspense>
+              onCheck: () => void refreshSetup().catch(() => undefined),
+            }}
+          />
         )}
       </StartComposer>
       {menu && (
-        <React.Suspense fallback={null}>
-          <StartPickerMenus
-            menu={menu}
-            setMenu={setMenu}
-            layer="popover"
-            selection={selection}
-            start={start}
-            context={context}
-            search={agentSearch}
-            onSearch={setAgentSearch}
-            onFeedbackClear={() => setFeedback(null)}
-            onSetup={(kind) => handOff({ kind })}
-            onRepair={repair}
-            enablePending={enabler.inFlight}
-            onChooseProject={chooseProject}
-            canCreateProject={stationFor(agent) === 'current'}
-            icons={
-              new Map(
-                menu.kind === 'project'
-                  ? projects.flatMap((project) => {
-                      const icon = storedProjectIcon(project);
-                      return icon ? [[project.slug, icon] as const] : [];
-                    })
-                  : [],
-              )
-            }
-            accents={accents}
-          />
-        </React.Suspense>
+        <StartPickerMenusOnDemand
+          onUnavailable={() => {
+            setMenu(null);
+            setNotice({ tone: 'warning', text: MENU_UNAVAILABLE });
+          }}
+          menu={menu}
+          setMenu={setMenu}
+          layer="popover"
+          selection={selection}
+          start={start}
+          context={context}
+          search={agentSearch}
+          onSearch={setAgentSearch}
+          onFeedbackClear={() => {
+            setFeedback(null);
+            setNotice(null);
+          }}
+          onSetup={(kind) => handOff({ kind })}
+          onRepair={repair}
+          enablePending={enabler.inFlight}
+          onChooseProject={chooseProject}
+          canCreateProject={stationFor(agent) === 'current'}
+          icons={
+            new Map(
+              menu.kind === 'project'
+                ? projects.flatMap((project) => {
+                    const icon = storedProjectIcon(project);
+                    return icon ? [[project.slug, icon] as const] : [];
+                  })
+                : [],
+            )
+          }
+          accents={accents}
+        />
       )}
     </div>
   );
   return (
     <>
       {firstHeading && !projectSlug && dockHoldsComposer && (
-        <h1>{firstHeading}</h1>
+        // The box is in the dock; the heading keeps the look it has above it.
+        <div className="start-composer__destination">
+          <h1>{firstHeading}</h1>
+        </div>
       )}
       {renderProjectLayout
         ? renderProjectLayout(startSurface, loading ? undefined : selection)

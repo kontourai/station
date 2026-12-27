@@ -234,18 +234,30 @@ session it listed, so a session opened, closed or driven between calls does
 not make an earlier one repeat or go missing; it is `null` on the last page. A
 cursor is an unauthenticated position marker, not a capability: any
 well-formed one is accepted and only sets where listing resumes, while what a
-page may contain is still limited to the caller's own Project profile.
+page may contain is still limited to the caller's own chat.
 `browser_close` closes a session through the same registry effect as
 the pane's **End for everyone**, recorded with the Agent as actor, and only when an
-Agent opened the session, it is bound to the caller's own conversation, and no
-person or other Agent Session holds control. Otherwise it is refused
-`opened-by-person`, `other-thread`, `human-controlling` or `held-by-other`; a
-session outside the caller's Project profile is `session-not-found`. The
+Agent opened the session and no person or other Agent Session holds control.
+Otherwise it is refused `opened-by-person`, `human-controlling` or
+`held-by-other`. The
 opened-by-Agent check reads the session's `created` history entry, so a
 session whose history no longer keeps it is refused rather than assumed.
 
+**A Browser belongs to one chat.** An Agent finds only the sessions of its own
+chat, in the profile of the person it acts for; every other one is
+`session-not-found` for each tool, captures and recordings included. A session
+an Agent opens is its chat's. One a person opens is no Agent's until they press
+**Let this chat use it** on it (`PUT /api/browser/sessions/:id/chat`), and
+**Take it back** ends that at once, also for an action already running: the
+Agent's hold on control ends and Station releases a key or mouse button it had
+down, the button outside the page. What was already sent to the page is not
+undone. Letting a chat use a session changes only that page; a page it opens
+afterwards has the same chat. Taking it back, or giving it to another chat, also
+changes the pages it led to that share its chat. Only a person can decide it.
+Cookies and logins are still shared by the chats of one person in a Project.
+
 [BrowserAutomation](../../src-server/services/browser/browser-automation.ts)
-selects only the caller's authorized Project profile. Its control operations
+selects only what `browserAgentMayUse` allows. Its control operations
 use the shared lease and check the captured fence around asynchronous steps.
 The [Browser Agent decision](../decisions/browser-agent-actions-and-bound-channel.md)
 describes the proposed cross-engine binding and remaining action slices. Existing
@@ -254,7 +266,8 @@ passthrough tokens have not been promoted to bound credentials.
 `browser_hover` accepts the same ref, locator or viewport CSS-pixel point as
 click. `browser_drag` takes `source` and `target` objects in that shape and sends
 a left-button pointer drag with twelve intermediate moves. Both ends must be
-visible together; it does not synthesize HTML drag data or transfer files.
+visible together. The page sees a real mouse drag, so sliders, text selection
+and elements it makes draggable respond; no files are transferred.
 `browser_select` takes a ref or locator for a native `<select>` and exactly one
 `value` or `label`. It selects one enabled, exact matching option, clears the
 other selections and emits `input` and `change`; duplicate matches, disabled
@@ -452,11 +465,10 @@ console API calls, uncaught exceptions and the browser's own log entries. It
 keeps the latest 500 entries, cuts each to 2,000 characters, and counts what
 it evicted; the pane's **Console** drawer reads it incrementally, filters by
 level and shows the dropped count; it can be resized and scrolls on its own.
-Reading it needs view standing. Console text can carry what the pixels never
-showed (a token a page logs), so a request that may be an Agent's (Station's
-internal principal, an Agent-tool marker, a delegation device) reads it only
-where the Project allows **Let agents run JavaScript in this Project's pages**;
-otherwise it is refused `403`. Agents have no console tool.
+Reading it needs view standing. Agents have no console tool, and a request that
+may be an Agent's (Station's internal principal, an Agent-tool marker, a
+delegation device) is refused `403` on every session route: those routes are a
+person's, and an Agent uses its browser tools.
 
 With the **Browser artifacts** Feature Preview enabled, the **Network**
 drawer shows requests for the current browser generation, starting when the
@@ -523,6 +535,11 @@ tab closes that server session; **Reopen tab** creates a new session from its
 last recorded, redacted URL. It does not restore POST data, secrets removed from
 the recorded URL, page history or the closed session's authority. The last tab
 can be ended through **End for everyone**.
+
+Chromium itself shows one tab per window and pauses the others, so the host
+keeps a page awake while a viewer streams it or an agent's tool runs in it, and
+for one minute after that. A page that pauses is told so
+(`document.visibilityState`), as in any browser.
 
 A `target=_blank` link or `window.open` is admitted as its actual Chromium
 target, with a separate session in the opener's Project/profile and an opener
@@ -959,6 +976,19 @@ device does not leave an idle agent blocking the human Tools drawer. Input
 responses carry the lease after completion/release; it may still name the agent
 if another concurrent call remains active.
 
+Between calls a device stays with the chat whose Agent last used it: while that
+Agent's reply runs, for at most 30 minutes after the last use, and otherwise for
+five minutes after it. Closing the session or deleting the chat frees it at
+once. Until then every tool of another chat is refused `device-in-use`, with
+`freeWithinMinutes`, up to five `freeDevices` and a sentence that says what to
+do; it never says which chat has the device. `device_list` marks such a device
+`inUseByAnotherChat`. Agents of one chat share its devices, and a refused call
+does not count as use. This holds back other chats' Agents only: a person can
+take over at any time, and the Agent is told that a person did. Station keeps it
+in memory, so a restart frees every device. It keeps two chats from disturbing
+each other; it does not separate them, because a shared device shows whoever
+uses it next what was left open.
+
 Complete pointer/key gestures within one batch: send down/move/up or key down/up
 together. Unmatched presses/releases return `incomplete-gesture` before any event
 is sent. Cross-call holds, drags and held keys are unsupported, and this API has
@@ -1263,9 +1293,9 @@ person's **Add to Task clips** is refused while off, and the same recording can
 be added after Walkthroughs is turned back on. Local speech does not substitute
 for Walkthroughs on any Task clip path.
 
-Task clips live under the Project's private `walkthroughs/.task-clips/` tree,
-scoped to Project, Task and Task creation time. They do not appear in the
-Project import list. Task Review authorization and the live Walkthroughs preview
+Task clips live in the Station home's private `task-recordings/` folder, scoped
+to Project, Task and Task creation time. They stay with the Task when its
+Project is deleted, and do not appear in the Project import list. Task Review authorization and the live Walkthroughs preview
 are checked on list, manifest, frame and video reads; another Task's clip is not
 found. There is no Task clip deletion route in this increment.
 

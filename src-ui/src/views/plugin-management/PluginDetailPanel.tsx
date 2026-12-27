@@ -107,7 +107,17 @@ export function PluginDetailPanel({
   localSourceProjectName,
   onReinstallFromSource,
   reinstallPending = false,
+  canManage = true,
 }: {
+  /**
+   * Whether this viewer may update, recover, remove, configure, grant
+   * permissions to, or turn off this plugin: the operator in person or their
+   * own device (`usePluginManagementAuthority`). Anyone else sees what the
+   * app is and adds it to their own sidebar, with none of those controls; the
+   * server refuses them either way. `null` is not known yet: no
+   * management controls and no member note until the answer arrives.
+   */
+  canManage?: boolean | null;
   /**
    * #2323 S4: whether the Project folder this plugin was installed from
    * still holds the installed code. Absent when the plugin has no Project
@@ -211,6 +221,19 @@ export function PluginDetailPanel({
     );
   }
   if (
+    !canManage &&
+    selected.installationReadiness &&
+    selected.installationReadiness.state !== 'ready'
+  )
+    return (
+      <div className="detail-panel">
+        <DetailHeader
+          title={selected.displayName || selected.name}
+          subtitle="This app isn't ready on this Station. Its operator can repair it."
+        />
+      </div>
+    );
+  if (
     selected.installationReadiness &&
     selected.installationReadiness.state !== 'ready'
   )
@@ -237,8 +260,8 @@ export function PluginDetailPanel({
       revoking={revokingPermissions}
       contentBinding={selected.permissions?.contentBinding}
       withheld={selected.permissions?.withheld}
-      onRevoke={onRevokePermission}
-      onReviewPermissions={onReviewPermissions}
+      onRevoke={canManage === true ? onRevokePermission : undefined}
+      onReviewPermissions={canManage === true ? onReviewPermissions : undefined}
     />
   );
   // The list only identifies the owning plugin. Never assume which screen a
@@ -277,49 +300,51 @@ export function PluginDetailPanel({
           variant: 'muted' as const,
         }}
       >
-        <ActionRow
-          overflowLabel="More plugin actions"
-          primary={
-            managed === selected.name ? undefined : update ||
-              (selected.retainedOnRemoval && selected.git?.remote) ? (
-              <Button
-                variant="primary"
-                onClick={() => onUpdate(selected.name)}
-                disabled={updatePending && updateTarget === selected.name}
-              >
-                {updatePending && updateTarget === selected.name
-                  ? 'Updating…'
-                  : !update
-                    ? 'Update from source'
-                    : update.source === 'git'
-                      ? `Update (${update.latestVersion})`
-                      : `Update to v${update.latestVersion}`}
-              </Button>
-            ) : (
-              <Button onClick={onCheckUpdates}>Check for updates</Button>
-            )
-          }
-          secondary={
-            localSource?.status === 'changed' && onReinstallFromSource ? (
-              <Button
-                onClick={onReinstallFromSource}
-                disabled={reinstallPending}
-              >
-                {reinstallPending
-                  ? 'Checking source…'
-                  : 'Reinstall from source'}
-              </Button>
-            ) : undefined
-          }
-          overflow={[
-            {
-              key: 'remove',
-              label: 'Remove',
-              tone: 'danger' as const,
-              onSelect: (trigger) => onRemove(selected.name, trigger),
-            },
-          ]}
-        />
+        {canManage === true && (
+          <ActionRow
+            overflowLabel="More plugin actions"
+            primary={
+              managed === selected.name ? undefined : update ||
+                (selected.retainedOnRemoval && selected.git?.remote) ? (
+                <Button
+                  variant="primary"
+                  onClick={() => onUpdate(selected.name)}
+                  disabled={updatePending && updateTarget === selected.name}
+                >
+                  {updatePending && updateTarget === selected.name
+                    ? 'Updating…'
+                    : !update
+                      ? 'Update from source'
+                      : update.source === 'git'
+                        ? `Update (${update.latestVersion})`
+                        : `Update to v${update.latestVersion}`}
+                </Button>
+              ) : (
+                <Button onClick={onCheckUpdates}>Check for updates</Button>
+              )
+            }
+            secondary={
+              localSource?.status === 'changed' && onReinstallFromSource ? (
+                <Button
+                  onClick={onReinstallFromSource}
+                  disabled={reinstallPending}
+                >
+                  {reinstallPending
+                    ? 'Checking source…'
+                    : 'Reinstall from source'}
+                </Button>
+              ) : undefined
+            }
+            overflow={[
+              {
+                key: 'remove',
+                label: 'Remove',
+                tone: 'danger' as const,
+                onSelect: (trigger) => onRemove(selected.name, trigger),
+              },
+            ]}
+          />
+        )}
       </DetailHeader>
       {localSource && (
         <LocalSourceNote
@@ -328,6 +353,16 @@ export function PluginDetailPanel({
         />
       )}
       <div className="detail-panel__body">
+        {canManage === false &&
+          selected.installAttribution?.scope.kind === 'station' && (
+            <p
+              className="plugins__retention"
+              data-testid="plugin-install-scope"
+            >
+              Added to this Station by its operator. Only they can update, turn
+              off or remove it.
+            </p>
+          )}
         {needsReview && permissions}
         {apps && (
           <InstalledAppActions
@@ -367,7 +402,7 @@ export function PluginDetailPanel({
           )}
         </div>
 
-        {selected.retainedOnRemoval && (
+        {canManage === true && selected.retainedOnRemoval && (
           <UpdatePreview name={selected.name} onManaged={setManaged} />
         )}
 
@@ -471,6 +506,7 @@ export function PluginDetailPanel({
                         <div className="plugins__provider-toggle">
                           <Toggle
                             checked={provider.enabled}
+                            disabled={canManage !== true}
                             onChange={() =>
                               onToggleProvider(
                                 selected.name,
@@ -497,7 +533,9 @@ export function PluginDetailPanel({
 
         <WorkspaceHomeRoleSection pluginName={selected.name} />
 
-        {selected.hasSettings && settingsData?.schema?.length ? (
+        {canManage === true &&
+        selected.hasSettings &&
+        settingsData?.schema?.length ? (
           <div className="detail-panel__section">
             <div className="plugins__settings-header">Settings</div>
             <div className="plugins__settings-form">

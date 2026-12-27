@@ -34,6 +34,23 @@
 [data-theme="light"] .station-sky__stars {
   display: none;
 }
+
+/* Stars are points of light, and through a veil, a bar or a dimmed
+   transcript they read as specks on the text. They stay in open sky: a
+   window's layer draws them only inside the page's area, the toolbar, the
+   sidebar and the docks left out (`--station-open-sky`, WorkspaceLandscape),
+   where a wide window's content column stands on the page colour
+   (visual-css.ts) and covers them. A dock's own layer has no open sky, and a
+   phone's page veil spans the window, so neither draws them. */
+.station-sky__stars {
+  position: absolute;
+  inset: 0;
+}
+
+.workspace-landscape .station-sky__stars {
+  clip-path: var(--station-open-sky, inset(100%));
+}
+
 /* The scene is a 1440 by 400 drawing standing on the bottom edge. On a wide
    box it spans the width, as drawn. On a tall, narrow one (a phone) that
    would leave it a thin strip, so it is drawn larger at the same proportions

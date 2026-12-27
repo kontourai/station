@@ -1,0 +1,7 @@
+{
+  "revision": "c7392d2059141aa94e865f65c5e51170eb7d6368",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Refers to notification-delivery.md only for how a finished automation run's notice is delivered. The added sentences there are about in-app notices of a chat that was just started and about the bell's number; server delivery and automations are not affected.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md"]}
+  ]
+}

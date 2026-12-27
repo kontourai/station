@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { bindOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { getProviderAdapterRegistrationProvenance } from '../../../providers/adapter-shape.js';
 import {
   capturePluginProviderGeneration,
@@ -146,6 +147,9 @@ describe('loadRuntimePluginProviders providerAdapter entries', () => {
         expect(logger.error).toHaveBeenCalled();
       } else {
         const app = new Hono();
+        // Reload is the operator's (authority model E-3, RD-10): the request
+        // comes from the operator, as the reload these tests describe does.
+        bindOperatorPrincipal(app);
         registerPluginLifecycleRoutes(app, {
           agentsDir: join(projectHomeDir, 'agents'),
           pluginsDir: join(projectHomeDir, 'plugins'),
@@ -214,6 +218,7 @@ describe('loadRuntimePluginProviders providerAdapter entries', () => {
       ]);
       const logger = createLogger();
       const app = new Hono();
+      bindOperatorPrincipal(app);
       registerPluginLifecycleRoutes(app, {
         agentsDir: join(projectHomeDir, 'agents'),
         pluginsDir,

@@ -384,6 +384,53 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
         'packages/shared/src/input-request.ts',
       ],
     },
+    {
+      path: 'tests/engine-sign-in-expired.spec.ts',
+      journey:
+        'an engine login that expired: signed in again from the chat, then the refused message and the waiting ones go on',
+      inputs: [
+        'tests/engine-sign-in-expired.spec.ts',
+        'tests/fixtures/stand-in-claude.mjs',
+        'tests/helpers/live-station-task.ts',
+        'tests/helpers/stand-in-engine.ts',
+        'src-server/providers/adapters/claude-adapter-events.ts',
+        'src-server/providers/adapters/claude-usage-limit.ts',
+        'src-server/routes/connections/app-home.ts',
+        'src-server/services/connections/browser-code-login.ts',
+        'src-server/services/connections/connection-service.ts',
+        'src-server/services/connections/login-attempts.ts',
+        'src-server/services/connections/runtime-auth-health-monitor.ts',
+        'src-server/services/orchestration/thread-inbox.ts',
+        'src-server/services/projects/attention-projection.ts',
+        'src-ui/src/components/chat/transcriptProjection.ts',
+        'src-ui/src/components/engine-sign-in/',
+        'src-ui/src/hooks/orchestration/turnHandlers.ts',
+        'src-ui/src/utils/chatErrorTranslation.ts',
+      ],
+    },
+    {
+      path: 'tests/first-start.spec.ts',
+      journey:
+        'a first start with nothing installed: type once, install, sign in and get the answer; later a refused sign-in is mended in the inbox',
+      inputs: [
+        'tests/first-start.spec.ts',
+        'tests/fixtures/stand-in-claude.mjs',
+        'tests/helpers/live-station-task.ts',
+        'tests/helpers/stand-in-engine.ts',
+        'src-server/domain/agent-registry.ts',
+        'src-server/providers/llm/native-engine-installs.ts',
+        'src-server/routes/connections/app-home.ts',
+        'src-server/services/connections/browser-code-login.ts',
+        'src-server/services/connections/login-attempts.ts',
+        'src-server/services/projects/attention-projection.ts',
+        'src-ui/src/components/attention/AttentionCard.tsx',
+        'src-ui/src/components/engine-sign-in/',
+        'src-ui/src/components/home/',
+        'src-ui/src/hooks/useAddFoundEngine.ts',
+        'src-ui/src/hooks/useNewChatSelectionModel.ts',
+        'src-ui/src/views/home/HomeSurface.tsx',
+      ],
+    },
   ],
 };
 
@@ -426,6 +473,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
       'Read-only live shell and new-project form; writes only this browser context’s device-local inbox scope and theme.',
     'tests/chat-history-reopen.spec.ts':
       'Owns a unique temporary SQLite directory; shell requests are page-scoped fixtures and the store is closed and removed in finally.',
+    'tests/left-panel.spec.ts':
+      'Page-scoped Project, chat and request fixtures; opens the Chats page and the dock list in the browser only.',
     'tests/sidebar-geometry.spec.ts':
       'Page-scoped Project and layout fixtures, browser-local workspace map collapse and keyboard focus.',
     'tests/mobile-dock-clearance.spec.ts':
@@ -481,6 +530,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/diagnostics-bundle.spec.ts',
     'tests/monitoring-and-chrome.spec.ts',
     'tests/keyboard-shortcuts.spec.ts',
+    'tests/left-panel.spec.ts',
     'tests/sidebar-geometry.spec.ts',
     'tests/project-lifecycle.spec.ts',
     'tests/project-forms.spec.ts',
@@ -806,6 +856,7 @@ export const e2eManifest = [
     bucket: 'smoke-live',
     // Disabled in CI until #2318 (scripts/lib/account-requirement.mjs).
     requiresAccount: 'a signed-in Claude Code or Codex CLI',
+    sendsRealTurns: true,
     surface: 'Agents',
     tierTarget: 'full',
     primary: true,
@@ -1073,6 +1124,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'Global ⌘/ shortcuts cheatsheet: opens, derives friendly categories + kbd hints from the registry, Esc closes.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/left-panel.spec.ts',
+    bucket: 'product',
+    surface: 'Shell',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'The left panel lists no chats on desktop and phone; its Chats row counts what needs the person and leads to every chat, and a search finds an old chat in a folded section of the Chats page and the dock list.',
     exceptions: [],
   },
   {
@@ -2147,6 +2208,26 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/engine-sign-in-expired.spec.ts',
+    bucket: 'extended',
+    surface: 'Engine sign-in',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'An isolated Station with a stand-in Claude Code program whose login ends: the chat offers Sign in, the code finishes it there, and the refused message goes out once. A second journey cuts work off halfway with two messages waiting: Continue goes on and they follow in order. No provider, account or keychain is reached.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/first-start.spec.ts',
+    bucket: 'extended',
+    surface: 'First start',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'An isolated Station with no engine, a stand-in installer and a stand-in Claude Code program: a typed message, one install, one sign-in and one start give the answer, and the message goes out once. Then the login ends: the inbox asks for one sign-in and mends it there. No vendor, account or keychain is reached.',
+    exceptions: [],
+  },
+  {
     path: 'tests/task-review.spec.ts',
     bucket: 'extended',
     surface: 'Task review',
@@ -2806,6 +2887,8 @@ export function listE2ESourceFiles(rootDir = process.cwd()) {
 /**
  * `requiresAccount` names the signed-in account a spec needs; CI skips such a
  * spec before it starts (scripts/lib/account-requirement.mjs, until #2318).
+ * `sendsRealTurns` marks one that also spends that account, which waits to be
+ * asked for everywhere.
  * A declaration that names nothing would disable coverage for no stated
  * reason, so it is refused.
  */
@@ -2817,6 +2900,28 @@ export function requiresAccountErrors(entry) {
     : [
         `${entry.path} declares requiresAccount without naming the account it needs.`,
       ];
+}
+
+/**
+ * The PR lane picks its specs by itself, some of them because a file changed.
+ * One that needs a real account must never be picked that way: a person asks
+ * for it. CI has no account either, so there it would be listed and skipped.
+ */
+export function prSmokeAccountErrors(
+  contract = PR_BROWSER_SMOKE_CONTRACT,
+  manifest = e2eManifest,
+) {
+  const needsAccount = new Set(
+    manifest
+      .filter((entry) => 'requiresAccount' in entry)
+      .map((entry) => entry.path),
+  );
+  return [...contract.journeys, ...contract.whenChanged]
+    .filter(({ path }) => needsAccount.has(path))
+    .map(
+      ({ path }) =>
+        `${path} needs a signed-in account, so the PR browser smoke cannot start it.`,
+    );
 }
 
 export function validateE2EManifest({
@@ -2913,6 +3018,7 @@ export function validateE2EManifest({
     }
   }
 
+  errors.push(...prSmokeAccountErrors());
   for (const journey of [
     ...PR_BROWSER_SMOKE_CONTRACT.journeys,
     ...PR_BROWSER_SMOKE_CONTRACT.whenChanged,

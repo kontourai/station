@@ -1,0 +1,7 @@
+{
+  "revision": "de6a34d7ad5fb0ba08ccb0d6858e88e574e4149a",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"The last preview report shows only results that need attention, or says there were no problems. The page describes what Station reports to the agent, which is unchanged.","inputs":["docs/user/appearance.md","src-ui/src/pages/CustomAppearanceSection.tsx","src-ui/src/pages/__tests__/CustomAppearanceSection.test.tsx"]}
+  ]
+}

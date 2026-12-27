@@ -118,11 +118,18 @@ export async function selectCodingPane(page: Page, name: string | RegExp) {
   if (mobile) await picker.click();
   const item = codingViewItem(page, name).first();
   await expect(item).toBeVisible({ timeout: 20_000 });
-  const label = mobile ? await item.locator('span').first().innerText() : '';
+  const label = mobile
+    ? await item.locator('.coding-workbench__tool-label').innerText()
+    : '';
   await item.click();
   if (mobile) {
     await expect(page.getByRole('dialog', { name: 'Tools' })).toBeHidden();
-    await expect(picker).toContainText(label);
+    // The picker is the pane's glyph and a caret: its name says the pane,
+    // and the head's title shows it.
+    await expect(picker).toHaveAccessibleName(`Switch tool, current: ${label}`);
+    await expect(
+      page.getByRole('heading', { name: label, exact: true }),
+    ).toBeVisible();
     await expect(
       page.locator('.coding-workbench__page--drill-in'),
     ).toHaveAttribute('data-active', 'true');

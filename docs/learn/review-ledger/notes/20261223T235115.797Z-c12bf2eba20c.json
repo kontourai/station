@@ -1,0 +1,175 @@
+{
+  "revision": "3a98fc4849081872bb0646fe899d1f8768098df8",
+
+  "notes": [
+    {"path":"docs/guides/home-transfer-controller.md","note":"Added that an automatic mirror cannot be turned off yet and that the receiving Project cannot open channels while it holds a copy; both read against project-room-setup.ts and project-room-continuity.ts, which have no route that gives a copy up.","inputs":["docs/guides/home-transfer-controller.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The body-size paragraph now names the 400 request_incomplete answer; checked against readBoundedBody in runtime-http.ts and its tests for a signed-in request and a native proof.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r4a-evidence.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The bounded body read now answers a stream that breaks off with 400 request_incomplete instead of handling it as empty. Searched every citing document for claims about request bodies: only the threat model describes this step, and it is updated. The 413 limits they name are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"A connected Station that continues its chat may leave the Environment out, which means this Station, as for every other caller; another Station is still refused. The documented body of POST /chat/:conversationId/continue never required the field, so the citing claims hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The continuation caller now always sends environment kind current to the other Station. Citing documents say that the persisted binding owns the Environment and the caller forwards the model choice; both still hold.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"A 401 or 403 from another Station's usage read is now coverage state unknown with a reason, no longer offline. The citing documents describe who owns the coverage type and local fields, not when a source counts as offline.","inputs":["src-server/analytics/usage-rollup-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"A 401 or 403 from another Station's usage read is now coverage state unknown with a reason, no longer offline. The citing documents describe who owns the coverage type and local fields, not when a source counts as offline.","inputs":["src-server/analytics/usage-rollup-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"A 401 or 403 from another Station's usage read is now coverage state unknown with a reason, no longer offline. The citing documents describe who owns the coverage type and local fields, not when a source counts as offline.","inputs":["src-server/analytics/usage-rollup-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"A 401 or 403 from another Station's usage read is now coverage state unknown with a reason, no longer offline. The citing documents describe who owns the coverage type and local fields, not when a source counts as offline.","inputs":["src-server/analytics/usage-rollup-service.ts"]}
+  ]
+}

@@ -119,6 +119,7 @@ import {
   TaskRoomHeader,
   TaskRoomRail,
   TaskRoomResults,
+  unconfirmedPlanChat,
 } from './task-workspace/TaskRoomPage';
 import { TaskRoomVerification } from './task-workspace/TaskRoomVerification';
 import { TaskSupervisionPanel } from './task-workspace/TaskSupervisionPanel';
@@ -975,7 +976,11 @@ function TaskWorkspaceContent({
               </section>
             </WhenAutomationSteps>
           ) : null}
-          <TaskRoomRail task={graph.task} onBrief={() => setTab('Plan')} />
+          <TaskRoomRail
+            task={graph.task}
+            onBrief={() => setTab('Plan')}
+            planChatId={unconfirmedPlanChat(graph)}
+          />
           {/* Keep cancellation available on rehearsal Tasks even with the preview off. */}
           {graph.task.createdBy === 'open-factory' && (
             <LazyBoundary

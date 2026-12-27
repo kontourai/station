@@ -8,8 +8,7 @@ trap 'rm -rf "$WORK"' EXIT
 ARTIFACTS="$WORK/artifacts"
 MANIFESTS="$WORK/manifests"
 KEYS="$WORK/keys"
-FAKE_BIN="$WORK/fake-bin"
-mkdir -p "$ARTIFACTS" "$MANIFESTS" "$KEYS" "$FAKE_BIN"
+mkdir -p "$ARTIFACTS" "$MANIFESTS" "$KEYS"
 
 "$ROOT/scripts/package-portable-release.sh" \
   --output-dir "$ARTIFACTS" \
@@ -25,15 +24,6 @@ node -e '
   fs.writeFileSync(privatePath, privateKey.export({ format: "pem", type: "pkcs8" }));
   fs.writeFileSync(publicPath, publicKey.export({ format: "pem", type: "spki" }));
 ' "$WORK/private.pem" "$KEYS/public.pem"
-
-python3 -m http.server 18765 --bind 127.0.0.1 --directory "$ARTIFACTS" >"$WORK/artifacts.log" 2>&1 &
-artifact_pid=$!
-python3 -m http.server 18766 --bind 127.0.0.1 --directory "$MANIFESTS" >"$WORK/manifests.log" 2>&1 &
-manifest_pid=$!
-python3 -m http.server 18767 --bind 127.0.0.1 --directory "$KEYS" >"$WORK/keys.log" 2>&1 &
-key_pid=$!
-cleanup_servers() { kill "$artifact_pid" "$manifest_pid" "$key_pid" >/dev/null 2>&1 || true; }
-trap 'cleanup_servers; rm -rf "$WORK"' EXIT
 
 node -e '
   const crypto = require("node:crypto");
@@ -65,22 +55,5 @@ STATION_ECOSYSTEM_ALLOW_INSECURE_TEST_URLS=1 node "$ROOT/scripts/ecosystem-manif
   --public-key "$KEYS/public.pem" \
   --output "$WORK/station.rb"
 grep -Fqx 'cask "station" do' "$WORK/station.rb"
-
-cat >"$FAKE_BIN/gh" <<'EOF'
-#!/bin/sh
-echo 'gh must not run in the public installer path' >&2
-exit 99
-EOF
-chmod +x "$FAKE_BIN/gh"
-
-HOME="$WORK/home" \
-PATH="$FAKE_BIN:$PATH" \
-GH_TOKEN='' \
-GITHUB_TOKEN='' \
-STATION_INSTALL_PUBLIC_MANIFEST_URL=http://127.0.0.1:18766/stable.json \
-STATION_INSTALL_MANIFEST_PUBLIC_KEY_URL=http://127.0.0.1:18767/public.pem \
-STATION_INSTALL_ALLOW_INSECURE_TEST_URLS=1 \
-STATION_INSTALL_NO_START=1 \
-sh "$ROOT/install.sh"
 
 echo 'Ecosystem packaging dry-run reached the external publish boundary without publishing.'

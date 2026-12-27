@@ -74,6 +74,9 @@
     "src-ui/src/components/chat/ChatLinkChip.css": {
       "chat-link-chip": 1
     },
+    "src-ui/src/components/chat/ComposerAttachmentStrip.css": {
+      "composer-attachments__chip": 1
+    },
     "src-ui/src/components/chat/TaskShaping.css": {
       "task-chat-start__chip": 1
     },
@@ -100,7 +103,6 @@
       "chat-input__chip-caption-engine": 1,
       "chat-status-pill": 1,
       "chat-status-pill-host": 1,
-      "composer-attachments__chip": 1,
       "composer-mentions__chip": 1
     },
     "src-ui/src/components/flow/WorkflowStatusLine.css": {
@@ -111,6 +113,9 @@
     },
     "src-ui/src/components/inbox-row/InboxRow.css": {
       "inbox-row__chip": 1
+    },
+    "src-ui/src/components/modals/UserDetailModal.css": {
+      "user-detail-badge-pill": 1
     },
     "src-ui/src/components/monitoring/InsightsDashboard.css": {
       "insights-pill": 1,
@@ -166,8 +171,7 @@
       "new-chat-modal__draft-chip-label": 1,
       "new-chat-modal__no-cwd-badge": 1,
       "session-context-chip": 1,
-      "session-item__badge": 1,
-      "user-detail-badge-pill": 1
+      "session-item__badge": 1
     },
     "src-ui/src/live-surface/LiveSurfaceCanvas.css": {
       "live-surface-controls__chip": 1

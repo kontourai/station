@@ -2,6 +2,7 @@ import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime
 import { describe, expect, it } from 'vitest';
 import { frameAgentMessage } from '../agent-message-frame.js';
 import {
+  FORCED_STOP_REASON,
   projectRuntimeEventsToMessages,
   TURN_COMPLETED_AFTER_INTERRUPTION_CODE,
   TURN_ENGINE_ENDED_MESSAGE,
@@ -3905,22 +3906,42 @@ describe('projectRuntimeEventsToMessages — a turn that ended with nothing to s
     });
   });
 
-  it('a stopped turn with text keeps its reason after it', () => {
-    const rows = assistantRows(
-      projectRuntimeEventsToMessages(
-        [
-          ev({ method: 'turn.started', turnId: 'q1', prompt: 'Go' }),
-          ev({ method: 'content.text-delta', turnId: 'q1', delta: 'Half' }),
-          ev({ method: 'turn.aborted', turnId: 'q1', reason: 'interrupted' }),
-        ],
-        { markEndedTurns: true },
-      ),
-    );
-    expect(rows[0]?.parts.map((part) => part.text)).toEqual([
-      'Half',
-      '_interrupted_',
-    ]);
-  });
+  it.each<[string, string, 'user' | 'stall' | undefined, string]>([
+    ['the person stopped it', 'interrupted', 'user', 'Canceled'],
+    ['an engine reported a plain stop', 'cancelled', undefined, 'Canceled'],
+    ['the person forced it', FORCED_STOP_REASON, undefined, 'Canceled'],
+    ['it stalled', 'interrupted', 'stall', 'No progress for too long'],
+    ['it was replaced', 'superseded', undefined, 'Replaced by a newer message'],
+    [
+      'its agent restarted',
+      'engine-restarted',
+      undefined,
+      'The agent restarted',
+    ],
+    ['the engine said why', 'Quota reached.', undefined, 'Quota reached.'],
+  ])(
+    'a stopped turn with text says so in words: %s',
+    (_name, reason, initiatedBy, line) => {
+      const events = [
+        ev({ method: 'turn.started', turnId: 'q1', prompt: 'Go' }),
+        ev({ method: 'content.text-delta', turnId: 'q1', delta: 'Half' }),
+        ...(initiatedBy
+          ? [ev({ method: 'session.stop-settled', turnId: 'q1', initiatedBy })]
+          : []),
+        ev({ method: 'turn.aborted', turnId: 'q1', reason }),
+      ];
+      // An export reads it the same way as the chat, which marks ended turns.
+      for (const markEndedTurns of [true, false]) {
+        const rows = assistantRows(
+          projectRuntimeEventsToMessages(events, { markEndedTurns }),
+        );
+        expect(rows[0]?.parts.map((part) => part.text)).toEqual([
+          'Half',
+          `_${line}_`,
+        ]);
+      }
+    },
+  );
 
   it('an open turn has no row yet, and without the option an ended one has none', () => {
     expect(
@@ -4484,6 +4505,6 @@ describe('a late terminal for an earlier turn', () => {
         say('b', 'Sec'),
         ev({ method: 'turn.aborted', reason: 'stopped' }),
       ]),
-    ).toEqual([['b', ['Sec', '_stopped_'], undefined, 'aborted']]);
+    ).toEqual([['b', ['Sec', '_Canceled_'], undefined, 'aborted']]);
   });
 });

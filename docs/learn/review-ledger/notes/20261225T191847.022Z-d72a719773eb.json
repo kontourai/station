@@ -1,0 +1,11 @@
+{
+  "revision": "1970b8bb17ff8b9786d89ca84406c0cd69be1c89",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Only added devDependency @kontourai/plumb@0.3.0 with zero transitive dependencies and no lifecycle scripts; runtime packages, privacy disclosures, Play data safety, and dependency security policies are unchanged.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/privacy-policy.md","note":"Only added devDependency @kontourai/plumb@0.3.0 with zero transitive dependencies and no lifecycle scripts; runtime packages, privacy disclosures, Play data safety, and dependency security policies are unchanged.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Only added devDependency @kontourai/plumb@0.3.0 with zero transitive dependencies and no lifecycle scripts; runtime packages, privacy disclosures, Play data safety, and dependency security policies are unchanged.","inputs":["pnpm-lock.yaml#/packages"]}
+  ]
+}

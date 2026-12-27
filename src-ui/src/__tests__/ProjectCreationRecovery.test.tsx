@@ -63,6 +63,7 @@ afterEach(() => {
 const draft = {
   name: 'Original research',
   slug: 'research',
+  slugFromName: true,
   workingDirectory: '/selected/repository',
 };
 function Harness({

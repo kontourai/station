@@ -1,0 +1,7 @@
+{
+  "revision": "a36c102d70182cfd6c34e0602a7cdde6234bec62",
+
+  "notes": [
+    {"path":"docs/user/concepts.md","note":"Read the merged Library section after main added the Remove… bullet: checked removal against project-library-routes.ts (a refused removal answers a typed 409/503 and removes nothing, so 'check the file list before trying again' holds) and the filesystem paragraph against UNAVAILABLE_MESSAGES and the Linux/macOS/Windows volume checks in project-library-directory.ts.","inputs":["docs/user/concepts.md","src-server/routes/projects/project-library-routes.ts"]}
+  ]
+}

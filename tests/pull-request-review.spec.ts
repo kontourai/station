@@ -469,7 +469,9 @@ for (const [label, width, panel] of [
       expect(await right(name)).toBeLessThanOrEqual(limit + 0.5);
     }
     // The repository and its tools share one row. The title can use the
-    // full pane below it, even with four buttons in a 320px side panel.
+    // full text column below it, even with four buttons in a 320px side
+    // panel: the bar reaches 8px past that column on each side, to the pane
+    // head's 8px gutter.
     const bar = page.getByRole('group', { name: 'Pull request tools' });
     const barBox = (await bar.boundingBox())!;
     const title = page.getByRole('heading', {
@@ -477,7 +479,8 @@ for (const [label, width, panel] of [
     });
     const titleBox = (await title.boundingBox())!;
     expect(titleBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
-    expect(titleBox.width).toBeGreaterThanOrEqual(barBox.width - 1);
+    expect(titleBox.x - barBox.x).toBeCloseTo(8, 0);
+    expect(titleBox.width).toBeGreaterThanOrEqual(barBox.width - 16 - 1);
     expect(barBox.height).toBeLessThanOrEqual(45);
     for (const name of [
       'Back to pull requests',
@@ -569,15 +572,25 @@ test.describe('Review confirmation at large text', () => {
       await expect(
         review.getByRole('heading', { name: 'Handle an empty selection' }),
       ).toBeVisible();
+      const approve = review.getByRole('button', {
+        name: 'Approve',
+        exact: true,
+      });
+      // The finished review: the diff drawn, the bar's tools ready.
+      await expect(approve).toBeEnabled();
+      await expect(
+        review.getByRole('button', { name: 'Refresh' }),
+      ).toBeEnabled();
+      await expect(review.getByText('Preparing changed files')).toHaveCount(0);
       await page.screenshot({
         path: testInfo.outputPath(`large-review-${width}.png`),
       });
       expect(
         await review.evaluate((el) => el.scrollWidth - el.clientWidth),
       ).toBeLessThanOrEqual(1);
-      const approve = review.getByRole('button', {
-        name: 'Approve',
-        exact: true,
+      await approve.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: testInfo.outputPath(`large-review-${width}-decision.png`),
       });
       await approve.tap();
       const dialog = page.getByRole('dialog', { name: 'Approve pull request' });

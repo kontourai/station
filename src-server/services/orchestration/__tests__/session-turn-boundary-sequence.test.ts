@@ -143,6 +143,63 @@ describe('session-terminal boundary ordering', () => {
       peer.close();
     }
   });
+  test('a message that never got the write lock was not prepared, a lost commit stays uncertain', () => {
+    const path = databasePath();
+    const store = open(path);
+    const authority = store.sessionTurnBoundaryAuthority();
+    const reserve = (threadId: string) => {
+      const reserved = authority.reserve!(threadId, new Date().toISOString());
+      if (reserved.kind !== 'owner') throw new Error('Expected boundary owner');
+      const capture = captureTurnIntent(
+        { threadId, input: 'check the build' },
+        { binding: {}, requiresFreshCompanions: false },
+      );
+      return {
+        claim: reserved.claim,
+        prepare: () =>
+          reserved.claim.prepareIntent!(
+            capture,
+            undefined,
+            new Date().toISOString(),
+          ),
+      };
+    };
+    const active = (threadId: string) => authority.hasPossibleEffect(threadId);
+
+    const locked = reserve('locked-out');
+    const peer = new DatabaseSync(path);
+    try {
+      store['db'].exec('PRAGMA busy_timeout = 25');
+      peer.exec('BEGIN IMMEDIATE');
+      expect(locked.prepare()).toEqual({ kind: 'stale' });
+      // Its row cannot go yet, and goes with the next write to the table.
+      expect(locked.claim.notInvoked()).toEqual({ kind: 'unavailable' });
+      peer.exec('ROLLBACK');
+      authority.retryPendingTransitions();
+      expect(active('locked-out')).toEqual({
+        kind: 'available',
+        active: false,
+      });
+    } finally {
+      peer.close();
+    }
+
+    const lost = reserve('lost-commit');
+    const db = store['db'];
+    const exec = db.exec.bind(db);
+    const spy = vi.spyOn(db, 'exec').mockImplementation((sql: string) => {
+      exec(sql);
+      if (sql === 'COMMIT') throw new Error('acknowledgement lost');
+    });
+    try {
+      expect(lost.prepare()).toEqual({ kind: 'unavailable' });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(lost.claim.notInvoked()).toEqual({ kind: 'stale' });
+    authority.retryPendingTransitions();
+    expect(active('lost-commit')).toEqual({ kind: 'available', active: true });
+  });
   test.each(['claim', 'lifecycle', 'engine'] as const)(
     '%s admission retires committed terminal rows before occupancy and capacity decisions',
     (mode) => {

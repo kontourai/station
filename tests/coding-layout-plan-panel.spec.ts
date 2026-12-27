@@ -21,6 +21,7 @@ import {
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
   seedActiveChats,
+  seedListedChats,
   seedOrchestrationRoutes,
   waitForMockOrchestrationSse,
 } from './helpers/orchestration';
@@ -146,6 +147,14 @@ async function seedCommonRoutes(page: Page, opts: { withChat?: boolean } = {}) {
   }
   await installMockOrchestrationSse(page);
   await seedOrchestrationRoutes(page);
+  if (opts.withChat !== false)
+    await seedListedChats(page, [
+      {
+        sessionId: 'session-1',
+        conversationId: 'conv-1',
+        title: 'Dev Agent Chat',
+      },
+    ]);
   await seedDeclaredDevStack(page, REVIEW_DRILL_INS);
   await seedDeveloperPreview(
     page,
@@ -545,7 +554,13 @@ test.describe('Review stack — mobile single-panel workspace', () => {
     ).toBeVisible();
     await selectCodingPane(page, 'Terminal');
     const terminal = page.locator('.coding-workbench__page--drill-in');
-    await expect(terminal.getByTitle('New terminal')).toBeVisible();
+    // The head's "+" once a terminal is open, else the empty state's own
+    // button; both open the picker. The head is the bar, above the page.
+    const newTerminal = page
+      .locator('.coding-workbench')
+      .getByRole('button', { name: 'New terminal', exact: true })
+      .first();
+    await expect(newTerminal).toBeVisible();
     await setVisualViewport(page, 480, 12);
     await expect
       .poll(async () => {
@@ -553,7 +568,7 @@ test.describe('Review stack — mobile single-panel workspace', () => {
         return box ? box.y + box.height : Number.POSITIVE_INFINITY;
       })
       .toBeLessThanOrEqual(492);
-    await terminal.getByTitle('New terminal').click();
+    await newTerminal.click();
     const terminalPicker = page.getByRole('dialog', { name: 'New terminal' });
     await expect(terminalPicker).toBeVisible();
     const terminalFilter = terminalPicker.getByRole('searchbox', {
@@ -570,7 +585,7 @@ test.describe('Review stack — mobile single-panel workspace', () => {
     );
     await closeTerminalPicker.click();
     await expect(terminalPicker).toHaveCount(0);
-    await terminal.getByTitle('New terminal').click();
+    await newTerminal.click();
     await page
       .getByRole('dialog', { name: 'New terminal' })
       .getByRole('button', { name: /Shell/ })

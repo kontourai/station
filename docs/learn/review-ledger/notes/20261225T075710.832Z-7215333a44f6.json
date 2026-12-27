@@ -1,0 +1,9 @@
+{
+  "revision": "1dd2b61ca57bbd545607820f02a1248f4b283f40",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"A new case no longer depends on the shell that runs it. The existing cases these pages rest on are unchanged.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"A new case no longer depends on the shell that runs it. The existing cases these pages rest on are unchanged.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]}
+  ]
+}

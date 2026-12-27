@@ -104,6 +104,7 @@ import {
 import { consentTransactionOps } from '../../telemetry/metrics.js';
 import { errorMessage } from '../schemas/schemas.js';
 import { workspaceHomeRoleEventFrame } from './plugin-identity-enumeration.js';
+import { stationPluginOperatorOnly } from './plugin-operator-authority.js';
 
 const CONSENT_TARGET_KIND = 'workspace-home-role';
 
@@ -287,24 +288,31 @@ export function registerPluginHomeRoleRoutes(
     }
   });
 
-  app.delete('/home-role', async (c) => {
-    try {
-      await clearWorkspaceHomeRole(deps.projectHomeDir);
-    } catch (error) {
-      if (error instanceof WorkspaceHomeRoleUnavailableError) {
-        return c.json(
-          { success: false, error: 'Home role store is unavailable' },
-          503,
-        );
+  // Withdrawing the Home role changes a trusted, Station-wide grant: the
+  // operator's alone, never an agent's or the internal token's (authority
+  // model E-5).
+  app.delete(
+    '/home-role',
+    stationPluginOperatorOnly('withdraw the Home role'),
+    async (c) => {
+      try {
+        await clearWorkspaceHomeRole(deps.projectHomeDir);
+      } catch (error) {
+        if (error instanceof WorkspaceHomeRoleUnavailableError) {
+          return c.json(
+            { success: false, error: 'Home role store is unavailable' },
+            503,
+          );
+        }
+        throw error;
       }
-      throw error;
-    }
-    deps.eventBus?.emit(
-      SERVER_EVENTS.PLUGINS_GRANTS_CHANGED,
-      workspaceHomeRoleEventFrame(),
-    );
-    return c.json({ success: true });
-  });
+      deps.eventBus?.emit(
+        SERVER_EVENTS.PLUGINS_GRANTS_CHANGED,
+        workspaceHomeRoleEventFrame(),
+      );
+      return c.json({ success: true });
+    },
+  );
 
   /**
    * The panes that could hold the Home role right now. Read-only, derived

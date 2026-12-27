@@ -2,7 +2,9 @@ import type { SchedulerSchedule } from '@kontourai/station-contracts/scheduler';
 import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import '../Segmented.css';
+import { DateField } from '../DateField';
 import { ErrorState } from '../state/ErrorState';
+import { TimeField } from '../TimeField';
 import { CronEditor, cronExpression, cronFields } from './CronEditor';
 import {
   browserTimeZone,
@@ -272,9 +274,9 @@ export function SchedulePresets({
         </>
       ) : preset === 'Once' ? (
         <>
-          <label className="schedule-mode-editor__time-row">
-            <span>Run once at</span>
-            <input
+          <label className="schedule__field schedule-mode-editor__once">
+            <span className="schedule__field-label">Run once at</span>
+            <DateField
               type="datetime-local"
               value={at}
               onChange={(event) => {
@@ -329,7 +331,13 @@ export function SchedulePresets({
               title="Choose at least one day."
             />
           )}
-          <div className="schedule-mode-editor__time-row">
+          <div
+            className={
+              preset === 'Every few hours'
+                ? 'schedule-mode-editor__time-row'
+                : 'schedule__field'
+            }
+          >
             {preset === 'Every few hours' && (
               <>
                 <label htmlFor="schedule-hours">Every</label>
@@ -349,17 +357,23 @@ export function SchedulePresets({
                 </Select>
               </>
             )}
-            <label htmlFor="schedule-time">
-              {preset === 'Every few hours' ? 'hours, starting at' : 'At'}
+            <label
+              htmlFor="schedule-time"
+              className={
+                preset === 'Every few hours'
+                  ? undefined
+                  : 'schedule__field-label'
+              }
+            >
+              {preset === 'Every few hours' ? 'hours, starting at' : 'Time'}
             </label>
-            <input
+            <TimeField
               id="schedule-time"
               aria-label={`Time in ${timezone ?? 'UTC'}`}
-              type="time"
               value={time}
-              onChange={(event) => {
-                setTime(event.target.value);
-                calendar(preset, event.target.value, selected, step);
+              onChange={(next) => {
+                setTime(next);
+                calendar(preset, next, selected, step);
               }}
             />
           </div>

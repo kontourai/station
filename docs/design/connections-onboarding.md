@@ -33,12 +33,12 @@ The Station control owns connection repair and pairing state. **Station details*
 connection control; the Station menu no longer lists it) keeps these facts and
 local-service recovery readable when the Station is offline;
 work-blocking restrictions also appear in the workspace. Routine reconnects use
-the connection indicator. After three failed checks, a toast names the previously
-connected Station and its loss reason, without showing its address. It remains
-until recovery or dismissal. Recovery replaces that notice after any active event
-stream catches up. If health recovers with a terminally closed stream, the loss
-notice clears without claiming event delivery recovered. A paused reconnect
-updates the notice to request attention. Decisions shown in Station details take
+the connection indicator, which says **Offline** on every page; no toast
+repeats it. After three failed checks, a toast adds only what the indicator does
+not say: that the Station limits sign-in checks, or that a paused
+reconnect needs attention. It leaves as soon as the Station answers, and the
+notice that the connection is restored waits for any active event stream to
+catch up. If the stream is terminally closed, no recovery is claimed. Decisions shown in Station details take
 over an existing loss notice and do not also raise a toast. Setup-return guidance is inline on the current page,
 and short action outcomes use toasts. No global banner stack is mounted.
 
@@ -168,7 +168,7 @@ and CLI behavior below retains the probe's original version scope.
 | Claude Code | SDK `query()` in `claude-adapter.ts` (`startTrackedSession` → `buildOptions`) — **verified-in-code** | Inherited full server env until this wave; now optionally layered with the app-home profile — **verified-in-code**. SDK contract: `Options.env` REPLACES the subprocess environment entirely (never merges with `process.env`) | `CLAUDE_CONFIG_DIR` (plain env var; default `~/.claude`) — **verified-in-code** | `claude-auth.ts` (injectable `env` param); `claude-transcript-session-source.ts`; in-process SDK helpers `listSessions`/`forkSession`/`deleteSession` resolve the config root from the *server's* `process.env` and have no per-call config-dir override — **verified-in-code** |
 | Codex | `spawnCodexProcess()` in `codex-adapter-transport.ts` (via `CodexAdapter.startReservedSession` → `resolveAppHomeEnv`) — **verified-in-code** | Full inherit by default; layered with the app-home profile (`{ CODEX_HOME: dir }`) when the `codex` connection's `config.useAppHome` is `true` — **verified-in-code** (archive#896 wave 2). Model discovery (`listModelCatalog`) deliberately keeps the byte-identical global env — the profile is scoped to the session's own process only | `CODEX_HOME` (plain env var; default `~/.codex`) — **verified-in-code**, now wired end-to-end (spawn seam, import allowlist, auth detection) | `filesystem-skill-registry.ts`'s `defaultSkillRoots()` now also lists both engines' app-home profile `skills/` dirs (`<STATION_HOME>/app-homes/{codex,claude}/skills`), alongside the pre-existing `~/.codex/skills`/`~/.claude/.agents/skills` — **verified-in-code** (archive#896 wave 2, closing §1.1's previously-named gap) |
 | Muse Code | `muse serve` host per session (`createMuseServeHost`) or a `muse exec` process per turn, both in `muse-adapter.ts` — **verified-in-code** (#1942) | Full inherit, layered with the selected credential profile's `{ XDG_CONFIG_HOME: dir }` through the shared `createCredentialProfileAppHomeEnvResolver`; a named profile that cannot be prepared refuses the start. A profile run drops an inherited `META_API_KEY`, which would otherwise sign every profile in as the key's account. Muse has no per-connection env layer. `XDG_DATA_HOME` (sessions) is not moved, and every tool the session runs inherits the overridden `XDG_CONFIG_HOME` — **verified-in-code** | `XDG_CONFIG_HOME` is a ROOT; the binary reads `<root>/muse` (default `~/.config/muse`). `MUSE_AUTH_PATH` is launcher-only — **verified-in-code**, live-observed on 1.4.18 | `muse-auth.ts` (credential presence only, never opened); import allowlist `settings.json` and `skills/`, `auth.json` opt-in, `trust.json` refused (`app-home-profiles.ts`) — **verified-in-code** |
-| opencode / ACP CLIs | `ACPProcess.start()` in `acp-process.ts` — `spawn(bin, args, {stdio, cwd, windowsHide, detached})`, no `env` key ⇒ full inherit — **verified-in-code** | Full inherit — **verified-in-code**. #3290: once Station applies an approval mode to an OpenCode 1.x chat, its `opencode` command additionally gets `OPENCODE_CONFIG_CONTENT`, the inherited value merged under Station's approval rules (OpenCode 2.x host Never ask sends no overlay; confined 2.x modes over ACP are refused; until a mode applies, and for other commands, the environment is unchanged) ([`opencode-approval-launch.ts`](../../src-server/services/acp/opencode-approval-launch.ts)) | XDG (`XDG_CONFIG_HOME`/`XDG_DATA_HOME`) + `OPENCODE_CONFIG` — **to-probe**: spawn the CLI with overridden `XDG_CONFIG_HOME`/`XDG_DATA_HOME` in a temp home and observe where config/auth are actually read/written; Windows XDG honoring is unknown and also **to-probe** | none |
+| opencode / ACP CLIs | `ACPProcess.start()` in `acp-process.ts` — `spawn(bin, args, {stdio, cwd, windowsHide, detached})` (on Windows the program behind an npm `.cmd`), no `env` key ⇒ full inherit — **verified-in-code** | Full inherit — **verified-in-code**. #3290: once Station applies an approval mode to an OpenCode 1.x chat, its `opencode` command additionally gets `OPENCODE_CONFIG_CONTENT`, the inherited value merged under Station's approval rules (OpenCode 2.x host Never ask sends no overlay; confined 2.x modes over ACP are refused; until a mode applies, and for other commands, the environment is unchanged) ([`opencode-approval-launch.ts`](../../src-server/services/acp/opencode-approval-launch.ts)) | XDG (`XDG_CONFIG_HOME`/`XDG_DATA_HOME`) + `OPENCODE_CONFIG` — **to-probe**: spawn the CLI with overridden `XDG_CONFIG_HOME`/`XDG_DATA_HOME` in a temp home and observe where config/auth are actually read/written; Windows XDG honoring is unknown and also **to-probe** | none |
 
 **The profile-dir contract:** `<STATION_HOME>/app-homes/<engineId>/`, keyed by the stable
 engine id (`claude`, `codex` — also the built-in `AppConfig.agentConnections` keys and
@@ -607,8 +607,9 @@ for each engine. Choose **Sign in** for an installed engine that is signed
 out or **Add** for one that is detected but unconnected. Other rows show
 the engine’s status. The links below offer **Add a project** and **Connect
 something else**. Once a default for new chats is saved, **Change default**
-opens the same chooser as **New chats start on …** in Customize. Only
-selecting a new default saves a change. A default that no listed row carries (Station's own
+opens the same chooser as **New chats start on …** in Customize. A saved default
+changes only there; while none is saved, the only engine ready or the person's answer to
+**Who should do this?** is saved as the first one. A default that no listed row carries (Station's own
 assistant, or an Agent on a connection Station did not find) is
 named under the links instead of by the tag, and says when it cannot start. The
 line waits for the list: while it loads or could not be read, Station does not
@@ -668,6 +669,17 @@ ordinary first-signed-in rule leaves that engine (on that Station) alone only un
 a chat is next started on it, after which it applies again.
 **Use** on an engine whose sign-in Station cannot check starts with it
 without a sign-in.
+
+**Who makes the engine usable after a sign-in.** The server, whichever screen
+started the sign-in and whether it is still open: it registers the engine and
+its Agent through the configuration queue, forgets a signed-out answer from before,
+and announces the change. An added engine that refused its first contact for its
+sign-in is contacted again. Until its Agent can start, Home says **Getting … ready…**
+in place of the chips and looks again by itself.
+
+**A refused first contact is a step, not a failure.** The probe names it with the code
+`engine-sign-in-required`, so **Add** opens the sign-in instead of saying the engine
+couldn't be added.
 
 **A row never claims more than Station verified.** **Signed in** appears only
 when the engine's own sign-in check says so (its met `<command>-auth`

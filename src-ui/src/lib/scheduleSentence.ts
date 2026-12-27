@@ -1,5 +1,6 @@
 import type { SchedulerSchedule } from '@kontourai/station-contracts/scheduler';
 import { formatSchedule } from '../components/scheduler/scheduleValue';
+import { wallClock } from './clockTime';
 
 const DAYS = [
   'Sunday',
@@ -10,14 +11,6 @@ const DAYS = [
   'Friday',
   'Saturday',
 ];
-
-/** "8:00 AM" for an hour and minute of the wall clock, in the reader's locale. */
-function wallClock(hour: number, minute: number): string {
-  return new Date(Date.UTC(2001, 0, 1, hour, minute)).toLocaleTimeString(
-    undefined,
-    { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' },
-  );
-}
 
 /** ", Denver time" when the rule's zone is not the reader's; "" when it is. */
 function zoneSuffix(zone: string, readerZone: string | undefined): string {
@@ -218,8 +211,8 @@ function describeCron(cron: string, zoneLabel?: string): string | null {
       hour !== '*'
         ? fmtTime(hour, min)
         : min === '*'
-          ? 'every minute'
-          : `every hour at :${min.padStart(2, '0')}`;
+          ? 'Every minute'
+          : `Every hour at :${min.padStart(2, '0')}`;
     const dowStr = fmtDow(dow);
     const domStr = fmtDom(dom);
     const monStr = fmtMon(mon);

@@ -103,6 +103,23 @@
   gap: var(--k-space-3);
 }
 
+/* Below the text, the action starts where the text does, not under the icon.
+   Beside it, this only keeps the two a little further apart. */
+.page-callout:has(> .page-callout__main > .page-callout__icon)
+  > .page-callout__action {
+  padding-inline-start: calc(16px + var(--k-space-3));
+}
+
+/* A link has no edge of its own: its words line up with the text above and
+   with the callout's end, and its 44px of touch height are the gap. */
+.page-callout:has(> .page-callout__action .button--link) {
+  row-gap: 0;
+}
+.page-callout__action .button--link {
+  padding-inline: 0;
+  border-inline-width: 0;
+}
+
 /* A link-style action on the soft fill takes the callout's own text colour,
    which holds 4.5:1 on every tone's fill (color-theme-contrast.test.ts); the
    accent link falls under it on a light tint. The underline keeps it a link. */

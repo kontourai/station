@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { installPluginFromSource } from '../../../services/plugins/plugin-install-transaction.js';
 import {
@@ -74,7 +75,8 @@ function createApp(root: string) {
     pluginsDir: join(root, 'plugins'),
     projectHomeDir: root,
   });
-  return app;
+  // Previewing is the operator's; this file's caller is them.
+  return withOperatorPrincipal(app);
 }
 
 function stagingLeftovers(root: string): string[] {

@@ -1,6 +1,6 @@
 import * as fs from 'node:fs/promises';
 import { mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { TerminalJournal } from '../terminal-journal.js';
@@ -186,6 +186,29 @@ describe('saved terminal history', () => {
     expect(trimmed.length).toBeLessThanOrEqual(5_700);
     expect(trimmed).toEqual(range(6_600 - trimmed.length + 1, 6_600));
   });
+
+  it.runIf(process.platform === 'win32')(
+    'keeps going while Windows refuses to delete a file another program has open',
+    async () => {
+      const { directory, journal } = await saved();
+      await print(journal, 1, 5_300);
+      const oldest = join(directory, (await files(directory))[0]!);
+      // libuv's UV_FS_O_EXLOCK: no other handle may read, write or delete it.
+      const held = await fs.open(oldest, 0x10000000);
+      try {
+        await expect(unlink(oldest)).rejects.toMatchObject({ code: 'EBUSY' });
+        await print(journal, 5_301, 6_500);
+        expect(await files(directory)).toContain(basename(oldest));
+      } finally {
+        await held.close();
+      }
+      await print(journal, 6_501, 6_600);
+      expect(await files(directory)).not.toContain(basename(oldest));
+      const kept = numbers(await journal.read());
+      expect(kept.length).toBeGreaterThanOrEqual(5_000);
+      expect(kept).toEqual(range(6_600 - kept.length + 1, 6_600));
+    },
+  );
 
   it('opens without a gap after a trim was cut short, and never drops the newest file', async () => {
     const { directory, journal } = await saved({ maxLines: 160 });

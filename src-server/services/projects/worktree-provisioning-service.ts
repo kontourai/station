@@ -43,6 +43,7 @@ import {
   OWN_PROCESS_GROUP,
   stopProcessTree,
 } from '../../utils/process-group-exec.js';
+import { branchesOpenElsewhere } from './branches-open-elsewhere.js';
 import {
   linkedWorktreeLocation,
   readSmallRegularFile,
@@ -2979,6 +2980,20 @@ export class WorktreeProvisioningService {
           { code: 'task-worktree-path-occupied', worktreePath },
           `Worktree path already exists: ${worktreePath}`,
         );
+      }
+
+      if (reattach) {
+        // git refuses this for the folders it can list, but not for the main
+        // one when the Project folder is itself a linked worktree.
+        const open = await branchesOpenElsewhere(
+          { commonDir: repository.commonDir },
+          async (args) =>
+            (await this.git.run([...repo, ...args], { env })).stdout,
+        );
+        if (open.has(branch))
+          throw new WorktreePreparationError({
+            code: 'task-worktree-branch-in-use',
+          });
       }
 
       await mkdir(worktreeBaseDir, { recursive: true });

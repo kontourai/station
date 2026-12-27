@@ -72,6 +72,10 @@ checkout still uses the Station-scoped preview in either mode.
 
 ## Mobile tool navigation (2026-10-27)
 
+The picker's box, the row a tool's bar holds and the sheet's rows changed on
+2026-12-18; see [Coding header family](#coding-header-family-2026-12-18). The
+navigation described here is unchanged.
+
 On a phone, the Coding workbench replaces its trailing icon rail and breadcrumb
 with a compact header. On the Chat page the workbench bar takes no row: the
 tool picker (glyph and caret, named for a screen reader) leads the chat's own
@@ -99,6 +103,93 @@ Mounted browser evidence is in
 it covers phone tool selection, full-width content, draft preservation, dismissal,
 and desktop resizing in both themes. Its Chat and tool occupants are fixtures;
 it does not establish live terminal, provider, or native-shell behavior.
+
+## Coding header family (2026-12-18)
+
+The Coding page's headers had grown apart. Measured in a running Station at
+390px and 1440px: row heights of 40, 44, 45, 49, 53, 54 and 57px, an
+uppercase tracked label on Files beside 13px semibold titles elsewhere, icons
+from 13px to 18px, actions at 28, 30, 32 and 44px with pill, 3px, 4px, 6px and
+9px corners, and typed `+` and `×` beside glyphs. A panel's
+close sat in the trailing corner only when the pane happened to put something
+in the head's leading slot, so it moved by about 360px between the Diff's two
+views and sat beside the title on Files and Browser. On a phone a tool had two
+header rows (the bar, then the pane's own), the picker was a different control
+in a different place on the Chat page and on a tool, its label was cut off
+with room to spare, and an open chat with the Chat workspace preview on had no
+picker at all. On a computer with that preview on, a 40px bar that said only
+"Chat" sat above the chat's own header.
+
+Four placements for the pane picker were weighed, each rendered from the
+shipped components:
+
+- **Where it was.** No cost in rows on Chat; two rows on a tool; the picker
+  moved between panes and was missing from one.
+- **The picker leading the one header row on every pane.** No row on Chat
+  (it rides in the chat's own header), one row on a tool instead of two,
+  nothing moves between panes, and Chat keeps its one Back. The picker is at
+  the leading edge, away from a thumb; the sheet it opens is at the bottom.
+- **A tab strip for the usual panes with the rest behind a picker.** One tap
+  to any usual pane, and every pane named at once. It needs a row of its own,
+  so Chat gets two stacked header rows, and four tabs and a picker fill a
+  390px row with no room for a fifth.
+- **A bottom bar on a phone.** In thumb reach and one tap to any pane, but a
+  bar on the bottom edge is 73px with the touch edge's minimum inset, taken
+  from every pane including the conversation, under the reply composer, and it
+  has to hide while the keyboard is up. A computer would still need the rail.
+
+The second was built. A computer keeps the rail: where there is width, every
+pane is one click and none is hidden behind a menu. The rail and the picker
+are the same list in the same order with the same glyphs and counts.
+
+- **One head row per pane, drawn by the workbench.** The bar is a pane's head
+  when the pane is the page, as the side and lower panel heads are beside
+  Chat. `PaneHeadSlots` is offered in the stack as well, so Files, the
+  Terminal, the Diff and a File preview draw no row of their own there. The
+  2026-10 notes that say a pane "on its own (a drill-in page, a region) keeps
+  its own rows" and that the bar offers no slots on a drill-in page now hold
+  for a region only.
+- **The row is the Chat header's.** 44px, an 8px gutter, 4px between controls,
+  that header's title type, the shared `IconButton` at 28px with a 16px glyph
+  and 44px on touch. This replaces the 40px row, 12px padding, 13px title and
+  32px close recorded in the notes above.
+- **The Diff pane's own rows.** Under its head, the git row (the Changes and
+  Pull requests switch, the branch, Push) and the bar of the Pull requests
+  list and of a review are the same row: 44px, the 8px gutter, 4px between
+  controls, the title type, and 28px controls with 16px glyphs. In the
+  workbench a phone or touch screen makes them 44px like the head's. A Diff
+  pane placed in another layout keeps 28px controls with 44px hit areas, and
+  the two Pull requests bars space their icons 16px apart so those areas do
+  not overlap. These rows were 49px with a 12px gutter, 13px type, 13px
+  glyphs and 30px icons.
+- **Order.** The way in or back, the name, the pane's own strip, its actions,
+  one **⋯**, and the close in the trailing corner. The leading slot holds the
+  row's free space even when empty, so the corner never moves.
+- **A phone.** The picker, Back and the name lead every row. The picker is
+  one 52 by 44px box holding the pane's glyph and a caret; its name says the
+  pane and the title beside it shows it. Back goes to Chat, or to Files from a
+  File preview. The Diff's tools and a File preview's Copy path fold behind
+  the pane's **⋯**, which is a sheet with the host's rows merged in.
+- **The Tools sheet.** One column of the shared sheet rows, the pane on
+  screen marked, counts at a row's end, Add tool, then the Browser address
+  field under a rule. It was a two-column grid with the address form in one
+  cell.
+- **Removed.** The bar's row above Chat when the Chat workspace preview's
+  header already names the conversation; the size control in a full-screen
+  placement, where it changed only the address; the Terminal's second `+`
+  beside its empty state's own button; the accent rule along the top of the
+  Chat column, which the centre was meant to drop and had kept since the
+  subagent root wrapped the pane.
+- **Not built.** One tap from Chat to the tool last used. Back is the one tap
+  from a tool to Chat; the other direction is the picker and a row. A control
+  for it would be a fourth leading control in the chat's phone header.
+
+[coding-header-family.browser.test.tsx](../../src-ui/src/__tests__/coding-header-family.browser.test.tsx)
+measures the rows at 390px and 1440px in both themes, with stand-in pane
+bodies. [conversation-pull-request-links.spec.ts](../../tests/conversation-pull-request-links.spec.ts)
+measures the real Diff pane's git row and Pull requests bar inside the
+workbench's root at both widths. Neither establishes physical-device or
+native-shell geometry.
 
 ## The two layers
 
@@ -131,7 +222,8 @@ height below the app toolbar. Resize controls keep their saved sizes within
 the space available. A vertical separator uses 16px arrow steps, and
 double-click restores its default. The app toolbar stays above the workspace.
 
-The preview adds **Chats** to the sidebar. The `/chats` route gives the shared
+**Chats** sits in the sidebar between Home and Automations. With the preview off
+it opens the dock at its chat list. The `/chats` route gives the shared
 conversation pane the full height below the app toolbar. Opening a conversation
 from the list selects `/chats/<id>` and creates a browser history entry. Starting
 the first chat from the empty route, closing the selected chat, and resolving its
@@ -756,9 +848,11 @@ layout binding", the `ChatPane` rule; the working directory falls back from
 the layout's to the project's).
 
 The Project pane picker uses the Coding layout when one exists. Without
-one, the built-in Files entry can open the Project's folder in the dock
-after the layout read settles and the Project binding matches. This leaves
-hidden views alone. A direct Files URL still requires its layout identity.
+one, the built-in Files, Changes and Terminal entries open in the dock after
+the layout read settles and the Project binding matches; an entry chosen
+sooner opens then. **Browse files** on the Files tab and the command palette
+follow the same rule. This leaves hidden views alone. A direct Files URL still
+requires its layout identity.
 Docked and direct Files each reuse a [related preview](pane-relationships.md).
 When the preview replaces the docked tree, **Up to Files** restores the row
 from that tree's transient preview. A direct route keeps the tree mounted
@@ -1900,8 +1994,11 @@ into from it.
   Coding host derives the same answer, so no frame mounts two Chat controllers.
   Until the layout record is known — the layout query `isPending`, which
   includes the idle frame while the persisted query cache restores — App
-  mounts no Chat anywhere: not the dock's, which the record could suspend a
-  frame later, and not a layout's, which has no layout yet.
+  mounts no new Chat: not the dock's, which the record could suspend a
+  frame later, and not a layout's, which has no layout yet. Away from a phone,
+  a dock that already held Chat keeps it through the wait, with what is typed
+  there, and gives way in the same commit when the record names a Chat of its
+  own.
 - **The ambient `chat` surface is suspended, not moved.** While the centre
   owns Chat, `RegionShells` and the toolbar wrap their readers in
   `SuspendRegionSurfaces` ([RegionModelContext.tsx](../../src-ui/src/contexts/RegionModelContext.tsx)):
@@ -2193,7 +2290,7 @@ per conversation.** The Chat workspace Book exception is described above.
 - **No session count.** Under the naming bar there is no "N sessions" text
   and no count badge: the inbox beside Chat enumerates the chats. The
   Terminal's head "+"
-  appears once a terminal exists (the empty state's own "New Terminal" says
+  appears once a terminal exists (the empty state's own "New terminal" says
   it first), and a file row truncates with an ellipsis and a full-name title
   rather than widening its panel.
 
@@ -2300,7 +2397,7 @@ crowded and that nothing said what belonged in it. The rule:
 | Identity, one line: title, then agent and engine, muted. The engine is the one the chat's Session runs on, by the composer chip's rule ([chat composer §3.1](chat-composer.md#31-provider-and-model-picker)). When they do not all fit, the engine and then the agent step off the line (they wrap onto a clipped second line) before the title truncates; the title's tooltip names all three, and model and route are the context's tooltip. | Model and route: the composer's model picker names them. |
 | Chat list toggle at the far left, before the region tabs or Coding breadcrumb, with the working chats' count (the inbox's Working rows) as a badge and unread as a dot; both are in its name. While it shows a number, the More trigger shows its background-task count as a dot, not a second number. | "N chats working" dropdown: the working chats are the More menu's first rows (with their ⌘1–9 chords); the unread pill: the toggle. |
 | Icon-only New chat. The start composer owns its Project choice. | Future-project selector: removed from an active conversation’s header. The chat’s fixed project and branch remain in session context. |
-| A Chat settings gear, then one overflow (⋯), in groups divided by a rule (`groupDockMoreActions`, 2026-11-15): the working chats and Open chat…; this chat's commands and panels (New Task from this, Changed files and Task context as checked toggles, History, coordinator, Background tasks, Chat inventory, Browse turns); the Copy rows; where the chat came from (a disabled note); and, where the region host offers its commands (`RegionMenu` in `RegionChromeSlots`), the region's Move to …, Add pane… and Maximize/Restore size. Open in Coding is a composer "+" action, beside Open terminal ([chat composer §3](chat-composer.md#3-target-composer)). What the This chat card carries leaves the menu while the card shows it (2026-11-16): beside the transcript, Background tasks, the Copy rows and the origin note are the card's (its Activity row, footer and From row; Chat inventory stays a row, since it opens the full reader and the card's footer link the compact view); folded behind the chip, the Copy rows and the origin note are the chip's sheet's while Background tasks keeps its row and its count on the trigger; a card that has not loaded leaves them all in the menu. A lone working chat stays behind the trigger, which carries its count. | Region Move, "+" and maximize buttons: rows of that menu. The bar drops its own buttons only while a pane absorbs the rows; other panes keep them. |
+| A Chat settings gear, then one overflow (⋯), in groups divided by a rule (`groupDockMoreActions`, 2026-11-15): the working chats and Open chat…; this chat's commands and panels (Make this a Task, Changed files and Task context as checked toggles, History, coordinator, Background tasks, Chat inventory, Browse turns); the Copy rows; where the chat came from (a disabled note); and, where the region host offers its commands (`RegionMenu` in `RegionChromeSlots`), the region's Move to …, Add pane… and Maximize/Restore size. Open in Coding is a composer "+" action, beside Open terminal ([chat composer §3](chat-composer.md#3-target-composer)). What the This chat card carries leaves the menu while the card shows it (2026-11-16): beside the transcript, Background tasks, the Copy rows and the origin note are the card's (its Activity row, footer and From row; Chat inventory stays a row, since it opens the full reader and the card's footer link the compact view); folded behind the chip, the Copy rows and the origin note are the chip's sheet's while Background tasks keeps its row and its count on the trigger; a card that has not loaded leaves them all in the menu. A lone working chat stays behind the trigger, which carries its count. | Region Move, "+" and maximize buttons: rows of that menu. The bar drops its own buttons only while a pane absorbs the rows; other panes keep them. |
 | The region's ⋮⋮ grab (shown on hover or focus) and the show/hide chevron. | In a side region narrower than its 400px default, the grab and the agent avatar step aside and the spacing tightens, so the title keeps room beside the × (#4401); Move to … stays in the overflow. |
 | The "This chat" chip, only while the card is folded away. | — |
 | — | Context meter: an unboxed ring with its percentage inside, beside Send; on a phone, also the Actions sheet's Usage row. |
@@ -2369,8 +2466,8 @@ pane, a region or a side panel of the Coding workbench, and it adds no
 server read beyond the pull request links Chat details already reads.
 
 - **Rows are facts the dock already holds.** Workspace (the session's
-  project and directory; opens Open in Coding under the composer menu's own gate,
-  otherwise the project page), Branch (`gitStatus`: branch, changed-file
+  project and directory; opens Open in Chats, or a plugin layout's own entry,
+  under the composer menu's own gate, otherwise the project page), Branch (`gitStatus`: branch, changed-file
   count, ahead/behind; opens the Active work Changed files panel), Activity
   (the inbox row's status-ladder line for this chat from
   `useOptionalObservedWorkStatus`, the Background tasks count and the
@@ -2508,7 +2605,8 @@ the main window can also open.
 ## Project frame
 
 Overview, Tasks, app views, Files and Settings share one project frame.
-The sidebar expands the open project to its views, then channels and chats.
+The sidebar expands the open project to its views, then its channels. Chats
+are listed on the Chats page and in the dock.
 The project bar uses the View label. The layout route and stored Layout
 record retain their existing names. Tasks is built in and saves a record
 only when customized. Item-specific Review links and the Flow console open

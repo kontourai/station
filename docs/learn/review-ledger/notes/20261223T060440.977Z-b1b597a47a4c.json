@@ -1,0 +1,7 @@
+{
+  "revision": "fbf3e90019677d6d69c21cc7d387d0d5ce2e7aad",
+
+  "notes": [
+    {"path":"docs/user/pull-request-guides.md","note":"pull-request-guides.md's claims about Back, search and refused reviews are unchanged; the spec now allows a phone git row of two 44px lines.","inputs":["tests/conversation-pull-request-links.spec.ts"]}
+  ]
+}

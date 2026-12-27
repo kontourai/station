@@ -147,9 +147,8 @@ test('a changed tree is explained by name, not by a permission quietly disappear
 
   const notice = screen.getByText(/code has changed since these permissions/i);
   expect(notice.textContent).toContain(
-    'Run server-side plugin code inside Station',
+    'Not in effect until the new code is approved: Run server-side plugin code inside Station.',
   );
-  expect(notice.textContent).toContain('not in effect until approved again');
 });
 
 test('a grant that predates content binding says what Station cannot tell, without claiming it is fine', () => {

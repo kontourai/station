@@ -18,7 +18,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, win32 } from 'node:path';
 import {
   type AcceptedReleaseDecision,
   type AcceptedReleaseMark,
@@ -347,16 +347,27 @@ const BOOTSTRAP_LAUNCH_ENV_KEYS: readonly string[] = [
  * `env` without the bootstrap's launch facts, for an install.sh a Station CLI
  * process runs. A deliberate port change goes through the installer's own
  * STATION_INSTALL_SERVER_PORT / STATION_INSTALL_UI_PORT, which the bootstrap
- * never sets and which pass through.
+ * never sets and which pass through. On Windows install.ps1 runs in Windows
+ * PowerShell, so it gets that shell's own module folder, not a path inherited
+ * from PowerShell 7 (see `windowsPowerShellProgram`).
  */
 export function installerInheritedEnv(
   env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform = process.platform,
 ): NodeJS.ProcessEnv {
-  return Object.fromEntries(
+  const inherited: NodeJS.ProcessEnv = Object.fromEntries(
     Object.entries(env).filter(
-      ([key]) => !BOOTSTRAP_LAUNCH_ENV_KEYS.includes(key),
+      ([key]) =>
+        !BOOTSTRAP_LAUNCH_ENV_KEYS.includes(key) &&
+        key.toUpperCase() !== 'PSMODULEPATH',
     ),
   );
+  if (platform === 'win32')
+    inherited.PSModulePath = win32.join(
+      win32.dirname(windowsSystemUtilityPath('powershell', env)),
+      'Modules',
+    );
+  return inherited;
 }
 
 /**

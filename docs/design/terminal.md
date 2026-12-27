@@ -220,7 +220,8 @@ records the admission and its residual risks.
 - **Server-resolved programs.** Socket `open` takes a launch profile name
   (`shell`, or an `agent` connection and live mode) that the server resolves
   from saved configuration, a `legacyTerminalId` for the one-time history
-  import, and nothing else. A missing PTY backend reports `pty-unavailable`
+  import, and nothing else. A missing PTY backend, or a host without any
+  shell Station looks for, reports `pty-unavailable`
   with the server's reason, so Coding falls back to `POST /api/coding/exec`.
   A `cwd` operation (operate authority) feeds Send to chat.
 - **Legacy consumers re-pointed.** Engine sign-in starts a server-owned
@@ -304,8 +305,14 @@ directly. The guard retains custody after a natural leader exit until the
 parent's bounded output accounting finishes. It releases the Job only when
 output is uncapped and complete and no termination was requested; background
 children then keep running, as on POSIX. Incomplete output ends the Job even
-after a natural leader exit. If the server process dies, the guard ends the
-Job. The guard is the archive's staged, digest-checked
+after a natural leader exit. The guard keeps no copy of the command's pipes, so
+their end shows that the output is complete, and the exit is reported at once.
+Only when a child still holds the output, or the journal is catching up, does
+the exit wait, for one second at most. A guard that stands still is ended
+after 60 seconds at the start of a command, 10 seconds after its end or 30
+seconds after Stop, and its Job with it. The start then fails; a command whose
+end wasn't reported counts as failed and says so in its output. If the server
+process dies, the guard ends the Job. The guard is the archive's staged, digest-checked
 `station-windows-owned-guard.exe`, or one compiled with the .NET Framework
 compiler from the source tree the server runs from. Without either (an
 install that has neither), the command runs outside a Job as before: it is
@@ -745,9 +752,11 @@ starts a plain child process. Owner-run sessions keep working as before.
 Every session has a server-generated `terminalId` that is unique across the
 instance; today's ids are unique only within a project and are replaced. The
 session also records `(projectId, bindingKey)`, its authorization scope, where
-`bindingKey` is a thread, a worktree, or the project itself. The server
-resolves the working directory from the binding: thread worktree, else the
-configured project working directory. A client may request a subdirectory,
+`bindingKey` is a thread, a conversation, a worktree, or the project itself.
+The server resolves the working directory from the binding: thread worktree, the
+folder a conversation's current Session works in, else the configured project
+working directory. A Terminal beside a chat with a separate copy uses that
+chat's conversation binding, and offers the Project's running shells beside it. A client may request a subdirectory,
 which is accepted only if it resolves inside that root. Every operation
 authorizes the caller's principal against the session's project, so a socket
 can never act on a session it was not granted.
@@ -755,9 +764,9 @@ can never act on a session it was not granted.
 Restart and cwd changes are explicit operations. They end the shell and open
 a new journal segment; earlier segments stay readable.
 
-Deleting a Project ends its running sessions in every binding (#3994); their
-records and history stay until retention expires them, and they are never
-restored. In a dock region, a related terminal pane renders only under the
+Deleting a Project ends its running sessions in every binding (#3994), then
+deletes their records and history. A session that will not end keeps its own
+until a later attempt. In a dock region, a related terminal pane renders only under the
 dock's own Project, so the region already holds a deleted Project's pane
 back; the pane also resolves its Project by id and shows "That Project is
 gone" rather than attaching. The
@@ -918,7 +927,11 @@ documentation. The WebAssembly is built from a pinned Ghostty revision by a
 reproducible Zig script, committed as a vendored asset with Ghostty's MIT
 license, and its revision is checked by a test. The engine loads only that
 vendored file, and only when its bytes match the SHA-256 recorded beside it;
-no SDK option names a different module. The adapter owns:
+no SDK option names a different module. The digest uses WebCrypto where the
+page has it and the adapter's own SHA-256 where it does not: a page served
+over plain HTTP from a network address is not a secure context and has no
+`crypto.subtle`, and before 2026-12-18 every terminal there failed to start
+with "Cannot read properties of undefined (reading 'digest')". The adapter owns:
 
 - A per-terminal handle over the C ABI and a render snapshot of rows and
   styles.

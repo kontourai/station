@@ -110,6 +110,7 @@ interface RuntimeInitializationContext {
   };
   storageAdapter: FileStorageAdapter;
   repositoryAcquisitions?: InitializeRuntimeDeps['repositoryAcquisitions'];
+  finishProjectCreations?: InitializeRuntimeDeps['finishProjectCreations'];
   skillService: SkillService;
   feedbackService: FeedbackService;
   voiceService: VoiceSessionService;
@@ -191,6 +192,7 @@ interface RuntimeInitializationContext {
     selectedPackageFingerprint?: string;
   }) => void;
   guardDefaultAgentTools?: (tools: any[]) => any[];
+  agentLeftOut?: (slug: string, error: unknown) => void;
   replaceTemplateVariables: (text: string, agentName?: string) => string;
   checkBedrockCredentials: () => Promise<boolean>;
   createDefaultSkillRegistryProvider: () => Promise<unknown>;
@@ -229,6 +231,7 @@ export function createRuntimeInitializationDeps(
     configLoader: context.configLoader,
     storageAdapter: context.storageAdapter,
     repositoryAcquisitions: context.repositoryAcquisitions,
+    finishProjectCreations: context.finishProjectCreations,
     validateProjectTools: context.validateProjectTools,
     resolveProjectToolServers: context.resolveProjectToolServers,
     pluginGatewaySource: context.pluginGatewaySource,
@@ -291,6 +294,7 @@ export function createRuntimeInitializationDeps(
     registryTrustPolicyAuthority: context.registryTrustPolicyAuthority,
     onAgentConfigurationReady: context.onAgentConfigurationReady,
     guardDefaultAgentTools: context.guardDefaultAgentTools,
+    agentLeftOut: context.agentLeftOut,
     replaceTemplateVariables: context.replaceTemplateVariables,
     checkBedrockCredentials: context.checkBedrockCredentials,
     createDefaultSkillRegistryProvider:

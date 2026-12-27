@@ -80,6 +80,13 @@ beforeEach(() => {
   ];
 });
 
+/** Type a time and leave the field, which is when it counts. */
+function typeTime(label: string, time: string) {
+  const field = screen.getByLabelText(label);
+  fireEvent.change(field, { target: { value: time } });
+  fireEvent.blur(field);
+}
+
 describe('NotificationDeliverySettings', () => {
   test('changing the agent level patches only that field', () => {
     render(<NotificationDeliverySettings />);
@@ -184,9 +191,7 @@ describe('NotificationDeliverySettings', () => {
       quietHours,
     };
     render(<NotificationDeliverySettings />);
-    fireEvent.change(screen.getByLabelText('Quiet hours end'), {
-      target: { value: '08:30' },
-    });
+    typeTime('Quiet hours end', '08:30');
     expect(patched()).toEqual({ quietHours: { end: '08:30' } });
   });
 
@@ -196,9 +201,7 @@ describe('NotificationDeliverySettings', () => {
       quietHours: { start: '22:00', end: '07:00', allowAttention: false },
     };
     render(<NotificationDeliverySettings />);
-    fireEvent.change(screen.getByLabelText('Quiet hours start'), {
-      target: { value: '21:00' },
-    });
+    typeTime('Quiet hours start', '21:00');
     expect(patched()).toEqual({ quietHours: { start: '21:00' } });
   });
 
@@ -208,9 +211,7 @@ describe('NotificationDeliverySettings', () => {
       quietHours: { start: '22:00', end: '07:00', allowAttention: true },
     };
     render(<NotificationDeliverySettings />);
-    fireEvent.change(screen.getByLabelText('Quiet hours start'), {
-      target: { value: '07:00' },
-    });
+    typeTime('Quiet hours start', '07:00');
     expect(state.mutate).not.toHaveBeenCalled();
     expect(state.patch).not.toHaveBeenCalled();
   });

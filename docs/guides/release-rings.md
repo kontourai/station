@@ -38,29 +38,28 @@ authenticated manifest's SHA, version and channel; older schema-2 archives keep
 exact-ref validation. The archived launcher reports a canonical `v<version>`
 identity for schema 3. See the [provenance decision](../decisions/rc-promotion-provenance.md).
 
-An exact source-release pin such as `STATION_VERSION=v0.2.0-rc.1` selects the
-Stable runtime and requires a GitHub prerelease at that exact tag. Its asset
-attestations still verify the producing `refs/tags/v0.2.0-rc.1` and source SHA.
+An exact pin such as `STATION_VERSION=v0.2.0-rc.1` selects the Stable runtime
+and reads the signed manifest of the GitHub prerelease at that exact tag.
 Unpinned Stable installation continues to select only final releases. This
 selection support does not publish candidates or move Stable pointers.
 
-Nightly is a separate, opt-in signed-public-manifest path:
-`STATION_CHANNEL=nightly` installs from the rolling `portable-nightly`
-manifest unless `STATION_INSTALL_PUBLIC_MANIFEST_URL` names another signed
-manifest. The authenticated GitHub-release path serves Stable only. See
+Nightly is a separate choice: `STATION_CHANNEL=nightly` installs from the
+rolling `portable-nightly` manifest, as Stable does from `portable-stable`,
+unless `STATION_INSTALL_PUBLIC_MANIFEST_URL` names another signed manifest. See
 [channel identity and coexistence](release-channel-ports.md) for Nightly's
 home/port admission and the distinction between the public manifest signature
 and a signed Git tag. Publication remains separate from installer support.
 
 ## Release artifacts and trust boundary
 
-The Stable source-archive path, including an exact RC pin, uses these three installer inputs:
+Every release also publishes its source archive with these three files. No
+installer reads them:
 
 - `station-release-ring-stable.json`
 - `station-portable.tar.gz.sha256`
 - `station-portable.tar.gz`
 
-The tag-triggered release workflow produces those inputs and uploads
+The tag-triggered release workflow produces those files and uploads
 them only after the full native release inventory validates. It creates a draft;
 the protected manual `Release: Publish` workflow revalidates that draft
 and is the only workflow allowed to publish it. The tag workflow identity and
@@ -68,42 +67,25 @@ the producer tag must name the same Git ref. A promoted final release also
 requires the default-branch publication receipt that authenticates the
 producer-to-final transfer; its original assets retain RC attestations.
 
-The default installer path requires an authenticated `gh` with attestation support. Before it
-parses a manifest, checksum, or archive, it verifies that file against:
-
-- repository `kontourai/station`
-- workflow `kontourai/station/.github/workflows/release.yml`
-- the producing release tag and its resolved source commit
-- GitHub's OIDC issuer and GitHub-hosted runner environment
-
-The workflow pins `actions/attest-build-provenance` by commit. The portable OIDC
+Anyone can check a release file against GitHub's attestation: repository
+`kontourai/station`, workflow `release.yml`, the producing release tag and its
+source commit, GitHub's OIDC issuer and a GitHub-hosted runner. The commands
+are under [Publish a release candidate](#publish-a-release-candidate). The
+workflow pins `actions/attest-build-provenance` by commit. The portable OIDC
 attestations use no long-lived signing key; desktop/Tauri signing has a separate
-key-custody contract. Release code builds with a temporary home and temporary,
-disabled GitHub CLI config after the verifier token is removed.
+key-custody contract.
 
-This is credential-lifetime minimization, not an OS sandbox. The attested Station
-source is the code being authorized to run and, after verification, executes with
-the same user-level file access as the installed Station application. The
-temporary environment prevents accidental inheritance of the verifier token and
-normal GitHub CLI credential lookup; it does not claim to confine malicious code
-already authorized through the pinned repository/workflow/tag policy.
-
-The optional `STATION_INSTALL_PUBLIC_MANIFEST_URL` path instead verifies an
-Ed25519 envelope against pinned channel-authorized keys, then verifies the
-archive digest. It needs no `gh` token. This is a separate opt-in trust path,
-not the default ring resolver: signature validity proves origin/integrity,
-not freshness. Existing-install downgrade guards compare with the active
+The installers do not need those attestations or a GitHub account. They verify
+an Ed25519 envelope against pinned, channel-authorized keys, then the
+archive's signed size and digest, the host, the launcher protocol and the
+archive's release identity. Signature validity proves origin and integrity, not
+freshness. Existing-install downgrade guards compare with the active
 release and with the newest release the install root ever accepted (so a
 replayed manifest is refused after a rollback too), but they do not prevent an
-old signed manifest from being offered to a fresh installation. Read the exact owner in
-[`install.sh`](../../install.sh) before changing that policy.
-
-This public path also accepts the platform-array v2 manifest for prebuilt
-server archives. It checks the selected host, launcher protocol, signed size
-and hash, and the archive's release identity before activation. Those archives
-use `versions/<version>` and their bundled Node runtime; schema-v1 source
-manifests use `releases/` and run dependencies/build steps. This does not change
-the default GitHub-attested source path described above. See the
+old signed manifest from being offered to a fresh installation. There is no
+maximum age on purpose: a Stable release is often months old and still the
+newest one. Read the exact owner in [`install.sh`](../../install.sh) before
+changing that policy, and the
 [manifest consumer table](../../packaging/manifest/README.md#formats-and-consumers).
 
 New prebuilt versions installed by `install.sh` retain the exact verified public envelope as
@@ -215,16 +197,14 @@ manifest is `<publication-tag>/station-portable-stable-manifest.json`. Its
 payload can retain the producing RC tag in archive URLs. Stable's rolling
 pointer is `portable-stable/station-portable-stable-manifest.json`.
 Nightly's separate `portable-nightly` pointer derives from the same base, and
-`scripts/install-script-generated.mjs` projects it into both installers as the
-Nightly default.
+`scripts/install-script-generated.mjs` projects both into the installers as
+the channels' defaults.
 
 Before the first Stable host publication, the owner provisions the signing
-secret, creates the public `portable-stable` pointer release, sets the
-publication variable, and explicitly sets `allow_empty_host_manifest_bootstrap`.
-These are operational prerequisites, not facts established by this guide.
-Stable's default installer path remains GitHub-attested; selecting its signed
-public manifest uses `STATION_INSTALL_PUBLIC_MANIFEST_URL`. Making that URL
-the default remains #2960.
+secret, creates the public `portable-stable` pointer release and sets the
+publication variable. These are operational prerequisites, not facts
+established by this guide. Then follow
+[the first Stable release](#the-first-stable-release).
 
 ## Author telemetry in official builds
 
@@ -418,9 +398,9 @@ for file in station-release-ring-stable.json station-portable.tar.gz.sha256 stat
 done
 ```
 
-Use the authenticated bootstrap command in the README with
-`STATION_CHANNEL=stable STATION_VERSION=v0.2.0-rc.1` to install that exact source
-candidate. Exercise startup, critical journeys, upgrade, rollback and supported
+Install that exact candidate with the
+[Stable install command](../user/getting-started.md#install-or-upgrade) and
+`STATION_VERSION=v0.2.0-rc.1`. Exercise startup, critical journeys, upgrade, rollback and supported
 native/device paths. RC desktop testers reinstall to move from rc.1 to rc.2:
 both report `X.Y.Z`, so the updater does not offer the second as newer. Portable
 testers moving between different candidate bytes at the same version explicitly
@@ -443,6 +423,43 @@ owner-reviewed staged fraction.
 gh workflow run publish-release.yml --repo kontourai/station --ref main \
   -f mode=promote -f tag=v0.2.0-rc.1 -f android_rollout_fraction=1
 ```
+
+### The first Stable release
+
+Two pointers are still empty then: `portable-stable`, which the installers
+read, and `stable-desktop`, which the desktop app updates from. The publication
+refuses an empty pointer, because on any later release it means something was
+lost. There is also no earlier release to compare issue labels with. So the
+first promotion, and **only that one run**, says that all three are expected:
+
+```sh
+gh workflow run publish-release.yml --repo kontourai/station --ref main \
+  -f mode=promote -f tag=v0.2.0-rc.1 -f android_rollout_fraction=1 \
+  -f allow_empty_host_manifest_bootstrap=true \
+  -f allow_empty_updater_channel_bootstrap=true \
+  -f allow_empty_availability_baseline=true
+```
+
+Never repeat them for a later release. If a later run asks for one, stop and
+find out what emptied the pointer.
+
+Afterwards check that both pointers are filled, that the fixed downloads
+answer, and that Stable is the latest release:
+
+```sh
+base=https://github.com/kontourai/station/releases/download
+curl -fsSL "$base/portable-stable/station-portable-stable-manifest.json" | head -c 300; echo
+curl -fsSL "$base/stable-desktop/latest.json" | head -c 300; echo
+for url in $(node scripts/lib/stable-desktop-downloads.mjs addresses); do
+  curl -fsSLI -o /dev/null -w "%{http_code} $url\n" "$url"
+done
+gh release view --repo kontourai/station --json tagName --jq .tagName
+```
+
+Both manifests must name the new version, every address must answer 200, and
+the last line must be the new `v<version>` tag.
+
+### What a promotion keeps
 
 The final `v0.2.0` release retains the RC asset names, inventory, SBOMs,
 attestations and store slot. The digest-bound `station-release-promotion.json`

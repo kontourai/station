@@ -16,6 +16,7 @@ import {
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
 import { Empty } from '../state';
+import './ActiveWorkContextFrame.css';
 
 export type ActiveWorkPanel = 'files' | 'context';
 
@@ -26,8 +27,6 @@ interface ActiveWorkContextFrameProps {
   gitStatus: GitStatusResult | null | undefined;
   /** The conversation whose files these are, as its transcript links open. */
   link: MarkdownLinkContextValue;
-  /** `gitStatus` was read in the session's directory, not the checkout. */
-  readsSessionDirectory: boolean;
   returnFocusTarget?: HTMLElement | null;
   onClose: () => void;
   onOpenProjectContext: () => void;
@@ -45,8 +44,17 @@ interface ChangedFileEntry {
  * subset that cannot contain quoting, rename delimiters, traversal, or control
  * characters. Ambiguous paths stay visible with navigation disabled.
  */
+/** Git's two status letters in one word; the index and folder can differ. */
+function changedFileStatus(code: string): string {
+  if (/U|AA|DD/.test(code)) return 'Conflict';
+  if (code.includes('D')) return 'Deleted';
+  if (/[?A]/.test(code)) return 'New';
+  if (/[RC]/.test(code)) return 'Moved';
+  return 'Changed';
+}
+
 function changedFileEntry(change: string): ChangedFileEntry {
-  const status = change.slice(0, 2).trim() || 'M';
+  const status = changedFileStatus(change.slice(0, 2));
   const displayPath = (change.length > 3 ? change.slice(3) : change).trim();
   const pathSegments = displayPath.split('/');
   const isTrusted =
@@ -78,19 +86,16 @@ function collectAttachedContext(session: ChatSession): FileAttachment[] {
  */
 function useChangedFileOpener(
   link: MarkdownLinkContextValue,
-  readsSessionDirectory: boolean,
 ): ((path: string) => void) | null {
   const model = useRegionModelOptional();
   const relations = usePaneRelations();
   const owner = useContext(UnsavedGuardOwnerContext);
   const modelRef = useRef(model);
   modelRef.current = model;
-  const outsideCheckout =
-    readsSessionDirectory &&
-    !sessionRunsInProjectDirectory(
-      link.sessionDirectory,
-      link.projectRoots?.[0],
-    );
+  const outsideCheckout = !sessionRunsInProjectDirectory(
+    link.sessionDirectory,
+    link.projectRoots?.[0],
+  );
   const thread = outsideCheckout ? (link.threadId ?? undefined) : undefined;
   if (outsideCheckout && !thread) return null;
   if (
@@ -116,12 +121,11 @@ export function ActiveWorkContextFrame({
   session,
   gitStatus,
   link,
-  readsSessionDirectory,
   returnFocusTarget,
   onClose,
   onOpenProjectContext,
 }: ActiveWorkContextFrameProps) {
-  const openFile = useChangedFileOpener(link, readsSessionDirectory);
+  const openFile = useChangedFileOpener(link);
   const attachments = collectAttachedContext(session);
   const panelContent = (
     <aside
@@ -191,6 +195,14 @@ function FilesPanel({
 }) {
   // A folder with no Git repository is a fact about the project, not a failure
   // to read: one line, and nothing to retry.
+  if (gitStatus?.isRepo === false && gitStatus.folderMissing)
+    return (
+      <Empty
+        variant="compact"
+        label="This chat’s folder is gone"
+        description="It was removed, so there are no changes to show."
+      />
+    );
   if (gitStatus && !gitStatus.isRepo) {
     return (
       <Empty variant="compact" label="This project has no Git repository" />

@@ -195,10 +195,15 @@ import {
   wireInternalStopRedispatchFailureNotifications,
   wireTurnCompletionNotifications,
 } from '../turn-completion-notifications.js';
+import {
+  type GitFault,
+  standInGitPath,
+} from '../../../__test-utils__/stand-in-git.js';
 import { resolveWorkspaceIdentity } from '../workspace-identity.js';
 
 /** Directories for #4992's read-model test; removed after each test. */
 const makeReadModelCacheDir = trackTempDirs();
+const makeGitFaultDir = trackTempDirs();
 
 // Instrument the actual worker connection in the two SQL-shape tests. The
 // preload reports statement execution on the same message as the result,
@@ -1459,6 +1464,30 @@ describe('OrchestrationService', () => {
             async () => undefined,
           ),
         ).rejects.toThrow('workspace_has_active_turn');
+      },
+    );
+
+    test.each<GitFault>(['missing', 'no developer tools', 'other owner'])(
+      'with a git that is %s a message goes out, and only a repository holds up a restore',
+      async (fault) => {
+        const repo = createGitWorkspace();
+        const other = createGitWorkspace();
+        const restoreKey = await workspaceKey(other.root);
+        vi.stubEnv('PATH', standInGitPath(makeGitFaultDir('git-'), fault));
+        try {
+          await startAndSend('plain', makeGitFaultDir('plain-'));
+          await expect(
+            service.runWorkspaceRestore(restoreKey, async () => 'restored'),
+          ).resolves.toBe('restored');
+
+          await startAndSend('in-repository', repo.child);
+          expect(bedrock.sendTurn).toHaveBeenCalledTimes(2);
+          await expect(
+            service.runWorkspaceRestore(restoreKey, async () => 'restored'),
+          ).rejects.toThrow('workspace_of_active_turn_unknown');
+        } finally {
+          vi.unstubAllEnvs();
+        }
       },
     );
 
@@ -23837,6 +23866,25 @@ describe('OrchestrationService', () => {
     await rebooted.shutdown();
   });
 
+  test('#6858 shutdown starts every adapter’s shared stop grace before it stops anything', async () => {
+    const order: string[] = [];
+    const adapter = Object.assign(new FakeAdapter('claude'), {
+      beginShutdown: () => order.push('grace'),
+    });
+    adapter.stopAll.mockImplementation(async () => {
+      order.push('stop');
+    });
+    const service = new OrchestrationService({
+      adapterRegistry: createRegistry([adapter]),
+      eventBus,
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    service.initialize();
+    await service.shutdown();
+    expect(order).toEqual(['grace', 'stop']);
+  });
+
   test('bounds shutdown when an adapter cleanup never settles', async () => {
     claude.stopAll.mockReturnValueOnce(new Promise(() => {}));
     const boundedService = new OrchestrationService({
@@ -32073,6 +32121,11 @@ describe('OrchestrationService', () => {
       expect(
         verdicts.map((event) => (event as { verdict: string }).verdict),
       ).toEqual(['block', 'pass']);
+      // The pass names its gate, so what is exported settles the blocked one.
+      expect(verdicts.at(-1)).toMatchObject({
+        gateId: 'build-gate',
+        runId: 'session-flow-exception',
+      });
     });
 
     test('non-Flow workspace sessions behave exactly as before', async () => {

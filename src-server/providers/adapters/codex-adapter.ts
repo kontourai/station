@@ -130,6 +130,7 @@ import {
   defaultCodexGlobalConfigDir,
   detectCodexAuthState,
 } from '../auth/codex-auth.js';
+import { savedAccountEnv } from '../auth/saved-account-env.js';
 import {
   effectiveModelMetadata,
   reportedModelMetadata,
@@ -145,10 +146,15 @@ import {
   rejectFileAttachments,
 } from '../sessions/chat-attachments.js';
 import {
+  isCodexRolloutName,
+  otherCodexRolloutName,
+} from '../sessions/codex-rollout-file.js';
+import { MAX_ROLLOUT_HEADER_BYTES } from '../sessions/codex-rollout-session-source.js';
+import {
   isSessionSourceAffinity,
   snapshotSessionSourceAffinity,
 } from '../sessions/session-source-affinity.js';
-import { readLeadingLine } from '../sessions/transcript-file-io.js';
+import { readStoredLeadingLine } from '../sessions/transcript-file-io.js';
 import { acpStationControlAuthIsBounded } from './acp-launch-tool-servers.js';
 import { toPassthroughToolDef } from './agent-tool-server-mapping.js';
 import {
@@ -643,7 +649,6 @@ const CODEX_ADOPTION_READ_MAX_CANDIDATES = 32;
 const CODEX_ADOPTION_RECONCILIATION_TIMEOUT_MS = 30_000;
 const CODEX_ADOPTION_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const CODEX_ADOPTION_MAX_FORK_TURNS = 10_000;
-const CODEX_ADOPTION_ROLLOUT_HEADER_BYTES = 128 * 1024;
 /**
  * #2486 review: a child's own `turn/interrupt` only settles on a response or
  * the process exiting (`CodexAdapterTransport.sendRequest`) — unbounded, a
@@ -753,14 +758,22 @@ function timestampMillis(value: unknown): number | undefined {
   return undefined;
 }
 
-function readCodexAdoptionRolloutHeader(
+async function readCodexAdoptionRolloutHeader(
   sourceHome: string,
-  candidatePath: string,
-): { id: string; forkedFromId: string; threadSource: string } | null {
+  listedPath: string,
+): Promise<{
+  id: string;
+  forkedFromId: string;
+  threadSource: string;
+} | null> {
   try {
-    if (!isAbsolute(candidatePath) || !candidatePath.endsWith('.jsonl')) {
+    if (!isAbsolute(listedPath) || !isCodexRolloutName(listedPath)) {
       return null;
     }
+    // Codex may have compressed, or restored, the file since it was listed.
+    const candidatePath = existsSync(listedPath)
+      ? listedPath
+      : otherCodexRolloutName(listedPath);
     const sessionsPath = join(sourceHome, 'sessions');
     if (!existsSync(sessionsPath)) return null;
     const sessionsStat = lstatSync(sessionsPath);
@@ -780,9 +793,9 @@ function readCodexAdoptionRolloutHeader(
     ) {
       return null;
     }
-    const first = readLeadingLine(
+    const first = await readStoredLeadingLine(
       canonicalCandidate,
-      CODEX_ADOPTION_ROLLOUT_HEADER_BYTES,
+      MAX_ROLLOUT_HEADER_BYTES,
     );
     if (!first) return null;
     const envelope = record(JSON.parse(first));
@@ -1403,7 +1416,9 @@ export class CodexAdapter implements ProviderAdapterShape {
     // connection too — it sees the connection env merged under the
     // resolved profile home, same precedence as the session spawn.
     const quotaLaunch = await this.resolveConnectionLaunch();
-    const connectionEnvForQuota = quotaLaunch.env;
+    const connectionEnvForQuota = account?.profileRef
+      ? savedAccountEnv('codex', quotaLaunch.env, process.env)
+      : quotaLaunch.env;
     let processHandle: ReturnType<typeof createCodexProcess> | undefined;
     const pending = new Map<
       string,
@@ -2109,7 +2124,14 @@ export class CodexAdapter implements ProviderAdapterShape {
       externalThreadId,
       process: this.createConnectionProcess(
         { ...launch, args: [] },
-        { ...launch.env, ...sourceHomeEnv, CODEX_HOME: sourceHome },
+        {
+          // Only a saved account's home has an environment of its own.
+          ...(sourceHomeEnv
+            ? savedAccountEnv('codex', launch.env, process.env)
+            : launch.env),
+          ...sourceHomeEnv,
+          CODEX_HOME: sourceHome,
+        },
       ),
       provider: this.provider,
       threadId: externalThreadId,
@@ -2214,7 +2236,10 @@ export class CodexAdapter implements ProviderAdapterShape {
         await new Promise<void>((resolve) => setImmediate(resolve));
       }
       boundedRemainingTime(deadline);
-      const thread = readCodexAdoptionRolloutHeader(sourceHome, candidate.path);
+      const thread = await readCodexAdoptionRolloutHeader(
+        sourceHome,
+        candidate.path,
+      );
       if (
         thread?.id === candidate.id &&
         thread.threadSource === marker &&
@@ -2356,16 +2381,16 @@ export class CodexAdapter implements ProviderAdapterShape {
     let appHomeEnv: Record<string, string> | undefined;
     let appHome: 'profile' | 'global' | 'source';
     let resolvedHome: ResolvedAppHome | undefined;
+    let sourceIsSavedAccount = false;
     if (sourceAffinity) {
       const sourceHome = await this.options.resolveSourceHome?.(sourceAffinity);
       if (!boundedFilesystemPath(sourceHome) || !isAbsolute(sourceHome)) {
         throw new Error('Codex source-home affinity is no longer available.');
       }
       // Same precedence as a profile spawn: overlay, then the home key.
-      appHomeEnv = {
-        ...(await this.options.resolveSourceHomeEnv?.(sourceHome)),
-        CODEX_HOME: sourceHome,
-      };
+      const profileEnv = await this.options.resolveSourceHomeEnv?.(sourceHome);
+      sourceIsSavedAccount = profileEnv !== undefined;
+      appHomeEnv = { ...profileEnv, CODEX_HOME: sourceHome };
       appHome = 'source';
     } else {
       resolvedHome = await this.resolveAppHomeEnv(
@@ -2451,7 +2476,10 @@ export class CodexAdapter implements ProviderAdapterShape {
           }
         : undefined,
     );
-    const connectionEnv = connectionLaunch.env;
+    const connectionEnv =
+      resolvedHome?.profileRef || sourceIsSavedAccount
+        ? savedAccountEnv('codex', connectionLaunch.env, process.env)
+        : connectionLaunch.env;
     const spawnEnv =
       connectionEnv && appHomeEnv
         ? { ...connectionEnv, ...appHomeEnv }

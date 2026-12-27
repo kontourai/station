@@ -29,6 +29,7 @@ export function PluginModalStack({
   removeConfirm,
   removeReturnFocus,
   removalRetainsData = false,
+  removalBringsAgents = false,
   layoutAssignment,
   projects,
   quickProjectName,
@@ -75,6 +76,7 @@ export function PluginModalStack({
   removeConfirm: string | null;
   removeReturnFocus?: HTMLElement | null;
   removalRetainsData?: boolean;
+  removalBringsAgents?: boolean;
   layoutAssignment: {
     pluginName: string;
     displayName: string;
@@ -205,6 +207,7 @@ export function PluginModalStack({
           pluginName={removeConfirm}
           returnFocusTarget={removeReturnFocus}
           retainsData={removalRetainsData}
+          bringsAgents={removalBringsAgents}
           proposal={proposal}
           onCancel={onCancelRemove}
           onConfirm={(appSlugs) => onConfirmRemove(removeConfirm, appSlugs)}

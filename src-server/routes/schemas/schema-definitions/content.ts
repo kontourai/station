@@ -118,7 +118,11 @@ export const localSkillCreateSchema = z.object({
 
 export const localSkillUpdateSchema = localSkillCreateSchema
   .partial()
-  .refine((obj) => Object.keys(obj).length > 0, {
+  .extend({
+    /** The `revision` the editor was shown; a save over a newer one is refused. */
+    expectedRevision: z.string().max(128).optional(),
+  })
+  .refine((obj) => Object.keys(obj).some((key) => key !== 'expectedRevision'), {
     message: 'At least one field is required',
   });
 
@@ -229,6 +233,8 @@ export const projectCreateSchema = z
   .object({
     name: z.string().min(1),
     slug: z.string().optional(),
+    /** `slug` was only made from the name: another one will do. */
+    slugFromName: z.boolean().optional(),
     icon: projectIconSchema,
     iconDisabled: z.boolean().optional(),
     workingDirectory: z.string().optional(),

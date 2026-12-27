@@ -1,0 +1,7 @@
+{
+  "revision": "835cd953b6acfd62a6fa8f952f63ebb6a38c2a01",
+
+  "notes": [
+    {"path":"docs/user/pull-request-guides.md","note":"Formatting only: one assertion wrapped by Biome. pull-request-guides.md's refusal and Refresh review claims are unchanged.","inputs":["tests/pull-request-review.spec.ts"]}
+  ]
+}

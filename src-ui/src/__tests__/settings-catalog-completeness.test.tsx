@@ -461,6 +461,8 @@ vi.mock('@kontourai/station-sdk', async () => {
       isPending: false,
       error: null,
     }),
+    // A host that cannot say, so the switch stands without its live line.
+    useKeepAwakeQuery: () => ({ data: null }),
     useWorkloadBudgetsQuery: () => ({
       isLoading: false,
       error: null,
@@ -2629,7 +2631,11 @@ describe('settings catalog completeness', () => {
   test('a row deep link focuses once and strips only highlight', async () => {
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
-      value: () => ({ matches: true }),
+      value: () => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
     });
     Element.prototype.scrollIntoView = vi.fn();
     window.history.replaceState(
@@ -2749,7 +2755,11 @@ describe('settings catalog completeness', () => {
     isDesktop = true;
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
-      value: () => ({ matches: true }),
+      value: () => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
     });
     Element.prototype.scrollIntoView = vi.fn();
     window.history.replaceState(
@@ -2779,7 +2789,11 @@ describe('settings catalog completeness', () => {
     isDesktop = true;
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
-      value: () => ({ matches: true }),
+      value: () => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
     });
     Element.prototype.scrollIntoView = vi.fn();
     const { trayNavigationTarget } = await import('../lib/trayNavigation');

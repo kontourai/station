@@ -347,7 +347,7 @@
   color: var(--k-negative);
 }
 
-.button.people__revoke:hover:not(:disabled) {
+.button.people__revoke:hover:not(:disabled, .is-unavailable) {
   background: var(--k-negative-soft);
   color: var(--k-negative);
 }

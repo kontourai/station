@@ -302,6 +302,13 @@ const ARGS: Record<string, Record<string, unknown>> = {
     name: 'ci',
     repository: 'o/r',
   },
+  watch_pull_request: {
+    repository: 'o/r',
+    pullRequestNumber: 42,
+  },
+  watch_workflow_run: {
+    repository: 'o/r',
+  },
   propose_automation_rule: {
     name: 'ci failures',
     sourceId: 's',
@@ -433,7 +440,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
   delete_integration: { id: 'i' },
   install_plugin: { source: '/tmp/p' },
   propose_plugin_install: { source: '/tmp/p', rationale: 'r' },
-  validate_plugin: { source: '/tmp/p' },
+  validate_plugin: { manifest: '{"name":"p","version":"1.0.0"}' },
   update_plugin: { name: 'p' },
   remove_plugin: { name: 'p' },
   get_basis: { scope: 'answer', sessionId: 'session-1', turnId: 'turn-1' },

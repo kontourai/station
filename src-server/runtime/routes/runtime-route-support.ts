@@ -3,7 +3,9 @@ import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { ACPStatus } from '@kontourai/station-contracts/acp';
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { SCHEDULER_TOOL_NOT_ALLOWED_CODE } from '@kontourai/station-contracts/scheduler';
 import type { HomeRecoveryDisclosure } from '@kontourai/station-contracts/system-status';
 import { readStationHomeRecovery } from '@kontourai/station-shared/station-home-archive';
 import {
@@ -24,6 +26,7 @@ import {
 } from '../../routes/system/system-status-routes.js';
 import { isManagedEngineRefusal } from '../../security/managed-engine-limits.js';
 import { runAsStationServer } from '../../security/station-server-scope.js';
+import { engineSignInAfterRefusal } from '../../services/acp/engine-auth-status.js';
 import { runtimeAgentKey } from '../../services/agents/runtime-agent-identity.js';
 import {
   ApprovalInboxNotificationProvider,
@@ -41,6 +44,10 @@ import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { createStationRoutesResolver } from '../../services/connections/station-routes.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { FlowRunService } from '../../services/flow/flow-run-service.js';
+import {
+  type FlowRunProject,
+  listStoppedFlowRuns,
+} from '../../services/flow/stopped-flow-runs.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { createEnvironmentRuntimeResourcePostureProbe } from '../../services/infra/resource-posture.js';
 import { createServerLogReader } from '../../services/infra/server-log-reader.js';
@@ -92,6 +99,7 @@ import type {
 import { MonitorTaskTurnSupervisor } from '../../services/scheduling/monitor-task-supervisor.js';
 import type { ScheduledConversationRunner } from '../../services/scheduling/scheduled-conversation-runs.js';
 import { SchedulerService } from '../../services/scheduling/scheduler-service.js';
+import { unallowedToolMessage } from '../../services/scheduling/unallowed-tool-words.js';
 import { DevicePairingNotificationProvider } from '../../services/ssh/device-pairing-notifications.js';
 import { publicIngressOriginResolver } from '../../services/tailscale/public-ingress-origin.js';
 import { GhGitHubFollowUpReader } from '../../services/work-item-providers/github-follow-up-reader.js';
@@ -105,7 +113,10 @@ import { resolveTaskDispatchAgentStart } from '../../tools/station-control-deleg
 import { errorMessage } from '../../utils/error-message.js';
 import { expandTilde } from '../../utils/paths.js';
 import { isExternalEngineBoundAgent } from '../agents/agent-engine-classification.js';
-import { runWithUnattendedPrincipal } from '../agents/unattended-principal-context.js';
+import {
+  runWithUnattendedPrincipal,
+  unallowedCallOf,
+} from '../agents/unattended-principal-context.js';
 import { createAutomationActionsRuntime } from '../automation-actions-runtime.js';
 import { isHostedTenantExecutionRequired } from '../bootstrap/runtime-tenant-context.js';
 import { canUseTaskSource } from '../context-efficiency-runtime.js';
@@ -119,6 +130,7 @@ import {
   resolveManagedChatBinding,
 } from '../plugins/runtime-provider-resolution.js';
 import { createAgentActivitySessionReader } from './agent-activity-session-reader.js';
+import { configureGitHubWatches } from './github-watch-composition.js';
 import { wireNotificationDelivery } from './notification-delivery-wiring.js';
 import type { PullRequestFeedbackRuntime } from './runtime-pull-request-feedback.js';
 import type { ConfigureRuntimeRoutesContext } from './runtime-routes.js';
@@ -206,12 +218,25 @@ export function createScheduledTurnAdapter(
           { signal },
         );
       try {
-        const result = await runWithUnattendedPrincipal(
+        return await runWithUnattendedPrincipal(
           { kind: 'scheduled-job', jobId: principal.jobId },
           principal.runId,
-          () => (run ? run.run(generate) : generate()),
+          async () => {
+            try {
+              const result = await (run ? run.run(generate) : generate());
+              return { kind: 'completed' as const, output: result.text ?? '' };
+            } catch (error) {
+              const call = unallowedCallOf(error);
+              if (!call) throw error;
+              // Refused before the tool ran, so this is no open question.
+              return {
+                kind: 'failed' as const,
+                error: unallowedToolMessage(call),
+                failureCode: SCHEDULER_TOOL_NOT_ALLOWED_CODE,
+              };
+            }
+          },
         );
-        return { kind: 'completed' as const, output: result.text ?? '' };
       } catch (error) {
         // #4515: refused by the managed policy before the model was called.
         if (isManagedEngineRefusal(error))
@@ -657,7 +682,10 @@ export function resolveRuntimeConnectionRoutesEnabled(
 
 export function configureRuntimeSupportServices(
   context: ConfigureRuntimeRoutesContext,
-  flowRunService: Pick<FlowRunService, 'getRunConsole'>,
+  flowRunService: Pick<
+    FlowRunService,
+    'decisionCount' | 'getRunConsole' | 'listRuns' | 'settleAcceptedException'
+  >,
   options: {
     webPushEnabled?: boolean;
     threadInbox?: () =>
@@ -692,13 +720,18 @@ export function configureRuntimeSupportServices(
      * reads). Absent means gate-review attention is simply unavailable.
      */
     listGateReviews?: () => Promise<PausedGateReviewAggregate>;
+    /** The live project inventory, for Flow runs found by their Project. */
+    flowRunProjects?: () => readonly FlowRunProject[];
     /**
      * #2620: focus presence and which focused surfaces can show the in-app
      * toast. Absent: delivery treats nothing as focused (interrupt all).
      */
     focus?: FocusSource;
     inAppLiveness?: InAppLiveness;
+    automationObservationsPreview?: FeaturePreviewSelector | undefined;
+    automationActionsPreview?: FeaturePreviewSelector | undefined;
     automationNewItemsPreview?: FeaturePreviewSelector | undefined;
+    pullRequestProviders?: () => readonly IPullRequestProvider[];
     /**
      * Runs automations that target a conversation, through its inbox.
      * Absent (hosted, or no inbox): such a job fails without invoking.
@@ -914,6 +947,7 @@ export function configureRuntimeSupportServices(
     isHostedTenantExecutionRequired(),
     {
       store: automationStore,
+      preview: options.automationObservationsPreview,
       newItemsPreview: options.automationNewItemsPreview,
       ledger: automationLedger,
       integrationSecretResolver,
@@ -925,6 +959,7 @@ export function configureRuntimeSupportServices(
       ? createAutomationActionsRuntime({
           hosted: false,
           featurePreviews: context.featurePreviews,
+          actionsPreview: options.automationActionsPreview,
           newItemsPreview: options.automationNewItemsPreview,
           projectMembership: context.projectMembership,
           untrustedMarks: () => sharedUntrustedContentLedger.durableMarks,
@@ -950,6 +985,19 @@ export function configureRuntimeSupportServices(
           logger: context.logger,
         })
       : undefined;
+  const {
+    reactiveWatches,
+    githubWebhookIntake,
+    unsubscribeReactiveWatchFlush,
+  } = configureGitHubWatches(
+    context,
+    options,
+    automationStore,
+    automationLedger,
+    () => {
+      void automationActions?.tick();
+    },
+  );
   const repairPreview = isHostedTenantExecutionRequired()
     ? undefined
     : context.featurePreviews.bind({
@@ -1022,15 +1070,19 @@ export function configureRuntimeSupportServices(
             ?.tick(input.now, input.signal, notificationService)
             .catch(() => context.logger.warn('Work map notification failed'));
           await automationObservation.poller?.poll(input);
+          if (!input.signal.aborted) await reactiveWatches?.flushPendingWakes();
           if (!input.signal.aborted) await automationActions?.tick();
           if (!input.signal.aborted) await isolatedRepairs?.tick();
         },
         async close() {
+          unsubscribeReactiveWatchFlush?.();
           await taskFollowUpPoller?.close();
           await options.pullRequestFeedback?.close();
           taskFollowUps?.close();
           await isolatedRepairs?.close();
           automationActions?.close();
+          githubWebhookIntake?.close();
+          reactiveWatches?.close();
           automationObservation.poller?.close();
           automationLedger.close();
         },
@@ -1286,6 +1338,15 @@ export function configureRuntimeSupportServices(
   // changes the card without a lifecycle event of its own.
   finishedAlertEpisodes.subscribe(() => agentActivityPublisher.requestFlush());
 
+  /** The engine a chat runs on, when it is one the person connected. */
+  const connectedEngine = (threadId: string) => {
+    const id =
+      context.orchestrationEventStore?.readSessionConnectionId(threadId);
+    const connected = context.acpBridge
+      .getStatus()
+      .connections.find((entry) => entry.id === id);
+    return connected && { id: connected.id, name: connected.name };
+  };
   const attentionProjection = new AttentionProjectionService(
     notificationService,
     context.orchestrationService,
@@ -1338,7 +1399,37 @@ export function configureRuntimeSupportServices(
           'Temporarily hide attention items until a chosen time. New source activity resurfaces immediately.',
       }),
     },
-    { pullRequestFeedback: options.pullRequestFeedback },
+    {
+      pullRequestFeedback: options.pullRequestFeedback,
+      ...(options.flowRunProjects
+        ? {
+            stoppedFlowRuns: () =>
+              listStoppedFlowRuns(
+                flowRunService,
+                options.flowRunProjects!(),
+                context.logger,
+              ),
+          }
+        : {}),
+      signInWorkingSince: (chat) => {
+        const connected = connectedEngine(chat.threadId);
+        return chat.provider === 'acp' && connected
+          ? engineSignInAfterRefusal(connected.id).workingSince
+          : context.connectionService.chatSignInWorkingSince?.(chat);
+      },
+      connectedEngine: (threadId) => {
+        const connected = connectedEngine(threadId);
+        return (
+          connected && {
+            ...connected,
+            signInRefused: engineSignInAfterRefusal(connected.id).refused,
+          }
+        );
+      },
+      errorCutOffWork: (threadId) =>
+        context.orchestrationEventStore?.latestErrorCutOffWork(threadId) ??
+        false,
+    },
   );
   return {
     schedulerService,
@@ -1346,6 +1437,8 @@ export function configureRuntimeSupportServices(
     automationStore,
     automationPreview: automationObservation.preview,
     automationActions,
+    reactiveWatches,
+    githubWebhookIntake,
     isolatedRepairs,
     notificationService,
     approvalInboxProvider,

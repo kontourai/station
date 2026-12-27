@@ -2,7 +2,7 @@
 import { EventEmitter, once } from 'node:events';
 import http from 'node:http';
 import net from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket, type WebSocketServer } from 'ws';
 import {
   type DrainRequest,
@@ -10,7 +10,10 @@ import {
   type SupervisorChannelProcess,
   SupervisorLink,
 } from '../supervisor-link.js';
-import { startWebSocketListener } from '../websocket-listener.js';
+import {
+  startWebSocketListener,
+  webSocketListenerState,
+} from '../websocket-listener.js';
 
 const HOST = '127.0.0.1';
 const cleanups: Array<() => unknown> = [];
@@ -37,6 +40,60 @@ function connectRefused(port: number): Promise<string> {
 }
 
 describe('startWebSocketListener', () => {
+  it('runs without its port while another program has it, and takes it once free', async () => {
+    const other = net.createServer();
+    other.listen(0, HOST);
+    await once(other, 'listening');
+    cleanups.push(() => other.close());
+    const { port } = other.address() as net.AddressInfo;
+    // An 'error' event nobody listens to would end this test's process.
+    const wss = startWebSocketListener(
+      'voice',
+      { port, host: HOST },
+      {},
+      { retryMs: 20 },
+    );
+    cleanups.push(() => new Promise((resolve) => wss.close(resolve)));
+    await vi.waitFor(() =>
+      expect(webSocketListenerState('voice')).toEqual({
+        status: 'unavailable',
+        port,
+        portInUse: true,
+      }),
+    );
+    other.close();
+    await vi.waitFor(() =>
+      expect(webSocketListenerState('voice')).toEqual({
+        status: 'listening',
+        port,
+      }),
+    );
+    const client = new WebSocket(`ws://${HOST}:${port}/`);
+    cleanups.push(() => client.terminate());
+    await once(client, 'open');
+  });
+
+  it('stops asking for its port once it is closed', async () => {
+    const other = net.createServer();
+    other.listen(0, HOST);
+    await once(other, 'listening');
+    const { port } = other.address() as net.AddressInfo;
+    const wss = startWebSocketListener(
+      'voice',
+      { port, host: HOST },
+      {},
+      { retryMs: 20 },
+    );
+    await vi.waitFor(() =>
+      expect(webSocketListenerState('voice')?.status).toBe('unavailable'),
+    );
+    await new Promise((resolve) => wss.close(resolve));
+    expect(webSocketListenerState('voice')).toBeUndefined();
+    await new Promise((resolve) => other.close(resolve));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await expect(connectRefused(port)).resolves.toBe('ECONNREFUSED');
+  });
+
   it('answers a non-upgrade request as ws does for a port it owns', async () => {
     const wss = startWebSocketListener('voice', { port: 0, host: HOST }, {});
     cleanups.push(() => new Promise((resolve) => wss.close(resolve)));

@@ -387,7 +387,7 @@ class NavigationStore {
   private readonly entryLocations = new Map<number, NavigationLocation>();
   private readonly navigationGuardKeeps = new Map<
     symbol,
-    (destination: NavigationView) => boolean
+    (destination?: NavigationView) => boolean
   >();
   private readonly navigationGuardOwners = new Map<symbol, string>();
   private readonly guardOwnerListeners = new Set<(owner: string) => void>();
@@ -909,7 +909,8 @@ class NavigationStore {
       cancelNavigation?: () => void,
     ) => void,
     owner?: string | null,
-    keeps?: (destination: NavigationView) => boolean,
+    /** `destination` is absent for a way out that names none. */
+    keeps?: (destination?: NavigationView) => boolean,
   ): () => void {
     this.guardGeneration = {};
     this.navigationGuards.set(identity, guard);
@@ -952,10 +953,7 @@ class NavigationStore {
         ([identity]) =>
           (owner === undefined ||
             this.navigationGuardOwners.get(identity) === owner) &&
-          !(
-            destination &&
-            this.navigationGuardKeeps.get(identity)?.(destination)
-          ) &&
+          !this.navigationGuardKeeps.get(identity)?.(destination) &&
           !(
             skipGuard !== undefined &&
             identity === skipGuard.identity &&

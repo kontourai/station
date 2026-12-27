@@ -172,7 +172,7 @@ describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
       const when = keepMeridiem('Weekdays at 8:00 AM');
       const next = keepMeridiem('Next: Mon 8:00 AM');
       await page.setContent(
-        `<!doctype html><style>${css}</style><div style="width:120px"><div class="automations-row__when"><span id="a">${when}</span><span class="automations-row__muted" id="b">${next}</span></div></div>`,
+        `<!doctype html><style>${css}</style><div class="automations-section" style="width:120px"><div class="automations-row__when"><span id="a">${when}</span><span class="automations-row__muted" id="b">${next}</span></div></div>`,
       );
       const split = await page.evaluate(() => {
         // The line of the last digit and of the "AM" that follows it.
@@ -224,8 +224,8 @@ describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
             <div class="start-composer__box">
               <textarea class="start-composer__input"></textarea>
               <div class="start-composer__actions"><button class="start-composer__start">Start</button></div>
+              <div class="attached-notice attached-notice--line start-composer__edge"><div class="attached-notice__rest"><div class="start-composer__location"><span class="start-composer__station">Runs on Station</span></div></div></div>
             </div>
-            <div class="start-composer__location"><span class="start-composer__station">Runs on Station</span></div>
           </form>
         </div>`);
       const dock = page.locator('.new-chat-modal');

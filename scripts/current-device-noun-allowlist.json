@@ -144,7 +144,7 @@
     "src-ui/src/platform/native/localServiceOffer.ts": [
       {
         "class": "desktop-only",
-        "text": "Station couldn’t confirm the Station on this computer. Run , then ."
+        "text": "Station couldn’t confirm the Station on this computer. Otherwise, run , then ."
       },
       {
         "class": "desktop-only",
@@ -172,7 +172,7 @@
       },
       {
         "class": "desktop-only",
-        "text": "The Station on this computer stopped. Run in a terminal, then try again."
+        "text": "The Station on this computer stopped. Otherwise, run in a terminal, then try again."
       },
       {
         "class": "desktop-only",
@@ -301,6 +301,18 @@
       {
         "class": "desktop-only",
         "text": "Runs on this computer · Updates separately from this app"
+      }
+    ],
+    "src-ui/src/views/settings/KeepAwakeNow.tsx": [
+      {
+        "class": "host",
+        "text": "Can’t keep this computer awake."
+      }
+    ],
+    "src-ui/src/views/settings/settings-catalog.ts": [
+      {
+        "class": "host",
+        "text": "Keep this computer awake while agents work"
       }
     ],
     "src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx": [

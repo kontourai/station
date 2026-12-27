@@ -391,10 +391,11 @@ normally.
 
 ### When the verifier gets no runner
 
-`protected-finalize` runs on `macos-15` after the providers have published. It
-needs macOS for its tools, not for trust: it reads the updater archive's
-`Info.plist` with `/usr/bin/plutil` and records `sw_vers` in the receipt.
-The trust comes from the protected environment, the hosted runner and the
+`protected-finalize` runs on hosted Linux after the providers have published.
+Until December 2026 it ran on `macos-15`, only for two tools: `plutil`, to read
+the updater archive's `Info.plist`, and `sw_vers`. `scripts/bundle-plist.mjs`
+now reads the file on either system, and the receipt records the verifier's
+operating system. The trust comes from the protected environment, the hosted runner and the
 workflow identity the final receipt is attested under. On the Free plan a
 hosted macOS job can wait in a queue and then be cancelled by GitHub with
 zero steps and the annotation "The job was not acquired by Runner of type
@@ -579,16 +580,15 @@ companion installation, containers, credentials, storage recovery or telemetry
 delivery. See the [companion boundary](../../deployment/telemetry/README.md#artifact-and-private-files).
 
 The platform-array release manifest now selects these archives through
-`install.sh`'s explicit signed-public-manifest path. The installer verifies the
+`install.sh`'s signed-public-manifest path. The installer verifies the
 host target, launcher protocol, signed size/hash and release identity, stages
 the bundled runtime under `versions/<version>`, then promotes the active link.
 When a running Station service's fixed launcher runs that install, the installer only
 stages the version and the launcher trials the switch instead.
 It does not run dependencies or build that archive. The Windows zip is
 `install.ps1`'s, which installs it the same way without a service
-(#2675 slice W2; a Windows service is not switched yet). The default authenticated
-GitHub path and schema-v1 public source manifests still install and build a source
-release under `releases/`. See the [consumer formats](../../packaging/manifest/README.md#formats-and-consumers)
+(#2675 slice W2; a Windows service is not switched yet). No installer builds a
+source release. See the [consumer formats](../../packaging/manifest/README.md#formats-and-consumers)
 and [installation lifecycle](release-channel-ports.md) for prerequisites,
 upgrade and rollback behavior. Fixture signing and archive smoke results do not
 establish production publication, key custody or a user's installed outcome.

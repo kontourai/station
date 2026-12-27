@@ -5,7 +5,12 @@ An automation is work Station runs for you on a schedule: every weekday at
 (it was called Schedule; old `/schedule` links still work).
 
 For a one-time job, the built-in scheduler sets a timer for the scheduled
-time as it approaches. Keep the host running and awake. A busy host, the
+time as it approaches. Keep the host running and awake: Station holds off
+sleep while something runs
+([Keep this computer awake](settings.md#keep-this-computer-awake)), but it does
+not wake a sleeping computer. An automation due during sleep runs once, within
+about a minute of waking, unless it belongs to a chat or a Project and is more
+than 6 hours late. A run that started late says when it was due. A busy host, the
 agent and notification delivery can all add delay. The regular minute check
 picks up jobs if the timer is missed.
 
@@ -13,19 +18,21 @@ picks up jobs if the timer is missed.
 
 **Next 7 days** shows what runs from now to the end of the sixth day after
 today, in your time zone. A day lists its first three runs, then how many
-more. Paused automations are left out. On a phone it is **Next up**: the next
-three runs.
+more. Paused automations are left out. On a phone, or where a panel leaves the
+page little room, it is **Next up**: the next three runs.
 
 Below it, **All automations** has one row per automation: its name, the agent
 and where results go, the schedule as a sentence ("Weekdays at 8:00 AM", with
-the zone named when it is not yours), the next run, and a strip of its last 12
+the zone named when it is not yours), the next run on your clock ("Next: Fri
+1:00 AM your time" beside a zone that is not yours), and a strip of its last 12
 runs. A filled square worked, a red square with a dot failed, an outline was
 skipped because it was too late, and a dashed outline means Station cannot
-tell how it ended. The status reads **Active**, **Paused** or **Running**, or
-**Done** for a one-time automation that has had its run (it lists last, says
+tell how it ended, or that you can't open that run. The status reads **Active**, **Paused** or **Running**,
+**Waiting for you** when a run asks something in its chat, **Needs a decision**
+when it stopped at a tool only you can allow (both list first), or **Done** for a one-time automation that has had its run (it lists last, says
 when it ran, and has no Pause or Resume; **Run now** still runs it again), or
-**Missed** when its time came while Station was off and it was more than 6
-hours late, so it never ran. A
+**Missed** when its time came while Station was off or its computer was asleep
+and it was more than 6 hours late, so it never ran. A
 row can carry a flag: **Last 2 runs didn't work**, or **Paused itself after 5
 runs that didn't work** when Station turned it off. "Didn't work" covers runs
 that failed and runs whose outcome Station cannot tell. Open **⋯** on a row
@@ -77,7 +84,8 @@ would start another run.
 ## An automation's page
 
 Each automation has a page at `/automations/<name>`. Its name carries the
-status (**Active**, **Held**, **Paused**, **Running**, **Done** or **Missed**), and
+status (**Active**, **Waiting for you**, **Needs a decision**, **Held**,
+**Paused**, **Running**, **Done** or **Missed**), and
 **Run now** and **Pause** or **Resume** sit beside it, with **Edit**,
 **Duplicate** and **Delete** behind **⋯**.
 
@@ -87,19 +95,23 @@ off. The schedule keeps its rule, but **Run now** is disabled and there is
 no forecast while the hold lasts. You can still pause or delete it.
 
 - **When** shows the schedule in its own zone ("Weekdays at 8:00 AM, Denver
-  time"). For a cron schedule it lists up to three upcoming runs. For an
+  time"). For a cron schedule it lists up to three upcoming runs on your clock,
+  marked **your time** when the schedule's zone is not yours. For an
   interval it shows the next run and how often the automation repeats.
   A paused schedule shows when it would resume if that time is available.
 - **What it does** shows the instructions exactly as written.
-- **Runs** has a strip of the last 16 finished runs. For chat and Project
-  schedules the log starts with the newest five, with **Show more** for
-  the rest. File-output and monitor schedules show a table with **Output**
-  beside each attempt. The history shows when a run started, how it ended,
-  how long it took and any recorded failure reason. A skipped run says
+- **Runs** has a strip of the last 16 finished runs, then a list
+  that starts with the newest five, with **Show more** for the rest. It shows
+  when a run started, how it ended, how long it took and any recorded failure
+  reason. A run that Station tried again is one row, with its latest try. A
+  run that asks you something reads **Waiting for you**, and **Answer in
+  chat** beside it and at the top of the page opens the question. A skipped run says
   "It was more than 6 hours late." under "Skipped". Station records the
   lateness, not why, so the page does not say Station was off. **Open in chat** opens the
   chat the run was sent to (for a Project schedule, **Open task** opens the
   Task a run that worked started). It opens the chat, not that run's message.
+  A run that saved a file has **Output** in the same place, also after the
+  automation moved to its own chat.
   A link to a run selects it even when it is older than the 16 results in
   the strip. If the run is missing, the card says "That run is no longer
   available." Focus goes to the run only if you have not used the page since it opened
@@ -177,7 +189,8 @@ or clear it to return to the suggestion. Renaming keeps the existing runs.
 ## Where results go
 
 - **Its own chat.** The first run starts a conversation with the agent you
-  pick, on that agent's engine. Later runs continue the same chat.
+  pick, on that agent's engine. Later runs continue the same chat. When you
+  come from a chat, that chat's agent is already picked.
 - **This chat.** Available when you open **New automation** from a chat's
   Automations section. Each run adds a message to that chat.
 - Existing output-file jobs, pull request watches, retry settings, and
@@ -195,6 +208,13 @@ needs-you, and the run waits for you.
 
 The engines offered depend on your Station. A Station that does not advertise
 chat automations uses its own engine and saves the output to a file.
+
+A run that saves its output to a file has nobody to ask. If it needs a tool that
+only you can allow, it stops, and the run is **Failed**. The automation's page
+and your Inbox say what it wanted to do. Choose **Use its own chat** on the page:
+from the next run, the automation asks you there. Its schedule, past runs and
+output files stay. To change what it does instead, choose **Edit** in the page's
+**⋯** menu.
 
 ## Project schedules
 
@@ -229,11 +249,12 @@ which case that occurrence is recorded missed. A schedule's Project is set
 when it is created and cannot change. Turning the preview off holds every
 Project schedule the same way.
 
-Station removes the Project before cleaning up its schedules. If deletion
-stops because the Project changed, the schedules stay intact. If cleanup
-fails after deletion, any remaining schedules cannot run, even after
-restart. The Station operator can open **Automations**, find the schedule
-under **All automations** and choose **⋯ → Delete**.
+Station removes the Project before cleaning up its schedules and their
+history. If deletion stops because the Project changed, the schedules stay
+intact. If cleanup fails after deletion, any remaining schedules cannot run,
+even after restart, and Station tries the cleanup again when it starts. If one
+still remains, the Station operator can open **Automations**, find it under
+**All automations** and choose **⋯ → Delete**.
 
 ## What a chat shows
 
@@ -251,9 +272,12 @@ later:
 An approved chat-targeted proposal runs in its named chat. A Project proposal runs as a Task.
 
 A GitHub source or rule proposal is a card that says, in Station's words,
-what it watches, what it opens, which agent it wakes, and with what limits.
+what it watches, where the work goes, which agent it wakes, and with what limits.
+A rule can start a Task or post to the chat that proposed it. For a signed
+webhook source, ask the Station operator to [connect GitHub](https://github.com/kontourai/station/blob/main/docs/guides/inbound-webhooks.md)
+after confirmation. Keep signing secrets out of chat.
 On a rule card, check **Watches** for the repository and the event that
-starts the Task. It can be a completed workflow run, a new issue or a new
+triggers the rule. It can be a completed workflow run, a new issue or a new
 pull request. The card warns you if people outside the repository can start
 an issue or pull request rule. Compare the event with the agent’s
 **Conditions**. Choose **Decline** if anything is unclear or differs from
@@ -311,9 +335,9 @@ again. **Hasn’t run yet** means the read succeeded but found no runs.
   that repair, such as enabling its engine, in Customize. **Resume** sits where
   **Pause** was. A run that retried counts once. A successful run resets the count, and
   so does resuming the automation.
-- If Station was not running when a chat automation was due and it is more
-  than **6 hours** late, that run is recorded as missed instead of running
-  late.
+- If Station was not running, or its computer was asleep, when a chat
+  automation was due and it is more than **6 hours** late, that run is
+  recorded as missed instead of running late.
 - Station never repeats a run that may already have reached the engine. If a
   run's outcome is unknown (Station restarted, could not record how the turn
   ended, or the turn ran longer than 30 minutes), the run says so; open the
@@ -707,7 +731,7 @@ A chat started by an automation rule stays its own: its work isn't copied
 into another chat, Task or share link, and other chats' Agents can't read it.
 These hold whether or not the preview is on:
 
-- Fork, edit and resend, side chat, **New Task from this**, **Add to Task**,
+- Fork, edit and resend, side chat, **Make this a Task**, **Add to Task**,
   **Save to Project** and **Put in Orbit** show as unavailable, with the
   reason. **Share** and **New chat from this message** are not offered.
   Station itself refuses a fork, an edit and resend, a side chat, a new Task,

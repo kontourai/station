@@ -1,0 +1,11 @@
+{
+  "revision": "ee1fe91f6787a13c1bcbda1ac241129ae434748d",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Only build:ui and build:ui:native changed: they start the same vite build through node with a 4 GB memory limit. Searched the page for both scripts, vite build, native client builds and memory limits; what it says about them, or about other scripts, still holds.","inputs":["package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Only build:ui and build:ui:native changed: they start the same vite build through node with a 4 GB memory limit. Searched the page for both scripts, vite build, native client builds and memory limits; what it says about them, or about other scripts, still holds.","inputs":["package.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Only build:ui and build:ui:native changed: they start the same vite build through node with a 4 GB memory limit. Searched the page for both scripts, vite build, native client builds and memory limits; what it says about them, or about other scripts, still holds.","inputs":["package.json"]}
+  ]
+}

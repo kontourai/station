@@ -1,0 +1,7 @@
+{
+  "revision": "75553d805f144052d0fce385a2dd4236fae09bd5",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"The last preview report lists failed contrast checks, removed CSS and styled elements not on screen as separate sentences. The page's description of what Station reports to the agent remains accurate.","inputs":["docs/user/appearance.md","src-ui/src/pages/CustomAppearanceSection.tsx","src-ui/src/pages/__tests__/CustomAppearanceSection.test.tsx"]}
+  ]
+}

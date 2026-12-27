@@ -8,6 +8,8 @@ definitions below link to their implementation or canonical guide.
 > the `./station` CLI. `~/.station` is the default app-owned `STATION_ROOT`;
 > `STATION_HOME` selects one runtime leaf such as
 > `~/.station/instances/stable`. Do not call the shared root a runtime home.
+> A Project's folder is separate from both, and a shared Project's room or
+> authority is not a folder at all.
 
 ## Station, device, client
 
@@ -173,7 +175,7 @@ default. The distinction is which engine owns the loop, not whether its UI has
 a model picker. The [engine capability matrix](../packages/contracts/src/engine-capability-matrix.ts)
 records delivery differences.
 
-**Capabilities** describe what a connection can do (`llm`, `tool-calls`, `approvals`, …) — orthogonal to the Model/engine-connection split.
+**Connection capabilities** describe what a connection can do (`llm`, `tool-calls`, `approvals`, …) — orthogonal to the Model/engine-connection split.
 
 ## Work identities
 
@@ -251,7 +253,7 @@ with two explicit, structurally identical exceptions, both off by default and ne
 - **Personal access token** — a credential a person makes for a script (`stp_…`): it acts as them, carries Read and optionally Operate, never exceeds their own access, and can expire or be revoked (#3557). It is not a paired device: it cannot manage Station access or a Project's members.
 - **Telemetry producer token** — a credential the operator makes for a program that only reports activity (`sti_…`), such as Flow Agents' telemetry hooks. It is accepted only on `POST /v1/agent-events`, `/v1/traces` and `/v1/logs`, works from this machine unless created with remote access, can expire or be revoked, and names itself on every row it writes (`station.telemetry.producer`). It is not a personal access token or a paired device: it reads nothing.
 - **Station group** — Admin or Member: what any device tied to a person may do at most, Station-wide (#3557). Not a Project role: Project roles (Viewer, Contributor, Admin, Owner) say what a person may do in one Project, and neither grants the other. The operator is the Owner, outside both.
-- **Plugin visibility** — which installed plugins one principal may see and compose a Board or a personal agent from (#2067). Installation stays instance-wide: visibility is a *projection* of that one installed set onto one person, derived from the operator's grant record plus the live inventory, never a stored `visible` label. The operator sees everything; anybody else sees only what they have been granted, and a plugin outside their projection is absent from their plugin list rather than flagged. It is a listing and composition projection only — the execution authority for a plugin remains its permission grants, which every invocation rechecks.
+- **Plugin visibility** — which installed plugins one principal may see and compose a Board or a personal agent from (#2067). Installation stays instance-wide: visibility is a *projection* of that one installed set onto one person, derived from the operator's grant record plus the live inventory, never a stored `visible` label. The operator sees everything; anybody else sees only what they have been granted, and a plugin outside their projection is absent from their plugin list rather than flagged. It is a listing, composition and bundle-delivery projection (a hidden plugin's `bundle.js` answers like an absent one) — the execution authority for a plugin remains its permission grants, which every invocation rechecks.
 
 > **MCP passthrough (exception 1):** an ACP-connected External agent's connection can
 > explicitly opt in to receiving Station's stdio MCP tool servers inside its own
@@ -580,7 +582,7 @@ release delivery.
 | What runs an agent, in UI copy | **engine** (Claude Code, Codex, OpenCode, **Station's engine**); never "AI app", "agent app", "built-in assistant", "default assistant" or "harness" |
 | When to say **Session** | only where the execution record is the subject (Activity, session detail); a chat in general copy is a **chat** |
 | Casing in running text | **Task** and **Project**, capital first letter; **Station** with an article ("a Station", "this Station"); **Station Assistant**, **Station Control** and **Orbit** keep their names |
-| The person who runs a Station | **Station operator** on first use, then "operator"; never "Station owner" or "administrator". Project roles keep their names: Viewer, Contributor, Admin, Owner |
+| The person who runs a Station | In what people read, "you" or "whoever runs the Station". **Station operator**, then "operator", is for references and code. Never "Station owner" or "administrator". Project roles keep their names: Viewer, Contributor, Admin, Owner |
 | The computer running Station | **Station**, or "computer" when the physical machine is meant; not "host", "server" or "machine" where Station or the computer is meant |
 | The phone and device control helper | **device helper**; never "device hub" |
 | An engine's sign-in credentials | **account**; never "credential entry" or "credential profile" |
@@ -588,6 +590,75 @@ release delivery.
 
 The wording rules that sit beside this vocabulary, and the gates that keep
 retired terms out of UI copy, are in the [UI copy guide](guides/ui-copy.md).
+
+## Evidence, reviews and gates
+
+The words for what was checked and by whom. The
+[evidence guide](architecture/modules/verification-and-evidence.md#evidence-reviews-and-gates)
+links the code that owns each one.
+
+- **Approval, review, gate** — three different things. An **approval** authorizes an action. A **review** assesses output and names who assessed it. A **gate** evaluates evidence under a policy. A review receipt has no gate verdict, and deciding on a proposed change is a review, not an approval.
+- **Receipt** — a record that binds an operation or evidence to its identity and observed outcome. Some support an authorization or a gate decision; invocation, revision and independent-review receipts need not contain a verdict. Read its type and scope first. Not a summary.
+- **Evidence** — an artifact used to support or refute a claim: command output, readiness records, files, human attestations, tool calls from hosted panels, trust artifacts. A **log** records observations and a **report** presents them; neither shows that they are complete or correct.
+- **Flow run** — the evidence-gated process record for work. It owns gates, verdicts, route-backs, exceptions and reports. Not a Task's status.
+- **Gate verdict** — the outcome of evaluating a gate or Flow run: pass, wait, route-back, block, or exception path.
+- **Route-back** — a verdict that sends work back to an earlier step and keeps the process path. Not a failure when a retry is expected.
+- **Exception** — an accepted deviation recorded for a gate, with a reason and a declared authority. It keeps the missing or failing evidence instead of turning it into a pass. The authority is a label; it does not prove that a person approved it. Not a skip.
+- **NOT_VERIFIED** — a claim nobody has checked, written together with what remains to be checked.
+- **Done** — for gated work, name the pass verdict, the exception or the NOT_VERIFIED state, with its receipt. A finished review can contain failed reviewers, and a finished run does not prove that a gate passed.
+- **Merge readiness** — what Veritas derives: whether a repository change satisfies the configured standards and evidence requirements. Not the same as green CI.
+- **Readiness evidence** — a Veritas readiness record attached to Flow as the Station-asserted claim `governance.merge-readiness`. A ready result is attached as `assumed`; Station's own assertion is never relabelled as independently verified.
+- **Repo standard** — an expectation about a repository that Veritas governs. Changing a protected one needs an attestation.
+- **Governance surface** — the Veritas artifacts, standards, evidence and checks Station uses to govern itself.
+- **Policy class** — a Flow Agents enforcement category, such as workflow steering, quality gate, stop-goal-fit or config protection.
+- **Trust bundle** — an artifact of the Kontour product Surface with claims, evidence, policies and events. A **trust report** is its readable form, with each claim's status. A **transparency gap** is missing, stale, conflicting or insufficient evidence shown there.
+- **Readiness panel, Trust panel, Flow run console** — the Station panes for merge readiness, for trust bundles and reports, and for live Flow run and gate state. State across Kontour products is a **Console projection**; avoid "dashboard" for either.
+- **Commit chooser** — the list above the diff of every file a commit would record, each ticked or not. Not Git's staging area.
+- **Proposed change** — a file or content change suggested by an agent or the system and waiting for a decision. The **decision** approves, rejects or supersedes it.
+
+## Extension packages and catalogues
+
+People see **App**, **Skill** and **Tool server**. These are the developer
+words behind them; the [plugin guide](architecture/modules/plugins.md#follow-an-extension-through-station)
+follows a package through the code.
+
+- **Plugin manifest** — `plugin.json`. In Agent Plugins `1.0` the root is portable and closed, and Station's declarations live in `extensions["io.kontourai.station"]`; the older format is still read. See the [format reference](reference/agent-plugins.md).
+- **Plugin provider** — a server-side contribution from a plugin to one of Station's provider registries, such as embeddings or notification polling. Always write "plugin provider": a bare **Provider** is what agents run on.
+- **Consent tier** — how a requested permission is reviewed: passive, active or trusted. An unknown permission counts as trusted. A declaration or a tier is not a grant; a grant binds the installed content and the host's current decision.
+- **Registry** — the catalogue infrastructure behind sources, not a place people go. Its **items** are plugins, skills, integrations and layouts; the API also lists agents, which have no catalogue in the app. An item can be a draft, installable, installed, disabled, updatable or removed; that state does not say whether an installed plugin is ready to run.
+- **Capability** — always qualify it. **Connection capabilities** are defined under [Connections](#connections). An **Agent capability** is an instruction, tool source or feature an Agent can use; whether it reaches the engine depends on the [capability matrix](../packages/contracts/src/engine-capability-matrix.ts), the permissions and the transport.
+- **Platform mutation** — an operation an agent can see that changes Station, a Project, a plugin or an Agent.
+- **MCP-UI server** — an MCP server that also serves panels for a host to show.
+- **MCP-UI host** — what shows them in a contained frame and mediates their resource and tool access. Interactive Apps need the configured proxy on a different origin; the static fallback is not the same bridge.
+- **Host bridge** — the message channel between such a panel and Station, for start, size, resource reads, tool calls and display mode.
+
+## Knowledge, automations, alerts and checks
+
+- **Knowledge namespace** — a named knowledge collection with a scope and a behavior. A **RAG namespace** is searched by meaning and returned as context; an **injected namespace** is added as rules. Project and personal knowledge have different owners.
+- **Knowledge document** — a stored item with its source, namespace, path, chunk count and metadata.
+- **Scheduled run** — a run an automation produced. A targeted run ends with its turn's final event; an occurrence that came too late is recorded missed instead of run.
+- **Job log** — the scheduler's record of a run: state, and any attempt, output or error. Missing output or an unknown outcome is not success.
+- **Notification** — a stored item for the user, with its own status and optional actions. It informs; an **approval request** asks for a decision. Storing it, delivering it and seeing it are separate events.
+- **Notification provider** — a built-in or plugin source of notifications. It can supply them when polled and handle status and actions for its own items. Not a delivery channel such as Web Push.
+- **Voice session** — a speech-to-speech interaction with a voice service. Not a chat's Session.
+- **Terminal process** — a terminal Station manages, with its Project, folder, status, exit code and history. Not just a shell.
+- **Telemetry** — OpenTelemetry counters, histograms and traces about observed operations. Defining an instrument does not prove that anything records or delivers it.
+- **Verification lane** — a named command or test group. Its result covers only what its checks exercised. A **static gate** checks source, types, formatting, contracts and generated output; `npm run full:regression` is the **full verification gate**. The [testing guide](guides/testing.md) defines both.
+- **Generated artifact** — a file or report a tool produced. Some are tracked and regenerated, others are kept as runtime evidence. Change its source, not the file.
+
+## Words of the Workspace Pane contract
+
+For developers. The [workspace guide](architecture/modules/workspace-surfaces.md#regions-panes-and-hosts)
+defines the Pane descriptor, renderer reference, host adapter, host document,
+runtime, instance and provenance, with the rules between them.
+
+- **Working directory** — the folder a Project uses for file-backed work. Not another word for the Project.
+- **Task workspace binding** — the server's snapshot of a Project's working directory and its Git top level, worktree and branch. Reopening checks it again and reports it `available`, `ambiguous` or `unavailable`.
+- **Project agent scope** — the Agents available in a Project. Without a saved scope, all Agents stay available.
+- **Layout tab** — the older `layout.json` shape: a named area hosting one Pane. It maps onto a pane host with one tab group and is migration input only.
+- **Layout component reference** — says whether a tab hosts a plugin component, a built-in pane or an MCP-UI panel.
+- **Layout action** — an action attached to a layout or tab. Not a slash command.
+- **Navigation restore** — returning to the last Project and layout, remembered per saved Station together with the route a Station switch left.
 
 ## Persisted identity records
 

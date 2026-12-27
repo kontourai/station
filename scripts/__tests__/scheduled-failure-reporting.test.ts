@@ -551,10 +551,12 @@ async function runMainHealth(
   for (const [jobName, definition] of Object.entries(document.jobs)) {
     if (only && !only.includes(jobName)) continue;
     if (!evaluateGithubIf(String(definition.if), github)) continue;
-    started.push(jobName);
     const step = definition.steps.find(
       (candidate) => typeof candidate.with?.script === 'string',
-    ) as Step;
+    ) as Step | undefined;
+    // `retry-nightly` is a shell step; nightly-retry.test.ts runs it.
+    if (!step) continue;
+    started.push(jobName);
     // vm.compileFunction with the main loader hosts the step's dynamic
     // import(), so the script runs as written.
     const fn = vm.compileFunction(
@@ -736,7 +738,12 @@ describe('scheduled workflow failure reporting', () => {
       issues: 'write',
     });
     for (const [name, definition] of Object.entries(document.jobs)) {
-      expect(definition.permissions, name).toBeUndefined();
+      // The Nightly retry may restart runs and nothing else, issues included.
+      expect(definition.permissions, name).toEqual(
+        name === 'retry-nightly' ? { actions: 'write' } : undefined,
+      );
+      if (name === 'retry-nightly')
+        expect(definition.steps.some((step) => step.uses)).toBe(false);
       for (const step of definition.steps) {
         if (!step.uses?.startsWith('actions/checkout@')) continue;
         expect(step.with?.ref).toBe(
@@ -1557,6 +1564,7 @@ describe('scheduled workflows that stop running', () => {
       'report-failure',
       'close-after-success',
       'overdue-schedules',
+      'retry-nightly',
     ]);
     expect(
       own.steps.some((step) => step.uses?.startsWith('actions/checkout@')),

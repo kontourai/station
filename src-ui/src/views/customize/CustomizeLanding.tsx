@@ -51,6 +51,7 @@ import {
   useSignedInEngineNames,
 } from './useCustomizeSummaries';
 import './customize.css';
+import { listNames } from '../../utils/phrases';
 
 const APPS_PATH = APP_DESTINATION_REGISTRY.get('plugins')!.route;
 
@@ -378,8 +379,8 @@ function NeedsYouBanner({ problems }: { problems: ConnectionProblem[] }) {
 function foundWords(names: string[]): string {
   if (names.length === 1) return `Station found ${names[0]}, signed in. `;
   if (names.length === 2)
-    return `Station found ${names[0]} and ${names[1]}, both signed in. `;
-  return `Station found ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}, all signed in. `;
+    return `Station found ${listNames(names)}, both signed in. `;
+  return `Station found ${listNames(names)}, all signed in. `;
 }
 
 /** "Ready to go. Nothing needs you." with a way to start a chat. */

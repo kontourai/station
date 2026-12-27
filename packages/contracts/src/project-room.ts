@@ -59,6 +59,11 @@ export const PROJECT_ROOM_FORBIDDEN_CODE = 'project_room_forbidden';
 export const PROJECT_ROOM_FILES_UNAVAILABLE_CODE =
   'project_room_files_unavailable';
 /**
+ * The 409 code a Project room answers to a new attachment while the computer
+ * Station runs on is almost full. Text messages keep working.
+ */
+export const PROJECT_ROOM_DISK_LOW_CODE = 'project_room_disk_low';
+/**
  * A named channel in a Project. Each channel is one room: `channelId` is that
  * room's `roomId`, which keys its messages, shared note and Agent requests.
  */

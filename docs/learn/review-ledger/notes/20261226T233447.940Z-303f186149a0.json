@@ -1,0 +1,87 @@
+{
+  "revision": "f40c689302545036cfc120ac65042d3ad4ed9df5",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["deploy/public-ingress/README.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/architecture.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/architecture/module-map.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Read the new paragraph against station-runtime.ts: Keep awake starts after the scheduler is there, shutdown stops it first, the cleanup after a failed start stops it before the services it counts, and a second start builds its own.","inputs":["docs/architecture/modules/background-services.md"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"knowledge-index.routes.test.ts: the older documents in the migrate tests now have their Project's record beside them, as on a real older Station. What this page says about migration is unchanged.","inputs":["docs/architecture/modules/knowledge.md","src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/architecture/modules/plugins.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/design/ai-sdk-engine.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/design/connections-onboarding.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/design/extensibility-audit.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/design/hosted-execution-isolation.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/design/mcp-ui-host.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/design/operator-device-access.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/design/principals.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/design/project-membership.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/design/registry-trust-policy.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/design/task-dispatcher.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/guides/agent-configuration.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/guides/connections.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/guides/deployment.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/guides/discord-gateway.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/guides/feature-previews.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"knowledge-index.routes.test.ts: the older documents in the migrate tests now have their Project's record beside them, as on a real older Station. What this page says about migration is unchanged.","inputs":["docs/guides/knowledge.md","src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/guides/plugins.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/guides/self-configuring-agent.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"knowledge-index.routes.test.ts: the older documents in the migrate tests now have their Project's record beside them, as on a real older Station. What this page says about migration is unchanged.","inputs":["docs/plans/memory-and-sources.md","src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Read the Keep awake passage. What counts as work, the setting, the status route and that the request ends with Station are unchanged. station-runtime.ts now also stops Keep awake in the cleanup after a failed start.","inputs":["docs/reference/api.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Read the Keep awake passage. What counts as work, the setting, the status route and that the request ends with Station are unchanged. station-runtime.ts now also stops Keep awake in the cleanup after a failed start.","inputs":["docs/reference/config.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Read the KeepAwakeStatus entry: its fields and the route are unchanged. station-runtime.ts now also stops Keep awake in the cleanup after a failed start; no contract changed.","inputs":["docs/reference/contracts.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/reference/env-vars.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The shipped copy was generated again because the Keep awake section gained one paragraph. Topics, tools and this page's rules are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Read the Keep awake passage. What counts as work, the setting, the status route and that the request ends with Station are unchanged. station-runtime.ts now also stops Keep awake in the cleanup after a failed start.","inputs":["docs/user/settings.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"station-runtime.ts: after a failed start the cleanup now stops Keep awake too. Searched this page for failed starts, the order of stopping and Keep awake: nothing it describes changed.","inputs":["examples/fieldwork-review/README.md","src-server/runtime/bootstrap/station-runtime.ts"]}
+  ]
+}

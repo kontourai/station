@@ -662,6 +662,7 @@ interface KnowledgeDocumentMeta {
   source: 'upload' | 'directory-scan' | 'sync';
   chunkCount: number;
   contentHash?: string;
+  textLost?: true;
   sourceHash?: string;
   createdAt: string;
   updatedAt?: string;
@@ -1304,6 +1305,16 @@ through that boundary too
 const copied = copyPluginIntegrations('/path/to/plugin', '/project/.station/integrations');
 console.log('installed integrations:', copied);
 ```
+
+### `gitCommand(env?: NodeJS.ProcessEnv): string`
+
+The git program to start with `env`: `git`. On a Mac whose only git is Apple's
+stand-in for the developer tools, it is `MISSING_GIT`, a path that does not
+exist, so starting it fails with `ENOENT` as on a computer without git and
+macOS opens no "install the command line developer tools" window. The tool
+folders are looked at on each call, so tools installed later in Apple's
+standard places are used without a restart. Everything in Station that starts
+git names it through this function.
 
 ### `resolveGitInfo(hint?: string)`
 

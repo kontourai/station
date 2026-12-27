@@ -55,6 +55,7 @@ vi.mock('../components/header/useHeaderViewModel', () => ({
 }));
 
 import { Header } from '../components/header/Header';
+import { getHeaderBreadcrumb } from '../components/header/utils';
 import { MOBILE_NAVIGATION_RETURN_KEY } from '../hooks/sectionFocusIntent';
 
 /**
@@ -132,18 +133,18 @@ describe('Header chrome accessibility', () => {
     },
   );
 
-  test('a section breadcrumb with a route behind it is a keyboard link', async () => {
-    breadcrumb = {
-      section: 'Agents',
-      view: { type: 'agent-edit', slug: 'a1' },
-    };
+  test('every breadcrumb with a route behind it is a keyboard link', async () => {
+    // What the app hands to the bar for an agent whose name isn't known yet.
+    breadcrumb = getHeaderBreadcrumb({ type: 'agent-edit', slug: 'a1' });
     render(<Header onNavigate={onNavigate} />);
 
-    const crumb = await screen.findByRole('link', { name: 'Agents' });
-    expect(crumb.getAttribute('role')).toBe('link');
+    const agents = await screen.findByRole('link', { name: 'Agents' });
+    fireEvent.keyDown(agents, { key: 'Enter' });
+    expect(onNavigate).toHaveBeenLastCalledWith({ type: 'agents' });
 
-    fireEvent.keyDown(crumb, { key: 'Enter' });
-    expect(onNavigate).toHaveBeenCalledWith({ type: 'agents' });
+    const section = screen.getByRole('link', { name: 'Customize' });
+    fireEvent.keyDown(section, { key: 'Enter' });
+    expect(onNavigate).toHaveBeenLastCalledWith({ type: 'customize' });
   });
 
   test('a section breadcrumb with NO route is plain text — no role, no tab stop', async () => {

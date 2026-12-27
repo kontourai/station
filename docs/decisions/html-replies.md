@@ -527,6 +527,45 @@ otherwise. No Muse session was run with the server attached, and no Copilot
 CLI was available: the Copilot SDK delivery rests on the SDK 1.0.34 types
 and has not met a live runtime.
 
+#### What a chat shows
+
+A chat records what it was handed, so a person can see it on the chat and
+not only on the Agent. The session resolver writes a receipt beside the
+other capability-delivery receipts
+(`SessionCapabilityDeliveryMetadata.stationTools`,
+`ChatStationToolsReceipt` in `@kontourai/station-contracts/chat-station-tools`)
+from the same resolution that built the start: the `station-control` list the
+start carries, narrowed as a restricted network narrows it, and whether
+Station runs the server in process or the engine holds a per-Session key; or
+the one reason there is none. The reasons it shares with the Agent's row are
+decided in that row's order and worded by one function
+(`stationToolsReasonMessage`), so the two cannot read differently; the
+chat-only reasons are `agent-started`, `not-started-with`, `declined`,
+`station-control` and `delivery-failed`. With the switch off and no record
+on the conversation nothing is written, so such a start is unchanged.
+
+The Session summary's `stationTools` folds that receipt with the tool-server
+receipt of the same `session.started` or `session.configured` event
+(`chatStationTools`): a `station-control` entry the adapter left undelivered
+turns the tools into none, `engine-outdated` for `engine-capability-absent`
+and `delivery-failed` otherwise. The latest start answers, so a restart that
+resolves again replaces it, and a bounded projection fact (`station-tools`)
+keeps the answering event in list reads. It carries tool names, the route and
+a reason, and reaches only clients that may read the Session. **This chat**
+shows it as one row while the preview is on.
+
+Verified by the parity table in
+`src-server/services/agents/__tests__/station-tools-server.test.ts` (eight
+engine families, ten Agent and Station states: the summary equals the
+resolver's list or the row's reason),
+`src-server/services/orchestration/__tests__/session-summary-station-tools.test.ts`
+(chat-only reasons, the engine's refusal, a restart, both projection reads),
+the contract test and the dock and browser tests in `src-ui`. Not verified:
+a live engine session; the refusal fold was exercised with the ACP and
+Muse/Copilot receipt helpers, not a live handshake. A Codex chat with the
+`codex-bound-browser-device-tools` preview is described by its matrix route
+(`session-key`).
+
 #### Engines Station runs itself
 
 The earlier wording, "managed model runtimes", named no provider. It meant

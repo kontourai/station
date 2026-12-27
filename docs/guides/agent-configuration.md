@@ -281,8 +281,10 @@ give the reason: **Off** when **Station tools in chats** is off for this
 Station (with a link to Feature previews), **Needs update** when the engine
 needs an update, **No tools** when no tool is chosen, and **Unavailable** when
 the engine cannot take them or the Station is hosted. Station Assistant's row
-reads **Already included**: it already has every Station tool. A chat another
-agent starts or delegates
+reads **Already included**: it already has every Station tool. Each chat's
+**This chat** details show what that chat was handed, in the same words, and
+link back to this tab ([Station tools in your own chats](self-configuring-agent.md#station-tools-in-your-own-chats)).
+A chat another agent starts or delegates
 never gets the set, and tools that manage Agents, Connections, Projects and
 plugins are not part of it.
 
@@ -768,7 +770,8 @@ badge is the same deduplicated active-attention count shown in the Inbox.
 Concrete approval requests suppress a duplicate lifecycle item for the same
 session. Gate exceptions also suppress that session's lifecycle duplicate;
 gate route-back and blocked items remain separate and offer re-evaluation.
-The Inbox can accept a gate exception, while Survey/Flow gate-review items
+The Inbox leads to a run that waits for a gate exception, which a person
+accepts on the run's page, while Survey/Flow gate-review items
 open the review workbench for decisions and continuation.
 
 The [attention projection](../../src-server/services/projects/attention-projection.ts)
@@ -942,7 +945,13 @@ unattended approval patterns.
 To let an agent run a tool unattended, list it in `unattendedAutoApprove`. For
 a scheduled job, an operator can instead record an unattended tool grant for
 that job alone through `/api/agents/unattended-grants`, keyed by the exact
-runtime tool name (the name a denial quotes).
+runtime tool name. Station's log names it where the call was refused.
+
+A scheduled job that stops at such a tool has **failed**. Its page says what it
+wanted to use and offers **Use its own chat**: later runs then land in a chat,
+where it asks you. Its schedule, past runs and output files stay. The Inbox
+names the automation and the reason only to someone who may open that run;
+push notifications never do.
 
 Example:
 

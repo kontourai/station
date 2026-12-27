@@ -2076,6 +2076,12 @@ function taskWorktreeProjection(
   };
 }
 
+/** The chat a Task is made from. `current` is asked under the store's lock. */
+export interface NewTaskChat {
+  conversationId: string;
+  current(): boolean;
+}
+
 export class TaskGraphService {
   private readCache?: {
     text: string;
@@ -2664,7 +2670,10 @@ export class TaskGraphService {
     clientOrigin?: ClientOrigin,
     taskId: string = crypto.randomUUID(),
     authorize?: () => boolean,
-    options: { workItemProvenance?: 'project-board' } = {},
+    options: {
+      workItemProvenance?: 'project-board';
+      chat?: NewTaskChat;
+    } = {},
   ): Promise<TaskRecord> {
     const created = await this.createTaskRecord(
       input,
@@ -2674,6 +2683,7 @@ export class TaskGraphService {
       options.workItemProvenance
         ? { provenance: options.workItemProvenance, onTaken: 'refuse' }
         : { onTaken: 'refuse' },
+      options.chat,
     );
     return created.task;
   }
@@ -3052,6 +3062,7 @@ export class TaskGraphService {
       /** An open Task for the ref: return it, or throw `TaskWorkItemTakenError`. */
       onTaken: 'return-existing' | 'refuse';
     },
+    chat?: NewTaskChat,
   ): Promise<{ task: TaskRecord; existing: boolean }> {
     const {
       task: preparedTask,
@@ -3123,6 +3134,18 @@ export class TaskGraphService {
         data: {
           ...data,
           tasks: [...data.tasks, task],
+          // As linked by hand: it can be taken back, and binds nothing.
+          workChats: chat?.current()
+            ? [
+                ...data.workChats,
+                {
+                  task: { taskId: task.id, taskCreatedAt: task.createdAt },
+                  conversationId: chat.conversationId,
+                  linked: true,
+                  revision: 1,
+                },
+              ]
+            : data.workChats,
           links: input.shapingSource
             ? [
                 ...data.links,

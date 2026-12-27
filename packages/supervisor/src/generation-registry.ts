@@ -65,6 +65,12 @@ function run(file: string, args: string[]): Promise<RunResult> {
 }
 
 /**
+ * `windowsPowerShellProgram` in packages/shared, which this package does not
+ * depend on: use the modules Windows ships, not PowerShell 7's.
+ */
+const WINDOWS_MODULES = "$env:PSModulePath = $PSHOME + '\\Modules'";
+
+/**
  * PowerShell exits 1 on any failed statement, so the exit code says nothing
  * about whether the process exists. The script prints a sentinel instead:
  * `GONE` only when Get-Process reports no such process; `OK <microseconds>`
@@ -74,6 +80,7 @@ function run(file: string, args: string[]): Promise<RunResult> {
  */
 function windowsFingerprintScript(pid: number): string {
   return [
+    WINDOWS_MODULES,
     "$ErrorActionPreference = 'Stop'",
     `$id = ${pid}`,
     'try { $p = Get-Process -Id $id } catch [Microsoft.PowerShell.Commands.ProcessCommandException] { Write-Output GONE; exit 0 } catch { $p = $null }',
@@ -112,7 +119,7 @@ export async function processCommandLine(pid: number): Promise<string> {
           '-NoProfile',
           '-NonInteractive',
           '-Command',
-          `(Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = ${pid}").CommandLine`,
+          `${WINDOWS_MODULES}; (Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = ${pid}").CommandLine`,
         ])
       : await run('ps', ['-o', 'command=', '-p', String(pid)]);
   return result.code === null && result.stdout ? result.stdout : 'unknown';

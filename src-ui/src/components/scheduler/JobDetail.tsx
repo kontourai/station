@@ -6,17 +6,16 @@ import { relativeTimeAgo } from '../../utils/relativeTime';
 import { durationText, runInstant } from '../../utils/runTime';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { Button } from '../Button';
-import { Dialog } from '../Dialog';
 import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import { StatusChip } from '../StatusChip';
 import {
   Empty,
-  ErrorState,
   ReadFailure,
   SkeletonBlock,
   useRetainedReadFailure,
 } from '../state';
-import { occurrenceOf, runMatchesLink } from './runLink';
+import { RunOutputDialog } from './RunOutputDialog';
+import { lateRunDue, occurrenceOf, runMatchesLink } from './runLink';
 import { useDeepLinkRunFocus } from './useDeepLinkRunFocus';
 import { useRunOutput } from './useRunOutput';
 import './JobDetail.css';
@@ -156,20 +155,6 @@ export function JobDetail({
   // Focus lands on the named run once, and only while it is still unclaimed.
   useDeepLinkRunFocus(autoOpenRun, targetRunId, focusedRunRef, linkArrival);
 
-  // Only output Station fetched is downloadable: a recorded failure message
-  // and a failed read are not the run's output.
-  const handleDownload = () => {
-    const { selected } = output;
-    if (selected?.view.kind !== 'text') return;
-    const blob = new Blob([selected.view.content], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${selected.run.sourceId || 'run'}-${selected.run.attempt}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   // Runs held from an earlier answer keep their place under the one held note
   // ("From 4:52 PM · Refresh", or "Offline · from 4:52 PM"); the failure row is
   // only for a read with nothing to show.
@@ -220,9 +205,10 @@ export function JobDetail({
           {reversedRuns.map((r) => {
             const visual =
               r.metadata?.schedulerState === 'indeterminate'
-                ? ({ tone: 'attention', label: 'Indeterminate' } as const)
+                ? runStatusVisual('outcome_unknown')
                 : runStatusVisual(r.status);
             const focused = r.runId === targetRunId;
+            const due = lateRunDue(r);
             return (
               <Fragment key={r.runId}>
                 <tr
@@ -240,7 +226,11 @@ export function JobDetail({
                   data-run-id={r.runId}
                   tabIndex={focused ? -1 : undefined}
                 >
-                  <td>{runInstant(Date.parse(r.startedAt), { date: true })}</td>
+                  <td>
+                    {runInstant(Date.parse(r.startedAt), { date: true })}
+                    {due &&
+                      ` (was due ${runInstant(Date.parse(due), { date: true })})`}
+                  </td>
                   {/* No aria-label/title here: the status word is now visible
                     text inside the cell, and an element name overrides its
                     contents — labelling this "Failed" would have hidden the
@@ -313,45 +303,7 @@ export function JobDetail({
           })}
         </tbody>
       </table>
-      {output.selected && (
-        // Was a hand-rolled overlay: no focus trap, no Escape, no focus
-        // restoration — a dialog in appearance only. On the shared `Dialog` it
-        // gets all three, plus the one dialog chrome (SHELL-02).
-        <Dialog
-          title="Run output"
-          subtitle={displayName}
-          closeLabel="Close run output"
-          onClose={output.close}
-          size="lg"
-          footer={
-            <Button
-              variant="primary"
-              onClick={handleDownload}
-              disabled={output.selected.view.kind !== 'text'}
-            >
-              Download
-            </Button>
-          }
-        >
-          {output.selected.view.kind === 'loading' ? (
-            <SkeletonBlock count={3} label="Loading run output" />
-          ) : output.selected.view.kind === 'error' ? (
-            <ErrorState
-              variant="compact"
-              title="Couldn't load output"
-              onRetry={() => {
-                if (output.selected) void output.open(output.selected.run);
-              }}
-            />
-          ) : (
-            <pre className="schedule__output-modal-body">
-              {output.selected.view.kind === 'text'
-                ? output.selected.view.content
-                : output.selected.view.text}
-            </pre>
-          )}
-        </Dialog>
-      )}
+      <RunOutputDialog output={output} subtitle={displayName} />
     </div>
   );
 }

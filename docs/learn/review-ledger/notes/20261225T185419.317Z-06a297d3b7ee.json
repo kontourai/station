@@ -1,0 +1,53 @@
+{
+  "revision": "03ed79142ac529d9809155b01913649b6853c539",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Updated merge-queue composition prose to reflect that heavy CodeQL runs post-merge on main pushes and daily schedule rather than blocking merge_group.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Updated Local CodeQL SARIF policy for coalesced main-push, daily schedule (11 9 * * * UTC), and manual dispatch triggers; removed gate-change prose; documented PR/merge_group CodeQL skip while Dependency review continues to run.","inputs":["docs/guides/dependency-security.md",".github/workflows/nightly.yml",".github/workflows/security-analysis.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Updated Main: Qualification cadence section to reflect six-hourly schedule (17 */6 * * *) and manual dispatch (including Main: Qualify landed repair) without per-push qualification storms.","inputs":["docs/guides/releasing.md",".github/workflows/main-qualification.yml",".github/workflows/nightly.yml","scripts/__tests__/actionlint-gate.test.ts","scripts/__tests__/promotion-full-regression-workflow.test.ts","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Updated main-qualification.yml and security-analysis.yml inventory rows, Main: Qualification scheduling prose, and Nightly source-gate receipt prose for exact-SHA merge_group or push-to-main ci.yml statics receipts.","inputs":["docs/guides/testing.md",".github/workflows/main-qualification.yml","scripts/__tests__/ci-workflow-contract.test.ts","scripts/actionlint-gate.mjs","scripts/ci-merge-group-verdict.mjs","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked against security-analysis.yml and actionlint-gate.mjs changes; document makes no claims about CodeQL triggers, gate-change, or security-analysis job guards.","inputs":["docs/guides/delegation-attempt-claims.md",".github/workflows/security-analysis.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked against security-analysis.yml and actionlint-gate.mjs changes; document makes no claims about CodeQL triggers or security-analysis job guards.","inputs":["docs/guides/home-transfer-controller.md",".github/workflows/security-analysis.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked against nightly.yml receipt step wording update; build-ios, build-android, and Nightly mobile release claims remain accurate.","inputs":["docs/guides/mobile-release.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked against nightly.yml receipt step wording update; native release staging and publishing contracts are unchanged.","inputs":["docs/guides/native-releases.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked against nightly.yml receipt step wording update; Nightly retry policy, cohort staging, and test-gate failure semantics are unchanged.","inputs":["docs/guides/nightly.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked against security-analysis.yml and actionlint-gate.mjs changes; document makes no claims about CodeQL triggers or gate-change.","inputs":["docs/guides/private-runner-partition.md",".github/workflows/security-analysis.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked against security-analysis.yml and actionlint-gate.mjs changes; document makes no claims about CodeQL triggers or security-analysis topology.","inputs":["docs/guides/product-law-authoring.md",".github/workflows/security-analysis.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked against nightly.yml and actionlint-gate.mjs changes; release ring admission and Nightly promotion rules are unchanged.","inputs":["docs/guides/release-rings.md",".github/workflows/nightly.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked against security-analysis.yml and actionlint-gate.mjs changes; directory layout and workflow locations remain accurate.","inputs":["docs/guides/repository-layout.md",".github/workflows/security-analysis.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Checked against nightly.yml receipt step wording update; store entry publication claims are unaffected.","inputs":["docs/guides/store-entry.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Checked against nightly.yml receipt step wording update; store listing claims are unaffected.","inputs":["docs/guides/store-listing.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked against security-analysis.yml and actionlint-gate.mjs changes; work board security claims are unaffected.","inputs":["docs/guides/work-board-security.md",".github/workflows/security-analysis.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked against security-analysis.yml and actionlint-gate.mjs changes; workspace package boundaries are unaffected.","inputs":["docs/guides/workspace-packages.md",".github/workflows/security-analysis.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/reference/station-weight.md","note":"Checked against nightly.yml receipt step wording update; station-weight still runs after Nightly's test-gate succeeds on main.","inputs":["docs/reference/station-weight.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked against docs/guides/testing.md edits; daily-driver qualification schedule and scope are unaffected.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked against docs/guides/testing.md, docs/guides/code-quality.md, and vitest-resource-manifest.mjs (removed deleted security-analysis-gate-change.test.ts entry); all script rules and links remain accurate.","inputs":["scripts/AGENTS.md","docs/guides/code-quality.md","docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Checked against vitest-resource-manifest.mjs, nightly.yml, and docs/guides/testing.md; script inventory patterns and workflow references remain accurate.","inputs":["scripts/README.md",".github/workflows/nightly.yml","docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked against docs/guides/testing.md edits; server routing and boundary rules are unaffected.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked against docs/guides/testing.md edits; UI routing and boundary rules are unaffected.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked against docs/guides/testing.md edits; test harness and fixture policy references remain accurate.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

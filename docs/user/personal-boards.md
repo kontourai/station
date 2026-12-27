@@ -43,7 +43,10 @@ remain available.
 Choose **New Board** in the Apps launcher (see Browse Apps above); the command
 palette has no entry for it. Rename a Board from its row's **⋯** menu in **Apps** (on a phone, open
 the navigation drawer first; on the collapsed rail, expand the sidebar first).
-**Apps** has no **+**: **Discover** finds apps to add. Start with
+**Apps** has no **+**: **Discover** finds apps to add. Only the Station's
+operator adds, updates, configures or removes apps; anyone else sees **Ask to
+add** in Discover and Library, which sends the operator a request with the app's
+Git URL. Start with
 **Daily brief**, **Project watch**, **Review desk**, or **Start blank**. Project
 watch asks you to choose an available Project first.
 
@@ -59,7 +62,9 @@ offers no Retry when the failure is a refusal that trying again cannot change
 are listed, whether they never loaded or the last answer was an empty list, the
 section says **Offline** instead and asks again when the connection returns. If
 a refresh fails after the Apps were already listed, the list stays and a quiet
-note offers **Refresh**.
+note offers **Refresh**. While Station can't be reached, the section says
+nothing about it: the connection state at the top does, and the list loads again
+when Station returns.
 
 Use **Edit Board** to change its name and description, add or remove sections,
 and choose half or full width. Under **Sections**, each row previews its

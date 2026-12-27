@@ -164,6 +164,16 @@ temporaries at least 24 hours old that are not hard-linked as a lock and name
 no live owner. Results are counted as `station.file_mutation_lock.orphan_temporaries`
 and logged once when anything is found.
 
+A lock names a live owner, so no other process may clear it. If a release
+fails part-way (a full disk, a used-up quota, a refused permission), the owning
+process remembers the random token of the lock, guard or claim it could not
+remove. Its next acquisition takes that file back, and a background retry frees
+it for other processes, at most one second apart. Only an exact token match
+allows this: another live process's lock, or one written under a reused process
+id, is never touched. The failure is logged once with the file name and the
+system error code. If the process exits first, its files name a dead owner and
+any acquirer reclaims them.
+
 A caller-supplied `maxBytes` limits the serialized document; there is no default
 byte cap. Serialization happens before that size check. Schema validation,
 path/root authority and appropriate input limits remain with the owning service.

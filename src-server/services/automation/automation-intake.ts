@@ -20,6 +20,7 @@ import {
   automationAuthorityFingerprint,
   automationIntentId,
   automationPolicyFingerprint,
+  automationThreadCloseMessage,
 } from './automation-intent.js';
 import type {
   AutomationLedger,
@@ -227,6 +228,20 @@ export function recordAutomationEvent(input: {
     closings: closing.flatMap((rule) => {
       const episodeKey = automationEpisodeKey(rule, event);
       return episodeKey ? [{ ruleId: rule.id, episodeKey }] : [];
+    }),
+    threadCloseNotices: closing.flatMap((rule) => {
+      if (rule.mode !== 'live' || rule.action.kind !== 'post-to-thread')
+        return [];
+      const episodeKey = automationEpisodeKey(rule, event);
+      if (!episodeKey) return [];
+      return [
+        {
+          ruleId: rule.id,
+          episodeKey,
+          threadId: rule.action.threadId,
+          message: automationThreadCloseMessage(rule, event, '{{episodeId}}'),
+        },
+      ];
     }),
     decisions: input.source
       ? matched.flatMap((rule): RuleDecisionCandidate[] => {

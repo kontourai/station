@@ -86,6 +86,7 @@ import { registerToolServerOAuthCapability } from '../../services/plugins/tool-s
 import { sharedUntrustedContentLedger } from '../../services/plugins/untrusted-content-policy.js';
 import { UntrustedConversationMarks } from '../../services/plugins/untrusted-conversation-marks.js';
 import { deriveWorkspaceHomeRoleStatus } from '../../services/plugins/workspace-home-role-service.js';
+import { KeepAwake } from '../../services/power/keep-awake.js';
 import { ProjectManifestStore } from '../../services/projects/project-manifest-store.js';
 import { createProjectMembershipRuntime } from '../../services/projects/project-membership-runtime.js';
 import { createProjectNativeToolLoader } from '../../services/projects/project-native-tools.js';
@@ -212,7 +213,10 @@ import {
   credentialProfileEnvForHome,
 } from '../../providers/app-home/credential-profile-env.js';
 import { normalizeCredentialProfileRegistry } from '../../providers/app-home/credential-profile-registry.js';
-import { BedrockModelCatalog } from '../../providers/llm/bedrock-models.js';
+import {
+  BedrockModelCatalog,
+  ProviderOutOfReachError,
+} from '../../providers/llm/bedrock-models.js';
 import { disposeRetainedPreparedPluginProviders } from '../../providers/registries/registry.js';
 import { selectCredentialFromSettings } from '../../routes/connections/app-home.js';
 import type { BuildProvenanceSnapshot } from '../../routes/system/build-provenance.js';
@@ -273,6 +277,7 @@ import { EventStore } from '../../services/orchestration/event-store.js';
 import { ExternalSessionHistorySettingsStore } from '../../services/orchestration/external-session-history-settings.js';
 import { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import { OrchestrationStreamPresence } from '../../services/orchestration/orchestration-stream-presence.js';
+import { settleOutsideConversationsChoice } from '../../services/orchestration/outside-conversations-choice.js';
 import type { ProjectTaskRoomRuntime } from '../../services/orchestration/project-task-room-runtime.js';
 import { projectSessionLifecycle } from '../../services/orchestration/session-lifecycle-service.js';
 import { PeerCredentialStore } from '../../services/peers/peer-credential-store.js';
@@ -282,6 +287,10 @@ import type { MCPService } from '../../services/plugins/mcp-service.js';
 import { FocusPresence } from '../../services/presence/focus-presence.js';
 import type { FileTreeService } from '../../services/projects/file-tree-service.js';
 import type { LayoutService } from '../../services/projects/layout-service.js';
+import {
+  ProjectCreationService,
+  requestedProjectPublisher,
+} from '../../services/projects/project-creation-service.js';
 import { localProjectIdFor } from '../../services/projects/project-local-id.js';
 import { ProjectResourceResolver } from '../../services/projects/project-resource-resolver.js';
 import type { ProjectService } from '../../services/projects/project-service.js';
@@ -420,6 +429,11 @@ class RuntimeConfigurationChangedError extends Error {
     super('Runtime configuration changed while agents were being reloaded.');
   }
 }
+
+/** Waits between tries to build Agents whose provider was away. */
+const LEFT_OUT_RETRY_DELAYS_MS = [
+  1_000, 5_000, 30_000, 120_000, 300_000,
+] as const;
 
 /** Reloads one plugin activation may use when settings change under it. */
 const PLUGIN_ACTIVATION_RELOAD_PASSES = 3;
@@ -631,6 +645,7 @@ import {
   createRuntimeFrameworkModel,
   ManagedModelUnavailableError,
   resolveDefaultManagedModelHint,
+  resolveManagedModelBinding,
   resolveRuntimeEmbeddingProvider,
   resolveRuntimeVectorDbProvider,
 } from '../plugins/runtime-provider-resolution.js';
@@ -913,6 +928,10 @@ export class StationRuntime {
   private agentConfigurationMutationsClosed = false;
   /** The external engine the built-in Agent last bound to, if any. */
   private boundBuiltinEngine: BuiltinAgentEngineBinding | null = null;
+  /** Agents that could not be built, `default` for the Assistant. */
+  private agentsLeftOut = new Set<string>();
+  private leftOutRetry: NodeJS.Timeout | undefined;
+  private leftOutRetryAttempt = 0;
   private readonly builtinEngineRecheck = new BuiltinEngineRecheck({
     awaitsCheck: async () =>
       this.builtinEngineAwaitsCheck(
@@ -1006,6 +1025,7 @@ export class StationRuntime {
   private readonly sessionExitFinalizations = new Set<Promise<void>>();
   private readonly assignmentClaimUpdates = new Set<Promise<void>>();
   private schedulerService?: SchedulerService;
+  private keepAwake?: KeepAwake;
   private kitLifecycleReady: Promise<void> = Promise.resolve();
   private notificationService?: NotificationService;
   private projectTaskRoomRuntime?: ProjectTaskRoomRuntime;
@@ -2714,6 +2734,7 @@ export class StationRuntime {
       });
       const services = createRuntimeServiceBundle({
         projectHomeDir,
+        tasks: () => this.taskGraphService.listTasks(),
         port: this.port,
         host: this.host,
         logger: this.logger,
@@ -4199,7 +4220,11 @@ export class StationRuntime {
       const staged = transaction.preparationState;
       const prepared = await this.preparePersistedAgentInstance(slug, staged);
       // Its record changed on disk: the reload that follows builds it anew.
-      if (!isDeepStrictEqual(prepared.spec, this.agentSpecs.get(slug))) return;
+      if (
+        before.agent &&
+        !isDeepStrictEqual(prepared.spec, this.agentSpecs.get(slug))
+      )
+        return;
       this.publishStagedPersistedAgent(
         slug,
         this.agentMetadataMap.get(slug),
@@ -4835,6 +4860,7 @@ export class StationRuntime {
   }
 
   private applyPersistedNetworkConfiguration(config: AppConfig): void {
+    this.keepAwake?.configure(config);
     void lanListenersFor(this.configLoader).configure(config);
     void lanDiscoveryFor(this.configLoader).configure(config);
     this.usageTelemetry?.reconfigure(config, true);
@@ -4959,11 +4985,143 @@ export class StationRuntime {
       settledConnections ??
         (await this.listEngineConnections(RELOAD_ENGINE_CHECK_TIMEOUT_MS)),
     );
-    await this.rebuildDefaultAgent(
-      appConfig,
-      builtinEngineBinding,
-      composition,
+    try {
+      await this.rebuildDefaultAgent(
+        appConfig,
+        builtinEngineBinding,
+        composition,
+      );
+      this.agentLoaded('default');
+    } catch (error) {
+      // Its provider or model is the matter: the other Agents go on.
+      if (!(error instanceof ManagedModelUnavailableError)) throw error;
+      this.logger.error('Failed to load agent', { agent: 'station', error });
+      for (const agents of [
+        this.activeAgents,
+        this.agentTools,
+        this.agentHooksMap,
+        this.agentFixedTokens,
+        this.memoryAdapters,
+      ] as Array<Map<string, unknown>>)
+        agents.delete('default');
+      this.agentLeftOut('default', error);
+    }
+  }
+
+  private agentLoaded(slug: string): void {
+    this.agentsLeftOut?.delete(slug);
+    this.agentActivationFailures?.delete(slug === 'default' ? 'station' : slug);
+  }
+
+  private agentActivationFailure(slug: string) {
+    // A reload may have loaded it before its next try.
+    const key = slug === 'station' ? 'default' : slug;
+    if (this.agentsLeftOut?.has(key) && this.activeAgents.has(key))
+      this.agentLoaded(key);
+    return this.agentActivationFailures?.get(slug);
+  }
+
+  /**
+   * Says in an Agent's place why it isn't there, and tries it again. Only
+   * the Assistant (`default`) is tried again whatever the matter is.
+   */
+  private agentLeftOut(slug: string, error: unknown): void {
+    const model = error instanceof ManagedModelUnavailableError;
+    if (slug !== 'default' && !model) return;
+    this.agentActivationFailures ??= new Map();
+    this.agentActivationFailures.set(slug === 'default' ? 'station' : slug, {
+      reason: model
+        ? `${error.message}${error.cause instanceof ProviderOutOfReachError ? ' It tries again by itself.' : ''}`
+        : "Station couldn't start its Assistant. It tries again by itself.",
+      at: new Date().toISOString(),
+    });
+    this.agentsLeftOut ??= new Set();
+    this.agentsLeftOut.add(slug);
+    this.leftOutRetryAttempt = 0;
+    this.scheduleLeftOutRetry();
+  }
+
+  private scheduleLeftOutRetry(): void {
+    clearTimeout(this.leftOutRetry);
+    if (this.agentConfigurationMutationsClosed) return;
+    const delay =
+      LEFT_OUT_RETRY_DELAYS_MS[
+        Math.min(this.leftOutRetryAttempt, LEFT_OUT_RETRY_DELAYS_MS.length - 1)
+      ];
+    this.leftOutRetry = setTimeout(() => void this.retryLeftOut(), delay);
+    this.leftOutRetry.unref();
+  }
+
+  /** Whether nothing is left to build: it was loaded, removed or moved. */
+  private leftOutIsSettled(slug: string): boolean {
+    const metadata = this.agentMetadataMap.get(slug);
+    return (
+      this.activeAgents.has(slug) ||
+      (slug === 'default'
+        ? this.boundBuiltinEngine !== null
+        : !metadata || hasNoStationEngineInstanceToBuild(metadata))
     );
+  }
+
+  /** Asks the provider of an Agent left out, and changes nothing. */
+  private async askLeftOutProvider(slug: string): Promise<void> {
+    const listProviderConnections = () =>
+      this.providerService.listProviderConnections();
+    const spec =
+      slug === 'default'
+        ? {
+            model:
+              resolveDefaultManagedModelHint(
+                this.appConfig,
+                listProviderConnections(),
+              ) ?? '',
+          }
+        : await this.configLoader.loadAgent(slug);
+    const patient = (catalog: BedrockModelCatalog | undefined) =>
+      catalog && {
+        answerWithinMs: catalog.answerWithinMs,
+        resolveModelId: (modelId: string) =>
+          catalog.resolveModelId(modelId, { patient: true }),
+      };
+    await resolveManagedModelBinding(spec, {
+      appConfig: this.appConfig,
+      modelCatalog: this.modelCatalog && {
+        ...patient(this.modelCatalog)!,
+        forRegion: (region) => patient(this.modelCatalog?.forRegion(region))!,
+      },
+      listProviderConnections,
+    });
+  }
+
+  /** Builds each Agent left out alone; the others keep running as they are. */
+  private async retryLeftOut(): Promise<void> {
+    const attempt = this.leftOutRetryAttempt + 1;
+    for (const slug of [...this.agentsLeftOut]) {
+      try {
+        // Chats and settings wait for the queue below, never for a provider.
+        if (!this.leftOutIsSettled(slug)) await this.askLeftOutProvider(slug);
+        await this.serializeAgentConfigurationAccess(async () => {
+          if (this.leftOutIsSettled(slug)) return this.agentLoaded(slug);
+          // A change is being loaded, and that builds the Agent as well.
+          if (this.getStableAgentConfigurationRevision() === null) return;
+          await this.rebuildAgentWithLateTools(slug);
+          this.agentLoaded(slug);
+          this.logger.info('Agent loaded after an earlier failure', {
+            agent: slug,
+          });
+          this.emitAgentsChanged();
+        });
+      } catch (error) {
+        this.logger.warn('An Agent left out is still unavailable', {
+          agent: slug,
+          error,
+        });
+        // The reason may be another one by now.
+        this.agentLeftOut(slug, error);
+      }
+    }
+    this.leftOutRetryAttempt = attempt;
+    if (this.agentsLeftOut.size > 0) this.scheduleLeftOutRetry();
   }
 
   private async rebuildDefaultAgent(
@@ -5598,6 +5756,17 @@ export class StationRuntime {
           configLoader: this.configLoader,
           storageAdapter: this.storageAdapter,
           repositoryAcquisitions: this.repositoryAcquisitions,
+          finishProjectCreations: () =>
+            new ProjectCreationService(
+              this.configLoader.getProjectHomeDir(),
+              this.storageAdapter,
+            ).finishInterrupted(
+              requestedProjectPublisher(
+                this.projectService,
+                this.repositoryAcquisitions,
+              ),
+              (slug) => this.projectService.completeProject(slug),
+            ),
           validateProjectTools: async (slug, spec, input) => {
             this.assertAgentMayWork(slug);
             const policy = new ToolLibraryService(
@@ -5736,6 +5905,7 @@ export class StationRuntime {
           onAgentConfigurationReady: (revisions) =>
             this.recordLoadedConfigurationRevisions(revisions),
           guardDefaultAgentTools: (tools) => this.guardDefaultAgentTools(tools),
+          agentLeftOut: (slug, error) => this.agentLeftOut(slug, error),
           replaceTemplateVariables: (text, agentName) =>
             this.replaceTemplateVariables(text, agentName),
           checkBedrockCredentials: async () => {
@@ -5773,6 +5943,17 @@ export class StationRuntime {
             ).catch((error: unknown) => {
               this.logger.warn(
                 'Could not carry the server log approval preview choice into its setting.',
+                { error },
+              );
+            });
+            // Until it is written down, a missing value reads as off; the
+            // next start tries again.
+            await settleOutsideConversationsChoice(
+              projectHomeDir,
+              this.configLoader,
+            ).catch((error: unknown) => {
+              this.logger.warn(
+                'Could not write down whether to follow conversations outside projects.',
                 { error },
               );
             });
@@ -6252,6 +6433,10 @@ export class StationRuntime {
       }
     };
 
+    // First, as in shutdown(). A retry builds its own: this one counts the
+    // automations of the scheduler that goes away below.
+    await attempt(() => this.keepAwake?.stop());
+    this.keepAwake = undefined;
     this.failedInitializationOrchestration = this.orchestrationService;
     await attempt(() => this.orchestrationService?.shutdown());
     await attempt(() => this.retireFailedSearch());
@@ -6636,6 +6821,14 @@ export class StationRuntime {
       transcripts: this.orchestrationService,
     });
     if (this.searchAdmissionStopped) this.runtimeSearch.stop();
+    // A hosted deployment's machine is not its tenants' to keep awake.
+    if (!isHostedTenantExecutionRequired() && !this.keepAwake) {
+      this.keepAwake = new KeepAwake({ logger: this.logger });
+      this.keepAwake.configure(this.appConfig);
+      this.keepAwake.watch('chats', () =>
+        this.orchestrationService.countWorkingSessions(),
+      );
+    }
     const localMedia = composeLocalMedia(this.configLoader.getProjectHomeDir());
     const {
       schedulerService,
@@ -6753,6 +6946,7 @@ export class StationRuntime {
       delegationAttemptClaims: this.delegationAttemptClaims,
       orchestrationService: this.orchestrationService,
       resourcePosture: this.resourcePosture,
+      keepAwake: this.keepAwake,
       nativeForkStoredReadBinder: this.nativeForkStoredReadBinder,
       orchestrationEventStore: this.orchestrationEventStore,
       operationalEventPublisher: this.operationalEventPublisher,
@@ -6787,7 +6981,7 @@ export class StationRuntime {
       getAgentConfigurationRevision: () =>
         this.getStableAgentConfigurationRevision(),
       getAgentActivationFailure: (slug: string) =>
-        this.agentActivationFailures?.get(slug),
+        this.agentActivationFailure(slug),
       reloadAgents: async () => this.reloadAgents(),
       applyAgentConfigurationMutation: (operation, options) =>
         this.applyAgentConfigurationMutation(operation, options),
@@ -6828,6 +7022,8 @@ export class StationRuntime {
         this.describePluginAgentEngineChoice(),
     });
     this.schedulerService = schedulerService;
+    this.keepAwake?.watch('automations', () => schedulerService.countRunning());
+    this.keepAwake?.start();
     this.notificationService = notificationService;
     this.kitLifecycleReady = kitLifecycleReady;
     this.projectTaskRoomRuntime = projectTaskRoomRuntime;
@@ -6949,7 +7145,7 @@ export class StationRuntime {
         this.agentActivationsInFlight?.has(slug) === true ||
         this.agentsAwaitingReconciliation?.get(slug)?.expected === 'present',
       getAgentActivationFailure: (slug: string) =>
-        this.agentActivationFailures?.get(slug),
+        this.agentActivationFailure(slug),
       commitAgentConfigurationRead: (expectedRevision, operation) =>
         this.commitAgentConfigurationRead(expectedRevision, operation),
       reloadAgents: () => this.reloadAgents(),
@@ -7547,6 +7743,7 @@ export class StationRuntime {
   }
 
   private async runShutdown(): Promise<void> {
+    this.keepAwake?.stop();
     this.stopWorktreeSizes?.();
     this.stopWorktreeSizes = undefined;
     this.stopConversationTitleGeneration?.();
@@ -7591,6 +7788,7 @@ export class StationRuntime {
       await this.initializeInFlight.catch(() => {});
     }
     this.stopObservingRuntimeConfigurationSources();
+    clearTimeout(this.leftOutRetry);
     this.agentConfigurationMutationsClosed = true;
     await this.shutdownAfterConfigurationDrain();
   }
@@ -7757,11 +7955,10 @@ export class StationRuntime {
     } catch (error) {
       failures.push(error);
     }
-    if (this.runtimeSearch) {
-      const retirement = await this.runtimeSearch.close();
-      if (retirement.state !== 'closed')
-        failures.push(new Error('Task search reader shutdown pending'));
-    }
+    // Ends beside the teardown below and is joined after all of it: it only
+    // reads the Task file and answers nobody any more, so neither the stores
+    // nor the home lease wait for a reader that is slow to end.
+    const searchRetirement = this.runtimeSearch?.close();
     try {
       await this.browserService?.shutdown();
       this.browserService = undefined;
@@ -7991,6 +8188,8 @@ export class StationRuntime {
         }
       }
     }
+    if (searchRetirement && (await searchRetirement).state !== 'closed')
+      failures.push(new Error('Task search reader shutdown pending'));
     if (failures.length === 1) throw failures[0];
     if (failures.length > 1) {
       throw new AggregateError(

@@ -5,6 +5,7 @@ import type { AgentConfigurationMutationRunner } from '../../runtime/types.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { PluginBrowserRecovery } from '../../services/plugins/plugin-browser-recovery.js';
+import { recordRolloutInstallAttribution } from '../../services/plugins/plugin-install-attribution.js';
 import {
   installPluginFromSource,
   type PluginInstallTransactionDeps,
@@ -15,13 +16,14 @@ import {
   updateCommand,
 } from '../../services/plugins/plugin-rollout.js';
 import type { RolloutRuntime } from '../../services/plugins/plugin-rollout-checks.js';
+import { errorMessage } from '../schemas/schemas.js';
 import { commandChoiceOnly } from '../working-directory-authority.js';
 import { capturePluginConfigurationMutation } from './plugin-configuration-activation.js';
 import {
   operatorOnly,
   type PluginPrincipalResolution,
 } from './plugin-identity-enumeration.js';
-import { personOnly } from './plugin-person-approval.js';
+import { stationPluginOperatorOnly } from './plugin-operator-authority.js';
 
 export interface RolloutServices extends RolloutRuntime {
   preview: FeaturePreviewSelector;
@@ -99,6 +101,18 @@ export function registerPluginRolloutRoutes(
               throw new ReleaseRefusal(
                 'No installation selected. Review Apps.',
               );
+            // Authority model v2 §4.3: the update keeps its original installer,
+            // or names the rollout service. Display data: never fails it.
+            try {
+              await recordRolloutInstallAttribution(
+                deps.projectHomeDir,
+                selection.manifest.name,
+              );
+            } catch (error) {
+              deps.logger.warn('Plugin install attribution was not recorded', {
+                error: errorMessage(error),
+              });
+            }
             return {
               generation: selected.generation,
               pending: mutation.activation?.status === 'pending',
@@ -121,7 +135,7 @@ export function registerPluginRolloutRoutes(
   }
   app.post(
     '/:name/releases',
-    personOnly('configure plugin updates'),
+    stationPluginOperatorOnly('configure plugin updates'),
     commandChoiceOnly,
     operatorOnly(
       deps.visibility,
@@ -175,7 +189,7 @@ export function registerPluginRolloutRoutes(
   );
   app.use(
     '/:name/update',
-    personOnly('update a plugin'),
+    stationPluginOperatorOnly('update a plugin'),
     commandChoiceOnly,
     async (c, next) => {
       if (c.req.method === 'POST' && manager && enabled()) {

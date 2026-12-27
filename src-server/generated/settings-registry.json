@@ -201,7 +201,7 @@
     {
       "id": "experimental-flow",
       "label": "Flow delivery preview",
-      "help": "Opt in to experimental Flow delivery plans and setup tools in Coding.",
+      "help": "Opt in to experimental Flow delivery plans and setup tools, under Add a pane in a Project’s Files.",
       "scope": "device",
       "section": "developer-tools",
       "route": "/settings?view=developer-tools&highlight=experimental-flow",
@@ -210,7 +210,7 @@
     {
       "id": "experimental-readiness",
       "label": "Veritas readiness preview",
-      "help": "Opt in to experimental Veritas readiness and setup tools in Coding.",
+      "help": "Opt in to experimental Veritas readiness and setup tools, under Add a pane in a Project’s Files.",
       "scope": "device",
       "section": "developer-tools",
       "route": "/settings?view=developer-tools&highlight=experimental-readiness",
@@ -582,6 +582,15 @@
       "section": "permissions",
       "route": "/settings?view=permissions&highlight=chat-server-log-approval",
       "configKey": "chatServerLogApproval"
+    },
+    {
+      "id": "keep-awake",
+      "label": "Keep this computer awake while agents work",
+      "help": "Counts chats that are replying, their background tasks and automations, but not a chat that waits for you.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=keep-awake",
+      "configKey": "keepAwakeWhileAgentsWork"
     },
     {
       "id": "default-model",

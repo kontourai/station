@@ -201,7 +201,7 @@ jobs:
           set -euo pipefail
           if [[ ! -x /bin/zsh ]]; then
             bootstrap="$RUNNER_TEMP/install-ci-ubuntu-packages.sh"
-            curl --fail --silent --show-error --connect-timeout 10 --max-time 20 --retry 2 --retry-max-time 40 \
+            curl --fail --silent --show-error --connect-timeout 10 --max-time 20 --retry 6 --retry-max-time 120 \
               "https://raw.githubusercontent.com/${BOOTSTRAP_SOURCE_REPOSITORY}/${BOOTSTRAP_SOURCE_SHA}/scripts/install-ci-ubuntu-packages.sh" \
               --output "$bootstrap"
             printf 'Ubuntu bootstrap workflow source: %s@%s\n' "$BOOTSTRAP_SOURCE_REPOSITORY" "$BOOTSTRAP_SOURCE_SHA"
@@ -265,7 +265,15 @@ jobs:
 
       - name: List failing test files
         if: failure()
+        env:
+          PART: Ordinary corpus ${{ matrix.slice }}
         run: |
+          # The log exists only once the tests have started.
+          if [[ ! -e "$RUNNER_TEMP/full-regression.log" ]]; then
+            echo "::error title=Tests did not run::$PART stopped before its tests started, so this run says nothing about them."
+            echo "**$PART: its tests did not run.** The job stopped before they started; see its first failed step." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           grep -E '^[[:space:]]*(FAIL|×)[[:space:]]' "$RUNNER_TEMP/full-regression.log" \
             | sort -u > "$RUNNER_TEMP/full-regression-failures.txt" || true
 
@@ -369,7 +377,7 @@ jobs:
           set -euo pipefail
           if [[ ! -x /bin/zsh ]]; then
             bootstrap="$RUNNER_TEMP/install-ci-ubuntu-packages.sh"
-            curl --fail --silent --show-error --connect-timeout 10 --max-time 20 --retry 2 --retry-max-time 40 \
+            curl --fail --silent --show-error --connect-timeout 10 --max-time 20 --retry 6 --retry-max-time 120 \
               "https://raw.githubusercontent.com/${BOOTSTRAP_SOURCE_REPOSITORY}/${BOOTSTRAP_SOURCE_SHA}/scripts/install-ci-ubuntu-packages.sh" \
               --output "$bootstrap"
             printf 'Ubuntu bootstrap workflow source: %s@%s\n' "$BOOTSTRAP_SOURCE_REPOSITORY" "$BOOTSTRAP_SOURCE_SHA"
@@ -431,7 +439,15 @@ jobs:
 
       - name: List failing test files
         if: failure()
+        env:
+          PART: Process-heavy corpus ${{ matrix.slice }}
         run: |
+          # The log exists only once the tests have started.
+          if [[ ! -e "$RUNNER_TEMP/full-regression.log" ]]; then
+            echo "::error title=Tests did not run::$PART stopped before its tests started, so this run says nothing about them."
+            echo "**$PART: its tests did not run.** The job stopped before they started; see its first failed step." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           grep -E '^[[:space:]]*(FAIL|×)[[:space:]]' "$RUNNER_TEMP/full-regression.log" \
             | sort -u > "$RUNNER_TEMP/full-regression-failures.txt" || true
 
@@ -501,7 +517,7 @@ jobs:
           set -euo pipefail
           if [[ ! -x /bin/zsh ]]; then
             bootstrap="$RUNNER_TEMP/install-ci-ubuntu-packages.sh"
-            curl --fail --silent --show-error --connect-timeout 10 --max-time 20 --retry 2 --retry-max-time 40 \
+            curl --fail --silent --show-error --connect-timeout 10 --max-time 20 --retry 6 --retry-max-time 120 \
               "https://raw.githubusercontent.com/${BOOTSTRAP_SOURCE_REPOSITORY}/${BOOTSTRAP_SOURCE_SHA}/scripts/install-ci-ubuntu-packages.sh" \
               --output "$bootstrap"
             printf 'Ubuntu bootstrap workflow source: %s@%s\n' "$BOOTSTRAP_SOURCE_REPOSITORY" "$BOOTSTRAP_SOURCE_SHA"
@@ -564,7 +580,15 @@ jobs:
 
       - name: List failing test files
         if: failure()
+        env:
+          PART: Exclusive corpora
         run: |
+          # The log exists only once the tests have started.
+          if [[ ! -e "$RUNNER_TEMP/full-regression.log" ]]; then
+            echo "::error title=Tests did not run::$PART stopped before its tests started, so this run says nothing about them."
+            echo "**$PART: its tests did not run.** The job stopped before they started; see its first failed step." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           grep -E '^[[:space:]]*(FAIL|×)[[:space:]]' "$RUNNER_TEMP/full-regression.log" \
             | sort -u > "$RUNNER_TEMP/full-regression-failures.txt" || true
 

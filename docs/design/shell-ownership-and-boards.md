@@ -34,7 +34,7 @@
 > **Amended for the first release.** The
 > [first-release navigation design](first-release-navigation.md) replaces D3's
 > panel with a quiet sidebar, which is now the only sidebar: New chat, then
-> Home and Automations above Projects, an Apps section with one row per Layout
+> Home, Chats and Automations above Projects, an Apps section with one row per Layout
 > you own and Discover last, and labelled Customize and Settings rows pinned to
 > the bottom, and any Customize item a person pins as a row of their own under
 > Automations. The `quiet-sidebar` Feature Preview and the panel it replaced
@@ -182,6 +182,8 @@ after a refusal retrying cannot change), a failed refresh keeps the held rows
 under a quiet note with Refresh, an offline device says **Offline** instead of
 a failure, and a confirmed empty answer says **Nothing here yet**. The rail
 shows a single mark for the failure, a Retry button only when Retry can help.
+While Station can't be reached, Projects and Apps stay quiet: the connection
+state speaks for them, and they load again when Station returns.
 Escape, focus leaving,
 outside pointer input, navigation and changing sidebar presentation dismiss
 the popup. The header's sidebar control toggles the desktop rail or the
@@ -216,6 +218,8 @@ The footer places labelled Customize and Settings rows at the bottom, with an
 icon-only Updates control and the account control beside Settings. (It once
 placed unlabelled Schedule and Customize icons on the left, and a collapsed
 rail put them behind **Sidebar utilities**; the quiet sidebar replaced both.)
+Customize and Settings are there from the first paint and stay when the rest of
+the footer cannot load.
 The account control shows the signed-in person's initials and opens My access,
 Profile, Ask Station for help and Open settings. Live work no longer appears
 in the footer, and Settings is a labelled row there, not a separate gear. The collapsed rail keeps every
@@ -287,7 +291,7 @@ quiet sidebar (`navigation-06`, `-07`, `-10`, `-11`). It was built behind a
 - **New chat** leads the sidebar as an action, never a current row. It makes
   the dock's own New chat request and shows Chat when no dock is listening;
   its hint is the dock's New chat shortcut as bound now.
-- **Home and Automations** are the only places above Projects.
+- **Home, Chats and Automations** are the only places above Projects.
   Automations moves out of the footer because it is daily work, not setup.
 - **Apps** follows Projects with one row per Layout you own, each with its own
   icon (today's Boards are these Layouts), then **Discover**, which opens
@@ -338,12 +342,16 @@ quiet sidebar (`navigation-06`, `-07`, `-10`, `-11`). It was built behind a
   (`useCustomizeGroups`), so the dot and the page that explains it share one
   derivation.
 - The **collapsed rail** keeps every row as an icon: New chat, Home,
-  Automations, project initials, app icons, Discover, Customize with its dot,
+  Chats, Automations, project initials, app icons, Discover, Customize with its dot,
   and Settings, with Updates and the account below them. The **phone drawer**
   has the same structure, and its New chat closes the drawer before it opens
   the chat. Focus then goes to the chat's composer, or its first control,
   not back to the menu button; closing the drawer any other way still
   returns focus to the button.
+  One rule draws every icon here and in the expanded panel: one box (20px on the
+  rail, 18px beside a name), one line width and one ink, only the open page's
+  stronger. On the rail the rows have one height and one centre line, and a dot
+  sits on the box's corner (`narrow-panel.geometry.test.tsx` measures both).
 - Discover is the add path for apps. The default-off `apps-library` preview
   still offers its launcher through **Your apps** at the top of the expanded
   Apps section and in the phone drawer, not on the rail, until the Apps

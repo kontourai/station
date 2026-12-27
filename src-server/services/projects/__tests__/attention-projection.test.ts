@@ -95,6 +95,12 @@ function decorate(unanswerable: string[]) {
 function makeService(opts: {
   snoozing?: ConstructorParameters<typeof AttentionProjectionService>[12];
   notifications?: Notification[];
+  signInWorkingSince?: NonNullable<
+    ConstructorParameters<typeof AttentionProjectionService>[13]
+  >['signInWorkingSince'];
+  connectedEngine?: NonNullable<
+    ConstructorParameters<typeof AttentionProjectionService>[13]
+  >['connectedEngine'];
   toolLibrary?: ConstructorParameters<typeof AttentionProjectionService>[11];
   sessions?: unknown[];
   flowRuns?: Record<string, unknown>;
@@ -231,6 +237,11 @@ function makeService(opts: {
     pluginProposals,
     opts.toolLibrary,
     opts.snoozing,
+    {
+      signInWorkingSince: opts.signInWorkingSince,
+      connectedEngine: opts.connectedEngine,
+      errorCutOffWork: (threadId) => threadId === 'worked',
+    },
   );
 }
 
@@ -534,7 +545,7 @@ describe('AttentionProjectionService', () => {
         }),
         expect.objectContaining({
           kind: 'gate-exception',
-          requestInstanceId: 'gate-exception:run-3:verify-gate:3',
+          requestInstanceId: 'gate-exception:proj-a:run-3:verify-gate:3',
           title: 'Exception pending: verify',
           limitExceeded: true,
           openHref: '/projects/proj-a/flow-console?run=run-3',
@@ -1718,6 +1729,144 @@ describe('AttentionProjectionService', () => {
         earlierFailureCount: 1,
         earlierFailureThreadIds: ['opencode:1'],
       });
+    });
+
+    test('an expired sign-in is one item for each engine, whatever it stopped', async () => {
+      const refused = (threadId: string, provider: string, minute: number) =>
+        baseSession({
+          threadId,
+          provider: provider as never,
+          lifecycleState: 'failed',
+          failureCode: 'engine-sign-in-required',
+          updatedAt: `2026-12-24T20:0${minute}:00.000Z`,
+        });
+      const service = makeService({
+        sessions: [
+          refused('chat', 'claude', 1),
+          refused('second-run', 'claude', 3),
+          refused('first-run', 'claude', 2),
+          refused('other-engine', 'codex', 1),
+          baseSession({
+            threadId: 'other-cause',
+            provider: 'claude' as never,
+            lifecycleState: 'failed',
+          }),
+        ],
+      });
+      const { items } = await service.list();
+      expect(items.map(({ id }) => id).sort()).toEqual([
+        'session-failed:other-cause',
+        'session-failed:other-engine',
+        'session-failed:second-run',
+      ]);
+      expect(
+        items.find(({ id }) => id === 'session-failed:second-run'),
+      ).toMatchObject({
+        earlierFailureCount: 2,
+        earlierFailureThreadIds: ['chat', 'first-run'],
+      });
+
+      // It needs the person who runs the Station, once for each engine.
+      const needing = async (isOperator: boolean) =>
+        (await service.list(undefined, { isOperator })).needsYouCount;
+      expect(await needing(true)).toBe(2);
+      expect(await needing(false)).toBe(0);
+      // Anybody else still has the row that says why their chat stopped: its
+      // failed-turn notice is not shown beside it.
+      const theirs = await service.list(undefined, { isOperator: false });
+      expect(
+        theirs.items.filter(
+          (item) =>
+            item.kind === 'session-failed' &&
+            item.failureCode === 'engine-sign-in-required' &&
+            !item.signInNeeded,
+        ),
+      ).toHaveLength(2);
+    });
+
+    test('engines the person connected are told apart, and need them only while refused', async () => {
+      const refused = (threadId: string) =>
+        baseSession({
+          threadId,
+          provider: 'acp' as never,
+          lifecycleState: 'failed',
+          failureCode: 'engine-sign-in-required',
+        });
+      const service = makeService({
+        sessions: [refused('on-cursor'), refused('on-goose'), refused('gone')],
+        connectedEngine: (threadId) =>
+          threadId === 'on-cursor'
+            ? { id: 'cursor', name: 'Cursor', signInRefused: true }
+            : threadId === 'on-goose'
+              ? { id: 'goose', name: 'Goose', signInRefused: false }
+              : undefined,
+      });
+      const { items, needsYouCount } = await service.list(undefined, {
+        isOperator: true,
+      });
+      expect(items).toHaveLength(3);
+      expect(needsYouCount).toBe(1);
+      expect(
+        items.find(({ id }) => id === 'session-failed:on-cursor'),
+      ).toMatchObject({
+        engine: 'cursor',
+        engineName: 'Cursor',
+        signInNeeded: true,
+      });
+    });
+
+    test('after a restart a connected engine keeps the row that says why', async () => {
+      const service = makeService({
+        sessions: [
+          baseSession({
+            threadId: 'on-cursor',
+            provider: 'acp' as never,
+            lifecycleState: 'failed',
+            failureCode: 'engine-sign-in-required',
+          }),
+        ],
+        // Station no longer knows whether the engine still refuses.
+        connectedEngine: () => ({
+          id: 'cursor',
+          name: 'Cursor',
+          signInRefused: false,
+        }),
+      });
+      const { items } = await service.list(undefined, { isOperator: true });
+      expect(items).toMatchObject([
+        { failureCode: 'engine-sign-in-required', engineName: 'Cursor' },
+      ]);
+      expect(items[0]).not.toHaveProperty('signInNeeded');
+    });
+
+    test('once signed in again, only work that stopped halfway still needs a person', async () => {
+      let since: string | undefined;
+      const refused = (threadId: string) =>
+        baseSession({
+          threadId,
+          provider: 'claude' as never,
+          lifecycleState: 'failed',
+          failureCode: 'engine-sign-in-required',
+          updatedAt: '2026-12-24T20:00:00.000Z',
+        });
+      const service = makeService({
+        sessions: [refused('asked'), refused('worked')],
+        signInWorkingSince: () => since,
+      });
+      const ids = async () => (await service.list()).items.map(({ id }) => id);
+      expect(await ids()).toHaveLength(1);
+      // An earlier sign-in says nothing about this refusal.
+      since = '2026-12-24T19:00:00.000Z';
+      expect(await ids()).toHaveLength(1);
+      since = '2026-12-24T21:00:00.000Z';
+      const { items } = await service.list();
+      expect(items).toMatchObject([
+        {
+          id: 'session-failed:worked',
+          body: expect.stringMatching(/stopped halfway/),
+        },
+      ]);
+      expect(items[0]).not.toHaveProperty('failureCode');
     });
 
     test('counts only readable failed predecessors, independent of order, title and acknowledgement', async () => {

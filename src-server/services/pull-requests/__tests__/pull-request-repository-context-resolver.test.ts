@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
@@ -48,6 +49,56 @@ describe('PullRequestRepositoryContextResolver', () => {
     } finally {
       rmSync(fixture, { recursive: true, force: true });
     }
+  });
+
+  test('a chat’s separate copy is its own only when Git names it a worktree of this Project', async () => {
+    const run = (cwd: string, ...args: string[]) =>
+      execFileSync('git', args, { cwd, encoding: 'utf8', windowsHide: true });
+    const root = realpathSync(makeTempDir('station-pr-copy-'));
+    const project = join(root, 'project');
+    const copy = join(root, 'copies', 'chat-1');
+    const stranger = join(root, 'stranger');
+    for (const folder of [project, stranger]) {
+      mkdirSync(folder);
+      run(folder, 'init', '-q', '-b', 'main');
+      run(
+        folder,
+        '-c',
+        'user.name=Sam',
+        '-c',
+        'user.email=sam@example.test',
+        '-c',
+        'commit.gpgsign=false',
+        'commit',
+        '-q',
+        '--allow-empty',
+        '-m',
+        'start',
+      );
+    }
+    run(project, 'worktree', 'add', '-q', '-b', 'chat-1', copy);
+    const resolver = new PullRequestRepositoryContextResolver({
+      readRemotes: remote,
+    });
+    const ask = (session: string | undefined, requested: string) =>
+      resolver.resolve({
+        projectWorkingDirectory: project,
+        sessionWorkingDirectory: session,
+        requestedWorkingDirectory: requested,
+        requireBranchState: false,
+      });
+    expect(await ask(copy, copy)).toMatchObject({ available: true });
+    const outside = {
+      available: false,
+      reason: 'Requested repository is outside the project checkout',
+    };
+    // Without the chat, for another chat, or where the chat is in a repository
+    // that is not the Project's, nothing about the folder is said.
+    expect(await ask(undefined, copy)).toEqual(outside);
+    expect(await ask(project, copy)).toEqual(outside);
+    expect(await ask(stranger, stranger)).toEqual(outside);
+    // The Project's own folder stays readable beside such a chat.
+    expect(await ask(copy, project)).toMatchObject({ available: true });
   });
 
   test('rejects a contained path that is not the git repository root', async () => {

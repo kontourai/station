@@ -28,7 +28,10 @@
  *    fails with that as its stated reason; it never sits in `starting`
  *    pretending a code is coming.
  */
-import { augmentedSpawnEnv } from '../../providers/auth/cli-auth.js';
+import {
+  augmentedSpawnEnv,
+  cliProgramInvocation,
+} from '../../providers/auth/cli-auth.js';
 import { createLogger } from '../../utils/logger.js';
 import {
   spawnOwnedChild,
@@ -49,9 +52,11 @@ import {
   mechanismEvidence,
 } from './engine-login-capabilities.js';
 import {
+  afterSignIn,
   type LoginAttemptRegistry,
   type LoginPin,
   loginAttempts,
+  type SignInOutcome,
 } from './login-attempts.js';
 
 const logger = createLogger({ name: 'device-code-login' });
@@ -138,7 +143,8 @@ export interface DeviceCodeLoginDeps {
 function defaultDeviceCodeLoginDeps(): DeviceCodeLoginDeps {
   return {
     spawnLogin: (command, args, options) => {
-      const { proc, release } = spawnOwnedChild(command, args, {
+      const start = cliProgramInvocation(command, args);
+      const { proc, release } = spawnOwnedChild(start.command, start.args, {
         env: options.env,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
@@ -302,6 +308,7 @@ interface LoginSession {
   readonly attemptId?: string;
   /** The target this attempt was started against; every later step uses it. */
   readonly pin?: LoginPin;
+  readonly outcome?: SignInOutcome;
   child?: DeviceCodeChildProcess;
   /** Set the moment a terminal phase is decided, so a later exit cannot revise it. */
   settled: boolean;
@@ -320,6 +327,7 @@ interface PendingStart {
   readonly key: string;
   readonly attemptId?: string;
   readonly pin?: LoginPin;
+  readonly outcome?: SignInOutcome;
   cancelled?: DeviceCodeLoginRecord;
 }
 
@@ -425,6 +433,10 @@ export class DeviceCodeLoginManager {
    * and for every sign-in check around it. The default account passes the
    * environment its sessions run under (nothing, when it has no override), so
    * the CLI signs in where a chat will look for the credential.
+   *
+   * `outcome.refused`: the engine itself refused a message on this account for its
+   * sign-in. Its status may still answer "signed in" then, so that answer
+   * protects nothing any more and doesn't stop the sign-in.
    */
   async start(
     engine: EnrolmentEngine,
@@ -433,6 +445,7 @@ export class DeviceCodeLoginManager {
     homeEnv?: Record<string, string>,
     attemptId?: string,
     pin?: LoginPin,
+    outcome?: SignInOutcome,
   ): Promise<DeviceCodeStartResult> {
     this.#prune();
     if (
@@ -465,6 +478,7 @@ export class DeviceCodeLoginManager {
       key,
       ...(attemptId ? { attemptId } : {}),
       ...(pin ? { pin } : {}),
+      ...(outcome ? { outcome } : {}),
     };
     this.#pending.add(pending);
     try {
@@ -510,13 +524,13 @@ export class DeviceCodeLoginManager {
       isCurrent,
     );
     if (interruptedDuringVerification) return interruptedDuringVerification;
-    if (current === 'authenticated') {
+    if (current === 'authenticated' && !pending.outcome?.refused) {
       return {
         kind: 'already-signed-in',
         reason: `This credential profile is already signed in to ${engine}, so Station did not start a login that would replace that account.`,
       };
     }
-    if (current !== 'unauthenticated') {
+    if (current !== 'unauthenticated' && current !== 'authenticated') {
       return {
         kind: 'sign-in-state-unknown',
         reason: `The ${engine} CLI could not report whether this credential profile is already signed in, so Station did not start a login that might replace an account.`,
@@ -542,6 +556,7 @@ export class DeviceCodeLoginManager {
       ...(homeEnv ? { homeEnv } : {}),
       ...(pending.attemptId ? { attemptId: pending.attemptId } : {}),
       ...(pending.pin ? { pin: pending.pin } : {}),
+      ...(pending.outcome ? { outcome: pending.outcome } : {}),
       settled: false,
       cancelTimers: [],
       record: {
@@ -594,6 +609,8 @@ export class DeviceCodeLoginManager {
           engine,
           baseEnv,
           homeEnv ?? enrolmentHomeEnv(engine, profileDir),
+          process.platform,
+          homeEnv === undefined,
         ),
       });
     } catch {
@@ -778,7 +795,9 @@ export class DeviceCodeLoginManager {
     session.record = { ...session.record, phase: 'verifying' };
     // The exit code is deliberately not consulted here. A user who closed the
     // browser tab gets a clean exit and no credential; a CLI killed after a
-    // successful write gets a non-zero one. Only the engine knows.
+    // successful write gets a non-zero one. Only the engine knows. Except
+    // after a refusal: its status said "signed in" before this login as well,
+    // so there only a clean exit says that this one went through.
     let verification: { state: EnrolmentAuthState; detail?: string };
     try {
       verification = await this.#deps.verify(
@@ -790,9 +809,13 @@ export class DeviceCodeLoginManager {
       verification = { state: 'unknown' };
     }
     if (session.settled) return;
+    if (session.outcome?.refused && code !== 0)
+      verification = { state: 'unknown' };
     // `start` only proceeds for a profile the engine reported signed out, so
     // `authenticated` here is this login's own result, not a prior credential.
     if (verification.state === 'authenticated') {
+      await afterSignIn(session.outcome);
+      if (session.settled) return;
       this.#settle(session, {
         ...session.record,
         phase: 'completed',

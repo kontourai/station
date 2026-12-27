@@ -164,6 +164,22 @@ export function adoptCommittedProjectTaskRoomDocument(
   return adoption;
 }
 
+/**
+ * Station answered that it can't read this just now (503), or handed it over as
+ * unavailable. Both pass by themselves, so read again until one succeeds. Any
+ * other failure, such as lost access, waits for the person.
+ */
+function rereadWhileUnavailable({
+  state: { data, error },
+}: {
+  state: { data?: { kind: string }; error: unknown };
+}): number | false {
+  const refused = error as { status?: number } | null | undefined;
+  return refused?.status === 503 || data?.kind === 'unavailable'
+    ? 10_000
+    : false;
+}
+
 export function useProjectTaskRoomDiscoveryQuery(
   taskId: string,
   config?: {
@@ -209,6 +225,7 @@ export function useProjectTaskRoomDiscoveryQuery(
       return value;
     },
     staleTime: 10_000,
+    refetchInterval: rereadWhileUnavailable,
   });
 }
 /**
@@ -248,6 +265,7 @@ export function useProjectTaskRoomDocumentQuery(taskId: string) {
         signal,
       }),
     staleTime: 0,
+    refetchInterval: rereadWhileUnavailable,
   });
 }
 export function useAppendProjectTaskRoomHumanMessageMutation(

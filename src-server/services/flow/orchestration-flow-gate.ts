@@ -71,6 +71,22 @@ export function resolveSessionFlowBinding(
   return null;
 }
 
+/** The gate this session was last held at in its bound run, if it still is. */
+export function sessionHeldAtGate(
+  events: CanonicalRuntimeEvent[],
+  runId: string,
+): string | undefined {
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index];
+    if (event.method === 'flow.gate-verdict' && event.runId === runId) {
+      return event.verdict === 'pass' || event.verdict === 'not-evaluated'
+        ? undefined
+        : event.gateId;
+    }
+  }
+  return undefined;
+}
+
 function readStringMetadata(
   metadata: Record<string, unknown> | undefined,
   key: string,
@@ -392,12 +408,18 @@ async function attemptReadinessAutoAttach(options: {
  * bridge is available, readiness is auto-run and attached ONCE before the
  * verdict is emitted (S1c) — fail-soft, with the attempt recorded on the
  * event payload.
+ *
+ * Accepting an exception checks its gate at once, so the run can be complete
+ * before the session asks. A session held at that gate (`heldAtGate`) then
+ * still gets the pass the run recorded: its history and what is exported from
+ * it would otherwise end with the gate blocked.
  */
 export async function evaluateFlowCompletionGate(options: {
   flowRunService: FlowRunService;
   binding: SessionFlowBinding;
   provider: string;
   threadId: string;
+  heldAtGate?: string;
   readinessBridge?: FlowReadinessBridge;
   commandEvidenceBridge?: FlowCommandEvidenceBridge;
   /** Used only to report a fail-soft freshness read; never to block. */
@@ -472,12 +494,26 @@ export async function evaluateFlowCompletionGate(options: {
     // Linking a "run complete" report on a verdict that refuses completion
     // would assert and retract in the same payload.
     await flowRunService.getReport(binding.cwd, binding.runId, 'json');
+    const passed =
+      lastOutcome?.status === 'pass'
+        ? lastOutcome
+        : state.exceptions?.some(
+              (exception) => exception.gate_id === options.heldAtGate,
+            )
+          ? state.gate_outcomes
+              .filter(
+                (outcome) =>
+                  outcome.gate_id === options.heldAtGate &&
+                  outcome.status === 'pass',
+              )
+              .at(-1)
+          : undefined;
     return buildVerdictEvent(options, {
-      ...(lastOutcome?.status === 'pass'
+      ...(passed
         ? {
             verdict: 'pass' as const,
-            gateId: lastOutcome.gate_id,
-            summary: lastOutcome.summary,
+            gateId: passed.gate_id,
+            summary: passed.summary,
           }
         : {
             verdict: 'not-evaluated' as const,

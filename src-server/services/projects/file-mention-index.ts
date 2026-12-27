@@ -130,6 +130,7 @@ export class FileMentionIndex {
     root: string,
     query: string,
     limit: number,
+    match: PathMatch = 'mention',
   ): Promise<FileMentionQueryResult> {
     const index = await this.current(root);
     index.lastUsed = this.now();
@@ -139,7 +140,7 @@ export class FileMentionIndex {
       this.indexes.set(root, index);
     }
     this.sweep();
-    const ranked = rankIndexedPaths(index.entries, query, limit);
+    const ranked = rankIndexedPaths(index.entries, query, limit, match);
     return { ...ranked, truncated: index.truncated };
   }
 
@@ -603,6 +604,17 @@ function normalizeMentionQuery(query: string): string {
     .toLowerCase();
 }
 
+/**
+ * How a query picks paths. `mention` forgives: scattered letters match too.
+ * `name` is a list's filter: the name holds the query as typed, or the path
+ * does once the query names a folder with a `/`.
+ */
+export type PathMatch = 'mention' | 'name';
+
+function nameHolds({ lower, nameStart }: IndexedPath, q: string): boolean {
+  return lower.indexOf(q, q.includes('/') ? 0 : nameStart) !== -1;
+}
+
 function score(entry: IndexedPath, q: string): Scored | undefined {
   const { lower, nameStart } = entry;
   const name = nameStart === 0 ? lower : lower.slice(nameStart);
@@ -681,6 +693,7 @@ export function rankIndexedPaths(
   entries: readonly IndexedPath[],
   query: string,
   limit: number,
+  match: PathMatch = 'mention',
 ): { candidates: IndexedPath[]; matched: number } {
   const bound = Math.max(0, Math.floor(limit));
   const q = normalizeMentionQuery(query);
@@ -692,6 +705,7 @@ export function rankIndexedPaths(
   const top: Scored[] = [];
   let matched = 0;
   for (const entry of entries) {
+    if (match === 'name' && !nameHolds(entry, q)) continue;
     const scored = score(entry, q);
     if (!scored) continue;
     matched += 1;

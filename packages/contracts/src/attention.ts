@@ -304,12 +304,13 @@ export interface ReviewPendingAttentionItem
 }
 
 /**
- * Common source for every Flow-gate-derived item: the session the gate's
- * run is bound to, the run itself, the gate, and the project workspace the
- * run lives in (the flow-console deep link needs all four).
+ * Common source for every Flow-gate-derived item: the run, the gate, and the
+ * project workspace the run lives in (the flow-console deep link needs all
+ * three), and the session the run is bound to.
  */
 export interface GateAttentionSource {
-  threadId: string;
+  /** Absent for a run found by its Project: no chat has to stand behind it. */
+  threadId?: string;
   runId: string;
   gateId: string;
   projectSlug: string;
@@ -320,7 +321,7 @@ export interface GateAttentionSource {
  * `routeBackDecision` returned `status: 'route-back'`, including the
  * recovery-step-escalation case). Copy uses verdict vocabulary — "route
  * back" — never "approval": a gate evaluates evidence, it does not allow an
- * action (root CONTEXT.md ~624).
+ * action (docs/glossary.md, Evidence, reviews and gates).
  */
 export interface GateRouteBackAttentionItem extends AttentionItemBase {
   kind: 'gate-route-back';
@@ -352,6 +353,20 @@ export interface GateExceptionAttentionItem extends AttentionItemBase {
   source: GateAttentionSource;
   openHref: string;
   limitExceeded: true;
+  /** What the gate still asks for, in the Flow definition's own words. */
+  missing?: { description?: string; more: number };
+  /** `label` only when the definition names the step beyond its id. */
+  step?: { id: string; label?: string };
+  /** `title` and `subject` only when they say more than an id. */
+  run?: { id: string; title?: string; subject?: string };
+  /** When the last attempt failed. Absent when the run records no date. */
+  stoppedAt?: string;
+  /**
+   * Whether this reader is a person whom the run's exception route admits. A
+   * reader who may not accept is not sent the item. Absent means unknown:
+   * offer no decision.
+   */
+  viewerCanAccept?: boolean;
 }
 
 /**
@@ -403,6 +418,8 @@ export interface SessionFailedAttentionItem
    * branch already asks callers to do.
    */
   engine?: string;
+  /** The engine's name, for one the person connected themselves. */
+  engineName?: string;
   failureCode?: string;
   /** Delegation target, else the assigned agent slug — whichever the session recorded. */
   agent?: string;
@@ -420,6 +437,11 @@ export interface SessionFailedAttentionItem
   earlierFailureCount?: number;
   /** Readable failed threads whose stored turn notifications this row also represents. */
   earlierFailureThreadIds?: string[];
+  /**
+   * The engine refuses its sign-in, so no agent can work on it, and this
+   * viewer runs the Station. The row stands for the engine, not for its chat.
+   */
+  signInNeeded?: true;
 }
 
 /**
@@ -708,6 +730,18 @@ export interface PullRequestFeedbackAttentionItem extends AttentionItemBase {
   viewerMayChange: boolean;
 }
 
+/**
+ * An automation whose runs stop at a tool nobody is there to allow, so each
+ * next one will too until its owner decides. Projected from the automation
+ * itself (`SchedulerJob.stoppedAtTool`), only for a reader who may open it:
+ * moving, changing or pausing it, or a run that worked, resolves it.
+ */
+export interface AutomationStoppedAttentionItem extends AttentionItemBase {
+  kind: 'automation-stopped';
+  source: { jobName: string; jobId?: string };
+  openHref: string;
+}
+
 export interface ToolRequestAttentionItem extends AttentionItemBase {
   kind: 'tool-request';
   source: { requestId: string };
@@ -716,6 +750,7 @@ export interface ToolRequestAttentionItem extends AttentionItemBase {
 
 export type AttentionItem =
   | ToolRequestAttentionItem
+  | AutomationStoppedAttentionItem
   | ApprovalAttentionItem
   | PluginLifecycleProposalAttentionItem
   | SetupIncompleteAttentionItem
@@ -785,6 +820,8 @@ export const DECISION_RESOLVED_ATTENTION_KINDS: ReadonlySet<
   // #2323 S5: resolved by completing the change or dismissing the proposal.
   'plugin-lifecycle-proposal',
   'tool-request',
+  // Resolved at the automation: moved, changed or paused.
+  'automation-stopped',
 ]);
 
 /**
@@ -852,6 +889,7 @@ export function isPendingAttentionItem(item: AttentionPendingFields): boolean {
 const NEEDS_YOU_BY_KIND = {
   approval: true,
   'tool-request': true,
+  'automation-stopped': true,
   needs_input: true,
   'device-pairing': true,
   'proposed-change': true,
@@ -867,10 +905,19 @@ const NEEDS_YOU_BY_KIND = {
 } satisfies Record<AttentionItem['kind'], boolean>;
 
 export function isNeedsYouAttentionItem(
-  item: AttentionPendingFields & Pick<AttentionItem, 'kind'>,
+  item: AttentionPendingFields &
+    Pick<AttentionItem, 'kind'> &
+    Pick<SessionFailedAttentionItem, 'signInNeeded'>,
 ): boolean {
-  return NEEDS_YOU_BY_KIND[item.kind] && isPendingAttentionItem(item);
+  return (
+    (NEEDS_YOU_BY_KIND[item.kind] || item.signInNeeded === true) &&
+    isPendingAttentionItem(item)
+  );
 }
+
+/** An engine's sign-in belongs to the Station, not to one of its Projects. */
+const needsYouInItsProject = (item: AttentionItem): boolean =>
+  NEEDS_YOU_BY_KIND[item.kind] && isPendingAttentionItem(item);
 
 /** #2064 (D4): the viewer's pending decisions for one project. */
 export function attentionCountForProject(
@@ -878,7 +925,7 @@ export function attentionCountForProject(
   projectSlug: string,
 ): number {
   return items.filter(
-    (item) => item.projectSlug === projectSlug && isNeedsYouAttentionItem(item),
+    (item) => item.projectSlug === projectSlug && needsYouInItsProject(item),
   ).length;
 }
 
@@ -888,7 +935,7 @@ export function attentionProjectCounts(
 ): Map<string, number> {
   const counts = new Map<string, number>();
   for (const item of items) {
-    if (!item.projectSlug || !isNeedsYouAttentionItem(item)) continue;
+    if (!item.projectSlug || !needsYouInItsProject(item)) continue;
     counts.set(item.projectSlug, (counts.get(item.projectSlug) ?? 0) + 1);
   }
   return counts;

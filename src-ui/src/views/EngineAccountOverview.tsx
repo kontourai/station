@@ -43,6 +43,7 @@ import { useBackgroundStatusReconciliation } from '../hooks/useBackgroundStatusR
 import { useCoarseNow } from '../hooks/useCoarseNow';
 import { formatCost, useShowEstimatedCosts } from '../lib/cost-formatting';
 import { openExternalLink } from '../platform/openExternalLink';
+import { computerName } from '../utils/computerName';
 import {
   formatDateTime,
   formatDuration,
@@ -106,11 +107,14 @@ export function EngineAccountCard({
   connectionId,
   engine,
   engineOn = true,
+  signsInAtTop = false,
 }: {
   connectionId: string;
   engine: EngineAccountEngine;
   /** False when the engine is turned off: Station neither asks it nor signs it in. */
   engineOn?: boolean;
+  /** The page's own button signs the default account in: no second one here. */
+  signsInAtTop?: boolean;
 }) {
   const access = useAccountAccess();
   const { scope, authority } = access;
@@ -139,6 +143,7 @@ export function EngineAccountCard({
       canChangeProviderAllowance={access.canChangeProviderAllowance}
       canLogin={access.canLogin}
       engineOn={engineOn}
+      signsInAtTop={signsInAtTop}
     />
   );
 }
@@ -151,6 +156,7 @@ function AccountCard({
   canChangeProviderAllowance,
   canLogin,
   engineOn,
+  signsInAtTop,
 }: {
   connectionId: string;
   engine: EngineAccountEngine;
@@ -159,6 +165,7 @@ function AccountCard({
   canChangeProviderAllowance: boolean;
   canLogin: boolean;
   engineOn: boolean;
+  signsInAtTop: boolean;
 }) {
   // Set only by Add account: the new account is shown, so it can be signed in,
   // until the person goes back to the one in use.
@@ -185,7 +192,7 @@ function AccountCard({
   // Named as Home names it: the engine, not the company.
   const engineName =
     engine === 'claude' ? 'Claude Code' : ENGINE_ACCOUNT_LABELS[engine];
-  const hostName = useDevicePresentation(scope.apiBase)?.hostName;
+  const hostName = computerName(useDevicePresentation(scope.apiBase));
   const active = accounts.data?.activeProfileRef ?? null;
   const ref =
     justAdded !== undefined &&
@@ -236,6 +243,8 @@ function AccountCard({
       </PageSection>
     );
   const signedIn = account?.authState === 'authenticated';
+  /** The page's top says what is wrong with this account and mends it. */
+  const signedInAbove = signsInAtTop && ref === null && active === null;
   const checked = relativeTimeAgoFromIso(usage.data?.fetchedAt, now);
   const plan = usage.data?.planLabel;
   const description = !engineOn
@@ -323,11 +332,13 @@ function AccountCard({
             </Button>
           </p>
         )}
-        {account && !signedIn && (
+        {account && !signedIn && !signedInAbove && (
           <div className="engine-account-overview__account">
             <strong>
               {account.authState === 'unauthenticated'
-                ? 'Signed out'
+                ? account.signInExpired
+                  ? 'Sign-in expired'
+                  : 'Signed out'
                 : engineOn
                   ? 'Status unavailable'
                   : 'Not checked'}
@@ -337,7 +348,7 @@ function AccountCard({
             </Button>
           </div>
         )}
-        {account && (
+        {account && !signedInAbove && (
           <AccountLogin
             key={ref ?? 'default'}
             account={account}

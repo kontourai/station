@@ -1,0 +1,59 @@
+{
+  "revision": "515431953b0e7efad723d2da5c8bce429a569919",
+
+  "notes": [
+    {"path":"README.md","note":"It links to the plugin guide only; the guide gained a section on styles.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Searched the page for the moved parts, the kit themes and the removed names. The launchers and the attachment strip keep their look: a comparison of two builds found no differing computed style. The page describes behaviour, not where the styles stand.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/DelegationLauncher.tsx","src-ui/src/components/chat-dock/FleetPlacement.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"The plugin guide gained a section on styles. What this audit says about extension points is unchanged.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/motion.md","note":"index.css still holds the generic spin; the kit's tokens.css, which holds the motion steps this page names, is still imported. Only the kit's product themes are not.","inputs":["docs/design/motion.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Searched the page for the moved parts, the kit themes and the removed names. Rules moved unchanged out of index.css into the files of the parts that use them; the page does not say where they stand.","inputs":["docs/design/placement.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Searched the page for the moved parts, the kit themes and the removed names. Rules moved unchanged out of index.css into the files of the parts that use them; the page does not say where they stand.","inputs":["docs/design/session-tape-replay.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Searched the page for the moved parts, the kit themes and the removed names. Rules moved unchanged out of index.css into the files of the parts that use them; the page does not say where they stand.","inputs":["docs/design/settings-architecture.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The theming guide now says that the kit's product themes are not loaded. This page's plan to share @kontourai/ui/react concerns components and is not built yet.","inputs":["docs/design/shell-plugins-distributions.md","docs/guides/theming.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched the page for the moved parts, the kit themes and the removed names. DelegationLauncher only gained an import of its own stylesheet.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"The baseline's counts moved with the rules; its total stays at 5,157, and the rule that counts only fall still holds.","inputs":["docs/guides/code-hygiene.md","scripts/component-style-hygiene-baseline.json"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched the page for the moved parts, the kit themes and the removed names. DelegationLauncher only gained an import of its own stylesheet; the rest moved unchanged.","inputs":["docs/guides/connections.md","src-ui/src/components/chat-dock/DelegationLauncher.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"It links to the plugin guide, which gained a section on styles; nothing here contradicts it.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Searched the page for the moved parts, the kit themes and the removed names. Rules moved unchanged out of index.css into the files of the parts that use them; the page does not say where they stand.","inputs":["docs/guides/knowledge.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/plugins.md","note":"Added Styles: compared with SHARED_EXTERNALS and the build of bundle.css, the exports of @kontourai/ui 1.21.1, and the Survey package's stylesheet, whose theme-survey values equal the kit's in light and dark.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Searched the page for the moved parts, the kit themes and the removed names. Four phone rules now stand in the files of their parts, after their base rules; what the page says about phones is unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/CommandLauncher.tsx","src-ui/src/components/control-surfaces.css","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Searched the page for the moved parts, the kit themes and the removed names. DelegationLauncher only gained an import of its own stylesheet.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Searched the page for the moved parts, the kit themes and the removed names. Rules moved unchanged out of index.css into the files of the parts that use them; the page does not say where they stand.","inputs":["docs/guides/starter-work.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Compared the cascade with index.css and startup-screen.css: both import tokens.css, not the kit's product themes, and later parts bring their own styles.","inputs":["docs/guides/theming.md","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Searched the page for the moved parts, the kit themes and the removed names. Rules moved unchanged out of index.css into the files of the parts that use them; the page does not say where they stand.","inputs":["docs/learn/walkthroughs.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Searched the page for the moved parts, the kit themes and the removed names. Rules moved unchanged out of index.css into the files of the parts that use them; the page does not say where they stand.","inputs":["docs/patterns/backend.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Searched the page for the moved parts, the kit themes and the removed names. It points to the kit's tokens.css, which is what Station imports.","inputs":["docs/patterns/frontend.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Searched the page for the moved parts, the kit themes and the removed names. Rules moved unchanged out of index.css into the files of the parts that use them; the page does not say where they stand.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Searched the page for the moved parts, the kit themes and the removed names. Rules moved unchanged out of index.css into the files of the parts that use them; the page does not say where they stand.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"The parts it describes look the same in two builds compared automatically; it links to the plugin guide for authors only.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md","src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Searched the page for the moved parts, the kit themes and the removed names. Rules moved unchanged out of index.css into the files of the parts that use them; the page does not say where they stand.","inputs":["examples/knowledge-library/README.md","src-ui/src/index.css"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Searched the page for the moved parts, the kit themes and the removed names. DelegationLauncher only gained an import of its own stylesheet.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Searched the page for the moved parts, the kit themes and the removed names. The in-app channel theme tokens it names are still in index.css.","inputs":["src-desktop/icons/README.md","src-ui/src/index.css"]}
+  ]
+}

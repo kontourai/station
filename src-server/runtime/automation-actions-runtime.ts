@@ -11,6 +11,8 @@ import {
   type AutomationStepEngine,
   admitsOutsideGitHubAuthors,
   isGitHubNewItemEventType,
+  isSanitizedTelemetryEventType,
+  sourceGrantsRuleAction,
 } from '@kontourai/station-contracts/automation';
 import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origin';
 import {
@@ -82,11 +84,16 @@ import { MonitorTaskTurnSupervisor } from '../services/scheduling/monitor-task-s
 import { AUTOMATION_PERSON_WAIT_CEILING_MS } from '../services/scheduling/person-wait.js';
 import { errorMessage } from '../utils/error-message.js';
 import type { Logger } from '../utils/logger.js';
-import { runWithUnattendedPrincipal } from './agents/unattended-principal-context.js';
+import {
+  currentUnattendedRunId,
+  runWithUnattendedPrincipal,
+} from './agents/unattended-principal-context.js';
 
 interface AutomationActionsOptions {
   hosted: boolean;
   featurePreviews: FeaturePreviewRegistry;
+  /** Optional pre-bound `github-automation-actions` preview selector. */
+  actionsPreview?: FeaturePreviewSelector | undefined;
   newItemsPreview?: FeaturePreviewSelector | undefined;
   untrustedMarks?: () => Pick<UntrustedConversationMarks, 'mark'> | undefined;
   store: Pick<AutomationStore, 'read'>;
@@ -150,6 +157,7 @@ interface AutomationActionsOptions {
     | 'taskReviewStore'
     | 'recordAutomationRuleSessionStart'
     | 'clearAutomationRuleSessionStart'
+    | 'promoteAutomationRuleSession'
   >;
   eventBus: EventBus;
   inbox: () => Pick<ThreadInboxDelivery, 'submit' | 'entry'> | undefined;
@@ -231,18 +239,52 @@ function amendmentTurnKey(intentId: string, index: number): string {
   return `automation:${intentId}:amendment:${index}`;
 }
 
+export const GITHUB_AUTOMATION_ACTIONS_PREVIEW_REFUSAL = {
+  success: false,
+  error:
+    'Enable GitHub automation Tasks in Settings → Advanced → Feature previews.',
+  code: 'feature_preview_disabled',
+  previewId: 'github-automation-actions',
+  settingsPath: '/settings?view=feature-previews&highlight=feature-previews',
+} as const;
+
+export function githubAutomationActionsPreviewEnabled(
+  preview: FeaturePreviewSelector | undefined,
+): boolean {
+  return (
+    preview?.select({ enabled: () => true, disabled: () => false }) === true
+  );
+}
+
+/**
+ * The one definition of the `github-automation-actions` preview, bound once at
+ * runtime composition and shared across automation actions, reactive watches,
+ * and `post-to-thread` proposals.
+ */
+export function bindGitHubAutomationActionsPreview(
+  featurePreviews: FeaturePreviewRegistry,
+  hosted: boolean,
+): FeaturePreviewSelector | undefined {
+  if (hosted) return undefined;
+  return featurePreviews.bind({
+    id: 'github-automation-actions',
+    label: 'GitHub automation Tasks',
+    description:
+      'Start bounded agent Tasks for configured GitHub rules. Can spend provider credits. Publication remains unavailable without credential-isolated execution.',
+  });
+}
+
 /** Automation actions have a separate operator opt-in from observe-only intake. */
 export function createAutomationActionsRuntime(
   options: AutomationActionsOptions,
 ): AutomationActions {
   const preview = options.hosted
     ? undefined
-    : options.featurePreviews.bind({
-        id: 'github-automation-actions',
-        label: 'GitHub automation Tasks',
-        description:
-          'Start bounded agent Tasks for configured GitHub rules. Can spend provider credits. Publication remains unavailable without credential-isolated execution.',
-      });
+    : (options.actionsPreview ??
+      bindGitHubAutomationActionsPreview(
+        options.featurePreviews,
+        options.hosted,
+      ));
   const stepsPreview = options.hosted
     ? undefined
     : bindAutomationStepsPreview(options.featurePreviews);
@@ -313,12 +355,31 @@ const PERSON_WAIT_REASON = 'person_wait_ceiling';
 const PERSON_WAIT_MESSAGE = `Stopped: no one answered this automation’s request within ${AUTOMATION_PERSON_WAIT_CEILING_MS / 3_600_000} hours.`;
 
 type NativeAutomationIntent = AutomationActionIntent & {
-  action: Extract<AutomationActionIntent['action'], { kind: 'dispatch-task' }>;
+  action: Extract<
+    AutomationActionIntent['action'],
+    { kind: 'dispatch-task' | 'post-to-thread' }
+  >;
 };
+/**
+ * A rule that writes in a chat of somebody's, before the chat gave it a turn.
+ * Until then nothing in that chat is the rule's: it has no time limit, nothing
+ * is counted or stopped for it, and the chat goes on as it was.
+ */
+function waitsForItsTurn(intent: AutomationActionIntent): boolean {
+  return (
+    intent.action.kind === 'post-to-thread' &&
+    intent.firstTurnId === undefined &&
+    intent.turnId === undefined
+  );
+}
+
 function nativeIntent(
   intent: AutomationActionIntent | undefined,
 ): intent is NativeAutomationIntent {
-  return intent?.action.kind === 'dispatch-task';
+  return (
+    intent?.action.kind === 'dispatch-task' ||
+    intent?.action.kind === 'post-to-thread'
+  );
 }
 
 class AutomationActionsRuntime implements AutomationActions {
@@ -351,8 +412,10 @@ class AutomationActionsRuntime implements AutomationActions {
       eventBus: options.eventBus,
       registerTurnAdmission: (admission) =>
         options.orchestration.registerTurnAdmission((input) => {
-          const id = this.sessionIntentId(input.threadId);
+          let id = this.sessionIntentId(input.threadId);
           let stepped = false;
+          // In somebody's own chat, only what the rule sends is the rule's.
+          if (id && this.postEnded(id)) id = undefined;
           // #4511: a person's own turn (the server classifies it from the
           // authenticated client origin, never from the request body) is
           // admitted under that person's authority, even after a revocation.
@@ -446,7 +509,7 @@ class AutomationActionsRuntime implements AutomationActions {
         if (existing) {
           this.journalObserved = true;
           for (const intent of existing.listActionIntents({
-            actionKind: 'dispatch-task',
+            actionKinds: ['dispatch-task', 'post-to-thread'],
           })) {
             if (intent.state === 'waiting') {
               // Nothing is armed or sent for a run that waits for a person.
@@ -469,6 +532,25 @@ class AutomationActionsRuntime implements AutomationActions {
         options.logger.warn('Automation journal recovery is unavailable');
       }
     }
+  }
+
+  /**
+   * Whether the chat a rule wrote in is about to go on with something else:
+   * the rule's own turns are over then, and its limits with them. What it
+   * ended as is still settled from that turn.
+   */
+  private postEnded(intentId: string): boolean {
+    if (currentUnattendedRunId() === intentId) return false;
+    const intent = this.options.existingLedger()?.readIntent(intentId);
+    if (
+      intent?.action.kind !== 'post-to-thread' ||
+      !intent.sessionId ||
+      this.options.orchestration.hasActiveTurn(intent.sessionId)
+    )
+      return false;
+    this.supervisor.abandon(intent.sessionId);
+    this.sessionIntents.delete(intent.sessionId);
+    return true;
   }
 
   private sessionIntentId(sessionId: string): string | undefined {
@@ -574,7 +656,10 @@ class AutomationActionsRuntime implements AutomationActions {
   }
 
   private reviewTeam(
-    action: NativeAutomationIntent['action'],
+    action: Extract<
+      NativeAutomationIntent['action'],
+      { kind: 'dispatch-task' }
+    >,
     project: { id: string; slug: string },
   ) {
     if (!action.responsibility) return undefined;
@@ -664,7 +749,10 @@ class AutomationActionsRuntime implements AutomationActions {
           AUTOMATION_EXECUTION_LIMITS.stepWaitCeilingMs
       )
         return false;
-      const team = intent.action.responsibility;
+      const team =
+        intent.action.kind === 'dispatch-task'
+          ? intent.action.responsibility
+          : undefined;
       if (
         team ? team.reviewer.principalId !== input.reviewerId : !input.operator
       )
@@ -676,7 +764,9 @@ class AutomationActionsRuntime implements AutomationActions {
         !project ||
         localProjectIdFor({ listProjects: () => listed }, task.projectId) !==
           project.id ||
-        (team && !this.reviewTeam(intent.action, project))
+        (intent.action.kind === 'dispatch-task' &&
+          team &&
+          !this.reviewTeam(intent.action, project))
       )
         return false;
       config ??= this.options.store.read();
@@ -725,6 +815,7 @@ class AutomationActionsRuntime implements AutomationActions {
             : 'rule-changed',
       };
     if (
+      intent.action.kind === 'dispatch-task' &&
       intent.action.responsibility &&
       !this.reviewTeam(intent.action, project)
     )
@@ -759,7 +850,10 @@ class AutomationActionsRuntime implements AutomationActions {
       config = this.options.store.read();
     } catch (error) {
       // Removing the last matching grant can invalidate the whole policy file.
-      if (intent.action.responsibility)
+      if (
+        intent.action.kind === 'dispatch-task' &&
+        intent.action.responsibility
+      )
         return { kind: 'revoked', cause: 'team-policy-unavailable' };
       throw error;
     }
@@ -846,7 +940,9 @@ class AutomationActionsRuntime implements AutomationActions {
   private sessionPin(intent: AutomationActionIntent): {
     expectedInboxSessionId?: string;
   } {
-    return automationRunIsStepped(intent) && intent.sessionId
+    return (automationRunIsStepped(intent) ||
+      intent.action.kind === 'post-to-thread') &&
+      intent.sessionId
       ? { expectedInboxSessionId: intent.sessionId }
       : {};
   }
@@ -868,6 +964,15 @@ class AutomationActionsRuntime implements AutomationActions {
    * restart keeps the hand-over.
    */
   private takeOver(sessionId: string, intentId: string | undefined): void {
+    // Human-promoted hold lift: an authenticated human replying in this
+    // Session lifts the chat hold for sanitized-telemetry triggers even after
+    // the automation intent completed and was released. Untrusted external-
+    // author triggers remain strictly held by `automation-chat-hold.ts`.
+    try {
+      this.options.eventStore.promoteAutomationRuleSession?.(sessionId);
+    } catch {
+      // Fail closed: an unreadable promotion write leaves any hold intact.
+    }
     if (!intentId) return;
     try {
       const ledger = this.options.existingLedger();
@@ -940,7 +1045,8 @@ class AutomationActionsRuntime implements AutomationActions {
       },
       Date.now(),
     );
-    if (intent.sessionId)
+    // A chat the rule only wrote in is somebody's own, and goes on.
+    if (intent.sessionId && intent.action.kind !== 'post-to-thread')
       try {
         this.options.orchestration.recordSessionBlocked({
           threadId: intent.sessionId,
@@ -1042,8 +1148,8 @@ class AutomationActionsRuntime implements AutomationActions {
           UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION &&
         input.payload.clientOrigin?.actor.kind === 'internal' &&
         this.currentRule(intent) &&
-        intent.deadlineAt !== undefined &&
-        !this.deadlinePassed(intent) &&
+        (waitsForItsTurn(intent) ||
+          (intent.deadlineAt !== undefined && !this.deadlinePassed(intent))) &&
         this.options.ledger().episode(intent.episodeKey) !== undefined &&
         // #5869: a stepped run's entry carries the run's own Session and
         // is placed only while that is the conversation's current one.
@@ -1098,7 +1204,20 @@ class AutomationActionsRuntime implements AutomationActions {
       this.failStep(intent, STEP_ENGINE_REASON, STEP_ENGINE_MESSAGE);
       throw new Error(STEP_ENGINE_MESSAGE);
     }
-    this.arm(intent);
+    // The chat gives the rule its turn: its time starts now.
+    const posts = waitsForItsTurn(intent);
+    if (posts)
+      this.options
+        .ledger()
+        .updateIntent(
+          intent.intentId,
+          { deadlineAt: Date.now() + intent.action.budget.maxWallRuntimeMs },
+          Date.now(),
+        );
+    this.arm(
+      posts ? (this.options.ledger().readIntent(intentId) ?? intent) : intent,
+      posts,
+    );
     const placed = intent;
     let result: SessionStartResult;
     try {
@@ -1110,6 +1229,8 @@ class AutomationActionsRuntime implements AutomationActions {
         () => start(stepped ? { sameSessionOnly: true } : undefined),
       );
     } catch (error) {
+      // It got no turn after all, so nothing of the chat is the rule's.
+      if (posts) this.releaseKnown(intentId);
       // The continuation refused to start a Session for this turn, or the
       // lineage moved between the check above and the handoff. Either way
       // the turn reached no other Session. A run already failed for another
@@ -1166,7 +1287,7 @@ class AutomationActionsRuntime implements AutomationActions {
       // before its limits apply: another consumer's intents, and pending
       // stepped intents while their preview is off.
       const intents = ledger.listActionIntents({
-        actionKind: 'dispatch-task',
+        actionKinds: ['dispatch-task', 'post-to-thread'],
         steppedPending: this.stepsEnabled(),
         newItemPending: githubNewItemsPreviewEnabled(
           this.options.newItemsPreview,
@@ -1244,7 +1365,10 @@ class AutomationActionsRuntime implements AutomationActions {
           receipt,
         );
       }
-      if (this.enabled()) await this.recordTaskObservations(ledger);
+      if (this.enabled()) {
+        await this.recordTaskObservations(ledger);
+        this.deliverThreadCloseNotices(ledger);
+      }
       this.stalled = undefined;
     } catch (error) {
       this.recoveryUnavailable = true;
@@ -1266,6 +1390,59 @@ class AutomationActionsRuntime implements AutomationActions {
       }
     } finally {
       this.busy = false;
+    }
+  }
+
+  private deliverThreadCloseNotices(ledger: AutomationLedger): void {
+    const inbox = this.options.inbox();
+    if (!inbox) return;
+    let config: AutomationConfiguration;
+    try {
+      config = this.options.store.read();
+    } catch {
+      return;
+    }
+    for (const notice of ledger.listThreadCloseNotices()) {
+      if (!this.enabled()) return;
+      const rule = config.rules.find(
+        (candidate) => candidate.id === notice.ruleId,
+      );
+      const source = rule
+        ? config.sources.find((candidate) => candidate.id === rule.sourceId)
+        : undefined;
+      const authorized =
+        rule !== undefined &&
+        source !== undefined &&
+        rule.mode === 'live' &&
+        rule.action.kind === 'post-to-thread' &&
+        rule.action.threadId === notice.threadId &&
+        sourceGrantsRuleAction(source, rule);
+      if (authorized) {
+        const lineage = this.options.eventStore.conversationForSession(
+          notice.threadId,
+        );
+        if (!lineage) {
+          ledger.settleThreadCloseNotice(notice.deliveryKey, notice.ruleId);
+          continue;
+        }
+        const result = inbox.submit({
+          conversationId: lineage.conversationId,
+          clientTurnId: `automation-close:${notice.ruleId}:${notice.episodeId}`,
+          payload: {
+            message: notice.message,
+            actor: {
+              userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+              ownerAttribution: UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION,
+            },
+            clientOrigin: {
+              ...UNKNOWN_CLIENT_ORIGIN,
+              actor: { kind: 'internal' },
+            },
+          },
+        });
+        if (!result || result.outcome === 'capacity') continue;
+      }
+      ledger.settleThreadCloseNotice(notice.deliveryKey, notice.ruleId);
     }
   }
 
@@ -1530,10 +1707,139 @@ class AutomationActionsRuntime implements AutomationActions {
     return { kind: 'options', modelOptions };
   }
 
+  private async dispatchPostToThread(
+    intent: AutomationActionIntent & {
+      action: Extract<
+        AutomationActionIntent['action'],
+        { kind: 'post-to-thread' }
+      >;
+    },
+    claim: import('../services/automation/automation-ledger.js').AutomationActionReceipt,
+  ): Promise<void> {
+    const ledger = this.options.ledger();
+    const rule = this.currentRule(intent);
+    const inbox = this.options.inbox();
+    if (!rule || !inbox || !this.newItemStartEnabled(intent)) {
+      claim.release();
+      return;
+    }
+    intent = (ledger.readIntent(intent.intentId) ?? intent) as typeof intent;
+    const project = this.intentProject(intent);
+    if (!project) {
+      claim.release();
+      return;
+    }
+    const targetThreadId = intent.action.threadId;
+    const lineage =
+      this.options.eventStore.conversationForSession(targetThreadId);
+    if (!lineage) {
+      claim.release();
+      ledger.updateIntent(
+        intent.intentId,
+        { state: 'refused', reason: 'target_thread_unavailable' },
+        Date.now(),
+      );
+      return;
+    }
+    const conversationId = lineage.conversationId;
+    const targetSessionId =
+      this.options.orchestration.currentConversationSessionId(conversationId) ||
+      targetThreadId;
+    const start = await this.startOptions(intent, project.slug);
+    if (start.kind === 'deferred' || !this.newItemStartEnabled(intent)) {
+      claim.release();
+      return;
+    }
+    if (start.kind === 'refused') {
+      claim.release();
+      ledger.updateIntent(
+        intent.intentId,
+        { state: 'refused', reason: start.reason },
+        Date.now(),
+      );
+      return;
+    }
+    const outsideAuthors = admitsOutsideGitHubAuthors(
+      rule.match.type,
+      rule.match.where,
+    );
+    const sanitizedTelemetry = isSanitizedTelemetryEventType(intent.event.type);
+    if (outsideAuthors) {
+      try {
+        const marks = this.options.untrustedMarks?.();
+        if (!marks)
+          throw new Error('Untrusted conversation marks are unavailable.');
+        marks.mark(conversationId);
+      } catch {
+        claim.release();
+        ledger.updateIntent(
+          intent.intentId,
+          { state: 'failed', reason: 'untrusted_marks_unavailable' },
+          Date.now(),
+        );
+        return;
+      }
+    }
+    // Untrusted external-author triggers ALWAYS impose the chat hold.
+    // Sanitized closed-schema telemetry (`github.workflow_run.completed`,
+    // `github.check_suite.completed`) posting into a human-owned thread
+    // leaves the thread open for interactive human follow-up.
+    if (!sanitizedTelemetry || outsideAuthors) {
+      this.options.eventStore.recordAutomationRuleSessionStart({
+        sessionId: targetSessionId,
+        taskId: '',
+        ruleId: intent.ruleId,
+        intentId: intent.intentId,
+        eventType: intent.event.type,
+      });
+    }
+    if (
+      intent.action.approvalMode !== 'auto' &&
+      intent.action.approvalMode !== 'connection-default'
+    ) {
+      this.options.orchestration.recordAskWhereUndecided(targetSessionId);
+    }
+    if (claim.beginInvocation(Date.now()) !== 'applied') {
+      claim.release();
+      return;
+    }
+    ledger.updateIntent(
+      intent.intentId,
+      {
+        state: 'queued',
+        sessionId: targetSessionId,
+        conversationId,
+        ...(intent.mandate
+          ? {}
+          : { mandate: automationMandate(intent, rule.name) }),
+      },
+      Date.now(),
+    );
+    claim.settle({
+      state: 'completed',
+      now: Date.now(),
+      sessionId: targetSessionId,
+    });
+    const retained = ledger.readIntent(intent.intentId);
+    if (retained) this.submit(retained);
+  }
+
   private async dispatch(
     intent: NativeAutomationIntent,
     claim: import('../services/automation/automation-ledger.js').AutomationActionReceipt,
   ): Promise<void> {
+    if (intent.action.kind === 'post-to-thread') {
+      await this.dispatchPostToThread(
+        intent as AutomationActionIntent & {
+          action: Extract<
+            AutomationActionIntent['action'],
+            { kind: 'post-to-thread' }
+          >;
+        },
+        claim,
+      );
+      return;
+    }
     const ledger = this.options.ledger();
     let invoked = false;
     let heldByNewItemsPreview = false;
@@ -1646,7 +1952,11 @@ class AutomationActionsRuntime implements AutomationActions {
         return;
       }
       const team = this.teamRun(rule, project);
-      if (intent.action.responsibility && !team) {
+      if (
+        intent.action.kind === 'dispatch-task' &&
+        intent.action.responsibility &&
+        !team
+      ) {
         claim.release();
         return;
       }
@@ -1796,6 +2106,7 @@ class AutomationActionsRuntime implements AutomationActions {
                   taskId: task.id,
                   ruleId: intent.ruleId,
                   intentId: intent.intentId,
+                  eventType: intent.event.type,
                 });
                 recordedRuleSession = sessionId;
                 if (
@@ -1996,10 +2307,29 @@ class AutomationActionsRuntime implements AutomationActions {
       if (owner === intentId) this.sessionIntents.delete(sessionId);
   }
 
-  private arm(intent: AutomationActionIntent): void {
+  /** Whether what a rule sent into somebody's chat has ended there. */
+  private ownTurnIsOver(intent: AutomationActionIntent): boolean {
+    return (
+      intent.action.kind === 'post-to-thread' &&
+      intent.sessionId !== undefined &&
+      intent.turnId !== undefined &&
+      this.options.eventStore
+        .listEvents(intent.sessionId)
+        .some(
+          ({ payload }) =>
+            payload.turnId === intent.turnId &&
+            canonicalTerminalOutcome(payload) !== undefined,
+        )
+    );
+  }
+
+  /** `turnBegins`: the chat gives a waiting rule its turn right now. */
+  private arm(intent: AutomationActionIntent, turnBegins = false): void {
     if (!nativeIntent(intent)) return;
-    if (!intent.sessionId || !intent.taskId || intent.deadlineAt === undefined)
+    if (!turnBegins && (waitsForItsTurn(intent) || this.ownTurnIsOver(intent)))
       return;
+    if (!intent.sessionId || intent.deadlineAt === undefined) return;
+    if (intent.action.kind !== 'post-to-thread' && !intent.taskId) return;
     let controller = this.active.get(intent.intentId);
     if (!controller) {
       controller = new AbortController();
@@ -2008,9 +2338,25 @@ class AutomationActionsRuntime implements AutomationActions {
     this.sessionIntents.set(intent.sessionId, intent.intentId);
     // #4511: a Session a person took over is theirs; no action budget applies.
     if (intent.personTakeoverAt) return;
+    const initialTurnId = intent.firstTurnId ?? intent.turnId;
+    // For `post-to-thread` into an existing persistent thread, exclude prior
+    // historical turns before this intent's turn starts so only this run's
+    // turns and tokens count toward its budget.
+    let ignoreTurnIds: ReadonlySet<string> | undefined;
+    if (intent.action.kind === 'post-to-thread' && !initialTurnId) {
+      const prior = new Set<string>();
+      for (const { payload } of this.options.eventStore.listEvents(
+        intent.sessionId,
+      )) {
+        if (payload.method === 'turn.started' && payload.turnId) {
+          prior.add(payload.turnId);
+        }
+      }
+      if (prior.size > 0) ignoreTurnIds = prior;
+    }
     this.supervisor.arm({
       triggerId: intent.intentId,
-      taskId: intent.taskId,
+      taskId: intent.taskId ?? '',
       sessionId: intent.sessionId,
       deadlineAt: intent.deadlineAt,
       limits: {
@@ -2021,9 +2367,9 @@ class AutomationActionsRuntime implements AutomationActions {
       // #5869: the budget counts from the action's first turn, so it spans
       // steps, amendment notices and restarts. An intent from before
       // `firstTurnId` existed has only `turnId`.
-      ...((intent.firstTurnId ?? intent.turnId)
-        ? { initialTurnId: intent.firstTurnId ?? intent.turnId }
-        : {}),
+      ...(initialTurnId ? { initialTurnId } : {}),
+      ...(ignoreTurnIds ? { ignoreTurnIds } : {}),
+      ...(intent.action.kind === 'post-to-thread' ? { ownTurnOnly: true } : {}),
       onInitialTurnStarted: ({ turnId }) =>
         this.options
           .ledger()
@@ -2131,6 +2477,27 @@ class AutomationActionsRuntime implements AutomationActions {
       );
       intent = ledger.readIntent(intent.intentId) ?? intent;
     }
+    if (waitsForItsTurn(intent) && entry?.state !== 'sending') {
+      const authority = this.authority(intent);
+      if (authority.kind === 'current') {
+        if (allowPlacement) this.submit(intent);
+        return;
+      }
+      // Nothing of the rule ran, so there is nothing to stop in that chat.
+      ledger.updateIntent(
+        intent.intentId,
+        {
+          state: 'refused',
+          reason:
+            authority.kind === 'stopped' && authority.reason === 'stale_event'
+              ? 'no_turn'
+              : 'policy_changed',
+        },
+        Date.now(),
+      );
+      this.releaseKnown(intent.intentId);
+      return;
+    }
     // A Session a person took over is theirs: nothing here may interrupt
     // their turn, whatever happens to the rule afterwards.
     const authority = intent.personTakeoverAt
@@ -2144,10 +2511,13 @@ class AutomationActionsRuntime implements AutomationActions {
     )
       await this.stopForPersonWait(sessionId);
     else if (authority && (authority.kind !== 'current' || deadlinePassed)) {
-      this.active.get(intent.intentId)?.abort();
-      await this.options.orchestration
-        .interruptTurn(sessionId)
-        .catch(() => undefined);
+      // Its own turn, and no other of the chat's.
+      if (!this.ownTurnIsOver(intent)) {
+        this.active.get(intent.intentId)?.abort();
+        await this.options.orchestration
+          .interruptTurn(sessionId)
+          .catch(() => undefined);
+      }
       if (authority.kind === 'revoked')
         await this.recordRevocation(
           ledger.readIntent(intent.intentId) ?? intent,
@@ -2993,7 +3363,10 @@ class AutomationActionsRuntime implements AutomationActions {
     const waiting = ledger.readIntent(input.intentId);
     if (!nativeIntent(waiting))
       return { kind: input.principalId ? 'not-found' : 'reviewer-required' };
-    const reviewer = waiting.action.responsibility?.reviewer;
+    const reviewer =
+      waiting.action.kind === 'dispatch-task'
+        ? waiting.action.responsibility?.reviewer
+        : undefined;
     const actor = reviewer ? input.reviewerId : input.principalId;
     if (!actor || (reviewer && actor !== reviewer.principalId))
       return { kind: 'reviewer-required' };

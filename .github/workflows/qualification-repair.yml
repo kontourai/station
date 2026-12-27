@@ -114,7 +114,7 @@ jobs:
         run: npm run dependencies:ci
         timeout-minutes: 15
       - name: Repair collected failures once
-        uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114
+        uses: openai/codex-action@72a8252ca7bc8723ad872daa57b92783c378dc11
         timeout-minutes: 40
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
@@ -170,7 +170,7 @@ jobs:
           name: qualification-repair-proposal
           path: proposal
       # Mint only after the agent job ends. The app token triggers ordinary PR CI.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: token
         with:
           app-id: ${{ vars.STATION_AUTOMATION_APP_ID }}

@@ -1,29 +1,7 @@
 import { type RefObject, useLayoutEffect } from 'react';
+import { slideOffset, watchSpaceAbove } from '../../lib/space-above';
 
 const ROOM_MIN_HEIGHT_PX = 320;
-
-/**
- * Where layout puts the element's top, with every ancestor scrolled to its
- * top. A route slides into place while its room mounts (`route-enter`), and
- * `getBoundingClientRect` includes that slide: measured as drawn, the room
- * stayed up to 4px short for as long as it was open. Leaving out the vertical
- * offset of each transform gives the settled position on the first
- * measurement, so nothing moves when the slide ends.
- */
-function restingTop(element: HTMLElement): number {
-  let top = element.getBoundingClientRect().top;
-  for (
-    let node: HTMLElement | null = element;
-    node;
-    node = node.parentElement
-  ) {
-    if (node !== element) top += node.scrollTop;
-    const { transform } = getComputedStyle(node);
-    if (transform && transform !== 'none')
-      top -= new DOMMatrixReadOnly(transform).m42;
-  }
-  return top;
-}
 
 /**
  * The full room fills the layout viewport below its own top and above the
@@ -47,20 +25,33 @@ export function useFillPageHeight(
   useLayoutEffect(() => {
     const element = ref.current;
     if (!enabled || !element) return;
+    // The space kept for the dock. Read on opening, on a window resize and
+    // when the keyboard opens or closes. A row above the room reuses it, so
+    // a dock that is open at that moment does not resize the room behind it.
+    let clearance = 0;
     const update = () => {
       const probe = document.createElement('div');
       probe.style.cssText =
         'position:absolute;visibility:hidden;pointer-events:none;height:calc(var(--dock-slot-size, 0px) + var(--safe-bottom, 0px))';
       element.append(probe);
-      const clearance = keyboardOpen ? 0 : probe.getBoundingClientRect().height;
+      clearance = keyboardOpen ? 0 : probe.getBoundingClientRect().height;
       probe.remove();
-      const top = restingTop(element);
+      place();
+    };
+    const place = () => {
+      // Where the room rests with every ancestor scrolled to its top.
+      let top = element.getBoundingClientRect().top - slideOffset(element);
+      for (let node = element.parentElement; node; node = node.parentElement)
+        top += node.scrollTop;
       const below = parseFloat(
         getComputedStyle(element.closest('.project-page__layout') ?? element)
           .paddingBottom,
       );
+      // The layout viewport, not `innerHeight`: with the iOS keyboard open
+      // `innerHeight` is only the part above the keyboard, while the page
+      // keeps its full height and is scrolled up behind it.
       const available =
-        window.innerHeight -
+        document.documentElement.clientHeight -
         clearance -
         top -
         (Number.isFinite(below) ? below : 0);
@@ -75,7 +66,9 @@ export function useFillPageHeight(
     };
     update();
     window.addEventListener('resize', update);
+    const stopWatching = watchSpaceAbove(element, place);
     return () => {
+      stopWatching();
       window.removeEventListener('resize', update);
       element.style.minHeight = '';
     };

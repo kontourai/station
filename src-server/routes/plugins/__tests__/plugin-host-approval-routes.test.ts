@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { createConsentApp } from '../../../runtime/consent/consent-listener.js';
 import { bindRuntimeLocalOperator } from '../../../security/runtime-request-security.js';
 import { ConsentChannelService } from '../../../services/consent/consent-channel.js';
@@ -81,15 +82,17 @@ function setup(
         },
       })
     : undefined;
-  const app = new Hono();
+  const routes = new Hono();
   const emit = vi.fn();
-  registerPluginHostApprovalRoutes(app, {
+  registerPluginHostApprovalRoutes(routes, {
     eventBus: { emit } as any,
     pluginsDir,
     projectHomeDir,
     consentChannel: channel,
     grantReconciliation: options.grantReconciliation as any,
   });
+  // Opening a trusted approval is the operator's; this file's caller is them.
+  const app = withOperatorPrincipal(routes);
   return { app, consentApp, channel, emit, projectHomeDir, pluginDir };
 }
 
@@ -730,14 +733,16 @@ describe('plugin host approval routes (consent-transaction consumer)', () => {
         },
       },
     };
-    const app = new Hono();
+    const routes = new Hono();
     const emit = vi.fn();
-    registerPluginHostApprovalRoutes(app, {
+    registerPluginHostApprovalRoutes(routes, {
       eventBus: { emit } as any,
       pluginsDir,
       projectHomeDir,
       consentChannel: channel as any,
     });
+    // Opening a trusted approval is the operator's.
+    const app = withOperatorPrincipal(routes);
     const opened = await app.request('/host-approvals', {
       method: 'POST',
       headers: { 'content-type': 'application/json', host: 'localhost:3141' },

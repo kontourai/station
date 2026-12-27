@@ -9,6 +9,7 @@ import type {
 } from '@kontourai/station-contracts/attention';
 import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { PairingScope } from '@kontourai/station-contracts/environment-security';
 import { actionsFromApprovalDecisions } from '@kontourai/station-contracts/notification';
 import type {
@@ -26,7 +27,6 @@ import type {
   SessionFailedAttentionItem,
 } from '@kontourai/station-sdk';
 import {
-  acceptFlowException,
   evaluateFlowGate,
   useAcknowledgeAttentionItemMutation,
   useDismissNotificationMutation,
@@ -72,7 +72,7 @@ import { sessionFailedIdentity } from '../../utils/sessionFailureFacts';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
-import { Dialog } from '../Dialog';
+import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
 import { FlowGateDiagnostics } from '../flow/FlowGateDiagnostics';
 import { LazyBoundary } from '../LazyBoundary';
 import { DecisionError } from '../notifications/DecisionError';
@@ -83,6 +83,7 @@ import {
 import {
   attentionKindMark,
   InboxMarkTile,
+  withEngineMark,
 } from '../notifications/inboxPresentation';
 import { NoticeAction } from '../notifications/NoticeAction';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
@@ -161,6 +162,8 @@ export function AttentionCard({
   markDoneAvailable?: boolean;
 }) {
   const cardRef = useRef<HTMLElement>(null);
+  const signInNeeded =
+    item.kind === 'session-failed' && item.signInNeeded ? item : undefined;
   const openOnly =
     item.kind === 'approval'
       ? !item.requestReference &&
@@ -177,7 +180,7 @@ export function AttentionCard({
   const dismissItems: RowMenuItem[] =
     menuMode &&
     markDoneAvailable &&
-    !isNeedsYouAttentionItem(item) &&
+    (!isNeedsYouAttentionItem(item) || Boolean(signInNeeded)) &&
     item.kind !== 'approval' &&
     isAcknowledgeableAttentionItem(item)
       ? [
@@ -203,12 +206,19 @@ export function AttentionCard({
       data-testid="attention-item"
       tabIndex={focused ? -1 : undefined}
     >
-      <InboxMarkTile mark={attentionKindMark(item.kind)} />
+      <InboxMarkTile
+        mark={
+          signInNeeded
+            ? withEngineMark(attentionKindMark(item.kind), signInNeeded.engine)
+            : attentionKindMark(item.kind)
+        }
+      />
       <header className="attention-item__header">
         <div className="attention-item__content">
           <div className="attention-item__meta">
             <span className="attention-item__type">
-              {!confirmedDecision && attentionKindLabel(item.kind)}
+              {!confirmedDecision &&
+                (signInNeeded ? 'Sign-in' : attentionKindLabel(item.kind))}
             </span>
             <span className="attention-item__corner">
               <time className="attention-item__time" dateTime={item.updatedAt}>
@@ -219,8 +229,18 @@ export function AttentionCard({
               ) : null}
             </span>
           </div>
-          <div className="attention-item__message">{item.title}</div>
-          {item.kind === 'session-failed' ? (
+          <div className="attention-item__message">
+            {signInNeeded
+              ? `${signInNeededName(signInNeeded)} needs a sign-in`
+              : item.title}
+          </div>
+          {signInNeeded ? (
+            <div className="attention-item__detail">
+              {signInNeeded.earlierFailureCount
+                ? `Agents on it can't work. It stopped ${signInNeeded.earlierFailureCount + 1} times, last in: ${item.title}`
+                : `Agents on it can't work. It stopped: ${item.title}`}
+            </div>
+          ) : item.kind === 'session-failed' ? (
             <SessionFailedDetail
               item={item}
               showIdentity={context.length === 0}
@@ -236,7 +256,7 @@ export function AttentionCard({
           {item.kind === 'gate-route-back' && (
             <GateRouteBackDetail item={item} />
           )}
-          <InboxContextLine parts={context} />
+          {!signInNeeded && <InboxContextLine parts={context} />}
         </div>
       </header>
       <div className="attention-item__footer">
@@ -272,6 +292,12 @@ export function AttentionCard({
     </article>
   );
 }
+
+const signInNeededName = (item: SessionFailedAttentionItem): string =>
+  item.engineName ??
+  engineDisplayLabel(item.engine ?? '') ??
+  item.engine ??
+  'An engine';
 
 /**
  * archive#3203: the cause and the identity of a failed session. The cause is
@@ -439,7 +465,7 @@ function AttentionAction({
     case 'gate-blocked':
       return <GateReEvaluateAction item={item} />;
     case 'gate-exception':
-      return <GateExceptionAction item={item} />;
+      return <OpenStoppedRun item={item} />;
     case 'device-pairing':
       return (
         <DevicePairingActions item={item} pendingCount={pendingPairingCount} />
@@ -463,6 +489,21 @@ function AttentionAction({
     // the item resolves by configuring a connection, not by answering here.
     case 'setup-incomplete':
       return <OpenModelConnectionsLink href={item.openHref} />;
+    case 'automation-stopped':
+      return (
+        <a
+          className="notification-history__action"
+          href={item.openHref}
+          onClick={(event) => {
+            if (!isPlainLeftClick(event)) return;
+            event.preventDefault();
+            navigateToAttentionTarget(item.openHref);
+            onOpen?.();
+          }}
+        >
+          View automation
+        </a>
+      );
     case 'pull-request-feedback':
       return <PullRequestFeedbackActions item={item} />;
   }
@@ -696,9 +737,9 @@ function pairingApprovalRemedy(
  * invalidate the same key. What differs is the recorded surface name, which
  * is the point: the change's decision record says where a human decided it.
  *
- * No bulk affordance here, deliberately (#2064): "Approve all" over a list
- * whose rows the reader has not opened is a decision made by a button, and
- * the inbox is where individual asks land. Bulk stays on Review.
+ * No bulk affordance here, deliberately (#2064): the inbox is
+ * where individual asks land. **Reject all** is on Review; nothing approves
+ * several changes at once.
  */
 function ProposedChangeActions({
   item,
@@ -1124,6 +1165,18 @@ function SessionFailedAction({ item }: { item: SessionFailedAttentionItem }) {
   const { apiBase } = useApiBase();
   const mutation = useAcknowledgeAttentionItemMutation(apiBase);
   const { recovery } = explainSessionFailure(item);
+  // Opening the chat leaves the row: only the sign-in settles it.
+  if (item.signInNeeded && item.engine)
+    return (
+      <>
+        <EngineSignInButton
+          variant="primary"
+          engineId={item.engine}
+          engineName={signInNeededName(item)}
+        />
+        <OpenSessionLink href={item.openHref} label="Open chat" />
+      </>
+    );
   return (
     <>
       {/*
@@ -1260,120 +1313,26 @@ export function GateReEvaluateAction({
 }
 
 /**
- * `gate-exception`: the gate's retry budget is exhausted, so re-evaluating
- * cannot resolve it — a human exception decision is genuinely pending. The
- * dialog posts to the EXISTING `POST .../runs/:runId/exception` endpoint
- * (receipt parity with accepting the exception from the run console).
+ * `gate-exception`: the run has used up its attempts and waits for a person.
+ * Accepting lets work past a failed check, so the entry only leads to the run:
+ * its page shows everything that is missing and offers the decision there. It
+ * opens a linked run whatever this device's Flow preview says.
  */
-function GateExceptionAction({ item }: { item: GateExceptionAttentionItem }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const recordDecision = useRecordInboxDecision();
-  const queryClient = useQueryClient();
-  const mutation = useMutation({
-    mutationFn: async (input: { reason: string; authority: string }) => {
-      const record = recordDecision(
-        requestInstanceKey(item),
-        'Exception accepted.',
-      );
-      const result = await acceptFlowException({
-        projectSlug: item.source.projectSlug,
-        runId: item.source.runId,
-        gate: item.source.gateId,
-        reason: input.reason,
-        authority: input.authority,
-      });
-      record();
-      return result;
-    },
-    onSuccess: () => {
-      invalidateGateQueries(queryClient, item.source);
-      setIsOpen(false);
-    },
-  });
+function OpenStoppedRun({ item }: { item: GateExceptionAttentionItem }) {
   return (
-    <>
-      <div className="notice-actions">
-        <NoticeAction
-          type="button"
-          className="notice-action--primary"
-          onClick={() => setIsOpen(true)}
-        >
-          Accept exception…
-        </NoticeAction>
-      </div>
-      <OpenFlowConsoleLink href={item.openHref} />
-      <MutationError error={mutation.error} />
-      {isOpen && (
-        <AcceptExceptionDialog
-          isPending={mutation.isPending}
-          onCancel={() => setIsOpen(false)}
-          onSubmit={(input) => mutation.mutate(input)}
-        />
-      )}
-    </>
-  );
-}
-
-function AcceptExceptionDialog({
-  isPending,
-  onCancel,
-  onSubmit,
-}: {
-  isPending: boolean;
-  onCancel: () => void;
-  onSubmit: (input: { reason: string; authority: string }) => void;
-}) {
-  useDecisionSurface('gate-exception');
-  const [reason, setReason] = useState('');
-  const [authority, setAuthority] = useState('');
-  const reasonId = useId();
-  const authorityId = useId();
-  const canSubmit = reason.trim().length > 0 && authority.trim().length > 0;
-  return (
-    <Dialog
-      title="Accept exception"
-      closeLabel="Close accept exception"
-      onClose={onCancel}
-      historyMode="none"
-    >
-      <form
-        onSubmit={(event) => {
+    <div className="notice-actions">
+      <a
+        className="button notice-action notice-action--primary"
+        href={item.openHref}
+        onClick={(event) => {
+          if (!isPlainLeftClick(event)) return;
           event.preventDefault();
-          if (canSubmit && !isPending) onSubmit({ reason, authority });
+          navigateToAttentionTarget(item.openHref);
         }}
       >
-        <div className="attention-exception-fields">
-          <label htmlFor={reasonId}>Reason</label>
-          <textarea
-            id={reasonId}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            required
-          />
-          <label htmlFor={authorityId}>Authority</label>
-          <input
-            id={authorityId}
-            type="text"
-            value={authority}
-            onChange={(event) => setAuthority(event.target.value)}
-            required
-          />
-        </div>
-        <div className="notice-actions">
-          <NoticeAction type="button" onClick={onCancel}>
-            Cancel
-          </NoticeAction>
-          <NoticeAction
-            type="submit"
-            className="notice-action--primary"
-            disabled={!canSubmit}
-            pending={isPending}
-          >
-            Accept exception
-          </NoticeAction>
-        </div>
-      </form>
-    </Dialog>
+        Open the run
+      </a>
+    </div>
   );
 }
 

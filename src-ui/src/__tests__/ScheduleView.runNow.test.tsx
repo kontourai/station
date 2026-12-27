@@ -67,6 +67,10 @@ vi.mock('../contexts/ProjectsContext', () => ({
     isConfirmedLoaded: true,
   }),
 }));
+vi.mock('../hooks/useWaitingChats', () => ({
+  useWaitingChats: () => new Set<string>(),
+}));
+
 vi.mock('../hooks/useScheduler', () => ({
   useSchedulerJobs: (weekStart?: string) => ({
     data: store.jobs.map((entry) => ({
@@ -122,6 +126,8 @@ vi.mock('../hooks/useScheduler', () => ({
   useRunJob: () => runMutation,
   useToggleJob: () => inert,
   useDeleteJob: () => inert,
+  useEditJob: () => ({ ...inert, reset: vi.fn(), error: null }),
+  useScheduledConversationTargetCapability: () => ({ data: true }),
   useRestartJobMonitor: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useResolveIndeterminateJobMonitor: () => ({
     mutate: vi.fn(),

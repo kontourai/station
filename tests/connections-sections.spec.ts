@@ -640,7 +640,7 @@ test.describe('Customize page', () => {
     }
   });
 
-  test('each item renders its own H1, a Customize eyebrow back to the list, and exactly one add action', async ({
+  test('each item renders its own H1, Customize before it in the top bar, and exactly one add action', async ({
     page,
   }) => {
     for (const section of SECTIONS) {
@@ -655,18 +655,22 @@ test.describe('Customize page', () => {
       // The old section rail is gone: the Customize list replaces it.
       await expect(page.getByRole('tab')).toHaveCount(0);
       if (section.path === '/connections/computers') {
-        // Not a Customize item: no eyebrow into it, no Customize list.
-        await expect(page.locator('.page__label')).toHaveCount(0);
+        // Not a Customize item: no way back into it, no Customize list.
+        await expect(
+          page.locator('.app-toolbar__breadcrumb'),
+        ).not.toContainText('Customize');
         await expect(
           page.getByRole('navigation', { name: 'Customize' }),
         ).toHaveCount(0);
       } else {
         await expect(
-          page.locator('.page__label').getByRole('link', {
+          page.locator('.app-toolbar__breadcrumb').getByRole('link', {
             name: 'Customize',
             exact: true,
           }),
         ).toBeVisible();
+        // A computer says it once.
+        await expect(page.locator('.page__label')).toHaveCount(0);
         await expect(
           page
             .getByRole('navigation', { name: 'Customize' })
@@ -695,10 +699,10 @@ test.describe('Customize page', () => {
           .getByRole('button', { name: section.addLabel, exact: true }),
       ).toBeVisible();
     }
-    // The eyebrow goes back to the Customize landing.
+    // The top bar goes back to the Customize landing.
     await page.goto('/customize/tools');
     await page
-      .locator('.page__label')
+      .locator('.app-toolbar__breadcrumb')
       .getByRole('link', { name: 'Customize', exact: true })
       .click();
     await expect(page).toHaveURL((url) => url.pathname === '/customize');

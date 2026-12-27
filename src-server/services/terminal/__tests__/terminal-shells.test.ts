@@ -1,4 +1,9 @@
-import { describe, expect, test } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { NodePtyAdapter } from '../../../adapters/node-pty-adapter.js';
+import { InProcessShellHost, shellCandidates } from '../shell-host.js';
 import {
   defaultTerminalShell,
   resolveTerminalShellCandidates,
@@ -98,5 +103,91 @@ describe('defaultTerminalShell', () => {
     expect(
       defaultTerminalShell({ platform: 'darwin', env: { SHELL: '/bin/bash' } }),
     ).toEqual({ shell: '/bin/bash', source: 'env' });
+  });
+});
+
+const makeTempDir = trackTempDirs();
+
+describe.skipIf(process.platform === 'win32')('a missing shell', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  test('is passed over, configured or from the environment', async () => {
+    vi.stubEnv('SHELL', '/no/such/env-shell');
+    const shells = await shellCandidates(
+      undefined,
+      () => 'no-such-configured-shell',
+      (shell) => shell === '/bin/bash' || shell === '/bin/sh',
+    );
+    expect(shells).toEqual([{ shell: '/bin/bash' }, { shell: '/bin/sh' }]);
+  });
+
+  test('a configured name is looked for on the PATH', async () => {
+    vi.stubEnv('PATH', '/bin');
+    const [first] = await shellCandidates(undefined, () => 'sh');
+    expect(first).toEqual({ shell: 'sh' });
+  });
+
+  test('says so when this computer has none of them', async () => {
+    vi.stubEnv('SHELL', '/bin/zsh');
+    await expect(
+      shellCandidates(
+        undefined,
+        () => undefined,
+        () => false,
+      ),
+    ).rejects.toMatchObject({
+      code: 'PTY_UNAVAILABLE',
+      message:
+        'No shell found on this computer. Station looked for /bin/zsh, /bin/bash, /bin/sh. Install one of them, or name another in Settings under "Terminal shell".',
+    });
+  });
+
+  test('is not the default the Settings page names', () => {
+    expect(
+      defaultTerminalShell({
+        platform: 'linux',
+        env: {},
+        installed: (shell) => shell !== '/bin/zsh',
+      }),
+    ).toEqual({ shell: '/bin/bash', source: 'platform-fallback' });
+  });
+
+  // On Linux a real terminal with a missing program "starts" and ends at once.
+  test('a real terminal opens in the next shell', async () => {
+    vi.stubEnv('SHELL', '/no/such/env-shell');
+    const directory = makeTempDir('station-missing-shell-');
+    // In a home without start files, zsh shows its menu for new users first,
+    // and that takes the command below for an answer.
+    const home = makeTempDir('station-shell-home-');
+    writeFileSync(join(home, '.zshrc'), '');
+    vi.stubEnv('HOME', home);
+    vi.stubEnv('ZDOTDIR', home);
+    const terminal = await new InProcessShellHost(
+      new NodePtyAdapter(),
+      () => '/no/such/configured-shell',
+    ).spawn({
+      terminalId: 'missing-shell',
+      cwd: directory,
+      cols: 80,
+      rows: 24,
+      journal: { directory, options: {} },
+    });
+    let output = '';
+    let ended = false;
+    terminal.onData((data) => {
+      output += data;
+    });
+    terminal.onExit(() => {
+      ended = true;
+    });
+    try {
+      terminal.write("printf 'shell-%s\\n' works\n");
+      await expect
+        .poll(() => output, { timeout: 10_000 })
+        .toContain('shell-works');
+      expect(ended).toBe(false);
+    } finally {
+      await terminal.terminate?.();
+    }
   });
 });

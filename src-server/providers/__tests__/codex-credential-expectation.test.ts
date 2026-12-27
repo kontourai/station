@@ -173,3 +173,38 @@ describe('Codex start: the credential a first send was shown', () => {
     expect(processFactory).not.toHaveBeenCalled();
   });
 });
+
+describe('#6857 Codex: a login Station inherited', () => {
+  test.each([
+    ['a saved account does not use it', 'work', undefined, ''],
+    ['the default account keeps it', undefined, undefined, undefined],
+    ['one set on the connection counts', 'work', 'configured', 'configured'],
+  ])('%s', async (_name, activeProfileRef, configured, expected) => {
+    const { adapter, processFactory } = adapterOn(
+      {
+        settings: {
+          credentialRecovery: {
+            profiles: [{ ref: 'work' }],
+            ...(activeProfileRef ? { activeProfileRef } : {}),
+          },
+        },
+      },
+      {
+        getConnectionEnv: async () =>
+          configured ? { CODEX_ACCESS_TOKEN: configured } : undefined,
+      },
+    );
+    await adapter
+      .startSession({
+        provider: 'codex',
+        threadId: 'thread-inherited-login',
+        cwd: makeTempDir('station-codex-cwd-'),
+      })
+      .catch(() => undefined);
+    // Laid over Station's own environment; undefined leaves that as it is.
+    const [env] = processFactory.mock.calls[0] as unknown as [
+      Record<string, string> | undefined,
+    ];
+    expect(env?.CODEX_ACCESS_TOKEN).toBe(expected);
+  });
+});

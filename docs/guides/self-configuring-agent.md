@@ -92,6 +92,20 @@ yourself gets it. A delegated task, a chat an agent or a schedule started, and
 a chat on a hosted Station never do, and a conversation that began before the
 set existed keeps what it had.
 
+To see what one chat has, open **This chat** (the chat's details: the card
+beside a wide dock, the header chip on a narrower one, or **This chat** in
+the Chat actions sheet on a phone). With the preview on it has a **Station
+tools** row: the number of tools, with the list and how they reach the engine
+under it, or **Not in this chat** with the one reason, in the words the
+Agent's row uses, plus the chat's own reasons: another agent started it, it
+began before the preview was on (or a schedule started it), its start asked
+for none, it already holds Station Control (a coordinator), or the engine
+refused the server. **Agent’s tools** opens the Agent's Tools tab. The row
+shows what the chat's latest start was handed (`stationTools` on the Session
+summary, recorded by the resolver that built the start and folded with the
+engine's tool-server receipt); a restart that resolves again records again.
+With the preview off the row is not shown.
+
 Engines differ in how they are held to the list:
 
 - Claude Code: an in-process server that registers only the set. Its
@@ -1211,14 +1225,22 @@ The refusal an agent gets from `add_job` names both tools.
 An agent cannot create an Automation source or rule. It can ask for one
 ([decision](../decisions/agent-proposed-automations.md)):
 
-- `propose_automation_source` proposes a `github-poll` source: a `name`, a
-  `repository` (`owner/repo`), an optional `pollIntervalMs`, and optional
-  `grants`. Each grant names a Project id, an Agent slug and
-  `["dispatch-task"]`.
+- `propose_automation_source` proposes a `github-poll` or `github-webhook`
+  source. Supply a `name`, a `repository` (`owner/repo`) and optional
+  `grants`. Only polling sources accept `pollIntervalMs`. Each grant names
+  a Project id, an Agent slug and the allowed actions. The operator
+  [configures signed deliveries](inbound-webhooks.md) after confirmation.
 - `propose_automation_rule` proposes a rule on an existing `sourceId`, or on
   the `sourceProposalId` of a source this chat proposed. Supply a `name`,
-  a `match`, a `dispatch-task` `action` (Project id, Agent slug, instructions,
-  budget) and a `rateLimit`.
+  a `match`, an `action` and a `rateLimit`. Both `dispatch-task` and
+  `post-to-thread` need a Project id, Agent slug, instructions and budget.
+  A thread proposal must target this chat with `threadId`. Its optional
+  `closeMessage` accompanies recovery when the episode closes.
+
+With signed deliveries and GitHub automation Tasks enabled, a verified
+Session can call `watch_pull_request` or `watch_workflow_run` for its own
+conversation. End the turn after registration. See the
+[delivery and restart limits](../design/automations.md#observe-only-github-preview).
 
 Set `match.type` to `github.workflow_run.completed` for completed workflow
 runs. Only these rules accept an `episode`. With a `github-poll` source and
@@ -1240,7 +1262,7 @@ A proposal is refused (`automation_proposal_exceeds_authority`) when it would
 grant more than this chat could do itself:
 
 - a Project or Agent outside the chat's dispatch scope;
-- an action other than `dispatch-task`;
+- an action outside `dispatch-task` and `post-to-thread`, or a different chat as the target;
 - `approvalMode: "auto"`;
 - `fullAccessGrant`, a credential, a secret, `enabled` or `mode`.
 

@@ -61,6 +61,7 @@ import {
   museCredentialState,
   withoutAmbientMuseApiKey,
 } from '../../providers/auth/muse-auth.js';
+import { savedAccountEnv } from '../../providers/auth/saved-account-env.js';
 import { forgetCliProbes } from '../../providers/auth/shared-cli-probe.js';
 import {
   maySignInEngines,
@@ -109,6 +110,7 @@ import {
   LoginRefusedError,
   loginAttempts,
   readAttemptId,
+  type SignInOutcome,
 } from '../../services/connections/login-attempts.js';
 import { NO_ENGINE_CHECKS } from '../../services/connections/no-engine-checks.js';
 import { appHomeCleared, appHomeImport } from '../../telemetry/metrics.js';
@@ -157,7 +159,11 @@ interface AppHomeEngine {
     profileDir: string;
     includeCredentials: boolean;
   }) => Promise<ImportClaudeGlobalSnapshotResult>;
-  detectAuthState: (profileDir: string) => Promise<CliAuthState>;
+  /** `savedAccount`: read without the logins Station itself inherited. */
+  detectAuthState: (
+    profileDir: string,
+    savedAccount?: boolean,
+  ) => Promise<CliAuthState>;
   keychainAuthPossible: boolean;
 }
 
@@ -180,8 +186,14 @@ const APP_HOME_ENGINES: Record<string, AppHomeEngine> = {
       defaultClaudeGlobalConfigDirs()[0] ?? join(homedir(), '.claude'),
     connectionEnvEngine: 'claude',
     importSnapshot: importClaudeGlobalSnapshot,
-    detectAuthState: (dir) =>
-      detectClaudeAuthState({ ...process.env, CLAUDE_CONFIG_DIR: dir }),
+    detectAuthState: (dir, savedAccount) =>
+      detectClaudeAuthState({
+        ...process.env,
+        ...(savedAccount
+          ? savedAccountEnv('claude', undefined, process.env)
+          : {}),
+        CLAUDE_CONFIG_DIR: dir,
+      }),
     // macOS auth lives in the Keychain, config-dir-independent — an
     // 'unauthenticated' profile authState there does not mean sign-in will
     // actually prompt (docs/design/connections-onboarding.md §1.1).
@@ -422,8 +434,9 @@ function sameEnv(
 async function authStateFromFiles(
   engine: AppHomeEngine,
   dir: string,
+  savedAccount = false,
 ): Promise<CliAuthState> {
-  const state = await engine.detectAuthState(dir);
+  const state = await engine.detectAuthState(dir, savedAccount);
   return state === 'unauthenticated' && engine.keychainAuthPossible
     ? 'unknown'
     : state;
@@ -484,7 +497,12 @@ type CredentialRecoveryConnectionService = Pick<
   | 'setCredentialRecoveryAutomaticPolicy'
   | 'applyCredentialProfile'
 > &
-  Partial<Pick<ConnectionService, 'readQuotaSnapshot'>>;
+  Partial<
+    Pick<
+      ConnectionService,
+      'readQuotaSnapshot' | 'signInRefusal' | 'noteSignedInAgain'
+    >
+  >;
 
 /** What an allowance read answers for an engine that is turned off. */
 const ENGINE_OFF_ALLOWANCE_REASON =
@@ -503,6 +521,8 @@ export function createAppHomeRoutes(deps?: {
     engine: EnrolmentEngine,
   ) => Promise<EngineLoginCapabilities>;
   deviceCodeLogins?: DeviceCodeLoginManager;
+  /** Station adds a signed-in engine and its Agent; the sign-in waits for it. */
+  engineSignedIn?: (engine: LoginPin['engine']) => Promise<void>;
   /** Which sign-in attempts were cancelled by id; the runtime's shared one by default. */
   loginAttempts?: LoginAttemptRegistry;
   /**
@@ -845,7 +865,11 @@ export function createAppHomeRoutes(deps?: {
               ? 'unauthenticated'
               : mayStart
                 ? (await readAccountAuth(base.engine.provider, item.dir)).state
-                : await authStateFromFiles(base.engine, item.dir);
+                : await authStateFromFiles(base.engine, item.dir, true);
+        // The engine's own refusal counts more than its status.
+        const expired =
+          state === 'authenticated' &&
+          !!base.service.signInRefusal?.(base.engine.provider, item.ref);
         const binding = allowanceBinding(
           base.engine.provider,
           param(c, 'id'),
@@ -869,7 +893,7 @@ export function createAppHomeRoutes(deps?: {
           ref: item.ref,
           ...(providerAllowance ? { providerAllowance } : {}),
           label: item.label,
-          authState: state,
+          authState: expired ? 'unauthenticated' : state,
           login: at && !at.ok ? 'unavailable' : login,
           // The sign-in fields are for a client that asked for them
           // (`?fields=sign-in`): an older client's strict parser would refuse
@@ -884,6 +908,9 @@ export function createAppHomeRoutes(deps?: {
                 // Each account says what this caller may do with it: the
                 // default account and a saved profile are admitted by
                 // different checks.
+                ...(expired && c.req.query('expired') !== undefined
+                  ? { signInExpired: true }
+                  : {}),
                 signInAllowed: mayLogin(c, item.ref !== null),
                 ...(at?.ok
                   ? {
@@ -1407,6 +1434,21 @@ export function createAppHomeRoutes(deps?: {
         const stillWanted = () =>
           currentAccountRequest(c.req.raw) &&
           !attempts().isCancelled(attemptId, nsKey);
+        // The engine refused this account, whatever its status says: signing
+        // in replaces nothing that works.
+        const refused = Boolean(
+          target.service.signInRefusal?.(pin.engine, pin.accountRef),
+        );
+        const outcome: SignInOutcome = {
+          refused,
+          onSignedIn: async () => {
+            if (refused)
+              target.service.noteSignedInAgain?.(pin.engine, pin.accountRef);
+            // Whoever waits for this sign-in can start a chat when it is done.
+            if (pin.accountRef === null && pin.connectionId === pin.engine)
+              await deps?.engineSignedIn?.(pin.engine);
+          },
+        };
         if (pin.engine === 'claude') {
           const login = await browserCodeLoginManager().start(
             pin.dir,
@@ -1414,6 +1456,7 @@ export function createAppHomeRoutes(deps?: {
             pin.homeEnv,
             attemptId,
             pin,
+            outcome,
           );
           if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
           const owned = attemptId
@@ -1440,6 +1483,7 @@ export function createAppHomeRoutes(deps?: {
           pin.homeEnv,
           attemptId,
           pin,
+          outcome,
         );
         if (!currentAccountRequest(c.req.raw)) return accountRefusal(c);
         if (result.kind === 'started' || result.kind === 'existing') {
@@ -1532,7 +1576,7 @@ export function createAppHomeRoutes(deps?: {
           ? 'unauthenticated'
           : mayStart
             ? (await verifyEnrolment(engine.provider, dir)).state
-            : await authStateFromFiles(engine, dir);
+            : await authStateFromFiles(engine, dir, true);
         profiles.push({
           ref: profile.ref,
           ...(profile.label ? { label: profile.label } : {}),
@@ -1943,7 +1987,7 @@ export function createAppHomeRoutes(deps?: {
             readLoginCapabilities(engine.provider),
           ])
         : [
-            { state: await authStateFromFiles(engine, dir) } as Awaited<
+            { state: await authStateFromFiles(engine, dir, true) } as Awaited<
               ReturnType<typeof verifyEnrolment>
             >,
             {

@@ -195,14 +195,17 @@ test.describe('Voice Providers — Settings UI', () => {
     );
     await openSettings(page);
     const sttSelect = page.locator('[data-testid="stt-provider-select"]');
-    await expect(sttSelect).toContainText('ElevenLabs Scribe');
-    await expect(sttSelect).toHaveValue('');
+    await expect(sttSelect).toContainText('Choose a service');
     await expect(page.getByTestId('dictation-recipient')).toHaveText(
       'Choose who hears you before you record.',
     );
-    await sttSelect.selectOption({ label: 'Off' });
+    await sttSelect.click();
+    await expect(
+      page.getByRole('menuitemradio', { name: 'ElevenLabs Scribe' }),
+    ).toBeVisible();
+    await page.getByRole('menuitemradio', { name: 'Off', exact: true }).click();
     await page.reload();
-    await expect(sttSelect).toHaveValue('station:off');
+    await expect(sttSelect).toHaveText('Off');
   });
 
   test('links in Voice settings are easy to tap on a phone', async ({
@@ -236,7 +239,8 @@ test.describe('Voice Providers — Settings UI', () => {
     });
     await openSettings(page);
     const sttSelect = page.locator('[data-testid="stt-provider-select"]');
-    await sttSelect.selectOption('webspeech');
+    await sttSelect.click();
+    await page.getByRole('menuitemradio', { name: 'Browser speech' }).click();
     // Slice 2 (archive#1271): the raw station-stt-provider key migrated into
     // the versioned device-settings envelope.
     const stored = await page.evaluate(() => {
@@ -388,8 +392,10 @@ test.describe('Voice Providers — server capability discovery', () => {
     const sttSelect = page.locator('[data-testid="stt-provider-select"]');
     // The configured provider arriving proves the capabilities response has
     // been applied, so the absence below is not read before it lands.
-    await expect(sttSelect).toContainText('ElevenLabs Scribe');
-    await expect(sttSelect).not.toContainText('Nova Sonic');
+    await sttSelect.click();
+    const services = page.getByRole('menu');
+    await expect(services).toContainText('ElevenLabs Scribe');
+    await expect(services).not.toContainText('Nova Sonic');
   });
 });
 

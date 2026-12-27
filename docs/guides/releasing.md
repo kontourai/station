@@ -161,7 +161,8 @@ allocates no work and grants no admission. The old fifteen-minute runner-held
 capacity loop is removed.
 
 Pinned actionlint does not yet parse GitHub's queue field. The workflow gate
-validates the two reviewed workflow-level queues and the two PR source-job
+validates three workflow-level queues (delivery validation, full regression
+and Main Guardian) and the two PR source-job
 queues, then removes that field
 from private lint copies. All other actionlint checks and the original-document
 security checks still run; unknown queue shapes fail rather than being ignored.
@@ -226,19 +227,18 @@ allocate a source publisher. Its status is
 not full release qualification and does not replace RC/final receipts.
 
 [Main: Qualification](../../.github/workflows/main-qualification.yml) runs at
-each main push, minute 17 every six UTC hours, or by manual dispatch. It tests
-one exact workflow-event SHA from `main`, independently of platform publishing.
-A push limited to the release bot's ledger commits
-(`docs/reference/deploy-ledger.json`, `.md`, and `docs/user/whats-new.md`)
-starts no run, so it cannot displace a pending source run; that commit stays
-unqualified until a scheduled or manual run tests it. Tests read the ledger, so a pass on its parent is never reused for
-it; only a recent test failure on the parent can stop a scheduled re-run (see
-below).
-Push runs qualify source only; scheduled/manual success also runs delivery
-validation. Coalesced pending revisions remain unqualified. Matrices do not cancel siblings
-on failure, and the phase driver continues through failed phases. A prerequisite
-failure, missing job or cancelled job remains incomplete evidence, never a pass.
-The full corpus includes files in the historical quarantine list.
+minute 17 every six UTC hours or by manual dispatch (including
+`Main: Qualify landed repair`). It tests one exact workflow-event SHA from
+`main`, independently of platform publishing.
+Tests read the deploy ledger (`docs/reference/deploy-ledger.json`, `.md`, and
+`docs/user/whats-new.md`), so a pass on a ledger-equivalent ancestor is never
+reused; only a recent test failure on that ancestor can stop a scheduled re-run
+(see below).
+Successful source qualification runs delivery validation. Matrices do not
+cancel siblings on failure, and the phase driver continues through failed
+phases. A prerequisite failure, missing job or cancelled job remains incomplete
+evidence, never a pass. The full corpus includes files in the historical
+quarantine list.
 
 Qualification emits `source-qualification-<sha>-<run-id>` with a JSON receipt
 only after every planned job succeeds. The receipt names source, producer run,
@@ -375,7 +375,12 @@ inside the twelve-runner reserve; the reserve stays a planning bound. Each build
 has since gained the source scans, one job of about six minutes, so two builds
 can reach thirteen; that has not been measured. PR source
 computation is bounded separately at nine slots for ordinary PRs (five shard,
-three statics and one for the release-bot PR; see [testing](testing.md)). Every
+three statics and one for the release-bot PR; see [testing](testing.md)). A train, a
+combined pull request on a `train/…` branch of this repository, never enters
+those: all trains share eight shard slots and two statics slots, half of them for
+even PR numbers and half for odd, so two trains in a row test side by side (a workflow expression can
+read the number's last digit, but cannot count which trains are open). Forks
+and merge groups never take a train's slot. Every
 leg of an ordinary PR's plan takes one of the five shard slots, including the legs 5 to 16 of a plan
 above 1,600 files (#5829), and any one run, merge-group candidates included,
 has at most four shard legs in flight (`max-parallel: 4`), so two candidates
@@ -393,7 +398,10 @@ evenly the busiest slot (four of the ten digits) fills at about eleven PR pushes
 about nine with two slots, and a PR can still wait in its own slot while another is idle. From 00:00Z to 03:00Z on 2026-11-14, before the
 heavy platform lanes left pull-request events, all twenty hosted runners were
 busy a quarter of the time and merge-group jobs waited a median of three
-minutes (p90 about fifteen) for a runner. If that wait rises, first return statics to
+minutes (p90 about fifteen) for a runner. Trains can add up to
+ten PR jobs, in return for fewer single PRs and fewer merge groups. If that wait
+rises, first give trains four shard slots instead of eight (drop the even and odd
+halves). Then return statics to
 two slots (digits 7 and 9 back to `odd`, 8 back to `even`, in `ci.yml`, its pin in
 `scripts/actionlint-gate.mjs` and the job-graph test's slot table), then lower the
 shard slot count. Background callers share the native FIFO
@@ -432,7 +440,9 @@ its security decision.
 Portable publication requires source admission and the version the native
 staging plan reserved, read from that run's plan artifact. It does not wait on
 a successful macOS or iOS build, so the server still publishes when GitHub had
-no Mac. Recover a runner cancellation of a native build as a staging failure.
+no Mac. A native build GitHub never gave a runner is
+[retried once](nightly.md#retry-after-github-never-started-a-job); after that,
+recover it as a staging failure.
 
 `STATION_NIGHTLY_INTERVAL_HOURS` defaults to 6 and accepts integers 1–168.
 Admission under the Nightly delivery lock rechecks this interval, the
@@ -580,9 +590,11 @@ can continue only when the app's report links it to the preceding automatic
 iOS retry. App-armed (`station-autoland`) PRs receive no automatic iOS retries.
 While another merge group is classifying iOS changes, the job checks again
 after 30, 60 and 90 seconds. Both eligibility checks share the three-minute
-wait budget. A skipped iOS build leaves room for the retry. An active iOS build, unresolved
-classification, or existing app queue entry skips the retry for this removal.
-Read the report before requeuing manually. Convert the PR to draft to opt out.
+wait budget. A skipped iOS build leaves room for the retry. An active iOS build,
+unresolved classification, or existing app queue entry keeps the retry waiting
+for up to [two hours](mobile-release.md#pre-release-ci-verification-unsigned-debug-only--not-this-docs-flow);
+later departures from the queue check it again. Read the report before requeuing
+manually. Convert the PR to draft to opt out.
 
 A conflict removal runs `git merge-tree` against current main without checking out
 the candidate: real conflicts are listed for the owner. A PR that merges cleanly
@@ -605,6 +617,11 @@ An App-authenticated operation has no publish script. Deliberate package
 publication retains the workflow credential for GitHub operations and npm's
 existing OIDC authentication. Checkout credentials remain non-persistent;
 trigger admission is not check success or publication proof.
+
+Each published package gets its GitHub release from
+[`publish-package-releases.mjs`](../../scripts/publish-package-releases.mjs),
+never as the repository's latest release. Only a Stable release of Station
+becomes that.
 
 1. Choose an unused release-train product base from current repository and
    provider state, then freeze a reviewed main SHA. The private root owns the

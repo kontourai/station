@@ -1,0 +1,63 @@
+{
+  "revision": "4fbb43c0c0978b435f30d6a84d434a4f771cbc9c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The Home test file gained cases for Start during an outage and the remote work notice; the map's entry for Home still names the right owner.","inputs":["docs/architecture/module-map.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/automations.md","note":"The notification delivery page changed only in how a failed notification bar recovers; the automation notices described here are the same.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Added what Start does during an outage and compared it with HomeStartComposer and the browser cases at 390 and 1280px. The rest of the composer claims are unaffected.","inputs":["docs/design/chat-composer.md","src-ui/src/app-shell/after-home-paint.ts","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"The Connections guide changed only in saying that a phone's Station chip shows Can't connect in words. This page cites the guide for other parts, and those are unchanged.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Compared the failed notification bar's floating, closable message and its quiet during an outage with LazyNotificationContainer and its tests.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/LazyNotificationContainer.css","src-ui/src/components/notifications/LazyNotificationContainer.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Compared with the sidebar change: Customize and Settings are drawn from the first paint and stay when the rest of the footer fails, and Projects and Apps stay quiet while Station can't be reached. The page's claims about places and order still hold.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/project-sidebar/QuietSidebar.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The footer styles moved to load with the sidebar so Customize and Settings are there at once. The footer rows and order this page gives are the same.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/project-sidebar/ProjectSidebarFooter.css","src-ui/src/index.css"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The changed Settings passage is the notice about work on other Stations, which this page does not describe. Its own claims still hold.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Added that Projects and Apps stay quiet during an outage and that Customize and Settings stay in place; compared with ProjectSidebar, ProjectSidebarApps, SidebarFixedPlaces and their tests.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/__tests__/ProjectSidebar.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx","docs/user/personal-boards.md"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The Apps row now waits to report a failure until Station is in reach. What this page says about where plugin apps appear is unchanged.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/__tests__/HomeView.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The changed Settings passage is the notice about work on other Stations, which this page does not describe. Its own claims still hold.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Added that a phone says Can't connect in words, and compared the Station chip and menu passages with HeaderActions and control-surfaces.css. The states and the menu are the same.","inputs":["docs/guides/connections.md","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"connect-reconnect-banner stays in the product suite on the same surface; it gained outage cases, including Start on Home.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The changed Settings passage is the notice about work on other Stations, which this page does not describe. Its own claims still hold.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The Connections guide changed only in saying that a phone's Station chip shows Can't connect in words. This page cites the guide for other parts, and those are unchanged.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"The Home test change covers Start and the remote work notice, not the plugin claims here.","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Compared the phone header passage with control-surfaces.css and a 390px picture taken during an outage: the words show and the bar keeps its height.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/testing.md","note":"Compared the named lazy-surface passage with LazyBoundary and recoverLazyBoundaries, including parts that already loaded while another part's styles failed.","inputs":["docs/guides/testing.md","src-ui/src/components/LazyBoundary.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Compared with the sidebar change: Customize and Settings are drawn from the first paint and stay when the rest of the footer fails, and Projects and Apps stay quiet while Station can't be reached. The page's claims about places and order still hold.","inputs":["docs/reviews/sidebar-focus-20261107/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Compared with the sidebar change: Customize and Settings are drawn from the first paint and stay when the rest of the footer fails, and Projects and Apps stay quiet while Station can't be reached. The page's claims about places and order still hold.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Compared with the sidebar change: Customize and Settings are drawn from the first paint and stay when the rest of the footer fails, and Projects and Apps stay quiet while Station can't be reached. The page's claims about places and order still hold.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The reconnect scenario still runs the same named case; the file gained outage cases beside it.","inputs":["docs/strategy/daily-driver-qualification.md","tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Home's work list is quiet while Station can't be reached and says so only when the failure is its own. The concepts described here are unchanged.","inputs":["docs/user/concepts.md","src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Added what Start does during an outage and compared it with HomeStartComposer and the browser cases. The start steps still match Home.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/index.css","src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Added that Apps says nothing about an outage and loads again when Station returns; compared with ProjectSidebarApps.","inputs":["docs/user/personal-boards.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Rewrote the remote work notice: it can't be hidden, it appears only when another computer is set up, and it gives advice on the Station's own computer. Compared with useHomeViewModel and the server's refusal test.","inputs":["docs/user/settings.md","src-ui/src/components/project-sidebar/QuietSidebar.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Compared with the sidebar change: Customize and Settings are drawn from the first paint and stay when the rest of the footer fails, and Projects and Apps stay quiet while Station can't be reached. The page's claims about places and order still hold.","inputs":["examples/custom-branding/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Looked at the picture. Home's composer changed only in what it says when Start is pressed during an outage, which this picture does not show; it stays an accurate record of its dated revision.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Looked at the picture. Home's composer changed only in what it says when Start is pressed during an outage, which this picture does not show; it stays an accurate record of its dated revision.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/home/HomeStartComposer.tsx"]}
+  ]
+}

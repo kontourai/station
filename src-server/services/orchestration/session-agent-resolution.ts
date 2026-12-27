@@ -35,6 +35,10 @@ import {
   BUILTIN_STATION_AGENT_MCP_SERVER_IDS,
 } from '@kontourai/station-contracts/agent';
 import { STATION_AGENT_DISPLAY_NAME } from '@kontourai/station-contracts/agent-identity';
+import type {
+  ChatStationToolsReason,
+  ChatStationToolsReceipt,
+} from '@kontourai/station-contracts/chat-station-tools';
 import {
   deliversAuthoredToolServers,
   ENGINE_CAPABILITY_MATRICES,
@@ -65,6 +69,7 @@ import {
   mcpToolDisabled,
   originalMcpToolName,
   selectedMcpTools,
+  stationOrchestrationAttachment,
 } from '@kontourai/station-shared/mcp-tool-selection';
 import { stationEnablesClaudeToolSearch } from '../../runtime/agents/claude-tool-search.js';
 import { isDelegatedToolAllowed } from '../../runtime/agents/delegation.js';
@@ -341,6 +346,81 @@ function stationDefaultToolsForStart(args: {
   );
 }
 
+/**
+ * #6067: what a chat is told about its Station tools, recorded on the
+ * start's capability-delivery receipt (`report.stationTools`) from the same
+ * resolution that built the start: the list the resolved `station-control`
+ * carries, narrowed as a restricted network narrows it, or the one reason
+ * there is none. The reasons it shares with the Agent editor's row are
+ * decided in that row's order, so a chat and its Agent say the same thing.
+ *
+ * `undefined` records nothing: the switch is off and the conversation never
+ * recorded Station tools, so the start is what it was before the receipt
+ * existed.
+ */
+function chatStationToolsReceipt(args: {
+  options: SessionAgentResolverOptions;
+  input: ProviderSessionStartInput;
+  slug: string;
+  spec: AgentSpec | null;
+  deliverable: boolean;
+  control?: ResolvedAgentToolServer;
+}): ChatStationToolsReceipt | undefined {
+  const { options, input, slug, spec, deliverable, control } = args;
+  const record = parseStationSessionToolsRecord(
+    input.metadata?.[STATION_SESSION_TOOLS_METADATA_KEY],
+  );
+  const enabled = options.stationDefaultToolsEnabled?.() === true;
+  if (!enabled && !record) return undefined;
+  if (control?.stationDefault && control.allowedTools?.length) {
+    const tools = input.confinementPlan?.network
+      ? restrictedNetworkStationControlTools(control.allowedTools)
+      : [...control.allowedTools];
+    const cell = ENGINE_CAPABILITY_MATRICES[input.provider]?.toolServers;
+    if (tools.length > 0)
+      return {
+        version: 1,
+        tools,
+        route:
+          cell?.state === 'session' &&
+          cell.builtinStationControlDelivery?.mechanism === 'env'
+            ? 'in-process'
+            : 'session-key',
+      };
+  }
+  const withheld = (
+    reason: ChatStationToolsReason,
+  ): ChatStationToolsReceipt => ({
+    version: 1,
+    tools: [],
+    reason,
+  });
+  if (input.tenantExecutionContext !== undefined) return withheld('hosted');
+  if (
+    input.metadata?.delegation !== undefined ||
+    input.metadata?.[SESSION_OWNER_ATTRIBUTION_METADATA_KEY] !== undefined
+  )
+    return withheld('agent-started');
+  if (!record || input.metadata?.executionAgentId)
+    return withheld('not-started-with');
+  if (record.tools === 'none') return withheld('declined');
+  if (builtinStationAgentSpec(slug)) return withheld('station-agent');
+  if (spec?.tools?.mcpServers?.includes('station-control'))
+    return withheld('station-control');
+  if (stationOrchestrationAttachment(spec?.tools).attachment === 'removed')
+    return withheld('removed');
+  if (!enabled) return withheld('switch-off');
+  if (!deliverable) return withheld('engine-unsupported');
+  if (
+    !stationToolsForAgent(
+      spec?.tools,
+      stationControlToolCatalog().map((tool) => tool.name),
+    )
+  )
+    return withheld('no-tools');
+  return withheld('delivery-failed');
+}
+
 function recordUndelivered(
   provider: EngineId,
   entries: CapabilityUndelivered[],
@@ -605,6 +685,55 @@ export function createSessionAgentResolver(
 ): ResolveSessionAgent {
   const { loadAgentSpec, resolveToolServer, resolveSkillDir, logger } = options;
 
+  /**
+   * #6067: an engine with no delivery channel (Station's own engine) gets no
+   * resolved Agent, but its chat is still told why it has no Station tools.
+   * The Agent is read only when there is something to record, and a read
+   * that fails records nothing: this start never read the Agent before.
+   */
+  async function withChatStationToolsOnly(
+    input: ProviderSessionStartInput,
+    slug: string,
+    captured: { agentId: string; spec: AgentSpec } | undefined,
+  ): Promise<ProviderSessionStartInput> {
+    if (
+      options.stationDefaultToolsEnabled?.() !== true &&
+      !parseStationSessionToolsRecord(
+        input.metadata?.[STATION_SESSION_TOOLS_METADATA_KEY],
+      )
+    )
+      return input;
+    let spec: AgentSpec | null = null;
+    try {
+      spec = captured
+        ? captured.agentId === slug
+          ? captured.spec
+          : null
+        : await loadAgentSpec(slug);
+    } catch {
+      return input;
+    }
+    const stationTools = chatStationToolsReceipt({
+      options,
+      input,
+      slug,
+      spec,
+      deliverable: false,
+    });
+    if (!stationTools) return input;
+    const report: SessionCapabilityDeliveryMetadata = {
+      agentSlug: slug,
+      stationTools,
+    };
+    return {
+      ...input,
+      metadata: {
+        ...input.metadata,
+        [SESSION_CAPABILITY_DELIVERY_METADATA_KEY]: report,
+      },
+    };
+  }
+
   return async function resolveSessionAgent(
     input: ProviderSessionStartInput,
     captured?: { agentId: string; spec: AgentSpec },
@@ -614,7 +743,8 @@ export function createSessionAgentResolver(
       return input;
     }
     const channels = sessionDeliveryChannels(input.provider);
-    if (!channels && !input.metadata?.executionAgentId) return input;
+    if (!channels && !input.metadata?.executionAgentId)
+      return withChatStationToolsOnly(input, slug, captured);
 
     try {
       const authored = captured
@@ -720,6 +850,9 @@ export function createSessionAgentResolver(
       }
       // #6067: after the Project's source policy has seen the Agent's own
       // servers, as for a coordinator's: Station supplies this one itself.
+      // The Agent as the Station tools decision read it, for the chat's
+      // receipt below; the spec gains `station-control` next.
+      const stationToolsSpec = spec;
       const stationDefaultTools = stationDefaultToolsForStart({
         options,
         input,
@@ -1180,6 +1313,17 @@ export function createSessionAgentResolver(
           );
         }
       }
+      const stationTools = chatStationToolsReceipt({
+        options,
+        input,
+        slug,
+        spec: stationToolsSpec,
+        deliverable: stationToolsDeliverable(input.provider),
+        control: definition.toolServers?.find(
+          (server) => server.id === 'station-control',
+        ),
+      });
+      if (stationTools) report.stationTools = stationTools;
       return {
         ...input,
         agent: definition,

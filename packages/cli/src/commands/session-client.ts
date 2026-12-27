@@ -23,6 +23,10 @@ import {
   inspectAttentionRequest,
   sendExecutionMessage,
 } from '@kontourai/station-sdk/client';
+import {
+  stoppedTurnReason,
+  TURN_CANCELED_LABEL,
+} from '@kontourai/station-shared/runtime-event-projection';
 import { recordChatOperationFailure } from './cli-runtime-state.js';
 import { describeApiError, printJson, requestJson } from './core-api.js';
 
@@ -1155,10 +1159,12 @@ function consumeOrchestrationEvents({
     }
 
     if (event.method === 'turn.aborted') {
+      // The words the transcript ends a stopped reply with.
       onError(
-        typeof event.reason === 'string'
-          ? event.reason
-          : 'Connected runtime turn aborted',
+        stoppedTurnReason(
+          typeof event.reason === 'string' ? event.reason : undefined,
+          event.recoveryTerminal === true ? 'restart' : undefined,
+        ) ?? TURN_CANCELED_LABEL,
       );
     }
 

@@ -1,0 +1,19 @@
+{
+  "revision": "2852de6b4a1a80d50bf0e08cc518509e6b324709",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Needs you still answers when the scheduler can't be read; it then lacks only stopped automations. No page says otherwise.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Needs you still answers when the scheduler can't be read; it then lacks only stopped automations. No page says otherwise.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Needs you still answers when the scheduler can't be read; it then lacks only stopped automations. No page says otherwise.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The Inbox still answers when automation runs can't be read; a failure notice is then shown without a name, as to anybody who may not open the run. What a push says is unchanged.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The Inbox still answers when automation runs can't be read; a failure notice is then shown without a name, as to anybody who may not open the run. What a push says is unchanged.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The Inbox still answers when automation runs can't be read; a failure notice is then shown without a name, as to anybody who may not open the run. What a push says is unchanged.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The Inbox still answers when automation runs can't be read; a failure notice is then shown without a name, as to anybody who may not open the run. What a push says is unchanged.","inputs":["src-server/services/notifications/notification-service.ts"]}
+  ]
+}

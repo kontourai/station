@@ -1,0 +1,7 @@
+{
+  "revision": "a266625a0e1805da48882aa361fc01132a467b5a",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated bundle changes only the Project Library architecture topic text; the manual's tool list, catalog and access claims are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

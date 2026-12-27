@@ -213,6 +213,43 @@ describe('shared saved Station store', () => {
     ]);
   });
 
+  describe('beside a home below instances/', () => {
+    const identity = [
+      'security/environment.json',
+      'security/revision-evidence-1ee373a0-2f83-44c7-9db9-cf303f836287.key',
+      'security/station-groups.json',
+      'security/station-groups-activated.json',
+    ];
+    const save = () =>
+      upsertProfile({
+        name: 'stable-local',
+        endpoint: 'http://127.0.0.1:18141',
+      });
+    const write = (files: string[]) => {
+      for (const file of files) {
+        const path = join(home, 'instances', 'dev', 'one', file);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, '{}');
+      }
+    };
+
+    test('admits a first saved Station when only an identity was written', () => {
+      write(identity);
+      save();
+      expect(readProfileStore().profiles).toHaveLength(1);
+    });
+
+    test.each(['security/devices.json', 'environment.json', 'monitoring/a.db'])(
+      'refuses it when the home was used (%s)',
+      (used) => {
+        write([...identity, used]);
+        expect(save).toThrow(
+          /missing from an initialized or in-progress shared root/,
+        );
+      },
+    );
+  });
+
   test('refuses a first saved Station beside a prior channel runtime', () => {
     mkdirSync(join(home, 'state', 'stable', 'instances'), { recursive: true });
     mkdirSync(join(home, 'instances', 'stable'), { recursive: true });

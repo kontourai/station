@@ -122,6 +122,9 @@ draft with text or an attachment is already open, pressing it again shows that d
 empty draft is filled. The chat pane that takes the request decides from its own draft. Station's Assistant reads what is set up and does what its tools allow, and opens the page where you finish a
 provider, a key or a tool server, which it cannot add for you. When the Assistant cannot start a chat, the
 draft opens on the Agent new chats start on (the one the line above names), or on the first Agent that can start one.
+Station also starts when an Agent's provider can't be reached, refuses the sign-in or no longer offers the model: every chat and
+the other Agents are there. The Agents left out, the Assistant included, say what is the matter; the Assistant's chat has
+**Open provider settings** beside it. Station tries them again after a second, then less often, at least every 5 minutes, until they are back.
 
 An item in the Customize list, its card and the Customize row in the quiet sidebar carry an
 attention mark for unfinished setup on an engine you added or a failure Station recorded.
@@ -187,6 +190,13 @@ saved accounts and marks the account currently in use. Picking an account change
 what you view; it does not change the account used by runs. Existing account
 application controls remain under **Advanced**.
 
+If you pick a saved account, Station uses that account, also when an API key is
+set in the shell it was started from. For Claude that covers
+`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN` and the
+switches for Bedrock, Vertex and Foundry; for Codex, `CODEX_ACCESS_TOKEN`. A
+value set in the connection's own `env` still applies. The
+default account uses whatever that shell provides.
+
 Choose **Add account**, name it, and select **Sign in**. A signed-out default
 account of Claude or Codex has its own **Sign in** as well; a device without
 sign-in permission reads "Sign-in access is disabled for this device." for every
@@ -199,6 +209,16 @@ and select **Finish sign-in**. Station reports completion only after the engine
 confirms authentication. **Cancel** stops a pending login. Returning to the
 account resumes status checks. Login capabilities come from the installed CLI;
 unsupported or unreadable installations remain unavailable.
+
+A login can also expire while the engine still reports the account signed in. The
+engine then refuses the next message. The chat says **Claude Code’s sign-in has
+expired** with **Sign in** right there, Engines and the Agent say the same, and
+the Inbox shows one row for the engine however many chats and automations met it.
+After signing in, the refused message is one press away (**Send again**), or
+**Continue** when the Agent had already begun. Messages that were waiting stay
+in their order and go out after it, unless the chat has moved to another Agent,
+engine or folder. Signing in anywhere else works too: just send a message, and
+the engine's answer clears it.
 
 If Station cannot confirm that a device-code sign-in process stopped, it keeps
 the host slot reserved. Ask the Station host operator to verify that the
@@ -230,9 +250,11 @@ checked live against Muse Code 1.4.18 up to the code, then cancelled before
 approval.
 
 Relayed login signs in saved credential profiles from this page, and the default
-account of Claude Code and Codex, here and from Home's first run (the
+account of Claude Code and Codex, here, from Home's first run, and wherever a refused
+sign-in is shown: the chat, the Inbox, the Engines list and the engine's page (the
 account-login routes with no profile reference). Station starts the engine's own
-login only when the engine reports the account signed out. It runs the program
+login only when the engine reports the account signed out, or when it refused a
+message on that account because its login has expired. It runs the program
 Station resolves for the engine under Station's own scrubbed environment plus
 the credential namespace Station derives (the engine's own default home, or
 Station's app home when the connection uses it), so the credential lands where a
@@ -546,10 +568,10 @@ or for sending work, then choose **Return to New Chat** to resume a draft
 you brought from **Runs on**.
 
 Open the Station menu from the Station chip (a bordered button: its dot, the
-Station's name and a chevron on a desktop; the dot and chevron on a phone), or
-press **Switch Station** (⌘⇧S, Ctrl+Shift+S elsewhere) once two are saved. A
+Station's name and a chevron on a desktop; the dot and chevron on a phone,
+where only **Offline** and a lasting **Busy** are also said in words), or press **Switch Station** (⌘⇧S, Ctrl+Shift+S elsewhere) once two are saved. A
 state word follows the name only while the Station is not connected:
-**Reconnecting…**, **Can't connect**, **Awaiting approval**, **Needs access**
+**Reconnecting…**, **Busy**, **Offline**, **Awaiting approval**, **Needs access**
 (this device's credential was refused) or **Station changed** (the address now
 answers as a different Station). The chip says a state, never a verb: it opens
 the menu. A small **!** beside the dot means the Station has notices. The
@@ -573,7 +595,7 @@ switches to the first match. Stations that do not match fold into one line,
 opens the [Connect a device](#the-connect-a-device-screen) dialog. **Manage Station** opens the
 Station page. On a phone that is itself a paired device the header reads **This
 phone’s access: Standard** (its own level, as the Devices page words it) in
-place of how it is reached, or **Can't connect · This phone’s access:
+place of how it is reached, or **Offline · This phone’s access:
 Standard** while it cannot connect, and there is no **Connect a device**. The
 menu offers **Connect a device** only once the Station has confirmed, since the
 menu opened, that this browser may invite another device (the operator, or the
@@ -597,7 +619,7 @@ history, so Back can return to one of them on the Station you switched to.
 
 For the current Station, one or two missed health checks show yellow
 **Reconnecting…**. A third consecutive timeout or unreachable check turns the
-chip red (**Can't connect**). Pairing and identity problems show their remedy
+chip red (**Offline**). Pairing and identity problems show their remedy
 as soon as Station detects them.
 
 Opening the menu checks each other Station's public handshake, from this
@@ -662,7 +684,7 @@ even when this device is already paired, so you can request fresh approval.
 It is not offered for an inactive Station or a connection managed by the
 native host. Completing reauthorization still requires Station approval.
 A row with an open access request reads **Waiting for approval** rather than
-**Can't connect**, shows the request's number and countdown, and offers **Stop waiting**;
+**Offline**, shows the request's number and countdown, and offers **Stop waiting**;
 the request keeps polling while the manager is open and connects on approval.
 The page checks saved Stations when it opens and keeps the current Station's
 status up to date. In the dialog, inactive rows show **Not checked** until
@@ -709,8 +731,8 @@ name with **Save this Station → Save Station**. The address comes from the lin
 and is not yet verified; inspect it under **Connection details**. Saving does
 not connect, sign in, approve a Device, or grant Project access.
 
-Choose **Share device details**, then **Copy device details**, and send them to
-the Station operator for approval. These are public installation details, not a
+Copy this device's details from the setup and send them to the person who runs
+the Station for approval. These are public installation details, not a
 password or private key. This action is available even when the Station is
 already confirmed. It does not rotate trust or issue an invitation.
 
@@ -789,8 +811,8 @@ invitation** through that same dialog. Technical setup and the outbound
 delegation command stay behind **Advanced** disclosures; they do not supply
 additional authority.
 
-The selected route's **Accept account invitation** action requires that account
-session. Station returns a typed Project membership receipt with the exact
+To accept a Project invitation, sign in to the invited account on the selected
+route first. Station returns a typed Project membership receipt with the exact
 Project scope and `grantsDeviceAccess: false`; the UI invalidates the Station
 Project-list cache. Device approval remains separate. **Sign out of this
 Station account** asks Station to revoke the account session and reports
@@ -1140,7 +1162,8 @@ lists an engine only once Station checked it: a verified sign-in (Claude Code, C
 engine with its own sign-in check), or, for Station's own engine, a provider that passed its
 check. An engine that is installed but has no sign-in check is under **Installed, sign-in not
 checked**, so *Ready* never means only that a program was found. **Needs attention** gives the
-observed reason with **Retry check** and **See why**. **Off** holds engines you turned off or your
+observed reason with **See why** and the step that helps: **Sign in** when the engine refuses
+or lacks its sign-in, else **Retry check**. **Sign in** opens the sign-in right there. **Off** holds engines you turned off or your
 organization does not allow. **Found on this computer** lists engines Station detected but you
 have not added, with **Add**. A line under the first group says what new chats start on.
 
@@ -1337,7 +1360,7 @@ opens on that entry's first step.
    New chat uses the dock's current Project, or no Project when none is open.
    Choose **Done** to finish without opening a chat.
 
-An engine's page names the engine once, in the page header, and the eyebrow is the way back to Engines.
+An engine's page names the engine once, in the page header. The way back to Engines is in the top bar on a computer and above the name on a phone.
 The main column holds **Runs through**, the account and its **Activity**, **Sign-in**,
 installation, **Models**, **Knowledge and docs**, **About** and **Advanced**, where applicable.
 The aside shows **Details**, including **Used by**, and what happens when an account runs out. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the installer printed** and
@@ -1354,7 +1377,8 @@ same way **Start a chat with** does after Add engine. It sends nothing. An off, 
 An engine whose first check never succeeded is saved but has no Agent yet; it
 is listed under **Needs attention** on the Engines page and at the top of Add engine as **Not connected
 yet**, and its page names it with a **Not connected** state beside its name, says why in a callout above a titled
-**Sign-in** section, and offers **Retry check**,
+**Sign-in** section, and offers **Retry check**. When it only wants a sign-in, both say **Sign in required** and
+offer **Sign in**; it connects by itself afterwards. The page also offers
 **Remove engine** under **Manage**, and, for a custom engine, **Edit setup**. It is not counted as one of your engines until a check
 succeeds. A command engine's page also opens its **Connection details**: what
 it reported when it connected and the tool servers Station passes to it.
@@ -1370,10 +1394,12 @@ Station remembers a native engine's removal. Add it from **Engines** to bring it
 An engine whose ID is `acp` may still hold a default model that an earlier version saved under the global ACP setting. The first saved change, a rename included, moves that model to the engine's own settings and removes it from the global one, which keeps its on/off switch and every other field. Every later saved change removes a model left on the global setting too, and keeps the engine's own model as it is, so a config write that drops the engine's own settings cannot bring the old model back. Nothing is left behind, so a model you clear stays cleared, even after a config write that sends the settings back unchanged, and an engine added later under the same ID starts with none.
 If the engine refuses a settings change because it saves through a different route,
 **Nothing was saved** offers **Reload** to reread the engine before you try again.
-In the Add catalogue, an app that still needs setup offers **Add and set up**:
-after its confirm step it is added, and **Finish setup** opens its page, where
-setup continues. A **Setup required** result also offers **Sign in to** the
-engine, which opens the sign-in described in [Sign an engine in](#sign-an-engine-in).
+On the Add engine page, **Add** beside an engine opens its setup. Review what
+adding it changes, then confirm. Station adds the engine, checks it and shows
+the result. If the engine is ready, you can start a chat. If it needs a sign-in,
+Station offers **Sign in** where it can open the sign-in described in
+[Sign an engine in](#sign-an-engine-in). Otherwise **Finish setup** opens the
+engine's page. **Done** leaves the rest for later.
 
 At startup, Station adopts Claude Code, Codex and Muse only when it finds
 the program and can read a signed-in state from local credentials. On macOS,
@@ -1415,7 +1441,7 @@ the conversation with a connected engine.
 
 A new Station's Home lists the detected, not-yet-connected local Engine subset, each with
 **Add**. Choosing it explicitly connects the Engine and creates its default
-Agent binding; a detected engine is only a suggestion until then. That
+Agent binding, and opens its sign-in when it needs one; a detected engine is only a suggestion until then. That
 discovery action is separate from the automatic startup adoption above.
 Catalogue engines Station did not find are not listed on Home. The Add engine
 catalogue shows each with its install command and **Check again**.
@@ -2344,8 +2370,8 @@ binding and model. It does not edit the saved Agent.
 
 ## Start a Project from a repository
 
-In **New Project**, choose **Clone from Git**. Under **Clone from**, pick
-**URL** and enter the explicit HTTPS or SSH repository URL, or pick **GitHub** or
+In **New Project**, choose **Clone from Git**. Under **Where is the
+repository?**, pick **URL** and enter the explicit HTTPS or SSH repository URL, or pick **GitHub** or
 **GitLab** to choose from the repositories your signed-in account lists. Under
 **More options**, optionally choose a branch or tag and a repository-relative
 subfolder such as `apps/web`. Station uses the repository name for an untouched
@@ -2360,7 +2386,9 @@ deliberately choose the folder.
 
 Acquisition uses this host's Git credentials and currently requires the Station
 operator. URLs containing HTTPS user information, passwords, query strings or
-fragments are refused. An absolute local mirror path is also supported.
+fragments are refused. An absolute local mirror path is also supported, except
+for a repository added to an existing Project: the Project names it by an
+address other Stations can reach, so a path is refused before it is copied.
 If Station refuses the source or the clone fails, the form stays open beside
 the URL with **Try again**, **Use a folder instead** (only where a folder can be
 chosen) and **Details** (the operation id and the server's record), and the
@@ -2401,7 +2429,7 @@ working directory while the receipt retains the repository root and exact commit
 The directory must exist inside the checkout; traversal, Git metadata directories
 and symlink redirects are refused and rechecked at Project creation. It does not install dependencies or execute repository setup.
 
-The **GitHub** and **GitLab** choices under **Clone from** in New Project and **Sources → Add a repository** list accessible public/private
+The **GitHub** and **GitLab** choices under **Where is the repository?** in New Project and **Sources → Add a repository** list accessible public/private
 repositories through this host's signed-in `gh` or `glab` account. A page holds
 at most 30 entries and shows each repository's visibility and default branch.
 Choose HTTPS or SSH explicitly; selection fills editable URL/ref fields using
@@ -2410,7 +2438,7 @@ establish that the host's separate Git credentials can access that repository.
 Discovery checks the account before and after listing, withholds late results
 after Station authority changes, and never reads or returns provider tokens.
 If the CLI or sign-in is unavailable, sign in on the host with `gh auth login`
-or `glab auth login`, retry, or choose **Git URL** and paste the repository URL. Self-hosted forges remain an
+or `glab auth login`, retry, or choose **URL** and paste the address of the repository. Self-hosted forges remain an
 explicit-URL flow; the account pickers target `github.com` and `gitlab.com`.
 When Station can identify a missing CLI or a provider sign-in failure, the
 picker shows installation or sign-in steps for that Station. The sign-in
@@ -2425,12 +2453,18 @@ new chats start in with **Default**. A Project created before portable
 identity has no repository record yet: its identity read answers 404 with code
 `project_identity_not_prepared`, a verified state rather than a failure. The
 overview and Sources show **Repositories not recorded yet** ("This Project
-works from its folder. Repositories are recorded once the Project is
-prepared.") instead of **Couldn't load repositories**, and the read is not
-retried. Any other identity failure still shows the error with **Retry
-repositories**.
+works from its folder.") instead of **Couldn't load repositories**, and the
+read is not retried. Any other identity failure still shows the error with
+**Retry repositories**.
 
-**Find existing checkouts** lists up to 20 retained acquisitions matching the
+Sources then prepares the Project by itself, so **Add a repository** has what
+it needs. This also covers a Project whose folder Git could not read while it
+was created. While Git doesn't answer, the form says so and Station asks again
+every five seconds. A folder with several remotes and none named `origin`
+needs a person: the form asks for one of them to be named `origin` and offers
+**Try again**.
+
+**Look for a copy that's already here** lists up to 20 retained acquisitions matching the
 entered repository identity, requested ref and subdirectory. These are historical
 observations until **Check and reuse** rechecks the checkout's current origin,
 pinned commit and unchanged files. Reuse selects the retained operation without
@@ -2446,9 +2480,9 @@ saved operation. If Station restarted during the clone, **Finish setup** starts
 another attempt of the same acquisition. While a clone from a previous window is
 still running, Station checks its progress and offers **Cancel clone**.
 
-In Project settings, **Check operation** reads the recorded result and
-**Retry acquisition** explicitly starts a new attempt of a failed operation in a
-different owned directory. **Cancel acquisition** stops the Station's tracked
+In Project settings, **See how it went** reads the recorded result and
+**Try again** explicitly starts a new attempt of a failed operation in a
+different owned directory. **Cancel copying** stops the Station's tracked
 clone and removes its partial copy after the operation has settled. If a Project
 uses the folder or cleanup needs to wait, Station keeps the folder and checks
 again on startup. The acquisition remains cancelled. Startup also clears
@@ -2519,11 +2553,11 @@ Station. The metadata API and its legacy-compatible opt-in are described in the
 
 Sources combines repository repair with knowledge-store
 registration, refresh and disconnect. A repository repair row offers the same
-acquisition and retained-checkout picker. **Use this checkout** fills the repair
+acquisition and retained-checkout picker. **Use this copy** fills the repair
 path; the separate bind action verifies the current declared resource before
 recording its location. Selection does not change the primary resource. See [knowledge sources](knowledge.md#project-files--folder-and-repositories).
 **Add a repository** also works for blank and knowledge-first Projects. Acquire
-or reuse a copy, choose **Use this checkout**, then confirm **Attach repository**.
+or reuse a copy, choose **Use this copy**, then confirm **Attach repository**.
 The existing primary resource, working directory and knowledge configuration are
 preserved. The optional **Use this repository for code work in this Project**
 checkbox explicitly selects its verified repository-relative execution root;

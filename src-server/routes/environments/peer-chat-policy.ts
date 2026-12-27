@@ -2,175 +2,24 @@ import {
   CHAT_ATTACHMENT_MAX_COMMAND_JSON_BYTES,
   CHAT_ATTACHMENT_MAX_DATA_URL_LENGTH,
 } from '@kontourai/station-contracts/chat-attachment';
-import { z } from 'zod/v3';
+import {
+  isStationCommand,
+  PEER_CHAT_CALLS,
+  type PeerChatBodyKind,
+  type PeerChatResponseKind,
+} from '../../security/station-connection-calls.js';
 
-export type PeerChatBodyKind =
-  | 'chat'
-  | 'continue'
-  | 'command'
-  | 'inbox'
-  | 'prepare'
-  | 'reconcile'
-  | 'upload'
-  | 'restore-preview'
-  | 'restore'
-  | 'empty';
+export type { PeerChatBodyKind };
 
 export interface PeerChatOperation {
   path: string;
   query: string;
   mutation: boolean;
-  response: 'json' | 'content' | 'media' | 'events';
+  response: PeerChatResponseKind;
   body?: PeerChatBodyKind;
   maxBodyBytes: number;
   requiresLocalConversation: boolean;
 }
-
-interface Rule {
-  method: string;
-  path: RegExp;
-  query?: readonly string[];
-  response?: PeerChatOperation['response'];
-  body?: PeerChatBodyKind;
-  localConversation?: boolean;
-}
-
-const rules: readonly Rule[] = [
-  { method: 'GET', path: /^\/\.well-known\/station\/v1$/ },
-  {
-    method: 'GET',
-    path: /^\/api\/(?:projects|agents|connections\/(?:agents|models))$/,
-  },
-  { method: 'GET', path: /^\/api\/agents\/[^/]+$/ },
-  { method: 'GET', path: /^\/api\/settings\/managed-policy$/ },
-  { method: 'GET', path: /^\/api\/conversations\/[^/]+\/open$/ },
-  {
-    method: 'GET',
-    path: /^\/api\/orchestration\/providers(?:\/[^/]+\/(?:commands|models))?$/,
-  },
-  {
-    method: 'GET',
-    path: /^\/api\/orchestration\/events$/,
-    query: ['threadId'],
-    response: 'events',
-  },
-  { method: 'GET', path: /^\/api\/orchestration\/sessions$/ },
-  {
-    method: 'GET',
-    path: /^\/api\/orchestration\/session-reads\/[^/]+\/turn-directory$/,
-    query: ['cursor', 'turnLimit', 'includeCount'],
-  },
-  {
-    method: 'GET',
-    path: /^\/api\/orchestration\/sessions\/[^/]+$/,
-    query: ['view', 'cursor', 'turnLimit'],
-  },
-  {
-    method: 'GET',
-    path: /^\/api\/orchestration\/(?:sessions|conversations)\/[^/]+\/event-window$/,
-    query: ['cursor', 'direction', 'turnLimit'],
-  },
-  {
-    method: 'GET',
-    path: /^\/api\/orchestration\/sessions\/[^/]+\/content\/[^/]+$/,
-    query: ['maxChars'],
-    response: 'content',
-  },
-  {
-    method: 'GET',
-    path: /^\/api\/orchestration\/sessions\/[^/]+\/(?:requests\/[^/]+(?:\/content-binding)?|input-requests\/[^/]+)$/,
-  },
-  {
-    method: 'GET',
-    path: /^\/api\/orchestration\/sessions\/[^/]+\/child-work\/[^/]+\/(?:transcript|instructions)$/,
-    query: ['offset', 'limit'],
-  },
-  {
-    method: 'GET',
-    path: /^\/api\/orchestration\/sessions\/[^/]+\/(?:checkpoint-restores|usage-limit)$/,
-  },
-  // The transcript's changed-files read names its history revision so each
-  // revision is a distinct read; the receiver ignores it.
-  {
-    method: 'GET',
-    path: /^\/api\/orchestration\/sessions\/[^/]+\/checkpoints$/,
-    query: ['revision'],
-  },
-  {
-    method: 'GET',
-    path: /^\/api\/orchestration\/conversations\/[^/]+\/(?:usage-tree|context-boundary\/[^/]+)$/,
-  },
-  {
-    method: 'GET',
-    path: /^\/api\/orchestration\/conversations\/[^/]+\/inbox$/,
-  },
-  {
-    method: 'GET',
-    path: /^\/api\/orchestration\/conversations\/[^/]+\/turn-deliveries\/[^/]+$/,
-    query: ['projectSlug'],
-  },
-  {
-    method: 'GET',
-    path: /^\/api\/orchestration\/commands\/receipts$/,
-    query: ['threadId'],
-  },
-  { method: 'GET', path: /^\/api\/orchestration\/commands\/receipts\/[^/]+$/ },
-  { method: 'POST', path: /^\/api\/orchestration\/chat$/, body: 'chat' },
-  {
-    method: 'POST',
-    path: /^\/api\/orchestration\/chat\/[^/]+\/continue$/,
-    body: 'continue',
-    localConversation: true,
-  },
-  { method: 'POST', path: /^\/api\/orchestration\/commands$/, body: 'command' },
-  {
-    method: 'POST',
-    path: /^\/api\/orchestration\/conversations\/[^/]+\/inbox$/,
-    body: 'inbox',
-    localConversation: true,
-  },
-  {
-    method: 'DELETE',
-    path: /^\/api\/orchestration\/conversations\/[^/]+\/inbox\/[^/]+$/,
-    body: 'empty',
-    localConversation: true,
-  },
-  {
-    method: 'POST',
-    path: /^\/api\/orchestration\/sessions\/[^/]+\/checkpoints\/[^/]+\/restore-preview$/,
-    body: 'restore-preview',
-  },
-  {
-    method: 'POST',
-    path: /^\/api\/orchestration\/sessions\/[^/]+\/checkpoints\/[^/]+\/restore$/,
-    body: 'restore',
-  },
-  { method: 'GET', path: /^\/api\/attachments\/[^/]+$/, response: 'media' },
-  {
-    method: 'GET',
-    path: /^\/api\/orchestration\/attachment-staging\/capability$/,
-  },
-  {
-    method: 'POST',
-    path: /^\/api\/orchestration\/attachment-staging\/prepare$/,
-    body: 'prepare',
-  },
-  {
-    method: 'POST',
-    path: /^\/api\/orchestration\/attachment-staging\/reconcile$/,
-    body: 'reconcile',
-  },
-  {
-    method: 'PUT',
-    path: /^\/api\/orchestration\/attachment-staging\/stage_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/,
-    body: 'upload',
-  },
-  {
-    method: 'DELETE',
-    path: /^\/api\/orchestration\/attachment-staging\/stage_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/,
-    body: 'empty',
-  },
-];
 
 /** The route and owner-standing exception share this exact deny-by-default ceiling. */
 export function classifyPeerChatOperation(
@@ -193,7 +42,7 @@ export function classifyPeerChatOperation(
     const path = `/${segments.join('/')}`;
     if (/^\/api\/orchestration\/sessions\/(?:read-model|loaded)$/.test(path))
       return null;
-    const rule = rules.find(
+    const rule = PEER_CHAT_CALLS.find(
       (entry) => entry.method === method.toUpperCase() && entry.path.test(path),
     );
     if (!rule) return null;
@@ -264,16 +113,6 @@ export function isPeerConversationHandoff(
   );
 }
 
-const PEER_CHAT_COMMANDS = new Set([
-  'interruptTurn',
-  'steerTurn',
-  'steerTurnOnce',
-  'inspectSteerInput',
-  'respondToRequest',
-  'stopSession',
-  'discardDraft',
-]);
-
 /** Used after receiver-schema parsing; omitted environments must never select a Project default. */
 function isReceiverLocalChatTarget(target: {
   environment?: { kind: string };
@@ -311,16 +150,6 @@ export async function transformPeerChatBody(
       inbox: conversationInboxBodySchema,
       prepare: attachmentStageDescriptorSchema,
       reconcile: attachmentStageReconcileSchema,
-      'restore-preview': z
-        .object({ phase: z.enum(['baseline', 'settle']).default('settle') })
-        .strict(),
-      restore: z
-        .object({
-          confirmed: z.literal(true),
-          previewId: z.string().uuid(),
-          expectedCurrentTreeSha: z.string().regex(/^[0-9a-f]{40,64}$/),
-        })
-        .strict(),
     };
     const parsed = schemas[kind].safeParse(input);
     if (!parsed.success || dropsFields(input, parsed.data)) return null;
@@ -339,9 +168,7 @@ export async function transformPeerChatBody(
     }
     if (
       kind === 'command' &&
-      !PEER_CHAT_COMMANDS.has(
-        orchestrationCommandSchema.parse(parsed.data).type,
-      )
+      !isStationCommand(orchestrationCommandSchema.parse(parsed.data).type)
     )
       return null;
     const value = parsed.data;

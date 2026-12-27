@@ -126,7 +126,7 @@
   height: var(--k-space-4);
 }
 
-.room-composer__bar .room-composer__send:disabled {
+.room-composer__bar .room-composer__send:is(:disabled, .is-unavailable) {
   border-color: transparent;
   background: color-mix(in oklab, var(--k-text) 8%, transparent);
   color: var(--k-text-faint);
@@ -219,6 +219,26 @@
   font-size: var(--k-text-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* One that can't answer stays readable: the reason is what it is there for. */
+.room-mention-picker__option[aria-disabled="true"] {
+  .task-room-avatar,
+  .room-mention-picker__name {
+    opacity: 0.6;
+  }
+  .room-mention-picker__description {
+    white-space: normal;
+  }
+}
+/* Chosen all the same: the reason stands out, and nothing moves. */
+.room-mention-picker .room-mention-picker__option[data-refused] {
+  background: color-mix(in oklab, var(--st-warning) 12%, transparent);
+  outline: var(--k-border-thin) solid var(--st-warning-line);
+  outline-offset: calc(-1 * var(--k-border-thin));
+  .room-mention-picker__description {
+    color: var(--st-on-soft);
+  }
 }
 
 /* Phone layout: `useIsMobile` (MOBILE_MEDIA_QUERY) sets the class. */

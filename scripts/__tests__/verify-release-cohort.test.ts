@@ -1,9 +1,18 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { parse } from 'yaml';
+import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import { readBundleIdentity } from '../bundle-plist.mjs';
 import {
   admitCohort,
   beginPromotion,
@@ -23,13 +32,27 @@ import {
   parseGithubReleaseObservation,
   parseGithubTagReference,
   parseLatestUpdaterManifest,
-  parseMacosInfoPlist,
   parseVerifiedAttestation,
   requiredArtifactPaths,
   shippedPlatforms,
   verifyAndroidAabIdentity,
   verifyMacosArchive,
 } from '../verify-release-cohort.mjs';
+
+type UploadStep = {
+  id?: string;
+  name?: string;
+  if?: string;
+  uses?: string;
+  run?: string;
+  env?: Record<string, string>;
+};
+const uploadJob = () =>
+  (
+    parse(
+      readFileSync('.github/workflows/testflight-delivery.yml', 'utf8'),
+    ) as { jobs: { upload: { steps: UploadStep[] } } }
+  ).jobs.upload;
 
 const sourceSha = 'a'.repeat(40);
 const identity = {
@@ -316,21 +339,152 @@ describe('protected release cohort verifier parsers', () => {
       /async function main[\s\S]*station\.release-cohort-final\/v1/,
     );
   });
-
-  test('parses only required string Info.plist identity fields', () => {
-    expect(
-      parseMacosInfoPlist(
-        JSON.stringify({
-          CFBundleIdentifier: 'io.kontourai.station.nightly',
-          CFBundleShortVersionString: identity.desktop.version,
-          CFBundleVersion: identity.desktop.bundleVersion,
-        }),
-      ),
-    ).toMatchObject({ CFBundleVersion: identity.desktop.bundleVersion });
-    expect(() => parseMacosInfoPlist('')).toThrow('not valid JSON');
-    expect(() => parseMacosInfoPlist('{}')).toThrow('required string identity');
-  });
 });
+
+describe.skipIf(process.platform === 'win32')(
+  'app identity read without Apple tools',
+  () => {
+    const expected = {
+      CFBundleIdentifier: 'io.kontourai.station.nightly',
+      CFBundleShortVersionString: identity.desktop.version,
+      CFBundleVersion: identity.desktop.bundleVersion,
+    };
+    const plist = (value: object, format: 'XML' | 'BINARY') => {
+      const made = spawnSync(
+        'python3',
+        [
+          '-I',
+          '-c',
+          `import json, plistlib, sys; sys.stdout.buffer.write(plistlib.dumps(json.loads(sys.argv[1]), fmt=plistlib.FMT_${format}))`,
+          JSON.stringify(value),
+        ],
+        { windowsHide: true },
+      );
+      expect(made.status).toBe(0);
+      return made.stdout;
+    };
+    const temp = trackTempDirs();
+
+    test.each(['XML', 'BINARY'] as const)(
+      'verifies a real updater archive with a %s Info.plist, and refuses another build',
+      (format) => {
+        const root = temp('station-bundle-plist-');
+        const contents = join(root, 'Station.app/Contents');
+        mkdirSync(contents, { recursive: true });
+        writeFileSync(join(contents, 'Info.plist'), plist(expected, format));
+        const archive = join(root, 'app.tar.gz');
+        expect(
+          spawnSync('tar', ['-czf', archive, '-C', root, 'Station.app'], {
+            windowsHide: true,
+          }).status,
+        ).toBe(0);
+        expect(() =>
+          verifyMacosArchive(archive, identity.desktop),
+        ).not.toThrow();
+        expect(() =>
+          verifyMacosArchive(archive, {
+            ...identity.desktop,
+            bundleVersion: '242801',
+          }),
+        ).toThrow('does not match the candidate');
+      },
+    );
+
+    test('refuses a damaged file and a missing or non-string field', () => {
+      expect(() => readBundleIdentity(Buffer.from('<plist'))).toThrow(
+        'Info.plist could not be read',
+      );
+      const { CFBundleVersion: _missing, ...rest } = expected;
+      for (const value of [rest, { ...rest, CFBundleVersion: 242800 }])
+        expect(() => readBundleIdentity(plist(value, 'XML'))).toThrow(
+          'no CFBundleVersion string',
+        );
+    });
+
+    test('the upload job checks id, build and version in that order', () => {
+      const path = join(temp('station-bundle-plist-'), 'Info.plist');
+      writeFileSync(path, plist(expected, 'BINARY'));
+      const check = (...args: string[]) =>
+        spawnSync(
+          process.execPath,
+          ['scripts/bundle-plist.mjs', 'check', path, ...args],
+          { encoding: 'utf8', windowsHide: true },
+        );
+      const { version, bundleVersion } = identity.desktop;
+      const id = expected.CFBundleIdentifier;
+      expect(check(id, bundleVersion, version).status).toBe(0);
+      expect(
+        check('io.kontourai.station', bundleVersion, version),
+      ).toMatchObject({
+        status: 1,
+        stderr: expect.stringContaining('CFBundleIdentifier is'),
+      });
+      expect(check(id, '1', version).stderr).toContain('CFBundleVersion is');
+      expect(check(id, bundleVersion, '9').stderr).toContain(
+        'CFBundleShortVersionString is',
+      );
+      expect(check(id, bundleVersion, '').status).toBe(1);
+      expect(
+        uploadJob()
+          .steps.map((step) => step.run ?? '')
+          .join('\n'),
+      ).toContain(
+        `node scripts/bundle-plist.mjs check "$info" "$bundle_id" '\${{ inputs.bundle_version }}' '\${{ inputs.marketing_version }}'`,
+      );
+    });
+
+    test.each([
+      [
+        'failure',
+        'false',
+        'The upload of Nightly 7 to TestFlight failed on Linux',
+      ],
+      [
+        'success',
+        'false',
+        'Nightly 7 reached TestFlight, but a later step failed',
+      ],
+      [
+        'skipped',
+        'true',
+        'Nightly 7 reached TestFlight, but a later step failed',
+      ],
+      ['skipped', 'false', 'Nightly 7 was not uploaded to TestFlight'],
+      ['', 'false', 'Nightly 7 was not uploaded to TestFlight'],
+    ])(
+      'a failed delivery says what happened to the build (upload %j, already there %s)',
+      (upload, existing, message) => {
+        const steps = uploadJob().steps;
+        const step = steps.find(
+          ({ name }) => name === 'Say that TestFlight delivery failed',
+        );
+        expect(step?.if).toBe('failure()');
+        expect(step?.env?.UPLOAD).toBe('${{ steps.testflight.outcome }}');
+        expect(steps.find(({ id }) => id === 'testflight')?.uses).toMatch(
+          /^apple-actions\/upload-testflight-build@/,
+        );
+        const summary = join(temp('station-bundle-plist-'), 'summary.md');
+        const said = spawnSync('bash', ['-e', '-c', step?.run ?? 'exit 9'], {
+          encoding: 'utf8',
+          windowsHide: true,
+          env: {
+            PATH: process.env.PATH,
+            BUILD: 'Nightly 7',
+            UPLOAD: upload,
+            EXISTING: existing,
+            RUNNER_OS: 'Linux',
+            GITHUB_STEP_SUMMARY: summary,
+          },
+        });
+        expect(said.status).toBe(0);
+        expect(said.stdout).toContain(
+          `::error title=TestFlight delivery failed::${message}`,
+        );
+        expect(readFileSync(summary, 'utf8')).toContain(message);
+      },
+    );
+  },
+);
 
 test('verifies an AAB through bundletool with literal argv and rejects a mismatched identity', () => {
   const run = vi.fn(() => ({
@@ -391,7 +545,7 @@ test('verifies archive listings beyond the child-process default buffer without 
         : args[0] === '-tvzf'
           ? `-rw-r--r-- ${listing}`
           : '<plist/>';
-    if (command === '/usr/bin/plutil')
+    if (command === 'python3')
       stdout = JSON.stringify({
         CFBundleIdentifier: 'io.kontourai.station.nightly',
         CFBundleShortVersionString: identity.desktop.version,
@@ -404,7 +558,7 @@ test('verifies archive listings beyond the child-process default buffer without 
   expect(() =>
     verifyMacosArchive('/fixture.app.tar.gz', identity.desktop, {
       run: run as unknown as typeof spawnSync,
-      platform: 'darwin',
+      platform: 'linux',
     }),
   ).not.toThrow();
   run.mockImplementationOnce(() => ({
@@ -415,7 +569,7 @@ test('verifies archive listings beyond the child-process default buffer without 
   expect(() =>
     verifyMacosArchive('/unsafe.app.tar.gz', identity.desktop, {
       run: run as unknown as typeof spawnSync,
-      platform: 'darwin',
+      platform: 'linux',
     }),
   ).toThrow(/unsafe/);
 });
@@ -540,7 +694,7 @@ describe('rolling desktop release query', () => {
 test('reads the macOS updater archive only by listing and stdout extraction', () => {
   const plist = 'Station.app/Contents/Info.plist';
   const run = vi.fn((command: string, args: string[]) => {
-    if (command === '/usr/bin/plutil')
+    if (command === 'python3')
       return {
         status: 0,
         stdout: JSON.stringify({
@@ -564,7 +718,7 @@ test('reads the macOS updater archive only by listing and stdout extraction', ()
   });
   verifyMacosArchive('/fixture.app.tar.gz', identity.desktop, {
     run: run as unknown as typeof spawnSync,
-    platform: 'darwin',
+    platform: 'linux',
   });
   expect(
     run.mock.calls

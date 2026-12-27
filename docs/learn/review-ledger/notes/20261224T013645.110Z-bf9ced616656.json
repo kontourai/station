@@ -1,0 +1,53 @@
+{
+  "revision": "799c0447d848cbe13ea4c0beb53e4f2af6621d45",
+
+  "notes": [
+    {"path":"README.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/architecture.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["docs/architecture.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["docs/architecture/module-map.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Checked the lifecycle authority and journal notes: who may change a plugin and how a generation is retired are unchanged; only what is deleted inside an agent folder changed.","inputs":["docs/architecture/modules/plugins.md","src-server/services/plugins/plugin-install-transaction.ts","src-ui/src/views/apps/DiscoverView.tsx"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md","src-server/domain/plugin-agent-ownership.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Read the activation and uninstall section against removePluginAgentDefinition and publishBesideKeptChats; it now says that only the definition goes and who gets the memory back.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/services/plugins/plugin-install-transaction.ts","src-server/services/plugins/plugin-source.ts"]},
+
+    {"path":"docs/design/plugin-knowledge-store-contributions.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["docs/design/plugin-knowledge-store-contributions.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["docs/design/registry-trust-policy.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["docs/guides/build-your-first-plugin.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Read the passages on updating, removing, agent conflicts and agent IDs against the changed install transaction: an update or removal now keeps agents/<id>/memory, and another plugin with that ID is refused. Text corrected in four places.","inputs":["docs/guides/plugins.md","src-server/services/plugins/plugin-install-transaction.ts","src-server/services/plugins/plugin-source.ts","src-ui/src/views/plugin-management/PluginModalStack.tsx"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["docs/reference/agent-plugins.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["docs/reference/api.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["docs/reference/sdk.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["docs/reference/shared.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["docs/reference/station-docs.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked its link to the plugin guide: the cited sections still exist, and nothing here says that chats go with a plugin.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]},
+
+    {"path":"examples/builder-delivery-viewer/README.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["examples/builder-delivery-viewer/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["examples/fieldwork-review/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["examples/shared-providers/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/survey-review-workbench/README.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["examples/survey-review-workbench/README.md","src-server/services/plugins/plugin-install-transaction.ts","src-ui/src/components/app-views/AddViewMenu.tsx"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked what this page says about installing, updating or removing plugins and their agents: the change only keeps agents/<id>/memory and refuses another plugin with the same agent ID, which this page does not describe.","inputs":["packages/sdk/README.md","src-server/services/plugins/plugin-install-transaction.ts"]}
+  ]
+}

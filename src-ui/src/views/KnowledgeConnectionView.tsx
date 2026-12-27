@@ -41,6 +41,7 @@ import {
   useKnowledgeSources,
   YOUR_KNOWLEDGE_PATH,
 } from './KnowledgeSearchPanel';
+import { LeftoverLibraries } from './LeftoverLibraries';
 import './KnowledgeConnectionView.css';
 import './editor-layout.css';
 
@@ -354,6 +355,14 @@ export function KnowledgeConnectionView() {
             </PageGroupList>
           </PageGroup>
 
+          <LeftoverLibraries
+            projects={
+              projectsQuery.isSuccess && !projectsQuery.isPlaceholderData
+                ? (projectsQuery.data as { id: string; slug: string }[])
+                : undefined
+            }
+          />
+
           <div className="page-disclosure">
             <DisclosureToggle
               expanded={advancedOpen}
@@ -417,6 +426,7 @@ export function KnowledgeConnectionView() {
                           });
                         }}
                         pending={saving}
+                        outcome={saveError ? 'failed' : 'done'}
                         disabled={!dirty}
                       >
                         Save

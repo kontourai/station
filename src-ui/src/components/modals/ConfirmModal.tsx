@@ -27,7 +27,8 @@ export interface ConfirmModalProps {
    */
   confirmDisabled?: boolean;
   cancelLabel?: string;
-  onConfirm: () => void;
+  /** Absent when there is nothing to confirm, only something to read. */
+  onConfirm?: () => void;
   onCancel: () => void;
   returnFocusTarget?: HTMLElement | null;
   variant?: 'danger' | 'warning' | 'default';
@@ -47,6 +48,8 @@ export interface ConfirmModalProps {
    * a phone (`Dialog`), so this is for a caller's own overlay styling.
    */
   overlayClassName?: string;
+  /** Wider than usual, for details that stand side by side. */
+  size?: 'sm' | 'lg';
 }
 
 /**
@@ -86,6 +89,7 @@ export function ConfirmModal({
   error = null,
   requester,
   overlayClassName,
+  size = 'sm',
   returnFocusTarget,
 }: ConfirmModalProps) {
   const messageId = useId();
@@ -143,7 +147,7 @@ export function ConfirmModal({
         closeLabel={`Close ${title}`}
         onClose={onCancel}
         role={role}
-        size="sm"
+        size={size}
         overlayClassName={overlayClassName}
         panelClassName={`station-dialog--${variant}`}
         initialFocusRef={cancelRef}
@@ -167,31 +171,28 @@ export function ConfirmModal({
             >
               {cancelLabel}
             </Button>
-            <Button
-              ref={confirmRef}
-              variant={variant === 'danger' ? 'danger' : 'primary'}
-              disabled={confirmDisabled}
-              onFocus={() => {
-                confirmHeldFocus.current = true;
-              }}
-              onBlur={() => {
-                confirmHeldFocus.current = false;
-              }}
-              className={pending ? 'is-pending' : undefined}
-              aria-busy={pending || undefined}
-              aria-disabled={pending || undefined}
-              onClick={(event) => {
-                event.stopPropagation();
-                if (pending) return;
-                triggerHaptic(variant === 'danger' ? 'error' : 'medium');
-                onConfirm();
-              }}
-            >
-              {pending && (
-                <span className="button__spinner" aria-hidden="true" />
-              )}
-              {pending ? `${confirmLabel}…` : confirmLabel}
-            </Button>
+            {onConfirm && (
+              <Button
+                ref={confirmRef}
+                variant={variant === 'danger' ? 'danger' : 'primary'}
+                disabled={confirmDisabled}
+                onFocus={() => {
+                  confirmHeldFocus.current = true;
+                }}
+                onBlur={() => {
+                  confirmHeldFocus.current = false;
+                }}
+                pending={pending}
+                pendingLabel={`${confirmLabel}…`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  triggerHaptic(variant === 'danger' ? 'error' : 'medium');
+                  onConfirm();
+                }}
+              >
+                {confirmLabel}
+              </Button>
+            )}
           </>
         }
       >
