@@ -166,6 +166,9 @@ export interface ExpectedCredentialSelection {
  * the target Environment resolved, or could not be checked. Nothing started;
  * re-read the account and choose again.
  */
+/** Nothing was sent: Station was reading its Agents again, and it took too long. */
+export const AGENTS_REFRESHING_CODE = 'agents_refreshing';
+
 export const EXECUTION_CREDENTIAL_CHANGED_CODE = 'execution_credential_changed';
 
 /**

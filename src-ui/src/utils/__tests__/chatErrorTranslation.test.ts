@@ -951,3 +951,15 @@ test('a known history sentence translates only when no other code was recorded',
     ),
   ).toBeNull();
 });
+
+test('a message that waited too long for the agents says so, and can be sent again', () => {
+  const told = translateChatError({
+    status: 400,
+    code: 'agents_refreshing',
+    message: 'Agent catalog is refreshing after a configuration change.',
+  });
+  expect(told.title).toBe('Your agents aren’t ready yet');
+  expect(told.body).toContain('was not sent');
+  expect(told.hint).toBe('Retry sends it.');
+  expect(told.retryable).not.toBe(false);
+});

@@ -900,6 +900,14 @@ the message names the two engines. Absent, no expectation is stated. The fields
 are strict: nothing beside `kind` (and `connectionId` for a connection) is
 accepted, so it cannot carry an endpoint or credential.
 
+### While the agents are being read again
+
+After a sign-in or a changed setting Station reads its agents again, which takes a
+moment. A message or a continuation that arrives meanwhile waits for them and then
+goes out once; nothing is reserved or sent before that, so a caller that goes away
+during the wait has sent nothing. After about 25 seconds the request is refused with
+`code: "agents_refreshing"`. It can be sent again with the same `clientTurnId`.
+
 ### State the account you signed in to
 
 A client that has just had a person sign an engine in, and starts their message on
