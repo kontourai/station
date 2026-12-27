@@ -142,6 +142,33 @@ export function modelOptionLabel(
   return showProvider ? `${label} (${route.providerId})` : label;
 }
 
+/**
+ * The names in a list to choose from, and in a field that shows the choice.
+ * Two routes to one model have one name; where one connection offers both, each
+ * also shows its id, or nobody could tell which one they pick. Models of
+ * different connections need none: the lists that mix them name those.
+ */
+export function modelListLabels(
+  offered: readonly SelectableModel[],
+): (model: SelectableModel) => string {
+  const key = (model: SelectableModel) =>
+    JSON.stringify([
+      modelOptionLabel(model),
+      model.providerId,
+      model.executionAgentId,
+      model.environmentId,
+    ]);
+  const ids = new Map<string, Set<string>>();
+  for (const model of offered)
+    ids.set(key(model), (ids.get(key(model)) ?? new Set()).add(model.id));
+  return (model) => {
+    const label = modelOptionLabel(model);
+    return (ids.get(key(model))?.size ?? 0) > 1
+      ? `${label} (${model.id})`
+      : label;
+  };
+}
+
 export function modelDisplayLabel(
   modelId: string | null | undefined,
   catalog: readonly SelectableModel[] = [],

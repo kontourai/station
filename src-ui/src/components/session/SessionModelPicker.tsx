@@ -24,7 +24,7 @@ import {
 } from '../../settings/modelPickerSelection';
 import {
   type ModelProviderOption,
-  modelOptionLabel,
+  modelListLabels,
   type SelectableModel,
 } from '../../utils/modelCapabilities';
 import { Button } from '../Button';
@@ -117,6 +117,7 @@ function moveModelFocus(
 
 const ModelRow = memo(function ModelRow({
   model,
+  name,
   active,
   favorite,
   onChoose,
@@ -124,6 +125,8 @@ const ModelRow = memo(function ModelRow({
   onMoveFocus,
 }: {
   model: SelectableModel;
+  /** Its name in this list (`modelListLabels`). */
+  name: string;
   active: boolean;
   favorite: boolean;
   onChoose: (model: SelectableModel) => void;
@@ -133,7 +136,6 @@ const ModelRow = memo(function ModelRow({
     direction: -1 | 1 | 'first' | 'last',
   ) => void;
 }) {
-  const name = modelOptionLabel(model);
   const favoriteTarget = model.providerName
     ? `${name} (${model.providerName})`
     : name;
@@ -578,12 +580,14 @@ export function SessionModelPicker({
     }),
     [],
   );
+  const nameOf = useMemo(() => modelListLabels(models), [models]);
   const renderModelRow = (model: SelectableModel) => {
     const key = modelChoiceKey(model, currentProviderId);
     return (
       <ModelRow
         key={JSON.stringify([model.executionAgentId, key])}
         model={model}
+        name={nameOf(model)}
         active={model === selectedModel}
         favorite={favoriteKeys.has(key)}
         {...stableRowActions}
@@ -877,7 +881,7 @@ export function SessionModelPicker({
                         <ModelIcon model={selectedModel} size={28} />
                         <div>
                           <small>Current model</small>
-                          <strong>{modelOptionLabel(selectedModel)}</strong>
+                          <strong>{nameOf(selectedModel)}</strong>
                         </div>
                       </div>
                       {hasRuntimeOptions && onRuntimeOptionChange ? (
@@ -888,7 +892,7 @@ export function SessionModelPicker({
                           agentEngineScoped={agentEngineScoped}
                           effortSource={
                             isMobile && agentEngineScoped
-                              ? modelOptionLabel(selectedModel)
+                              ? nameOf(selectedModel)
                               : undefined
                           }
                           capabilities={capabilities}

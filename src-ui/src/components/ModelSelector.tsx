@@ -17,6 +17,7 @@ import {
   visibleModelChoices,
 } from '../settings/modelPickerSelection';
 import {
+  modelListLabels,
   modelOptionLabel,
   type SelectableModel,
 } from '../utils/modelCapabilities';
@@ -117,6 +118,7 @@ export function ModelSelectorAutocomplete({
   onActiveDescendantChange,
 }: ModelSelectorAutocompleteProps) {
   const preferences = useModelPickerPreferences();
+  const nameOf = useMemo(() => modelListLabels(models), [models]);
   const items = useMemo(
     () =>
       rankedModelChoices(models, preferences, query).map((model) => ({
@@ -125,7 +127,7 @@ export function ModelSelectorAutocomplete({
           model.executionAgentId,
           modelChoiceKey(model),
         ]),
-        title: modelOptionLabel(model),
+        title: nameOf(model),
         description: [
           model.engineName,
           model.providerName,
@@ -147,7 +149,7 @@ export function ModelSelectorAutocomplete({
         disabled: model.available === false,
         leading: <ModelIcon model={model} />,
       })),
-    [query, models, currentModel, agentDefaultModel, preferences],
+    [query, models, currentModel, agentDefaultModel, preferences, nameOf],
   );
 
   return (
@@ -200,14 +202,15 @@ export function ModelSelector({
 
   const selectedModel = findModelById(models, value);
   const defaultModelInfo = findModelById(models, defaultModel);
+  const nameOf = useMemo(() => modelListLabels(models), [models]);
 
   // Display value: show default model info if no value, otherwise show selected model
   const displayValue = value
     ? selectedModel
-      ? modelOptionLabel(selectedModel)
+      ? nameOf(selectedModel)
       : value
     : defaultModelInfo
-      ? `${modelOptionLabel(defaultModelInfo)} (default)`
+      ? `${nameOf(defaultModelInfo)} (default)`
       : placeholder || 'Select a model…';
 
   const filteredModels = useMemo(() => {
@@ -216,7 +219,7 @@ export function ModelSelector({
       const term = search.toLowerCase();
       filtered = models.filter(
         (m) =>
-          modelOptionLabel(m).toLowerCase().includes(term) ||
+          nameOf(m).toLowerCase().includes(term) ||
           m.id.toLowerCase().includes(term),
       );
     }
@@ -228,7 +231,7 @@ export function ModelSelector({
             {
               ...defaultModelInfo,
               id: '',
-              name: `${modelOptionLabel(defaultModelInfo)} (default)`,
+              name: `${nameOf(defaultModelInfo)} (default)`,
               originalId: '',
               // A route would name it without "(default)".
               catalogRoute: undefined,
@@ -240,14 +243,14 @@ export function ModelSelector({
     const sorted = filtered.sort((a, b) => {
       if (value && a.id === value) return -1;
       if (value && b.id === value) return 1;
-      return modelOptionLabel(a).localeCompare(modelOptionLabel(b));
+      return nameOf(a).localeCompare(nameOf(b));
     });
 
     // Allow committing an off-catalog model id the user types (e.g. a brand-new
     // model not yet in a connection's catalog). Keeps this single picker usable
     // for both Station and External agents without a separate free-text field.
     const hasExactMatch = models.some(
-      (m) => m.id === search || modelOptionLabel(m) === search,
+      (m) => m.id === search || nameOf(m) === search,
     );
     const custom =
       search && !hasExactMatch
@@ -255,7 +258,7 @@ export function ModelSelector({
         : [];
 
     return [...options, ...sorted, ...custom];
-  }, [models, search, value, defaultModel, defaultModelInfo]);
+  }, [models, nameOf, search, value, defaultModel, defaultModelInfo]);
 
   // The popup keeps its highlight on the same model while the list refreshes
   // and returns it to the first row when the search changes (`resetKey`).
@@ -263,10 +266,10 @@ export function ModelSelector({
     () =>
       filteredModels.map((model) => ({
         id: model.id || 'default',
-        title: modelOptionLabel(model),
+        title: nameOf(model),
         metadata: model,
       })),
-    [filteredModels],
+    [filteredModels, nameOf],
   );
 
   return (

@@ -17,6 +17,7 @@ import {
 import { getUsageModelDisplayName } from '../components/usage-stats/utils';
 import {
   modelIdentityLabel,
+  modelListLabels,
   modelOptionLabel,
   type SelectableModel,
   shortModelLabel,
@@ -149,6 +150,19 @@ describe('an offered name and the same id read alike', () => {
     expect(modelIdentityLabel(model.id, [model])).toBe(expected);
     expect(chatModelLabel(model.id, [model])).toBe(expected);
     expect(getUsageModelDisplayName([model], model.id)).toBe(expected);
+  });
+
+  test('a list adds the id only to two of one connection that read alike', () => {
+    const zai = { ...offered('zai/glm', 'GLM'), providerId: 'code' };
+    const other = { ...offered('open/glm', 'GLM'), providerId: 'code' };
+    const elsewhere = { ...offered('glm', 'GLM'), providerId: 'shop' };
+    const nameOf = modelListLabels([zai, other, elsewhere]);
+    expect([zai, other, elsewhere].map(nameOf)).toEqual([
+      'GLM (zai/glm)',
+      'GLM (open/glm)',
+      'GLM',
+    ]);
+    expect(modelListLabels([zai, elsewhere])(zai)).toBe('GLM');
   });
 
   test('a model no longer offered keeps the readable id everywhere', () => {

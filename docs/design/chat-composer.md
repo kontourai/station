@@ -307,7 +307,9 @@ under its title and the lines under its answers read the same rule
 ([`shortModelLabel`](../../src-ui/src/utils/modelCapabilities.ts)) from the
 same list. A provider's own name wins; an offered name that only repeats the
 id is made readable (`scripted-long` is **Scripted Long**), and an id with a
-tag, such as `harbor-helper:latest`, stays as it is (`modelOptionLabel`). A name
+tag, such as `harbor-helper:latest`, stays as it is (`modelOptionLabel`).
+Where a list offers two of one connection that read alike, such as two routes
+to one model, each also shows its id (`modelListLabels`). A name
 that still does not fit ends in an ellipsis, never narrower than seven digit
 widths (about 52px, the width of "GLM-5.4"); a shorter name shows wherever it
 fits whole. Where less than that is left, the control is its marks

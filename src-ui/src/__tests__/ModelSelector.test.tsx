@@ -88,6 +88,31 @@ describe('ModelSelector', () => {
     expect(screen.queryByText('GLM 5.3')).toBeNull();
   });
 
+  test('two routes to one model stay apart, and the exact id finds its own', () => {
+    const route = (providerId: string) => ({
+      id: `${providerId}/glm-5.3`,
+      name: 'GLM 5.3',
+      originalId: `${providerId}/glm-5.3`,
+      catalogRoute: { providerId, modelId: 'glm-5.3', displayName: 'GLM 5.3' },
+    });
+    const models = [route('zai'), route('openrouter')];
+    const onChange = vi.fn();
+    render(
+      <ModelSelector value="zai/glm-5.3" onChange={onChange} models={models} />,
+    );
+    const input = screen.getByRole<HTMLInputElement>('textbox');
+    expect(input.value).toBe('GLM 5.3 (zai/glm-5.3)');
+    fireEvent.focus(input);
+    expect(screen.getByText('GLM 5.3 (openrouter/glm-5.3)')).toBeTruthy();
+
+    fireEvent.change(input, { target: { value: 'openrouter/glm-5.3' } });
+    expect(screen.queryByText('GLM 5.3 (zai/glm-5.3)')).toBeNull();
+    // It is offered, so it is not also taken for an id the list lacks.
+    expect(screen.queryByText(/^Use /)).toBeNull();
+    fireEvent.mouseDown(screen.getByText('GLM 5.3 (openrouter/glm-5.3)'));
+    expect(onChange).toHaveBeenCalledWith('openrouter/glm-5.3');
+  });
+
   test('accepts an off-catalog model id typed in (custom entry)', () => {
     const onChange = vi.fn();
     render(
