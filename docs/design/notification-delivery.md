@@ -109,11 +109,9 @@ does not read. A failed chat counts as opened when the person has viewed it
 after it failed. The Station records when it began to count failures
 (`attention-counting.json`). Older ones are listed apart and never enter the
 number. The Station adds automations that need the person in
-`automationsNeedingYou`, from the automations that reader may see. A Task counts
-while the Tasks board files it under Needs you (`taskWaitsFor`), read without
-pull request facts, and only for a reader who may see it. A Task whose own chat
-is already listed, or snoozed, is left out, so the two count once. Once a broken
-run was opened, only the Task's own state still counts. A message a device could
+`automationsNeedingYou`, from the automations that reader may see. A Task that is
+blocked or up for review is waiting, not asking: Home and the Project show it, and
+it is in no number here. A message a device could
 not send is counted by the bell on that device only, because nothing else knows
 of it.
 

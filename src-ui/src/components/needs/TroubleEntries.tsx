@@ -12,12 +12,7 @@ import type { RowMenuItem } from '../notifications/RowMenu';
 import { snoozeMenuItems, type useInboxSnooze } from '../notifications/snooze';
 import { NeedGroup } from './NeedGroup';
 import { NeedRow } from './NeedRow';
-import {
-  attentionNeeds,
-  automationNeeds,
-  type Need,
-  taskNeedRows,
-} from './needs-model';
+import { attentionNeeds, automationNeeds, type Need } from './needs-model';
 import { groupTrouble } from './trouble-groups';
 import { UndoneRow } from './UndoneRow';
 import { useOpenNeed } from './useOpenNeed';
@@ -34,7 +29,6 @@ function fitsOneRow(row: InboxUpdate): boolean {
   switch (row.item.kind) {
     case 'needs_input':
     case 'follow-up-due':
-    case 'task-waiting':
       return true;
     // Its text says all there is, where it has nowhere to lead.
     case 'notice':
@@ -139,29 +133,6 @@ export function TroubleEntries({
       </li>
     );
   };
-  const isTask = (row: InboxUpdate) =>
-    row.kind === 'attention' && row.item.kind === 'task-waiting';
-  const taskRow = (need: Need) => {
-    const row = rows.find(
-      (candidate) => `attention:${candidate.id}` === need.key,
-    );
-    return {
-      menuItems: row ? menuFor(row) : [],
-      selected: selected === need.key,
-      onSelect: onSelect && (() => onSelect(need.key)),
-    };
-  };
-  const tasks = taskNeedRows(
-    attentionNeeds(
-      rows.flatMap((row) =>
-        row.kind === 'attention' && isTask(row) ? [row.item] : [],
-      ),
-      NOBODY,
-      projectNames,
-      now,
-    ),
-    now,
-  );
   return (
     <ul className="needs-list">
       {automationNeeds(jobs, now).map((need) => (
@@ -174,7 +145,7 @@ export function TroubleEntries({
           onSelect={onSelect && (() => onSelect(need.key))}
         />
       ))}
-      {groupTrouble(rows.filter((row) => !isTask(row))).map((group) => {
+      {groupTrouble(rows).map((group) => {
         if (group.kind === 'one') return single(group.row);
         // Marked done together, so they come back together.
         const phases = group.rows.map(completion.phase);

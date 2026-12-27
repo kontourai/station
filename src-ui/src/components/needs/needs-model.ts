@@ -181,13 +181,11 @@ const KIND_OF_ATTENTION: Partial<Record<AttentionItem['kind'], NeedKind>> = {
   'follow-up-due': 'waiting',
   notice: 'waiting',
 };
-/** An entry's kind; a Task says itself what it waits for. */
+/** An entry's kind. */
 const attentionNeedKind = (item: AttentionItem): NeedKind =>
   item.kind === 'needs_input' && item.interrupted
     ? 'failed'
-    : item.kind === 'task-waiting'
-      ? item.waitsFor
-      : (KIND_OF_ATTENTION[item.kind] ?? 'approval');
+    : (KIND_OF_ATTENTION[item.kind] ?? 'approval');
 
 const threadOf = (item: AttentionItem) =>
   item.sessionId ??
@@ -211,7 +209,6 @@ export function attentionNeeds(
     if (
       !isNeedsYouAttentionItem(item) ||
       (thread && said.has(thread)) ||
-      (item.kind === 'task-waiting' && said.has(item.source.taskId)) ||
       (item.kind === 'device-pairing' && item.viewerCanDecide === false)
     )
       return [];
@@ -227,11 +224,9 @@ export function attentionNeeds(
             ...sessionFailureFacts(item, now),
             explainSessionFailure(item).cause,
           ].join(' · ')
-        : item.kind === 'task-waiting'
-          ? item.state
-          : item.kind === 'notice' && item.body
-            ? item.body
-            : (ATTENTION_WORDS[item.kind] ?? 'Waiting for you');
+        : item.kind === 'notice' && item.body
+          ? item.body
+          : (ATTENTION_WORDS[item.kind] ?? 'Waiting for you');
     return [
       {
         key: `attention:${item.id}`,
@@ -239,7 +234,6 @@ export function attentionNeeds(
         interrupted: Boolean(cutOff),
         title: item.title,
         place: place || what,
-        ...(item.kind === 'task-waiting' ? { by: 'Task' } : {}),
         ...(place ? { what } : {}),
         at: epoch(item.updatedAt),
         action: cutOff ? 'Continue' : ACTIONS[kind],
@@ -381,24 +375,3 @@ export function needRows({
     lanes.now,
   );
 }
-
-/**
- * What makes two waiting Tasks one row in the Inbox and the bell: the same
- * name, Project and state. Anything else is a row of its own.
- */
-export function waitingRowKey(item: AttentionItem): string {
-  return item.kind === 'task-waiting'
-    ? `tasks:${JSON.stringify([item.title, item.projectSlug, item.state])}`
-    : `attention:${item.id}`;
-}
-
-/** The Inbox's rows for waiting Tasks, folded as Home folds them. */
-export const taskNeedRows = (needs: readonly Need[], now: number): Need[] =>
-  foldNeeds(
-    needs,
-    ({ key, target }) =>
-      'attention' in target ? waitingRowKey(target.attention) : key,
-    ({ target }) =>
-      'attention' in target ? (epoch(target.attention.createdAt) ?? 0) : 0,
-    now,
-  );

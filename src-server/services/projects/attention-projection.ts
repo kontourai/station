@@ -114,7 +114,6 @@ import {
 import { DEVICE_PAIRING_NOTIFICATION_SOURCE } from '../ssh/device-pairing-notifications.js';
 import type { FileAttentionSnoozeStore } from './attention-snooze-store.js';
 import type { ProposedChangeService } from './proposed-change-service.js';
-import { type ReadableTask, waitingTaskItems } from './waiting-tasks.js';
 import type { DueFollowUp } from './work-follow-up.js';
 
 const ACTIVE_NOTIFICATION_STATUSES = ['delivered', 'pending'];
@@ -445,8 +444,6 @@ export class AttentionProjectionService {
       isOperator?: boolean;
       /** The follow-ups that are due and this person may see. */
       dueFollowUps?: () => readonly DueFollowUp[];
-      /** The live Tasks this person may see. */
-      tasks?: () => Promise<readonly ReadableTask[]>;
       /**
        * Whether the caller passes this Station's HTTP boundary and
        * station-control dispatch scope for `POST /delegations/:taskId/respond`
@@ -569,8 +566,6 @@ export class AttentionProjectionService {
     );
 
     const proposedChangeItems = this.projectProposedChanges(readAuthority);
-    // Tasks come from a store of their own; the rest lists without it.
-    const readableTasks = await viewer?.tasks?.().catch(() => undefined);
     const pluginProposalItems = viewer?.isOperator
       ? this.projectPluginProposals(readAuthority)
       : [];
@@ -668,20 +663,7 @@ export class AttentionProjectionService {
         ...snoozeOf(item, snoozes, now),
       };
     });
-    // Last, because a chat that is listed above speaks for its Task.
-    const waitingTasks = waitingTaskItems({
-      tasks: readableTasks ?? [],
-      items: decorated,
-      sessionsById,
-    });
-    const taskSnoozes = snoozedIn(waitingTasks);
-    const items = [
-      ...decorated,
-      ...waitingTasks.map((item) => ({
-        ...item,
-        ...snoozeOf(item, taskSnoozes, now),
-      })),
-    ].sort(compareAttentionItems);
+    const items = decorated.sort(compareAttentionItems);
     // Acked items stay IN `items` (history, never deleted) but drop out of
     // the actionable count — the whole point of archive#1914's
     // acknowledge-not-dismiss design for a kind with nothing to delete.

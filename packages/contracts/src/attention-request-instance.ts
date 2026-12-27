@@ -107,7 +107,6 @@ export function requestInstanceKey(item: AttentionItem): string {
     case 'gate-blocked':
     case 'pull-request-feedback':
     case 'follow-up-due':
-    case 'task-waiting':
     case 'notice':
       return item.id;
   }

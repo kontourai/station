@@ -33,7 +33,6 @@ const NOTIFICATION_LABELS: Readonly<Record<string, string>> = {
   'plugin-lifecycle-proposal': 'Needs approval',
   'tool-request': 'Needs approval',
   'follow-up-due': 'Follow-up due',
-  'task-waiting': 'Task',
   notice: 'Notice',
   // The attention kind and the notification category for the same fact:
   // pull request feedback paused, or its chat's agent stopped with it

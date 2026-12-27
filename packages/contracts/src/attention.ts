@@ -750,20 +750,6 @@ export type TaskWaitsFor =
   | 'review';
 
 /**
- * A Task that needs the person by its own state (`taskWaitsFor`). A Task whose
- * chat is already listed is not repeated: that is one thing, not two. It
- * leaves when the Task is answered, moved on or finished.
- */
-export interface TaskWaitingAttentionItem extends AttentionItemBase {
-  kind: 'task-waiting';
-  source: { taskId: string };
-  waitsFor: TaskWaitsFor;
-  /** The board's own words for it, such as "Marked blocked". */
-  state: string;
-  openHref: string;
-}
-
-/**
  * Something that needs the person, of a kind without a form of its own here:
  * what it says, and where it leads if it says so (`readAttentionItem`).
  */
@@ -776,7 +762,6 @@ export interface NoticeAttentionItem extends AttentionItemBase {
 
 export type AttentionItem =
   | NoticeAttentionItem
-  | TaskWaitingAttentionItem
   | FollowUpDueAttentionItem
   | ToolRequestAttentionItem
   | ApprovalAttentionItem
@@ -849,7 +834,6 @@ export const DECISION_RESOLVED_ATTENTION_KINDS: ReadonlySet<
   'plugin-lifecycle-proposal',
   'tool-request',
   'follow-up-due',
-  'task-waiting',
   'notice',
 ]);
 
@@ -938,7 +922,6 @@ const ASKS_BY_KIND = {
   'gate-blocked': false,
   'pull-request-feedback': false,
   'follow-up-due': false,
-  'task-waiting': false,
   notice: false,
 } satisfies Record<AttentionItem['kind'], boolean>;
 

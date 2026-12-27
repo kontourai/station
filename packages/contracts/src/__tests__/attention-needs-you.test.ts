@@ -28,7 +28,6 @@ const rules = {
   // Still true after any press here, so it would never leave the number.
   'setup-incomplete': { counts: false, asks: false },
   // Counts until the Task is answered, moved on or finished.
-  'task-waiting': { counts: true, asks: false },
   'tool-request': { counts: true, asks: true },
 } satisfies Record<AttentionItem['kind'], { counts: boolean; asks: boolean }>;
 
@@ -71,7 +70,6 @@ test('what failed or was cut off can be marked done; a request cannot', () => {
 
 test('a due follow-up or a waiting Task cannot be marked done from a list', () => {
   expect(canMarkAttentionItemDone(item('follow-up-due'))).toBe(false);
-  expect(canMarkAttentionItemDone(item('task-waiting'))).toBe(false);
 });
 
 const fromNewerStation = (extra: Record<string, unknown> = {}) =>

@@ -50,8 +50,6 @@ export interface RuntimeAttentionRouteDependencies {
   workFollowUp?: Pick<WorkFollowUp, 'due'>;
   /** Absent on a hosted Station, which hides the scheduler. */
   visibleAutomations?: AttentionRouteOptions['visibleAutomations'];
-  /** Absent on a hosted Station, whose Tasks carry no tenant. */
-  readableTasks?: AttentionRouteOptions['readableTasks'];
 }
 
 /**
@@ -65,7 +63,6 @@ export function runtimeAttentionRouteOptions(
   return {
     readAuthorityForRequest: deps.readAuthorityForRequest,
     visibleAutomations: deps.visibleAutomations,
-    readableTasks: deps.readableTasks,
     dueFollowUps: (request) =>
       deps.workFollowUp?.due(request, Date.now()) ?? [],
     // #2323 S5 review M6: plugin proposals are addressed to the operator,

@@ -1,7 +1,4 @@
-import type {
-  AttentionItem,
-  TaskWaitingAttentionItem,
-} from '@kontourai/station-contracts/attention';
+import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { getLatestTurnDigest } from '@kontourai/station-sdk/session-digest';
 import { useQuery } from '@tanstack/react-query';
@@ -156,9 +153,6 @@ export function InboxDetail({
               : undefined
           }
         />
-      ) : entry.update.kind === 'attention' &&
-        entry.update.item.kind === 'task-waiting' ? (
-        <WaitingTask item={entry.update.item} context={context} />
       ) : (
         <div className="inbox-detail__body">{ownStepRow}</div>
       )}
@@ -215,40 +209,6 @@ function Stopped({
           <pre className="inbox-detail__raw">{failure.details}</pre>
         </Fact>
       )}
-    </Frame>
-  );
-}
-
-function WaitingTask({
-  item,
-  context,
-}: {
-  item: TaskWaitingAttentionItem;
-  context: readonly InboxContextPart[];
-}) {
-  return (
-    <Frame
-      title={item.title}
-      at={item.updatedAt}
-      meta={
-        <>
-          <span>Task</span>
-          <InboxContextLine parts={context} />
-        </>
-      }
-      actions={
-        <Button
-          variant="primary"
-          onClick={() => navigateToAttentionTarget(item.openHref)}
-        >
-          Open Task
-        </Button>
-      }
-    >
-      <Fact name="What it waits for">
-        <p>{item.state}</p>
-        {item.body && <p>{item.body}</p>}
-      </Fact>
     </Frame>
   );
 }
