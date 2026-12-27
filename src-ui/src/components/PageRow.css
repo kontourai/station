@@ -1,0 +1,72 @@
+/* The row itself is in views/page-layout.css; this is only for a row that can
+   show a notice, so it loads with the row and not with every first page. */
+
+/* A notice may use the row's free width. */
+.page-row--notice > .page-row__content {
+  flex: 1 1 auto;
+}
+/* The row is as tall as one that never shows a notice. A notice takes the gaps
+   above and below the description instead: the small one twice. */
+.page-row--notice > .page-row__content > .attached-notice {
+  --attached-notice-line: max(
+    var(--st-picker-h, 28px),
+    var(--touch-target-min, 0px) -
+    2 *
+    var(--k-space-1)
+  );
+  align-items: start;
+  min-block-size: 0;
+  margin-top: var(--k-space-1);
+}
+.page-row--notice
+  > .page-row__content
+  > .attached-notice
+  > .attached-notice__strip[data-tone] {
+  inset-block-start: calc(-1 * var(--k-space-1));
+  min-block-size: max(100% + 2 * var(--k-space-1), var(--attached-notice-line));
+}
+/* Two lines of text fit the strip on a phone. */
+.page-row--notice .attached-notice__text {
+  padding-block: 0;
+}
+/* The press area on a phone reaches past the strip, so the strip stays clear of
+   the control below it. */
+.page-row--notice .attached-notice__strip .button {
+  position: relative;
+}
+.page-row--notice .attached-notice__strip .button::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block: min(
+    0px,
+    (var(--attached-notice-line) - var(--touch-target-min, 0px)) /
+    2
+  );
+}
+/* Without a description: from the control's edge down, over this row's padding
+   and the next one's. */
+.page-row--notice {
+  position: relative;
+}
+.page-row--notice > .attached-notice {
+  --attached-notice-line: max(
+    var(--st-picker-h, 28px),
+    var(--touch-target-min, 0px) -
+    3 *
+    var(--k-space-1)
+  );
+  inset-block-start: calc(100% - var(--k-space-4));
+}
+/* It fills the gap; a shadow would only dim the next row's title. */
+.page-row--notice > .attached-notice > .attached-notice__strip[data-tone] {
+  box-shadow: none;
+}
+/* The rest of a thumb's height is below, not on the control. */
+.page-row--notice > .attached-notice .button::after {
+  inset-block: 0
+    min(0px, var(--attached-notice-line) - var(--touch-target-min, 0px));
+}
+.page-row--notice .attached-notice .page-row__description {
+  margin-top: 0;
+}

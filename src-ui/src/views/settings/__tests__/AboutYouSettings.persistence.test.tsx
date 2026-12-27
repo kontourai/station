@@ -152,8 +152,11 @@ describe('About you › what stays on disk', () => {
     await waitFor(() => expect(radio('Manager or lead').checked).toBe(true));
     S.refuse = true;
     fireEvent.click(screen.getByRole('button', { name: 'Clear answers' }));
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('Your saved answers are unchanged.');
+    expect(
+      await screen.findByText(
+        /^That answer wasn’t saved\..* Your saved answers are unchanged\.$/,
+      ),
+    ).toBeTruthy();
     expect(screen.queryByText('Saved')).toBeNull();
     expect(radio('Manager or lead').checked).toBe(true);
     expect(screen.getByRole('button', { name: 'Clear answers' })).toBeTruthy();
@@ -169,9 +172,11 @@ describe('About you › what stays on disk', () => {
     await waitFor(() => expect(radio('Manager or lead').checked).toBe(true));
     S.refuse = true;
     pick('Engineer');
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'Your saved answers are unchanged.',
-    );
+    expect(
+      await screen.findByText(
+        /^That answer wasn’t saved\..* Your saved answers are unchanged\.$/,
+      ),
+    ).toBeTruthy();
     expect(radio('Manager or lead').checked).toBe(true);
     expect(radio('Engineer').checked).toBe(false);
     expect(await persisted()).toEqual({ role: 'manager' });
@@ -186,9 +191,11 @@ describe('About you › what stays on disk', () => {
     expect(await screen.findByText('Saved')).toBeTruthy();
     S.refuse = true;
     pick('Engineer');
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'Your saved answers are unchanged.',
-    );
+    expect(
+      await screen.findByText(
+        /^That answer wasn’t saved\..* Your saved answers are unchanged\.$/,
+      ),
+    ).toBeTruthy();
     expect(radio('Researcher').checked).toBe(true);
     expect(radio('Engineer').checked).toBe(false);
     expect(await persisted()).toEqual({ role: 'researcher' });
@@ -207,7 +214,7 @@ describe('About you › what stays on disk', () => {
     await waitFor(() => expect(puts).toHaveLength(2));
     puts[1].release();
     expect(await screen.findByText('Saved')).toBeTruthy();
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/wasn’t saved/)).toBeNull();
     expect(await persisted()).toEqual({ role: 'engineer' });
   });
 
@@ -280,9 +287,11 @@ describe('About you › what stays on disk', () => {
     view.leave();
     view.back();
     puts[0].fail();
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'Your saved answers are unchanged.',
-    );
+    expect(
+      await screen.findByText(
+        /^That answer wasn’t saved\..* Your saved answers are unchanged\.$/,
+      ),
+    ).toBeTruthy();
     expect(radio('Manager or lead').checked).toBe(true);
     expect(radio('Engineer').checked).toBe(false);
     expect(await persisted()).toEqual({ role: 'manager' });
