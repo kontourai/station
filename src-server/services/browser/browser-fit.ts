@@ -51,7 +51,7 @@ const deviceKey = ({ principal, device }: HumanViewer) =>
 const paneKey = (viewer: BrowserPaneViewer) =>
   JSON.stringify([viewer.principal, viewer.device, viewer.pane]);
 
-export function sameViewport(a: BrowserViewport, b: BrowserViewport): boolean {
+function sameViewport(a: BrowserViewport, b: BrowserViewport): boolean {
   return (
     a.width === b.width &&
     a.height === b.height &&

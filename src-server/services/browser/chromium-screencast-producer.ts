@@ -147,7 +147,7 @@ const STILL_AFTER_MAX_MS = 30_000;
 /** A still that was on screen for this long was worth taking. */
 const STILL_WORTH_MS = 5_000;
 /** Over this a still is taken again in lower quality, or not sent at all. */
-export const STILL_MAX_BYTES = 160 * 1024;
+const STILL_MAX_BYTES = 160 * 1024;
 const STILL_QUALITIES = [70, 50];
 /** How long after a still Chromium's echo of it may still arrive. */
 const STILL_ECHO_MS = 1_000;
