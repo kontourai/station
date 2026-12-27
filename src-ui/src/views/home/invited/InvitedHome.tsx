@@ -26,31 +26,32 @@ export function InvitedHome() {
   const { navigate } = useNavigationActions();
   const [all, setAll] = useState(false);
   const { feed, mentions, open } = usePersonMentions();
+  const readMentions = () => void feed.refetch({ cancelRefetch: false });
   const { ready, stands, lookNow, shared, more, total, nameOf, failed, retry } =
     useSharedWithMe(
       all ? Number.POSITIVE_INFINITY : HOME_LIST_ROWS,
-      () => void feed.refetch({ cancelRefetch: false }),
+      readMentions,
     );
   const waiting = mentions.filter(
     (item) => !readNotificationEnvelope(item)?.readAt,
   );
   useKeepTrying(failed, retry);
-  useKeepTrying(feed.isError, () => void feed.refetch());
+  useKeepTrying(feed.isError, readMentions);
   const ownFailure = useOwnFailure(failed);
   // The mentions that were there when the Projects could be read stand above
   // them, and keep their rows until the next look. Those that come later wait
   // behind the heading's button or, where none was there, below the Projects.
   const [first, setFirst] = useState<{
     look: number;
-    ids: readonly string[];
+    rows: readonly string[];
+    known: readonly string[];
   }>();
-  if (stands !== undefined && first?.look !== stands)
-    setFirst({
-      look: stands,
-      ids: waiting.slice(0, HOME_LIST_ROWS).map(({ id }) => id),
-    });
+  if (stands !== undefined && first?.look !== stands) {
+    const known = waiting.map(({ id }) => id);
+    setFirst({ look: stands, rows: known.slice(0, HOME_LIST_ROWS), known });
+  }
   const [opened, setOpened] = useState<number>();
-  const standing = waiting.filter(({ id }) => first?.ids.includes(id));
+  const standing = waiting.filter(({ id }) => first?.rows.includes(id));
   const above = standing.length > 0;
   const rows =
     opened !== undefined && opened === first?.look
@@ -59,19 +60,25 @@ export function InvitedHome() {
         ? standing
         : waiting.slice(0, HOME_LIST_ROWS);
 
+  const hidden = waiting.filter((item) => !rows.includes(item));
+  const added = hidden.filter(({ id }) => !first?.known.includes(id)).length;
+
   const forYou = waiting.length > 0 && (
     <section aria-labelledby="home-for-you">
       <div className="invited-home__heading">
         <h2 id="home-for-you">
           For you <span className="invited-home__count">{waiting.length}</span>
         </h2>
-        {rows.length < waiting.length && (
+        {hidden.length > 0 && (
           <Button
             variant="ghost"
             tone="link"
+            aria-label={
+              added > 0 ? `${added} new: show all ${waiting.length}` : undefined
+            }
             onClick={() => setOpened(first?.look)}
           >
-            Show all {waiting.length}
+            {added > 0 ? `${added} new` : `Show all ${waiting.length}`}
           </Button>
         )}
       </div>
