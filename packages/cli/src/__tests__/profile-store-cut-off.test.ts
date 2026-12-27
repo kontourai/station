@@ -88,6 +88,14 @@ describe.skipIf(process.platform === 'win32')(
       rmSync(place, { recursive: true, force: true });
       mkdirSync(root, { recursive: true, mode: 0o700 });
     };
+    const list = () =>
+      (readdirSync(root, { recursive: true }) as string[]).sort();
+    /** All that a finished first use has made. */
+    const FIRST_START = [
+      '.station-profile-store-v1',
+      'config',
+      'config/profiles.json',
+    ];
     const use = (cut?: number) =>
       spawnSync(
         process.execPath,
@@ -121,6 +129,12 @@ describe.skipIf(process.platform === 'win32')(
         const next = use();
         if (next.stdout !== 'stations:0')
           refused.push(`${cut}: ${next.stderr.slice(0, 400)}`);
+        // Also no second name for the list or the marker: `station home
+        // recovery-plan` refuses a file with two links.
+        const extra = list().filter(
+          (name) => !FIRST_START.includes(name) && !/\.lock\./.test(name),
+        );
+        if (extra.length > 0) refused.push(`${cut} left ${extra}`);
       }
       expect(refused).toEqual([]);
     }, 60_000);
@@ -159,7 +173,6 @@ describe.skipIf(process.platform === 'win32')(
         writeFileSync(join(root, name), contents, { mode: 0o600 });
       }
     };
-    const list = () => readdirSync(root, { recursive: true }).sort();
 
     test.each(stuck)('%s heals once, and says so', (_name, files) => {
       lay(files);
@@ -169,6 +182,15 @@ describe.skipIf(process.platform === 'win32')(
       const again = use();
       expect(again.stdout).toBe('stations:0');
       expect(again.stderr).not.toContain('had been cut off');
+    });
+
+    test('a first start the desktop app left before its marker is no obstacle', () => {
+      lay({
+        'config/.profiles-genesis-6f1c427c-0c1d-4a1b-9c2d-0123456789ab.tmp':
+          '{"schemaVersion"',
+      });
+      expect(use().stdout).toBe('stations:0');
+      expect(list()).toEqual(FIRST_START);
     });
 
     // Each of these may mean a list was lost, so nothing is touched.

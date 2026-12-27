@@ -300,6 +300,10 @@ const TEMPORARY_SUFFIX =
  * temporary name and then linked into place, so a process ended at any moment
  * leaves either no file or a whole one. On Windows the protection step starts
  * PowerShell and can take seconds.
+ *
+ * This needs a file system with hard links, as the Station home's own locks
+ * and the desktop app's first start do. A process ended between the link and
+ * the removal leaves a second name; see `removeGenesisTemporaries`.
  */
 function createWholeOwnerOnlyFile(path: string, contents: string): boolean {
   const temporary = `${path}.${randomUUID()}.tmp`;
@@ -405,13 +409,31 @@ function withProfileStoreGenesisLock<T>(home: string, callback: () => T): T {
   }
 }
 
-/** The desktop app's first start wrote its empty list under this name first. */
+/** The desktop app's first start writes its empty list under this name first. */
 const DESKTOP_GENESIS_TEMPORARY =
   /^\.profiles-genesis-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.tmp$/;
 
 /**
+ * Removes what a first start, here or in the desktop app, left under temporary
+ * names. Both write them only under the genesis lock, which the caller holds,
+ * so their age does not matter.
+ */
+function removeGenesisTemporaries(home: string): void {
+  removeLeftTemporaries(profilesPath(home), 0);
+  removeLeftTemporaries(profileStoreGenesisMarkerPath(home), 0);
+  const config = dirname(profilesPath(home));
+  if (!existsSync(config)) return;
+  for (const name of readdirSync(config)) {
+    const path = join(config, name);
+    if (DESKTOP_GENESIS_TEMPORARY.test(name) && lstatSync(path).isFile())
+      rmSync(path);
+  }
+}
+
+/**
  * What a first start of an earlier version left when it was ended before its
- * list was there: the marker, `config/`, and in it an unfinished empty list.
+ * list was there: the marker, `config/`, and in it an unfinished empty list
+ * (its temporaries are already gone).
  * Undefined when anything else exists, whatever it is, because then a list
  * may have been lost and only a person can tell.
  */
@@ -419,18 +441,18 @@ function cutOffGenesisLeftovers(home: string): string[] | undefined {
   const marker = profileStoreGenesisMarkerPath(home);
   const config = dirname(profilesPath(home));
   const empty = `${JSON.stringify(emptyStationProfileStore())}\n`;
-  const isBeginningOf = (whole: string, path: string, mayBeWhole: boolean) => {
+  const beginningOf = (whole: string, path: string) => {
     const info = lstatSync(path);
-    if (!info.isFile() || info.size > whole.length) return false;
+    if (!info.isFile() || info.size > whole.length) return undefined;
     const contents = readFileSync(path, 'utf8');
-    return whole.startsWith(contents) && (mayBeWhole || contents !== whole);
+    return whole.startsWith(contents) ? contents : undefined;
   };
   const leftovers: string[] = [];
   let markerFound = false;
   for (const entry of readdirSync(home)) {
     const path = join(home, entry);
     if (path === marker) {
-      if (!isBeginningOf(PROFILE_STORE_GENESIS_SIGNATURE, path, true))
+      if (beginningOf(PROFILE_STORE_GENESIS_SIGNATURE, path) === undefined)
         return undefined;
       markerFound = true;
       continue;
@@ -438,14 +460,10 @@ function cutOffGenesisLeftovers(home: string): string[] | undefined {
     if (path !== config || !lstatSync(path).isDirectory()) return undefined;
     for (const name of readdirSync(config)) {
       const file = join(config, name);
-      if (file === profilesPath(home)) {
-        // A whole empty list is a healthy one, not a leftover.
-        if (!isBeginningOf(empty, file, false)) return undefined;
-      } else if (
-        !DESKTOP_GENESIS_TEMPORARY.test(name) ||
-        !isBeginningOf(empty, file, true)
-      )
-        return undefined;
+      if (file !== profilesPath(home)) return undefined;
+      const contents = beginningOf(empty, file);
+      // A whole empty list is a healthy one, not a leftover.
+      if (contents === undefined || contents === empty) return undefined;
       leftovers.push(file);
     }
   }
@@ -484,8 +502,7 @@ export function ensureProfileStoreGenesis(
   ensureTrustedProfileStoreRoot(home);
   withProfileStoreGenesisLock(home, () => {
     const path = profilesPath(home);
-    // Only a genesis writes these, and this process holds its lock.
-    removeLeftTemporaries(path, 0);
+    removeGenesisTemporaries(home);
     clearCutOffGenesis(home);
     if (existsSync(path)) {
       profileStoreGenesisMarkerExists(home) ||
@@ -742,8 +759,8 @@ const LOCK_TEMPORARY_MIN_AGE_MS = 24 * 60 * 60 * 1_000;
 
 /**
  * Puts this process's lock at `path`, or returns false when one is already
- * there. A lock always names its owner: an empty one can only be a leftover
- * of an earlier version.
+ * there. A lock made here always names its owner. An empty one was left by an
+ * earlier version or by the desktop app.
  */
 function createExclusiveProfileStoreLock(path: string): boolean {
   // Contention is the common failure, and answering it must stay cheap. The
