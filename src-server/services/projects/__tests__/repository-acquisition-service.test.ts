@@ -161,6 +161,38 @@ test('a clone lies in a folder people find, on its branch, and follows the remot
   expect(next.checkoutPath).toBe(join(parentDirectory, 'mirror'));
 });
 
+test.each(['-f', '--orphan=x', 'topic/one'])(
+  'a clone stays on its branch and follows the remote one when it is called %s',
+  async (name) => {
+    const f = fixture();
+    // Git's own commands refuse such a name; a repository can still have it.
+    execGitSync(['update-ref', `refs/heads/${name}`, f.commit], {
+      cwd: f.source,
+    });
+    execGitSync(['symbolic-ref', 'HEAD', `refs/heads/${name}`], {
+      cwd: f.source,
+    });
+    const { phase, checkoutPath } = await f.service.acquire({
+      requestId: randomUUID(),
+      sourceUrl: f.source,
+    });
+    expect(phase).toBe('ready');
+    expect(git(checkoutPath, 'symbolic-ref', 'HEAD')).toBe(
+      `refs/heads/${name}`,
+    );
+    expect(
+      git(
+        checkoutPath,
+        'for-each-ref',
+        '--format=%(upstream)',
+        `refs/heads/${name}`,
+      ),
+    ).toBe(`refs/remotes/origin/${name}`);
+    expect(git(checkoutPath, 'status', '--porcelain')).toBe('');
+    expect(readdirSync(checkoutPath)).toContain('README.md');
+  },
+);
+
 test('a clone that fails leaves nothing where people look, and one refused place starts none', async () => {
   const f = fixture();
   const parentDirectory = makeTempDir('station-clone-place-');

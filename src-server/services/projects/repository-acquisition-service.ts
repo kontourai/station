@@ -871,21 +871,9 @@ export class RepositoryAcquisitionService {
           env: { ...OFFLINE_GIT_ENV },
         };
         // The clone is on the branch that was asked for, or the default one,
-        // which follows the remote's. A tag is on none.
-        const branch = await execGit(
-          ['symbolic-ref', '--quiet', '--short', 'HEAD'],
-          offline,
-        ).then(
-          ({ stdout }) => stdout.trim(),
-          () => '',
-        );
-        assertCurrent();
-        await execGit(
-          branch
-            ? ['checkout', branch, '--']
-            : ['checkout', '--detach', commit, '--'],
-          offline,
-        );
+        // which follows the remote's; a tag is on none. Its files are taken by
+        // commit, so it stays there, whatever the branch is called.
+        await execGit(['reset', '--hard', commit], offline);
         assertCurrent();
         await workingDirectory(acquiring);
         assertCurrent();
