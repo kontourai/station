@@ -10,7 +10,7 @@ import {
   useEngineAccountsQuery,
   useEngineAccountUsageQuery,
 } from '@kontourai/station-sdk/engine-accounts';
-import { useId, useMemo } from 'react';
+import { lazy, Suspense, useId, useMemo } from 'react';
 import { AllowanceMeter } from '../../components/AllowanceMeter';
 import { Button } from '../../components/Button';
 import { asksForSignIn } from '../../components/engine-sign-in/account-sign-in-engine';
@@ -105,6 +105,10 @@ const GROUP_WORDS: Record<
     description: 'Not added yet',
   },
 };
+
+const StationTools = lazy(() =>
+  import('./StationTools').then((module) => ({ default: module.StationTools })),
+);
 
 type ApiScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
@@ -476,6 +480,16 @@ export function EnginesPage() {
         />
       </div>
     );
+  // Always last: what stands beside the engines never comes before them.
+  const tools = scope ? (
+    <Suspense fallback={null}>
+      <StationTools
+        key={`${scope.apiBase}:${scope.authorityKey}`}
+        scope={scope}
+        stationName={hostName ?? currentDeviceNoun().stationComputer}
+      />
+    </Suspense>
+  ) : null;
   if (rows.length === 0)
     return (
       <div className="engines-page">
@@ -484,6 +498,7 @@ export function EnginesPage() {
           label="Add an engine to get started"
           description="Engines Station finds or you add show here."
         />
+        {tools}
       </div>
     );
 
@@ -548,6 +563,7 @@ export function EnginesPage() {
         );
       })}
       {addError && <ErrorState variant="compact" title={addError} />}
+      {tools}
     </div>
   );
 }

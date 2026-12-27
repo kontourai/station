@@ -1,43 +1,76 @@
-import type { GitHubToolFailure } from '@kontourai/station-contracts/github-tool';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-import { useGitHubTool } from '@kontourai/station-sdk/engine-setup';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { useDevicePresentation } from '../../hooks/useDevicePresentation';
+import { type ReactNode, useId, useState } from 'react';
 import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { SkeletonBlock } from '../state';
+import { AttachedNotice } from '../state/AttachedNotice';
 import {
-  AttachedNotice,
-  type AttachedNoticeMessage,
-} from '../state/AttachedNotice';
+  type GitHubToolMissing,
+  useGitHubToolSetup,
+} from './useGitHubToolSetup';
 import './GitHubToolSetup.css';
 
 const megabytes = (bytes: number) => Math.floor(bytes / 1_000_000);
 
-function failed(
-  failure: GitHubToolFailure,
-  stationName: string,
-  here: boolean,
-): Pick<AttachedNoticeMessage, 'text' | 'detail'> {
-  switch (failure) {
-    case 'unreachable':
-      return {
-        text: 'Couldn’t reach GitHub',
-        detail: here
-          ? 'Check your internet connection.'
-          : `Check the connection of ${stationName}.`,
-      };
-    case 'not-as-published':
-      return {
-        text: 'The download wasn’t what GitHub published',
-        detail: 'Nothing of it was kept. Try again.',
-      };
-    default:
-      return {
-        text: `Station couldn’t save it on ${stationName}`,
-        detail: 'Make sure there is room on the disk, then try again.',
-      };
-  }
+/** The size and what is behind it, the bar, or what went wrong. */
+export function GitHubToolProgress({
+  tool,
+  stationName,
+}: {
+  tool: GitHubToolMissing;
+  stationName: string;
+}) {
+  const [showDetails, setShowDetails] = useState(false);
+  const detailsId = useId();
+  const { bytes, received, notice, version } = tool;
+  return (
+    <div className="github-tool__place">
+      {received !== undefined ? (
+        <>
+          <progress
+            aria-label="Download of GitHub’s tool"
+            max={bytes}
+            value={received}
+          />
+          <p className="github-tool__line">
+            {`${megabytes(received)} of ${megabytes(bytes)} MB`}
+          </p>
+        </>
+      ) : notice ? null : (
+        <>
+          <p className="github-tool__line">
+            {`${megabytes(bytes)} MB, only for Station`}
+          </p>
+          <DisclosureToggle
+            expanded={showDetails}
+            onToggle={() => setShowDetails((value) => !value)}
+            controls={detailsId}
+          >
+            Details
+          </DisclosureToggle>
+          {showDetails ? (
+            <ul
+              id={detailsId}
+              className="github-tool__line github-tool__details"
+            >
+              <li>{`GitHub CLI ${version}, from GitHub’s release page. Station checks that it is exactly what GitHub published.`}</li>
+              <li>
+                It stays in Station’s own folder on {stationName}. If you
+                install one yourself, Station uses yours.
+              </li>
+              <li>A newer one comes with an update of Station.</li>
+              <li>
+                It goes when Station’s folder is removed. The sign-in stays in
+                GitHub’s own place on {stationName}. To remove the sign-in too,
+                sign out here first.
+              </li>
+            </ul>
+          ) : null}
+        </>
+      )}
+      <AttachedNotice notice={notice} />
+    </div>
+  );
 }
 
 /**
@@ -59,59 +92,9 @@ export function GitHubToolSetup({
   onReady: () => void;
   fallback?: ReactNode;
 }) {
-  const { query, change } = useGitHubTool(authority);
-  const here = useDevicePresentation()?.deviceClass === 'host';
-  const [attempt, setAttempt] = useState(0);
-  const [showDetails, setShowDetails] = useState(false);
-  const detailsId = useId();
-  const view = query.data;
-  const found = Boolean(view?.found);
-  const ready = useRef(onReady);
-  ready.current = onReady;
-  useEffect(() => {
-    if (found) ready.current();
-  }, [found]);
-  // Refused because something else was being installed: free again after it.
-  const { error, reset, variables } = change;
-  const other = view?.other;
-  const [waits, setWaits] = useState(false);
-  useEffect(() => {
-    if (error && other) setWaits(true);
-    if (waits && !other) {
-      setWaits(false);
-      reset();
-    }
-  }, [error, other, waits, reset]);
-
-  if (query.isPending || found) return <SkeletonBlock />;
-  if (!view?.bytes) return fallback;
-  const { bytes, number, received, ending, failure } = view;
-  const running = received !== undefined;
-  const starting = change.isPending && variables?.method === 'POST';
-
-  const notice = ((): AttachedNoticeMessage | null => {
-    if (error) {
-      const text = other
-        ? `${other} is being installed. Wait for it to finish.`
-        : !('status' in error)
-          ? 'Station didn’t answer. Try again.'
-          : running
-            ? 'Station didn’t confirm that. Try again.'
-            : 'Something changed meanwhile. Choose Set up GitHub again.';
-      return running && variables?.method === 'POST'
-        ? null
-        : { tone: 'warning', text, attempt };
-    }
-    return failure && !starting
-      ? { tone: 'danger', ...failed(failure, stationName, here), attempt }
-      : null;
-  })();
-  const send = (method: 'POST' | 'DELETE') => {
-    setAttempt((value) => value + 1);
-    change.reset();
-    change.mutate({ method, number });
-  };
-
+  const tool = useGitHubToolSetup({ authority, stationName, onReady });
+  if (tool.state === 'none') return fallback;
+  if (tool.state !== 'missing') return <SkeletonBlock />;
   return (
     <section className="github-tool" aria-label={title}>
       <h4 className="github-tool__title">{title}</h4>
@@ -121,70 +104,18 @@ export function GitHubToolSetup({
       <div className="github-tool__actions">
         <Button
           variant="primary"
-          pending={running || starting}
-          onClick={() => send('POST')}
+          pending={tool.isFetching}
+          onClick={tool.fetch}
         >
-          {running || starting
-            ? 'Getting it…'
-            : failure
-              ? 'Try again'
-              : 'Set up GitHub'}
+          {tool.isFetching ? 'Getting it…' : tool.label}
         </Button>
-        {running ? (
-          <Button
-            pending={ending || change.isPending}
-            onClick={() => send('DELETE')}
-          >
+        {tool.received !== undefined ? (
+          <Button pending={tool.isStopping} onClick={tool.stop}>
             Stop
           </Button>
         ) : null}
       </div>
-      <div className="github-tool__place">
-        {running ? (
-          <>
-            <progress
-              aria-label="Download of GitHub’s tool"
-              max={bytes}
-              value={received}
-            />
-            <p className="github-tool__line">
-              {`${megabytes(received)} of ${megabytes(bytes)} MB`}
-            </p>
-          </>
-        ) : notice ? null : (
-          <>
-            <p className="github-tool__line">
-              {`${megabytes(bytes)} MB, only for Station`}
-            </p>
-            <DisclosureToggle
-              expanded={showDetails}
-              onToggle={() => setShowDetails((value) => !value)}
-              controls={detailsId}
-            >
-              Details
-            </DisclosureToggle>
-            {showDetails ? (
-              <ul
-                id={detailsId}
-                className="github-tool__line github-tool__details"
-              >
-                <li>{`GitHub CLI ${view.version}, from GitHub’s release page. Station checks that it is exactly what GitHub published.`}</li>
-                <li>
-                  It stays in Station’s own folder on {stationName}. If you
-                  install one yourself, Station uses yours.
-                </li>
-                <li>A newer one comes with an update of Station.</li>
-                <li>
-                  It goes when Station’s folder is removed. The sign-in stays in
-                  GitHub’s own place on {stationName}. To remove the sign-in
-                  too, sign out here first.
-                </li>
-              </ul>
-            ) : null}
-          </>
-        )}
-        <AttachedNotice notice={notice} />
-      </div>
+      <GitHubToolProgress tool={tool} stationName={stationName} />
     </section>
   );
 }

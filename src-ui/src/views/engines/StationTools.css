@@ -1,0 +1,15 @@
+/* What a tool's button does or did, under its row's words. The first one has
+   its room from the start, so the row below doesn't move. */
+.station-tools__more {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--k-space-2);
+  max-width: 34rem;
+  margin-block-start: var(--k-space-2);
+}
+
+.station-tools__mark {
+  width: 24px;
+  height: 24px;
+}
