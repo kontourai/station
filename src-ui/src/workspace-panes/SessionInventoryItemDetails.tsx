@@ -66,7 +66,8 @@ function ReadFailure({
   title,
   description,
   retry,
-  fallback,
+  onOpenChat,
+  openChatFirst = false,
 }: {
   title: string;
   description: ReactNode;
@@ -75,8 +76,39 @@ function ReadFailure({
     onRetry(): void;
     pending?: boolean;
   };
-  fallback?: ReactNode;
+  onOpenChat?(): void;
+  /** Trying again rarely helps here, so the way that does comes first. */
+  openChatFirst?: boolean;
 }) {
+  const chatLeads = openChatFirst && onOpenChat !== undefined;
+  const retryButton = retry ? (
+    // A pending check keeps the button focusable (busy, not `disabled` as
+    // ActionControl's `pending` would make it): disabling the focused control
+    // drops focus to the page and takes Escape and keyboard travel with it.
+    // Same spinner.
+    <Button
+      key="retry"
+      variant={chatLeads ? 'secondary' : 'primary'}
+      className={retry.pending ? 'is-pending' : undefined}
+      onClick={retry.pending ? undefined : retry.onRetry}
+      aria-busy={retry.pending || undefined}
+      aria-disabled={retry.pending || undefined}
+    >
+      {retry.pending ? (
+        <span className="button__spinner" aria-hidden="true" />
+      ) : null}
+      {retry.label}
+    </Button>
+  ) : null;
+  const openChatButton = onOpenChat ? (
+    <Button
+      key="open-chat"
+      variant={chatLeads ? 'primary' : 'secondary'}
+      onClick={onOpenChat}
+    >
+      Open chat
+    </Button>
+  ) : null;
   return (
     <ErrorState
       variant="default"
@@ -84,27 +116,11 @@ function ReadFailure({
       title={title}
       description={description}
       action={
-        retry || fallback ? (
+        retryButton || openChatButton ? (
           <div className="session-inventory__item-details-actions">
-            {retry ? (
-              // A pending check keeps the button focusable (busy, not
-              // `disabled` as ActionControl's `pending` would make it):
-              // disabling the focused control drops focus to the page and
-              // takes Escape and keyboard travel with it. Same spinner.
-              <Button
-                variant="primary"
-                className={retry.pending ? 'is-pending' : undefined}
-                onClick={retry.pending ? undefined : retry.onRetry}
-                aria-busy={retry.pending || undefined}
-                aria-disabled={retry.pending || undefined}
-              >
-                {retry.pending ? (
-                  <span className="button__spinner" aria-hidden="true" />
-                ) : null}
-                {retry.label}
-              </Button>
-            ) : null}
-            {fallback}
+            {chatLeads
+              ? [openChatButton, retryButton]
+              : [retryButton, openChatButton]}
           </div>
         ) : undefined
       }
@@ -116,13 +132,13 @@ function InputDetails({
   row,
   requestScope,
   footer,
-  fallback,
+  onOpenChat,
   focusTarget,
 }: {
   row: ThreadAuthoredInputRow;
   requestScope: ApiRequestScope;
   footer: ReactNode;
-  fallback: ReactNode;
+  onOpenChat?(): void;
   /** Where focus goes when the failure panel holding it goes away. */
   focusTarget: RefObject<HTMLElement | null>;
 }) {
@@ -161,15 +177,16 @@ function InputDetails({
         }
         description={
           stillUnsupported
-            ? 'Checked just now. If this Station runs an older version, update it and check again. Or open the chat to read the message.'
-            : 'This Station may run an older version. Update it and check again, or open the chat to read the message.'
+            ? 'Checked just now. Open the chat to read the message. If this Station runs an older version, update it and check again.'
+            : 'This Station may run an older version. Open the chat to read the message, or update Station and check again.'
         }
         retry={{
           label: 'Check again',
           onRetry: () => void query.recheckHost(),
           pending: query.hostRecheck === 'checking',
         }}
-        fallback={fallback}
+        onOpenChat={onOpenChat}
+        openChatFirst
       />
     );
   }
@@ -184,7 +201,7 @@ function InputDetails({
             ? { label: 'Retry', onRetry: () => void query.refetch() }
             : undefined
         }
-        fallback={fallback}
+        onOpenChat={onOpenChat}
       />
     );
   }
@@ -217,12 +234,12 @@ function ToolDetails({
   row,
   requestScope,
   footer,
-  fallback,
+  onOpenChat,
 }: {
   row: ThreadToolResultRow;
   requestScope: ApiRequestScope;
   footer: ReactNode;
-  fallback: ReactNode;
+  onOpenChat?(): void;
 }) {
   const query = useSessionToolResultQuery(row.sessionId, row.eventId, {
     requestScope,
@@ -238,7 +255,7 @@ function ToolDetails({
             ? { label: 'Retry', onRetry: () => void query.refetch() }
             : undefined
         }
-        fallback={fallback}
+        onOpenChat={onOpenChat}
       />
     );
   }
@@ -327,9 +344,7 @@ export function SessionInventoryItemDetails({
       : 'provenanceSessionId' in row
         ? row.provenanceSessionId
         : undefined;
-  const openSessionButton = sessionId ? (
-    <Button onClick={() => openSession(sessionId)}>Open chat</Button>
-  ) : null;
+  const openChat = sessionId ? () => openSession(sessionId) : undefined;
   // The recorded origin describes a body that was read. Under a failed read
   // it is noise between the failure and what to do next, so the body owns
   // whether it appears; Open chat moves into the failure as its way out.
@@ -362,9 +377,9 @@ export function SessionInventoryItemDetails({
           <dd>{row.relations.join(', ')}</dd>
         </dl>
       </details>
-      {openSessionButton ? (
+      {openChat ? (
         <div className="session-inventory__item-details-actions">
-          {openSessionButton}
+          <Button onClick={openChat}>Open chat</Button>
         </div>
       ) : null}
     </div>
@@ -383,7 +398,7 @@ export function SessionInventoryItemDetails({
           row={row}
           requestScope={requestScope}
           footer={footer}
-          fallback={openSessionButton}
+          onOpenChat={openChat}
           focusTarget={detailsRef}
         />
       ) : null}
@@ -405,7 +420,7 @@ export function SessionInventoryItemDetails({
           row={row}
           requestScope={requestScope}
           footer={footer}
-          fallback={openSessionButton}
+          onOpenChat={openChat}
         />
       ) : null}
       {row.kind === 'station-request-decision' ? (

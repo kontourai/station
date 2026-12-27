@@ -565,6 +565,17 @@ describe('ConnectedSessionInventory', () => {
     ).toBeTruthy();
   });
 
+  // Reading the message is what the person came for; checking again rarely
+  // helps, so it never takes the one primary button.
+  const expectOpenChatLeads = () => {
+    const primary = (name: string) =>
+      screen
+        .getByRole('button', { name })
+        .classList.contains('button--primary');
+    expect(primary('Open chat')).toBe(true);
+    expect(primary('Check again')).toBe(false);
+  };
+
   test('an input on a host that does not serve the read says so, suggests an update, and can check again', () => {
     const recheckHost = vi.fn();
     openInputDetails({ ...UNSUPPORTED_HOST_INPUT, recheckHost });
@@ -573,14 +584,15 @@ describe('ConnectedSessionInventory', () => {
     // claim the host is outdated; it only offers updating as one remedy.
     expect(failure.textContent).toContain("Details aren't available here");
     expect(failure.textContent).toContain(
-      'may run an older version. Update it',
+      'may run an older version. Open the chat to read the message',
     );
     expect(failure.textContent).not.toContain('Station runs an older version');
     // Not a retry of the read: a re-ask of the host, for after it updates.
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(
       [...failure.querySelectorAll('button')].map((b) => b.textContent),
-    ).toEqual(['Check again', 'Open chat']);
+    ).toEqual(['Open chat', 'Check again']);
+    expectOpenChatLeads();
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
     expect(recheckHost).toHaveBeenCalledOnce();
     expect(screen.queryByText('Recorded origin')).toBeNull();
@@ -618,8 +630,9 @@ describe('ConnectedSessionInventory', () => {
       "Details still aren't available here",
     );
     expect(failure.textContent).toContain(
-      'Checked just now. If this Station runs an older version, update it',
+      'Checked just now. Open the chat to read the message.',
     );
+    expectOpenChatLeads();
     // A hosted deployment never serves the read; the result must not call
     // the host outdated.
     expect(failure.textContent).not.toMatch(/still on an older version/i);
