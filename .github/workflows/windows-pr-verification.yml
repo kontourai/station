@@ -39,9 +39,17 @@ jobs:
     # pins all three); the header says why it fits this workflow's trust rule.
     if: github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]') && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks')))
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue') && github.event_name == 'merge_group' && 'depot-windows-2025-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue') && github.event_name == 'merge_group' && 'blacksmith-4vcpu-windows-2025' || 'windows-latest' }}
-    timeout-minutes: 45
+    # Across 30 successful full-history checkouts, the median was 60 seconds.
+    # One took 1,470 seconds (run 52041594201) and the job still passed.
+    # Allow 30 minutes for checkout plus 45 for the remaining work. This job
+    # runs alongside the other checks in the queue's 120-minute window.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 30
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 0
           persist-credentials: false

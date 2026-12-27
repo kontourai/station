@@ -260,7 +260,10 @@ describe('supervisor crash restart (real processes)', () => {
     // One step with its counts 1 to 3 from the first start. The second names
     // its longer times, to load and to be ready, and moves as far. The third
     // is not told, so an update that never starts goes back.
-    const moves = Array(3).fill({ type: 'start.progress' });
+    const moves = [1, 2, 3].map((done) => ({
+      type: 'start.progress',
+      at: { step: 'tasks', done, total: 40 },
+    }));
     expect(heard).toEqual([
       ...moves,
       { type: 'start.progress', limitMs: 240_000 },

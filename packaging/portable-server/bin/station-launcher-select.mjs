@@ -268,6 +268,8 @@ async function loaded() {
 }
 
 const library = isEntryPoint() ? null : await loaded();
+// Called by name from the text that install.sh and full-install.ts run.
+// fallow-ignore-next-line unused-export
 export const recordServiceActiveVersion = library?.recordServiceActiveVersion;
 
 if (!library) await main();

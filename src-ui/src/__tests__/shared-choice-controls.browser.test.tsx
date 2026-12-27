@@ -146,7 +146,7 @@ test('Usage compares the selected period and group, keeping missing values and e
     const chart = page.getByRole('list', { name: 'Reported tokens by model' });
     await browserExpect(chart.getByRole('button')).toHaveCount(5);
     await browserExpect(chart.getByRole('button').first()).toHaveAccessibleName(
-      'LongModelIdentifierWithoutBreaks-6 7 tokens',
+      'LongModelIdentifierWithoutBreaks 6 7 tokens',
     );
     await browserExpect(page.getByRole('table')).toHaveCount(0);
     await button('Tokens & costs').tap();
@@ -159,12 +159,12 @@ test('Usage compares the selected period and group, keeping missing values and e
     await next.tap();
     await browserExpect(table.getByRole('rowheader')).toHaveCount(2);
     await browserExpect(table.getByRole('rowheader').last()).toHaveText(
-      'LongModelIdentifierWithoutBreaks-6',
+      'LongModelIdentifierWithoutBreaks 6',
     );
     await browserExpect(next).toBeDisabled();
     await button('Previous rows in Tokens & costs').press('Enter');
     await browserExpect(table.getByRole('rowheader').first()).toHaveText(
-      'LongModelIdentifierWithoutBreaks-0',
+      'LongModelIdentifierWithoutBreaks 0',
     );
     const estimates = page.getByRole('switch', {
       name: 'Show estimated costs',

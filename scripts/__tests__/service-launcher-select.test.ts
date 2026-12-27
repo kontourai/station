@@ -13,8 +13,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   installServiceLauncher,
@@ -24,12 +23,15 @@ import {
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 
 const makeTempDir = trackTempDirs();
-const SELECT = resolve(
-  import.meta.dirname,
-  '../../packaging/portable-server/bin/station-launcher-select.mjs',
+const SELECT = readFileSync(
+  new URL(
+    '../../packaging/portable-server/bin/station-launcher-select.mjs',
+    import.meta.url,
+  ),
 );
-const HOME_LOCK = pathToFileURL(
-  resolve(import.meta.dirname, '../../packages/supervisor/src/home-lock.ts'),
+const HOME_LOCK = new URL(
+  '../../packages/supervisor/src/home-lock.ts',
+  import.meta.url,
 ).href;
 let root = '';
 let runtime = '';
@@ -47,7 +49,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
 function version(name: string, text: string): string {
   const dir = join(root, 'versions', name);
   mkdirSync(join(dir, 'bin'), { recursive: true });
-  copyFileSync(SELECT, join(dir, 'bin', 'station-launcher-select.mjs'));
+  writeFileSync(join(dir, 'bin', 'station-launcher-select.mjs'), SELECT);
   writeFileSync(join(dir, 'bin', 'station-launcher.mjs'), text);
   return dir;
 }
@@ -202,7 +204,7 @@ describe('the launcher an update brings', () => {
     installServiceLauncher(
       {
         ...fs,
-        renameSync: (from, to) => copyFileSync(from as string, to as string),
+        renameSync: (from: string, to: string) => copyFileSync(from, to),
       } as never,
       root,
       version('3', launcher('third')),
