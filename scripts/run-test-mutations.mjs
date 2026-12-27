@@ -979,8 +979,8 @@ export const MUTATIONS = [
         change: (source) =>
           exactReplace(
             source,
-            '  return { diff: patch, undrawn: undrawn.sort() };',
-            "  return { diff: await git(['diff', '--no-color'], MAX_PATCH_BYTES), undrawn };",
+            '    diff: patch,\n    drawn: ',
+            "    diff: await git(['diff', '--no-color']),\n    drawn: ",
           ),
       },
     ],

@@ -43,6 +43,22 @@
   color: var(--text-muted);
 }
 
+.diff-panel__line,
+.diff-panel__reasons,
+.diff-panel__reasons dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.diff-panel__reasons {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.diff-panel__reasons dt {
+  color: var(--text-primary);
+}
+
 .diff-panel__note--error {
   color: var(--error-text);
 }

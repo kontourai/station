@@ -3,15 +3,15 @@ import {
   constants,
   fstatSync,
   lstatSync,
-  opendirSync,
   openSync,
   readSync,
   realpathSync,
   type Stats,
 } from 'node:fs';
 import { devNull } from 'node:os';
-import { join, sep } from 'node:path';
+import { join } from 'node:path';
 import { execGit } from '../../utils/git-exec.js';
+import { fromPatch, type GitName, NAMES, textOf } from './git-names.js';
 import type { ReadRepository } from './git-read-repository.js';
 import type { WorkspaceFilePreviewFsPort } from './workspace-file-preview-service.js';
 
@@ -19,8 +19,11 @@ const MAX_FILES = 128;
 const MAX_FILE_BYTES = 256 * 1024;
 const MAX_CONTENT_BYTES = 2 * 1024 * 1024;
 const MAX_PATCH_BYTES = 4 * 1024 * 1024;
-const MAX_LIST_BYTES = 64 * 1024;
+/** Names only: as many as the list of files to commit may hold. */
+const MAX_NAMES_BYTES = 16 * 1024 * 1024;
 const DEADLINE_MS = 30_000;
+/** Of it, for naming what the first part left no time to draw. */
+const SPARE_MS = 5_000;
 
 const filesystem: WorkspaceFilePreviewFsPort = {
   noFollow: constants.O_NOFOLLOW,
@@ -32,10 +35,46 @@ const filesystem: WorkspaceFilePreviewFsPort = {
   close: closeSync,
 };
 
-function refuse(reason: string): never {
-  throw new Error(
-    `Worktree diff unavailable: ${reason}. No partial patch was returned`,
-  );
+/** Why one file is not drawn. */
+export type UndrawnReason =
+  | 'secret'
+  | 'link'
+  /** By itself, or together with what is drawn already. */
+  | 'large'
+  | 'full'
+  /** Station may not open it. */
+  | 'closed'
+  /** Its name is no text. */
+  | 'name'
+  /** Staged, but in the folder it is as in the last commit. */
+  | 'staged'
+  /** Git lists a change, but shows none. */
+  | 'unclear'
+  | 'changed';
+
+class DiffRefused extends Error {
+  constructor(
+    reason: string,
+    readonly why: UndrawnReason,
+  ) {
+    super(
+      `Worktree diff unavailable: ${reason}. No partial patch was returned`,
+    );
+  }
+}
+
+function refuse(reason: string, why: UndrawnReason = 'changed'): never {
+  throw new DiffRefused(reason, why);
+}
+
+/** For a caller that has no place to say that files are changing. */
+export const filesChanged = () =>
+  new DiffRefused('files changed during the read', 'changed');
+
+function whyNot(error: unknown): UndrawnReason {
+  if (error instanceof DiffRefused) return error.why;
+  const { code } = error as NodeJS.ErrnoException;
+  return code === 'EACCES' || code === 'EPERM' ? 'closed' : 'changed';
 }
 
 function same(left: Stats, right: Stats): boolean {
@@ -68,7 +107,7 @@ function readAddition(
     path.includes('\\') ||
     /^[A-Za-z]:/.test(path)
   ) {
-    refuse('an untracked path cannot be safely represented');
+    refuse('an untracked path cannot be safely represented', 'name');
   }
   // Non-ignored credentials still need an explicit refusal, never an automatic read.
   if (
@@ -79,7 +118,10 @@ function readAddition(
         ) || /\.(?:pem|key|p12|pfx)$/i.test(part),
     )
   ) {
-    refuse('an untracked path may contain credentials; inspect it separately');
+    refuse(
+      'an untracked path may contain credentials; inspect it separately',
+      'secret',
+    );
   }
   const chain: Array<{ path: string; stat: Stats }> = [];
   for (let i = 0; i < parts.length; i++) {
@@ -92,8 +134,9 @@ function readAddition(
   const target = join(root, ...parts);
   const before = fs.lstat(target);
   if (!before.isFile() || before.isSymbolicLink() || before.nlink !== 1)
-    refuse('an untracked entry is not a single-link regular file');
-  if (before.size > MAX_FILE_BYTES) refuse('an untracked file exceeds 256 KiB');
+    refuse('an untracked entry is not a single-link regular file', 'link');
+  if (before.size > MAX_FILE_BYTES)
+    refuse('an untracked file exceeds 256 KiB', 'large');
   const recheck = () => {
     for (const directory of chain) {
       if (!same(directory.stat, fs.lstat(directory.path)))
@@ -182,220 +225,244 @@ function additionPatch(
 
 export interface WorkspaceDiff {
   diff: string;
-  /** New files the patch leaves out, when the caller asked to have them named. */
-  undrawn: string[];
+  /** What the patch shows. */
+  drawn: ReadonlySet<GitName>;
+  /** What it leaves out and why, when the caller asked to have it named. */
+  undrawn: ReadonlyMap<GitName, UndrawnReason>;
+  /** Files changed during the read: what is here is older. */
+  changing: boolean;
+}
+
+const HEADER = /^diff --(?:git|cc|combined) /gm;
+/** What git says of a folder it may not open, and then goes on without it. */
+const CLOSED = /^warning: could not open directory '(.*)': /gm;
+/** A few very large files are set aside one by one; then the rest is named. */
+const PATCH_ATTEMPTS = 5;
+
+const names = (answer: string) => answer.split('\0').filter(Boolean);
+
+/** The lines above the changes of one part, as far as they arrived whole. */
+function headOf(part: string): string {
+  const lines = part.slice(0, part.lastIndexOf('\n') + 1);
+  const hunk = lines.search(/^@@/m);
+  return hunk < 0 ? lines : lines.slice(0, hunk);
+}
+
+/** The file one part of a patch is about. */
+export function patchedName(part: string): GitName | undefined {
+  const head = headOf(part);
+  const value = (pattern: RegExp) => pattern.exec(head)?.[1];
+  /** Without the `a/` or `b/` in front of it. */
+  const bare = (side: string) => fromPatch(side).slice(2);
+  // Git ends a name that has a space in it with a tab here.
+  for (const side of [/^\+\+\+ (.+?)\t?$/m, /^--- (.+?)\t?$/m]) {
+    const name = value(side);
+    if (name && name !== '/dev/null') return bare(name);
+  }
+  const alone = value(/^(?:rename to|diff --(?:cc|combined)) (.+)$/m);
+  if (alone) return fromPatch(alone);
+  // `a/name b/name`: the same name twice, whatever is in it.
+  const both = value(/^diff --git (.+)$/m) ?? '';
+  const half = both.slice(0, (both.length - 1) / 2);
+  const other = both.slice(half.length + 1);
+  return half && bare(half) === bare(other) ? bare(half) : undefined;
+}
+
+/** Every name a part accounts for: a renamed file has two. */
+function namesIn(part: string): GitName[] {
+  const before = /^rename from (.+)$/m.exec(headOf(part))?.[1];
+  return [patchedName(part), before && fromPatch(before)].filter(
+    (name) => name !== undefined,
+  );
+}
+
+/** A patch as one part per file; a link that became a file has two. */
+function patchParts(patch: string): string[] {
+  const starts = [...patch.matchAll(HEADER)].map(({ index }) => index);
+  return starts.map((start, at) => patch.slice(start, starts[at + 1]));
 }
 
 /** Tracked edits against the last commit plus non-ignored untracked additions.
+ *
+ * Git's own lists are complete for a person: beside a broken `.git` marker, a
+ * pipe or a socket it still names every ordinary file. So nothing here walks
+ * through the folders, and how many files a repository holds is no limit. A
+ * folder git may not open is named like a file that is not drawn.
+ *
  * Every Git call uses the caller's judged read snapshot; no add, hash-object,
- * index write or member object write is needed. A new file that cannot be
- * drawn (a credential, a link, one that is too large) refuses the whole read,
- * unless the caller sets `nameUndrawn` and so has somewhere to say it. */
+ * index write or member object write is needed. What cannot be drawn (a
+ * credential, a link, whatever exceeds a limit) refuses the whole read, unless
+ * the caller sets `nameUndrawn` and so has somewhere to say it: then what fits
+ * is drawn, and the rest named. */
 export async function readWorkspaceDiff(
   { top, repoArgs }: ReadRepository,
   fs: WorkspaceFilePreviewFsPort = filesystem,
-  { nameUndrawn = false }: { nameUndrawn?: boolean } = {},
+  {
+    nameUndrawn = false,
+    deadline = Date.now() + DEADLINE_MS,
+  }: { nameUndrawn?: boolean; deadline?: number } = {},
 ): Promise<WorkspaceDiff> {
-  const deadline = Date.now() + DEADLINE_MS;
-  const git = async (args: string[], maxBuffer: number) => {
-    const remaining = deadline - Date.now();
+  const run = (
+    args: string[],
+    maxBuffer: number,
+    { spare = 0, ...how }: { spare?: number; encoding?: 'latin1' } = {},
+  ) => {
+    const remaining = deadline - spare - Date.now();
     if (remaining <= 0) refuse('the 30 second read deadline was exceeded');
-    try {
-      return (
-        await execGit([...repoArgs, ...args], {
-          cwd: top,
-          encoding: 'utf8',
-          timeout: remaining,
-          maxBuffer,
-        })
-      ).stdout;
-    } catch (error) {
-      if (
-        (error as { code?: unknown }).code ===
-        'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
-      )
-        refuse('the patch or untracked listing exceeds its byte limit');
-      throw error;
-    }
+    return execGit([...repoArgs, ...args], {
+      cwd: top,
+      encoding: 'utf8',
+      timeout: remaining,
+      maxBuffer,
+      env: { LC_ALL: 'C' },
+      ...how,
+    });
   };
-  const list = () =>
-    git(['ls-files', '--others', '--exclude-standard', '-z'], MAX_LIST_BYTES);
-  /** Untracked repositories git itself recognizes: it lists them as folders. */
-  let nested: Set<string> | undefined;
-  // Git's untracked listing omits FIFOs and sockets. Inspect non-ignored
-  // directories with a bounded iterator before claiming this is a complete read.
-  const pending = [top];
-  let entries = 0;
-  while (pending.length) {
-    const directory = pending.pop()!;
-    if (directory.slice(top.length).split(sep).length > 64)
-      refuse('directory nesting exceeds 64 components');
-    const before = fs.lstat(directory);
-    if (
-      !before.isDirectory() ||
-      before.isSymbolicLink() ||
-      fs.realpath(directory) !== directory
-    )
-      refuse('a directory cannot be inspected safely');
-    const children: Array<{
-      name: string;
-      directory: boolean;
-      special: boolean;
-    }> = [];
-    const handle = opendirSync(directory);
-    try {
-      for (let entry = handle.readSync(); entry; entry = handle.readSync()) {
-        if (++entries > 16384 || Date.now() >= deadline)
-          refuse(
-            'the non-ignored directory scan exceeds its entry or time limit',
-          );
-        if (entry.name.toLowerCase() === '.git') continue;
-        children.push({
-          name: entry.name,
-          directory: entry.isDirectory(),
-          special:
-            !entry.isDirectory() && !entry.isFile() && !entry.isSymbolicLink(),
-        });
-        if (children.length > 4096) refuse('a directory exceeds 4096 entries');
-      }
-    } finally {
-      handle.closeSync();
-    }
-    if (!same(before, fs.lstat(directory)))
-      refuse('a directory changed during inspection');
-    const candidates = children.filter(
-      (entry) => entry.directory || entry.special,
-    );
-    if (!candidates.length) continue;
-    const paths = candidates.map((entry) =>
-      join(directory, entry.name)
-        .slice(top.length + 1)
-        .split(sep)
-        .join('/'),
-    );
-    const input = paths.map((path) => `${path}\0`).join('');
-    if (Buffer.byteLength(input) > MAX_LIST_BYTES)
-      refuse('directory paths exceed 64 KiB');
-    let ignored: string;
-    try {
-      ignored = (
-        await execGit([...repoArgs, 'check-ignore', '--stdin', '-z'], {
-          cwd: top,
-          encoding: 'utf8',
-          timeout: Math.max(1, deadline - Date.now()),
-          maxBuffer: MAX_LIST_BYTES,
-          input,
-        })
-      ).stdout;
-    } catch (error) {
-      if ((error as { code?: unknown }).code !== 1) throw error;
-      ignored = (error as { stdout: string }).stdout;
-    }
-    const excluded = new Set(ignored.split('\0'));
-    for (const [index, entry] of candidates.entries()) {
-      if (excluded.has(paths[index])) continue;
-      if (entry.special)
-        refuse('an untracked special file cannot be represented');
-      const child = join(directory, entry.name);
-      // Marker existence does not prove Git recognizes a nested repository:
-      // malformed .git files plus special files disappear from ls-files.
-      let marker = false;
-      try {
-        fs.lstat(join(child, '.git'));
-        marker = true;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      }
-      if (marker) {
-        const indexed = await git(
-          ['ls-files', '--stage', '-z', '--', `:(literal)${paths[index]}`],
-          MAX_LIST_BYTES,
-        );
-        const records = indexed.split('\0').filter(Boolean);
-        const record = records[0];
-        const tab = record?.indexOf('\t') ?? -1;
-        if (
-          records.length === 1 &&
-          record.startsWith('160000 ') &&
-          record.slice(0, tab).endsWith(' 0') &&
-          record.slice(tab + 1) === paths[index]
-        )
-          continue;
-        nested ??= new Set(
-          (await list()).split('\0').filter((path) => path.endsWith('/')),
-        );
-        // Commit never records one, so the patch is complete without it.
-        if (nested.has(`${paths[index]}/`)) continue;
-        refuse('an unverified nested git marker prevents a complete read');
-      }
-      pending.push(child);
-      if (pending.length > 128) refuse('more than 128 pending directories');
-    }
-  }
+  const git = async (args: string[]) =>
+    (await run(args, MAX_NAMES_BYTES, NAMES)).stdout;
+  const undrawn = new Map<GitName, UndrawnReason>();
+  /** Not drawn: named, where there is a place to name it. */
+  const leave = (
+    paths: readonly GitName[],
+    why: UndrawnReason,
+    reason: string,
+  ) => {
+    if (paths.length > 0 && !nameUndrawn) refuse(reason, why);
+    for (const path of paths) undrawn.set(path, why);
+  };
   // Against the last commit, staged or not: what Commit would record. Without
   // a commit yet, everything is new.
-  const base = await git(
-    ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'],
-    MAX_LIST_BYTES,
-  )
+  const base = await git(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'])
     .then((sha) => sha.trim())
     .catch(async () =>
-      (
-        await git(['hash-object', '-t', 'tree', devNull], MAX_LIST_BYTES)
-      ).trim(),
+      (await git(['hash-object', '-t', 'tree', devNull])).trim(),
     );
-  let patch = await git(['diff', '--no-color', base], MAX_PATCH_BYTES);
-  const listing = await list();
-  if (listing && !listing.endsWith('\0'))
-    refuse('the untracked listing is incomplete');
-  const paths = (listing ? listing.slice(0, -1).split('\0') : []).filter(
-    (path) => !path.endsWith('/'),
-  );
-  const undrawn: string[] = [];
-  if (paths.length > MAX_FILES) {
-    if (!nameUndrawn) refuse('more than 128 untracked files');
-    undrawn.push(...paths.splice(MAX_FILES));
+  let patch = '';
+  let changing = false;
+  for (let attempt = 1; ; attempt += 1) {
+    const others = [
+      base,
+      '--',
+      '.',
+      ...[...undrawn.keys()]
+        .map(textOf)
+        .filter((path) => path !== null)
+        .map((path) => `:(exclude,top,literal)${path}`),
+    ];
+    try {
+      patch = (
+        await run(
+          // Names are ASCII then, whatever the person has set for themselves.
+          ['-c', 'core.quotePath=true', 'diff', '--no-color', ...others],
+          MAX_PATCH_BYTES,
+          { spare: SPARE_MS },
+        )
+      ).stdout;
+      break;
+    } catch (error) {
+      const { code, killed, stdout } = error as {
+        code?: unknown;
+        killed?: boolean;
+        stdout?: string;
+      };
+      const full = code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';
+      if (!full && !killed) throw error;
+      if (!nameUndrawn)
+        refuse(full ? 'the patch exceeds 4 MiB' : 'the diff took too long');
+      // Whole files up to where it was cut off; that one is named instead,
+      // with whatever came of it before.
+      const parts = patchParts(stdout ?? '');
+      const cut = patchedName(parts.pop() ?? '');
+      const whole = parts
+        .map((text) => ({ text, name: patchedName(text) }))
+        .filter(({ name }) => name === undefined || name !== cut);
+      patch = whole.map(({ text }) => text).join('');
+      // The list is a second read, and files may have changed since the
+      // first: a name counts as drawn only when its own part is there.
+      const shown = new Set(whole.map(({ name }) => name));
+      const listed = names(await git(['diff', '--name-only', '-z', ...others]));
+      const rest = listed.filter((name) => !shown.has(name));
+      const large = cut === undefined ? rest[0] : cut;
+      changing =
+        (cut !== undefined && !rest.includes(cut)) ||
+        listed.length - rest.length < shown.size;
+      const last =
+        !full ||
+        patch.length > MAX_PATCH_BYTES / 2 ||
+        attempt === PATCH_ATTEMPTS ||
+        // Git can't be told to leave out what is no text.
+        (large !== undefined && textOf(large) === null);
+      for (const name of rest)
+        if (name === large || last)
+          undrawn.set(name, name === large ? 'large' : 'full');
+      if (last || rest.length === 0) break;
+    }
   }
-  // execGit returns UTF-8 text: refuse undecodable names rather than guessing a path.
-  if (paths.some((path) => path.includes('\ufffd')))
-    refuse('an untracked filename is not supported UTF-8');
+  const others = await run(
+    ['ls-files', '--others', '--exclude-standard', '-z'],
+    MAX_NAMES_BYTES,
+    NAMES,
+  );
+  const closed = [...others.stderr.matchAll(CLOSED)].map(([, at = '']) =>
+    Buffer.from(at).toString('latin1'),
+  );
+  leave([...new Set(closed)], 'closed', 'a folder cannot be opened');
+  if (others.stdout && !others.stdout.endsWith('\0'))
+    refuse('the untracked listing is incomplete');
+  // One ending in `/` is a repository of its own, which no commit records.
+  const paths = names(others.stdout).filter((path) => !path.endsWith('/'));
+  leave(paths.splice(MAX_FILES), 'full', 'more than 128 untracked files');
   const rechecks: Array<() => void> = [];
   let contentBytes = 0;
-  const draw = (path: string) => {
+  const draw = (name: GitName) => {
+    const path = textOf(name);
+    if (path === null)
+      refuse('an untracked filename is not supported UTF-8', 'name');
     const file = readAddition(top, path, fs);
     if (contentBytes + file.bytes.length > MAX_CONTENT_BYTES)
-      refuse('untracked contents exceed 2 MiB');
+      refuse('untracked contents exceed 2 MiB', 'full');
     const next = patch + additionPatch(path, file.bytes, file.executable);
     if (Buffer.byteLength(next) > MAX_PATCH_BYTES)
-      refuse('the patch exceeds 4 MiB');
+      refuse('the patch exceeds 4 MiB', 'full');
     contentBytes += file.bytes.length;
     patch = next;
     rechecks.push(file.recheck);
   };
   try {
-    for (const path of paths) {
-      if (Date.now() >= deadline)
-        refuse('the 30 second read deadline was exceeded');
+    for (const [at, path] of paths.entries()) {
+      if (Date.now() >= deadline - SPARE_MS) {
+        leave(
+          paths.slice(at),
+          'full',
+          'the 30 second read deadline was exceeded',
+        );
+        break;
+      }
       if (!nameUndrawn) {
         draw(path);
         continue;
       }
       try {
         draw(path);
-      } catch {
-        undrawn.push(path);
+      } catch (error) {
+        undrawn.set(path, whyNot(error));
       }
     }
-    if (paths.length && (await list()) !== listing)
-      refuse('the non-ignored untracked listing changed during the read');
-    for (const recheck of rechecks) recheck();
+    try {
+      for (const recheck of rechecks) recheck();
+    } catch (error) {
+      // Each file was whole when it was drawn: that is still worth showing.
+      if (!nameUndrawn) throw error;
+      changing = true;
+    }
   } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message.startsWith('Worktree diff unavailable:')
-    )
-      throw error;
+    if (error instanceof DiffRefused) throw error;
     refuse('an untracked entry could not be read safely');
   }
-  return { diff: patch, undrawn: undrawn.sort() };
+  return {
+    diff: patch,
+    drawn: new Set(patchParts(patch).flatMap(namesIn)),
+    undrawn,
+    changing,
+  };
 }

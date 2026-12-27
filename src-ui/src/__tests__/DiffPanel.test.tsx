@@ -4,6 +4,7 @@
 
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -17,6 +18,10 @@ import { installCodeViewViewport } from './helpers/code-view-viewport';
 beforeAll(installCodeViewViewport);
 
 let undrawnFiles: string[] = [];
+let undrawnReasons: Record<string, string> = {};
+let filesChanging = false;
+let unnamedFiles = 0;
+let readAt = 1;
 let diffQueryResult: {
   data?: string;
   isLoading: boolean;
@@ -66,7 +71,15 @@ vi.mock('../contexts/DeviceSettingsContext', () => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
-  useCodingChangesQuery: () => ({ data: { undrawn: undrawnFiles } }),
+  useCodingChangesQuery: () => ({
+    data: {
+      undrawn: undrawnFiles,
+      undrawnReasons,
+      unnamed: unnamedFiles,
+      changing: filesChanging,
+    },
+    dataUpdatedAt: readAt,
+  }),
   useCodingDiffQuery: () => ({
     ...diffQueryResult,
     refetch: () => {
@@ -205,6 +218,8 @@ afterEach(() => {
   deviceSettingCalls = [];
   diffQueryResult = { data: '', isLoading: false, error: null };
   undrawnFiles = [];
+  undrawnReasons = {};
+  filesChanging = false;
   commentsQueryData = [];
   createCommentCalls = [];
   deleteCommentCalls = [];
@@ -318,14 +333,110 @@ describe('DiffPanel', () => {
   });
 
   test('new files the patch leaves out are named, never read as no changes', () => {
-    undrawnFiles = ['.env.local', 'a', 'b', 'c', 'd', 'e'];
+    undrawnFiles = ['.env.local', 'b.png', 'c.png', 'film.mov'];
+    undrawnReasons = {
+      '.env.local': 'secret',
+      'b.png': 'full',
+      'c.png': 'full',
+      'film.mov': 'large',
+    };
     render(<DiffPanel projectSlug="p" workingDir="/tmp/repo" />);
     expect(
-      screen.getByText(
-        /^New but not shown here .*: \.env\.local, a, b, c, d and 1 more$/,
-      ),
+      screen.getByText('Not shown: .env.local, b.png and 2 more'),
     ).toBeTruthy();
     expect(screen.queryByText('No changes')).toBeNull();
+    expect(screen.queryByText('May hold a secret')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    const why = (words: string) =>
+      screen.getByText(words).nextElementSibling?.textContent;
+    expect(why('May hold a secret')).toBe('.env.local');
+    expect(why('More than fits here')).toBe('b.png, c.png');
+    expect(why('Too large to show')).toBe('film.mov');
+  });
+
+  test('an older host says no reasons: the names alone', () => {
+    undrawnFiles = ['a.key'];
+    render(<DiffPanel projectSlug="p" workingDir="/tmp/repo" />);
+    expect(screen.getByText('Not shown: a.key')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+  });
+
+  test('while an agent writes: one quiet line, and it reads again until nothing changes', () => {
+    vi.useFakeTimers();
+    try {
+      filesChanging = true;
+      diffQueryResult = { data: '', isLoading: false, error: null };
+      const panel = () => <DiffPanel projectSlug="p" workingDir="/tmp/repo" />;
+      const { rerender, unmount } = render(panel());
+      expect(
+        screen.getByText(/^Files changed while Station was reading/),
+      ).toBeTruthy();
+      // An empty patch is no "No changes" then.
+      expect(screen.queryByText('No changes')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      const before = refetchCalls;
+      const wait = () => act(() => vi.advanceTimersByTime(5_000));
+      wait();
+      expect(refetchCalls).toBe(before + 1);
+      // One answer, one look; the next answer brings the next.
+      wait();
+      expect(refetchCalls).toBe(before + 1);
+      readAt += 1;
+      rerender(panel());
+      wait();
+      expect(refetchCalls).toBe(before + 2);
+      readAt += 1;
+      filesChanging = false;
+      rerender(panel());
+      wait();
+      expect(refetchCalls).toBe(before + 2);
+      readAt += 1;
+      filesChanging = true;
+      rerender(panel());
+      unmount();
+      wait();
+      expect(refetchCalls).toBe(before + 2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('hidden, it does not read again until it is seen', () => {
+    vi.useFakeTimers();
+    let hidden = true;
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() =>
+      hidden ? 'hidden' : 'visible',
+    );
+    try {
+      filesChanging = true;
+      render(<DiffPanel projectSlug="p" workingDir="/tmp/repo" />);
+      const before = refetchCalls;
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(refetchCalls).toBe(before);
+      hidden = false;
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      act(() => vi.advanceTimersByTime(5_000));
+      expect(refetchCalls).toBe(before + 1);
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  });
+
+  test('says how many files have a name nobody can read', () => {
+    unnamedFiles = 2;
+    try {
+      diffQueryResult = { data: '', isLoading: false, error: null };
+      render(<DiffPanel projectSlug="p" workingDir="/tmp/repo" />);
+      expect(
+        screen.getByText('2 files have names Station can’t show.'),
+      ).toBeTruthy();
+      expect(screen.queryByText('No changes')).toBeNull();
+    } finally {
+      unnamedFiles = 0;
+    }
   });
 
   test('a patch that cannot be drawn offers no Retry, which would meet the same limit', () => {

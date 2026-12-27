@@ -122,14 +122,19 @@ files or writes the member's index or objects. A new file that is a symlink, a
 hardlink, credential-like, unreadable or beyond a limit is never drawn. The
 pane asks for those files by name (`undrawn=named`) and lists them under the
 patch; a reader that does not ask gets a refusal, never an unmarked partial
-patch. Special files, undecodable names, a listing that changes during the read
-and an exceeded overall limit refuse the complete read for everyone. Limits are
-128 untracked files, 256 KiB per new file, 2 MiB of new contents, 4 MiB of
-patch output, 64 KiB of path-list output and a 30-second service deadline. The
-special-file scan skips ignored directories and indexed submodule markers,
-skips untracked repositories Git itself lists, refuses other nested `.git`
-markers without entering them, and caps traversal at 16,384 entries, 4,096
-entries per directory and 128 pending directories. A refusal reaches the pane
+patch. The same goes for changed files: what fits is drawn, whole files only, and
+the rest is named, each with its reason. Git's own list of changes is read
+before the patch and after it. If the two differ, or a drawn file changed,
+Station reads again, up to three times within the deadline; if files still change,
+the pane shows the last reading, says so, and reads again five seconds later while
+it is on screen. Every file of the list is in the patch or named. Names are
+compared as the bytes Git has them in, never as text, so two names that differ
+in any byte stay two; those that are no text are counted. Limits are 128 untracked files, 256 KiB per new file, 2 MiB of new
+contents, 4 MiB of patch output and a 30-second service deadline. How many files
+or folders a repository holds is no limit: Git's own lists name every ordinary
+file, also beside a broken `.git` marker, a pipe or a socket, so nothing walks
+through the folders. A folder Git may not open is named with the others.
+A refusal reaches the pane
 as an error; Retry shows only when reading again could help. Path/descriptor
 identity checks detect observed races; they are not an atomic filesystem
 snapshot. These are source and focused-test contracts, not installed-release
