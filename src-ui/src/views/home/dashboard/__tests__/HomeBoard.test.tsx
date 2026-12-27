@@ -524,7 +524,7 @@ describe('Finished', () => {
     expect(list.getByRole('listitem').textContent).toContain(
       "Codex needs a sign-in Agents on it can't work",
     );
-    expect(screen.queryByRole('heading', { name: /^Finished/ })).toBeNull();
+    expect(part('Finished').queryByRole('listitem')).toBeNull();
     expect(screen.queryByText(/401/)).toBeNull();
     fireEvent.click(list.getByRole('button', { name: 'Sign in to Codex' }));
     // Right here, as in the chat and in the bell, not on the engine's page.
