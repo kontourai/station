@@ -30,10 +30,25 @@ const PRIVATE_AREA =
 
 const entries = new Map(e2eManifest.map((entry) => [entry.path, entry]));
 
+const isPrivateFor = (path, known) =>
+  known.length === 0 ||
+  known.some(({ surface }) => PRIVATE_AREA.test(`${path} ${surface}`));
+
 /** A spec the manifest does not know is private: nobody has sorted it yet. */
 export const isPrivateSpec = (path) =>
-  !entries.has(path) ||
-  PRIVATE_AREA.test(`${path} ${entries.get(path).surface}`);
+  isPrivateFor(path, entries.has(path) ? [entries.get(path)] : []);
+
+/**
+ * The same for a spec of another checkout. Its manifest can sort a spec that
+ * is new there, and one of the two calling a spec private is enough.
+ */
+export const isPrivateInEither = (path, other) =>
+  isPrivateFor(
+    path,
+    [entries.get(path), other.find((entry) => entry.path === path)].filter(
+      Boolean,
+    ),
+  );
 
 /** All that may be said in public about a red private spec. */
 export const privateFailure = (path) => {
@@ -66,7 +81,7 @@ const COLOUR_CODES = /\u001b\[[0-9;]*m/g;
 const firstLine = (text = 'no error text') =>
   text.replace(COLOUR_CODES, '').split('\n')[0].slice(0, 300);
 
-export function collectPublicFailures(resultsDir, outputDir) {
+export function collectPublicFailures(resultsDir, outputDir, other = []) {
   const lines = [];
   const redAndPrivate = new Set();
   let kept = 0;
@@ -82,7 +97,7 @@ export function collectPublicFailures(resultsDir, outputDir) {
     for (const { path, title, result } of failedTests(
       JSON.parse(readFileSync(file, 'utf8')),
     )) {
-      if (isPrivateSpec(path)) {
+      if (isPrivateInEither(path, other)) {
         redAndPrivate.add(path);
         continue;
       }
