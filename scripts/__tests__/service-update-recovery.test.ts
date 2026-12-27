@@ -666,7 +666,19 @@ describe('station service recover', () => {
     ).rejects.toThrow('First choose which data Station uses');
     expect(existsSync(older)).toBe(true);
 
-    await runServiceRecover(['--use=current'], install.home, dependencies);
+    // The wrong service was named: another Station may be meant.
+    await expect(
+      runServiceRecover(['--use=current'], install.home, {
+        ...dependencies,
+        instance: 'other',
+      }),
+    ).rejects.toThrow(`belongs to the service ${INSTANCE}, not to other`);
+    expect(calls).toEqual([]);
+
+    await runServiceRecover(['--use=current'], install.home, {
+      ...dependencies,
+      instance: INSTANCE,
+    });
     expect(process.exitCode).toBe(0);
     expect(calls).toEqual([`stop ${INSTANCE}`, `start ${INSTANCE}`]);
     expect(readStationHomeUpdateHold(install.home)).toBeNull();

@@ -3111,7 +3111,7 @@ station service status [--instance=<name>] [--home=<dir>] [--base=<dir>] [--port
 station service stop [--instance=<name>] [--home=<dir>] [--base=<dir>] [--port=<n>] [--ui-port=<n>] [--json]
 station service uninstall [--instance=<name>] [--home=<dir>] [--base=<dir>] [--port=<n>] [--ui-port=<n>]
 station service run [--instance=<name>] [--home=<dir>] [--base=<dir>] [--port=<n>] [--ui-port=<n>] [--host=<address>] [--allowed-origin=<origin>]...
-station service recover [--home=<dir>] [--base=<dir>] [--use=<earlier|current>] [--remove-kept=<id>] [--json]
+station service recover [--instance=<name>] [--home=<dir>] [--base=<dir>] [--use=<earlier|current>] [--remove-kept=<id>] [--json]
 ```
 
 `run` is the foreground supervisor used by installed OS units and containers.
@@ -3313,6 +3313,52 @@ however slow the computer is; when that is not enough, it goes back to the
 version before, with the data as it was. Try again when the computer is less
 busy. Every update after that one waits for a start that moves on.
 
+#### Return to the earlier version during an update
+
+An update usually ends by itself, or goes back by itself, within four hours at
+the latest. When it makes no progress and you don't want to wait, end it on the
+computer that Station runs on. This puts back the version and the data from
+before the update. Changes made since then are kept in a copy, not in Station.
+
+1. **Find the installation.** List the Station services of your account:
+
+   ```bash
+   launchctl list | grep io.kontourai.station.          # macOS
+   systemctl --user list-units --all 'station-*'        # Linux
+   ```
+
+   ```powershell
+   Get-ScheduledTask -TaskName 'KontourStation-*'       # Windows
+   ```
+
+   The name is what follows `io.kontourai.station.`, `station-` or
+   `KontourStation-`. Its data folder is `~/.station/instances/stable` for
+   Stable and `~/.station/instances/nightly` for Nightly, unless you chose
+   another one.
+2. **Confirm that it is the one.** Use the command of that installation,
+   `station` or `station-nightly`:
+
+   ```bash
+   station service status --instance=<name> --base="<data folder>"
+   ```
+
+   Its `update` line must name the two versions that the update page shows, for
+   example `1.4.0 -> 1.5.0: trial`. If the line is missing or names others,
+   this is another installation: go back to step 1. If it says
+   `NEEDS A DECISION`, see [settle a failed update](#settle-a-failed-update).
+3. **Go back.**
+
+   ```bash
+   station service recover --instance=<name> --base="<data folder>" --use=earlier
+   ```
+
+   It stops the service, puts the earlier data back, says where the copy of the
+   newer data is, and starts the service again. When the update was finished a
+   moment before, it changes nothing and says so. When `--instance` and the data
+   folder don't belong together, it refuses.
+
+The page connects again by itself. The same version is offered again later.
+
 #### Settle a failed update
 
 When an update failed and the earlier data was not put back, no Station opens
@@ -3337,7 +3383,8 @@ offered: for example, when the update changed the data's format and the version
 the service goes back to cannot read it, or when the disk is too full, with
 how much to free. With `--use` it stops the service through its service
 manager, applies the choice, says where the other copy is, and starts the
-service again. While the update is still running it only says so.
+service again. While the update is still running it only says so, except for
+`--use=earlier`, which [ends the update](#return-to-the-earlier-version-during-an-update).
 `--json` prints the choices as JSON.
 
 If Station stops while it applies a choice, run `service recover` again. When
@@ -3371,8 +3418,9 @@ Until a choice is made, `service start`, `service install`, `service uninstall`,
 service** in the desktop app's menu. The installer switches nothing: it unpacks
 the new version beside the old one and prints the command to run.
 
-This protection has not been proven on Windows yet: no complete failed update
-has been run there with the real service and Task Scheduler.
+On Windows, an update that goes back by itself and one ended by hand have run
+with the real service. Settling one whose earlier data could not be put back has
+not been tried there.
 
 A device connected to such a server can start the same update. Open
 **Updates** in the sidebar or go to **Settings → Advanced → System**.
