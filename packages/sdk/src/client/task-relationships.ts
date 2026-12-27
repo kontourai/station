@@ -230,6 +230,7 @@ const history = z.object({
   states: z.array(historyState),
   complete: z.boolean(),
   canRemoveTexts: z.boolean(),
+  planKeptForReview: z.literal(true).optional(),
 });
 
 /** Who changed the Task, newest first. `before` comes from the last answer. */
