@@ -17,6 +17,7 @@ import {
   describePairingRequestFailure,
   encodeDevicePairingPayload,
   exchangeDevicePairing,
+  hasExpiredRequest,
   loadPendingExchange,
   observePendingPairingApproval,
   type PendingPairingExchange,
@@ -609,7 +610,7 @@ describe('pending pairing exchange persistence', () => {
 
       // The owning poll loop still reaps it, proving the two reads differ.
       loadPendingExchange(ENDPOINT, 'direct', storage);
-      expect([...values.keys()]).toEqual([]);
+      expect([...values.keys()]).not.toContain(keysBefore[0]);
     });
 
     test('omits elapsedFraction for a record written before requestedAt existed', () => {
@@ -696,8 +697,14 @@ describe('pending pairing exchange persistence', () => {
     expect(
       loadPendingExchange('https://station.example.test', 'direct', storage),
     ).toBeNull();
-    // Deleted on read — not left behind for the next caller to trip over.
-    expect(values.size).toBe(0);
+    // Deleted on read — not left behind for the next caller to trip over. That
+    // it ran out is remembered, with nothing that could still be used.
+    expect(
+      hasExpiredRequest('https://station.example.test', undefined, storage),
+    ).toBe(true);
+    expect([...values.values()].map((value) => JSON.parse(value))).toEqual([
+      { expiresAt: expect.any(Number) },
+    ]);
   });
 
   test('treats a malformed or tampered record as absent and deletes it', () => {

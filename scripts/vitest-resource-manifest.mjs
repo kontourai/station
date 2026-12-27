@@ -769,6 +769,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/shared/src/__tests__/lifecycle-events.test.ts',
   // Real child processes contend for a lock whose release was made to fail.
   'packages/shared/src/__tests__/file-mutation-lock-release.test.ts',
+  // Real child processes migrate and open one home at the same moment. Its
+  // waits prove that nobody passes; no step has to finish within a fixed time.
+  'packages/shared/src/__tests__/station-home-schema.test.ts',
   // #2012: a real child runtime races the home maintenance ownership fence.
   'packages/shared/src/__tests__/station-home-lifecycle.test.ts',
   'scripts/__tests__/builder-delivery-viewer-import-gate.test.ts',
@@ -2194,12 +2197,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/supervisor/src/__tests__/stale-generation.test.ts',
   // Spawns a sleeper process to prove a mismatched fingerprint is never killed.
   'packages/supervisor/src/__tests__/generation-registry.test.ts',
-  // Two and three supervisor processes contending for one instance lock.
-  'packages/supervisor/src/__tests__/instance-lock.test.ts',
-  // In-process lock epochs; fingerprinting runs `ps` as a child process.
-  'packages/supervisor/src/__tests__/instance-lock-module.test.ts',
-  // --break-lock as a child process against live, dead, and unverifiable holders.
-  'packages/supervisor/src/__tests__/break-lock.test.ts',
+  // Owners of one home as processes: living, paused, killed with a child left.
+  'packages/supervisor/src/__tests__/home-lock.test.ts',
   // runSupervisor in-process, forking a fixture core generation.
   'packages/supervisor/src/__tests__/supervisor-embedding.test.ts',
   // A supervisor whose run directory turns read-only, and one loaded with a fatal-error injector.

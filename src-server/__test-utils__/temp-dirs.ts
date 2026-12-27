@@ -1,6 +1,7 @@
 import { chmodSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { rmDirSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
 import { afterAll, afterEach } from 'vitest';
 
 /**
@@ -89,16 +90,18 @@ export function removeTempDirs(
  * read-only (to exercise a write failure) makes the first attempt fail —
  * reported as ENOTEMPTY rather than EACCES once retries are on — and would
  * leak the directory it was meant to remove. So restore write permission and
- * try once more; a second failure is real and is thrown.
+ * try once more. Keep the original failure if recovery fails too.
  */
 function removeTempDir(directory: string): void {
   try {
-    // Retries cover Windows, where a handle a test has not yet released
-    // (SQLite, a watcher) briefly holds the tree with EBUSY/EPERM.
-    rmSync(directory, { recursive: true, force: true, maxRetries: 3 });
-  } catch {
-    restoreWritable(directory);
-    rmSync(directory, { recursive: true, force: true });
+    rmDirSyncRetrying(directory, { maxRetries: 3, retryDelay: 100 });
+  } catch (error) {
+    try {
+      restoreWritable(directory);
+      rmSync(directory, { recursive: true, force: true });
+    } catch {
+      throw error;
+    }
   }
 }
 

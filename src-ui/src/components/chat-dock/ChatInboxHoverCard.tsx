@@ -31,6 +31,7 @@ import {
   type InboxDetailsMenu,
 } from './InboxDetailsActions';
 import './ChatInboxHoverCard.css';
+import { branchLabel } from '../../utils/branchLabel';
 
 /** Hover-card geometry: fixed width, clamped into the viewport beside the row. */
 const CARD_WIDTH = 340;
@@ -678,7 +679,7 @@ function GitFacts({
     <>
       <p className="chat-dock-inbox-hover-card__branch">
         <span className="chat-dock-inbox-hover-card__branch-name">
-          {git.branch}
+          {branchLabel(git)}
         </span>
         {dirty > 0 && (
           <span className="chat-dock-inbox-hover-card__dirty">

@@ -54,6 +54,7 @@ import {
   requireLiveRepository,
 } from './git-read-repository.js';
 import { copiesFolderOf, makeCopiesFolder } from './project-places.js';
+import { usesJj } from './version-control.js';
 import {
   parseWorktreeList,
   type WorktreeListEntry,
@@ -522,6 +523,8 @@ const TASK_WORKTREE_REFUSALS = {
     'Git still holds submodule data for the previous Task worktree. Save it, then remove this worktree with Git before retrying.',
   'task-worktree-project-dirty':
     'The Project folder has uncommitted changes. Commit or discard them in Git, then dispatch again.',
+  'task-worktree-uses-jj':
+    'This repository uses jj, and separate copies don’t work with jj yet. Choose “Work in the folder” in the Project’s settings, then dispatch again.',
   'task-worktree-path-occupied':
     "Something already occupies the Task's worktree path. Move it or choose another worktree folder, then dispatch again.",
   'task-worktree-branch-in-use':
@@ -2920,6 +2923,16 @@ export class WorktreeProvisioningService {
       const repo = ['-C', repoRoot, ...repository.repoArgs];
       // A recorded commit must select its own tree, even if replace refs change.
       const env = { ...repository.env, GIT_NO_REPLACE_OBJECTS: '1' };
+
+      // Before the changes are counted: git calls nearly all work in progress
+      // in a jj repository uncommitted, and committing it is not the way out.
+      // A copy Station makes to keep two writers apart is still made: its
+      // branch reaches jj through git, and refusing would stop the writer.
+      if (!request.excludeUncommittedSource && (await usesJj(repoRoot)))
+        throw new WorktreePreparationError(
+          { code: 'task-worktree-uses-jj' },
+          'This repository uses jj, and separate copies don’t work with jj yet. Start without a separate copy.',
+        );
 
       const status = await this.git.run([...repo, 'status', '--porcelain'], {
         env,

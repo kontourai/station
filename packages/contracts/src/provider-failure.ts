@@ -6,6 +6,7 @@ import {
 } from './environment-security.js';
 import { CONFINEMENT_REFUSAL_CODES } from './execution-confinement.js';
 import {
+  AGENTS_REFRESHING_CODE,
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
@@ -333,6 +334,7 @@ export const PROVIDER_FAILURE_KINDS = {
   [CLIENT_PROTOCOL_UNSUPPORTED_ERROR_CODE]: 'input_unsupported',
   [CLIENT_PROTOCOL_INVALID_ERROR_CODE]: 'input_unsupported',
   [EXECUTION_ENGINE_CHANGED_CODE]: 'conflict',
+  [AGENTS_REFRESHING_CODE]: 'busy',
   [EXECUTION_CREDENTIAL_CHANGED_CODE]: 'conflict',
   [AUTH_RATE_LIMITED_ERROR_CODE]: 'rate_limited',
   [APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE]: 'permission_denied',

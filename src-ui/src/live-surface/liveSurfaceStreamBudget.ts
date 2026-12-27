@@ -1,5 +1,6 @@
 import {
   LIVE_SURFACE_DEFAULT_STREAM_PARAMS,
+  LIVE_SURFACE_SAVING_QUALITY,
   type LiveSurfaceStreamParams,
 } from '@kontourai/station-contracts/live-surface';
 import { type RefObject, useLayoutEffect, useState } from 'react';
@@ -18,7 +19,12 @@ import { type RefObject, useLayoutEffect, useState } from 'react';
 export const LIVE_SURFACE_PIXEL_STEP = 320;
 
 /** On a metered or data-saving connection: a third of the frames, at lower quality. */
-const CONSTRAINED = { maxFps: 5, quality: 50, maxWidth: 960, maxHeight: 960 };
+const CONSTRAINED = {
+  maxFps: 5,
+  quality: LIVE_SURFACE_SAVING_QUALITY,
+  maxWidth: 960,
+  maxHeight: 960,
+};
 
 export interface LiveSurfacePixelBox {
   readonly width: number;

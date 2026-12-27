@@ -461,8 +461,8 @@ const PRIVATE_TMP = '/tmp';
  * The most entries the shadows may mount back, together. Each costs three
  * bubblewrap arguments (bubblewrap refuses more than 9,000) and setup time
  * that grows faster than the count (measured: 1,000 entries 1.5 s, 2,000
- * entries 6 s, against the probe's 8 s), so a host past this is refused by
- * name rather than left to fail inside bubblewrap.
+ * entries 6 s, against the probe's 8 s). Past this, single files stay out;
+ * only a host with this many folders and links is refused by name.
  */
 export const MAX_SHADOWED_ENTRIES = 1_000;
 
@@ -492,14 +492,18 @@ function strictlyWithin(root: string, path: string): boolean {
  *   contents, so a socket or file inside it (one there at the start, or
  *   created later) is reachable unless it is itself on the hidden list.
  * - An entry the host removes before bubblewrap mounts it is left out; one
- *   whose name cannot be decoded is left out too. More than
- *   {@link MAX_SHADOWED_ENTRIES} entries is refused by name.
+ *   whose name cannot be decoded is left out too. Past
+ *   {@link MAX_SHADOWED_ENTRIES} entries single files are left out, those
+ *   without a dot in their path first. That is stricter, never looser. More
+ *   folders and links than that is refused by name.
  * - A hidden path under `/tmp` needs nothing: the sandbox's `/tmp` is its
  *   own. One directly under `/` (no parent to shadow) is covered itself.
  */
 function hiddenMounts(paths: readonly string[]): {
   args: string[];
   readOnly: string[];
+  /** Single files that stay out because there are too many. */
+  leftOut: string[];
 } {
   const hidden = [...new Set(paths.map(requireAbsolute))].filter(
     (path) => !isCanonicalPathWithin(PRIVATE_TMP, path),
@@ -520,10 +524,13 @@ function hiddenMounts(paths: readonly string[]): {
         !hidden.some((path) => isCanonicalPathWithin(path, root)),
     )
     .sort();
-  let mounted = 0;
+  // What each shadow holds, in order; `file` marks a single file, which may
+  // stay out when there are too many.
+  const mounts: { args: string[]; file?: string }[] = [];
+  let kept = 0;
   let largest = { dir: '', entries: 0 };
   const shadow = (dir: string): void => {
-    args.push('--tmpfs', dir);
+    mounts.push({ args: ['--tmpfs', dir] });
     readOnly.push(dir);
     let entries: string[];
     try {
@@ -532,8 +539,7 @@ function hiddenMounts(paths: readonly string[]): {
       // Unreadable: it stays empty inside.
       return;
     }
-    if (entries.length > largest.entries)
-      largest = { dir, entries: entries.length };
+    let own = 0;
     for (const entry of entries) {
       const path = join(dir, entry);
       if (hidden.includes(path)) continue;
@@ -546,23 +552,36 @@ function hiddenMounts(paths: readonly string[]): {
         // Gone (or a name that does not survive decoding): left out inside.
         continue;
       }
-      mounted += 1;
-      if (target !== undefined) args.push('--symlink', target, path);
-      else if (
-        stats.isDirectory() &&
-        hidden.some((other) => strictlyWithin(path, other))
-      )
-        shadow(path);
       // `-try`: an entry the host removes before bubblewrap mounts it is
       // left out, rather than failing the start.
-      else args.push('--ro-bind-try', path, path);
+      if (target !== undefined)
+        mounts.push({ args: ['--symlink', target, path] });
+      else if (!stats.isDirectory()) {
+        mounts.push({ args: ['--ro-bind-try', path, path], file: path });
+        continue;
+      }
+      kept += 1;
+      own += 1;
+      if (target !== undefined) continue;
+      if (hidden.some((other) => strictlyWithin(path, other))) shadow(path);
+      else mounts.push({ args: ['--ro-bind-try', path, path] });
     }
+    if (own > largest.entries) largest = { dir, entries: own };
   };
   for (const root of roots) shadow(root);
-  if (mounted > MAX_SHADOWED_ENTRIES)
+  if (kept > MAX_SHADOWED_ENTRIES)
     throw new Error(
-      `too many entries to shadow: ${mounted} (at most ${MAX_SHADOWED_ENTRIES}); ${largest.dir} holds ${largest.entries}`,
+      `too many folders and links to shadow: ${kept} (at most ${MAX_SHADOWED_ENTRIES}); ${largest.dir} holds ${largest.entries}`,
     );
+  const files = mounts.flatMap(({ file }) => file ?? []);
+  const readBack = new Set(
+    // Tools read what stands in or behind a dot; the sort keeps the order.
+    files
+      .sort((a, b) => Number(b.includes('/.')) - Number(a.includes('/.')))
+      .slice(0, MAX_SHADOWED_ENTRIES - kept),
+  );
+  for (const mount of mounts)
+    if (!mount.file || readBack.has(mount.file)) args.push(...mount.args);
   for (const path of direct) {
     const kind = kindOf(path);
     if (kind === 'directory') {
@@ -570,7 +589,23 @@ function hiddenMounts(paths: readonly string[]): {
       readOnly.push(path);
     } else if (kind === 'other') args.push('--ro-bind', '/dev/null', path);
   }
-  return { args, readOnly };
+  const leftOut = files.filter((file) => !readBack.has(file));
+  return { args, readOnly, leftOut };
+}
+
+/**
+ * How many single files of the person's home folder the sandbox for `spec`
+ * leaves out because there are too many ({@link MAX_SHADOWED_ENTRIES}). What
+ * stays out elsewhere (`/run`) means nothing to them and isn't counted.
+ */
+function bubblewrapLeftOutFiles(
+  spec: ConfinementSpawnSpec,
+  home: string,
+): number {
+  return hiddenMounts([
+    ...(spec.grants.hidden ?? []),
+    ...sessionBusMasks(spec),
+  ]).leftOut.filter((path) => isCanonicalPathWithin(home, path)).length;
 }
 
 /**
@@ -760,6 +795,19 @@ export function bubblewrapVersionRefusal(
   return undefined;
 }
 
+export interface BubblewrapProbeResult {
+  ok: boolean;
+  reason: string;
+  /** It ran out of time: this host was busy, which says nothing for later. */
+  timedOut?: boolean;
+}
+
+function ranOutOfTime(result: ReturnType<typeof spawnSync>): boolean {
+  return (
+    (result.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT'
+  );
+}
+
 /** The reason a probe that ran and failed gives. */
 function probeFailure(result: ReturnType<typeof spawnSync>): string {
   if (result.error) return result.error.message;
@@ -790,10 +838,10 @@ function probeFailure(result: ReturnType<typeof spawnSync>): string {
  * `apparmor_restrict_unprivileged_userns`, a container's seccomp profile)
  * fails here, with bubblewrap's own reason.
  */
-export function probeBubblewrap(bwrap: string = BUBBLEWRAP): {
-  ok: boolean;
-  reason: string;
-} {
+export function probeBubblewrap(
+  bwrap: string = BUBBLEWRAP,
+  timeoutMs = 8_000,
+): BubblewrapProbeResult {
   let root: string | undefined;
   try {
     // The version check and the probe share the 10 s a first preflight
@@ -881,14 +929,25 @@ export function probeBubblewrap(bwrap: string = BUBBLEWRAP): {
       }),
       network: 'full',
     });
-    const result = spawnSync(bwrap, args, {
-      cwd: workspace,
-      env: { PATH: '/usr/bin:/bin' },
-      stdio: ['ignore', 'ignore', 'pipe'],
-      encoding: 'utf8',
-      timeout: 8_000,
-      windowsHide: true,
-    });
+    const run = () =>
+      spawnSync(bwrap, args, {
+        cwd: workspace,
+        env: { PATH: '/usr/bin:/bin' },
+        stdio: ['ignore', 'ignore', 'pipe'],
+        encoding: 'utf8',
+        timeout: timeoutMs,
+        windowsHide: true,
+      });
+    const first = run();
+    // A busy host, not one without a sandbox: once more before saying no.
+    const result = ranOutOfTime(first) ? run() : first;
+    if (ranOutOfTime(result))
+      return {
+        ok: false,
+        timedOut: true,
+        reason:
+          'the bubblewrap sandbox did not start in time, twice; this host is too busy now',
+      };
     const enforced =
       result.status === 0 &&
       !existsSync(outside) &&
@@ -930,9 +989,18 @@ export function probeBubblewrap(bwrap: string = BUBBLEWRAP): {
 export interface BubblewrapProviderDeps {
   platform?: () => NodeJS.Platform;
   bwrap?: string;
-  /** Defaults to {@link probeBubblewrap}, run once per provider. */
-  probe?: (bwrap: string) => { ok: boolean; reason: string };
+  /**
+   * Defaults to {@link probeBubblewrap}, run once per provider, and again
+   * some minutes after it ran out of time.
+   */
+  probe?: (bwrap: string) => BubblewrapProbeResult;
+  now?: () => number;
+  /** Whose left-out files are counted; the home of Station's user. */
+  home?: string;
 }
+
+/** A probe holds the server up, so a busy host is not asked again at once. */
+const PROBE_AGAIN_MS = 5 * 60_000;
 
 /**
  * Station's bubblewrap sandbox as a spawn-wrapper `os-profile` provider for
@@ -945,7 +1013,9 @@ export function createBubblewrapConfinementProvider(
 ): ConfinementProvider<SeatbeltEvidence> {
   const bwrap = deps.bwrap ?? BUBBLEWRAP;
   const probe = deps.probe ?? probeBubblewrap;
-  let probed: { ok: boolean; reason: string } | undefined;
+  const now = deps.now ?? Date.now;
+  let probed: BubblewrapProbeResult | undefined;
+  let probedAt = 0;
   return {
     level: 'os-profile',
     mechanism: 'bubblewrap',
@@ -970,17 +1040,25 @@ export function createBubblewrapConfinementProvider(
           reason: `${bwrap} is missing or not executable (install the bubblewrap package)`,
         };
       }
-      probed ??= probe(bwrap);
+      if (!probed || (probed.timedOut && now() - probedAt >= PROBE_AGAIN_MS)) {
+        probed = probe(bwrap);
+        probedAt = now();
+      }
       return probed.ok
         ? { available: true, reason: probed.reason }
         : { available: false, reason: probed.reason };
     },
     confine(spec) {
       const confined = confineWithBubblewrap(spec, bwrap);
+      const leftOutFiles = bubblewrapLeftOutFiles(
+        spec,
+        canonicalPath(deps.home ?? homedir()),
+      );
       return {
         spec: confined,
         pending: {
           observe: (evidence) => observeBubblewrapPosture(confined, evidence),
+          leftOutFiles: () => leftOutFiles,
         },
       };
     },

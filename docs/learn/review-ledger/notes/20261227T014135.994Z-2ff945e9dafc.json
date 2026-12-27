@@ -1,0 +1,9 @@
+{
+  "revision": "8bb83ed6d7d02073398b12f3b7d786cc970cbf4d",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"The new row agents_refreshing read against the map in provider-failure.ts: busy, and it can be tried again.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"It links the session API page for event reads, which the new section on waiting messages leaves alone.","inputs":["docs/design/event-content-spill.md","docs/reference/session-api.md"]}
+  ]
+}

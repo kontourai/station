@@ -1,0 +1,7 @@
+{
+  "revision": "19d6f1d157f56ab3363ff0fb0909d494ee876ce5",
+
+  "notes": [
+    {"path":"docs/decisions/browser-agent-actions-and-bound-channel.md","note":"Only a test changed: an agent that goes on in a new run is the same chat, as the page says a Browser belongs to a chat and not to a run.","inputs":["docs/decisions/browser-agent-actions-and-bound-channel.md","src-server/services/browser/__tests__/browser-automation.test.ts"]}
+  ]
+}

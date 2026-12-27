@@ -1,0 +1,9 @@
+{
+  "revision": "3859a10d90b40c230c910c3be122b1c1cf806238",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The Connections row names connection repair, which this browser test still covers; it now also forces an answer from the earlier address after the switch.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-remote-auth-recovery.spec.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Its line on phone-sized access and recovery is still right; the test gained one forced moment in the same journey.","inputs":["docs/testing/browser-smoke.md","tests/connect-remote-auth-recovery.spec.ts"]}
+  ]
+}

@@ -14,10 +14,12 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { registerDevicePanePromotion } from '../../float-over-chat/floatStore';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { KeyboardShortcutsProvider } from '../KeyboardShortcutsContext';
 import { NavigationProvider } from '../NavigationContext';
+import { navigationStore } from '../navigation-store';
 import { RegionModelProvider, useRegionModel } from '../RegionModelContext';
 
 let model: ReturnType<typeof useRegionModel> | null = null;
@@ -77,6 +79,32 @@ afterEach(() => {
 });
 
 describe('RegionModelProvider pane selection (#2046 2a)', () => {
+  /**
+   * A start, a prompt link and "Add to chat" ask for Chat without knowing the
+   * region model. Only a mounted Chat takes their message, so a dock open on
+   * another pane has to turn to it; opening the open dock again did nothing.
+   */
+  test('asking for Chat turns an open dock from another pane to Chat', async () => {
+    await mount();
+    act(() => model?.placeSurface('chat', 'bottom'));
+    act(() => model?.placeSurface('workspace-agents', 'bottom'));
+    await waitFor(() =>
+      expect(model?.regions.bottom).toMatchObject({
+        occupant: 'workspace-agents',
+        visible: true,
+      }),
+    );
+
+    act(() => showChatPageOrDock(() => navigationStore.setDockState(true)));
+
+    await waitFor(() =>
+      expect(model?.regions.bottom).toMatchObject({
+        occupant: 'chat',
+        visible: true,
+      }),
+    );
+  });
+
   /**
    * `showSurface` for a surface a region holds BEHIND another pane's tab
    * selects that tab (and shows the region). Reverting `revealSurface` to a

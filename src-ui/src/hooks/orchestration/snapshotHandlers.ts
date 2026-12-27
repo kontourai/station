@@ -695,6 +695,17 @@ function planSnapshot(
   };
 }
 
+export interface SnapshotSubject {
+  readonly chatKey: string;
+  readonly threadId: string;
+  /**
+   * This page followed the session before, so it may show what is outdated and
+   * reads its history again. The first time, the read that opened the chat goes
+   * on: starting it over only makes the first words late.
+   */
+  readonly again?: boolean;
+}
+
 export interface ApplyOrchestrationSnapshotOptions {
   station?: StationStateScope;
   replayThreadId?: string;
@@ -725,6 +736,11 @@ export interface ApplyOrchestrationSnapshotOptions {
    * snapshot arrives, since neither that module nor this one is a hook.
    */
   queryClient?: QueryClient;
+  /**
+   * The one chat this payload is about, and the session asked for
+   * (`relayedChatFeed.ts`). Of what it doesn't list, only that session is gone.
+   */
+  about?: SnapshotSubject;
 }
 
 export function applyOrchestrationSnapshot(
@@ -741,6 +757,7 @@ export function applyOrchestrationSnapshot(
   if (station && !station.isCurrent()) return;
   const chatStore = activeChatsStore.forStation(station);
   const replayId = options?.replayThreadId;
+  const about = options?.about;
   if (replayId && !isReplayThread(replayId))
     throw new Error('Snapshot replay requires a registered replay thread');
   if (!replayId && options?.apiBase)
@@ -750,14 +767,18 @@ export function applyOrchestrationSnapshot(
     Object.entries(activeChatsStore.getSnapshot()).filter(([id, chat]) =>
       replayId
         ? id === replayId
-        : !isReplayThread(id) && chatBelongsToStation(chat, station),
+        : !isReplayThread(id) &&
+          (about === undefined || id === about.chatKey) &&
+          chatBelongsToStation(chat, station),
     ),
   );
   const { plan, openTurnChatKeys, queueDrainChatKeys } = planSnapshot(
     payload,
     snapshot,
   );
-  const isReconnectFallback = options?.isReconnectFallback === true;
+  const isReconnectFallback = about
+    ? about.again === true
+    : options?.isReconnectFallback === true;
   // #2309: every row carries its conversation's activity. Feed the store
   // first, keyed by conversation, so liveness is the server's record for
   // every chat on the conversation whichever row speaks for it, and the
@@ -870,14 +891,19 @@ export function applyOrchestrationSnapshot(
   // #2456: the snapshot is the only thing a client that missed live deltas
   // hears about child work, so each row's `childWork` view reaches the chat
   // through the same reducer a live delta does. A replay never feeds it.
-  // The live stream's snapshot is FULL (never thread-filtered), so a
-  // recorded reporter it no longer lists is gone (D2).
+  // A snapshot of every session no longer lists a reporter that is gone (D2);
+  // one about a single chat can say so only of the session it was asked for.
   if (!replayId) {
-    reconcileChildWorkSnapshot(payload.sessions, station ?? options?.apiBase);
+    reconcileChildWorkSnapshot(
+      payload.sessions,
+      station ?? options?.apiBase,
+      about?.threadId,
+    );
     if (options?.apiBase) {
       childWorkGlobalStore.reconcileSnapshot(
         stationPartitionKey(station ?? options.apiBase),
         payload.sessions,
+        about?.threadId,
       );
       const chats = Object.entries(chatStore.getSnapshot());
       const matchingChats = (id: string) =>
@@ -904,10 +930,11 @@ export function applyOrchestrationSnapshot(
             chatKey,
           );
       }
-      backgroundTasksStore.reconcileProviderReporters(
-        station ?? options.apiBase,
-        new Set(payload.sessions.map((session) => session.threadId)),
-      );
+      if (!about)
+        backgroundTasksStore.reconcileProviderReporters(
+          station ?? options.apiBase,
+          new Set(payload.sessions.map((session) => session.threadId)),
+        );
     }
   }
 

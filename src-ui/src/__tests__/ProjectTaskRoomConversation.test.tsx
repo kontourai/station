@@ -3,6 +3,7 @@ import type { ProjectTaskRoomBrowserRecord } from '@kontourai/station-contracts/
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -11,11 +12,14 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { askWhoIsHere } from '../lib/accessDoubt';
+import { resetWaitingDraftsForTests } from '../lib/personalDraft';
 
 const mocks = vi.hoisted(() => ({
   realGuard: false,
   authorityCurrent: true,
   authorityKey: 'owner',
+  /** Whom Station has confirmed; null before its first answer. */
+  person: 'human:local:operator' as string | null,
   historyError: null as Error | null,
   collaboration: false,
   records: [] as ProjectTaskRoomBrowserRecord[],
@@ -71,14 +75,17 @@ vi.mock('../contexts/AuthorityPersistenceContext', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('../contexts/AuthorityPersistenceContext')
   >()),
-  useAuthorityPersistence: () => ({
-    status: 'verified',
-    namespace: 'ns',
-    observation: {
-      environmentId: 'env-1',
-      principal: { kind: 'human', id: 'human:local:operator' },
-    },
-  }),
+  useAuthorityPersistence: () =>
+    mocks.person
+      ? {
+          status: 'verified',
+          namespace: 'ns',
+          observation: {
+            environmentId: 'env-1',
+            principal: { kind: 'human', id: mocks.person },
+          },
+        }
+      : { status: 'unverified', namespace: null, observation: null },
 }));
 vi.mock('../contexts/open-chats-store', () => ({
   openChatsStore: { openConversation: mocks.openConversation },
@@ -224,6 +231,8 @@ afterEach(() => vi.restoreAllMocks());
 beforeEach(() => {
   // Thread drafts persist per tab (useRoomDraft); each test starts clean.
   sessionStorage.clear();
+  resetWaitingDraftsForTests();
+  mocks.person = 'human:local:operator';
   mocks.upload.mockReset().mockResolvedValue([
     {
       id: '00000000-0000-4000-8000-000000000001',
@@ -545,6 +554,57 @@ test.each([
     );
     expect(box.readOnly).toBe(readOnly);
     expect(replies).toHaveLength(1);
+  },
+);
+
+test('words typed while a reply is sent are still in the box after a reload', async () => {
+  const { replies, write, enter } = replyBox();
+  write('First reply');
+  enter();
+  await waitFor(() => expect(replies).toHaveLength(1));
+  write('Second reply');
+  enter();
+  write('Third half');
+  cleanup();
+  const again = replyBox();
+  await waitFor(() =>
+    expect(again.box.value).toBe('First reply\nSecond reply\nThird half'),
+  );
+  expect(again.replies).toHaveLength(0);
+  cleanup();
+  // Once in the box they are an ordinary draft, and come back only once.
+  expect(replyBox().box.value).toBe('First reply\nSecond reply\nThird half');
+});
+
+test.each([
+  ['built anew', true],
+  ['kept', false],
+])(
+  'after a reload nothing typed is lost on a page that is %s once Station has answered',
+  async (_how, anew) => {
+    const { replies, write, enter } = replyBox();
+    write('First reply');
+    enter();
+    await waitFor(() => expect(replies).toHaveLength(1));
+    write('Second half');
+    cleanup();
+    resetWaitingDraftsForTests(); // A new page remembers nothing.
+    mocks.person = null;
+    let again = replyBox();
+    expect(again.box.value).toBe('');
+    again.write('Typed early');
+    mocks.person = 'human:local:operator';
+    if (anew) {
+      cleanup();
+      again = replyBox();
+    } else again.write('Typed early, and on');
+    // The reply first, then what was typed early, then the words after it.
+    await waitFor(() =>
+      expect(again.box.value).toBe(
+        `First reply\n\nTyped early${anew ? '' : ', and on'}\nSecond half`,
+      ),
+    );
+    expect(again.replies).toHaveLength(0);
   },
 );
 

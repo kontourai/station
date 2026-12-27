@@ -1,0 +1,17 @@
+{
+  "revision": "609618267d38655ee0fe9ffce04ecd11479023c9",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Home keeps its box when another pane stands in front of the chat in an open dock. The pages that describe Home starts and the captures show no such state.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Home keeps its box when another pane stands in front of the chat in an open dock. The pages that describe Home starts and the captures show no such state.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Home keeps its box when another pane stands in front of the chat in an open dock. The pages that describe Home starts and the captures show no such state.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Home keeps its box when another pane stands in front of the chat in an open dock. The pages that describe Home starts and the captures show no such state.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Adds the two cases for a pane in front of Chat. What the citing pages take from the file is unchanged.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Adds the two cases for a pane in front of Chat. What the citing pages take from the file is unchanged.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]}
+  ]
+}

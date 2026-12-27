@@ -1,0 +1,9 @@
+{
+  "revision": "a3bc03156ec9d1f695a1eac8469a063d03524f2c",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"The preview row matches the registered description and the words of the composer.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The choice, where its reason is shown and the refused copy read as StartComposer.tsx and startContext.ts do.","inputs":["docs/design/chat-composer.md"]}
+  ]
+}

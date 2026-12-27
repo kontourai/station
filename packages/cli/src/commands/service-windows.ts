@@ -83,20 +83,24 @@ export function quoteWindowsArgument(value: string): string {
 function requireSuccess(
   label: string,
   result: ReturnType<CommandRunner>,
+  hint = '',
 ): void {
   if (result.status !== 0 || result.error) {
     throw new Error(
-      `${label} failed: ${result.error?.message ?? result.stderr?.trim() ?? `exit ${result.status}`}`,
+      `${label} failed: ${result.error?.message ?? result.stderr?.trim() ?? `exit ${result.status}`}${hint}`,
     );
   }
 }
 
-interface WindowsIdentity {
-  account: string;
-  sid: string;
-}
+/**
+ * Windows lets only an administrator change a task one of them registered,
+ * and its own answer ("Access is denied", in the user's language) names no
+ * way out.
+ */
+const ADMINISTRATOR_TASK_HINT =
+  '\nIf this service was installed from an administrator terminal, run this command from one too.';
 
-function currentWindowsIdentity(run: CommandRunner): WindowsIdentity {
+function currentWindowsSid(run: CommandRunner): string {
   const result = run(windowsSystemUtilityPath('whoami'), [
     '/user',
     '/fo',
@@ -104,11 +108,9 @@ function currentWindowsIdentity(run: CommandRunner): WindowsIdentity {
     '/nh',
   ]);
   requireSuccess('whoami', result);
-  const match = result.stdout
-    ?.trim()
-    .match(/^"((?:[^"]|"")*)","(S-[0-9-]+)"$/iu);
+  const match = result.stdout?.trim().match(/^"(?:[^"]|"")*","(S-[0-9-]+)"$/iu);
   if (!match) throw new Error('whoami returned no current Windows SID');
-  return { account: match[1].replaceAll('""', '"'), sid: match[2] };
+  return match[1];
 }
 
 function commandPath(
@@ -152,6 +154,18 @@ function commandInterpreter(): string {
   return windowsSystemUtilityPath('cmd');
 }
 
+/**
+ * cmd.exe reads `%NAME%` inside quotes too, and a command line has no way to
+ * write a plain `%`. Said before anything is changed or stopped.
+ */
+function assertNoPercentSign(paths: readonly string[]): void {
+  const path = paths.find((candidate) => candidate.includes('%'));
+  if (path)
+    throw new Error(
+      `Windows cannot start a service from a folder with a % in its name: ${path}\nRename that folder, or choose another one for Station, and run this command again. Nothing was changed.`,
+    );
+}
+
 export function renderWindowsServiceCommand(
   input: ServiceCodeLocation & {
     instanceId: string;
@@ -181,8 +195,129 @@ export function renderWindowsServiceCommand(
   ].join('\r\n');
 }
 
-export function renderWindowsTaskInvocation(wrapperPath: string): string {
-  return `${quoteWindowsArgument(commandInterpreter())} /d /c ${quoteWindowsArgument(wrapperPath)}`;
+/**
+ * The task as `schtasks /Create /XML` takes it: it starts when this user signs
+ * in. `/SC ONLOGON` instead starts it when anybody does, and only an
+ * administrator may register that, so `service install` failed with "Access is
+ * denied" in an ordinary terminal.
+ */
+function renderWindowsTaskXml(wrapperPath: string, sid: string): string {
+  const user = xml(sid);
+  // Without /s and the second pair of quotes cmd.exe drops the only one when
+  // the path has an `&` in it, and ends the command there.
+  const invocation = `/d /s /c "${quoteWindowsArgument(wrapperPath)}"`;
+  return [
+    '<?xml version="1.0" encoding="UTF-16"?>',
+    '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">',
+    `<Triggers><LogonTrigger><Enabled>true</Enabled><UserId>${user}</UserId></LogonTrigger></Triggers>`,
+    `<Principals><Principal id="Author"><UserId>${user}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>`,
+    `<Actions Context="Author"><Exec><Command>${xml(commandInterpreter())}</Command><Arguments>${xml(invocation)}</Arguments></Exec></Actions>`,
+    '</Task>',
+  ].join('\r\n');
+}
+
+/**
+ * A task's XML for `schtasks /Create /XML`. The byte-order mark and UTF-16 are
+ * how Task Scheduler reads a path with letters outside ASCII, and what the
+ * XML's first line says.
+ */
+function writeTaskDefinition(
+  fs: Pick<ServiceFs, 'chmodSync' | 'writeFileSync'>,
+  path: string,
+  definition: string,
+): void {
+  fs.writeFileSync(
+    path,
+    Buffer.from(`\ufeff${definition.replace(/^\ufeff/u, '')}`, 'utf16le'),
+    { mode: 0o600 },
+  );
+  fs.chmodSync(path, 0o600);
+}
+
+/**
+ * The registered task's XML. `schtasks` prints it in the console's code page,
+ * which loses letters outside ASCII, and a service in the home of a person
+ * with one in their name would not be recognized as Station's own.
+ */
+function queryTaskXml(
+  run: CommandRunner,
+  registration: ServiceRegistration & { taskName: string },
+): ReturnType<CommandRunner> {
+  const queried = run(windowsSystemUtilityPath('schtasks'), [
+    '/Query',
+    '/TN',
+    registration.taskName,
+    '/XML',
+  ]);
+  if (queried.error || queried.status !== 0 || isAscii(registration.unitPath))
+    return queried;
+  const payload = Buffer.from(
+    JSON.stringify({ taskName: registration.taskName }),
+    'utf8',
+  ).toString('base64');
+  const exported = run(windowsSystemUtilityPath('powershell'), [
+    '-NoProfile',
+    '-NonInteractive',
+    '-EncodedCommand',
+    encodePowerShellCommand(
+      `$ErrorActionPreference = 'Stop'; $request = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${payload}')) | ConvertFrom-Json; [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((Export-ScheduledTask -TaskName $request.taskName.TrimStart('\\') -TaskPath '\\')))`,
+    ),
+  ]);
+  return exported.error || exported.status !== 0
+    ? queried
+    : {
+        ...queried,
+        stdout: Buffer.from(exported.stdout?.trim() ?? '', 'base64').toString(
+          'utf8',
+        ),
+      };
+}
+
+function isAscii(value: string): boolean {
+  return [...value].every((character) => character.charCodeAt(0) < 128);
+}
+
+/** Registers the task from a file only this user can write, then removes it. */
+export function registerWindowsTask(
+  registration: ServiceRegistration,
+  dependencies: {
+    fs: Pick<ServiceFs, 'chmodSync' | 'rmSync' | 'writeFileSync'>;
+    hardenWindowsPaths?: typeof hardenWindowsPathsTrusted;
+    run: CommandRunner;
+  },
+): void {
+  if (!registration.taskName) {
+    throw new Error('Windows task registration is missing a task name');
+  }
+  const { fs, run } = dependencies;
+  const definition = win32.join(
+    win32.dirname(registration.unitPath),
+    `.${registration.taskName.replaceAll('\\', '')}.${process.pid}.${randomUUID()}.xml`,
+  );
+  try {
+    writeTaskDefinition(
+      fs,
+      definition,
+      renderWindowsTaskXml(registration.unitPath, currentWindowsSid(run)),
+    );
+    (dependencies.hardenWindowsPaths ?? hardenWindowsPathsTrusted)(run, [
+      { kind: 'file', path: definition },
+    ]);
+    requireSuccess(
+      'schtasks create',
+      run(windowsSystemUtilityPath('schtasks'), [
+        '/Create',
+        '/TN',
+        registration.taskName,
+        '/XML',
+        definition,
+        '/F',
+      ]),
+      ADMINISTRATOR_TASK_HINT,
+    );
+  } finally {
+    fs.rmSync(definition, { force: true });
+  }
 }
 
 export function windowsRegistration(
@@ -214,7 +349,11 @@ function taskIdentityMismatches(
   const argumentsText = xmlOutput.match(
     /<Arguments>([\s\S]*?)<\/Arguments>/iu,
   )?.[1];
-  const user = xmlOutput.match(/<UserId>([\s\S]*?)<\/UserId>/iu)?.[1];
+  // The trigger names a user too, and in the form it was given; whose rights
+  // the task has is what the principal says.
+  const user = xmlOutput.match(
+    /<Principal\b[^>]*>[\s\S]*?<UserId>([\s\S]*?)<\/UserId>/iu,
+  )?.[1];
   const runLevelIsLimited =
     !/<RunLevel>/iu.test(xmlOutput) ||
     xmlOutput.includes('<RunLevel>LeastPrivilege</RunLevel>');
@@ -319,18 +458,16 @@ function verifiedTaskXml(
   if (!registration.taskName) {
     throw new Error('Windows task registration is missing a task name');
   }
-  const queried = run(windowsSystemUtilityPath('schtasks'), [
-    '/Query',
-    '/TN',
-    registration.taskName,
-    '/XML',
-  ]);
+  const queried = queryTaskXml(run, {
+    ...registration,
+    taskName: registration.taskName,
+  });
   requireSuccess('schtasks query', queried);
-  const identity = currentWindowsIdentity(run);
+  const sid = currentWindowsSid(run);
   const mismatches = taskIdentityMismatches(
     queried.stdout ?? '',
     registration,
-    identity.sid,
+    sid,
   );
   if (mismatches.length > 0) {
     throw new Error(
@@ -500,12 +637,10 @@ export function windowsServiceStatus(
       taskName: null,
     };
   }
-  const queried = dependencies.run(windowsSystemUtilityPath('schtasks'), [
-    '/Query',
-    '/TN',
-    registration.taskName,
-    '/XML',
-  ]);
+  const queried = queryTaskXml(dependencies.run, {
+    ...registration,
+    taskName: registration.taskName,
+  });
   if (queried.error || queried.status === null) {
     return {
       active: null,
@@ -557,9 +692,9 @@ export function windowsServiceStatus(
       taskName: registration.taskName,
     };
   }
-  let identity: WindowsIdentity;
+  let sid: string;
   try {
-    identity = currentWindowsIdentity(dependencies.run);
+    sid = currentWindowsSid(dependencies.run);
   } catch (error) {
     return {
       active: null,
@@ -572,7 +707,7 @@ export function windowsServiceStatus(
   const mismatches = taskIdentityMismatches(
     queried.stdout ?? '',
     registration,
-    identity.sid,
+    sid,
   );
   if (mismatches.length > 0) {
     return {
@@ -636,22 +771,29 @@ function restoreWindowsReplacement(
     dependencies.run,
     [{ kind: 'file', path: registration.unitPath }],
   );
-  dependencies.fs.writeFileSync(rollbackXmlPath, prior.taskXml, {
-    mode: 0o600,
+  // A refused replacement left the task as it was. Whoever may not replace it
+  // may not put it back either, but may start it again.
+  const registered = queryTaskXml(dependencies.run, {
+    ...registration,
+    taskName: registration.taskName,
   });
-  dependencies.fs.chmodSync(rollbackXmlPath, 0o600);
+  const unchanged =
+    registered.status === 0 && registered.stdout === prior.taskXml;
   try {
-    requireSuccess(
-      'schtasks restore',
-      dependencies.run(windowsSystemUtilityPath('schtasks'), [
-        '/Create',
-        '/TN',
-        registration.taskName,
-        '/XML',
-        rollbackXmlPath,
-        '/F',
-      ]),
-    );
+    if (!unchanged) {
+      writeTaskDefinition(dependencies.fs, rollbackXmlPath, prior.taskXml);
+      requireSuccess(
+        'schtasks restore',
+        dependencies.run(windowsSystemUtilityPath('schtasks'), [
+          '/Create',
+          '/TN',
+          registration.taskName,
+          '/XML',
+          rollbackXmlPath,
+          '/F',
+        ]),
+      );
+    }
     let restored = windowsServiceStatus(registration, dependencies);
     if (typeof restored.error === 'string') throw new Error(restored.error);
     if (prior.wasActive) {
@@ -689,6 +831,15 @@ export function installWindowsService(
   const log = logPath(lifecycle, instanceId);
   const serviceDir = win32.dirname(wrapperPath);
   const logDir = win32.dirname(log);
+  const command = renderServiceCommand(location, instanceId, lifecycle, win32);
+  // Only looked at for a `%`. The folder is complete: `resolveServiceCodeLocation`
+  // takes it from the real path of the code.
+  assertNoPercentSign([
+    lifecycle.stationRoot ?? '',
+    lifecycle.baseDir,
+    command.workingDirectory,
+    ...command.argv,
+  ]);
   ensureWindowsDirectoriesTrusted(run, [lifecycle.baseDir, serviceDir, logDir]);
   assertWindowsPathsTrusted(run, manifestCommandTargets(location));
   const existing = windowsServiceStatus(registration, { fs, run });
@@ -748,23 +899,11 @@ export function installWindowsService(
       lifecycle,
       run,
     );
-    requireSuccess(
-      'schtasks create',
-      run(windowsSystemUtilityPath('schtasks'), [
-        '/Create',
-        '/TN',
-        taskName,
-        '/TR',
-        renderWindowsTaskInvocation(wrapperPath),
-        '/SC',
-        'ONLOGON',
-        '/RL',
-        'LIMITED',
-        '/RU',
-        currentWindowsIdentity(run).account,
-        '/F',
-      ]),
-    );
+    registerWindowsTask(registration, {
+      fs,
+      hardenWindowsPaths: hardenPaths,
+      run,
+    });
     applyWindowsTaskSettings(registration, run);
     // Task registration can take long enough for a writable command path to
     // change. Recheck the full control/execution boundary immediately before
@@ -825,6 +964,7 @@ export function uninstallWindowsService(
           '/TN',
           registration.taskName,
         ]),
+        ADMINISTRATOR_TASK_HINT,
       );
     }
     requireSuccess(
@@ -835,6 +975,7 @@ export function uninstallWindowsService(
         registration.taskName,
         '/F',
       ]),
+      ADMINISTRATOR_TASK_HINT,
     );
   }
   const after = windowsServiceStatus(registration, dependencies);
@@ -893,5 +1034,6 @@ export function stopWindowsService(
       '/TN',
       registration.taskName,
     ]),
+    ADMINISTRATOR_TASK_HINT,
   );
 }

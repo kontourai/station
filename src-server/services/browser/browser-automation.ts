@@ -111,6 +111,9 @@ export type BrowserToolRefusalCode =
   | 'not-selectable'
   | 'not-visible'
   | 'outside-viewport'
+  // The page changed its size since the agent's last answer, so a position
+  // from before is somewhere else now. Nothing was done to the page.
+  | 'page-resized'
   | 'obscured'
   | 'focus-moved'
   | 'timeout'
@@ -262,6 +265,27 @@ const LOCATOR_MAX = 2_000;
 const REF_PATTERN = /^e[1-9][0-9]{0,5}$/;
 /** One CDP step (a read, a scroll, a focus) may take at most this long. */
 const STEP_DEADLINE_MS = 5_000;
+/** The layout an agent's positions go by, and how it was told. */
+interface ToldSize {
+  layout: string;
+  text: string;
+}
+
+/** All that moves what is on a page: its size, density, layout and zoom. */
+const layoutOf = ({
+  viewport,
+  zoomFactor,
+}: Pick<BrowserSessionRecord, 'viewport' | 'zoomFactor'>) =>
+  JSON.stringify([
+    viewport.width,
+    viewport.height,
+    viewport.deviceScaleFactor,
+    viewport.mobile === true,
+    zoomFactor ?? 1,
+  ]);
+
+/** For how many pages of agents the last told size is remembered. */
+const TOLD_SIZES_MAX = 500;
 /** A navigation, reload or viewport change may take at most this long. */
 const NAVIGATE_DEADLINE_MS = 30_000;
 const URL_MAX = 2_048;
@@ -619,6 +643,8 @@ export interface BrowserAutomationDeps {
    * modal, and the answer is theirs. Absent: never.
    */
   dialogWaitingForPerson?(browserSessionId: string): boolean;
+  /** The size of the pane a person has the page open in, if any. */
+  personPane?(browserSessionId: string): BrowserViewport | undefined;
   settings: Pick<BrowserProjectSettingsStore, 'evaluateAllowed'>;
   /** Playwright's injected-script installer; undefined when unavailable. */
   locatorEngine(): Promise<string | undefined>;
@@ -759,6 +785,8 @@ const ACTIVE_ELEMENT = `${PROTO_GET('Document', 'activeElement')}.call(document)
 
 export class BrowserAutomation {
   private readonly chains = createKeyedSerialQueue();
+  /** agent and page → the size its last answer went by. */
+  private readonly toldSizes = new Map<string, ToldSize>();
   /** Ref tables by agent session AND browser session (N4). */
   private readonly snapshots = new Map<string, SnapshotTable>();
   private readonly worlds = new Map<string, IsolatedWorld>();
@@ -820,11 +848,151 @@ export class BrowserAutomation {
     });
   }
 
+  /** After a person, an agent goes on at the size it had chosen itself. */
+  private async ownSizeBack(
+    authority: BrowserAgentAuthority,
+    selected: Selected,
+  ): Promise<void> {
+    const { agentSize, browserSessionId } = selected.record;
+    if (
+      !agentSize ||
+      this.entryFor(selected.record)?.lease.snapshot().holder?.kind === 'human'
+    )
+      return;
+    await this.deps.sessions
+      .setViewport(browserSessionId, agentSize, {
+        actor: authority.actor,
+        generation: selected.live.generation,
+        chosen: 'agent',
+      })
+      .catch(() => {});
+  }
+
+  /** What an agent's positions on this page go by from now on. */
+  private tell(
+    authority: BrowserAgentAuthority,
+    session: Pick<
+      BrowserSessionRecord,
+      'browserSessionId' | 'viewport' | 'zoomFactor'
+    >,
+    shown: { width: number; height: number } = session.viewport,
+  ): void {
+    const key = JSON.stringify([authority.sessionId, session.browserSessionId]);
+    this.toldSizes.delete(key);
+    this.toldSizes.set(key, {
+      layout: layoutOf(session),
+      text: `${Math.round(shown.width)} × ${Math.round(shown.height)}`,
+    });
+    if (this.toldSizes.size > TOLD_SIZES_MAX)
+      this.toldSizes.delete(this.toldSizes.keys().next().value!);
+  }
+
+  private told(
+    authority: BrowserAgentAuthority,
+    browserSessionId: string,
+  ): ToldSize | undefined {
+    return this.toldSizes.get(
+      JSON.stringify([authority.sessionId, browserSessionId]),
+    );
+  }
+
+  /**
+   * The size positions count in: CSS pixels of the visible page, which page
+   * zoom and a phone layout make different from the session's own size.
+   */
+  private async shownSize(
+    selected: Selected,
+  ): Promise<{ width: number; height: number }> {
+    const { visualWidth: width, visualHeight: height } = await this.viewport(
+      this.reader(selected),
+    ).catch(() => ({ visualWidth: 0, visualHeight: 0 }));
+    return width > 0 && height > 0
+      ? { width, height }
+      : selected.record.viewport;
+  }
+
+  /**
+   * A position from before a size change would land on something else, so it
+   * is refused before the page is touched.
+   */
+  private async refuseOldPosition(
+    authority: BrowserAgentAuthority,
+    selected: Selected,
+    targets: readonly BrowserActionTarget[],
+  ): Promise<BrowserToolRefusal | undefined> {
+    const id = selected.record.browserSessionId;
+    const told = this.told(authority, id);
+    const now = this.deps.sessions.getSession(id);
+    if (
+      !now ||
+      told?.layout === layoutOf(now) ||
+      !targets.some((target) => 'x' in target)
+    )
+      return undefined;
+    const shown = await this.shownSize(selected);
+    this.tell(authority, now, shown);
+    const pageSize = {
+      width: Math.round(shown.width),
+      height: Math.round(shown.height),
+    };
+    // Nothing told: Station restarted, or the chat goes on in a new run. The
+    // agent may still go by a position from before that.
+    const why = told
+      ? `The page is ${pageSize.width} × ${pageSize.height} now; it was ${told.text}. That position is somewhere else now`
+      : `The page is ${pageSize.width} × ${pageSize.height}. You have not looked at it in this run, and it may have changed`;
+    return refuse(
+      'page-resized',
+      `${why}, so nothing was done. Take a browser_snapshot and use a new position or a ref.`,
+      { pageSize },
+    );
+  }
+
+  /** An answer names the page's size when it is not the one last told. */
+  private async withSize<T extends object>(
+    authority: BrowserAgentAuthority,
+    selected: Selected,
+    before: string,
+    result: BrowserToolResult<T>,
+  ): Promise<BrowserToolResult<T>> {
+    const id = selected.record.browserSessionId;
+    const now = this.deps.sessions.getSession(id);
+    if (!result.ok || !now) return result;
+    const told = this.told(authority, id);
+    const layout = layoutOf(now);
+    const during = layout !== before;
+    if (!during && told?.layout === layout) return result;
+    // An answer that shows no size tells none: a position is refused once.
+    if (!during && !told && !('viewport' in result)) return result;
+    if (!during && 'viewport' in result) {
+      this.tell(authority, now);
+      return result;
+    }
+    const shown = await this.shownSize(selected);
+    this.tell(authority, now, shown);
+    const size = `${Math.round(shown.width)} × ${Math.round(shown.height)}`;
+    return {
+      ...result,
+      pageSize: {
+        width: Math.round(shown.width),
+        height: Math.round(shown.height),
+      },
+      pageSizeNote: during
+        ? `The page changed to ${size} while this ran, so what it returned may be from before. Positions from before no longer hold.`
+        : `The page is ${size} now; it was ${told?.text}. Positions from before no longer hold.`,
+    };
+  }
+
   /** Select, serialize and map failures to typed refusals. */
   private withLive<T extends object>(
     authority: BrowserAgentAuthority,
     browserSessionId: unknown,
     run: (selected: Selected) => Promise<BrowserToolResult<T>>,
+    options: {
+      /** Where the action lands; positions must be from the current layout. */
+      at?: readonly BrowserActionTarget[];
+      /** The action sets the size itself. */
+      resizes?: true;
+    } = {},
   ): Promise<BrowserToolResult<T>> {
     const first = this.select(authority, browserSessionId);
     if ('ok' in first) return Promise.resolve(first);
@@ -846,8 +1014,24 @@ export class BrowserAutomation {
           ),
         );
       try {
-        const result = await run(selected);
-        // Taken back from this chat meanwhile: nothing read of it is given.
+        if (!options.resizes) await this.ownSizeBack(authority, selected);
+        const moved = await this.refuseOldPosition(
+          authority,
+          selected,
+          options.at ?? [],
+        );
+        const before = layoutOf(
+          this.deps.sessions.getSession(first.browserSessionId) ??
+            selected.record,
+        );
+        let result = moved ?? (await run(selected));
+        if (options.resizes) {
+          const now = this.deps.sessions.getSession(first.browserSessionId);
+          if (result.ok && now) this.tell(authority, now);
+        } else if (!moved)
+          result = await this.withSize(authority, selected, before, result);
+        // Taken back from this chat meanwhile: nothing read of it is given,
+        // its size neither. Asked last, after everything that waits.
         const still = this.select(authority, first.browserSessionId);
         if ('ok' in still) return still;
         return this.noteRefusal(authority, first.browserSessionId, result);
@@ -1555,6 +1739,7 @@ export class BrowserAutomation {
       .sort(compareNewestCreated);
     const sessions = remaining.slice(0, limit);
     const last = sessions.at(-1);
+    for (const session of sessions) this.tell(authority, session);
     return {
       ok: true as const,
       sessions: sessions.map((session) => {
@@ -1694,6 +1879,7 @@ export class BrowserAutomation {
               'not-live',
               `The browser session is ${current.state} and cannot be reopened. Open a new one.`,
             );
+          this.tell(authority, current);
           return {
             ok: true as const,
             session: current,
@@ -1718,12 +1904,14 @@ export class BrowserAutomation {
       const reuse = same
         ? this.deps.sessions.getSession(same.browserSessionId)
         : undefined;
-      if (reuse)
+      if (reuse) {
+        this.tell(authority, reuse);
         return {
           ok: true,
           session: reuse,
           reused: true,
         };
+      }
       const session = await this.deps.sessions.createSession({
         projectId: authority.projectId,
         projectSlug: input.projectSlug,
@@ -1733,6 +1921,7 @@ export class BrowserAutomation {
         ...(input.viewport ? { viewport: input.viewport } : {}),
         threadId: authority.threadId,
       });
+      this.tell(authority, session);
       return { ok: true, session, reused: false };
     } catch (error) {
       return mapFailure(error);
@@ -1780,32 +1969,48 @@ export class BrowserAutomation {
   async resize(
     authority: BrowserAgentAuthority,
     browserSessionId: unknown,
-    viewport: BrowserViewport,
+    size: BrowserViewport | 'fit',
   ) {
-    if (!isValidBrowserViewport(viewport))
+    const viewport =
+      size !== 'fit'
+        ? size
+        : typeof browserSessionId === 'string'
+          ? this.deps.personPane?.(browserSessionId)
+          : undefined;
+    if (size === 'fit' && !viewport)
+      return refuse(
+        'invalid-request',
+        'Nobody has this page open, so there is no screen to fit. Give a width and height, or a preset.',
+      );
+    if (!viewport || !isValidBrowserViewport(viewport))
       return refuse(
         'invalid-request',
         'That viewport is not valid (100–4096 CSS px, scale 0.5–4).',
       );
-    return this.withLive(authority, browserSessionId, (selected) =>
-      this.withControl<{ viewport: BrowserViewport }>(
-        authority,
-        selected,
-        async (control) => {
-          const session = await control.guard(() =>
-            this.deps.sessions.setViewport(
-              selected.record.browserSessionId,
-              viewport,
-              {
-                actor: authority.actor,
-                generation: selected.live.generation,
-                guard: control.check,
-              },
-            ),
-          );
-          return { ok: true, viewport: session.viewport };
-        },
-      ),
+    return this.withLive(
+      authority,
+      browserSessionId,
+      (selected) =>
+        this.withControl<{ viewport: BrowserViewport }>(
+          authority,
+          selected,
+          async (control) => {
+            const session = await control.guard(() =>
+              this.deps.sessions.setViewport(
+                selected.record.browserSessionId,
+                viewport,
+                {
+                  actor: authority.actor,
+                  generation: selected.live.generation,
+                  chosen: size === 'fit' ? 'fit' : 'agent',
+                  guard: control.check,
+                },
+              ),
+            );
+            return { ok: true, viewport: session.viewport };
+          },
+        ),
+      { resizes: true },
     );
   }
 
@@ -2034,58 +2239,62 @@ export class BrowserAutomation {
       );
     const bad = validateTarget(target);
     if (bad) return bad;
-    return this.withLive(authority, browserSessionId, (selected) =>
-      this.withControl<{ clicked: string }>(
-        authority,
-        selected,
-        async (control) => {
-          const point = await this.targetPoint(
-            authority,
-            selected,
-            target,
-            control.send,
-            { hitTest: true },
-          );
-          // The pointer arrives first and ALONE, then the target is
-          // hit-tested again, then it is pressed (review D2): a page that
-          // moves something over the target when the pointer arrives is
-          // caught before the press, not after.
-          await control.dispatch([
-            { kind: 'pointer', type: 'move', x: point.x, y: point.y },
-          ]);
-          if (point.backendNodeId !== undefined)
-            await this.assertHits(
+    return this.withLive(
+      authority,
+      browserSessionId,
+      (selected) =>
+        this.withControl<{ clicked: string }>(
+          authority,
+          selected,
+          async (control) => {
+            const point = await this.targetPoint(
+              authority,
               selected,
+              target,
               control.send,
-              point.backendNodeId,
-              point,
+              { hitTest: true },
             );
-          const events: LiveSurfaceInput[] = [];
-          for (let n = 1; n <= clickCount; n += 1)
-            events.push(
-              {
-                kind: 'pointer',
-                type: 'down',
-                x: point.x,
-                y: point.y,
-                button,
-                clickCount: n,
-              },
-              {
-                kind: 'pointer',
-                type: 'up',
-                x: point.x,
-                y: point.y,
-                button,
-                clickCount: n,
-              },
-            );
-          await control.dispatch(events);
-          this.publishPointer(selected, 'click', point);
-          this.record(authority, selected, 'clicked', point.label);
-          return { ok: true, clicked: point.label };
-        },
-      ),
+            // The pointer arrives first and ALONE, then the target is
+            // hit-tested again, then it is pressed (review D2): a page that
+            // moves something over the target when the pointer arrives is
+            // caught before the press, not after.
+            await control.dispatch([
+              { kind: 'pointer', type: 'move', x: point.x, y: point.y },
+            ]);
+            if (point.backendNodeId !== undefined)
+              await this.assertHits(
+                selected,
+                control.send,
+                point.backendNodeId,
+                point,
+              );
+            const events: LiveSurfaceInput[] = [];
+            for (let n = 1; n <= clickCount; n += 1)
+              events.push(
+                {
+                  kind: 'pointer',
+                  type: 'down',
+                  x: point.x,
+                  y: point.y,
+                  button,
+                  clickCount: n,
+                },
+                {
+                  kind: 'pointer',
+                  type: 'up',
+                  x: point.x,
+                  y: point.y,
+                  button,
+                  clickCount: n,
+                },
+              );
+            await control.dispatch(events);
+            this.publishPointer(selected, 'click', point);
+            this.record(authority, selected, 'clicked', point.label);
+            return { ok: true, clicked: point.label };
+          },
+        ),
+      { at: [target] },
     );
   }
 
@@ -2096,26 +2305,30 @@ export class BrowserAutomation {
   ) {
     const bad = validateTarget(target);
     if (bad) return bad;
-    return this.withLive(authority, browserSessionId, (selected) =>
-      this.withControl<{ hovered: string }>(
-        authority,
-        selected,
-        async (control) => {
-          const point = await this.targetPoint(
-            authority,
-            selected,
-            target,
-            control.send,
-            { hitTest: true },
-          );
-          await control.dispatch([
-            { kind: 'pointer', type: 'move', x: point.x, y: point.y },
-          ]);
-          this.publishPointer(selected, 'hover', point);
-          this.record(authority, selected, 'hovered', point.label);
-          return { ok: true, hovered: point.label };
-        },
-      ),
+    return this.withLive(
+      authority,
+      browserSessionId,
+      (selected) =>
+        this.withControl<{ hovered: string }>(
+          authority,
+          selected,
+          async (control) => {
+            const point = await this.targetPoint(
+              authority,
+              selected,
+              target,
+              control.send,
+              { hitTest: true },
+            );
+            await control.dispatch([
+              { kind: 'pointer', type: 'move', x: point.x, y: point.y },
+            ]);
+            this.publishPointer(selected, 'hover', point);
+            this.record(authority, selected, 'hovered', point.label);
+            return { ok: true, hovered: point.label };
+          },
+        ),
+      { at: [target] },
     );
   }
 
@@ -2128,83 +2341,87 @@ export class BrowserAutomation {
   ) {
     const bad = validateTarget(source) ?? validateTarget(target);
     if (bad) return bad;
-    return this.withLive(authority, browserSessionId, (selected) =>
-      this.withControl<{ dragged: true }>(
-        authority,
-        selected,
-        async (control) => {
-          // Resolve the destination first: scrolling it must not invalidate the source point.
-          await this.targetPoint(authority, selected, target, control.send, {
-            hitTest: true,
-          });
-          const start = await this.targetPoint(
-            authority,
-            selected,
-            source,
-            control.send,
-            { hitTest: true },
-          );
-          await control.dispatch([
-            { kind: 'pointer', type: 'move', x: start.x, y: start.y },
-          ]);
-          if (start.backendNodeId !== undefined)
-            await this.assertHits(
+    return this.withLive(
+      authority,
+      browserSessionId,
+      (selected) =>
+        this.withControl<{ dragged: true }>(
+          authority,
+          selected,
+          async (control) => {
+            // Resolve the destination first: scrolling it must not invalidate the source point.
+            await this.targetPoint(authority, selected, target, control.send, {
+              hitTest: true,
+            });
+            const start = await this.targetPoint(
+              authority,
               selected,
+              source,
               control.send,
-              start.backendNodeId,
-              start,
+              { hitTest: true },
             );
-          // Re-resolving an offscreen destination can scroll the source away. Refuse
-          // that case before pressing; this operation requires both ends in view.
-          const end = await this.targetPoint(
-            authority,
-            selected,
-            target,
-            control.send,
-            { hitTest: true },
-          );
-          if (start.backendNodeId !== undefined)
-            await this.assertHits(
+            await control.dispatch([
+              { kind: 'pointer', type: 'move', x: start.x, y: start.y },
+            ]);
+            if (start.backendNodeId !== undefined)
+              await this.assertHits(
+                selected,
+                control.send,
+                start.backendNodeId,
+                start,
+              );
+            // Re-resolving an offscreen destination can scroll the source away. Refuse
+            // that case before pressing; this operation requires both ends in view.
+            const end = await this.targetPoint(
+              authority,
               selected,
+              target,
               control.send,
-              start.backendNodeId,
-              start,
+              { hitTest: true },
             );
-          await control.dispatch([
-            {
-              kind: 'pointer',
-              type: 'down',
-              x: start.x,
-              y: start.y,
-              button: 'left',
-            },
-          ]);
-          const moves: LiveSurfaceInput[] = [];
-          for (let step = 1; step <= 12; step += 1)
+            if (start.backendNodeId !== undefined)
+              await this.assertHits(
+                selected,
+                control.send,
+                start.backendNodeId,
+                start,
+              );
+            await control.dispatch([
+              {
+                kind: 'pointer',
+                type: 'down',
+                x: start.x,
+                y: start.y,
+                button: 'left',
+              },
+            ]);
+            const moves: LiveSurfaceInput[] = [];
+            for (let step = 1; step <= 12; step += 1)
+              moves.push({
+                kind: 'pointer',
+                type: 'move',
+                x: start.x + ((end.x - start.x) * step) / 12,
+                y: start.y + ((end.y - start.y) * step) / 12,
+              });
             moves.push({
               kind: 'pointer',
-              type: 'move',
-              x: start.x + ((end.x - start.x) * step) / 12,
-              y: start.y + ((end.y - start.y) * step) / 12,
+              type: 'up',
+              x: end.x,
+              y: end.y,
+              button: 'left',
             });
-          moves.push({
-            kind: 'pointer',
-            type: 'up',
-            x: end.x,
-            y: end.y,
-            button: 'left',
-          });
-          await control.dispatch(moves);
-          this.publishPointer(selected, 'drag', end);
-          this.record(
-            authority,
-            selected,
-            'dragged',
-            `${start.label} → ${end.label}`,
-          );
-          return { ok: true, dragged: true };
-        },
-      ),
+            await control.dispatch(moves);
+            this.publishPointer(selected, 'drag', end);
+            this.record(
+              authority,
+              selected,
+              'dragged',
+              `${start.label} → ${end.label}`,
+            );
+            return { ok: true, dragged: true };
+          },
+        ),
+      { at: [source, target] },
     );
   }
 
@@ -2540,67 +2757,71 @@ export class BrowserAutomation {
       );
     const bad = input.target ? validateTarget(input.target) : undefined;
     if (bad) return bad;
-    return this.withLive(authority, browserSessionId, (selected) =>
-      this.withControl<{ scrollX: number; scrollY: number }>(
-        authority,
-        selected,
-        async (control) => {
-          let label: string;
-          if (
-            input.target &&
-            !('x' in input.target) &&
-            deltaX === 0 &&
-            deltaY === 0
-          ) {
-            // Scroll the element into view, nothing more.
-            const point = await this.targetPoint(
-              authority,
-              selected,
-              input.target,
-              control.send,
-              { hitTest: false },
-            );
-            label = `${point.label} into view`;
-          } else {
-            let point: { x: number; y: number };
-            if (input.target) {
-              point = await this.targetPoint(
+    return this.withLive(
+      authority,
+      browserSessionId,
+      (selected) =>
+        this.withControl<{ scrollX: number; scrollY: number }>(
+          authority,
+          selected,
+          async (control) => {
+            let label: string;
+            if (
+              input.target &&
+              !('x' in input.target) &&
+              deltaX === 0 &&
+              deltaY === 0
+            ) {
+              // Scroll the element into view, nothing more.
+              const point = await this.targetPoint(
                 authority,
                 selected,
                 input.target,
                 control.send,
                 { hitTest: false },
               );
+              label = `${point.label} into view`;
             } else {
-              const view = await this.viewport(control.send);
-              point = {
-                x: Math.round(view.offsetX + view.visualWidth / 2),
-                y: Math.round(view.offsetY + view.visualHeight / 2),
-              };
+              let point: { x: number; y: number };
+              if (input.target) {
+                point = await this.targetPoint(
+                  authority,
+                  selected,
+                  input.target,
+                  control.send,
+                  { hitTest: false },
+                );
+              } else {
+                const view = await this.viewport(control.send);
+                point = {
+                  x: Math.round(view.offsetX + view.visualWidth / 2),
+                  y: Math.round(view.offsetY + view.visualHeight / 2),
+                };
+              }
+              await control.dispatch([
+                {
+                  kind: 'pointer',
+                  type: 'wheel',
+                  x: point.x,
+                  y: point.y,
+                  deltaX,
+                  deltaY,
+                },
+              ]);
+              label = `by ${deltaX},${deltaY}`;
             }
-            await control.dispatch([
-              {
-                kind: 'pointer',
-                type: 'wheel',
-                x: point.x,
-                y: point.y,
-                deltaX,
-                deltaY,
-              },
-            ]);
-            label = `by ${deltaX},${deltaY}`;
-          }
-          const position = await control.send<{
-            cssVisualViewport?: { pageX?: number; pageY?: number };
-          }>('Page.getLayoutMetrics', {});
-          this.record(authority, selected, 'scrolled', label);
-          return {
-            ok: true,
-            scrollX: position?.cssVisualViewport?.pageX ?? 0,
-            scrollY: position?.cssVisualViewport?.pageY ?? 0,
-          };
-        },
-      ),
+            const position = await control.send<{
+              cssVisualViewport?: { pageX?: number; pageY?: number };
+            }>('Page.getLayoutMetrics', {});
+            this.record(authority, selected, 'scrolled', label);
+            return {
+              ok: true,
+              scrollX: position?.cssVisualViewport?.pageX ?? 0,
+              scrollY: position?.cssVisualViewport?.pageY ?? 0,
+            };
+          },
+        ),
+      { at: input.target ? [input.target] : [] },
     );
   }
 
@@ -3147,6 +3368,11 @@ function mapFailure(error: unknown): BrowserToolRefusal {
         );
       case 'invalid-viewport':
         return refuse('invalid-request', 'That viewport is not valid.');
+      case 'page-busy':
+        return refuse(
+          'timeout',
+          'The page did not answer in time (it may be busy running its own script), so its size was not changed. Try again later, or reload it with browser_navigate action "reload".',
+        );
       case 'no-history-entry':
         return refuse('no-history-entry', error.message);
       case 'not-found':

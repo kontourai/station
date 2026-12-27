@@ -61,6 +61,7 @@ import {
   publishActiveLocalStation,
   removeOwnedActiveLocalStation,
 } from '@kontourai/station-shared/active-local-station';
+import { rmDirSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
 import { readGitHeadSha, resolveGitInfo } from '@kontourai/station-shared/git';
 import {
   configureHttpKeepAlive,
@@ -73,6 +74,7 @@ import {
   reconcileStaleInstance,
   removeOwnedInstance,
   resolveInstanceRegistryPath,
+  stationRunningOn,
 } from '@kontourai/station-shared/instance-registry';
 import {
   acquireFileMutationLock,
@@ -89,7 +91,6 @@ import {
   packagedInstallerCommand,
 } from '@kontourai/station-shared/prebuilt-archive';
 import {
-  birthProvesReuse,
   lookupProcessBirthFingerprint,
   resolveWindowsBirthHelper,
 } from '@kontourai/station-shared/process-identity';
@@ -147,7 +148,19 @@ import {
   WINDOWS_TRUST_COMMAND_TIMEOUT_MS,
   windowsSystemUtilityPath,
 } from '@kontourai/station-shared/windows-path-trust';
-import { WORKLOAD_HOST_BUNDLE_NAME } from '@kontourai/station-supervisor/protocol';
+import { homeIsLocked } from '@kontourai/station-supervisor/home-lock';
+import {
+  type StartProgressMessage,
+  supervisorRunDir,
+  WORKLOAD_HOST_BUNDLE_NAME,
+} from '@kontourai/station-supervisor/protocol';
+import {
+  readStartRecord,
+  START_FAILED_ADVICE,
+  type StartRecord,
+  startRecordPath,
+  TELL_AFTER_FAILED_STARTS,
+} from '@kontourai/station-supervisor/start-record';
 import { isLoopbackHost, planWatchChildren } from './dev-watch.js';
 import {
   CWD,
@@ -207,6 +220,7 @@ import {
   projectsOutsideHome,
 } from './projects-outside-home.js';
 import { refuseStrandsRuntimeEnvironment } from './retired-features-option.js';
+import { describeHomeInUse, freeStationPorts } from './second-station.js';
 import type { CommandRunner } from './service.js';
 import {
   renderServiceStatusCommand,
@@ -290,6 +304,8 @@ interface UiServerDeps {
   /** Backend-owned HTML paths that bypass the navigation SPA fallback. */
   backendNavigationPrefixes?: string[];
   readinessFile?: string;
+  /** What the supervisor writes about failed starts (`start-record.ts`). */
+  startRecordFile?: string;
   /**
    * The boot identity the backend must answer with. `supervised`: the backend
    * runs under the process supervisor, whose handoffs may serve a rebuilt
@@ -397,6 +413,7 @@ function createUiRequestHandler(
     backendExcludedPrefixes = [],
     backendNavigationPrefixes = [],
     readinessFile,
+    startRecordFile,
     identity,
     internalApiToken,
     trustedTailscaleServeOrigin,
@@ -697,7 +714,34 @@ function createUiRequestHandler(
       'Content-Type': 'application/json',
       ...(upload ? { Connection: 'close' } : {}),
     });
-    res.end(JSON.stringify({ ready: false, status: 'unavailable' }));
+    res.end(JSON.stringify(unavailableBody()));
+  };
+  // Until the host has answered once since this process began, it is
+  // starting: a page that opens now was never connected.
+  let hostAnswered = false;
+  /** Why earlier starts failed, once there were a few; a person reads it. */
+  const failedStarts = (): string | undefined => {
+    if (!startRecordFile) return undefined;
+    try {
+      const record = JSON.parse(fs.readFileSync(startRecordFile, 'utf8'));
+      return record.version === 1 &&
+        record.failures >= 3 &&
+        typeof record.says === 'string'
+        ? record.says.slice(0, 300)
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const unavailableBody = () => {
+    if (hostAnswered) return { ready: false, status: 'unavailable' };
+    const says = failedStarts();
+    return {
+      ready: false,
+      status: 'unavailable',
+      starting: true,
+      ...(says ? { failedStarts: says } : {}),
+    };
   };
   const proxyToBackend = (
     req: import('node:http').IncomingMessage,
@@ -802,6 +846,7 @@ function createUiRequestHandler(
             return;
           }
           upstreamResponded = true;
+          hostAnswered = true;
           // The idle timeout above exists to bound the connection/header
           // phase against a wedged upstream — it must not keep running once a
           // genuine streaming response is underway, or it will always lose
@@ -1175,6 +1220,7 @@ function createUiRequestHandler(
     const finish = (state: 'ready' | 'degraded' | 'unavailable') => {
       if (settled) return;
       settled = true;
+      if (state === 'ready') hostAnswered = true;
       if (deadline) clearTimeout(deadline);
       respond(state);
     };
@@ -1274,8 +1320,14 @@ function createUiRequestHandler(
     });
     res.end(
       html
-        ? '<!doctype html><title>Station recovering</title><main><h1>Station is recovering</h1><p>Please retry shortly.</p></main>'
-        : JSON.stringify({ ready: false, status: 'unavailable' }),
+        ? hostAnswered
+          ? '<!doctype html><meta http-equiv="refresh" content="3"><title>Station recovering</title><main><h1>Station is recovering</h1><p>This page opens by itself.</p></main>'
+          : '<!doctype html><meta http-equiv="refresh" content="3"><title>Station is starting</title><main><h1>Station is starting</h1><p>This page opens by itself.</p>' +
+            (failedStarts() ?? '')
+              .replace(/[&<>]/g, (char) => `&#${char.charCodeAt(0)};`)
+              .replace(/^(.+)$/, '<p>$1</p>') +
+            '</main>'
+        : JSON.stringify(unavailableBody()),
     );
   };
   return (
@@ -1497,6 +1549,7 @@ export function buildUiServerScript(opts: {
   uiPort: number;
   host?: string;
   readinessFile?: string;
+  startRecordFile?: string;
   identity?: SupervisedBootIdentity;
   hostedTenantAuthorities?: Record<string, string>;
   /** Exit when the IPC channel from the launcher that started it closes. */
@@ -1520,7 +1573,7 @@ export function buildUiServerScript(opts: {
   return `
     ${nameHelperShim}
     const http=require('http'),crypto=require('crypto'),fs=require('fs'),path=require('path');
-    const {dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,immutableAssetPattern,readinessFile,identity,guardFallbackDirectory,stagedGuard,workerExecutable,workerArguments,workerTimeoutMs,hostedTenantAuthorities,mediaUploadPolicies,uiPort,host}=${JSON.stringify(
+    const {dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,immutableAssetPattern,readinessFile,startRecordFile,identity,guardFallbackDirectory,stagedGuard,workerExecutable,workerArguments,workerTimeoutMs,hostedTenantAuthorities,mediaUploadPolicies,uiPort,host}=${JSON.stringify(
       {
         dir: opts.uiDir,
         mime: UI_MIME_TYPES,
@@ -1531,6 +1584,7 @@ export function buildUiServerScript(opts: {
         backendNavigationPrefixes: UI_PROXY_BACKEND_NAVIGATION_PREFIXES,
         immutableAssetPattern: UI_IMMUTABLE_ASSET_PATTERN.source,
         readinessFile: opts.readinessFile,
+        startRecordFile: opts.startRecordFile,
         identity: opts.identity,
         guardFallbackDirectory: import.meta.dirname,
         stagedGuard:
@@ -1557,7 +1611,7 @@ export function buildUiServerScript(opts: {
     const classifyMediaUpload=${mediaUploadPolicy.toString()};
     const uploadPolicy=(method,path)=>classifyMediaUpload(method,path,mediaUploadPolicies);
     const uiRequestHandler=(deps)=>(${createUiRequestHandler.toString()})(deps,uploadPolicy);
-    const server=http.createServer(uiRequestHandler({http,crypto,fs,path,dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,readinessFile,identity,internalApiToken,trustedTailscaleServeOrigin,hostedTenantAuthorities,immutableAsset,documentCsp,readPrivateReadiness}));
+    const server=http.createServer(uiRequestHandler({http,crypto,fs,path,dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,readinessFile,startRecordFile,identity,internalApiToken,trustedTailscaleServeOrigin,hostedTenantAuthorities,immutableAsset,documentCsp,readPrivateReadiness}));
     server.once('close',()=>readinessReader?.close());
     process.once('exit',()=>readinessReader?.close());
     (${configureHttpReceive.toString()})(server,uploadPolicy,mediaUploadPolicies.walkthrough.totalMs);
@@ -1671,6 +1725,8 @@ interface InstanceSelector {
 }
 
 export interface StartOptions extends InstanceSelector {
+  /** The server said that its start moved on (`service run` only). */
+  onStartProgress?: (limitMs: number | undefined) => void;
   safeMode?: boolean;
   /** Extra pairing-trust origins merged into ALLOWED_ORIGINS (#1672). */
   allowedOrigins?: string[];
@@ -1693,7 +1749,8 @@ export interface StartOptions extends InstanceSelector {
   // default is to REFUSE a genuinely-new start on a shared home: the stores
   // are not multi-writer safe (station#2252, by decision), so same-home is
   // silent data loss, and #2955's warning proved warnings get scrolled past.
-  allowSharedHome?: boolean;
+  /** Nobody named a port, and the home isn't the usual one: take free ones. */
+  chooseFreePorts?: boolean;
   intent?: StopIntent;
   rotateLogOnRestart?: boolean;
   homeSource?: LifecycleHomeSource;
@@ -1703,6 +1760,8 @@ export interface StartOptions extends InstanceSelector {
   readinessFile?: string;
   /** Present only for `station service run`, never ordinary `station start`. */
   supervisorPid?: number;
+  /** With `supervisorPid`: whether another Station uses the home; it knows its own entry. */
+  homeIsTaken?: () => boolean;
   /**
    * With `supervisorPid`: that launcher's own process start fingerprint,
    * resolved by the launcher on its own-process budget and asked for only
@@ -3091,112 +3150,6 @@ function assertNoPortConflicts(
 }
 
 /**
- * Refuse, before anything binds, a port band another live instance published
- * to this home's registry (station#3253). `assertNoPortConflicts` only sees
- * the records of THIS checkout; an instance started from another checkout on
- * the same home is visible only here. A start that lost such a port race used
- * to leave its own record claiming the sibling's ports.
- *
- * A registry that cannot be read is not evidence of a collision, so it is
- * skipped here; `collectSharedHomeInstances` already reports it.
- */
-function assertNoRegistryPortConflicts(
-  instanceId: string,
-  projectHome: string,
-  serverPort: number,
-  uiPort: number,
-  consentPort: number,
-): void {
-  const requested = new Set(
-    getInstanceServicePorts({ serverPort, uiPort, consentPort }),
-  );
-  const conflicts: string[] = [];
-  try {
-    if (!existsSync(resolveInstanceRegistryPath(projectHome))) return;
-    for (const [id, instance] of Object.entries(
-      readInstanceRegistry(projectHome).instances,
-    )) {
-      if (id === instanceId) continue;
-      if (typeof instance.pid !== 'number' || !isProcessAlive(instance.pid))
-        continue;
-      if (birthProvesReuse(instance.birth, instance.pid)) continue;
-      const band = [
-        instance.port,
-        instance.port + 2,
-        instance.consentPort ?? instance.port + 3,
-        ...(instance.uiPort === undefined ? [] : [instance.uiPort]),
-      ];
-      const shared = band.filter((port) => requested.has(port));
-      if (shared.length === 0) continue;
-      conflicts.push(
-        `  - ${describeSharedHomeInstance({ id, port: instance.port, type: instance.type, checkout: instance.checkout })} reserves ports ${[...new Set(band)].join(', ')} (overlap: ${[...new Set(shared)].join(', ')})`,
-      );
-    }
-  } catch {
-    return;
-  }
-  if (conflicts.length === 0) return;
-  throw new Error(
-    [
-      'start is blocked because the requested ports overlap another registered Station instance.',
-      `Requested: ${formatReservedPorts({ serverPort, uiPort, consentPort })}`,
-      ...conflicts,
-    ].join('\n'),
-  );
-}
-
-/** One display line for a colliding instance. */
-function describeSharedHomeInstance(entry: {
-  id: string;
-  port?: number;
-  type?: string;
-  checkout?: string;
-}): string {
-  const where = entry.checkout ? ` from ${entry.checkout}` : '';
-  const port = entry.port ? ` on port ${entry.port}` : '';
-  const kind = entry.type && entry.type !== entry.id ? ` (${entry.type})` : '';
-  return `${entry.id}${kind}${port}${where}`;
-}
-
-export function findSharedHomeInstances(
-  records: InstanceStateRecord[],
-  instanceId: string,
-  projectHome: string,
-): InstanceStateRecord[] {
-  const selector = normalizeSelector({ baseDir: projectHome });
-  return records.filter(
-    (record) =>
-      record.instanceId !== instanceId && matchesSelector(record, selector),
-  );
-}
-
-/**
- * Instances sharing one home, as far as each registry can see (station#2904).
- *
- * `assertNoPortConflicts` compares PORTS only, so two instances on different
- * ports quietly share one `~/.station`. They both construct
- * `FileMemoryAdapter` and write the same conversation transcripts, and #2252
- * serialized those mutations only WITHIN a process — an update lost between
- * two servers is lost with no error.
- *
- * TWO registries, and the distinction matters — `docs/design/instance-registry.md`
- * has a section explaining it so a reader who finds one does not assume it is
- * the other, and the first version of this code conflated them anyway:
- *
- * - `<STATION_HOME>/instances.json` answers "what runs under THIS HOME, across
- *   checkouts". The Desktop app publishes its sidecar here and nowhere else.
- * - `.station/instances/*.json` is CWD-anchored: "what did THIS CHECKOUT
- *   start". `station start` writes it and is not yet a producer for the
- *   home-scoped registry, so it is the only record of a sibling CLI instance
- *   from this same checkout.
- *
- * KNOWN BLIND SPOT: an installed service. `service.ts` upserts into the
- * home registry without a `pid`, and the liveness filter requires one, so a
- * live service on this home is not reported. Detecting it would mean trusting
- * a `status` field with nothing to verify it against, which is the kind of
- * unverified label this warning exists to avoid. Recorded on #2904.
- */
-/**
  * `station start` as a home-registry producer (station#2904, slice 2).
  *
  * Until now the CLI only wrote the CWD-anchored `.station/instances/*` state,
@@ -3312,190 +3265,6 @@ export function unregisterStopFromHomeRegistry(
   }
 }
 
-export function collectSharedHomeInstances(
-  instanceId: string,
-  projectHome: string,
-  checkoutRecords: InstanceStateRecord[],
-): string[] {
-  const portsSeen = new Set<number>();
-  const others: string[] = [];
-
-  // Home-scoped first: spans checkouts, and where the Desktop sidecar
-  // publishes. Read via `readInstanceRegistry` rather than `findRunning`
-  // because that helper returns `Object.values(...)` and DISCARDS the registry
-  // key — which is the only identity a home-scoped entry has. Without it the
-  // Desktop app renders as its own type ("sidecar (sidecar)"), naming an
-  // instance the user cannot find or stop.
-  //
-  // Self-exclusion is LOAD-BEARING since slice 2: `station start` now
-  // publishes its own entry BEFORE the success-path warning runs, so without
-  // the id check every start on a shared home warns about ITSELF. (An earlier
-  // revision removed this check reasoning "start is not a producer here" —
-  // true when written, silently falsified by the producer slice, and caught
-  // live: instance B's warning listed r2904b.)
-  //
-  // Best-effort by construction: `readInstanceRegistry` THROWS on a corrupt or
-  // loosely-permissioned registry, and this is a warning — it must not be the
-  // thing that stops a start that would otherwise succeed.
-  try {
-    // `readInstanceRegistry` also throws when the HOME directory itself has
-    // loose permissions — before it even checks whether a registry file
-    // exists. A home with no registry has nothing to report and must not end
-    // every start with a scary note, so absence is checked first.
-    const registryExists = existsSync(resolveInstanceRegistryPath(projectHome));
-    for (const [id, instance] of Object.entries(
-      registryExists ? readInstanceRegistry(projectHome).instances : {},
-    )) {
-      if (id === instanceId) continue;
-      if (typeof instance.pid !== 'number' || !isProcessAlive(instance.pid))
-        continue;
-      // Birth-fingerprint pid-reuse rejection, mirroring findRunning; the
-      // shared predicate is fail-open on probe failure.
-      if (birthProvesReuse(instance.birth, instance.pid)) continue;
-      if (instance.port) portsSeen.add(instance.port);
-      others.push(
-        describeSharedHomeInstance({
-          id,
-          port: instance.port,
-          type: instance.type,
-          checkout: instance.checkout,
-        }),
-      );
-    }
-  } catch (error) {
-    // Silence here would be indistinguishable from "nothing else is running",
-    // on a feature whose whole thesis is that silence must mean something.
-    process.stderr.write(
-      `\nWarning: could not read the instance registry for ${projectHome}; the shared-home check was skipped (${(error as Error).message}).\n`,
-    );
-  }
-
-  // Checkout-scoped: a sibling CLI instance from THIS checkout, which `start`
-  // records here and not (yet) in the home registry. Deduped on PORT, because
-  // two LIVE processes cannot share one port — so same-port records must
-  // describe the same instance. Residual: a stale record whose pid or port
-  // was reused can alias a real second instance out of the list; accepted,
-  // since both liveness heuristics here predate this change.
-  for (const record of findSharedHomeInstances(
-    checkoutRecords,
-    instanceId,
-    projectHome,
-  )) {
-    if (portsSeen.has(record.serverPort)) continue;
-    others.push(
-      describeSharedHomeInstance({
-        id: record.instanceId,
-        port: record.serverPort,
-        type: 'cli',
-        checkout: record.cwd,
-      }),
-    );
-  }
-
-  return others;
-}
-
-/**
- * Refuse a genuinely-new start on a home another live instance owns
- * (station#2904 slice 2b — the warn→refuse graduation the product review
- * called for: "the ossification risk is not that the supervisor never
- * happens; it is that the warn never graduates to refuse").
- *
- * Scope, deliberately narrow: only a NEW start (no running match for this
- * instance in this checkout) refuses. A restart or promotion of an instance
- * that already coexists on the home is not a new writer — refusing it would
- * break workflows that predate the rule. The stores are not multi-writer
- * safe by decision (#2252), so a second writer is silent data loss, never a
- * supported configuration; `--allow-shared-home` exists for whoever needs
- * to override that judgment and owns the consequence.
- *
- * Best-effort like every registry read on this path: a corrupt registry
- * must not turn the refusal into a crash — the collector already degrades,
- * and an empty collision set proceeds.
- */
-export function assertNoSharedHome(
-  instanceId: string,
-  projectHome: string,
-  checkoutRecords: InstanceStateRecord[],
-  allowSharedHome: boolean,
-): void {
-  const others = collectSharedHomeInstances(
-    instanceId,
-    projectHome,
-    checkoutRecords,
-  );
-  if (others.length === 0) return;
-  if (allowSharedHome) return; // the exit-path warning still fires
-
-  throw new Error(
-    [
-      `start is blocked: another Station instance is already running on this home (${projectHome}).`,
-      ...others.map((line) => `  - ${line}`),
-      '',
-      'Both instances would write the same conversation transcripts, and',
-      'nothing coordinates writes BETWEEN processes — a concurrent update is',
-      'lost with no error (station#2252, station#2904).',
-      '',
-      'Give this instance its own home:',
-      '  station start --instance=<name> --base=<path> --port=<port> --ui-port=<ui-port>',
-      '',
-      'Or proceed anyway, owning the risk:  --allow-shared-home',
-    ].join('\n'),
-  );
-}
-
-/**
- * Emit the shared-home warning, sampled fresh at the call site.
- *
- * Called at BOTH start exits — the `Already running` early return and the
- * success report. An earlier revision sampled once before the build and
- * printed after it, which silently dropped the warning on the early-return
- * path: the most common, idempotent `station start`, and exactly the case
- * where two servers are already writing the same transcripts. Sampling at
- * each call site also keeps the present tense honest across a long build.
- */
-function warnOnSharedHome(instanceId: string, projectHome: string): void {
-  // NOTHING in here may throw past this frame. The success-path call site sits
-  // inside start()'s try, whose catch STOPS the instance and reports a failed
-  // start — so an exception here (listRunningInstances validates dir modes,
-  // reclaims stale records under a lock, and races concurrent stops) would
-  // tear down a healthy, fully-started instance over a warning. Caught by the
-  // final pre-merge review after the previous round introduced exactly that.
-  let others: string[];
-  try {
-    others = collectSharedHomeInstances(
-      instanceId,
-      projectHome,
-      listRunningInstances({ projectHome }),
-    );
-  } catch (error) {
-    process.stderr.write(
-      `\nWarning: the shared-home check was skipped (${(error as Error).message}).\n`,
-    );
-    return;
-  }
-  if (others.length === 0) return;
-
-  process.stderr.write(
-    [
-      '',
-      `Warning: another Station instance is already running on this home (${projectHome}).`,
-      ...others.map((line) => `  - ${line}`),
-      '',
-      'Both instances write the same conversation transcripts, and nothing',
-      'coordinates writes BETWEEN processes — a concurrent update can be lost',
-      'with no error (station#2252, station#2904).',
-      '',
-      'Give the second instance its own home:',
-      '  station start --instance=<name> --base=<path> --port=<port> --ui-port=<ui-port>',
-      '',
-      '(--temp-home also works, but its home is discarded on every start, and',
-      'service commands reject it.)',
-      '',
-    ].join('\n'),
-  );
-}
-
 export function resolveBuildPaths(instanceId: string): BuildPaths {
   // A prebuilt archive ships one build and no toolchain to make another.
   // Nothing in a build is instance-specific (buildApplication varies only its
@@ -3518,15 +3287,10 @@ export function resolveBuildPaths(instanceId: string): BuildPaths {
  */
 function removeOwnedBuildOutputs(buildPaths: BuildPaths): void {
   if (buildPaths.shared) return;
-  // Finder can create .DS_Store during removal. Let Node retry transient
+  // Finder can create .DS_Store during removal. Retry transient
   // ENOTEMPTY/EBUSY for these owned outputs; a persistent failure still fails.
   for (const output of [buildPaths.server, buildPaths.ui]) {
-    rmSync(join(CWD, output), {
-      recursive: true,
-      force: true,
-      maxRetries: 3,
-      retryDelay: 100,
-    });
+    rmDirSyncRetrying(join(CWD, output), { maxRetries: 3, retryDelay: 100 });
   }
 }
 
@@ -3985,12 +3749,7 @@ export async function buildApplication(
   } finally {
     if (!preserveCandidateRoot) {
       try {
-        rmSync(candidate.root, {
-          recursive: true,
-          force: true,
-          maxRetries: 3,
-          retryDelay: 100,
-        });
+        rmDirSyncRetrying(candidate.root, { maxRetries: 3, retryDelay: 100 });
       } catch {
         // Cleanup must neither hide the original build failure nor turn an
         // already promoted build into a failed start. Keep the directory for
@@ -4236,6 +3995,15 @@ export interface IdentityWaitOptions {
    * bounded cap (default 90s + 2×45s).
    */
   childAlive?: () => boolean;
+  /**
+   * A supervised start: what its failed tries came to so far, if any. With it
+   * the supervisor alone judges whether the start still moves, so this wait
+   * has no end of its own while the supervisor lives and nothing else answers
+   * on the port. It says each failed try once, and stops after a few.
+   */
+  failedStarts?: () => StartRecord | undefined;
+  /** A service: it waits on, and the page says why, instead of stopping. */
+  keepTrying?: boolean;
   extensionMs?: number;
   maxExtensions?: number;
   log?: (line: string) => void;
@@ -4347,18 +4115,33 @@ export async function waitForIdentity(
   // values. Kept out of `lastFailure` so the parenthesised reason stays the
   // exact phrase `classifyStartFailure` (scripts/run-e2e-suite.mjs) matches.
   let lastMismatchDetail = '';
+  const before = options?.failedStarts?.();
+  let told = before?.lastAt;
   while (true) {
     throwIfReadinessAborted(options?.signal);
+    const failed = options?.failedStarts?.();
+    if (failed && failed.lastAt !== told) {
+      told = failed.lastAt;
+      if (
+        !options?.keepTrying &&
+        failed.failures - (before?.failures ?? 0) >= TELL_AFTER_FAILED_STARTS
+      )
+        throw new Error(`${failed.says} ${START_FAILED_ADVICE}`);
+      log(`${failed.says} Trying again.`);
+    }
     if (Date.now() >= deadline) {
       // Last-attempt-only by design: a mismatch followed by a refused connect
       // re-enables extension. That is correct (the port owner went away, so
       // this child may yet win it) and stays bounded by maxExtensions.
+      const supervised = options?.failedStarts !== undefined;
       const extendable =
-        lastKind !== null && SLOW_BOOT_FAILURE_KINDS.has(lastKind);
+        lastKind !== null &&
+        (SLOW_BOOT_FAILURE_KINDS.has(lastKind) ||
+          (supervised && lastKind === 'supervisor-not-serving'));
       if (
         !options?.childAlive ||
         !extendable ||
-        extensionsUsed >= maxExtensions ||
+        (!supervised && extensionsUsed >= maxExtensions) ||
         !options.childAlive()
       ) {
         break;
@@ -4366,7 +4149,9 @@ export async function waitForIdentity(
       extensionsUsed += 1;
       deadline = Date.now() + extensionMs;
       log(
-        `⏳ Startup readiness deadline extended (+${Math.round(extensionMs / 1000)}s, ${extensionsUsed}/${maxExtensions}) for ${url}: child process alive, last failure "${lastFailure}" (${lastKind}) — slow boot under load, not a lost port race`,
+        supervised
+          ? 'Station is still starting. Its supervisor ends a start that stands still, so this waits.'
+          : `⏳ Startup readiness deadline extended (+${Math.round(extensionMs / 1000)}s, ${extensionsUsed}/${maxExtensions}) for ${url}: child process alive, last failure "${lastFailure}" (${lastKind}) — slow boot under load, not a lost port race`,
       );
     }
     const remainingMs = deadline - Date.now();
@@ -4786,35 +4571,41 @@ export async function collectInstanceStatus(
   };
 }
 
-/**
- * The runtime's own consent-listener availability, from the server's
- * `/api/system/instance` self-report (station#3677 review MED 4). Returns
- * the unavailable shape on any transport/parse failure — the consent line
- * must FAIL CLOSED, never read green off an unverifiable answer.
- */
+// Only Station's own report can confirm approvals. Another process can
+// answer on the same port, and a slow reply says nothing about the listener.
 async function fetchConsentAvailability(
   instanceUrl: string,
   headers: Record<string, string>,
-): Promise<{ status: 'listening'; port: number } | { status: 'unavailable' }> {
-  try {
-    const response = await fetch(instanceUrl, {
-      headers: { ...headers, Accept: 'application/json' },
-      signal: AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) return { status: 'unavailable' };
-    const body = (await response.json()) as {
-      consent?: { status?: unknown; port?: unknown };
-    };
-    if (
-      body.consent?.status === 'listening' &&
-      typeof body.consent.port === 'number'
-    ) {
-      return { status: 'listening', port: body.consent.port };
+): Promise<
+  { status: 'listening'; port: number } | { status: 'unavailable' | 'unknown' }
+> {
+  let status: 'unavailable' | 'unknown' = 'unknown';
+  for (const [attempt, timeout] of [5_000, 2_000].entries()) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 250));
+    try {
+      const response = await fetch(instanceUrl, {
+        headers: { ...headers, Accept: 'application/json' },
+        signal: AbortSignal.timeout(timeout),
+      });
+      if (!response.ok) continue;
+      const { consent } = (await response.json()) as {
+        consent?: { status?: unknown; port?: unknown };
+      };
+      if (
+        consent?.status === 'listening' &&
+        typeof consent.port === 'number' &&
+        Number.isInteger(consent.port) &&
+        consent.port > 0 &&
+        consent.port <= 65_535
+      ) {
+        return { status: 'listening', port: consent.port };
+      }
+      if (consent?.status === 'unavailable') status = 'unavailable';
+    } catch {
+      // Keep any explicit answer if the follow-up read fails.
     }
-    return { status: 'unavailable' };
-  } catch {
-    return { status: 'unavailable' };
   }
+  return { status };
 }
 
 /** Why the started server has no voice, or null when it has, or cannot say. */
@@ -4942,7 +4733,21 @@ export function serverStartFailureContext(logFile: string): string[] {
   ];
 }
 
-export async function start(opts: StartOptions = {}): Promise<void> {
+export async function start(requested: StartOptions = {}): Promise<void> {
+  // First of all: the instance is named after its ports, its build after it.
+  const opts = requested.chooseFreePorts
+    ? {
+        ...requested,
+        ...(await freeStationPorts(
+          requested,
+          listRunningInstances({
+            projectHome: resolveLifecycleHomeTarget({
+              baseDir: requested.baseDir,
+            }).projectHome,
+          }).flatMap(getReservedPorts),
+        )),
+      }
+    : requested;
   // `service run` starts here without passing the `start` or `dev` handler.
   refuseStrandsRuntimeEnvironment(process.env);
   const { build, force, watch } = opts;
@@ -5042,6 +4847,16 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     stopRecord(runningMatch, false, 'recovery');
     runningMatch = null;
   }
+  // One data folder, one running Station. The supervisor takes the lock and
+  // has the last word; a Station from before that lock is in the registry.
+  if (
+    !runningMatch &&
+    (opts.homeIsTaken
+      ? opts.homeIsTaken()
+      : homeIsLocked(projectHome) || stationRunningOn(projectHome))
+  )
+    throw new Error(describeHomeInUse(projectHome, homeSource === 'default'));
+
   // The home schema gate runs below, before the log directory and the
   // instance record are written (#1570 review; supersedes the earlier
   // pre-mkdir call from #1567).
@@ -5058,28 +4873,6 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     uiPort,
     consentPort,
   );
-  assertNoRegistryPortConflicts(
-    instanceId,
-    projectHome,
-    serverPort,
-    uiPort,
-    consentPort,
-  );
-  // Refuse a NEW start on a shared home (see assertNoSharedHome). Placed
-  // before the build so a refused start costs seconds, not minutes; sampled
-  // fresh at the exits regardless, so the warning covers anything that
-  // changes during a long build. `runningMatch` scopes it to genuinely-new
-  // starts — restarts and promotions of an already-coexisting instance are
-  // not new writers.
-  if (!runningMatch) {
-    assertNoSharedHome(
-      instanceId,
-      projectHome,
-      listRunningInstances({ projectHome }),
-      opts.allowSharedHome ?? false,
-    );
-  }
-
   if (needsBuild) {
     await buildApplication(opts);
     if (runningMatch) {
@@ -5107,7 +4900,6 @@ export async function start(opts: StartOptions = {}): Promise<void> {
           runningMatch.host,
         );
       }
-      warnOnSharedHome(instanceId, projectHome);
       return;
     }
     console.log('Restarting instance (reusing existing build)...');
@@ -5428,6 +5220,13 @@ export async function start(opts: StartOptions = {}): Promise<void> {
   let generation: InstanceStateRecord;
   try {
     serverProc.unref();
+    // Only a launcher's own start has a channel to its supervisor.
+    if (opts.onStartProgress)
+      serverProc.on('message', (message) => {
+        const { type, limitMs } = (message ??
+          {}) as Partial<StartProgressMessage>;
+        if (type === 'start.progress') opts.onStartProgress?.(limitMs);
+      });
     // The channel exists only to close when this process exits.
     serverProc.channel?.unref();
     if (opts.lifecycleJournal && serverProc.pid) {
@@ -5470,6 +5269,14 @@ export async function start(opts: StartOptions = {}): Promise<void> {
           uiPort,
           host,
           readinessFile: opts.readinessFile,
+          ...(launch.supervised
+            ? {
+                startRecordFile: startRecordPath(
+                  supervisorRunDir(projectHome),
+                  instanceId,
+                ),
+              }
+            : {}),
           identity: {
             instanceId,
             sha: buildManifest?.sha ?? 'unknown',
@@ -5614,6 +5421,12 @@ export async function start(opts: StartOptions = {}): Promise<void> {
             signal,
             ...(launch.supervised
               ? {
+                  keepTrying: opts.supervisorPid !== undefined,
+                  failedStarts: () =>
+                    readStartRecord(
+                      supervisorRunDir(generation.baseDir),
+                      generation.instanceId,
+                    ),
                   supervisor: {
                     target: supervisorTarget(generation),
                     pid: serverProc.pid!,
@@ -5733,14 +5546,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     console.log(
       `            (single-use sign-in link; \`station open --print${openHome} --instance=${instanceId}\` makes a new one)`,
     );
-    // station#3677 (owner decision 3): the consent listener fails CLOSED but
-    // never fails the START. Review MED 4: the report derives from the
-    // RUNTIME'S OWN availability state (`/api/system/instance`, served by
-    // the identity-verified server above) — a TCP probe of the consent port
-    // proves only that SOMETHING accepted a socket, so an unrelated process
-    // squatting the port read as a healthy consent surface while Station had
-    // actually failed closed. The hosted-tenant runtime intentionally never
-    // binds the listener, so it is not queried there.
+    // Hosted runtimes do not bind a separate approvals port.
     const consentState = hostedProbeAuthority
       ? null
       : await fetchConsentAvailability(
@@ -5748,12 +5554,15 @@ export async function start(opts: StartOptions = {}): Promise<void> {
           readinessHeaders,
         );
     if (consentState?.status === 'listening') {
-      console.log(`  ✓ Consent: http://${healthHost}:${consentState.port}`);
-    } else {
-      // Truthful, never degrade-open: Station is up, approvals are not.
+      console.log(`  ✓ Approvals: http://${healthHost}:${consentState.port}`);
+    } else if (consentState?.status === 'unknown') {
+      console.log("  Station hasn't reported whether approvals are available.");
+    } else if (consentState) {
       console.log(
-        `  ✗ Consent listener unavailable (expected port ${consentPort}) — approvals are unavailable until it binds.`,
+        `  ✗ Approvals aren't available. Station could not open port ${consentPort}. Close any program using it, then restart Station.`,
       );
+    } else {
+      console.log("  ✗ Approvals aren't available on this hosted Station.");
     }
     // From the server's own answer, as above: whatever has the port may accept
     // a connection too.
@@ -5780,10 +5589,6 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     console.log(
       `\n  Stop with: ${renderStopCommand(instanceId, projectHome, homeSource)}`,
     );
-    // Last thing the user sees: emitted after the start report so a
-    // multi-minute build cannot bury it, and sampled here so the present
-    // tense is true when it prints.
-    warnOnSharedHome(instanceId, projectHome);
   } catch (error) {
     const message = [
       error instanceof Error ? error.message : String(error),

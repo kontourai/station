@@ -27,6 +27,9 @@
  *   FAKE_CORE_PROTOCOL_1_0=1        speak protocol 1.0: no connection catching (parks without
  *                                   adoptsConnections, ignores listener.spares, closes an adopted
  *                                   connection as a stray handle)
+ *   FAKE_CORE_BOOT_COUNT=<n>        after listening, count n tasks (100 ms each, protocol 1.5) before
+ *                                   reporting ready, as a real core restarts its work
+ *   FAKE_CORE_BOOT_STANDS_AT=<n>    with FAKE_CORE_BOOT_COUNT: stop at n and report the same count forever
  *   FAKE_CORE_WORKLOADS=1           announce `workloads` (protocol 1.3); serves POST /workload, which
  *                                   relays its JSON body as a workload request and answers with the
  *                                   reply, and GET /workload-events, every workload event received
@@ -181,6 +184,20 @@ function reportListening() {
 }
 
 function reportReady() {
+  const total = Number(process.env.FAKE_CORE_BOOT_COUNT ?? 0);
+  if (!total) return sendReady();
+  const standsAt = Number(process.env.FAKE_CORE_BOOT_STANDS_AT ?? total);
+  let done = 0;
+  const timer = setInterval(() => {
+    if (done < standsAt) done += 1;
+    send({ type: 'boot.progress', step: 'tasks', done, total });
+    if (done < total) return;
+    clearInterval(timer);
+    sendReady();
+  }, 100);
+}
+
+function sendReady() {
   const address = server.address();
   const boundPort =
     typeof address === 'object' && address ? address.port : port;

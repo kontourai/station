@@ -13,7 +13,8 @@
 //
 //   persist pending -> stop the old child (>= 65 s, then its own `stop`)
 //     -> back up the home once (the old version's own code)
-//     -> start the new version as a trial (>= 240 s to report prepared)
+//     -> start the new version as a trial (>= 240 s without progress to
+//        report prepared)
 //     -> commit, or restore the backup and restart the old version
 //
 // Every step is idempotent, so a launcher that is killed after any durable
@@ -61,6 +62,8 @@ const VERSION_SENTINEL = '.station-install-complete';
 const HOME_IN_USE_EXIT_CODE = 75;
 /** `station-home-progress.ts`: a version's sign that a home copy goes on. */
 const HOME_PROGRESS_LINE = 'station-home-progress';
+/** The longest a trial's one step may name for itself (`BOOT_STEP_LIMIT_MAX_MS`). */
+const MAX_STEP_MS = 30 * 60_000;
 /** Runs this file as the process that waits for a version's command. */
 const WAIT_FOR_COMMAND = '--wait-for-command';
 
@@ -488,7 +491,8 @@ function windowsShell(kind) {
  * Own-birth attempts, the schedule packages/shared's process-identity.mjs
  * `ownProcessBirthProbeSchedule` and `resolveOwnProcessIdentity` give a cold
  * Windows start (#2746, #2830): Windows PowerShell for 10 s, 250 ms apart
- * from PowerShell 7 for 20 s. Off Windows, three short probes 100 ms apart.
+ * from PowerShell 7 for 20 s. Off Windows, three probes 100 ms apart, each
+ * waiting longer than the last, because a very busy Mac answers late.
  * All of it inside one overall deadline, the shared one.
  * service-launcher.test.ts pins the two schedules together.
  */
@@ -498,14 +502,16 @@ export function ownBirthSchedule(platform = process.platform) {
   const windows = platform === 'win32';
   return {
     retryDelayMs: windows ? 250 : 100,
-    deadlineMs: 10_000 + 250 + 20_000,
+    deadlineMs: windows
+      ? 10_000 + 250 + 20_000
+      : BIRTH_PROBE_TIMEOUT_MS + 10_000 + 30_000 + 2 * 100,
     attempts: windows
       ? [
           { timeoutMs: 10_000, shell: 'powershell' },
           { timeoutMs: 20_000, shell: 'pwsh7' },
         ]
-      : Array.from({ length: 3 }, () => ({
-          timeoutMs: BIRTH_PROBE_TIMEOUT_MS,
+      : [BIRTH_PROBE_TIMEOUT_MS, 10_000, 30_000].map((timeoutMs) => ({
+          timeoutMs,
           shell: 'powershell',
         })),
   };
@@ -1311,6 +1317,30 @@ class Launcher {
     }
     if (message.type === 'prepared')
       await this.onPrepared(managed, message.updateId);
+    if (message.type === 'progress') this.onProgress(managed, message);
+  }
+
+  /**
+   * The trial's first start moved on, so its time begins again: a large
+   * database update is no failure. A version that starts over reports no more
+   * progress (its supervisor sees to that), so it still runs out of time.
+   */
+  onProgress(managed, { updateId, limitMs }) {
+    const update = this.state.update;
+    if (
+      managed.role !== 'trial' ||
+      update?.status !== 'pending' ||
+      update.id !== updateId
+    )
+      return;
+    clearTimeout(this.timer);
+    const step = Number.isSafeInteger(limitMs)
+      ? Math.min(Math.max(limitMs, 0), MAX_STEP_MS)
+      : 0;
+    this.timer = setTimeout(
+      () => this.enqueue(() => this.onPreparedTimeout(managed)),
+      this.timings.preparedTimeoutMs + step,
+    );
   }
 
   async onUpdateRequest(managed, message) {

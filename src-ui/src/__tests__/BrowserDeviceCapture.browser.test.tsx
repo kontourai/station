@@ -908,7 +908,7 @@ test('Capture and Retry: widths and themes', async () => {
         const route = `${method} ${path}${url.search}`;
         requests.push(route);
         const rawBody =
-          method === 'POST' || method === 'DELETE'
+          method === 'POST' || method === 'PUT' || method === 'DELETE'
             ? await readBody(request)
             : '';
         const inputMatch =
@@ -1056,6 +1056,14 @@ test('Capture and Retry: widths and themes', async () => {
           method === 'GET' &&
           path === BROWSER_ROOT &&
           url.search === '?view=summary'
+        )
+          return json(response, browserSession);
+        // The pane says how big it is; this page keeps the size it has.
+        if (
+          method === 'PUT' &&
+          path === `${BROWSER_ROOT}/pane` &&
+          !url.search &&
+          /^[A-Za-z0-9_-]{8,64}$/.test(JSON.parse(rawBody).pane)
         )
           return json(response, browserSession);
         if (method === 'GET' && path === BROWSER_ROOT && !url.search)

@@ -104,7 +104,9 @@ export async function createStationAuthenticationProvider(host) {
   });
   app.route(
     DEPLOYMENT_AUTHENTICATION_BASE_PATH,
-    createDeploymentAuthenticationRoutes(authentication),
+    createDeploymentAuthenticationRoutes(
+      authentication && { ...authentication, stationName: () => 'Studio' },
+    ),
   );
   app.get('/api/projects', (c) => c.json({ privateProjects: true }));
   app.post('/api/projects', async (c) =>
@@ -544,9 +546,15 @@ describe('operator authentication module through production HTTP composition', (
     });
     expect(self.status).toBe(200);
     const body = await readJson<{
-      data: { principal: { id: string; kind: string } };
+      data: { principal: { id: string; kind: string }; stationName?: string };
     }>(self);
     expect(body.data.principal.kind).toBe('human');
+    // The Station's name is told to a signed-in person, and to nobody else.
+    expect(body.data.stationName).toBe('Studio');
+    for (const path of ['', '/session'])
+      expect(
+        await (await app.request(`${origin}/api/account-auth${path}`)).text(),
+      ).not.toContain('Studio');
     expect(body.data.principal.id).toMatch(/^human:deployment:/);
     expect(body.data).not.toHaveProperty('credential');
     expect(body.data).not.toHaveProperty('sessionId');

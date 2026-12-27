@@ -2476,6 +2476,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       posture,
       seatbelt.launch.writeGrants,
       network,
+      pending?.leftOutFiles?.(),
     );
     if (posture === 'confined') return confinementRecord;
     await this.abandonSeatbeltStart(record, sdkQuery, engineProcess, seatbelt);

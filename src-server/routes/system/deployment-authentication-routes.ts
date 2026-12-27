@@ -219,6 +219,7 @@ export function createDeploymentAuthenticationRoutes(
         issuer: result.issuer,
         expiresAt: result.session.expiresAt,
         contacts: result.session.contacts,
+        stationName: authentication!.stationName?.(),
       },
     });
   });

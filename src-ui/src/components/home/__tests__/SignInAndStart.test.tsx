@@ -1560,7 +1560,7 @@ describe('Every step is bound to the attempt and what was asked for', () => {
         );
         expect(
           screen.getByRole('option', {
-            name: 'Current checkout',
+            name: 'The folder',
             selected: true,
           }),
         ).toBeTruthy();

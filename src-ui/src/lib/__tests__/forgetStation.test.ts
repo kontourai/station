@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { clear, entries, set } from 'idb-keyval';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { workspacePaneHostStorageKey } from '../../workspace-panes/workspacePaneHostStorage';
 import { authorityPersistenceKey } from '../authorityNamespace';
 import { forgetStation } from '../forgetStation';
@@ -87,6 +87,25 @@ describe('forgetting a Station that refused this browser', () => {
     expect(sessionStorage.getItem('station-room-draft:launch')).toBe(
       'my unsent words',
     );
+  });
+
+  test('one that was cut off can be repeated: what names the layouts goes last', async () => {
+    await set(key('here'), cache('launch'), queryPersistenceStore());
+    localStorage.setItem(pane('launch'), '{}');
+    let layoutStillThere: boolean | undefined;
+    const remove = vi
+      .spyOn(IDBObjectStore.prototype, 'delete')
+      .mockImplementationOnce(() => {
+        layoutStillThere = localStorage.getItem(pane('launch')) !== null;
+        throw new Error('the page is gone');
+      });
+    await expect(forgetStation('here')).rejects.toThrow('the page is gone');
+    remove.mockRestore();
+    expect(layoutStillThere).toBe(false);
+    expect(await savedKeys()).toEqual([key('here')]);
+
+    await forgetStation('here');
+    expect(await savedKeys()).toEqual([]);
   });
 
   test('a delayed save cannot bring the cache back until the Station accepts the browser again', async () => {
