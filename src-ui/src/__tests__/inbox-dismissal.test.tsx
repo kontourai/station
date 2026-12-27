@@ -537,6 +537,10 @@ describe('inbox dismissal through the rendered panel', () => {
           onUndo,
         }),
       );
+      expect(toastStore.getSnapshot().map((toast) => toast.message)).toContain(
+        'Deleting Daily brief…',
+      );
+      expect(screen.queryByText('Deleted Daily brief')).toBeNull();
       dismiss();
       const notice = toastStore
         .getSnapshot()
