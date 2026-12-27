@@ -2876,6 +2876,13 @@ are `410`, unavailable storage is `503`, and lost current authority is opaque
 `404`. A keep preserves an artifact or reference; it does not establish agent
 attribution, accepted quality or feedback. Exact-version review is described below; it remains a human statement rather than Task acceptance.
 
+`POST /api/orchestration/sessions/:threadId/outputs/:eventId/inspect` reads a
+declared file for a person who may read the Session. The file must be the one the
+agent delivered: no link, inside the workspace, with the declared length and
+digest. Otherwise it answers `503` with code `session-output-changed`; a file
+Station cannot read now is `503` without a code. Neither names the path or the
+cause, which goes to Station's log. Lost authority is an opaque `404`.
+
 An agent on any engine declares a pull request with the Station Control
 `declare_pull_request` tool, which writes the same declared-output record as
 Station's own `declare_output` (see [the tool](../guides/self-configuring-agent.md)).
