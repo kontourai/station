@@ -168,11 +168,12 @@ test('a clone that fails leaves nothing where people look, and one refused place
   const failed = await f.service.acquire({
     requestId,
     sourceUrl: f.source,
-    sourceRef: 'missing',
+    // The clone is there, and only then turns out to be of no use.
+    subdirectory: 'apps/missing',
     parentDirectory,
   });
-  expect(failed.phase).toBe('failed');
-  await f.service.cancel(requestId);
+  expect(failed).toMatchObject({ phase: 'failed' });
+  expect(failed).not.toHaveProperty('cleanup');
   expect(readdirSync(parentDirectory)).toEqual([]);
   const inside = randomUUID();
   await expect(

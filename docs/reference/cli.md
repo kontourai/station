@@ -3208,8 +3208,8 @@ manifests (including native-engine effect custody under `service/engine-effects/
 `instances.json`, logs, monitoring, quarantine, `tmp` and the update
 restore marker `update-restore.json` (which the service and its updates own),
 versioned re-acquirable `media-tools/` and `engines/` (pinned engine installs),
-the default project directories under
-`workspaces/`, real acquired working-copy
+the project directories an earlier Station made under
+`workspaces/`, its acquired working-copy
 directories at `repository-acquisitions/<request UUID>/checkout-N`, and the
 browser's `browser/chromium` and `browser/profiles`: an update neither copies
 nor rolls them back. Acquisition receipts and mutation files remain backed-up

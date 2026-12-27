@@ -910,8 +910,14 @@ export class RepositoryAcquisitionService {
           error:
             'Repository acquisition failed. Check source access and the requested branch or tag, then try again.',
           updatedAt: new Date().toISOString(),
+          cleanup: 'pending',
         };
-        return await this.publish(failed, assertCurrent);
+        // Half a clone is no use to anybody, and it lies where people look.
+        await this.cleanCheckout(
+          await this.publish(failed, assertCurrent),
+          assertCurrent,
+        );
+        return this.get(request.requestId) ?? failed;
       }
       // A publication failure must preserve uncertainty about the completed clone.
       const published = await this.publish(ready, assertCurrent);

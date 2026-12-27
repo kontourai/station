@@ -2375,7 +2375,11 @@ repository?**, pick **URL** and enter the explicit HTTPS or SSH repository URL, 
 **GitLab** to choose from the repositories your signed-in account lists. Under
 **More options**, optionally choose a branch or tag and a repository-relative
 subfolder such as `apps/web`. Station uses the repository name for an untouched
-name field. **Create project** clones the repository, then makes the Project in
+name field. The line under **Name** says where the clone goes, normally
+`~/Station/<name>`; **Change** picks another place, and the next Project starts
+out there. When a folder with that name is already there, the clone gets a
+number, and **Use it instead** makes the Project in the folder that is there,
+without cloning. **Create project** clones the repository, then makes the Project in
 the clone; there is no separate acquire step. A URL that is plainly not an
 HTTPS or SSH address, an `scp`-style `user@host:path` address or an absolute
 local path is caught on the form with "That doesn't look like a Git URL" before
@@ -2423,8 +2427,9 @@ account could change, and not to the null device because Git for Windows cannot
 open that as a config file, which made every such step fail on Windows. This needs a Git new enough
 to know `GIT_CONFIG_GLOBAL` (2.32 or newer); it was qualified on Git for Windows
 2.53.
-Station verifies the clone's origin, resolves its commit and checks it out in
-detached state. For a monorepo, the selected subdirectory becomes the Project
+Station verifies the clone's origin, resolves its commit and checks out the
+branch you chose, or the default one, so you can commit, pull and push from it
+right away. A tag is checked out without a branch. For a monorepo, the selected subdirectory becomes the Project
 working directory while the receipt retains the repository root and exact commit.
 The directory must exist inside the checkout; traversal, Git metadata directories
 and symlink redirects are refused and rechecked at Project creation. It does not install dependencies or execute repository setup.
@@ -2487,7 +2492,7 @@ clone and removes its partial copy after the operation has settled. If a Project
 uses the folder or cleanup needs to wait, Station keeps the folder and checks
 again on startup. The acquisition remains cancelled. Startup also clears
 unclaimed checkouts from older Station versions that kept cancelled clones.
-Failed clones keep their checkout for diagnosis until the operator cancels. **Choose another source**
+Station removes what a failed clone left. **Choose another source**
 clears the browser selection and keeps the working copy.
 
 For the Station operator, **Create project** saves the immutable Project draft

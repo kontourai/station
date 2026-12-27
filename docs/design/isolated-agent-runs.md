@@ -26,6 +26,11 @@ the refusal names up to three of them, because the new checkout would not
 include them. The one exception is a writer isolated from another writer,
 described under [Parallel Station writers](#parallel-station-writers).
 
+The checkout goes beside the repository, in `<repository>-worktrees/`. For a
+repository in [Station's own folder for Projects](../reference/api.md#where-a-new-project-goes)
+it goes to `copies/<repository>/` there, so that every other folder in it is a
+Project. Checkouts made earlier stay where they are.
+
 [Session metadata](../../packages/contracts/src/workspace-isolation.ts) retains
 both the configured `baseRef` and its resolved `baseCommit`. The
 [foreground executor](../../src-server/services/execution-target/execution-target-execution.ts)
