@@ -170,7 +170,7 @@ export function TaskProposalCard({
             ? // The server's own words carry its capacity figure (#4007);
               // retrying cannot help, so no retry is promised.
               error.message
-            : 'Task creation or brief saving did not finish. Your proposal is kept. Retry Create Task to finish saving; an existing Task will be reused.',
+            : "The Task wasn't saved completely. Press Create Task again. You won't get a second one.",
       );
     }
   }
@@ -282,11 +282,13 @@ export function TaskProposalCard({
       )}
       {failure && <ErrorState variant="compact" title={failure} />}
       <div className="task-proposal__foot">
-        <span className="task-proposal__note">
-          {projectId && projectId === selectedProject
-            ? 'This chat goes on and is linked to the Task.'
-            : 'This chat goes on.'}
-        </span>
+        {!failure && (
+          <span className="task-proposal__note">
+            {projectId && projectId === selectedProject
+              ? 'This chat goes on and is linked to the Task.'
+              : 'This chat goes on.'}
+          </span>
+        )}
         <div className="task-proposal__actions">
           <Button
             ref={next}

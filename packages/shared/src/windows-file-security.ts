@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { closeSync, existsSync } from 'node:fs';
+import { closeSync, existsSync, readdirSync, rmdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, parse, resolve } from 'node:path';
 import { fsyncDirectorySync } from './fs-windows-compat.js';
@@ -37,6 +37,10 @@ function api() {
   const security = koffi.load('advapi32.dll');
   const runtime = koffi.load(null);
   const functions: Record<string, NativeFunction> = {
+    uv_get_osfhandle: runtime.func('intptr_t uv_get_osfhandle(int fd)'),
+    GetFinalPathNameByHandleW: kernel.func(
+      'uint32_t __stdcall GetFinalPathNameByHandleW(intptr_t handle, _Out_ uint8_t *path, uint32_t length, uint32_t flags)',
+    ),
     uv_open_osfhandle: runtime.func('int uv_open_osfhandle(intptr_t handle)'),
     GetDriveTypeW: kernel.func(
       'uint32_t __stdcall GetDriveTypeW(const char16_t *root)',
@@ -472,13 +476,19 @@ export function isWindowsFixedDrive(root: string): boolean {
 /** Create with the final DACL, never repair or take ownership of a pre-existing directory. */
 export function verifyWindowsPrivateTree(
   directory: string,
-  create = false,
+  create: boolean | 'replace-empty' = false,
 ): void {
   if (create) {
     const parents = retainAncestors(directory);
     try {
       const { functions } = api();
       const descriptor = privateAttributes(true);
+      if (create === 'replace-empty' && existsSync(directory)) {
+        // A previous setup attempt may have left an empty folder. Only
+        // remove an empty, plain directory while its parents are held.
+        assertNoReparse(directory);
+        if (readdirSync(directory).length === 0) rmdirSync(directory);
+      }
       if (!functions.CreateDirectoryW(directory, descriptor.attributes)) {
         const error = functions.GetLastError();
         if (error !== 183)
@@ -548,9 +558,11 @@ function openPrivateFile(
           `Windows private log owner read failed: ${ownerStatus}`,
         );
       try {
+        // A log that Station makes is the person's own, also when it runs as
+        // administrator (`privateAttributes`). This one was there before.
         if (!functions.EqualSid(owner[0], sid))
           throw new Error(
-            'Windows private log must belong to the current user',
+            `Station can't write its log to ${file}: the file belongs to another Windows account, or to the Administrators. Rename or delete it, then start Station again.`,
           );
         const status = functions.SetSecurityInfo(
           handle,
@@ -604,6 +616,61 @@ function fileInformation(handle: number): Buffer {
   if ((information.readUInt32LE(0) & 0x410) !== 0)
     throw new Error('Windows private file is not a regular non-reparse file');
   return information;
+}
+
+/**
+ * Check the open Node file without taking ownership of its descriptor.
+ * The caller has already confined the expected path to a local directory.
+ */
+export function verifyWindowsFileRead(
+  fd: number,
+  expectedPath: string,
+  requireOwner: boolean,
+): 'verified' | 'other-owner' {
+  const { functions, sid } = api();
+  const handle = functions.uv_get_osfhandle(fd) as number;
+  if (handle === -1 || fileInformation(handle).readUInt32LE(40) !== 1)
+    throw new Error('Windows could not verify a single file name');
+  const buffer = Buffer.alloc((expectedPath.length + 5) * 2);
+  const length = functions.GetFinalPathNameByHandleW(
+    handle,
+    buffer,
+    buffer.length / 2,
+    0,
+  ) as number;
+  const final = buffer.toString('utf16le', 0, length * 2);
+  if (
+    !length ||
+    length >= buffer.length / 2 ||
+    !/^\\\\\?\\[a-z]:\\/i.test(final) ||
+    final.slice(4) !== expectedPath ||
+    !isWindowsFixedDrive(parse(final.slice(4)).root)
+  )
+    throw new Error('Windows could not confirm the local file path');
+  if (!requireOwner) return 'verified';
+  const owner = [null];
+  const descriptor = [null];
+  if (
+    functions.GetSecurityInfo(
+      handle,
+      1,
+      1,
+      owner,
+      null,
+      null,
+      null,
+      descriptor,
+    ) !== 0
+  )
+    throw new Error('Windows could not read the picture owner');
+  try {
+    if (!owner[0]) throw new Error('Windows returned no picture owner');
+    return functions.EqualSid(owner[0], sid) || isDefaultAdminOwner(owner[0])
+      ? 'verified'
+      : 'other-owner';
+  } finally {
+    functions.LocalFree(descriptor[0]);
+  }
 }
 
 function fileIdentity(handle: number): Buffer {

@@ -897,3 +897,138 @@ test('a skipped pending image is acknowledged while an H.264 viewer remains', as
   video.close();
   await hub.dispose();
 });
+
+describe('the sharp still of a page at rest', () => {
+  const live = { width: 350, height: 260, deviceScaleFactor: 1 };
+
+  /** A producer the test speaks for: pictures and stills as it says. */
+  async function still(
+    viewers: Partial<LiveSurfaceStreamParams>[] = [{}],
+    options: { stills?: boolean } = { stills: true },
+  ) {
+    let publish!: Parameters<SyntheticLiveSurfaceProducer['start']>[1] &
+      ((
+        header: Parameters<
+          Parameters<SyntheticLiveSurfaceProducer['start']>[1]
+        >[0],
+        body: Uint8Array,
+        still?: true,
+      ) => void);
+    const { producer, hub } = build();
+    producer.start = async (_params, onFrame) => {
+      publish = onFrame;
+    };
+    const attached = viewers.map((params) =>
+      hub.attach({ ...PARAMS, ...params }, undefined, options),
+    );
+    await hub.settled();
+    let seq = 0;
+    const send = (tag: number, sharp?: true) => {
+      seq += 1;
+      publish(
+        {
+          surfaceId: 'surface-1',
+          seq,
+          epoch: 0,
+          codec: 'jpeg',
+          ...live,
+          capturedAt: 1,
+        },
+        new Uint8Array([tag]),
+        sharp,
+      );
+    };
+    /** Its open question for the next record, which a later call goes on with. */
+    const asked = new Map<
+      LiveSurfaceViewer,
+      ReturnType<LiveSurfaceViewer['next']>
+    >();
+    /** Everything `viewer` gets now, by its tag; it asks for the next each time. */
+    const received = async (viewer: LiveSurfaceViewer) => {
+      const tags: number[] = [];
+      for (;;) {
+        const next = asked.get(viewer) ?? viewer.next();
+        asked.set(viewer, next);
+        const record = await Promise.race([
+          next,
+          vi.advanceTimersByTimeAsync(1).then(() => 'nothing' as const),
+        ]);
+        if (record === 'nothing') return tags;
+        asked.delete(viewer);
+        if (record?.kind === 'frame') tags.push(record.body[0]);
+      }
+    };
+    return { hub, attached, send, received };
+  }
+
+  test('reaches a viewer that has taken the live picture, at once', async () => {
+    const { attached, send, received } = await still();
+    send(1);
+    expect(await received(attached[0])).toEqual([1]);
+    send(2, true);
+    expect(await received(attached[0])).toEqual([2]);
+  });
+
+  test.each([
+    ['a connection that saves data', { quality: 50 }],
+    ['a screen that shows no more pixels', { maxWidth: 320 }],
+  ])('%s never gets it, while others do', async (_name, params) => {
+    const { attached, send, received } = await still([params, {}]);
+    send(1);
+    await received(attached[0]);
+    await received(attached[1]);
+    send(2, true);
+    expect(await received(attached[0])).toEqual([]);
+    expect(await received(attached[1])).toEqual([2]);
+  });
+
+  test('a recording gets pictures of one size only', async () => {
+    const { hub, attached, send, received } = await still([{}], {});
+    send(1);
+    expect(await received(attached[0])).toEqual([1]);
+    send(2, true);
+    expect(await received(attached[0])).toEqual([]);
+    // Nor one that starts while the page rests.
+    expect(await received(hub.attach(PARAMS))).toEqual([1]);
+  });
+
+  test('a viewer still busy with the picture before is not made to wait', async () => {
+    const { attached, send } = await still();
+    const [viewer] = attached;
+    await viewer.next(); // the state
+    send(1);
+    expect(await viewer.next()).toMatchObject({ kind: 'frame' });
+    // It is sending picture 1 now: the still would keep the next change back.
+    send(2, true);
+    nextInterval();
+    send(3);
+    const next = await viewer.next();
+    expect(next?.kind === 'frame' && next.body[0]).toBe(3);
+  });
+
+  test('whoever comes later sees it at once, and never once something moved', async () => {
+    const { hub, attached, send, received } = await still();
+    const later = (params: Partial<LiveSurfaceStreamParams> = {}) =>
+      hub.attach({ ...PARAMS, ...params }, undefined, { stills: true });
+    send(1);
+    await received(attached[0]);
+    send(2, true);
+    expect(await received(later())).toEqual([2]);
+    // Fewer pixels: the live picture is enough.
+    expect(await received(later({ maxWidth: 320 }))).toEqual([1]);
+    nextInterval();
+    send(3);
+    expect(await received(later())).toEqual([3]);
+  });
+
+  test('is dropped when a newer picture already waits its turn', async () => {
+    const { attached, send, received } = await still();
+    send(1);
+    await attached[0].next();
+    await attached[0].next();
+    send(3); // held: too soon after picture 1
+    send(2, true);
+    nextInterval();
+    expect(await received(attached[0])).toEqual([3]);
+  });
+});

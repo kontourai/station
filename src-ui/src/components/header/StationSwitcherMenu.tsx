@@ -43,6 +43,7 @@ import {
 } from '../../views/station/station-sections';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { InlineLink } from '../InlineLink';
+import { WarningGlyph } from '../icons/Glyph';
 import { ManagedRemoteClientsNote } from '../managed/ManagedRemoteClientsNote';
 import { useStationConditions } from '../notifications/StationConditions';
 import { openStationDetails } from '../notifications/stationDetailsEvents';
@@ -387,6 +388,11 @@ function StationMenuSurface({
             openStationDetails();
           }}
         >
+          <span
+            className={`app-toolbar__conn-notice${activeStatus === 'error' ? ' app-toolbar__conn-notice--danger' : ''}`}
+          >
+            <WarningGlyph />
+          </span>
           {conditions.length === 1
             ? 'Review 1 Station notice'
             : `Review ${conditions.length} Station notices`}

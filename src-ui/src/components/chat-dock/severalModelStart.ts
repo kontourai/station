@@ -58,7 +58,7 @@ function lateStartResult(
     admission.workspaceMode === 'shared'
       ? `${label} started in the shared Project folder. Review it before other chats edit.`
       : admission.workspaceMode === 'worktree'
-        ? `${label} started in its own worktree.`
+        ? `${label} started in its own separate copy.`
         : `${label} started. Station could not confirm its folder.`;
   return {
     message,

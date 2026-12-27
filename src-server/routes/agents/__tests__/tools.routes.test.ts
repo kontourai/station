@@ -567,6 +567,98 @@ describe('Tool Routes', () => {
     }
   });
 
+  test('a save from an older version of a tool server is refused, by the page or a direct call', async () => {
+    const loader = new ConfigLoader({
+      projectHomeDir: makeTempDir('station-tool-version-'),
+    });
+    const svc = new MCPService(
+      loader,
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      { warn: vi.fn() },
+    );
+    const app = createToolRoutes(svc, vi.fn());
+    const write = (path: string, method: string, body: object) =>
+      app.request(path, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const revision = async () =>
+      (await json(await app.request('/mailbox'))).data.revision as string;
+    const created = await write('/', 'POST', {
+      id: 'mailbox',
+      kind: 'mcp',
+      transport: 'streamable-http',
+      endpoint: 'https://mail.example.test/mcp',
+      contentTrust: 'trusted',
+    });
+    expect(created.status).toBe(200);
+    const opened = await revision();
+    expect(opened).toEqual(expect.any(String));
+
+    const withdrawn = await write('/mailbox', 'PUT', {
+      contentTrust: 'untrusted',
+      expectedRevision: opened,
+    });
+    expect(withdrawn.status).toBe(200);
+
+    // What a page opened before that sent: every field, as it was.
+    const stale = await write('/mailbox', 'PUT', {
+      description: 'Reads the archive too.',
+      contentTrust: 'trusted',
+      endpoint: 'https://mail.example.test/mcp',
+      expectedRevision: opened,
+    });
+    expect(stale.status).toBe(409);
+    expect(await json(stale)).toMatchObject({
+      success: false,
+      code: 'tool-server-changed',
+    });
+    await expect(loader.loadIntegration('mailbox')).resolves.toMatchObject({
+      contentTrust: 'untrusted',
+    });
+    expect(
+      (await loader.loadIntegration('mailbox')).description,
+    ).toBeUndefined();
+
+    // Two saves from the same version, at once: one is kept and the other is
+    // refused, as out of date or because the first is still being written.
+    const current = await revision();
+    const both = await Promise.all(
+      ['One.', 'Two.'].map((description) =>
+        write('/mailbox', 'PUT', { description, expectedRevision: current }),
+      ),
+    );
+    const kept = both.findIndex((response) => response.status === 200);
+    expect([409, 400]).toContain(both[1 - kept]?.status);
+    expect((await loader.loadIntegration('mailbox')).description).toBe(
+      ['One.', 'Two.'][kept],
+    );
+
+    const beforePermission = await revision();
+    const permission = await write('/mailbox', 'PUT', {
+      untrustedContentPermissions: { default: 'deny' },
+    });
+    expect(permission.status).toBe(200);
+    const rejected = await write('/mailbox', 'PUT', {
+      untrustedContentPermissions: { default: 'allow' },
+      expectedRevision: beforePermission,
+    });
+    expect(rejected.status).toBe(409);
+    await expect(loader.loadIntegration('mailbox')).resolves.toMatchObject({
+      untrustedContentPermissions: { default: 'deny' },
+    });
+
+    // The version is never stored or taken as a setting.
+    expect(await loader.loadIntegration('mailbox')).not.toHaveProperty(
+      'expectedRevision',
+    );
+  });
+
   test('the built-in station-browser id is reserved: create and edit are refused, a stored one still loads and deletes (#6087)', async () => {
     const home = makeTempDir('station-reserved-browser-');
     const loader = new ConfigLoader({ projectHomeDir: home });
@@ -866,6 +958,7 @@ describe('Tool Routes', () => {
       secretEnvKeys: ['API_TOKEN'],
       secureArgumentNames: ['API_TOKEN'],
       requiresEnvSecrets: true,
+      revision: expect.any(String),
     });
     expect(body.data).not.toHaveProperty('env');
     expect(body.data).not.toHaveProperty('secretEnvBindingIds');
@@ -1166,11 +1259,11 @@ describe('Tool Routes', () => {
       logger,
     );
     const app = createToolRoutes(service, vi.fn());
-    function send(path: string, body: object, method = 'POST') {
+    function send(path: string, body?: object, method = body ? 'POST' : 'GET') {
       const request = new Request('http://station.test' + path, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        ...(body && { body: JSON.stringify(body) }),
       });
       setRuntimeAuthenticatedRequestPrincipal(request, {
         kind: 'credential',
@@ -1187,8 +1280,65 @@ describe('Tool Routes', () => {
       command: 'fixture-program',
     };
     const file = join(home, 'integrations', definition.id, 'integration.json');
-    return { app, send, definition, file, logger };
+    return { app, service, send, definition, file, logger };
   }
+
+  test('saving another field leaves a server that is on running what it ran', async () => {
+    const { service, send } = argumentRouteFixture();
+    const path = '/fixture-tool';
+    const revision = async () =>
+      (await json(await send(path))).data.revision as string;
+    const turnOn = async () =>
+      service.setEnabled(
+        'fixture-tool',
+        true,
+        service.executionReview(await service.getIntegration('fixture-tool')),
+      );
+    const launch = {
+      transport: 'stdio',
+      command: 'fixture-program',
+      args: ['--team'],
+    };
+    const created = await send('/', {
+      id: 'fixture-tool',
+      kind: 'mcp',
+      ...launch,
+    });
+    expect(created.status).toBe(200);
+    await turnOn();
+    const opened = await revision();
+
+    // Someone changes what it runs. That switches it off for a new review, and
+    // they turn it on again.
+    const args = ['--team', '--read-only'];
+    const changed = await send(path, { args, expectedRevision: opened }, 'PUT');
+    expect(changed.status).toBe(200);
+    expect((await service.getIntegration('fixture-tool')).enabled).toBe(false);
+    await turnOn();
+    const running = { enabled: true, command: 'fixture-program', args };
+    expect(await service.getIntegration('fixture-tool')).toMatchObject(running);
+
+    // The page opened before that, sending every field as older pages do.
+    const stale = await send(
+      path,
+      { description: 'Who is on.', ...launch, expectedRevision: opened },
+      'PUT',
+    );
+    expect(stale.status).toBe(409);
+    expect(await service.getIntegration('fixture-tool')).toMatchObject(running);
+
+    // The same edit as the page sends it now.
+    const saved = await send(
+      path,
+      { description: 'Who is on.', expectedRevision: await revision() },
+      'PUT',
+    );
+    expect(saved.status).toBe(200);
+    expect(await service.getIntegration('fixture-tool')).toMatchObject({
+      ...running,
+      description: 'Who is on.',
+    });
+  });
 
   test.each(argumentRefusals)(
     'ordinary create refuses $rule $shape before publishing a definition',

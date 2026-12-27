@@ -63,6 +63,7 @@ import { useTaskBoardModel } from './useTaskBoardModel';
 import { useTaskPullRequestOpen } from './useTaskPullRequestOpen';
 import '../ProjectPage.css';
 import './ProjectTasksSection.css';
+import { branchName } from '../../utils/branchLabel';
 
 const TASK_LANE_PARAMS = new Map<string | null, TaskBoardLane>([
   ['todo', 'todo'],
@@ -354,7 +355,7 @@ export function ProjectTasksSection({
         workingDirectory: projectWorkingDirectory,
         repoRoot: gitStatus?.isRepo ? gitStatus.repoRoot : undefined,
         worktreePath: gitStatus?.isRepo ? gitStatus.repoRoot : undefined,
-        branch: gitStatus?.isRepo ? gitStatus.branch : undefined,
+        branch: gitStatus?.isRepo ? branchName(gitStatus) : undefined,
         sourceSurface: 'ui',
       },
     };
@@ -545,7 +546,7 @@ export function ProjectTasksSection({
           workingDirectory: projectWorkingDirectory,
           repoRoot: gitStatus?.isRepo ? gitStatus.repoRoot : undefined,
           worktreePath: gitStatus?.isRepo ? gitStatus.repoRoot : undefined,
-          branch: gitStatus?.isRepo ? gitStatus.branch : undefined,
+          branch: gitStatus?.isRepo ? branchName(gitStatus) : undefined,
           sourceSurface: 'ui',
         },
       });
@@ -807,7 +808,9 @@ export function ProjectTasksSection({
               delivery={board.delivery}
               selectedLane={selectedLane}
               list={presentation === 'list'}
-              projectBranch={gitStatus?.isRepo ? gitStatus.branch : undefined}
+              projectBranch={
+                gitStatus?.isRepo ? branchName(gitStatus) : undefined
+              }
               pendingTaskIds={pendingTaskIds}
               startBlockedTaskIds={startBlockedTaskIds}
               notice={

@@ -30,6 +30,12 @@ export type CliSessionGroupView = {
   maxDispatches: number;
   dispatchCount: number;
   admissionClosed?: 'dispatch-limit-exhausted';
+  /** Completed members whose results have not reached the group schedule. */
+  completionIssue?: {
+    reason: 'completion-not-recorded';
+    seatIds: string[];
+    message: string;
+  };
   contextSync?: CliSessionGroupSync;
   guarantees: {
     authority: 'station-session';

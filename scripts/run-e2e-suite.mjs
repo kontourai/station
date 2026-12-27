@@ -23,6 +23,7 @@ import {
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { rmDirSyncRetrying } from '../packages/shared/src/fs-windows-compat.ts';
 import { installNodeHttpCompatibility } from '../packages/shared/src/node-http-compat.mjs';
 import { lookupProcessBirthFingerprint } from '../packages/shared/src/process-identity.mjs';
 import {
@@ -1537,12 +1538,7 @@ function removeExactLeaseAndOutputs(
       const info = lstatSync(target, { throwIfNoEntry: false });
       if (info?.isSymbolicLink())
         throw new Error(`refusing symlink output: ${target}`);
-      rmSync(target, {
-        recursive: true,
-        force: true,
-        maxRetries: 3,
-        retryDelay: 100,
-      });
+      rmDirSyncRetrying(target, { maxRetries: 3, retryDelay: 100 });
     }
   }
   const leaseInfo = lstatSync(leasePath, { throwIfNoEntry: false });

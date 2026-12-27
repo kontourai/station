@@ -369,6 +369,10 @@
 
 /* Beside its line a button is small enough to miss, so touch gets the floor. */
 @media (max-width: 768px), (pointer: coarse) {
+  .page-row__control .button {
+    min-height: var(--touch-target-min);
+  }
+
   .page-row--control-inline .page-row__control > button:not([role="switch"]) {
     min-height: 44px;
     min-width: 44px;

@@ -211,7 +211,7 @@ test.describe('Profile retained usage', () => {
     await expect(
       panel.getByText('Model and agent breakdowns · all time'),
     ).toBeVisible();
-    await expect(panel.getByRole('button', { name: /sonnet/ })).toContainText(
+    await expect(panel.getByRole('button', { name: /Sonnet/ })).toContainText(
       '30 msgs',
     );
   });
@@ -229,7 +229,7 @@ test.describe('Profile retained usage', () => {
     ).toBeVisible();
     await page
       .locator('.usage-stats-panel')
-      .getByRole('button', { name: /sonnet/ })
+      .getByRole('button', { name: /Sonnet/ })
       .click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText('40,000', { exact: true })).toBeVisible();
@@ -473,7 +473,7 @@ test.describe('Profile retained usage', () => {
       page.getByRole('button', { name: 'Rebuild usage' }),
     ).toBeEnabled();
     await expect(panel.getByText('43', { exact: true })).toBeVisible();
-    await expect(panel.getByRole('button', { name: /sonnet/ })).toContainText(
+    await expect(panel.getByRole('button', { name: /Sonnet/ })).toContainText(
       '31 msgs',
     );
   });

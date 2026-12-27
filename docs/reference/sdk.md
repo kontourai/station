@@ -503,6 +503,12 @@ returns the bound id as `oauthClientSecretBindingId`.
 
 ## Integration discovery
 
+`useIntegrationQuery(id)` returns the saved tool server’s `revision`.
+Pass that value as `expectedRevision` to `useSaveIntegrationMutation` when
+editing a server. Send only the fields that changed. If another edit reached
+Station first, the request fails with `tool-server-changed` (HTTP 409).
+Read the latest settings before deciding which changes to keep.
+
 `useReconnectIntegrationMutation` returns the redacted `IntegrationViewModel`
 from the connection check and invalidates the integrations query. Inspect
 `result.probe.ok`: a completed HTTP request can still report a failed discovery.
@@ -600,6 +606,10 @@ a group request. The personal Station must also have the preview enabled.
 `parseCliSessionGroupInput` validates a local plan before creation.
 Use [the group projection](api.md#personal-session-group-preview) to inspect
 the original member identities, dispatch limit, and observed completion.
+When `completionIssue` is present, use its `seatIds` to identify completed
+members whose results still need recording. A call to `getCliSessionGroup`
+can repair the record without starting a session. Call `runCliSessionGroup`
+to continue dispatch.
 `syncCliSessionGroup` submits folded context to completed retained members
 and checks the returned operation and run IDs. Request
 `includeContextSync: true` to inspect the latest receipt with
@@ -2850,7 +2860,10 @@ values. Invalidates the list and that Board's own key.
 
 Deletes a Board. Invalidates the list and REMOVES that Board's own cache entry
 rather than invalidating it — refetching a record that no longer exists would
-park a 404 under a key nothing should read again.
+park a 404 under a key nothing should read again. Pass the slug, or
+`{ layoutSlug, requestScope, keepalive }`: `requestScope` sends the write to
+the Station it was decided on, and `keepalive` lets it finish while the page
+closes. `usePromotePersonalLayoutMutation` takes the same two fields.
 
 ### `usePromotePersonalLayoutMutation(options?)`
 
@@ -3339,6 +3352,9 @@ Project. The returned `ProjectConfig.repositorySource` is historical,
 server-owned provenance. It does not authorize execution or replace the
 workspace checks when an Agent starts. See [repository acquisition](api.md#repository-acquisition).
 
+Without a `workingDirectory`, Station makes the folder. `parentDirectory` says where;
+it is not stored on the Project. See [where a new Project goes](api.md#where-a-new-project-goes).
+
 Operator callers may additionally supply `creationRequestId` and
 `starterLayoutId` (or `null`) to retain one exact create/setup intent. Query
 `GET /api/projects/creation-requests` for caller availability, then inspect the
@@ -3482,8 +3498,9 @@ The status endpoint accepts `compareProjectBase=1` for an optional
 `origin` default branch. The response identifies the exact ref and reports
 ahead and behind separately from the upstream counts. `unpushed` is what is
 still to be pushed: the same as `ahead`, or for a branch that follows none yet,
-the commits no remote has. An unresolved comparison
-returns `projectBase: null`. The standard hook leaves this comparison off.
+the commits no remote has. `versionControl: 'jj'` marks a repository that uses
+jj, which leaves Git on no branch: `branch` then names nothing to show. An
+unresolved comparison returns `projectBase: null`. The standard hook leaves this comparison off.
 
 ### `useGitLogQuery(location, count?, config?)`
 
@@ -3507,7 +3524,7 @@ returns `ReposResult`: `{ workspace, workspaceIsRepo, repos }`, where each
 `DiscoveredRepo` carries its symlink-resolved `root`, `name`, `relativePath`
 and the current `branch` reported by Git (which can be `HEAD` when detached),
 or an empty string when the branch read fails or the repository is not owned by
-the Project. Discovery is bounded: the walk stops at 24 repositories and skips
+the Project. `versionControl: 'jj'` marks one that uses jj. Discovery is bounded: the walk stops at 24 repositories and skips
 heavy directories, so an over-broad folder is sampled, and identical
 concurrent asks share one scan. For a Project rooted inside a repository,
 the list also includes that enclosing checkout when the same confined Git
@@ -3558,6 +3575,9 @@ creates the branch from HEAD.
 
 A branch that another folder has open returns `409 branch-open-elsewhere`, and
 the message names the folder. Nothing is switched.
+
+In a repository that uses jj, checkout, commit and push return `409 uses-jj` and
+change nothing: jj and Git each keep their own record of a write.
 
 ### `useGitCommitMutation(location, config?)`
 
@@ -4555,7 +4575,8 @@ authority, never authority granted by a client claim.
 account namespace with account cookies and explicitly omit ambient operator
 bearers. Use the account page's own browser origin. A session read returns
 `null` for an unauthenticated account; an unavailable or incompatible service
-remains an error. Choose operations from the provider descriptor; the optional
+remains an error. `stationName` is there only if a name was set for the Station;
+its computer's name is never sent. Choose operations from the provider descriptor; the optional
 invitation argument is registration eligibility, not authentication or membership.
 Abort the session read when its Station or expected account context changes;
 delivery after that boundary must not repopulate guest authority or query data.
@@ -8256,7 +8277,8 @@ retained installation after a reload. An older host's 404 reads as unsupported,
 and the `operator_only` refusal reads as nothing to show, since the setup
 belongs to the Station operator. A failure kind this client does not know reads
 as the installer stopping, with its exit code and output. The installer read
-names the kinds this client knows (`failureKinds`), and the preview list drops
+names the kinds this client knows (`failureKinds`). `installed` says that an
+installer which ended badly installed its program all the same. The preview list drops
 a `transitional` entry, which a host keeps only for older clients.
 
 The installer hook reads the reviewed command and existing terminal, starts

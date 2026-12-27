@@ -50,6 +50,9 @@ const REVIEWED_RESOURCE_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/devices/toolchain/__tests__/device-tool-runtime.process.test.ts',
   // #699: buildPlugin starts esbuild's service child; no direct import.
   'packages/shared/src/__tests__/plugin-build.test.ts',
+  // The plugin builders launch npm and its children through the build API.
+  'packages/shared/src/__tests__/plugin-dependency-install.test.ts',
+  'src-server/routes/plugins/__tests__/plugin-bundles-npm.test.ts',
 ]);
 
 function temporaryRoot() {

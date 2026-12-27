@@ -8,6 +8,8 @@
 .engine-choice__heading {
   margin: 0;
   font-size: var(--k-text-2xl);
+  /* As "Start your first conversation" has it, in the same place. */
+  font-weight: var(--st-w-medium);
   line-height: var(--k-leading-tight);
   text-align: center;
 }

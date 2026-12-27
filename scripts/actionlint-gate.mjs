@@ -366,9 +366,8 @@ const MAX_PHYSICAL_HOST_CAPACITY_JOB_TIMEOUT_MINUTES = Math.floor(
 );
 const DESKTOP_WIN_HOST_ID = 'desktop-win';
 const FAST_FEEDBACK_LEASE_WEIGHT = 1;
-// Matches ci.yml's fast-checks fence; raised 45 -> 55 with the fifteen-minute
-// ci:fast budget (#2577).
-export const FAST_CHECKS_JOB_TIMEOUT_MINUTES = 55;
+// The statics job covers ci:fast, its bounded steps and setup/cleanup.
+export const FAST_CHECKS_JOB_TIMEOUT_MINUTES = 61;
 const MAX_NON_FAST_DESKTOP_WIN_LEASE_WEIGHT = 9;
 const REQUIRED_CAPACITY_INPUTS = [
   'coordination-root',
@@ -3898,6 +3897,7 @@ const PR_SOURCE_FIFO_GROUPS = {
 };
 export function legacyActionlintSources(workflows) {
   const expected = {
+    '.github/workflows/browser-specs.yml': 'browser-specs-by-hand',
     '.github/workflows/delivery-validation.yml': 'station-background-compute',
     '.github/workflows/full-regression.yml': BACKGROUND_QUALIFICATION_GROUP,
     '.github/workflows/main-guardian.yml': 'main-guardian-main',

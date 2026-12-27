@@ -487,6 +487,18 @@ describe('state-primitives-ratchet', () => {
   });
 
   describe('fileRendersUnguardedEmpty (SHELL-09 — the general form)', () => {
+    it('handles a long chain of conditions even when the final element is a near miss', () => {
+      const chain =
+        '{data?.length === 0 && ' + '!isFetching && '.repeat(20_000);
+      expect(fileRendersUnguardedEmpty(chain + '(\n <Empty />)}')).toBe(false);
+      expect(
+        fileRendersUnguardedEmpty(chain + '<EmptyState />}\n<Empty />'),
+      ).toBe(true);
+      expect(fileRendersUnguardedEmpty(chain + '!hidden <Empty /> }')).toBe(
+        true,
+      );
+    });
+
     it('flags an Empty rendered by a file that reads a query and shows no wait', () => {
       expect(
         fileRendersUnguardedEmpty(

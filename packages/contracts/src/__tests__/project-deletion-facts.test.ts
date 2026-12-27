@@ -190,6 +190,23 @@ test('names a repository only when there is one', () => {
   expect(stays()).toEqual(line);
 });
 
+test('says where what stays is', () => {
+  const stays = (checkout: 'repository' | 'folder') =>
+    describeProjectDeletion({
+      ...empty,
+      keeps: { ...empty.keeps, checkout, folder: '~/Station/harbor-map' },
+    }).stays;
+  expect(stays('folder')).toEqual([
+    { label: '~/Station/harbor-map and its files' },
+  ]);
+  expect(stays('repository')).toEqual([
+    {
+      label: 'Repository, branches and pull requests',
+      note: 'In ~/Station/harbor-map',
+    },
+  ]);
+});
+
 test('says that an older copy can still contain it, and then promises nothing for good', () => {
   const facts = (olderCopies?: 'in-updates' | 'somewhere' | false) =>
     describeProjectDeletion({

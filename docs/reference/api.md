@@ -618,10 +618,11 @@ approval even without a cached answer.
 
 For Projects that resolve to worktree mode, `worktreeBase` is `commit` when
 HEAD resolves to a commit and `no-commits` when it does not, as with a new
-repository or an orphan branch. `unchecked` covers a folder without a
+repository or an orphan branch. `jj` means the repository is worked with jj,
+where a Git worktree would have no `.jj`. `unchecked` covers a folder without a
 repository, a read that is refused or fails, a busy repository, and a read
 that reaches its deadline. Shared workspace mode and shared member reads
-omit the field. The composer blocks Start on `no-commits` when the draft runs
+omit the field. The composer blocks Start on `no-commits` and `jj` when the draft runs
 on this Station and rechecks while the blocked composer is visible.
 
 When **Chat workspace choice** is enabled, an eligible local Project read
@@ -690,7 +691,7 @@ in a channel (they stay, and are part of the chat count), and the people who
 lose access. It names copies on other Stations, which can't be deleted from
 here. `workRecords` says whether there are reviews, proposed changes or Factory
 runs. `keeps.checkout` is `repository`, `folder` for a folder without one, or
-`false`. `keeps.schedules` is how many schedules work in the Project without
+`false`, and `keeps.folder` says where that is. `keeps.schedules` is how many schedules work in the Project without
 belonging to it. `keeps.olderCopies` says whether a failed update left copies of
 older data that can still contain the Project: `in-updates` when Updates shows
 the asker where they are, `somewhere` when it doesn't, or `false`. `guests` lists folders of
@@ -985,7 +986,7 @@ with the operation in `data`.
 An attempt keeps a mark (`attempt.json`) from before the Project is made until it
 exists. If Station stops in between, the next start finishes that Project under
 its reserved ID, without a repeat. When a Project can't be made, at that start or
-in the first request, Station removes the empty workspace folder the attempt made
+in the first request, Station removes the empty folder the attempt made
 and then the request. It never removes a folder that was there before or that has
 something in it. The request then reads as absent (404): nothing was made, and
 the same UUID can be sent again.
@@ -1022,6 +1023,36 @@ also cover a selected starter when `starterLayoutId` (or explicit `null`) is
 retained with the creation request. That selection is metadata, not Project
 configuration. `GET /api/projects/creation-requests` reports `{available}` for
 the current caller, so other callers retain the ordinary creation path.
+
+### Where a new Project goes
+
+A Project that names no `workingDirectory` gets a new folder called like the
+Project, outside Station's own data. Station makes it in `parentDirectory`, or
+where the last one went, or in its own folder:
+
+| Station | Folder for Projects |
+| --- | --- |
+| The installed app, Nightly or service | `~/Station`, or `~/station-projects` when `~/Station` is somebody's repository |
+| Another instance on the same computer | `~/Station-<instance>` |
+| Station's container image | `<Station home>/workspaces`, on the data volume |
+| A data folder elsewhere | `<data folder>-projects` beside it, or `<Station home>/workspaces` when the data folder is a volume of its own |
+
+A name that is taken there gets a number (`harbor-map-2`); nothing is replaced.
+`copies` is kept for separate copies of repositories in Station's own folder.
+When Station makes its own folder, only its owner can open it; a folder that is
+there already, or that you choose, keeps its rights.
+
+`GET /api/projects/creation-requests?name=<name>&parent=<folder>` tells the
+operator in person beforehand, and makes nothing. An empty `parent` asks about
+Station's own folder. `data.folder` has `parent` and `folder`, `usual` with
+Station's own folder when `parent` is another one, `taken` when a folder with the plain name is already there, and
+`problem` when it can't be made: `missing-parent`, `not-writable` or
+`inside-station`. Another caller gets `{available: false}` and no paths. Creation
+decides again, so a name taken in between still gets the next free one.
+
+`parentDirectory` needs the same permission as `workingDirectory` (403 with
+`working-directory-not-granted`). It isn't stored on the Project. A place that
+can't be used is 400 and creates nothing.
 
 `POST /api/projects/:slug/layouts/apply` optionally accepts
 `{layoutId, creationRequestId, retryUncertain?}`. The creation request must name
@@ -1068,8 +1099,13 @@ authorize or perform a clone. Current operator admission is rechecked after
 provider calls and at response-body release.
 
 `POST /api/projects/repository-acquisitions` accepts
-`{requestId, sourceUrl, sourceRef?, subdirectory?}`. Retain the UUID `requestId` across uncertain
-responses. This host-local operation uses the operator's Git configuration;
+`{requestId, sourceUrl, sourceRef?, subdirectory?, projectName?, parentDirectory?}`. Retain the UUID `requestId` across uncertain
+responses. The clone lies in `parentDirectory`, or in
+[Station's folder for Projects](#where-a-new-project-goes), and is called like
+`projectName`, or else like the repository. Until it is ready it has the name
+`.station-clone-<requestId>-<attempt>` there; then it gets the first free name in
+one step, which never replaces anything. A place that can't be used is 400 and
+starts nothing. This host-local operation uses the operator's Git configuration;
 operator authority is required for every read and write. The operator can start,
 cancel, or retry from their own paired device or tailnet browser. Project route
 admission returns 404 to members. Agent-originated internal requests that reach
@@ -1136,18 +1172,21 @@ restart. `cleanup: 'pending'` records work for the next startup sweep.
 Cancellation and terminal publication share a cross-process lock.
 
 At startup an abandoned `acquiring` receipt becomes `failed` with
-`interrupted: true` and a fixed restart message. The sweep tries partial
+`interrupted: true` and a fixed restart message. If its clone was finished and
+already lay in its place, the receipt becomes `ready` instead and names that
+folder. The sweep tries partial
 checkout cleanup, pending cleanup, and unclaimed checkouts from older cancelled
 acquisitions. A verified checkout, a corrupt
 receipt and a record locked by a live process are kept.
 
 The request retains an explicit clone transport rather than deriving one from a
-canonical identity. Clone, remote read, commit resolution and detached checkout
-are bounded. The shared Git runner disables hooks. Before checkout, acquisition
+canonical identity. Clone, remote read, commit resolution and checkout
+are bounded. The checkout is on `sourceRef` when that is a branch, or on the
+default branch, and follows the remote's. A tag is checked out without a branch. The shared Git runner disables hooks. Before checkout, acquisition
 refuses unsafe repository-local configuration and excludes system/global Git
 configuration so repository attributes cannot select installed filters. Clone
 transport still uses the operator's configured authentication.
-Ordinary failures retain their directories for diagnosis. Receipt publication failure
+A clone that fails is removed at once. Receipt publication failure
 preserves uncertainty; inspect the operation before retrying. These endpoints do
 not create a Project, install dependencies, authorize setup or promise that a
 previously acquired directory remains unchanged.
@@ -1750,8 +1789,8 @@ refusal. `task-worktree-locked`, `task-worktree-has-submodules`,
 `task-worktree-project-dirty` carries up to three filenames in
 `details.changedPaths` and a `details.remainingChangedPathCount`.
 Station can also report `task-worktree-path-occupied`,
-`task-worktree-branch-in-use`, `task-worktree-base-unavailable`, or
-`task-worktree-repository-config` when preparing the checkout.
+`task-worktree-branch-in-use`, `task-worktree-base-unavailable`,
+`task-worktree-uses-jj`, or `task-worktree-repository-config` when preparing the checkout.
 
 `GET /api/tasks?projectId=` carries the same `taskWorktree` (or
 `taskWorktreeUnknown: true` when the worktree record cannot be read and a
@@ -2632,6 +2671,14 @@ through local Task dispatch. Station checks the creating credential, the
 group deadline, and the reserved Session and first-turn IDs at dispatch.
 Running a group can spend provider credits. A completed dependency requires
 positive terminal evidence for that member's accepted initial turn.
+If Station cannot record that evidence, the completed member keeps its
+outcome. The group reports `completionIssue` with reason
+`completion-not-recorded`, the affected `seatIds`, and a message that
+identifies the first waiting dependent, if any. A successful HTTP response
+returns the current state even when a member is pending. Station tries to
+record missing results again when another member finishes or you inspect
+the group by ID. Inspection never starts a session. Run the group again
+to start ready members within its original limits.
 `POST /api/orchestration/session-groups/:groupId/cancel` closes further
 admission and requests stops for the group's confirmed initial turns.
 Station rechecks the live request before committing the cancellation.
@@ -3861,7 +3908,10 @@ values; clients use the returned metadata when editing. A failed lookup returns
 `PUT /integrations/:id` accepts a partial definition and returns
 `{success: true}`. Environment updates are merged by key: omission preserves
 stored values, `{env: {}}` clears nothing, and removal uses
-`removeSecretEnvKeys`. Package-supplied definitions are read-only; the MCP
+`removeSecretEnvKeys`. Reads return a `revision`; send it back as
+`expectedRevision` and a definition saved since then is kept, with HTTP 409
+`code: "tool-server-changed"`. Without it, the update applies to whatever is
+stored. Package-supplied definitions are read-only; the MCP
 service refuses changes that would create a shadow copy. An explicit person edit or reset of
 `contentTrust`, `untrustedContentPermissions` or `trustReadOnlyHints`, through
 this route or `POST /integrations`, appends a receipt to
@@ -5351,7 +5401,9 @@ terminal-operate authority, and the read reports `allowed` and `canStop` only
 for what the pairing tier of the start and stop routes would admit. The read
 accepts `failureKinds=<comma-separated kinds>`: a failure of a kind the caller
 does not name (other than the five every released client knows) is returned as
-`stopped` with its exit code. Guided engine setup was a Feature Preview; the
+`stopped` with its exit code. `installed: true` in place of a failure means the
+installer ended badly, but its program was missing before, is there now and
+starts. Guided engine setup was a Feature Preview; the
 feature-preview list still carries a `transitional` entry for it, marked on, so
 a client released before it graduated keeps its installer and Station-tool
 controls. The station-tools
@@ -12113,6 +12165,23 @@ reachability or that the review was addressed. Tags and blobs remain claims.
 `gateVerified` requires every supplied reference to be linked to this Task and
 resolve to the exact current passing evaluation. A passing gate linked only
 to another Task stays claimed. Receipt references remain claims.
+
+`PUT /api/browser/sessions/:browserSessionId/pane` takes
+`{pane, viewport, intent?}`: how big the caller's pane is, and the id the pane
+gave itself (8 to 64 letters, digits, `-` or `_`). The page takes the size of the
+pane control was taken in while its person holds it, unless somebody chose one
+(`fixedSize` on the session: `person` or `agent`). `intent` is one of:
+
+- `fit` takes control and fits the page at once, also over a chosen size.
+- `using` says that this pane is where its person is taking control. It may arrive
+  before or after the claim, and gives no control by itself.
+- `opened` fits a page this pane has just opened, without taking control. It does
+  nothing while somebody has control.
+
+`{pane, closed: true}` says that a pane is gone. A session names the pane it follows
+as `followedPane`. `POST /api/browser/sessions/:browserSessionId/viewport` chooses a
+size, and takes control first. Both need drive authority, refuse any request that
+may come from an Agent, and answer the session.
 
 `PUT /api/browser/sessions/:browserSessionId/chat` takes `{conversationId}` and
 lets that chat's Agents use the session; `null` takes it back. When the session

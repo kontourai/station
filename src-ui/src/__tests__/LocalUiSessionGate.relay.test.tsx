@@ -31,6 +31,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-connect')>()),
   useConnections: () => ({
     activeConnection: mocks.connection,
+    connections: [],
   }),
 }));
 vi.mock('../lib/browserRelayAccountScope', () => ({
@@ -55,7 +56,7 @@ vi.mock('../lib/local-ui-bootstrap', () => ({
   getLocalUiSessionAttempt: () => 1,
 }));
 // What it removes is proved over real storage in refusedBrowserCleanup.test.tsx.
-const forget = vi.hoisted(() => vi.fn(async () => {}));
+const forget = vi.hoisted(() => vi.fn(async () => true));
 vi.mock('../lib/forgetStation', () => ({ forgetRefusingStation: forget }));
 vi.mock('../platform/native/notify', () => ({
   primeNativeNotifications: vi.fn(),

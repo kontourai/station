@@ -1199,13 +1199,13 @@ test.describe('compatibility-aware reconnect', () => {
               await expect(showAll).toBeDisabled();
               await expect(
                 page.getByRole('button', {
-                  name: 'Move fixture-model up',
+                  name: 'Move Fixture Model up',
                   exact: true,
                 }),
               ).toBeDisabled();
               await expect(
                 page.getByRole('button', {
-                  name: 'Move fixture-model down',
+                  name: 'Move Fixture Model down',
                   exact: true,
                 }),
               ).toBeDisabled();
@@ -1220,19 +1220,19 @@ test.describe('compatibility-aware reconnect', () => {
               ).toBeVisible();
               await page
                 .getByRole('button', {
-                  name: 'Add fixture-model to favorites',
+                  name: 'Add Fixture Model to favorites',
                   exact: true,
                 })
                 .tap();
               await page
                 .getByRole('button', {
-                  name: 'Remove fixture-model from favorites',
+                  name: 'Remove Fixture Model from favorites',
                   exact: true,
                 })
                 .tap();
               await page
                 .getByRole('button', {
-                  name: 'Hide fixture-model',
+                  name: 'Hide Fixture Model',
                   exact: true,
                 })
                 .tap();
@@ -1241,7 +1241,7 @@ test.describe('compatibility-aware reconnect', () => {
               ).toBeVisible();
               await page
                 .getByRole('button', {
-                  name: 'Show fixture-model',
+                  name: 'Show Fixture Model',
                   exact: true,
                 })
                 .tap();

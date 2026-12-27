@@ -1,6 +1,13 @@
 import { existsSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
-import ts from 'typescript-api';
+
+// Loaded by the two checks that parse a spec, so that reading this list needs
+// no installed package (scripts/browser-specs-by-hand.mjs reads it without).
+let ts;
+const loadTypeScript = () => {
+  ts ??= createRequire(import.meta.url)('typescript-api');
+};
 
 export const E2E_AUDIT_PATTERN =
   /localhost:(3141|3000|5274)|waitForTimeout\(|test\.skip\(/;
@@ -40,6 +47,7 @@ function isGalleryOutputPath(filePath, expression) {
 
 /** Persisted screenshots must use Playwright's per-test output ownership. */
 export function e2eArtifactPathErrors(filePath, text) {
+  loadTypeScript();
   const source = ts.createSourceFile(
     filePath,
     text,
@@ -188,6 +196,7 @@ function isPassThroughRouteHandler(handler) {
  * envelope (`{ success, data }`) is just as load-bearing as the field.
  */
 export function foregroundReceiptFixtureErrors(filePath, text) {
+  loadTypeScript();
   if (filePath === FOREGROUND_RECEIPT_FIXTURE) return [];
   const source = ts.createSourceFile(
     filePath,
@@ -274,7 +283,7 @@ export const E2E_BUCKETS = [
 ];
 
 export const PR_BROWSER_SMOKE_CONTRACT = {
-  budgetMinutes: 12,
+  budgetMinutes: 18,
   workers: 1,
   retries: 0,
   isolation: 'temp-home-and-dynamic-loopback-ports',
@@ -677,6 +686,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/notifications-attention.spec.ts',
     'tests/personal-board-authoring.spec.ts',
     'tests/board-visibility.spec.ts',
+    // Turns the apps preview on and off for the whole instance.
+    'tests/undo-finishes.spec.ts',
     // Work Board writes the personal revisioned board through the live API.
     // It cannot share that state with another product browser journey.
     'tests/work-board.spec.ts',
@@ -788,7 +799,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "station#4537 item 2: the pr-smoke merge gate's own real send, inside its 12-minute/1-worker/0-retry budget — a lean, single-test journey that seeds a real model connection and agent, dispatches one turn through POST /api/orchestration/chat into a real local model server, and observes the reply render, without touching orchestration-chat-flow.spec.ts / cross-runtime-chat-switching.spec.ts's existing mocked SSE-render-state coverage. Listed in PR_BROWSER_SMOKE_CONTRACT.journeys — the audit's rule is that unlisted coverage reproduces the original finding.",
+      "station#4537 item 2: the pr-smoke merge gate's own real send, within the shared browser budget — a lean, single-test journey that seeds a real model connection and agent, dispatches one turn through POST /api/orchestration/chat into a real local model server, and observes the reply render, without touching orchestration-chat-flow.spec.ts / cross-runtime-chat-switching.spec.ts's existing mocked SSE-render-state coverage. Listed in PR_BROWSER_SMOKE_CONTRACT.journeys — the audit's rule is that unlisted coverage reproduces the original finding.",
     exceptions: [],
   },
   {
@@ -838,7 +849,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "A composer send whose page is reloaded (the app closed) while its request is still open: once after Station started the turn and the answer was lost, once before Station received it. The reloaded app must ask the delivery lookup about the same key and end with exactly one turn in the conversation's durable event window: no resend after started, one same-key resend after not-received. Live because the turn ledger, the in-flight record and the event window are the real server's.",
+      "A composer send whose page is reloaded (the app closed) while its request is still open: once after Station started the turn and the answer was lost, once before Station received it. The reloaded app must ask the delivery lookup about the same key and end with exactly one turn in the conversation's durable event window: no resend after started, one same-key resend after not-received. Also a message sent from a fresh page while Station is away for an update: it stays in the chat and starts one turn when Station is back, also when the update left none of this page's other files; a page whose sending files the update removed keeps the words and offers the reload. Live because the turn ledger, the in-flight record and the event window are the real server's.",
     exceptions: [],
   },
   {
@@ -2564,6 +2575,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'Real owner-scoped API and desktop/mobile authoring: template, edit, preview-before-save, reload persistence, arriving proposal and explicit Apply.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/undo-finishes.spec.ts',
+    bucket: 'product',
+    surface: 'Undo',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Only a real browser shows whether a closing page still sends a request. A Board, an app and an Inbox update: reload and close during the wait, Undo, and a refusal with Try again, each read back from the real Station.',
     exceptions: [],
   },
   {

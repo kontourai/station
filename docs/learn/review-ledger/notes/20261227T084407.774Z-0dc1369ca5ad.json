@@ -1,0 +1,93 @@
+{
+  "revision": "026639ad493fcfee11b92842892a4b0d741ab925",
+
+  "notes": [
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/agent-efficiency-compaction.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/agent-efficiency-learning-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/agent-efficiency-learning-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/agent-efficiency-learning-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/agent-efficiency-learning-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/agent-efficiency-supervision.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/agent-efficiency-working-configuration.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/child-tool-text-after-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/child-tool-text-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/child-tool-text-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/child-tool-text-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/connections-models.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/oauth-mcp-picker-comparison.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/oauth-mcp-sign-in-comparison.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/operator-s3-consent-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/repository-knowledge-narrow.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/repository-knowledge.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/session-goals-after-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/session-goals-after-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/session-goals-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/session-goals-after-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/session-goals-before-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/session-goals-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/session-goals-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/session-goals-before-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/updates-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/updates-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"index.css only stops drawing a ring around a heading that takes the focus after a jump. Looked at this capture: no heading in it has such a ring, so the change doesn't alter what it shows. It was not taken again and stays the dated capture it was.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/index.css"]}
+  ]
+}

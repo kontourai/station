@@ -87,6 +87,14 @@ describe('source Station bootstrap', () => {
     expect(oneContext.instanceId).not.toBe(twoContext.instanceId);
     expect(oneContext.serverPort).not.toBe(twoContext.serverPort);
     expect(resolveRuntimeHome(one)).not.toBe(resolveRuntimeHome(two));
+    // Nobody named these ports, so a second folder may take others.
+    expect(one.STATION_PORTS_DERIVED).toBe('1');
+    const named = { ...sourceEnv(), STATION_UI_PORT: '29000' };
+    initializeSourceBootstrap({
+      env: named,
+      wrapperUrl: 'file:///tmp/station-worktrees/one/scripts/station-cli.ts',
+    });
+    expect(named).not.toHaveProperty('STATION_PORTS_DERIVED');
   });
 
   test('normalizes only an explicit home and keeps all explicit launch overrides', () => {
@@ -193,6 +201,7 @@ describe('source Station bootstrap', () => {
       'STATION_SERVER_PORT',
       'STATION_UI_PORT',
       'STATION_CONSENT_PORT',
+      'STATION_PORTS_DERIVED',
       'STATION_TARGET',
     ] as const;
     const previous = Object.fromEntries(

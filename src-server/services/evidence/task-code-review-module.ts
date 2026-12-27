@@ -18,6 +18,7 @@ import { expandTilde } from '../../utils/paths.js';
 import type { SessionOwnerStamp } from '../orchestration/session-owner-attribution.js';
 import { readProjectRepository } from '../projects/git-read-repository.js';
 import { listVerifiedWorktrees } from '../projects/verified-worktrees.js';
+import { versionControlFact } from '../projects/version-control.js';
 import { readReviewRepositoryIdentity } from './git-review-workspace-source.js';
 import type {
   ReviewEvidenceModule,
@@ -382,6 +383,7 @@ export class TaskCodeReviewModule {
             kind,
             path: cwd,
             branch,
+            ...(await versionControlFact(cwd)),
             headSha,
             dirty,
             ...(baseSha ? { baseSha } : {}),

@@ -29,17 +29,20 @@ The tool opens the existing engine-specific pane. Complete the steps there:
    the installer could not find (named only when it is on a short list of
    known programs, since the text is the installer's own), no network, no
    permission to write to its install folder, Windows blocking a PowerShell
-   script the installer needs, or, for output it does not recognise, "the
-   installer stopped (exit N)". Only whole lines are read, and npm's own
+   script the installer needs, a question nobody can answer here, or, for
+   output it does not recognise, "the installer stopped (exit N)". Only whole lines are read, and npm's own
    warnings are set aside when it printed an error. The next steps are
    **Try again**, **Get Node.js** (for a missing `npm` or Node.js) and
-   **Choose another engine**; for a blocked script they are **Install guide**,
-   **Choose another engine** and, under the menu, **Try again**, since Station
-   leaves the Windows setting alone. The terminal keeps the raw output, and says
-   when earlier output was not kept. After a good install the output stays on
+   **Choose another engine**; for a blocked script or a question they are
+   **Install guide**, **Choose another engine** and, under the menu, **Try
+   again**, since Station leaves the Windows setting alone and can’t answer. The terminal keeps the raw output, folded behind
+   **What the installer printed**, and says when earlier output was not kept. After a good install the output stays on
    the page, folded, and read only. The cause comes from the install-terminal read's `failure`
    field (`EngineInstallFailure`); a host that does not send it keeps the plain
-   "Installation ended" line.
+   "Installation ended" line. An installer can also end badly after it has done
+   its work, for example because it could not edit a shell profile. When the
+   program was missing before, is there now and answers `--version`, the read
+   says `installed` instead, and setup goes on as after a good install.
 2. Choose **Connect**. If sign-in is required, open the sign-in panel and use
    its offered method. Grok and Kiro CLI offer a device-code terminal login
    only after the installed CLI's help advertises the reviewed flag.
@@ -70,6 +73,12 @@ time across engines, until the installing process and its children are gone), ca
 operation id in the terminal record, and reuse that record after a lost
 response. Stop names the exact attempt, and checks who is asking again just
 before it ends the process.
+Station’s own recipes tell an installer not to ask where it has a way to.
+One whose last line is a question, and that prints nothing for 20 seconds, is
+stopped, since the terminal is read only. On Windows the installer doesn’t get
+the `PSModulePath` of the PowerShell that started Station: PowerShell 7’s
+folders keep Windows PowerShell from loading the command most installers check
+their download with.
 The terminal host enforces a 15-minute lifetime even while no core is attached;
 an older host that cannot negotiate that bound refuses before the installer
 starts.
@@ -1798,8 +1807,9 @@ which kiro-cli
 If the binary is installed but not on the server's PATH, use an absolute path in `command`.
 
 On Windows npm installs a program as a `.cmd`. Station reads which program is
-behind it and starts that one, never a shell. It knows npm's launchers and
-Cursor's; for any other it says so, and `command` needs the program itself.
+behind it and starts that one, never a shell. It knows npm's launchers,
+Cursor's and Junie's; for any other it says so, and `command` needs the program
+itself.
 
 ### Probe does not establish availability
 

@@ -34,6 +34,10 @@ import {
   ENVIRONMENTS_UNAVAILABLE_NOTICE,
   MISSING_ENVIRONMENT_NOTICE,
 } from '../../utils/executionPlacementNotices';
+import {
+  modelDisplayLabel,
+  modelOptionLabel,
+} from '../../utils/modelCapabilities';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
 import { Button } from '../Button';
@@ -474,11 +478,7 @@ export function DelegationLauncher({
       : selectedTarget?.defaultModel) ||
     '';
   const resolvedModelName = resolvedModelId
-    ? (targetModels.find(
-        (option) =>
-          option.id === resolvedModelId ||
-          option.originalId === resolvedModelId,
-      )?.name ?? resolvedModelId)
+    ? modelDisplayLabel(resolvedModelId, targetModels)
     : null;
   const missingDestination =
     environmentId !== 'current' && !selectedEnvironment && !selectedPeer;
@@ -1062,7 +1062,7 @@ export function DelegationLauncher({
                   <datalist id="delegation-launcher-models">
                     {targetModels.map((option) => (
                       <option key={option.id} value={option.id}>
-                        {option.name}
+                        {modelOptionLabel(option)}
                       </option>
                     ))}
                   </datalist>

@@ -37,6 +37,7 @@ interface EphemeralMsg {
   content: string;
   contentType?: 'html' | 'markdown';
   action?: EphemeralAction;
+  secondAction?: Pick<EphemeralAction, 'label' | 'handler'>;
   contentParts?: { type: string; content?: string }[];
   /** #1796: rendered as a structured card, never as Markdown. */
   fullAccessRefusal?: FullAccessRefusalNotice;
@@ -50,6 +51,7 @@ interface EphemeralMessageProps {
   isRemoving: boolean;
   onDismiss: () => void;
   onAction?: () => void;
+  onSecondAction?: () => void;
 }
 
 function safeWebHref(value: string): string | undefined {
@@ -106,6 +108,7 @@ export function EphemeralMessage({
   isRemoving,
   onDismiss,
   onAction,
+  onSecondAction,
 }: EphemeralMessageProps) {
   const messageId = msg.id || `ephemeral-${idx}`;
   if (msg.backgroundTaskNotice?.child)
@@ -184,6 +187,16 @@ export function EphemeralMessage({
           {msg.action.label}
         </Button>
       )}
+      {msg.secondAction && onSecondAction ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="ephemeral-message__action"
+          onClick={onSecondAction}
+        >
+          {msg.secondAction.label}
+        </Button>
+      ) : null}
     </div>
   );
 }

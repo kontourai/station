@@ -1,0 +1,19 @@
+{
+  "revision": "25d8268d5fa58215386a423b098f2ddc3c02d44a",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Against the version reviewed before, one function is no longer exported; nothing outside the file used it. No behavior changes, so no statement of this page does.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Against the version reviewed before, one function is no longer exported; nothing outside the file used it. No behavior changes, so no statement of this page does.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Against the version reviewed before, one function is no longer exported; nothing outside the file used it. No behavior changes, so no statement of this page does.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Against the version reviewed before, one function is no longer exported; nothing outside the file used it. No behavior changes, so no statement of this page does.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Against the version reviewed before, one function is no longer exported; nothing outside the file used it. No behavior changes, so no statement of this page does.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Against the version reviewed before, one function is no longer exported; nothing outside the file used it. No behavior changes, so no statement of this page does.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"Against the version reviewed before, one function is no longer exported; nothing outside the file used it. No behavior changes, so no statement of this page does.","inputs":["packages/cli/src/commands/service-windows.ts"]}
+  ]
+}

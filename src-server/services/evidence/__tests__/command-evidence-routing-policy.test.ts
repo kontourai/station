@@ -44,6 +44,10 @@ const DEFINITION = {
   DefaultCommandEvidenceRoutingPolicy['route']
 >[1]['definition'];
 
+// Far above what a slow machine needs (253 ms once on GitHub), far below what
+// the faults took that these tests guard against (2.9 to 10.9 s).
+const ROUTE_LIMIT_MS = 1_000;
+
 const OPEN_GATES = [
   { id: 'build-gate', step: 'build' },
   { id: 'lint-gate', step: 'build' },
@@ -428,19 +432,19 @@ describe('DefaultCommandEvidenceRoutingPolicy — round-2 review fixes', () => {
     // Command strings are agent-authored and uncapped, and the evidence
     // bridge drains up to 100 in one pass, so a single crafted command must
     // never cost more than a small constant. The fixed anchor measures well
-    // under 1ms; 250ms is a generous bound that still fails hard on any
-    // reintroduced quadratic backtracking (the pre-fix `[&;|]+` form
-    // measured 10.9s and 4.2s respectively on these two inputs).
+    // under 1ms; ROUTE_LIMIT_MS still fails hard on any reintroduced
+    // quadratic backtracking (the pre-fix `[&;|]+` form measured 10.9s and
+    // 4.2s respectively on these two inputs).
     test('route() on a 6000-repeat operator string completes fast', () => {
       const start = performance.now();
       routeFor('&;|'.repeat(6000));
-      expect(performance.now() - start).toBeLessThan(250);
+      expect(performance.now() - start).toBeLessThan(ROUTE_LIMIT_MS);
     });
 
     test('route() on an 8000-repeat && string completes fast', () => {
       const start = performance.now();
       routeFor('&&'.repeat(8000));
-      expect(performance.now() - start).toBeLessThan(250);
+      expect(performance.now() - start).toBeLessThan(ROUTE_LIMIT_MS);
     });
 
     // Found while re-verifying the bound after MEDIUM-3's `m`-flag change:
@@ -453,7 +457,7 @@ describe('DefaultCommandEvidenceRoutingPolicy — round-2 review fixes', () => {
     test('route() on a string of many blank lines before a real command completes fast', () => {
       const start = performance.now();
       routeFor(`${'\n'.repeat(48000)}npm test`);
-      expect(performance.now() - start).toBeLessThan(250);
+      expect(performance.now() - start).toBeLessThan(ROUTE_LIMIT_MS);
     });
 
     // Found in the same pass: `stripConditionalWrapper`'s own regex (used
@@ -466,13 +470,13 @@ describe('DefaultCommandEvidenceRoutingPolicy — round-2 review fixes', () => {
     test('route() on a long whitespace run with no "if" completes fast', () => {
       const start = performance.now();
       routeFor(`${' '.repeat(80000)}echo done`);
-      expect(performance.now() - start).toBeLessThan(250);
+      expect(performance.now() - start).toBeLessThan(ROUTE_LIMIT_MS);
     });
 
     test('route() on a combined blank-line/operator/tsc-noise string with no match completes fast', () => {
       const start = performance.now();
       routeFor('\n&;| tsc x '.repeat(16000));
-      expect(performance.now() - start).toBeLessThan(250);
+      expect(performance.now() - start).toBeLessThan(ROUTE_LIMIT_MS);
     });
   });
 
@@ -634,19 +638,19 @@ describe('DefaultCommandEvidenceRoutingPolicy — round-2 review fixes', () => {
     test('route() on a long marker-free whitespace-padded string completes fast', () => {
       const start = performance.now();
       routeFor(`${' '.repeat(80000)}npm test`);
-      expect(performance.now() - start).toBeLessThan(250);
+      expect(performance.now() - start).toBeLessThan(ROUTE_LIMIT_MS);
     });
 
     test('route() on a string with many "<<"-like substrings and no real marker completes fast', () => {
       const start = performance.now();
       routeFor('a << b << c '.repeat(8000));
-      expect(performance.now() - start).toBeLessThan(250);
+      expect(performance.now() - start).toBeLessThan(ROUTE_LIMIT_MS);
     });
 
     test('route() on a heredoc marker followed by a huge body with no further newline completes fast', () => {
       const start = performance.now();
       routeFor(`cat > run.sh <<EOF\n${'x'.repeat(200000)}`);
-      expect(performance.now() - start).toBeLessThan(250);
+      expect(performance.now() - start).toBeLessThan(ROUTE_LIMIT_MS);
     });
   });
 });
@@ -1002,13 +1006,13 @@ describe('DefaultCommandEvidenceRoutingPolicy — station#1451: ReDoS regression
     // construct in that pattern.
     const start = performance.now();
     routeFor('veritas '.repeat(20000));
-    expect(performance.now() - start).toBeLessThan(250);
+    expect(performance.now() - start).toBeLessThan(ROUTE_LIMIT_MS);
   });
 
   test('route() on many chain-operator-separated near-miss static-check tokens completes fast', () => {
     const start = performance.now();
     routeFor('echo verify:staticx & echo ci:fastx & '.repeat(8000));
-    expect(performance.now() - start).toBeLessThan(250);
+    expect(performance.now() - start).toBeLessThan(ROUTE_LIMIT_MS);
   });
 
   test('route() on many newline-separated node-anchored non-matching lines completes fast', () => {
@@ -1019,13 +1023,13 @@ describe('DefaultCommandEvidenceRoutingPolicy — station#1451: ReDoS regression
     // to the next line.
     const start = performance.now();
     routeFor(`node ${'x'.repeat(150)}\n`.repeat(8000));
-    expect(performance.now() - start).toBeLessThan(250);
+    expect(performance.now() - start).toBeLessThan(ROUTE_LIMIT_MS);
   });
 
   test('route() on a combined operator/veritas/node-noise string with no match completes fast', () => {
     const start = performance.now();
     routeFor('\n&;| veritas node x '.repeat(16000));
-    expect(performance.now() - start).toBeLessThan(250);
+    expect(performance.now() - start).toBeLessThan(ROUTE_LIMIT_MS);
   });
 
   test('a run-e2e-suite path longer than the bounded gap does not route (accepted narrower scope, not a bug)', () => {
@@ -1041,13 +1045,13 @@ describe('DefaultCommandEvidenceRoutingPolicy — station#1451: ReDoS regression
   test('route() on many "npm exec -- " repeats with no verb after completes fast', () => {
     const start = performance.now();
     routeFor(`npm exec -- x\n`.repeat(8000));
-    expect(performance.now() - start).toBeLessThan(250);
+    expect(performance.now() - start).toBeLessThan(ROUTE_LIMIT_MS);
   });
 
   test('route() on many bare "-- " repeats (no runner token at all) completes fast', () => {
     const start = performance.now();
     routeFor(`-- x\n`.repeat(8000));
-    expect(performance.now() - start).toBeLessThan(250);
+    expect(performance.now() - start).toBeLessThan(ROUTE_LIMIT_MS);
   });
 
   // FN-2 (archive#1451 review): the new RUN_VERIFICATION_REQUEST_ANCHOR
@@ -1062,7 +1066,7 @@ describe('DefaultCommandEvidenceRoutingPolicy — station#1451: ReDoS regression
         8000,
       ),
     );
-    expect(performance.now() - start).toBeLessThan(250);
+    expect(performance.now() - start).toBeLessThan(ROUTE_LIMIT_MS);
   });
 
   test('route() on many newline-separated run-verification.mjs lines with no "request" completes fast', () => {
@@ -1070,6 +1074,6 @@ describe('DefaultCommandEvidenceRoutingPolicy — station#1451: ReDoS regression
     routeFor(
       `node scripts/run-verification.mjs ${'x'.repeat(150)}\n`.repeat(8000),
     );
-    expect(performance.now() - start).toBeLessThan(250);
+    expect(performance.now() - start).toBeLessThan(ROUTE_LIMIT_MS);
   });
 });

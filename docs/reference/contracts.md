@@ -631,7 +631,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/required-slots` | Required Home and shared Inbox/Chat default identities, non-empty assignment parser, default mutation refusal and pure override/default/safe-mode resolution; declarations grant no execution or role authority. See [required slots](../guides/plugins.md#required-home-and-inboxchat-slots) |
 | `@kontourai/station-contracts/plugin` | Plugin manifests, previews, overrides, conflicts, install outcomes and current permission status. `readPluginLifecycleResponse(status, body)` reads an install, registry install, update, removal or recovery response as `applied`, `saved` or `refused`. `pluginLifecycleUnapplied(body)` names the designed `202` (`success: false` with `configurationActivation.status: 'pending'`, or `lifecycle.status: 'pending'`) as `activation` or `projection`: saved, not applied. An `activation` carries the receipt's `recovery`: `required` (a plugin activation that nothing resumes; the plugin is not active until a person recovers it), `none` (the runtime finishes on its own, as for a removal or a legacy git update) or `unknown` (a server before the field; defer to the plugin's `installationReadiness`), plus `deadlineMs` when the pass was stopped at its deadline. Readers branch on `recovery`, never the reason text. `PluginInstallationReadiness` is `ready`, `pending` (not active) or `unavailable`; an installed-plugin row carries `activationInFlight: true` while this server still holds the plugin's activation, so no recovery is offered. `PluginInstallAttribution` (`scope`, `installedBy`, `installedAt`) says who installed a plugin and for which scope; `STATION_PLUGIN_INSTALL_SCOPE` is the only scope produced until user and project plugins exist |
 | `@kontourai/station-contracts/plugin-foreground-work` | Bounded foreground-work declarations, start intents, effect depth, run states, and safe public outcomes. Published ahead of a server implementation: Station does not admit or list plugin foreground runs yet |
-| `@kontourai/station-contracts/project` | Project config and metadata; `findProjectSlugConflict` and `describeProjectSlugConflict`, the taken-name refusal both halves share (the sentence names the project, never its slug, and the free slug rides in the 409's `data`); and `projectIconProblem`: the one rule for a stored project icon (a short glyph, or a PNG/JPEG/WebP/ICO data URL of at most 128 KiB whose bytes match its type) that the create and update routes, the icon pickers and the renderer share |
+| `@kontourai/station-contracts/project` | Project config and metadata; `NewProjectFolder`, where Station would make a new Project's folder, and `RepositoryAcquisitionRequest` with the place of a clone; `findProjectSlugConflict` and `describeProjectSlugConflict`, the taken-name refusal both halves share (the sentence names the project, never its slug, and the free slug rides in the 409's `data`); and `projectIconProblem`: the one rule for a stored project icon (a short glyph, or a PNG/JPEG/WebP/ICO data URL of at most 128 KiB whose bytes match its type) that the create and update routes, the icon pickers and the renderer share |
 | `@kontourai/station-contracts/project-checkout-freshness` | How far a Project's checkout is behind its upstream, from local git refs: the `GET /api/projects/:slug/checkout-freshness` view (`stale`, `not-stale` or `unknown` with a reason), the default thresholds, `resolveProjectCheckoutStaleThresholds` and `projectCheckoutStaleReasons` |
 | `@kontourai/station-contracts/open-factory-run` | The `/api/open-factory-runs` preview, grant, launch, response, resume, cancel and Project policy requests and parsers, local Agent and model selection, run and stage receipts, typed refusals and host identifiers for rehearsal and local Ollama execution |
 | `@kontourai/station-contracts/project-open-factory` | What a Project's Open Factory declaration asks for: the `GET /api/projects/:slug/open-factory` view (`absent` with a reason, or `inspected` with status, source commit, digest, diagnostics and a bounded inventory), the `open-factory-inspection` preview ID and the text, stage and diagnostic bounds |
@@ -1524,7 +1524,10 @@ non-retryable.
 | `tool_not_allowed` | `permission_denied` | `false` |
 | `acp-approval-takeover-failed` | `warning` | `false` |
 | `acp_approval_governance_refused` | `permission_denied` | `false` |
+| `acp_resume_configuration_changed` | `conflict` | `false` |
+| `acp-transport-closed` | `unavailable` | `true` |
 | `adoption_continuation_in_progress` | `busy` | `true` |
+| `agents_refreshing` | `busy` | `true` |
 | `approval-escalation-requires-restart` | `warning` | `false` |
 | `approval-full-access-not-granted` | `permission_denied` | `false` |
 | `attachment_disk_low` | `conflict` | `false` |
@@ -1539,6 +1542,7 @@ non-retryable.
 | `client_turn_input_unsupported` | `input_unsupported` | `false` |
 | `client_turn_settled` | `conflict` | `false` |
 | `confined_full_access_unavailable` | `permission_denied` | `false` |
+| `confined_network_denied` | `permission_denied` | `false` |
 | `confinement_mechanism_unavailable` | `permission_denied` | `false` |
 | `confinement_not_observed` | `permission_denied` | `false` |
 | `confinement_workspace_incompatible` | `permission_denied` | `false` |
@@ -1566,12 +1570,14 @@ non-retryable.
 | `conversation_handoff_idempotency_conflict` | `conflict` | `false` |
 | `conversation_handoff_predecessor_busy` | `busy` | `true` |
 | `conversation_handoff_session_changed` | `conflict` | `false` |
+| `conversation_import_deleted` | `session_gone` | `false` |
 | `conversation_predecessor_engine_live` | `busy` | `true` |
 | `conversation-context-unavailable` | `conflict` | `false` |
 | `engine-credential-profile-unsupported` | `input_unsupported` | `false` |
 | `engine-decision-not-sent` | `warning` | `false` |
 | `engine-decision-unacknowledged` | `warning` | `false` |
 | `engine-memory-exhausted` | `engine_crashed` | `true` |
+| `engine_proxy_unavailable` | `provider_error` | `false` |
 | `engine-session-binding-dead` | `session_gone` | `false` |
 | `engine-sign-in-required` | `auth` | `false` |
 | `engine-turn-failed` | `provider_error` | `false` |
@@ -1579,6 +1585,7 @@ non-retryable.
 | `execution_engine_changed` | `conflict` | `false` |
 | `feature_preview_disabled` | `unavailable` | `true` |
 | `foreground_message_indeterminate` | `indeterminate` | `false` |
+| `invalid_client_observation` | `input_unsupported` | `false` |
 | `managed-policy-capability-disabled` | `permission_denied` | `false` |
 | `managed-policy-remote-clients` | `permission_denied` | `false` |
 | `managed-policy-updates-refused` | `permission_denied` | `false` |
@@ -1586,6 +1593,7 @@ non-retryable.
 | `mcp_sign_in_required` | `auth` | `false` |
 | `model_not_advertised` | `model_unavailable` | `false` |
 | `model-override-unsupported` | `input_unsupported` | `false` |
+| `model_provider_ambiguous` | `model_unavailable` | `false` |
 | `muse_turn_slot_releasing` | `busy` | `true` |
 | `muse-approval-decide-failed` | `warning` | `false` |
 | `muse-approval-expired` | `warning` | `false` |
@@ -1605,8 +1613,19 @@ non-retryable.
 | `muse-turn-idle-timeout` | `timeout` | `true` |
 | `muse-turn-timeout` | `timeout` | `true` |
 | `opencode_serve_denied_path` | `permission_denied` | `false` |
+| `paired_station_required` | `permission_denied` | `false` |
+| `peer_conversation_handoff_access_refused` | `permission_denied` | `false` |
+| `peer_conversation_handoff_pairing_required` | `permission_denied` | `false` |
+| `peer_conversation_handoff_refused` | `conflict` | `false` |
+| `person-authored-turn-required` | `permission_denied` | `false` |
 | `principal_unresolved` | `auth` | `false` |
+| `project_held` | `conflict` | `false` |
 | `project_identity_not_prepared` | `input_unsupported` | `false` |
+| `project_memory_full` | `conflict` | `false` |
+| `project_room_disk_low` | `conflict` | `false` |
+| `project_room_files_unavailable` | `unavailable` | `true` |
+| `project_room_forbidden` | `permission_denied` | `false` |
+| `project_room_project_not_found` | `input_unsupported` | `false` |
 | `project_setup_unfinished` | `conflict` | `false` |
 | `managed-policy-approval-ceiling` | `permission_denied` | `false` |
 | `managed_setting_locked` | `permission_denied` | `false` |
@@ -1616,6 +1635,7 @@ non-retryable.
 | `provider-plan-quota-exhausted` | `quota_exhausted` | `false` |
 | `resource_engine_start_capacity` | `busy` | `true` |
 | `resource_engine_start_cancelled` | `cancelled` | `false` |
+| `session_configuration_replaced` | `busy` | `true` |
 | `session_ended` | `session_gone` | `false` |
 | `session_recovery_failed` | `unavailable` | `true` |
 | `session_start_in_flight` | `busy` | `true` |
@@ -1653,6 +1673,8 @@ meanwhile. Class-field exclusions separately name application
 configuration, storage, policy, and non-provider lifecycle failures. The guard refuses
 a new unclassified constant or class-field code. Object-literal API/validation codes
 are outside this inventory; strict `runtime.error` construction is checked separately.
+It also compares the table above with the mapping: every code has one row, with its
+kind and retryable value.
 Existing server import paths forward the relocated contract constants.
 
 The inventory also reads the delegation-file refusal union in `attachment-staging.ts`
@@ -3063,7 +3085,11 @@ service launcher's update state for a prebuilt-archive install, as
 runtime files. Since #3851 it also carries:
 - the `staged` state;
 - an optional request `intent` (`stage`, `apply` or `update`);
-- the staging phase (`ServiceStagePhase`) and its byte counts.
+- the staging phase (`ServiceStagePhase`) and its byte counts;
+- `ServiceUpdateAttempt`, what every state from `updating` on shares: the
+  versions, the times of its steps, and `lastStart`, what the last failed start
+  of the new version came to, in one sentence;
+- `ServiceUpdateRestored`, whether a way back put the earlier data in place.
 
 The module also owns the server's own view of its update:
 `ServerUpdateState` and `ServerUpdateRunningTurns`. Its shared

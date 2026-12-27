@@ -983,6 +983,8 @@ test('a Done row shows the delivery flag only for the matching device-local turn
     expect(checkDelivery).toHaveBeenCalledWith(
       'confirmed-key',
       expect.objectContaining({ requestScope: scope, conversationId: 'build' }),
+      // A person pressed it.
+      false,
     ),
   );
 });
@@ -992,7 +994,7 @@ test('Mark updates done collapses the five shown updates and keeps Needs you', (
   attention.items = [approval('orphan', false)];
   mount();
   fireEvent.click(screen.getByRole('button', { name: 'Mark updates done' }));
-  expect(screen.getAllByText('Marked done')).toHaveLength(5);
+  expect(screen.getAllByText('Marking done…')).toHaveLength(5);
   expect(screen.getByText('Review the orphan')).toBeTruthy();
   expect(screen.queryByText('Report 5 done')).toBeNull();
   expect(complete).not.toHaveBeenCalled();

@@ -30,6 +30,7 @@ import type {
   LiveSurfaceInput,
 } from '@kontourai/station-contracts/live-surface';
 import {
+  claimHumanControl,
   type LiveSurfaceAuthorizationContext,
   type LiveSurfaceRegistry,
   releaseAgentControl,
@@ -41,6 +42,7 @@ import {
   BrowserConsoleLog,
   type BrowserConsoleSnapshot,
 } from './browser-console-log.js';
+import { BrowserFit } from './browser-fit.js';
 import type { CdpTransport } from './browser-host.js';
 import { BrowserNetworkLog } from './browser-network-log.js';
 import {
@@ -90,6 +92,7 @@ export interface BrowserLiveSurfacesOptions {
     | 'noteInput'
     | 'recordControlChange'
     | 'recordDialogAnswer'
+    | 'setViewport'
   >;
   surfaces: Pick<LiveSurfaceRegistry, 'register' | 'get'>;
   authorizeProject: BrowserProjectAuthorizer;
@@ -184,8 +187,39 @@ export class BrowserLiveSurfaces {
   private readonly bindings = new Map<string, Binding>();
   private readonly offChange: () => void;
   private disposed = false;
+  /** The page's size follows the pane of the person in control. */
+  readonly fit: BrowserFit;
 
   constructor(private readonly options: BrowserLiveSurfacesOptions) {
+    this.fit = new BrowserFit({
+      sessions: options.sessions,
+      holder: (id) => {
+        const surfaceId = this.surfaceIdFor(id);
+        return surfaceId
+          ? (options.surfaces.get(surfaceId)?.lease.snapshot().holder ?? null)
+          : null;
+      },
+      claim: (id, viewer) => {
+        const surfaceId = this.surfaceIdFor(id);
+        const entry = surfaceId ? options.surfaces.get(surfaceId) : undefined;
+        return (
+          !!entry &&
+          claimHumanControl(entry, {
+            kind: 'human',
+            principal: viewer.principal,
+            ...(viewer.device !== undefined ? { device: viewer.device } : {}),
+          }).ok
+        );
+      },
+      watching: (id, viewer) => {
+        const surfaceId = this.surfaceIdFor(id);
+        return (
+          !!surfaceId &&
+          options.surfaces.get(surfaceId)?.hub.isWatchedBy(viewer) === true
+        );
+      },
+      ...(options.onError ? { onError: options.onError } : {}),
+    });
     this.offChange = options.sessions.onSessionChange((record) =>
       this.reconcile(record),
     );
@@ -305,6 +339,7 @@ export class BrowserLiveSurfaces {
       this.bindings.delete(id);
       void this.release(current);
     }
+    if (record.state === 'closed') this.fit.forget(id);
     if (record.state !== 'live') return;
     const live = this.options.sessions.liveTarget(id);
     if (!live || live.generation !== record.generation) return;
@@ -320,6 +355,8 @@ export class BrowserLiveSurfaces {
         surfaceId,
         cdp,
         cdpSessionId: live.target.cdpSessionId,
+        pixelRatio: () =>
+          this.options.sessions.getSession(id)?.viewport.deviceScaleFactor ?? 1,
         keepAwake: async () =>
           (await live.host.keepAwake?.(live.target.targetId)) ?? (() => {}),
         ...(this.options.dispatchTimeoutMs !== undefined
@@ -463,6 +500,12 @@ export class BrowserLiveSurfaces {
         // nobody is left behind a modal page (the pane renews the person's
         // hold while it shows them the dialog).
         if (holder?.kind !== 'human') producer.releaseHeldDialog();
+        if (holder?.kind === 'human')
+          this.fit.controlTaken(
+            id,
+            holder,
+            actorForController(record.principalKey, holder),
+          );
         // Nobody holding (a lapse or a release) says nothing about who
         // drives next; the last holder is remembered across it.
         if (!holder) return;

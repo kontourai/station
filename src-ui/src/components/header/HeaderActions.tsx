@@ -39,7 +39,7 @@ import type { NavigationView } from '../../types';
 import { resolveAgentExecution } from '../../utils/execution';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { selectHelpPromptTarget } from '../agent-selection-policy';
-import { ArrowDownGlyph } from '../icons/Glyph';
+import { ArrowDownGlyph, WarningGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
 import { SkeletonBlock } from '../state';
@@ -403,6 +403,7 @@ export function HeaderActions({
     pendingApproval?.matchNumber
       ? pendingMatchNumberDescription(pendingApproval.matchNumber)
       : undefined,
+    stationConditions.length > 0 ? 'needs a look' : undefined,
     'Station menu',
   ]
     .filter(Boolean)
@@ -465,15 +466,18 @@ export function HeaderActions({
         title={connAccessibleName}
         aria-label={connAccessibleName}
       >
-        <ConnectionStatusDot status={connState} size={7} />
-        {stationConditions.length > 0 && (
+        {/* One mark: a green dot beside a warning would say "fine" and
+            "look here" at once. */}
+        {stationConditions.length > 0 ? (
           <span
-            className="app-toolbar__conn-notice"
+            className={`app-toolbar__conn-notice${connSaid ? '' : ' app-toolbar__conn-notice--alone'}${connState === 'error' ? ' app-toolbar__conn-notice--danger' : ''}`}
             role="img"
             aria-label={`${stationConditions.length} Station notices`}
           >
-            !
+            <WarningGlyph />
           </span>
+        ) : (
+          <ConnectionStatusDot status={connState} size={7} />
         )}
         <span className="app-toolbar__conn-label">{connChipLabel}</span>
         <HeaderUsageStatus warningId={`${connectionHintId}-allowance`} />

@@ -10,6 +10,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 import { build } from 'esbuild';
+import { contrastRatio } from './helpers/color-contrast';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundProviderAmbiguityRefusal } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -316,26 +317,32 @@ for (const [label, viewport] of [
         expect(topmost).toBe('Done');
       };
 
-      const scroller = await dialog.evaluate((element) => ({
+      // The dialog's body scrolls; its header and footer stay put.
+      const body = dialog.locator('.station-dialog__body');
+      const scroller = await body.evaluate((element) => ({
         scrollHeight: element.scrollHeight,
         clientHeight: element.clientHeight,
       }));
       if (label === 'phone') {
-        // Reachability: on a phone the panel must overflow, or "Done is
+        // Reachability: on a phone the body must overflow, or "Done is
         // visible without scrolling" would be true of the old layout too.
         expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
       }
       await hittable();
       await evidence(page, `chat-settings-${label}-top.png`, testInfo);
 
-      await dialog.evaluate((element) => element.scrollTo(0, 99_999));
+      await body.evaluate((element) => element.scrollTo(0, 99_999));
+      if (label === 'phone')
+        expect(
+          await body.evaluate((element) => element.scrollTop),
+        ).toBeGreaterThan(0);
       await hittable();
       await evidence(page, `chat-settings-${label}-bottom.png`, testInfo);
 
       // The import control is a styled button, not the native file chrome.
       await expect(
         dialog.getByRole('button', { name: 'Import replay file…' }),
-      ).toBeVisible();
+      ).toBeInViewport();
       await expect(dialog.locator('input[type="file"]')).toHaveCSS(
         'clip',
         'rect(0px, 0px, 0px, 0px)',
@@ -424,31 +431,7 @@ for (const theme of ['light', 'dark'] as const) {
     const dialog = await openChatSettings(page);
     const done = dialog.getByRole('button', { name: 'Done', exact: true });
     await done.hover();
-    const contrast = await done.evaluate((element) => {
-      const style = getComputedStyle(element);
-      const luminance = (color: string) => {
-        const channels = color
-          .match(/[\d.]+/g)!
-          .slice(0, 3)
-          .map(Number)
-          .map((value) => {
-            const channel = value / 255;
-            return channel <= 0.04045
-              ? channel / 12.92
-              : ((channel + 0.055) / 1.055) ** 2.4;
-          });
-        return (
-          channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722
-        );
-      };
-      const foreground = luminance(style.color);
-      const background = luminance(style.backgroundColor);
-      return (
-        (Math.max(foreground, background) + 0.05) /
-        (Math.min(foreground, background) + 0.05)
-      );
-    });
-    expect(contrast).toBeGreaterThanOrEqual(4.5);
+    expect(await contrastRatio(done)).toBeGreaterThanOrEqual(4.5);
     await evidence(page, `chat-settings-${theme}-hover.png`, testInfo);
     await done.click();
     await expect(dialog).toBeHidden();

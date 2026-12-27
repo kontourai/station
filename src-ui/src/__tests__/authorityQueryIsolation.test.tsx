@@ -90,7 +90,7 @@ import { recordStationUse } from '../lib/recentStations';
 // What it removes is proved over real storage in forgetStation.test.ts. Here:
 // which Station it is told to forget, and that nothing short of a refusal does.
 const forgetStation = vi.hoisted(() =>
-  vi.fn(async (_refusal: { apiBase: string; proven?: string }) => {}),
+  vi.fn(async (_refusal: { apiBase: string; proven?: string }) => true),
 );
 vi.mock('../lib/forgetStation', () => ({
   forgetRefusingStation: forgetStation,

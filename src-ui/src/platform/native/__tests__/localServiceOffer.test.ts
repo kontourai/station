@@ -57,6 +57,11 @@ describe('the running-Station offer adapter', () => {
       says: `More than one Station is using the same folder: nightly, work. Check “station service status --instance=<name> --base=${folder}” before stopping one. This stops anything running on that Station.`,
     },
     {
+      reason: 'unverified-service',
+      subject: { folder, services: ['default'], byHand: true },
+      says: `Station couldn’t confirm the Station on this computer. If its last update failed, open the full Station app and choose which data to use. Otherwise, run “station stop --instance=default --base=${folder}”, then “station start --instance=default --base=${folder}”. This stops anything running on that Station.`,
+    },
+    {
       reason: 'identity-mismatch',
       subject: { folder, address: '127.0.0.1:52811', services: ['nightly'] },
       says: `Another program is using 127.0.0.1:52811. If its last update failed, open the full Station app and choose which data to use. Otherwise, to get a free one, run “station service stop --instance=nightly --base=${folder}”, then “station service start --instance=nightly --base=${folder}”. This stops anything running on that Station.`,

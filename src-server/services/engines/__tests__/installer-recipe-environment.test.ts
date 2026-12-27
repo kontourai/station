@@ -20,7 +20,6 @@ const REVIEWED_PROGRAMS = new Set([
   'bash',
   'sh',
   'curl',
-  'brew',
   'npm',
   'npm.cmd',
   'irm',
@@ -31,6 +30,12 @@ const REVIEWED_PROGRAMS = new Set([
   'test',
   'rm',
   'exit',
+  // PowerShell: runs a downloaded script as a block, so it can take a flag.
+  '&',
+  '[scriptblock]::Create',
+  // Asks whether a program is there before bringing it.
+  'if',
+  'Get-Command',
 ]);
 
 interface Recipe {
@@ -82,14 +87,16 @@ function variablesRead(command: string, platform: Recipe['platform']) {
 /** The programs a command text starts. */
 function programsStarted(command: string) {
   const programs = new Set<string>();
-  const stripped = command.replace(/\$\([^)]*\)/g, '');
+  const stripped = command
+    .replace(/\$\([^)]*\)/g, '')
+    // PowerShell's blocks and its `!`.
+    .replace(/[{}!]/g, ' ');
   for (const part of stripped.split(/\||&&|;|\(|\)/)) {
     const word = part
       .trim()
       .split(/\s+/)[0]
       ?.replace(/^['"]|['"]$/g, '');
-    if (word && !word.includes('=') && !word.startsWith('$'))
-      programs.add(word);
+    if (word && !word.includes('=') && !/^[$-]/.test(word)) programs.add(word);
   }
   return programs;
 }
@@ -151,6 +158,29 @@ describe('every install recipe against the installer environment', () => {
         if (!REVIEWED_PROGRAMS.has(program))
           unseen.push(`${recipe.engine}/${recipe.platform}:${program}`);
     expect(unseen).toEqual([]);
+  });
+
+  test('no recipe needs Homebrew, which many Macs lack and which asks', () => {
+    expect(recipes().filter(({ command }) => /\bbrew\b/.test(command))).toEqual(
+      [],
+    );
+  });
+
+  test('no recipe starts one that is known to ask, without its way not to', () => {
+    const asks = recipes().filter(
+      ({ command }) =>
+        /pi\.dev\/install/.test(command) ||
+        (/hermes-agent/.test(command) &&
+          !/--non-interactive|-NonInteractive/.test(command)) ||
+        (/copilot-install/.test(command) &&
+          !command.includes('PATH="$HOME/.local/bin:$PATH"')) ||
+        (/^winget /.test(command) &&
+          !(
+            command.includes('--accept-source-agreements') &&
+            command.includes('--disable-interactivity')
+          )),
+    );
+    expect(asks).toEqual([]);
   });
 
   test('the names a recipe needs to find a program and write under the profile are kept', () => {

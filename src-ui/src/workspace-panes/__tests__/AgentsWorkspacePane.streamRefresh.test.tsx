@@ -36,6 +36,14 @@ const { streams, server, current } = vi.hoisted(() => ({
   current: { apiBase: 'http://station-2459.test' },
 }));
 
+vi.mock('../../hooks/useCatalogModelLabel', async () => {
+  const { modelIdentityLabel } = await import('../../utils/modelCapabilities');
+  return {
+    useCatalogModelLabel: () => ({
+      resolveModelLabel: (id: string) => modelIdentityLabel(id),
+    }),
+  };
+});
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchSSE: (url: string, options: StreamOptions) => {

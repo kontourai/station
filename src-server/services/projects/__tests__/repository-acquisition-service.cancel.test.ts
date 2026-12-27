@@ -35,10 +35,8 @@ setTimeout(() => process.exit(1), 15000);
         sourceUrl: join(home, 'mirror'),
       });
       const checkout = join(
-        home,
-        'repository-acquisitions',
-        requestId,
-        'checkout-1',
+        `${home}-projects`,
+        `.station-clone-${requestId}-1`,
       );
       return {
         requestId,

@@ -12,6 +12,7 @@ import {
   type ComponentProps,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -48,6 +49,7 @@ import {
   childWorkGlobalStore,
   type GlobalChildWorkState,
 } from '../contexts/child-work-global-store';
+import { ModelNameContext } from '../contexts/ModelNameContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useShowSurface } from '../contexts/useShowSurface';
 import { ensureOrchestrationEventStream } from '../hooks/orchestration/ensureOrchestrationEventStream';
@@ -56,6 +58,7 @@ import {
   useChatBackgroundTasks,
   useChatStoreKey,
 } from '../hooks/useBackgroundTasks';
+import { useCatalogModelLabel } from '../hooks/useCatalogModelLabel';
 import { useElapsedClock } from '../hooks/useElapsedClock';
 import { CHILD_WORK_GROUP_CUT_OFF_LABEL } from '../utils/child-work-display';
 import { sessionIconAgent } from '../utils/sessionDisplay';
@@ -292,15 +295,31 @@ function engineItemFor(
  * controls outside the peer conversation protocol stay unavailable there.
  * The region pane passes nothing and reads this host.
  */
-export function AgentsWorkspacePane({
-  station,
-  runningFor,
-  onNavigate,
-}: {
+export function AgentsWorkspacePane(props: AgentsPaneProps = {}) {
+  // In a chat's sheet the chat already names its models.
+  return useContext(ModelNameContext) ? (
+    <AgentsPane {...props} />
+  ) : (
+    <AgentsPaneWithLoadedNames {...props} />
+  );
+}
+
+function AgentsPaneWithLoadedNames(props: AgentsPaneProps) {
+  const { resolveModelLabel } = useCatalogModelLabel();
+  return (
+    <ModelNameContext.Provider value={resolveModelLabel}>
+      <AgentsPane {...props} />
+    </ModelNameContext.Provider>
+  );
+}
+
+interface AgentsPaneProps {
   station?: StationConnection;
   runningFor?: string;
   onNavigate?: () => void;
-} = {}) {
+}
+
+function AgentsPane({ station, runningFor, onNavigate }: AgentsPaneProps) {
   const activeChat = useNavigation((state) => state.activeChat);
   // Navigation carries the chat's DURABLE id; the stores are keyed by the
   // session key. `useChatStoreKey` is the store's own resolution.

@@ -19,6 +19,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { rmDirSyncRetrying } from '../../packages/shared/src/fs-windows-compat.ts';
 import {
   packageTelemetryCompanion,
   verifyTelemetryCompanion,
@@ -310,6 +311,11 @@ function stageLaunchers(projectRoot, stageRoot) {
     join(source, 'station-launcher.mjs'),
     join(bin, 'station-launcher.mjs'),
   );
+  // What stands there once an update has brought its own launcher.
+  cpSync(
+    join(source, 'station-launcher-select.mjs'),
+    join(bin, 'station-launcher-select.mjs'),
+  );
   // cmd.exe mis-parses blocks in LF-only batch files, and the repository
   // checks every text file out as LF (.gitattributes), so write CRLF here.
   const cmd = readFileSync(join(source, 'station.cmd'), 'utf8');
@@ -440,8 +446,10 @@ function treeFootprint(root) {
  *   .station-release.json   provenance (the installer's schemaVersion 2 shape)
  *   bin/station[.cmd]       launcher that runs runtime/, never a host Node
  *   bin/station.mjs         entry: release identity for --version, else the CLI
- *   bin/station-launcher.mjs  the fixed service launcher `service install`
- *                           copies to <install root>/runtime/
+ *   bin/station-launcher.mjs  the service launcher `service install` copies
+ *                           to <install root>/runtime/, and an update once it
+ *                           is committed
+ *   bin/station-launcher-select.mjs  picks among those after an update
  *   install.sh              the installer that installed this version, which
  *                           `station upgrade` and the documented uninstall
  *                           (`<install root>/current/install.sh uninstall`) run
@@ -681,7 +689,7 @@ export async function buildPortableServerArchive({
   // A short, fixed stage path keeps deep node_modules paths well inside
   // Windows MAX_PATH while the archive is assembled.
   const stageParent = join(outputDir, `stage-${target.id}`);
-  rmSync(stageParent, { recursive: true, force: true, maxRetries: 5 });
+  rmDirSyncRetrying(stageParent, { maxRetries: 5, retryDelay: 100 });
   const stageRoot = join(stageParent, PORTABLE_ARCHIVE_ROOT);
   try {
     const footprint = await stagePortableServerTree({
@@ -710,7 +718,7 @@ export async function buildPortableServerArchive({
   } finally {
     if (!keepStage) {
       try {
-        rmSync(stageParent, { recursive: true, force: true, maxRetries: 5 });
+        rmDirSyncRetrying(stageParent, { maxRetries: 5, retryDelay: 100 });
       } catch (error) {
         // A leftover stage is only disk; it must not turn a verified archive
         // into a failed build. The next build removes it before staging.

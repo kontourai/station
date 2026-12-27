@@ -778,7 +778,7 @@ describe('useChatDockViewModel (memoized bindingStatus/effectiveModels)', () => 
     );
 
     expect(result.current.modelSupportsAttachments).toBe(false);
-    expect(result.current.imageAttachmentRefusal).toContain('text-only-model');
+    expect(result.current.imageAttachmentRefusal).toContain('Text Only Model');
     queryState.modelImageSupport = 'unknown';
   });
 

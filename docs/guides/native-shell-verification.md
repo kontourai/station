@@ -797,9 +797,9 @@ On macOS, pending activation may present a native-owned cover so the WebView
 can render while the proof proceeds. It is drawn like the renderer startup
 screen at rest (palette for the window's appearance, channel mark and Fraunces
 wordmark, river track) with **Starting Station**; when the epoch becomes
-overdue it switches in place to **Station is taking longer than usual to
-start.**, the detail **It opens on its own when ready. A one-time upgrade after
-an update can take a few minutes.**, and native **Restart** (default) and
+overdue it switches in place to **Station is still starting**, the detail
+**This can take a while on a slow computer or after an update. It opens by
+itself when it's ready.**, and native **Restart** (default) and
 **Quit** buttons, replacing the former modal alert. The read-only
 `startup_window_admitted` observation waits for a visible window and, on macOS,
 checks the main-thread view hierarchy for actual cover removal and restored
@@ -810,8 +810,8 @@ app skips an unseen intro; it does not wait for the native cover to start a
 brand animation. While the
 cover is up, a window-scoped key monitor evicts the hidden WebView from first
 responder (WebKit can retake it) and routes key-down/key-up events (modifier-only
-`flagsChanged` events still reach the page): it maps Return to Restart, lets
-Tab/Space operate only the cover's buttons, swallows Escape and typing, and
+`flagsChanged` events still reach the page): it lets
+Tab/Space operate only the cover's buttons, swallows Return, Escape and typing, and
 passes only app and window management Command shortcuts, identified by the
 typed ASCII letter or, for a non-ASCII character, the US ANSI key position. A cover task that fails, including an early
 return inside the WebView callback, falls back to a non-blocking dialog once

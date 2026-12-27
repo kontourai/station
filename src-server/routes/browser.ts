@@ -101,6 +101,9 @@ export interface BrowserRouteProject {
   workspaceRoot?: string;
 }
 
+/** What a pane calls itself, made by the app when the pane opens. */
+const PANE_ID = /^[A-Za-z0-9_-]{8,64}$/;
+
 export interface BrowserRoutesDeps {
   registry: Pick<
     BrowserSessionRegistry,
@@ -128,6 +131,45 @@ export interface BrowserRoutesDeps {
     browserSessionId: string,
     operation: (guard: () => void) => Promise<BrowserSessionRecord>,
   ): Promise<BrowserSessionRecord>;
+  /**
+   * A person's pane says how big it is: the page follows while they are in
+   * control. With `fit` they take control, and it fits at once. Refuses an
+   * agent's request.
+   */
+  fitPane?(
+    context: Context,
+    browserSessionId: string,
+    pane: {
+      /** The id the pane gave itself. */
+      pane: string;
+      actor: BrowserSessionActor;
+      /** Asked again right before the page changes. */
+      allowed: () => Promise<boolean>;
+    } & (
+      | { closed: true }
+      | {
+          viewport: BrowserViewport;
+          /**
+           * `fit`: take control and fit. `opened`: this pane has just opened
+           * the page. `using`: its person is taking control in this pane.
+           */
+          intent?: 'fit' | 'opened' | 'using';
+        }
+    ),
+  ): Promise<void>;
+  /** A person chose a size: they take control first. Refuses an agent. */
+  chooseViewport?(
+    context: Context,
+    browserSessionId: string,
+    choice: {
+      viewport: BrowserViewport;
+      generation?: number;
+      actor: BrowserSessionActor;
+      allowed: () => Promise<boolean>;
+    },
+  ): Promise<void>;
+  /** The pane the page follows now; responses carry it as `followedPane`. */
+  followedPaneFor?(browserSessionId: string): string | undefined;
   /**
    * The live-surface id of a live session (its screencast), when live
    * surfaces are wired. Session responses carry it as `surfaceId`.
@@ -282,6 +324,7 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     session: T,
   ): T & {
     surfaceId?: string;
+    followedPane?: string;
     chatUnsaved?: true;
     serverNow: string;
     pendingDialog?: {
@@ -296,6 +339,9 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     const surfaceId = live
       ? deps.surfaceIdFor?.(session.browserSessionId)
       : undefined;
+    const followedPane = live
+      ? deps.followedPaneFor?.(session.browserSessionId)
+      : undefined;
     const dialog = live
       ? deps.pendingDialogFor?.(session.browserSessionId)
       : undefined;
@@ -305,6 +351,7 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     return {
       ...session,
       ...(surfaceId ? { surfaceId } : {}),
+      ...(followedPane ? { followedPane } : {}),
       ...(deps.registry.chatUnsaved(session.browserSessionId)
         ? { chatUnsaved: true as const }
         : {}),
@@ -879,7 +926,14 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     return c.json({ success: true, data: present(session) });
   });
 
+  /** Whether this request may still drive the page; asked while it waits. */
+  const stillDrives = (request: Request, id: string) => async () =>
+    deps.isRequestPrincipalCurrent(request) &&
+    (await sessionFor(request, id, 'drive')).status === 200;
+
   app.post('/sessions/:browserSessionId/viewport', async (c) => {
+    if (!deps.chooseViewport)
+      return c.json({ success: false, code: 'not-supported' }, 404);
     const body = await readJsonObject(c.req.raw, ['viewport', 'generation']);
     const generation = body ? generationOf(body) : null;
     if (!body || generation === null) return c.json(invalid, 400);
@@ -893,15 +947,79 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     );
     if (found.status !== 200) return c.json(refuse(found.status), found.status);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
-    const session = await deps.registry.setViewport(
-      found.session.browserSessionId,
-      body.viewport as BrowserViewport,
-      {
-        actor: found.actor,
-        ...(generation !== undefined ? { generation } : {}),
-      },
+    const id = found.session.browserSessionId;
+    const allowed = stillDrives(c.req.raw, id);
+    await deps.chooseViewport(c, id, {
+      viewport: body.viewport as BrowserViewport,
+      ...(generation !== undefined ? { generation } : {}),
+      actor: found.actor,
+      allowed,
+    });
+    if (!(await allowed())) return c.json(denied, 403);
+    return c.json({
+      success: true,
+      data: present(deps.registry.getSession(id) ?? found.session),
+    });
+  });
+
+  // How big the caller's pane is. The page takes that size while its person
+  // is in control, unless somebody chose a size; `fit` takes control and
+  // overrides that one. `using` names the pane control is taken in, `opened`
+  // the one that opened the page, `closed` one that is gone.
+  app.put('/sessions/:browserSessionId/pane', async (c) => {
+    if (!deps.fitPane)
+      return c.json({ success: false, code: 'not-supported' }, 404);
+    const body = await readJsonObject(c.req.raw, [
+      'pane',
+      'viewport',
+      'intent',
+      'closed',
+    ]);
+    const pane = body?.pane;
+    const closed = body?.closed === true;
+    const intent = body?.intent;
+    if (
+      !body ||
+      typeof pane !== 'string' ||
+      !PANE_ID.test(pane) ||
+      (body.closed !== undefined && !closed) ||
+      (closed && (intent !== undefined || body.viewport !== undefined)) ||
+      (intent !== undefined &&
+        intent !== 'fit' &&
+        intent !== 'opened' &&
+        intent !== 'using')
+    )
+      return c.json(invalid, 400);
+    const viewportProblem = closed
+      ? undefined
+      : browserViewportProblem(body.viewport);
+    if (viewportProblem)
+      return c.json({ ...invalid, error: viewportProblem }, 400);
+    const found = await sessionFor(
+      c.req.raw,
+      c.req.param('browserSessionId'),
+      'drive',
     );
-    return c.json({ success: true, data: present(session) });
+    if (found.status !== 200) return c.json(refuse(found.status), found.status);
+    if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
+    const id = found.session.browserSessionId;
+    const allowed = stillDrives(c.req.raw, id);
+    await deps.fitPane(c, id, {
+      pane,
+      actor: found.actor,
+      allowed,
+      ...(closed
+        ? { closed: true as const }
+        : {
+            viewport: body.viewport as BrowserViewport,
+            ...(intent ? { intent } : {}),
+          }),
+    });
+    if (!(await allowed())) return c.json(denied, 403);
+    return c.json({
+      success: true,
+      data: present(deps.registry.getSession(id) ?? found.session),
+    });
   });
 
   app.post('/sessions/:browserSessionId/zoom', async (c) => {

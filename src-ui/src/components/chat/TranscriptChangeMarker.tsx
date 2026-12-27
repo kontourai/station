@@ -4,7 +4,7 @@ import {
   turnProvenanceEngineLabel,
 } from '@kontourai/station-contracts/turn-provenance';
 import { type ReactNode, useId, useState } from 'react';
-import { modelIdentityLabel } from '../../utils/modelCapabilities';
+import { useModelName } from '../../contexts/ModelNameContext';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { glyph } from '../icons/Glyph';
 import { StationMarkGlyph } from '../icons/StationMarkGlyph';
@@ -150,14 +150,15 @@ export function ModelChangeMarker({
 }: {
   change: TranscriptModelChange;
 }) {
+  const modelName = useModelName();
   return (
     <TranscriptChangeMarker
       kind="model"
       pill={
         <>
-          {`Model: ${modelIdentityLabel(change.from)}`}
+          {`Model: ${modelName(change.from)}`}
           <ChangeArrow />
-          {modelIdentityLabel(change.to)}
+          {modelName(change.to)}
         </>
       }
       note="Same engine, same memory."
@@ -171,10 +172,11 @@ export function AnsweredByMarker({
 }: {
   change: TranscriptModelChange;
 }) {
+  const modelName = useModelName();
   return (
     <TranscriptChangeMarker
       kind="model"
-      pill={`Asked for ${modelIdentityLabel(change.from)}, ${modelIdentityLabel(change.to)} answered`}
+      pill={`Asked for ${modelName(change.from)}, ${modelName(change.to)} answered`}
     />
   );
 }

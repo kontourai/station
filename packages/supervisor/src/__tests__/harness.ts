@@ -25,6 +25,10 @@ export const SUPERVISOR_MAIN = fileURLToPath(
 export const FAKE_CORE = fileURLToPath(
   new URL('./__fixtures__/fake-core.mjs', import.meta.url),
 );
+/** Holds a home's lock until it is ended. */
+export const HOME_HOLDER = fileURLToPath(
+  new URL('./__fixtures__/home-holder.mjs', import.meta.url),
+);
 
 /** Ports owned by the user's own Station instances. Tests must never touch them. */
 const RESERVED_PORTS = new Set([3000, 3141, 3142, 3143, 3144]);

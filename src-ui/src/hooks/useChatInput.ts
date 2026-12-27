@@ -14,6 +14,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { idleAfterFirstView } from '../app-shell/after-home-paint';
 import {
   buildLastChosenModelBindingKey,
   isProviderManagedAgent,
@@ -33,7 +34,13 @@ import {
 } from '../contexts/chat-drafts-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useToast } from '../contexts/ToastContext';
+import {
+  loadSendPart,
+  preloadSendParts,
+  SendPartMissingError,
+} from '../lib/send-parts';
 import { resolveTurnModel } from '../lib/turnModel';
+import { useConstrainedNetwork } from '../platform/networkCost';
 import { isUsageCommand, usageSlashCommand } from '../slashCommands/usage';
 import type { FileAttachment } from '../types';
 import type { DraftQuote } from '../utils/answer-quotes';
@@ -48,6 +55,7 @@ import {
 } from '../utils/execution';
 import {
   modelIdentityLabel,
+  modelOptionLabel,
   type SelectableModel,
   sanitizeRuntimeOptionsForModel,
   updateModelRuntimeOption,
@@ -200,6 +208,36 @@ export interface PreparedOutgoingText {
   text: string;
   draft: string;
   quotes: readonly DraftQuote[];
+}
+
+function droppedModelNotice(
+  dropped: string,
+  current: string | undefined,
+  models: readonly SelectableModel[],
+) {
+  // A model absent from the picker can still be running in this chat.
+  if (dropped === current) return;
+  const before = modelIdentityLabel(dropped, models);
+  const after = current
+    ? modelIdentityLabel(current, models)
+    : 'the default model';
+  if (current && before === after) {
+    // Several connections can offer the same id. Don't guess which one ran.
+    const provider = (id: string) => {
+      const matches = models.filter((model) => model.id === id);
+      if (matches.length !== 1) return;
+      const model = matches[0];
+      return (
+        model.catalogRoute?.providerId ?? model.providerName ?? model.providerId
+      );
+    };
+    const from = provider(dropped);
+    const to = provider(current);
+    if (from && to && from !== to)
+      return `${before} is no longer offered by ${from}. Using ${after} from ${to}.`;
+    return;
+  }
+  return `${before} is no longer offered. Using ${after}.`;
 }
 
 export function useChatInput({
@@ -399,16 +437,21 @@ export function useChatInput({
   useEffect(() => {
     if (!needsComposition) return;
     let live = true;
-    void import('../utils/quote-composition').then(({ composeQuotedReply }) => {
-      if (!live) return;
-      let text = input;
-      try {
-        text = composeQuotedReply(input, quotes);
-      } catch {
-        // A damaged anchor: the send refuses it with the reason.
-      }
-      setComposedDraft({ input, quotes, text });
-    });
+    void loadSendPart.quotes().then(
+      ({ composeQuotedReply }) => {
+        if (!live) return;
+        let text = input;
+        try {
+          text = composeQuotedReply(input, quotes);
+        } catch {
+          // A damaged anchor: the send refuses it with the reason.
+        }
+        setComposedDraft({ input, quotes, text });
+      },
+      () => {
+        // The plain text stands in, and the send says what is missing.
+      },
+    );
     return () => {
       live = false;
     };
@@ -447,9 +490,11 @@ export function useChatInput({
   const chosenModel = activeChatState?.requestedModel;
   const modelNotice =
     chosenModel == null && activeChatState?.droppedModel
-      ? `${modelIdentityLabel(activeChatState.droppedModel)} is no longer offered. Using ${
-          currentModel ? modelIdentityLabel(currentModel) : 'the default model'
-        }.`
+      ? droppedModelNotice(
+          activeChatState.droppedModel,
+          currentModel,
+          availableModels,
+        )
       : modelsUnchecked &&
           chosenModel &&
           !availableModels.some((model) => model.id === chosenModel)
@@ -608,6 +653,15 @@ export function useChatInput({
     [sessionId],
   );
 
+  // Before the first message, so that none has to fetch anything on its way.
+  // Where data costs, only once somebody writes.
+  const constrained = useConstrainedNetwork();
+  const writing = input !== '';
+  useEffect(() => {
+    if (!constrained) return idleAfterFirstView(preloadSendParts);
+    if (writing) preloadSendParts();
+  }, [constrained, writing]);
+
   // Assigned below, once the attachment scheduler exists.
   const stageFilesRef = useRef<
     (files: readonly FileAttachment[], signal?: AbortSignal) => Promise<boolean>
@@ -621,7 +675,7 @@ export function useChatInput({
    * draft changed while mentions were being read. Every send path that
    * leaves this composer uses it, so none skips a check.
    */
-  const prepareOutgoingText = useCallback(
+  const composeOutgoingText = useCallback(
     async (
       overrideText?: string,
     ): Promise<PreparedOutgoingText | { refused: string } | null> => {
@@ -646,9 +700,7 @@ export function useChatInput({
       };
       // A file mention, conversation reference or pull request reference.
       if (/@\[[mrp]:/u.test(canonicalDraft)) {
-        const { expandComposerMentions } = await import(
-          '../components/chat/composer-mention-wire'
-        );
+        const { expandComposerMentions } = await loadSendPart.mentions();
         if (
           !mentionRequestScope?.isCurrent() ||
           !activeChatsStore.getSnapshot()[sessionId] ||
@@ -663,15 +715,15 @@ export function useChatInput({
         );
       }
       if (expanded.error) return { refused: expanded.error };
-      const { composeQuotedReply } = await import('../utils/quote-composition');
-      let composed: string;
-      try {
-        composed = composeQuotedReply(
-          expanded.text ?? canonicalDraft,
-          submittedQuotes,
-        );
-      } catch (cause) {
-        return { refused: describeStationFailure(cause).body };
+      let composed = expanded.text ?? canonicalDraft;
+      // Plain text needs nothing that would have to be loaded.
+      if (submittedQuotes.length > 0 || composed.includes('@[q:')) {
+        const { composeQuotedReply } = await loadSendPart.quotes();
+        try {
+          composed = composeQuotedReply(composed, submittedQuotes);
+        } catch (cause) {
+          return { refused: describeStationFailure(cause).body };
+        }
       }
       const text = sanitizeChatInput(composed);
       if (text.length > CHAT_INPUT_MAX_CHARS)
@@ -689,6 +741,25 @@ export function useChatInput({
       mentionRequestScope,
       mentionAuthority,
     ],
+  );
+
+  const prepareOutgoingText = useCallback(
+    async (
+      overrideText?: string,
+    ): Promise<
+      PreparedOutgoingText | { refused: string; needsReload?: boolean } | null
+    > => {
+      try {
+        return await composeOutgoingText(overrideText);
+      } catch (error) {
+        if (!(error instanceof SendPartMissingError)) throw error;
+        return {
+          refused: `Not sent. ${error.notice} Your words are still here.`,
+          needsReload: error.needsReload,
+        };
+      }
+    },
+    [composeOutgoingText],
   );
 
   const handleSend = useCallback(
@@ -778,6 +849,21 @@ export function useChatInput({
         giveBack();
         if (options?.onPreparationRefusal)
           options.onPreparationRefusal(prepared.refused);
+        else if (prepared.needsReload !== undefined)
+          addEphemeralMessage(sessionId, {
+            role: 'system',
+            endsWhen: 'next-send',
+            sendFailure: true,
+            content: prepared.refused,
+            ...(prepared.needsReload
+              ? {
+                  action: {
+                    label: 'Reload',
+                    handler: () => window.location.reload(),
+                  },
+                }
+              : {}),
+          });
         else showToast(prepared.refused, 'error');
         return;
       }
@@ -851,8 +937,10 @@ export function useChatInput({
         addToInputHistory(
           sessionId,
           (text.includes('<station_citations>')
-            ? (await import('../utils/citations')).sentCitationsToPlainText(
-                text,
+            ? await loadSendPart.citations().then(
+                ({ sentCitationsToPlainText }) =>
+                  sentCitationsToPlainText(text),
+                () => canonicalDraft,
               )
             : text
           ).trim(),
@@ -1008,6 +1096,7 @@ export function useChatInput({
       sessionId,
       mentionRequestScope,
       agentSlug,
+      addEphemeralMessage,
       conversationId,
       input,
       attachments,
@@ -1369,7 +1458,7 @@ export function useChatInput({
         addEphemeralMessage(sessionId, {
           role: 'system',
           endsWhen: 'next-send',
-          content: `Model selected: **${model.providerName ? `${model.providerName} · ` : ''}${model.name}**`,
+          content: `Model selected: **${model.providerName ? `${model.providerName} · ` : ''}${modelOptionLabel(model)}**`,
         });
       }
       if (!keepPickerOpen) closeModel();

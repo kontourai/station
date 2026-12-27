@@ -2,7 +2,7 @@ import type { MobileDeviceSession } from '@kontourai/station-contracts/mobile-de
 import type { BrowserSessionView } from '@kontourai/station-contracts/workspace-browser-pane';
 import { authenticatedFetch } from '@kontourai/station-sdk';
 import { closeMobileDeviceSession } from '@kontourai/station-sdk/mobile-device';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -54,7 +54,6 @@ import {
   LiveSurfaceViewerControls,
   useAutoHide,
 } from '../live-surface/LiveSurfaceViewerControls';
-import { viewportToFill } from '../workspace-panes/browser-pane/browserDevicePresets';
 import {
   browserPaneApi,
   describeBrowserFailure,
@@ -71,7 +70,10 @@ import {
   deviceOsLabel,
 } from '../workspace-panes/device/deviceScreen';
 import { AgentDeviceReveal } from './AgentDeviceReveal';
-import { BrowserSessionSurface } from './BrowserSessionSurface';
+import {
+  type BrowserFitState,
+  BrowserSessionSurface,
+} from './BrowserSessionSurface';
 import { useSessionEnd } from './EndSession';
 import {
   type FloatFetch,
@@ -635,6 +637,9 @@ function MobileBrowserHandoff({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [paneError, setPaneError] = useState<string | null>(null);
   const openBrowser = useOpenBrowserSessionInRegion();
+  const shown = useSourceShown(
+    browserShownSourceKey(candidate.browserSessionId, apiBase, authorityKey),
+  );
   const selected = sessions.find(
     (session) => session.browserSessionId === selectedId,
   );
@@ -664,6 +669,8 @@ function MobileBrowserHandoff({
     else setPaneError(describeOpenInRegionRefusal(outcome.reason));
   };
 
+  // It is on the screen above the chat already: nothing to open.
+  if (shown && !selectedId) return null;
   return (
     <div className="float-over-chat__browser-handoff">
       <Button
@@ -1043,29 +1050,8 @@ function BrowserFloat({
   const host = hostOf(session.url);
   const openBrowser = useOpenBrowserSessionInRegion();
   const { projectId, browserSessionId } = session;
-  const queryClient = useQueryClient();
-  const viewport = useMutation({
-    mutationFn: () => {
-      const next = viewportToFill(window.innerWidth, window.innerHeight);
-      if (!next)
-        throw new Error('The client window size could not be measured.');
-      return browserPaneApi(apiBase, transport).viewport(
-        browserSessionId,
-        next,
-        session.generation,
-      );
-    },
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: [
-          'float-over-chat',
-          apiBase,
-          'sessions',
-          session.projectSlug,
-          authorityKey,
-        ],
-      }),
-  });
+  const [fit, setFit] = useState<BrowserFitState | null>(null);
+  const [fitting, setFitting] = useState(false);
 
   const openInPanel = useMemo(() => {
     if (!openBrowser) return null;
@@ -1101,11 +1087,14 @@ function BrowserFloat({
       agentInput={agentInputOf(session, receivedAt)}
       openInPanel={openInPanel}
       fitViewport={
-        canDrive && !viewport.isPending ? () => viewport.mutate() : null
+        canDrive && fit?.fitNow && !fitting
+          ? () => {
+              setFitting(true);
+              void fit.fitNow?.().finally(() => setFitting(false));
+            }
+          : null
       }
-      viewportNotice={
-        viewport.isError ? describeBrowserFailure(viewport.error) : null
-      }
+      viewportNotice={fit?.error ? describeBrowserFailure(fit.error) : null}
       renderSurface={(onControlState) => (
         <BrowserSessionSurface
           session={session}
@@ -1115,6 +1104,7 @@ function BrowserFloat({
           agentActionsEnabled={agentActionsEnabled}
           onControlState={onControlState}
           openInPanel={openInPanel}
+          onFit={setFit}
         />
       )}
     />
@@ -1890,8 +1880,8 @@ function FloatPlayer({
                         size="sm"
                         variant="ghost"
                         className="float-over-chat__action float-over-chat__icon"
-                        aria-label="Match my viewport"
-                        title="Match my viewport for everyone watching"
+                        aria-label="Fit to my screen"
+                        title="Fit to my screen"
                         disabled={!fitViewport}
                         onClick={fitViewport ?? undefined}
                       >

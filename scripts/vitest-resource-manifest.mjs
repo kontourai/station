@@ -555,6 +555,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // see that seam; under the ordinary four-worker corpus two of its cases
   // timed out at canonical phase load.
   'packages/shared/src/__tests__/plugin-build.test.ts',
+  // The plugin builders launch npm and its children through the build API.
+  'packages/shared/src/__tests__/plugin-dependency-install.test.ts',
+  'src-server/routes/plugins/__tests__/plugin-bundles-npm.test.ts',
   // Builds the docs bundle with esbuild and invokes the verified stdio child
   // through the Claude SDK server's MCP interface.
   'src-server/tools/__tests__/station-docs-bundle.test.ts',
@@ -585,6 +588,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/interactive-workspace-driver-artifact.test.ts',
   // Real runtime identity probes and SQLite workers for source-absent recovery.
   'src-server/services/orchestration/__tests__/home-reference-recovery.test.ts',
+  // Sets a real Windows access rule on a temporary picture folder.
+  'src-server/services/orchestration/__tests__/host-image-capture.windows.test.ts',
   // Owns a real loopback listener and fsync-backed source records; no child process.
   'src-server/routes/knowledge/__tests__/knowledge-source.routes.test.ts',
   // Runs real `git init` and `git config` children to give the scanned folder a
@@ -764,11 +769,16 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/shared/src/__tests__/station-home-update-hold.test.ts',
   // Reads folder permissions with one PowerShell run, on Windows only.
   'packages/shared/src/__tests__/station-home-kept-data.test.ts',
+  // Gives one file to the Administrators with one icacls run, on Windows only.
+  'packages/shared/src/__tests__/windows-log-owner.test.ts',
   // Runs small node children to prove when a quiet command is ended.
   'packages/shared/src/__tests__/station-home-progress.test.ts',
   'packages/shared/src/__tests__/lifecycle-events.test.ts',
   // Real child processes contend for a lock whose release was made to fail.
   'packages/shared/src/__tests__/file-mutation-lock-release.test.ts',
+  // Real child processes migrate and open one home at the same moment. Its
+  // waits prove that nobody passes; no step has to finish within a fixed time.
+  'packages/shared/src/__tests__/station-home-schema.test.ts',
   // #2012: a real child runtime races the home maintenance ownership fence.
   'packages/shared/src/__tests__/station-home-lifecycle.test.ts',
   'scripts/__tests__/builder-delivery-viewer-import-gate.test.ts',
@@ -1011,6 +1021,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Runs the nightly's shard admission and merge steps under bash against
   // disposable Git repositories and shard artifacts.
   'scripts/__tests__/gallery-shards.test.ts',
+  // Starts the script once to read a missing part.
+  'scripts/__tests__/browser-specs-by-hand.test.ts',
   // Starts the wrapper and a stand-in runner, once through a bash pipe.
   'scripts/__tests__/e2e-public-log.test.ts',
   // Launches one headless Chromium for the gallery audit's fixture pages.
@@ -1221,6 +1233,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #2675 D: runs the real fixed service launcher as a process, with real
   // versioned child processes, against throwaway install roots and homes.
   'scripts/__tests__/service-launcher.test.ts',
+  // Runs the installed entry that picks a launcher, one short child per start.
+  // Its limits count timer ticks the child saw, so a busy host stretches them.
+  'scripts/__tests__/service-launcher-select.test.ts',
   // Runs the real process supervisor and server on throwaway homes, ephemeral
   // ports, to prove which process may open a home whose update is trialled.
   'scripts/__tests__/service-update-admission.test.ts',
@@ -2194,12 +2209,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/supervisor/src/__tests__/stale-generation.test.ts',
   // Spawns a sleeper process to prove a mismatched fingerprint is never killed.
   'packages/supervisor/src/__tests__/generation-registry.test.ts',
-  // Two and three supervisor processes contending for one instance lock.
-  'packages/supervisor/src/__tests__/instance-lock.test.ts',
-  // In-process lock epochs; fingerprinting runs `ps` as a child process.
-  'packages/supervisor/src/__tests__/instance-lock-module.test.ts',
-  // --break-lock as a child process against live, dead, and unverifiable holders.
-  'packages/supervisor/src/__tests__/break-lock.test.ts',
+  // Owners of one home as processes: living, paused, killed with a child left.
+  'packages/supervisor/src/__tests__/home-lock.test.ts',
   // runSupervisor in-process, forking a fixture core generation.
   'packages/supervisor/src/__tests__/supervisor-embedding.test.ts',
   // A supervisor whose run directory turns read-only, and one loaded with a fatal-error injector.

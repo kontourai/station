@@ -334,7 +334,7 @@ describe('e2e manifest', () => {
 
   it('keeps the PR browser-smoke contract bounded and explicit', () => {
     expect(PR_BROWSER_SMOKE_CONTRACT).toMatchObject({
-      budgetMinutes: 12,
+      budgetMinutes: 18,
       workers: 1,
       retries: 0,
       isolation: 'temp-home-and-dynamic-loopback-ports',

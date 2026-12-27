@@ -302,9 +302,15 @@ first: a label of the form `provider-or-route/model` reads as its model
 accessible name, the hover title and the panel's Model row. The route stays
 in the label too when another model the list offers has the same name, because
 it is then what tells them apart, and a label of any other form is not
-shortened. A reply's Agent & model label and a phone chat's identity line
-under its title read the same rule
-([`shortModelLabel`](../../src-ui/src/utils/modelCapabilities.ts)). A name
+shortened. A reply's Agent & model label, a phone chat's identity line
+under its title and the lines under its answers read the same rule
+([`shortModelLabel`](../../src-ui/src/utils/modelCapabilities.ts)) from the
+same list. A provider's own name wins; an offered name that only repeats the
+id is made readable (`scripted-long` is **Scripted Long**), and an id with a
+tag, such as `harbor-helper:latest`, stays as it is (`modelOptionLabel`).
+Where a list offers two routes of one connection to one model, each also shows
+its route (**GLM 5.3 · zai**); two that differ in more than the route show their
+whole id (`modelListLabels`). A name
 that still does not fit ends in an ellipsis, never narrower than seven digit
 widths (about 52px, the width of "GLM-5.4"); a shorter name shows wherever it
 fits whole. Where less than that is left, the control is its marks
@@ -379,12 +385,20 @@ a long model name at 360px, 390px and 1440px.
 [A third](../../src-ui/src/__tests__/start-composer-phone-row.browser.test.tsx)
 holds the start composer's one row at 320px, 360px, 390px, 525px and 1440px
 for a short name, a route and model id and a 40-character name.
-Toggle between **New worktree** and **Current checkout** before starting. A new
-worktree requires a Git commit. The chip explains when a worktree is unavailable
-or the organization has locked the choice.
+Choose **The folder** or **Separate copy** before starting. A separate copy is a
+Git worktree and requires a Git commit. Where one is unavailable the menu says why
+beside the choice; the line under the box says it only when a separate copy is
+chosen or is the Project's default, or when the organization has locked the choice. A repository that
+uses jj offers none: the worktree would have no `.jj`, so jj could not work in it.
+When Station refuses the copy, because the folder has uncommitted changes, no
+commit yet, or a repository that uses jj, the card in the chat says why and offers
+**Start without a separate copy**, which sends the same message in the folder,
+with **Retry** beside it. If the
+Project's settings chose the worktree, the card names **Work in the folder** in
+those settings and offers only **Retry**.
 The **Start on several models** preview adds **Add model** in **Run settings** so
 one request can start up to four chats in order. With **Chat workspace choice**
-enabled, the draft needs **New worktree** and a confirmed Git commit. Each accepted start must return a worktree receipt before Station
+enabled, the draft needs **Separate copy** and a confirmed Git commit. Each accepted start must return a worktree receipt before Station
 sends the next. Station
 waits up to 30 seconds for a start. An unanswered start, Stop, or unmounting
 the chat pane ends the sequence. Collapsing the dock keeps the sequence running.

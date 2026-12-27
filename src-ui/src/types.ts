@@ -187,6 +187,8 @@ export interface ChatMessage {
     handler: () => void;
     confirm?: 'unconfirmed-discard';
   };
+  /** A lesser way on, drawn after `action`. */
+  secondAction?: { label: string; handler: () => void };
   deliveryNotice?: import('./utils/messageDeliveryState').ConversationDeliveryNotice;
   /** Child identity on a local completion notice, for inline-card deduplication. */
   childWorkKey?: string;

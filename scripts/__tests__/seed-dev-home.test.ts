@@ -246,7 +246,7 @@ describe('seedDevHome', () => {
     expect(marker.dropped['bulk-or-derived']).toEqual(['engines']);
     expect(marker.dropped.telemetry).toEqual(['config/telemetry-outbox.json']);
     expect(marker.dropped.unknown).toEqual(['brand-new-store.json']);
-    expect(marker.skippedLinks).toEqual(['projects/p1/escape']);
+    expect(marker.skippedLinks).toEqual([join('projects', 'p1', 'escape')]);
     expect(
       JSON.parse(readFileSync(join(target, DEV_HOME_SEED_MARKER), 'utf8')),
     ).toEqual(marker);

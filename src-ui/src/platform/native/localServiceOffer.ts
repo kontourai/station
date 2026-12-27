@@ -6,12 +6,14 @@ interface RefusalSubject {
   folder?: string;
   address?: string;
   services: string[];
+  /** Started with `station start`, so no service command reaches it. */
+  byHand?: true;
 }
 
 /**
  * The Station already running on this computer (#6020 L10). The shell
- * decides whether to offer it: the home's registry must name one service
- * whose process identity is proven, and a TLS handshake pinned to the
+ * decides whether to offer it: the home's registry must name one running
+ * Station whose process identity is proven, and a TLS handshake pinned to the
  * home's identity key must succeed. No code or credential crosses this
  * boundary in either direction. A refusal may name this computer's own
  * Station folder, loopback address and service names, for its message only.
@@ -23,10 +25,14 @@ export type LocalServiceOffer =
 
 function parseSubject(value: unknown): RefusalSubject | undefined {
   if (!value || typeof value !== 'object') return undefined;
-  const { folder, address, services } = value as Record<string, unknown>;
+  const { folder, address, services, byHand } = value as Record<
+    string,
+    unknown
+  >;
   return {
     ...(typeof folder === 'string' ? { folder } : {}),
     ...(typeof address === 'string' ? { address } : {}),
+    ...(byHand === true ? { byHand } : {}),
     services: Array.isArray(services)
       ? services.filter((name) => typeof name === 'string')
       : [],
@@ -81,13 +87,13 @@ function serviceFlags(name: string | undefined, folder?: string): string {
     ? ` --instance=${name}${base}`
     : base;
 }
-/** The command for the one service the shell named, or for the default one. */
+/** The command for the one Station the shell named, or for the default service. */
 function serviceCommand(
   action: 'start' | 'stop',
-  { services, folder }: RefusalSubject,
+  { services, folder, byHand }: RefusalSubject,
 ): string {
   const name = services.length === 1 ? services[0] : undefined;
-  return `“station service ${action}${serviceFlags(name, folder)}”`;
+  return `“station ${byHand ? '' : 'service '}${action}${serviceFlags(name, folder)}”`;
 }
 const STOPS_WORK = 'This stops anything running on that Station.';
 // A service that starts again after a failed update can put older data back.

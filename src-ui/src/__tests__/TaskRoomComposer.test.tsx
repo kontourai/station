@@ -832,6 +832,194 @@ describe('writing on while a message is sent', () => {
     expect(messageBox().value).toBe('Charlie half');
   });
 
+  describe('after a reload', () => {
+    /** Alpha has no answer yet; Bravo is in line and Charlie half written. */
+    const reloadWhileSending = async () => {
+      const sends = heldMessages();
+      const page = render(<TaskRoomComposer {...props} />);
+      write('Alpha note');
+      enter();
+      await waitFor(() => expect(sends).toHaveLength(1));
+      write('Bravo note');
+      enter();
+      write('Charlie half');
+      page.unmount();
+      resetWaitingDraftsForTests(); // A new page remembers nothing.
+      return sends;
+    };
+    const restore = () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Restore saved draft' }),
+      );
+
+    test('the words typed since wait for the message before them, then come back once', async () => {
+      const sends = await reloadWhileSending();
+      const page = render(<TaskRoomComposer {...props} />);
+      expect(messageBox().value).toBe('');
+      restore();
+      expect(messageBox().value).toBe('Alpha note');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Retry same room message' }),
+      );
+      await waitFor(() => expect(sends).toHaveLength(2));
+      await sends[1]!.finish({ kind: 'duplicate' } as typeof committed);
+      await waitFor(() =>
+        expect(messageBox().value).toBe('Bravo note\nCharlie half'),
+      );
+      // Nobody pressed Send since the reload, so nothing in line goes by itself.
+      expect(sends.map(({ text }) => text)).toEqual([
+        'Alpha note',
+        'Alpha note',
+      ]);
+
+      page.unmount();
+      render(<TaskRoomComposer {...props} />);
+      restore();
+      expect(messageBox().value).toBe('Bravo note\nCharlie half');
+      write('');
+      cleanup();
+      render(<TaskRoomComposer {...props} />);
+      expect(messageBox().value).toBe('');
+      expect(
+        screen.queryByRole('button', { name: 'Restore saved draft' }),
+      ).toBeNull();
+    });
+
+    test('while the message is sent again they are in the box, to be written on', async () => {
+      const sends = await reloadWhileSending();
+      render(<TaskRoomComposer {...props} />);
+      restore();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Retry same room message' }),
+      );
+      await waitFor(() => expect(sends).toHaveLength(2));
+      expect(messageBox().value).toBe('Bravo note\nCharlie half');
+      write('Bravo note and more');
+      enter();
+      await sends[1]!.finish({ kind: 'duplicate' } as typeof committed);
+      await waitFor(() => expect(sends).toHaveLength(3));
+      expect(sends[2]!.text).toBe('Bravo note and more');
+      await sends[2]!.finish(committed);
+      expect(messageBox().value).toBe('');
+      expect(sends).toHaveLength(3);
+    });
+
+    // Station's first answer builds the page anew; a component that stays
+    // must keep to the same rule.
+    describe.each([
+      ['built anew', true],
+      ['kept', false],
+    ])('on a page that is %s once Station has answered', (_how, anew) => {
+      let built = 0;
+      const view = () => (
+        <TaskRoomComposer key={anew ? ++built : 'kept'} {...props} />
+      );
+
+      test('they are kept when the page opens before that', async () => {
+        const sends = await reloadWhileSending();
+        const known = persistence.value;
+        asPerson(null);
+        const page = render(view());
+        expect(document.body.textContent).not.toContain('Charlie half');
+        persistence.value = known;
+        page.rerender(view());
+        expect(messageBox().value).toBe('');
+        restore();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Retry same room message' }),
+        );
+        await waitFor(() => expect(sends).toHaveLength(2));
+        await sends[1]!.finish({ kind: 'duplicate' } as typeof committed);
+        await waitFor(() =>
+          expect(messageBox().value).toBe('Bravo note\nCharlie half'),
+        );
+      });
+    });
+
+    test('a moment without an answer from Station doubles nothing', async () => {
+      const sends = await reloadWhileSending();
+      const known = persistence.value;
+      const page = render(<TaskRoomComposer {...props} />);
+      restore();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Retry same room message' }),
+      );
+      await waitFor(() => expect(sends).toHaveLength(2));
+      asPerson(null, known.observation);
+      page.rerender(<TaskRoomComposer {...props} />);
+      persistence.value = known;
+      page.rerender(<TaskRoomComposer {...props} />);
+      await sends[1]!.finish({ kind: 'duplicate' } as typeof committed);
+      await waitFor(() =>
+        expect(messageBox().value).toBe('Bravo note\nCharlie half'),
+      );
+    });
+
+    test('nothing can be typed before them, and nothing of them stays behind', async () => {
+      const sends = await reloadWhileSending();
+      const kept = () =>
+        Object.entries({ ...window.sessionStorage }).filter(([, value]) =>
+          String(value).includes('Charlie half'),
+        );
+      expect(kept()).toHaveLength(1);
+      render(<TaskRoomComposer {...props} />);
+      expect(messageBox().disabled).toBe(true);
+      restore();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Retry same room message' }),
+      );
+      await waitFor(() => expect(sends).toHaveLength(2));
+      await sends[1]!.finish(committed);
+      await waitFor(() =>
+        expect(messageBox().value).toBe('Bravo note\nCharlie half'),
+      );
+      // Now they are the box's own draft, and only that.
+      expect(kept()).toHaveLength(1);
+      write('');
+      expect(kept()).toHaveLength(0);
+    });
+
+    test('discarding the message before them keeps the words typed since', async () => {
+      await reloadWhileSending();
+      render(<TaskRoomComposer {...props} />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Discard saved draft' }),
+      );
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: 'Discard',
+        }),
+      );
+      expect(messageBox().value).toBe('Bravo note\nCharlie half');
+    });
+
+    test('a refused message is followed by the words typed since', async () => {
+      const sends = heldMessages();
+      const page = render(<TaskRoomComposer {...props} />);
+      write('Alpha note');
+      enter();
+      await waitFor(() => expect(sends).toHaveLength(1));
+      write('Bravo half');
+      await sends[0]!.finish(refused);
+      expect(messageBox().value).toBe('Alpha note\nBravo half');
+      page.unmount();
+      render(<TaskRoomComposer {...props} />);
+      restore();
+      expect(messageBox().value).toBe('Alpha note\nBravo half');
+    });
+
+    test('they stay with their own Task', async () => {
+      await reloadWhileSending();
+      const other = render(<TaskRoomComposer {...props} taskId="task-2" />);
+      expect(messageBox().value).toBe('');
+      expect(document.body.textContent).not.toContain('Charlie half');
+      other.unmount();
+      render(<TaskRoomComposer {...props} />);
+      restore();
+      expect(messageBox().value).toBe('Alpha note');
+    });
+  });
+
   test('a message on its way is not called unconfirmed', async () => {
     const sends = heldMessages();
     render(<TaskRoomComposer {...props} />);

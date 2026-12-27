@@ -4,6 +4,7 @@ import { HomeStartComposer } from '../../components/home/HomeStartComposer';
 import { InlineLink } from '../../components/InlineLink';
 import { NavRow } from '../../components/NavRow';
 import { PageSection } from '../../components/PageSection';
+import { StationPath } from '../../components/StationPath';
 import {
   describeProjectChatDefault,
   type ProjectStartDefaults,
@@ -84,7 +85,17 @@ export function ProjectOverviewComposer({
               {composer}
             </div>
             {ready && (
-              <PageSection title={`${project.name} is ready`}>
+              <PageSection
+                title={`${project.name} is ready`}
+                // Also when Station had to take another name than it had said.
+                description={
+                  project.workingDirectory && (
+                    <>
+                      In <StationPath path={project.workingDirectory} short />
+                    </>
+                  )
+                }
+              >
                 <ul className="project-overview__next">
                   <li>
                     <NavRow

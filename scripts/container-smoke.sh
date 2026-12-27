@@ -158,17 +158,12 @@ done
 node -e 'const identity=JSON.parse(process.argv[1]); if(identity.sha !== process.argv[2]) throw new Error(`unexpected image SHA: ${identity.sha}`)' "$identity" "$SHA"
 
 # Station makes its credential while it starts, which can be after the web page
-# answers; the command only reads it.
-deadline=$((SECONDS + 90))
-until credential=$("${compose[@]}" exec -T station sh -c 'STATION_HOME=/data/station ./station environment credential show' 2>"$WORKSPACE/credential.err") && [[ -n "$credential" ]]; do
-  if (( SECONDS >= deadline )); then
-    "${compose[@]}" logs --no-color station >&2 || true
-    tail -n 5 "$WORKSPACE/credential.err" >&2 || true
-    echo 'Station did not make its credential' >&2
-    exit 1
-  fi
-  sleep 1
-done
+# answers; the command waits for a Station that is starting.
+if ! credential=$("${compose[@]}" exec -T station sh -c 'STATION_HOME=/data/station ./station environment credential show') || [[ -z "$credential" ]]; then
+  "${compose[@]}" logs --no-color station >&2 || true
+  echo 'Station did not make its credential' >&2
+  exit 1
+fi
 deadline=$((SECONDS + 90))
 until curl --fail --silent \
   --header "Authorization: Bearer $credential" \
@@ -197,6 +192,24 @@ STATION_CONTAINER_HOST_CREDENTIAL="$credential" \
 STATION_CONTAINER_WORKSPACE=/workspace/imported/workspace \
 PW_BASE_URL="http://127.0.0.1:${STATION_UI_PORT}" \
 npx playwright test tests/container-self-host.spec.ts tests/device-pairing-mobile.spec.ts --workers=1
+# A Project whose folder Station makes: only the data volume outlives this
+# container, so the folder has to lie there.
+STATION_API_CREDENTIAL="$credential" "${compose[@]}" exec -T -e STATION_API_CREDENTIAL station \
+  node --input-type=module -e '
+    import { writeFileSync } from "node:fs";
+    const response = await fetch("http://127.0.0.1:3141/api/projects", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${process.env.STATION_API_CREDENTIAL}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ name: "Kept folder", slug: "kept-folder" }),
+    });
+    const { data } = await response.json();
+    if (!data?.workingDirectory?.startsWith("/data/station/"))
+      throw new Error(`New Project outside the data volume: ${response.status} ${data?.workingDirectory}`);
+    writeFileSync(`${data.workingDirectory}/kept.txt`, "kept");
+  '
 old_container=$("${compose[@]}" ps -q station)
 "${compose[@]}" up -d --force-recreate station
 new_container=$("${compose[@]}" ps -q station)
@@ -218,6 +231,7 @@ until curl --fail --silent \
   fi
   sleep 1
 done
+"${compose[@]}" exec -T station sh -ec 'test "$(cat /data/station/workspaces/kept-folder/kept.txt)" = kept'
 # A crash, no shutdown: the same container starts again with the same process
 # numbers, and must not take its own old lock for a running Station.
 docker kill --signal=KILL "$new_container" >/dev/null

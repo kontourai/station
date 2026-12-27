@@ -25,7 +25,17 @@
   );
 }
 
-.error-state .empty__action {
+/* The plain form's text starts at the left, and so do its buttons, whatever row
+   its host puts them in. */
+.error-state
+  > .empty:not(.empty--compact, .empty--prominent)
+  > .empty__action
+  > div {
+  justify-content: flex-start;
+}
+
+/* A row's or a centred error's own buttons. */
+.error-state > :is(.empty--compact, .empty--prominent) > .empty__action {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;

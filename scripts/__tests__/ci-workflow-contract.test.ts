@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { load } from 'js-yaml';
 import { describe, expect, it, vi } from 'vitest';
+import { PR_BROWSER_SMOKE_CONTRACT } from '../../tests/e2e-manifest.mjs';
 // The gate declares the reviewed capacity-action commit; this test reads it
 // rather than restating it. When those were two literals they drifted (#3443
 // moved this one and left the gate's behind, taking `main` red).
@@ -2225,7 +2226,9 @@ describe('CI verification workflow contracts', () => {
       (step) => step.run === 'npm run test:e2e:pr-smoke',
     );
     expect(smoke).toBeGreaterThanOrEqual(0);
-    expect(steps[smoke]['timeout-minutes']).toBe(12);
+    expect(steps[smoke]['timeout-minutes']).toBe(
+      PR_BROWSER_SMOKE_CONTRACT.budgetMinutes,
+    );
     for (const [event, relevant, expected] of [
       ['merge_group', 'false', true],
       ['pull_request_target', undefined, true],
@@ -3941,6 +3944,7 @@ describe('every pinned Playwright image matches the lockfile', () => {
     // A workflow that drops its pin must fail here, not silently narrow the
     // set this loop checks.
     expect(pins.map(({ name }) => name).sort()).toEqual([
+      'browser-specs.yml',
       'daily-driver.yml',
       'gallery-pr-check.yml',
       'nightly-gallery.yml',

@@ -91,6 +91,10 @@ function wire(answer: Wire) {
 const identityReads = () => asked.filter((url) => url.endsWith(HANDSHAKE));
 /** The Station's own page, opened again by a browser it no longer knows. */
 function openOwnPage() {
+  renderOwnPage();
+  return screen.findByText('Connect this browser');
+}
+function renderOwnPage() {
   render(
     <StrictMode>
       <ApiBaseProvider>
@@ -101,7 +105,6 @@ function openOwnPage() {
       </ApiBaseProvider>
     </StrictMode>,
   );
-  return screen.findByText('Connect this browser');
 }
 /** Long enough for a wrong clean-up to have happened. */
 const quiet = () => act(() => new Promise((done) => setTimeout(done, 150)));
@@ -216,6 +219,56 @@ describe('a refused browser opens its Station again', () => {
     await quiet();
     expect(await caches()).toEqual([cacheOf('here')]);
     expect(quotes()).toEqual(['output of here']);
+  });
+
+  /** Opened while the Station starts; `later` is what it answers after that. */
+  async function openedWhileStarting(later: Wire) {
+    await savedFrom(HERE);
+    let started = false;
+    wire((path, attempt) => {
+      if (path === HANDSHAKE) return Response.json(handshake('here'));
+      return started
+        ? later(path, attempt)
+        : Response.json(
+            { ready: false, status: 'unavailable', starting: true },
+            { status: 503 },
+          );
+    });
+    renderOwnPage();
+    await screen.findByRole('heading', { name: 'Station is starting' });
+    await quiet();
+    expect(await caches()).toEqual([cacheOf('here')]);
+    expect(identityReads()).toEqual([]);
+    started = true;
+  }
+
+  test('a refusal after "Station is starting" clears like any other', async () => {
+    await openedWhileStarting(() => Response.json({}, { status: 401 }));
+    await screen.findByText('Connect this browser');
+    await waitFor(async () => expect(await caches()).toEqual([]));
+    await waitFor(() => expect(quotes()).toEqual([]));
+    expect(chatDraftsStore.get('chat')).toBe('my own words');
+  });
+
+  test('a Station that starts, is too busy to check, and then answers clears nothing', async () => {
+    let busy = 0;
+    await openedWhileStarting(() =>
+      busy++ === 0
+        ? Response.json(
+            { error: { code: 'authentication_unavailable' } },
+            { status: 503 },
+          )
+        : Response.json({ sha: 'a'.repeat(40) }),
+    );
+    await waitFor(() => expect(busy).toBe(1), { interval: 10 });
+    expect(screen.queryByText('Connect this browser')).toBeNull();
+    await screen.findByText('Workspace');
+    await quiet();
+    expect(busy).toBeGreaterThan(1);
+    expect(screen.queryByText('Connect this browser')).toBeNull();
+    expect(await caches()).toEqual([cacheOf('here')]);
+    expect(quotes()).toEqual(['output of here']);
+    expect(identityReads()).toEqual([]);
   });
 
   test('a browser with nothing saved asks for nothing', async () => {

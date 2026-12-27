@@ -317,6 +317,55 @@ function openTurnInWindow(
 }
 
 /**
+ * Whether these events give the open turn a row, when its `turn.started`
+ * was never read. Asked of the turn's own events since the
+ * last turn ended, not of the rows: a turn that failed or was cut off by a
+ * restart also leaves a row that names no turn and no ending.
+ */
+function openTurnHasRow(
+  events: readonly { event: CanonicalRuntimeEvent }[],
+  threadId: string,
+  openTurnId: string | undefined,
+): boolean {
+  let since: CanonicalRuntimeEvent[] = [];
+  const ended = new Set<string>();
+  for (const { event } of events) {
+    if (event.threadId !== threadId) continue;
+    const { turnId } = event;
+    if (event.method === 'turn.started' && event.inputKind !== 'steer') {
+      since = [];
+      if (turnId) ended.delete(turnId);
+    } else if (
+      event.method === 'session.state-changed' &&
+      event.interruptedTurnBoundary?.boundaryId
+    ) {
+      since = [];
+    } else if (
+      TURN_TERMINAL_METHODS.includes(event.method) &&
+      !isDeferredRetriableTurnError(event)
+    ) {
+      // It closes its own turn and what named none, not a newer turn's work.
+      if (turnId) ended.add(turnId);
+      since = since.filter(
+        (kept) => turnId && kept.turnId && kept.turnId !== turnId,
+      );
+    } else if (
+      // A tool that outlives its turn reports on that turn's own row.
+      !(turnId && ended.has(turnId)) &&
+      (!openTurnId || !turnId || turnId === openTurnId)
+    ) {
+      since.push(event);
+    }
+  }
+  return (
+    since.length > 0 &&
+    projectRuntimeEventsToMessages(since).some(
+      (message) => message.role === 'assistant',
+    )
+  );
+}
+
+/**
  * #2304: the server's start time for the turn still open at the end of this
  * window. A client that attached to an already-running turn never saw its
  * `turn.started` live, so the bounded read is the only place that start
@@ -412,6 +461,9 @@ export function useActiveChatTranscript(
     session,
     contextTarget?.station,
   );
+  // A Station's own connection names the target. What the view hands down may
+  // be a new object at every render, which must not start the read over.
+  const viewTarget = connection ? null : contextTarget;
   const target = useMemo(
     () =>
       connection
@@ -423,8 +475,8 @@ export function useActiveChatTranscript(
             },
             station: connection,
           }
-        : contextTarget,
-    [connection, contextTarget],
+        : viewTarget,
+    [connection, viewTarget],
   );
   apiBase = target?.apiBase ?? apiBase;
   // A replay has no server record. Its canonical fold owns the transcript;
@@ -1375,6 +1427,36 @@ export function useActiveChatTranscript(
     messages,
   ]);
 
+  const rowsWithheld =
+    enabled &&
+    !replay &&
+    (serverWindow.catchingUp || liveGap || failedTailWithheld);
+  // The live row is hidden for a turn these rows already show. After a
+  // catch-up that could not find the turn's start, they still hold what
+  // streamed since, and so does the live row.
+  const mayShowSupersededTurn = Boolean(
+    enabled &&
+      !replay &&
+      !rowsWithheld &&
+      !openTurnProjected &&
+      session.openTurnShellSuperseded &&
+      session.orchestrationTurnOpen,
+  );
+  // Only the server's word: after the gap this client's own open turn may be
+  // one that has since ended.
+  const supersededTurnId = serverOpenTurn?.turnId;
+  const supersededTurnShown = useMemo(
+    () =>
+      mayShowSupersededTurn &&
+      openTurnHasRow(stitchedEvents, projectedOpenThread, supersededTurnId),
+    [
+      mayShowSupersededTurn,
+      stitchedEvents,
+      projectedOpenThread,
+      supersededTurnId,
+    ],
+  );
+
   return {
     ...window,
     ...(unavailable
@@ -1388,16 +1470,13 @@ export function useActiveChatTranscript(
     catchingUp: !replay && (serverWindow.catchingUp || liveGap),
     /** `error` is still being re-read; not yet a failure to report. */
     recovering,
-    openTurnProjected,
-    messages:
-      enabled &&
-      !replay &&
-      (serverWindow.catchingUp || liveGap || failedTailWithheld)
-        ? EMPTY_MESSAGES
-        : enabled
-          ? messages
-          : EMPTY_MESSAGES === session.messages
-            ? EMPTY_MESSAGES
-            : messages,
+    openTurnProjected: openTurnProjected || supersededTurnShown,
+    messages: rowsWithheld
+      ? EMPTY_MESSAGES
+      : enabled
+        ? messages
+        : EMPTY_MESSAGES === session.messages
+          ? EMPTY_MESSAGES
+          : messages,
   };
 }

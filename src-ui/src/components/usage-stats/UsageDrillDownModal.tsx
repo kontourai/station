@@ -337,7 +337,8 @@ export function UsageDrillDownModal({
               </div>
               {agent?.model && (
                 <div>
-                  <strong>Default Model:</strong> {agent.model}
+                  <strong>Default Model:</strong>{' '}
+                  {getUsageModelDisplayName(models, agent.model)}
                 </div>
               )}
               {agent?.description && (

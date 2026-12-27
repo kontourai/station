@@ -1,0 +1,7 @@
+{
+  "revision": "29f3f15a86835cb98876f311f1a0a4d02e6a0eb4",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Read Shortcut explanations come from registered rules. It describes how the guide and the replacement dialog explain registered rules. The guide gained one sentence about Escape inside panels; the explanation mechanism and the link are unchanged.","inputs":["docs/architecture/abstraction-review.md","docs/guides/keyboard-shortcuts.md"]}
+  ]
+}

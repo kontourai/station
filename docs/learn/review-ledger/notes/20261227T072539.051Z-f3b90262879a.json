@@ -1,0 +1,15 @@
+{
+  "revision": "853e71c0055e5ccf40bbe6d42d636d76efeb3bcc",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the read-state row that names Task rooms. Keeping words typed during a send changes only the message box, not this row.","inputs":["docs/architecture/module-map.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Updated Room polish behavior: text written while a message is on its way is saved in the tab, returns once and in order after a reload, and nothing in line is sent by itself. Checked against useWritingOn and its tests.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/ProjectTaskRoomConversation.test.tsx","src-ui/src/__tests__/TaskRoomComposer.test.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the message box and Task room passages. They describe starting work and stay true.","inputs":["docs/guides/starter-work.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/plans/task-experience-follow-through.md","note":"Checked the reload-recovery status. It describes the per-tab journal, which is unchanged; the words typed since are kept beside it.","inputs":["docs/plans/task-experience-follow-through.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Updated the Task chat paragraph: the next message written during a send survives a reload.","inputs":["docs/user/getting-started.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]}
+  ]
+}
