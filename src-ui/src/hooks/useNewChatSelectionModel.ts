@@ -459,6 +459,15 @@ export function useNewChatSelectionModel({
     agentCatalog.error ??
     projectCatalog.error ??
     selectedProjectQuery.error;
+  /** Which of these it was, for a place that says it in its own words. */
+  const setupErrorOf =
+    setupError === undefined || setupError === null
+      ? undefined
+      : setupError === (runtimeError ?? modelsError ?? acpError)
+        ? ('engines' as const)
+        : setupError === agentCatalog.error
+          ? ('agents' as const)
+          : ('projects' as const);
   const setupFetching = Boolean(
     runtimeFetching ||
       modelsFetching ||
@@ -540,6 +549,7 @@ export function useNewChatSelectionModel({
       !selectedProjectSlug ||
       (selectedProjectQuery.isSuccess && !projectChatDefaultsQuery.isPending),
     setupError,
+    setupErrorOf,
     refreshSetup,
     // archive#771: both flow into a single `flatList.length === 0` gate in
     // `NewChatModal` that previously only checked `runtimeLoading ||

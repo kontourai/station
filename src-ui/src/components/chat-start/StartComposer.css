@@ -307,6 +307,26 @@
 .start-composer__chip--loading {
   padding: 0 var(--k-space-3);
 }
+/* Where the agent is chosen, in no more room than it: like that control it
+   asks for no width of its own, so on a phone it takes two lines. */
+.start-composer__trying {
+  contain: inline-size;
+  display: flex;
+  flex: 1 1 0;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--k-space-2);
+  min-inline-size: 0;
+  max-block-size: 44px;
+  margin: 0;
+  color: var(--st-warning-ink);
+  font-size: var(--k-text-sm);
+  line-height: var(--k-leading-tight);
+
+  & > svg {
+    flex: none;
+  }
+}
 .start-composer__chip--attention {
   border-color: var(--k-caution);
 }
@@ -900,6 +920,10 @@
     flex: none;
     inline-size: 15rem;
   }
+  & .start-composer__run > .start-composer__trying {
+    contain: none;
+    flex: none;
+  }
 }
 /* What the bar begins with starts where the message does: a picker and a tool
    have that much room of their own. Start is as far from the side as from the
@@ -933,6 +957,10 @@
     & .start-composer__run > .start-composer__chips {
       flex: 1 1 0;
       inline-size: auto;
+    }
+    & .start-composer__run > .start-composer__trying {
+      contain: inline-size;
+      flex: 1 1 0;
     }
   }
   /* The tools come under that row, so Start stays under the finger. */

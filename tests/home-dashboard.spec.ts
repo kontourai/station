@@ -212,6 +212,8 @@ async function openHome(
     /** Holds the usage answer back until it settles. */
     usageWaits?: Promise<void>;
     path?: string;
+    /** Other answers than these, set before the page opens. */
+    answers?: (page: Page) => Promise<void>;
   },
 ) {
   const { width, height = 900, theme = 'dark' } = options;
@@ -290,6 +292,7 @@ async function openHome(
   });
   // Home is only built for the Chat workspace; its off side is going.
   await enableChatWorkspacePreview(page);
+  await options.answers?.(page);
   await page.goto(options.path ?? '/');
 }
 
@@ -984,6 +987,64 @@ test('Needs you says the number the bell and the panel say', async ({
     part(page, 'Your projects').getByText('1 waiting'),
   ).toBeVisible();
 });
+
+for (const [width, visit, status] of [
+  [390, 'first', 503],
+  [390, 'return', 503],
+  [1440, 'first', 503],
+  [1440, 'return', 403],
+] as const)
+  test(`agents that cannot be read are said where they are chosen, cover nothing and come back by themselves: ${status}, ${visit} visit at ${width}px`, async ({
+    page,
+  }) => {
+    let fails = visit === 'first';
+    await page.clock.install();
+    await openHome(page, {
+      width,
+      path: visit === 'first' ? '/' : '/no-such-page',
+      answers: async () => {
+        await page.route(/\/api\/agents(\?|$)/, (route) =>
+          fails
+            ? route.fulfill({
+                status,
+                json: { success: false, error: 'Agents are busy' },
+              })
+            : route.fallback(),
+        );
+      },
+    });
+    if (visit === 'return') {
+      fails = true;
+      await page.goto('/');
+    }
+    const start = page.getByRole('form', { name: 'Start work' });
+    const said = start.getByText("Couldn't load your agents · Trying again");
+    // Quiet while it may only be the Station that is away for a moment.
+    for (let at = 0; at < 6 && !(await said.isVisible()); at += 1)
+      await page.clock.runFor(4_000);
+    await expect(said).toBeVisible();
+    // It stands while the next try is under way.
+    await page.clock.runFor(6_000);
+    await expect(said).toBeVisible();
+    await expect(start.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+    await expect(start.getByRole('alert')).toHaveCount(0);
+    const [form, words, needs] = await Promise.all([
+      box(start),
+      box(said),
+      box(page.getByRole('heading', { name: /^Needs you/ })),
+    ]);
+    expect(form.y + form.height).toBeLessThanOrEqual(needs.y);
+    expect(words.y + words.height).toBeLessThanOrEqual(form.y + form.height);
+    expect(words.x + words.width).toBeLessThanOrEqual(form.x + form.width);
+
+    fails = false;
+    await page.clock.runFor(61_000);
+    await expect(said).toHaveCount(0);
+    await expect(
+      start.getByRole('group', { name: 'Chat setup' }),
+    ).toBeVisible();
+    expect(await box(start)).toEqual(form);
+  });
 
 test('a chat marked done in the list leaves Finished', async ({ page }) => {
   await openHome(page, { width: 1440 });

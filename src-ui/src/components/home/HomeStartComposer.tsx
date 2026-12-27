@@ -24,7 +24,9 @@ import {
   worktreeBaseNoteForStation,
 } from '../../hooks/startContext';
 import { effectiveExecutionStationId } from '../../hooks/useExecutionStationCatalog';
+import { useKeepTrying } from '../../hooks/useKeepTrying';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
+import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { usePromptLinkActions } from '../../hooks/usePromptLinkActions';
 import {
@@ -322,6 +324,7 @@ export function HomeStartComposer({
     modelsFetching,
     setupFetching,
     setupError,
+    setupErrorOf,
     refreshSetup,
     agentConnections,
     selectedContextResolved,
@@ -824,6 +827,26 @@ export function HomeStartComposer({
 
   // Home's own box; a Project's and the first run's are always open.
   const line = compact && !projectSlug;
+  // In the line the agent's place says what could not be read, so it covers
+  // nothing, and nobody has to retry. Anywhere else the alert below does.
+  // Asking again is not an answer yet, so what failed stands until one comes.
+  const [failedOf, setFailedOf] = useState(setupErrorOf);
+  if (setupErrorOf ? setupErrorOf !== failedOf : failedOf && !setupFetching)
+    setFailedOf(setupErrorOf);
+  const setupInLine = line && failedOf !== undefined && failedOf !== 'projects';
+  const setupFailed = useOwnFailure(setupInLine);
+  useKeepTrying(setupInLine, () => void refreshSetup().catch(() => undefined));
+  const shownAgentChip: StartAgentChip = setupFailed
+    ? {
+        status: 'failed',
+        words:
+          failedOf === 'agents'
+            ? "Couldn't load your agents"
+            : "Couldn't check your engines",
+      }
+    : setupInLine
+      ? { status: 'loading' }
+      : agentChip;
   const kept = useKeptStart(() => startWith(agent));
 
   // The sign-in sheet says "Your message is kept" while there is one to keep.
@@ -996,7 +1019,7 @@ export function HomeStartComposer({
           if (notice) setNotice(null);
           kept.clear();
         }}
-        agent={agentChip}
+        agent={shownAgentChip}
         onOpenModel={(trigger) =>
           setMenu({ kind: 'model', trigger, agentSlug: agent?.slug })
         }
@@ -1128,7 +1151,7 @@ export function HomeStartComposer({
             </div>
           </fieldset>
         )}
-        {(feedback || setupError) && (
+        {(feedback || (setupError && !setupInLine)) && (
           // A failed setup read offers its own retry beside the sentence; it
           // used to be bare text under the composer with no way forward.
           <p role="alert" className="start-composer__alert">

@@ -40,7 +40,12 @@ import { ComposerRunControl } from '../ComposerRunControl';
 import { InfoTip } from '../InfoTip';
 import { AgentIcon } from '../icons/AgentIcon';
 import { resolveBrandKey } from '../icons/BrandIcon';
-import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
+import {
+  ArrowDownGlyph,
+  CloseGlyph,
+  LockGlyph,
+  WarningGlyph,
+} from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { AttachedNotice, type AttachedNoticeMessage, Skeleton } from '../state';
@@ -195,6 +200,8 @@ function StartAttachButton({
  */
 export type StartAgentChip =
   | { status: 'loading' }
+  /** What a start needs could not be read; it is asked for again by itself. */
+  | { status: 'failed'; words: string }
   | {
       status: 'ready';
       /** Absent when this context has no Agent to offer. */
@@ -915,7 +922,13 @@ export function StartComposer({
             </span>
             {line && projectControl}
             <StartRunGroup stacked={firstRun}>
-              {!startBlockedReason && (
+              {agent.status === 'failed' && !startBlockedReason && (
+                <p role="status" className="start-composer__trying">
+                  <WarningGlyph />
+                  <span>{agent.words} · Trying again</span>
+                </p>
+              )}
+              {agent.status !== 'failed' && !startBlockedReason && (
                 <fieldset
                   className="composer-choices start-composer__chips"
                   data-several-models={Boolean(modelChips) || undefined}
