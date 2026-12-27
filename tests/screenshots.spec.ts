@@ -2348,6 +2348,18 @@ function privacyScreens(): Screen[] {
                 async (route) =>
                   route.fulfill({ json: { ...config, data: configured } }),
               ],
+              // The page takes its settings from the bundled first answer.
+              [
+                /\/api\/boot$/,
+                async (route) => {
+                  const response = await route.fetch();
+                  const boot = await response.json();
+                  boot.sections.config = {
+                    data: { ...config, data: configured },
+                  };
+                  await route.fulfill({ response, json: boot });
+                },
+              ],
               [
                 /\/api\/usage-telemetry\/disclosure(?:\?.*)?$/,
                 answer({ ...disclosure.data, publishers }),
