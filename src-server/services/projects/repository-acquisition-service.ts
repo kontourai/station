@@ -792,6 +792,12 @@ export class RepositoryAcquisitionService {
       const admitted = await this.publish(acquiring, assertCurrent);
       if (admitted.phase === 'cancelled') return admitted;
       let ready: RepositoryAcquisition;
+      let visible: string | undefined;
+      // Back under the name its receipt has, which is the one that is removed.
+      const takeBack = async () => {
+        if (visible) await rename(visible, checkoutPath).catch(() => {});
+        visible = undefined;
+      };
       try {
         const args = [
           '-c',
@@ -883,13 +889,11 @@ export class RepositoryAcquisitionService {
         assertCurrent();
         await workingDirectory(acquiring);
         assertCurrent();
-        const placed = {
-          ...acquiring,
-          checkoutPath: await this.places.moveIn(
-            checkoutPath,
-            request.projectName ?? repositoryName(request.sourceUrl),
-          ),
-        };
+        visible = await this.places.moveIn(
+          checkoutPath,
+          request.projectName ?? repositoryName(request.sourceUrl),
+        );
+        const placed = { ...acquiring, checkoutPath: visible };
         const selectedDirectory = await workingDirectory(placed);
         if (request.parentDirectory)
           this.places.remember(request.parentDirectory);
@@ -902,6 +906,7 @@ export class RepositoryAcquisitionService {
           updatedAt: new Date().toISOString(),
         };
       } catch {
+        await takeBack();
         // Keep the started-effect receipt uncertain until an authorized explicit retry.
         assertCurrent();
         const failed: RepositoryAcquisition = {
@@ -920,11 +925,16 @@ export class RepositoryAcquisitionService {
         return this.get(request.requestId) ?? failed;
       }
       // A publication failure must preserve uncertainty about the completed clone.
-      const published = await this.publish(ready, assertCurrent);
-      // Cancelled while it got its place: back under the name that is removed.
-      if (published.phase === 'cancelled')
-        await rename(ready.checkoutPath, checkoutPath);
-      return published;
+      try {
+        const published = await this.publish(ready, assertCurrent);
+        // Cancelled while it got its place.
+        if (published.phase === 'cancelled') await takeBack();
+        return published;
+      } catch (error) {
+        // Unless the receipt was written after all, it doesn't know the folder.
+        if (this.get(request.requestId)?.phase !== 'ready') await takeBack();
+        throw error;
+      }
     } finally {
       await release();
     }

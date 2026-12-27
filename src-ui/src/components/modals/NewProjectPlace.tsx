@@ -75,12 +75,7 @@ export function NewProjectPlace({
         )}
         {(place.taken || !changing) && (
           <span className="new-project-modal__place-more">
-            {place.taken && (
-              <span>
-                <span className="new-project-modal__place-dot">· </span>
-                {place.taken} is taken there.
-              </span>
-            )}
+            {place.taken && <span>{place.taken} is taken.</span>}
             {place.taken && onUseFolder && (
               <Button
                 variant="ghost"

@@ -67,9 +67,13 @@ describe('Station’s own folder', () => {
     expect(copiesFolderOf(join(`${home}-projects`, 'harbor-map'))).toBe(
       join(`${home}-projects`, 'copies', 'harbor-map'),
     );
-    expect(copiesFolderOf('/work/harbor-map')).toBe(
-      '/work/harbor-map-worktrees',
+    expect(copiesFolderOf(join('/work', 'harbor-map'))).toBe(
+      join('/work', 'harbor-map-worktrees'),
     );
+    // Copies it already has are found again where they are.
+    const beside = join(`${home}-projects`, 'harbor-map-worktrees');
+    mkdirSync(beside, { recursive: true });
+    expect(copiesFolderOf(join(`${home}-projects`, 'harbor-map'))).toBe(beside);
   });
 });
 

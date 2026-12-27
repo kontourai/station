@@ -186,6 +186,30 @@ test('a clone that fails leaves nothing where people look, and one refused place
   expect(f.service.get(inside)).toBeNull();
 });
 
+test('a clone whose access ends while it gets its place is not left under a Project’s name', async () => {
+  const f = fixture();
+  const parentDirectory = makeTempDir('station-clone-place-');
+  const requestId = randomUUID();
+  const service = new RepositoryAcquisitionService(f.home);
+  await expect(
+    service.acquire(
+      { requestId, sourceUrl: f.source, parentDirectory },
+      false,
+      () => {
+        if (existsSync(join(parentDirectory, 'mirror')))
+          throw new Error('access ended');
+      },
+    ),
+  ).rejects.toThrow('access ended');
+  const attempt = `.station-clone-${requestId}-1`;
+  expect(readdirSync(parentDirectory)).toEqual([attempt]);
+  expect(service.get(requestId)?.checkoutPath).toBe(
+    join(parentDirectory, attempt),
+  );
+  await service.reconcileInterrupted();
+  expect(readdirSync(parentDirectory)).toEqual([]);
+});
+
 test('failed acquisition is durable and an explicit retry uses a new directory without overwriting prior files', async () => {
   const f = fixture();
   const request = {

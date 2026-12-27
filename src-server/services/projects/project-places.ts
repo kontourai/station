@@ -3,7 +3,7 @@
  * without Station, and outside Station's own data. No confined agent may work
  * in there, so a Project whose folder lay in it could not be used with one.
  */
-import { lstatSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, statSync } from 'node:fs';
 import {
   access,
   constants,
@@ -383,7 +383,10 @@ export function copiesFolderOf(repoRoot: string): string {
   } catch {
     // Without a data folder of its own nothing lies in Station's.
   }
-  return own.includes(parent)
+  const beside = join(parent, `${basename(repoRoot)}-worktrees`);
+  // A repository that had copies before they shared a folder keeps its own:
+  // a Task finds its copy again by this path.
+  return own.includes(parent) && !existsSync(beside)
     ? join(parent, COPIES_FOLDER, basename(repoRoot))
-    : join(parent, `${basename(repoRoot)}-worktrees`);
+    : beside;
 }

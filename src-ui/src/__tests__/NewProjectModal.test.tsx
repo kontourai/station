@@ -2380,7 +2380,7 @@ describe('NewProjectModal: one question, three sources', () => {
       typeCloneUrl('https://git.example.com/acme/notes-api.git');
       await waitFor(() =>
         expect(line()).toBe(
-          'Goes to ~/Station/notes-api-2· notes-api is taken there.Use it insteadChange',
+          'Goes to ~/Station/notes-api-2notes-api is taken.Use it insteadChange',
         ),
       );
       fireEvent.click(screen.getByRole('button', { name: 'Use it instead' }));

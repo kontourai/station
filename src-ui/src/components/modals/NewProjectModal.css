@@ -352,7 +352,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: var(--k-space-1);
+  column-gap: var(--k-space-3);
   margin: var(--k-space-2) 0 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
@@ -364,7 +364,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: var(--k-space-3);
+  column-gap: var(--k-space-2);
 }
 .new-project-modal__place .button {
   padding-inline: 0;
@@ -381,9 +381,6 @@
   /* What can be done has its own line, so a taken name moves nothing. */
   .new-project-modal__place-more {
     flex-basis: 100%;
-  }
-  .new-project-modal__place-dot {
-    display: none;
   }
 }
 
