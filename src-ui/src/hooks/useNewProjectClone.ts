@@ -369,11 +369,10 @@ export function useNewProjectClone({
           sourceUrl: draft.cloneUrl,
           sourceRef: draft.cloneRef,
           subdirectory: draft.cloneSubdirectory,
-          // The place the person saw, whatever another device chose since.
-          ...(state.place
+          ...(state.parentDirectory
             ? {
                 projectName: draft.resolvedName,
-                parentDirectory: state.place.parent,
+                parentDirectory: state.parentDirectory,
               }
             : {}),
         },

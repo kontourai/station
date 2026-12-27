@@ -1319,7 +1319,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     // The list may be old: it is said, and nothing is kept from anybody.
     const notice = await screen.findByRole('status');
     expect(notice.textContent).toBe(
-      'You already have a Project called Audit Alpha.',
+      'You already have a Project with this name.',
     );
     expect(create.disabled).toBe(false);
     expect(name.getAttribute('aria-invalid')).toBeNull();
@@ -2340,7 +2340,7 @@ describe('NewProjectModal: one question, three sources', () => {
     });
 
     test('says one thing when both the name and the folder are taken', async () => {
-      projectsQueryState.data = [{ slug: 'harbor-map', name: 'Harbor map' }];
+      projectsQueryState.data = [{ slug: 'harbor-map', name: 'Harbor-Map' }];
       folders('harbor-map');
       render(<NewProjectModal isOpen onClose={onCloseMock} />);
       name('Harbor map');
@@ -2349,7 +2349,8 @@ describe('NewProjectModal: one question, three sources', () => {
         expect(line()).toBe('Goes to ~/StationChange'),
       );
       expect(screen.getByRole('status').textContent).toBe(
-        'You already have a Project called Harbor map.',
+        // Another spelling than what was typed, so it is worth saying.
+        'You already have a Project called Harbor-Map.',
       );
     });
 
@@ -2399,6 +2400,54 @@ describe('NewProjectModal: one question, three sources', () => {
       expect(
         createProjectMock.mock.calls[0]?.[0].workingDirectory,
       ).toBeUndefined();
+    });
+
+    test.each(['Start empty', 'Clone from Git'])(
+      'Create before the Station said where waits for that, and goes there: %s',
+      async (source) => {
+        const answer = deferred<{ parent: string; folder: string }>();
+        placeFixture.answer = () => answer.promise;
+        stationClones({ kind: 'ready', checkout: '/home/me/work/harbor-map' });
+        render(<NewProjectModal isOpen onClose={onCloseMock} />);
+        if (source === 'Clone from Git') {
+          chooseClone();
+          typeCloneUrl('https://git.example.com/acme/notes-api.git');
+        }
+        name('Harbor map');
+        fireEvent.click(createProjectButton());
+        await act(() => new Promise((next) => setTimeout(next, 50)));
+        expect(repositoryFixture.mutate).not.toHaveBeenCalled();
+        expect(createProjectMock).not.toHaveBeenCalled();
+        await act(async () =>
+          answer.resolve({ parent: '~/work', folder: '~/work/harbor-map' }),
+        );
+        await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+        expect(
+          source === 'Clone from Git'
+            ? repositoryFixture.mutate.mock.calls[0]?.[3]
+            : createProjectMock.mock.calls[0]?.[0],
+        ).toMatchObject({
+          parentDirectory: '~/work',
+          ...(source === 'Clone from Git'
+            ? { projectName: 'Harbor map' }
+            : { name: 'Harbor map' }),
+        });
+      },
+    );
+
+    test('Create right after another place was typed goes there', async () => {
+      folders();
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      name('Harbor map');
+      fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
+      fireEvent.change(screen.getAllByLabelText(/folder/i).at(-1)!, {
+        target: { value: '~/work' },
+      });
+      fireEvent.click(createProjectButton());
+      await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+      expect(createProjectMock.mock.calls[0]?.[0].parentDirectory).toBe(
+        '~/work',
+      );
     });
 
     test('a clone goes to the same place, called like the Project', async () => {
@@ -3293,7 +3342,7 @@ describe('NewProjectModal: one question, three sources', () => {
       }));
       render(<NewProjectModal isOpen onClose={onCloseMock} />);
       expect(
-        await screen.findByText(/You already have a Project called/),
+        await screen.findByText('You already have a Project with this name.'),
       ).toBeTruthy();
       const name = (await screen.findByLabelText('Name')) as HTMLInputElement;
       expect(name.value).toBe('Closed');

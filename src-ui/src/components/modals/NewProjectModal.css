@@ -212,15 +212,13 @@
 /* A refused duplicate name: the chip, then the free name to take instead. */
 /* A Project has this name: in the footer's one line, so nothing moves. */
 .new-project-modal__hint.new-project-modal__namesake {
+  display: block;
+  align-self: center;
   min-inline-size: 0;
-  /* One space: the name can be cut, the words before it can't. */
-  gap: 0.6ch;
-  color: var(--k-text);
-  white-space: nowrap;
-}
-.new-project-modal__namesake > span {
   overflow: hidden;
+  color: var(--k-text);
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .new-project-modal__hint.new-project-modal__namesake--refused {
   color: var(--st-danger-ink);

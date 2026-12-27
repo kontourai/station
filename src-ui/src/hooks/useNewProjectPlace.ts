@@ -11,8 +11,9 @@ const FOLLOW_MS = 200;
 export type NewProjectPlace = NewProjectFolder & { current: boolean };
 
 /**
- * Where Station would make this Project's folder. It only tells: creating never
- * waits for it, and the Station looks again when it makes the folder.
+ * Where Station would make this Project's folder. It only tells: the Station
+ * looks again when it makes the folder. `waiting` lasts until the first
+ * answer, so that Create can pass on the place; an older Station has none.
  */
 export function useNewProjectPlace({
   enabled,
@@ -25,7 +26,7 @@ export function useNewProjectPlace({
   name: string;
   /** Absent: where the last one went. Empty: Station's own folder. */
   parent?: string;
-}): NewProjectPlace | undefined {
+}): { place?: NewProjectPlace; waiting: boolean } {
   const search = new URLSearchParams({
     name,
     ...(parent === undefined ? {} : { parent }),
@@ -68,9 +69,12 @@ export function useNewProjectPlace({
         )
       )?.folder ?? null,
   });
-  if (!enabled || !asked.data) return undefined;
+  if (!enabled || !asked.data) return { waiting: enabled && asked.isLoading };
   return {
-    ...asked.data,
-    current: search === settled && !asked.isPlaceholderData,
+    place: {
+      ...asked.data,
+      current: search === settled && !asked.isPlaceholderData,
+    },
+    waiting: false,
   };
 }

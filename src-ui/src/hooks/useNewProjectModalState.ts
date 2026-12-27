@@ -89,12 +89,20 @@ export function useNewProjectModalState(
     draft.normalizedDirectory || undefined,
     { enabled: isOpen && directoryLikelyExists },
   );
-  const place = useNewProjectPlace({
+  const chosenParent = draft.parentFolder?.trim();
+  const { place, waiting: placeWaiting } = useNewProjectPlace({
     enabled: isOpen && draft.source !== 'folder',
     scope: authority,
     name: draft.resolvedName,
-    parent: draft.parentFolder?.trim(),
+    parent: chosenParent,
   });
+  // The place the person saw or chose, whatever another device chose since.
+  // Until the answer about a changed place is there, it's what was typed, or
+  // Station's own folder when the field was emptied.
+  const parentDirectory =
+    place && !place.current && chosenParent !== undefined
+      ? chosenParent || place.usual || place.parent
+      : place?.parent;
   // Shares the `['projects']` cache the sidebar already holds, so opening the
   // modal usually costs no request at all.
   const projects = useScopedProjectsQuery({
@@ -237,7 +245,9 @@ export function useNewProjectModalState(
     namesake,
     namesakeConfirmed,
     opensProject,
+    parentDirectory,
     place,
+    placeWaiting,
     submission,
   };
 }

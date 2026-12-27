@@ -360,10 +360,6 @@ function NewProjectForm({
   const problem =
     sourceError ??
     submission.error ??
-    // Nobody typed this name just now, so the chip at the field isn't enough.
-    (clone?.recovering && submission.nameConflict
-      ? `You already have a Project called ${draft.resolvedName}.`
-      : null) ??
     (draft.source === 'folder'
       ? null
       : (submission.directoryError ?? submission.directoryNotice));
@@ -380,28 +376,38 @@ function NewProjectForm({
           ? ''
           : 'Opens ready to chat, with a Tasks board');
 
+  // Create was pressed before the Station said where the Project goes: it goes
+  // on by itself with the answer, or stays when that place can't be used.
+  const [pressed, setPressed] = useState(false);
+  function create() {
+    if (cloning && clone) clone.create();
+    else void submit({ preventDefault() {} });
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one press goes on once, when the answer is there.
+  useEffect(() => {
+    if (!pressed || state.placeWaiting) return;
+    setPressed(false);
+    if (canSubmit) create();
+  }, [pressed, state.placeWaiting]);
+  const busy = submission.submitting || pressed;
+
   return (
     <form
       className="new-project-modal__form"
       noValidate
       onSubmit={(event) => {
-        if (needsFolder || needsUrl || submission.submitting) {
-          event.preventDefault();
+        event.preventDefault();
+        if (needsFolder || needsUrl || busy) return;
+        // A malformed address is said at once, without asking anything.
+        if (state.placeWaiting && !(cloning && clone?.malformedUrl)) {
+          setPressed(true);
           return;
         }
-        if (cloning && clone) {
-          event.preventDefault();
-          clone.create();
-          return;
-        }
-        void submit(event);
+        create();
       }}
     >
       <div className="new-project-modal__draft-scroll">
-        <fieldset
-          className="new-project-modal__draft-fields"
-          disabled={submission.submitting}
-        >
+        <fieldset className="new-project-modal__draft-fields" disabled={busy}>
           <NewProjectDetails
             nameRef={nameRef}
             state={state}
@@ -424,7 +430,10 @@ function NewProjectForm({
             id={NAME_NOTICE_ID}
             role="status"
           >
-            {state.namesake === undefined ? (
+            {/* The name stands in its field: said again only if it's written differently. */}
+            {state.namesake === undefined ||
+            state.namesake.toLowerCase() ===
+              draft.resolvedName.toLowerCase() ? (
               'You already have a Project with this name.'
             ) : (
               <>
@@ -452,7 +461,7 @@ function NewProjectForm({
         <Button
           type="submit"
           variant="primary"
-          pending={submission.submitting}
+          pending={busy}
           disabled={
             !(canSubmit || (cloning && clone?.malformedUrl)) ||
             needsFolder ||

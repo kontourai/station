@@ -7,7 +7,7 @@ type NewProjectModalState = ReturnType<typeof useNewProjectModalState>;
 
 /** Builds the immutable create request while submit owns the create-once retry state. */
 export function useNewProjectFormSubmit(state: NewProjectModalState) {
-  const { draft, place, submission } = state;
+  const { draft, parentDirectory, place, submission } = state;
   const authority = useHostRequestAuthorityScope();
   const recoveryKey =
     authority &&
@@ -42,9 +42,8 @@ export function useNewProjectFormSubmit(state: NewProjectModalState) {
       ...(draft.iconDisabled ? { iconDisabled: true } : {}),
       description: draft.description.trim() || undefined,
       workingDirectory: draft.normalizedDirectory || undefined,
-      // The place the person saw, whatever another device chose since.
-      ...(draft.source === 'empty' && place
-        ? { parentDirectory: place.parent }
+      ...(draft.source === 'empty' && parentDirectory
+        ? { parentDirectory }
         : {}),
       ...(draft.repositoryAcquisition &&
       draft.repositoryAcquisition.directory === draft.normalizedDirectory &&
