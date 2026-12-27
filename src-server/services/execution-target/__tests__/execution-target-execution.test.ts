@@ -95,6 +95,12 @@ function dependencies(): ExecutionTargetExecutionDependencies {
 const makeCreateHome = trackTempDirs();
 
 describe('executeForegroundMessage', () => {
+  /**
+   * How long to wait for a question about the Agents. It ends as soon as the
+   * question comes; one second, the default, is too short where a claim is
+   * taken on a slow disk first.
+   */
+  const SOON = { timeout: 10_000 };
   /** Its Agents are being read again until `done` is called. */
   function whileAgentsAreReadAgain() {
     const deps = dependencies();
@@ -135,8 +141,9 @@ describe('executeForegroundMessage', () => {
     async (_which, message) => {
       const { deps, getAgent, done } = whileAgentsAreReadAgain();
       const sent = executeForegroundMessage({ ...hello, ...message }, deps);
-      await vi.waitFor(() =>
-        expect(getAgent.mock.calls.length).toBeGreaterThan(2),
+      await vi.waitFor(
+        () => expect(getAgent.mock.calls.length).toBeGreaterThan(2),
+        SOON,
       );
       expect(deps.readSessionBinding).not.toHaveBeenCalled();
       expect(deps.startSession).not.toHaveBeenCalled();
@@ -157,7 +164,7 @@ describe('executeForegroundMessage', () => {
       deps,
     );
     const refused = expect(sent).rejects.toThrow();
-    await vi.waitFor(() => expect(getAgent).toHaveBeenCalled());
+    await vi.waitFor(() => expect(getAgent).toHaveBeenCalled(), SOON);
     page.abort();
     done();
     await refused;
@@ -187,11 +194,12 @@ describe('executeForegroundMessage', () => {
           async () => false,
         );
       const first = send(page.signal).catch((error: unknown) => error);
-      await vi.waitFor(() => expect(getAgent).toHaveBeenCalled());
+      await vi.waitFor(() => expect(getAgent).toHaveBeenCalled(), SOON);
       if (firstLeaves) page.abort();
       const second = send();
-      await vi.waitFor(() =>
-        expect(getAgent.mock.calls.length).toBeGreaterThan(2),
+      await vi.waitFor(
+        () => expect(getAgent.mock.calls.length).toBeGreaterThan(2),
+        SOON,
       );
       done();
       const sent = await second;

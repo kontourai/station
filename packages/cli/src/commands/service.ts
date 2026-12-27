@@ -1572,6 +1572,7 @@ export async function runServiceCommand(
       );
     };
     await runServiceRecover(args.slice(1), lifecycle.baseDir, {
+      instance: lifecycle.instanceName?.trim(),
       stopService: target('stop'),
       startService: target('start'),
     });
