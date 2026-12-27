@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   classifyStationHomeRoot,
@@ -74,7 +74,9 @@ function productionSources(): string[] {
       withFileTypes: true,
     })) {
       if (!entry.isFile()) continue;
-      const path = relative(repoRoot, join(entry.parentPath, entry.name));
+      const path = relative(repoRoot, join(entry.parentPath, entry.name))
+        .split(sep)
+        .join('/');
       if (
         /\.(ts|mjs)$/.test(path) &&
         !/\.d\.ts$/.test(path) &&
