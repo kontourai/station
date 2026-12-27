@@ -1,6 +1,7 @@
 import type { PullRequestClientContext } from '@kontourai/station-contracts/pull-request-provider';
 import '@kontourai/station-sdk/choice-tile.css';
 import { EnvironmentPicker } from '../../components/EnvironmentPicker';
+import { NO_COPIES_WITH_JJ } from '../../components/modals/new-chat-modal-utils';
 import { PageSection } from '../../components/PageSection';
 import { PathAutocomplete } from '../../components/PathAutocomplete';
 import { useConfig } from '../../contexts/ConfigContext';
@@ -9,6 +10,7 @@ import {
   stationWorkspaceModeLabel,
   workspaceModeCopy,
 } from '../../lib/workspace-mode-copy';
+import { branchPhrase } from '../../utils/branchLabel';
 import { ProjectCheckoutFreshnessNotice } from './ProjectCheckoutFreshnessNotice';
 import { ProjectKeptWorktrees } from './ProjectKeptWorktrees';
 import type { ProjectForm, SetProjectField } from './types';
@@ -44,7 +46,7 @@ export default function WorkspaceSection({
     : remoteDisplay;
   const gitLine = status?.isRepo
     ? [
-        status.branch && `Branch ${status.branch}`,
+        branchPhrase(status),
         remote
           ? `Remote ${remote}`
           : status.remote === 'absent'
@@ -55,6 +57,11 @@ export default function WorkspaceSection({
         .join(' · ')
     : notARepository
       ? 'This folder has no Git repository'
+      : undefined;
+  const noCopies = notARepository
+    ? 'Separate copies need a Git repository.'
+    : status?.isRepo && status.versionControl
+      ? NO_COPIES_WITH_JJ
       : undefined;
   const options = [
     [
@@ -73,9 +80,7 @@ export default function WorkspaceSection({
     [
       'worktree',
       workspaceModeCopy.worktree.label,
-      notARepository
-        ? 'Worktrees need a Git repository'
-        : 'Each chat works on its own branch in a separate copy.',
+      noCopies ?? 'Each chat works on its own branch in a separate copy.',
     ],
   ] as const;
   return (
@@ -128,7 +133,7 @@ export default function WorkspaceSection({
                 type="radio"
                 name="project-workspace-mode"
                 checked={form.defaultWorkspaceIsolation === mode}
-                disabled={mode === 'worktree' && notARepository}
+                disabled={mode === 'worktree' && noCopies !== undefined}
                 onChange={() => setField('defaultWorkspaceIsolation', mode)}
               />
               <span>

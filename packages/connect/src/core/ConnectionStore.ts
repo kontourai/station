@@ -1624,12 +1624,18 @@ export class ConnectionStore {
     );
   }
 
+  /**
+   * An address answered. That is evidence for this address; it changes which
+   * one is in use only for a search that began at `searchedFrom`, while that
+   * is still the one in use.
+   */
   recordEndpointSuccess(
     id: string,
     url: string,
     at = Date.now(),
     bootId?: string,
     accessMethodId?: string,
+    searchedFrom?: string,
   ): void {
     const snapshot = this.read();
     const { connections, activeId } = snapshot;
@@ -1641,6 +1647,7 @@ export class ConnectionStore {
           at,
           ...(bootId ? { bootId } : {}),
           ...(accessMethodId ? { accessMethodId } : {}),
+          ...(searchedFrom ? { searchedFrom } : {}),
           endpointFor: (value) => this.endpointFor(value),
         });
       }),
@@ -1687,8 +1694,7 @@ export class ConnectionStore {
    *      and records `required`; A then lands and erases it. The user is
    *      locked out with no banner and no way back.
    *   2. A connection keeps its ID while its endpoint changes. An in-flight
-   *      2xx from the OLD address clears the NEW address's requirement — and
-   *      `recordConnectionSuccess` would reselect the old URL as verified.
+   *      2xx from the OLD address clears the NEW address's requirement.
    *
    * So `generation` is captured by the caller when the request STARTS and
    * checked here: anything that invalidates a credential in the meantime — a
@@ -1761,8 +1767,10 @@ export class ConnectionStore {
         // another tab (#3599).
         const displaced = item.displacedCredentialState;
         const recovered = ConnectionStore.withoutDisplacedCredentialState(
+          // The address in use, which `url` was matched against above.
           recordConnectionSuccess(item, {
-            url,
+            url: item.url,
+            searchedFrom: item.selectedEndpointId,
             at,
             endpointFor: (value) => this.endpointFor(value),
           }),
@@ -1915,8 +1923,7 @@ export class ConnectionStore {
     // This can replace `url`, the selected endpoint and the transport, so it
     // is an address change like `selectEndpoint` and `update({ url })`. Without
     // the bump a same-origin endpoint switch leaves a stale response able to
-    // reach `recordConnectionSuccess`, which reselects that response's exact
-    // URL as the verified one.
+    // clear what the new one still has to prove.
     this.invalidateCredentialGeneration(id);
     let selected: SavedConnection | null = null;
     const updated = connections.map((item) => {

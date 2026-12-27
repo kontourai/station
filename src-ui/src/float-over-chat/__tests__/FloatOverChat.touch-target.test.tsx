@@ -214,7 +214,7 @@ test.each([
         'Take control',
         'Full screen',
         'Open in Browser pane',
-        'Match my viewport',
+        'Fit to my screen',
         'Make floating window smaller',
         'Make floating window larger',
         'Minimize floating browser',

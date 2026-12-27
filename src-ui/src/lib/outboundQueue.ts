@@ -411,6 +411,8 @@ export interface OutboundDispatchModule {
     lookup: OutboundDeliveryLookup,
     station?: OutboundStationIdentity,
     conversationId?: string,
+    /** Nobody pressed Check: what the queue still sends is left to it. */
+    byItself?: boolean,
   ): Promise<TurnDeliveryOutcome | undefined>;
   edit(
     clientTurnId: string,
@@ -3272,6 +3274,8 @@ async function check(
   lookup: OutboundDeliveryLookup,
   station = currentStation,
   conversationId?: string,
+  /** Nobody pressed Check: the surface that shows the message looks. */
+  byItself = false,
 ): Promise<TurnDeliveryOutcome | undefined> {
   const row = findTurn(await readStored(), {
     clientTurnId,
@@ -3282,6 +3286,9 @@ async function check(
   if (row.legacyImport) return undefined;
   if (row.status !== 'may-have-started' && row.status !== 'invoking')
     return undefined;
+  // The queue looks after this one and sends it again itself. A look from
+  // elsewhere would end that, and leave it "Not sent" for the person.
+  if (row.status === 'invoking' && byItself) return undefined;
   // A send this renderer still has out is not checked; its answer is coming.
   if (row.status === 'invoking' && liveOwned.has(outboundTurnKey(row)))
     return undefined;

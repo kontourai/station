@@ -1,0 +1,9 @@
+{
+  "revision": "5ba3a5f39202e6f5f7cb1538061f608dc0f106a5",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only the look of the button that brings back the full-screen controls changed; the owner and its files are the same.","inputs":["docs/architecture/module-map.md","src-ui/src/live-surface/LiveSurfaceCanvas.css"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The step in full screen still holds: tap the three dots for Exit, control and the keyboard. They are only easier to see.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/live-surface/LiveSurfaceCanvas.css"]}
+  ]
+}

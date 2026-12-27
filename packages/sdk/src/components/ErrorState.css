@@ -25,7 +25,9 @@
   );
 }
 
-.error-state .empty__action {
+/* A row's or a centred error's own buttons. The plain form's text starts at the
+   left, and its host lays the actions out. */
+.error-state > :is(.empty--compact, .empty--prominent) > .empty__action {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;

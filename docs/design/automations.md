@@ -919,6 +919,7 @@ stepped run", which would hand the turn to an adapter's own default client.
 | `step_mandate_damaged` | `failed` | The steps stored with the run are not the steps its rule states. | Check the Station's automation data; retry the episode. |
 | `step_budget_exhausted` | `failed` | The run reached a turn, token or wall limit before the next step, including a limit lowered while waiting. | Review the Task and adjust the rule before retrying an eligible episode. |
 | `step_approval_mode_stated` | `refused` | A stored stepped rule states an approval mode. | Remove `approvalMode` from the rule. |
+| `turn_end_not_found` | `failed` | A run in a chat reached its time limit, nothing of it runs there, and the end of its turn isn't recorded. | Look at the chat; the rule can start again. |
 | `turn_start_unconfirmed`, `dispatch_response_unknown` | `indeterminate` | A start or a step's turn was handed over and nothing confirmed it. Never sent again. | Look at the Task's chat; resolve the episode in Settings. |
 
 Restart behaviour. Every write involved is idempotent:

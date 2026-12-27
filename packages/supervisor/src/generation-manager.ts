@@ -15,6 +15,7 @@
 import { EventEmitter } from 'node:events';
 import { isRecord } from './ndjson.ts';
 import {
+  BOOT_STEP_LIMIT_MAX_MS,
   CORE_STARTUP_REFUSED_EXIT_CODE,
   type GenerationState,
   type GenerationStatus,
@@ -31,6 +32,7 @@ import {
   type SupervisorToCoreMessage,
   type WorkloadEventMessage,
 } from './protocol.ts';
+import type { FailedStart } from './start-record.ts';
 import type { WorkloadReply } from './workload-host.ts';
 
 export interface Clock {
@@ -120,6 +122,19 @@ export interface GenerationManagerOptions {
   restart?: Partial<RestartPolicy>;
   log?: (message: string) => void;
   onEvent?: (event: SupervisorEvent) => void;
+  /** A generation started while none served, and did not come to serve. */
+  onFailedStart?: (failed: FailedStart) => void;
+  /** A start moved on; the step may take this long, if it said so. */
+  onStartProgress?: (limitMs: number | undefined) => void;
+  /**
+   * A service: failed starts never end the supervisor. It pauses longer, and
+   * what serves the page stays up to say why.
+   */
+  keepTrying?: boolean;
+  /** How long to pause after a failed start, at least. */
+  pauseAfterFailedStart?: () => number;
+  /** A generation serves: earlier failed starts are over. */
+  onServing?: () => void;
   /** Called once when crash restarts exceed the failure budget. */
   onGiveUp?: (failures: number) => void;
   /**
@@ -177,6 +192,8 @@ const HOLD_LIMIT_PER_LISTENER = 511;
  */
 const HOLD_DEADLINE_MS = 60_000;
 
+const BOOT_STEP = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
 interface Generation {
   id: number;
   entry: string;
@@ -205,6 +222,11 @@ interface Generation {
   listening: Set<string>;
   /** A failed trial being ended: it gets no held connections. */
   retiring: boolean;
+  /** How far its start has come (protocol 1.5). */
+  boot: { step?: string; done?: number; total?: number };
+  readonly bootSteps: Set<string>;
+  /** Gives the start `ms` anew, while something waits for it to serve. */
+  extendBoot: ((ms: number | undefined) => void) | null;
   notify: Set<() => void>;
   exited: Promise<void>;
 }
@@ -217,6 +239,24 @@ type WaitResult = 'ok' | 'exit' | 'timeout';
  * cannot start until it is gone.
  */
 export const FAILED_TRIAL_TERM_GRACE_MS = 250;
+
+/** "tasks, 40 of 125", for a log line. */
+function bootPlace({
+  step,
+  done,
+  total,
+}: Pick<FailedStart, 'step' | 'done' | 'total'>): string {
+  return [
+    step,
+    done === undefined
+      ? undefined
+      : total === undefined
+        ? `${done}`
+        : `${done} of ${total}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
 
 function hasExited(gen: Generation): boolean {
   return gen.state === 'exited';
@@ -620,6 +660,9 @@ export class GenerationManager {
       workloadsGranted: false,
       listening: new Set(),
       retiring: false,
+      boot: {},
+      bootSteps: new Set(),
+      extendBoot: null,
       notify: new Set(),
       exited: new Promise<void>((resolve) => {
         resolveExited = resolve;
@@ -724,6 +767,9 @@ export class GenerationManager {
           void this.releaseCatching(gen);
         }
         return;
+      case 'boot.progress':
+        this.onBootProgress(gen, message);
+        return;
       case 'drain.progress':
         if (
           typeof message.voiceSessions === 'number' &&
@@ -767,6 +813,44 @@ export class GenerationManager {
       default:
       // Minor versions may add messages; ignore what this version does not know.
     }
+  }
+
+  /** A new step, or a higher count in the current one; nothing else moves. */
+  private onBootProgress(
+    gen: Generation,
+    message: Record<string, unknown>,
+  ): void {
+    const { step } = message;
+    if (
+      gen.state !== 'promoted' ||
+      typeof step !== 'string' ||
+      step.length > 40 ||
+      !BOOT_STEP.test(step)
+    )
+      return;
+    const count = (value: unknown) =>
+      Number.isSafeInteger(value) && (value as number) >= 0
+        ? (value as number)
+        : undefined;
+    const done = count(message.done);
+    const total = count(message.total);
+    if (step === gen.boot.step) {
+      if (done === undefined || done <= (gen.boot.done ?? 0)) return;
+    } else if (gen.bootSteps.has(step)) return;
+    else {
+      gen.bootSteps.add(step);
+      this.log(`generation ${gen.id} start: ${step}`);
+    }
+    gen.boot = {
+      step,
+      ...(done === undefined ? {} : { done }),
+      ...(total === undefined ? {} : { total }),
+    };
+    const limit = count(message.limitMs);
+    const bounded =
+      limit === undefined ? undefined : Math.min(limit, BOOT_STEP_LIMIT_MAX_MS);
+    gen.extendBoot?.(bounded);
+    this.options.onStartProgress?.(bounded);
   }
 
   /** Protocol 1.3: relays a granted generation's workload request to the host. */
@@ -909,6 +993,7 @@ export class GenerationManager {
   }
 
   private commitActive(gen: Generation): void {
+    this.options.onServing?.();
     this.active = gen;
     this.unservedFailures = 0;
     this.setState('serving');
@@ -954,12 +1039,25 @@ export class GenerationManager {
         return gen;
       }
     }
+    const endedItself = hasExited(gen);
     await this.retire(
       gen,
       this.failedDrainMs(this.handoffConfig.drainDeadlineMs),
     );
     this.trial = null;
-    if (gen.exitCode === CORE_STARTUP_REFUSED_EXIT_CODE) {
+    const refused = gen.exitCode === CORE_STARTUP_REFUSED_EXIT_CODE;
+    if (!this.stopping)
+      this.options.onFailedStart?.({
+        reason: refused
+          ? 'refused'
+          : endedItself
+            ? 'exited'
+            : parked === 'ok'
+              ? 'stood-still'
+              : 'never-loaded',
+        ...gen.boot,
+      });
+    if (refused) {
       this.log(`generation ${gen.id} refused startup; not retrying`);
       return 'startup-refused';
     }
@@ -1008,7 +1106,10 @@ export class GenerationManager {
     this.consecutiveFailures += 1;
     this.unservedFailures += 1;
     const failures = Math.max(this.failures.length, this.unservedFailures);
-    if (failures >= this.restartConfig.maxFailures) {
+    if (
+      failures >= this.restartConfig.maxFailures &&
+      !this.options.keepTrying
+    ) {
       this.giveUp(failures);
       return false;
     }
@@ -1017,9 +1118,13 @@ export class GenerationManager {
 
   private async recordFailureAndWait(): Promise<boolean> {
     if (!this.noteFailure()) return false;
-    const backoff = Math.min(
-      this.restartConfig.initialBackoffMs * 2 ** (this.consecutiveFailures - 1),
-      this.restartConfig.maxBackoffMs,
+    const backoff = Math.max(
+      Math.min(
+        this.restartConfig.initialBackoffMs *
+          2 ** (this.consecutiveFailures - 1),
+        this.restartConfig.maxBackoffMs,
+      ),
+      this.options.pauseAfterFailedStart?.() ?? 0,
     );
     this.lastBackoffMs = backoff;
     this.setState('restarting');
@@ -1428,7 +1533,9 @@ export class GenerationManager {
       const missed =
         target === 'parked'
           ? `did not park within ${timeoutMs}ms (park deadline)`
-          : `was not ready within ${timeoutMs}ms (readiness deadline)`;
+          : gen.boot.step
+            ? `stood still at ${bootPlace(gen.boot)} (readiness deadline)`
+            : `was not ready within ${timeoutMs}ms (readiness deadline)`;
       this.log(`generation ${gen.id} ${missed}; ending it`);
     }
     return result;
@@ -1443,18 +1550,25 @@ export class GenerationManager {
       let timer: unknown = null;
       const finish = (result: WaitResult) => {
         gen.notify.delete(check);
+        gen.extendBoot = null;
         if (timer !== null) this.clock.clearTimeout(timer);
         resolve(result);
+      };
+      const arm = (ms: number) => {
+        if (timer !== null) this.clock.clearTimeout(timer);
+        timer = this.clock.setTimeout(() => {
+          timer = null;
+          finish('timeout');
+        }, ms);
       };
       const check = () => {
         if (targets.includes(gen.state)) finish('ok');
         else if (gen.state === 'exited') finish('exit');
       };
       gen.notify.add(check);
-      timer = this.clock.setTimeout(() => {
-        timer = null;
-        finish('timeout');
-      }, timeoutMs);
+      if (targets.includes('serving'))
+        gen.extendBoot = (ms) => arm(Math.max(ms ?? 0, timeoutMs));
+      arm(timeoutMs);
       check();
     });
   }

@@ -365,8 +365,9 @@ const MAX_PHYSICAL_HOST_CAPACITY_JOB_TIMEOUT_MINUTES = Math.floor(
 );
 const DESKTOP_WIN_HOST_ID = 'desktop-win';
 const FAST_FEEDBACK_LEASE_WEIGHT = 1;
-// Cover the checkout deadline in addition to the existing statics budget.
-export const FAST_CHECKS_JOB_TIMEOUT_MINUTES = 60;
+// The statics job covers checkout, ci:fast, its bounded steps and
+// setup/cleanup: 5 + 5 + 20 + 15 + 18 + 3 minutes.
+export const FAST_CHECKS_JOB_TIMEOUT_MINUTES = 66;
 const MAX_NON_FAST_DESKTOP_WIN_LEASE_WEIGHT = 9;
 const REQUIRED_CAPACITY_INPUTS = [
   'coordination-root',
@@ -3914,6 +3915,7 @@ const PR_SOURCE_FIFO_GROUPS = {
 };
 export function legacyActionlintSources(workflows) {
   const expected = {
+    '.github/workflows/browser-specs.yml': 'browser-specs-by-hand',
     '.github/workflows/delivery-validation.yml': 'station-background-compute',
     '.github/workflows/full-regression.yml': BACKGROUND_QUALIFICATION_GROUP,
     '.github/workflows/main-guardian.yml': 'main-guardian-main',

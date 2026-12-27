@@ -47,6 +47,7 @@ export default function UnconfirmedDeliveryFlag({
   checkable: boolean;
   checkTurn?: (
     turn: NonNullable<WorkFacts['unconfirmedDelivery']>[number],
+    byItself?: boolean,
   ) => Promise<TurnDeliveryOutcome | undefined>;
   /** The row's title, so each row's Check has its own accessible name. */
   title: string;
@@ -66,17 +67,17 @@ export default function UnconfirmedDeliveryFlag({
   const running = useRef(false);
   /** Check held keyboard focus when its answer settled the message. */
   const focusedAtSettle = useRef(false);
-  const checkDeliveries = async () => {
+  const checkDeliveries = async (byItself = false) => {
     const { checkInboxDeliveries } = await import('../../lib/deliveryLookup');
-    return checkInboxDeliveries(
-      turns,
-      checkTurn ??
-        ((turn) =>
-          recheckChatMessageDelivery(
+    return checkInboxDeliveries(turns, (turn) =>
+      checkTurn
+        ? checkTurn(turn, byItself)
+        : recheckChatMessageDelivery(
             turn.chatSessionId,
             turn.clientTurnId,
             connection,
-          )),
+            byItself,
+          ),
     );
   };
   useEffect(() => {
@@ -105,7 +106,7 @@ export default function UnconfirmedDeliveryFlag({
       if (running.current) return 'pending';
       running.current = true;
       try {
-        return (await checkDeliveries()).settled ? 'settled' : 'pending';
+        return (await checkDeliveries(true)).settled ? 'settled' : 'pending';
       } finally {
         running.current = false;
       }

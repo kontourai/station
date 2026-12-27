@@ -38,6 +38,7 @@ export function ProjectSourcesSection({
   showRepositories?: boolean;
   actions?: ReactNode;
   folder?: string;
+  /** As it reads in the line: "Branch main", or "jj". */
   branch?: string;
 }) {
   const authority = useHostRequestAuthorityScope();
@@ -50,7 +51,7 @@ export function ProjectSourcesSection({
       actions={actions}
       description={
         folder
-          ? [folder, branch && `Branch ${branch}`].filter(Boolean).join(' · ')
+          ? [folder, branch].filter(Boolean).join(' · ')
           : 'Choose a project folder in Workspace.'
       }
     >

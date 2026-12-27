@@ -285,6 +285,7 @@ export function createLiveSurfaceRoutes(
           : {}),
         agentActivity: agentActions === '2',
         fold: fold === '1',
+        stills: true,
         codec:
           codec === 'h264' &&
           entry.hub.producer.capabilities.codecs.includes('h264')

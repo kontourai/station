@@ -1,0 +1,7 @@
+{
+  "revision": "a4ee3dad866ef196f45704f7f437870e522825c5",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"The pinned test's list only gains agents_refreshing, busy and retryable. The page's row for it says the same, and its sentence that the test states every code's kind holds again. Compared every row of the table with the test's list: all 142 agree. 19 of the 161 codes have no row, as before this change.","inputs":["docs/reference/contracts.md","packages/contracts/src/__tests__/provider-failure.test.ts"]}
+  ]
+}

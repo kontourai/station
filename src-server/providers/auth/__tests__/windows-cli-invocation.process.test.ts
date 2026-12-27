@@ -24,6 +24,16 @@ const forProgram = (entry: string) => `${HEAD}"%dp0%\\${entry}"   %*\r\n`;
 const CURSOR =
   '@echo off\r\nsetlocal enabledelayedexpansion\r\nset "CURSOR_INVOKED_AS=%~nx0"\r\n\r\nREM Get the directory of this script\r\nset "SCRIPT_DIR=%~dp0"\r\nREM Remove trailing backslash\r\nif "%SCRIPT_DIR:~-1%"=="\\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"\r\n\r\n%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%\\cursor-agent.ps1" %*\r\n';
 
+/** The lines of JetBrains' launcher that say what it starts, 2026-12-26. */
+const JUNIE = [
+  '@echo off',
+  ':: JUNIE_MANAGED_SHIM',
+  'set "VERSIONS_DIR=%JUNIE_DATA%\\versions"',
+  'set "JUNIE_EXE=%VERSIONS_DIR%\\%RESOLVED_VERSION%\\junie\\junie.exe"',
+  '"%JUNIE_EXE%" %* & set "JUNIE_EXIT_CODE=!ERRORLEVEL!"',
+  '',
+].join('\r\n');
+
 describe('the program behind a Windows launcher', () => {
   test.each([
     [
@@ -53,21 +63,53 @@ describe('the program behind a Windows launcher', () => {
     });
   });
 
-  test('a vendor launcher that hands over to the script beside it', () => {
-    const target = windowsLauncherTarget(
-      'C:\\cursor-agent\\cursor-agent.cmd',
-      CURSOR,
-    );
-    expect(target?.command).toMatch(
-      /\\System32\\WindowsPowerShell\\v1\.0\\powershell\.exe$/,
-    );
-    expect(target?.args).toEqual([
-      '-NoProfile',
-      '-ExecutionPolicy',
-      'Bypass',
-      '-File',
-      'C:\\cursor-agent\\cursor-agent.ps1',
-    ]);
+  test('Cursor: the newest version beside its launcher, without PowerShell', () => {
+    const start = (names: string[]) =>
+      windowsLauncherTarget('C:\\cursor-agent\\cursor-agent.cmd', CURSOR, {
+        foldersIn: () => names,
+        read: () => '',
+      });
+    const newest = 'C:\\cursor-agent\\versions\\2026.12.23-045d656';
+    expect(
+      start([
+        '2026.9.30-aaaaaaa',
+        '2026.12.23-045d656',
+        '2026.12.3-bbbbbbb',
+        'extract-1',
+      ]),
+    ).toEqual({
+      command: `${newest}\\node.exe`,
+      args: [`${newest}\\index.js`],
+      entry: `${newest}\\index.js`,
+    });
+    expect(start(['extract-1'])).toBeNull();
+  });
+
+  test('Junie: the version its installer calls current, with its own arguments', () => {
+    const asked: string[] = [];
+    const start = (current: string, text = JUNIE) =>
+      windowsLauncherTarget('C:\\Users\\Zoë B\\.local\\bin\\junie.bat', text, {
+        foldersIn: () => [],
+        read: (path) => {
+          asked.push(path);
+          return current;
+        },
+      });
+    const data = 'C:\\Users\\Zoë B\\.local\\share\\junie';
+    const program = `${data}\\versions\\4327.12\\junie\\junie.exe`;
+    expect(start('4327.12\r\n')).toEqual({
+      command: program,
+      args: [],
+      entry: program,
+    });
+    expect(asked).toEqual([`${data}\\current`]);
+    for (const version of ['', '..', '..\\..\\other', '1.2 & calc', '4327'])
+      expect(start(version)).toBeNull();
+    // Without JetBrains' mark, or starting something else, it is any launcher.
+    expect(start('4327.12', JUNIE.replace('JUNIE_MANAGED', 'MY'))).toBeNull();
+    expect(
+      start('4327.12', JUNIE.replace('junie\\junie.exe', 'other.exe')),
+    ).toBeNull();
   });
 
   test.each([
@@ -78,14 +120,25 @@ describe('the program behind a Windows launcher', () => {
       forProgram('node_modules\\..\\..\\other.exe'),
     ],
     ['a variable in the path', forScript('node_modules\\%USERNAME%\\x.js')],
-    [
-      'a script folder it does not set itself',
-      CURSOR.replace('set "SCRIPT_DIR=%~dp0"', 'REM'),
-    ],
     ['an unknown text', '@echo off\r\nstart something %*\r\n'],
   ])('refuses %s', (_name, text) => {
     expect(windowsLauncherTarget(LAUNCHER, text)).toBeNull();
   });
+
+  test.runIf(process.platform === 'win32').each([
+    ['Cursor', 'cursor-agent.cmd', CURSOR],
+    ['Junie', 'junie.bat', JUNIE],
+    ['npm', 'engine.cmd', forScript('node_modules\\engine\\bin\\engine.js')],
+  ])(
+    '%s without the files beside it says what to do, not which file is missing',
+    (_name, file, text) => {
+      const launcher = join(temp('windows-launcher-'), file);
+      writeFileSync(launcher, text);
+      expect(() => cliInvocation(launcher, ['acp'])).toThrow(
+        `Station can’t start ${file} on Windows yet.`,
+      );
+    },
+  );
 
   test('a native program and its arguments pass through unchanged', () => {
     expect(cliInvocation('/tools/engine', ['acp', 'a b'])).toEqual({

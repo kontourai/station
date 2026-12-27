@@ -80,6 +80,7 @@ export {
   decodeDevicePairingPayload,
   encodeDevicePairingPayload,
   exchangeDevicePairing,
+  hasExpiredRequest,
   isTransportFailure,
   knownOperatorCli,
   loadPendingExchange,

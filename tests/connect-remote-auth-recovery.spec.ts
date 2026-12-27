@@ -15,6 +15,47 @@ const ENVIRONMENT_ID = 'env-e2e-stable-301';
 const CREDENTIAL = Buffer.alloc(32, 7).toString('base64url');
 const FIRST_ENDPOINT = 'https://station-one.example.test';
 const SECOND_ENDPOINT = 'https://station-two.example.test';
+
+declare global {
+  interface Window {
+    /** See `holdLateAnswer`. */
+    lateAnswer?: { holding: boolean; held: number; released: number };
+  }
+}
+
+/**
+ * Runs in the page. While `holding`, an identity answer from `from` reaches the
+ * app only once `until` is saved as the Station's address: the check began
+ * before the person chose, and its answer comes after.
+ */
+function holdLateAnswer({ from, until }: { from: string; until: string }) {
+  const state = { holding: false, held: 0, released: 0 };
+  window.lateAnswer = state;
+  let release = () => {};
+  const chosen = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const realFetch = window.fetch;
+  window.fetch = async (input, init) => {
+    const response = await realFetch(input, init);
+    const url = input instanceof Request ? input.url : String(input);
+    if (!state.holding || url !== `${from}/api/system/identity`)
+      return response;
+    state.held += 1;
+    await chosen;
+    state.released += 1;
+    return response;
+  };
+  const setItem = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (key, value) {
+    setItem.call(this, key, value);
+    if (key !== 'station-connect-connections') return;
+    const saved = JSON.parse(value) as Array<{ url?: string }>;
+    if (!saved.some((profile) => profile.url === until)) return;
+    state.holding = false;
+    release();
+  };
+}
 const PAIRING_CODE = 'ABCDE12345';
 
 const STATUS_READY = {
@@ -428,6 +469,10 @@ for (const fixture of [
       // Past first run: the launcher is modal and its backdrop swallows clicks.
       localStorage.setItem('station:onboarding-setup-dismissed', '1');
       sessionStorage.setItem('station-e2e-storage-initialized', 'true');
+    });
+    await page.addInitScript(holdLateAnswer, {
+      from: FIRST_ENDPOINT,
+      until: SECOND_ENDPOINT,
     });
 
     const consoleMessages: string[] = [];
@@ -852,9 +897,26 @@ for (const fixture of [
     await (await openConnectionActionsMenu(connectionsCard, 'Phone Station'))
       .getByRole('menuitem', { name: 'Check reachability', exact: true })
       .click();
+    // The regular check of the address in use is under way when the person
+    // chooses the other one, and answers just after that.
+    await page.evaluate(() => {
+      window.lateAnswer!.holding = true;
+      window.dispatchEvent(new Event('focus'));
+    });
+    await expect
+      .poll(() => page.evaluate(() => window.lateAnswer!.held))
+      .toBeGreaterThan(0);
+    const checkedAtTheChosenOne = page.waitForResponse(
+      `${SECOND_ENDPOINT}/api/system/identity`,
+    );
     await connectionsCard
       .getByRole('button', { name: 'Verify and use endpoint' })
       .click();
+    await expect
+      .poll(() => page.evaluate(() => window.lateAnswer!.released))
+      .toBeGreaterThan(0);
+    // From here on the app checks the chosen address, not the earlier one.
+    expect((await checkedAtTheChosenOne).status()).toBe(200);
 
     await expect
       .poll(() =>

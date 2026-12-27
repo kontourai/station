@@ -47,6 +47,17 @@ describe('describeInstallFailure', () => {
     expect(permissions.body).not.toMatch(/write access|chmod|sudo|chown/i);
   });
 
+  test('an installer that asked says so and sends the person to the install guide', () => {
+    const asked = words({ kind: 'needs-answer', exitCode: null });
+    expect(asked.title).toBe(
+      'Codex wasn’t installed: the installer asked a question',
+    );
+    expect(asked.body).toBe(
+      'Station stopped it, since nobody can answer here. The question is at the end of what it printed.',
+    );
+    expect(asked.installGuide).toBe(true);
+  });
+
   test('a script PowerShell will not run names the program and sends the person to the install guide', () => {
     const blocked = words({ kind: 'script-blocked', tool: 'npm', exitCode: 1 });
     expect(blocked.title).toBe(

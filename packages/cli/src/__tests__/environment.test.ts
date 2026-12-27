@@ -1,5 +1,12 @@
 import { createHmac } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { once } from 'node:events';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +19,7 @@ import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { publishActiveLocalStation } from '@kontourai/station-shared/active-local-station';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import {
   type EnvironmentSecurityServiceFactory,
   type EnvironmentSecurityServiceLike,
@@ -24,6 +32,7 @@ import {
   setProfileCredentialStore,
 } from '../commands/profile-credentials.js';
 import { upsertProfile } from '../commands/profile-store.js';
+import { holdStationHome } from './helpers/hold-station-home.js';
 
 /**
  * Pre-existing at HEAD (c4229f43f), unrelated to station#4515: the loopback
@@ -159,6 +168,77 @@ describe('environment CLI commands', () => {
       expect(stdout).not.toHaveBeenCalled();
     },
   );
+
+  describe('while a Station is starting on this home', () => {
+    const makeTempDir = trackTempDirs();
+    const children: Awaited<ReturnType<typeof holdStationHome>>[] = [];
+    afterEach(() => {
+      for (const child of children.splice(0)) child.kill('SIGKILL');
+    });
+    /** A home whose lock a process holds, as the supervisor of a start does. */
+    const starting = async () => {
+      const home = join(makeTempDir('station-starting-'), 'home');
+      mkdirSync(join(home, 'security'), { recursive: true });
+      const child = await holdStationHome(home);
+      children.push(child);
+      return { home, child };
+    };
+    /** A service that can read once Station has written its identity. */
+    const readsOnce = (home: string) => {
+      const service = makeService();
+      vi.mocked(service.readExistingRecord).mockImplementation(async () => {
+        if (!existsSync(join(home, 'security', 'environment.json')))
+          throw new Error('missing');
+        return INITIAL;
+      });
+      return service;
+    };
+    const show = (home: string, service: EnvironmentSecurityServiceLike) =>
+      runEnvironmentCommand(['credential', 'show'], {
+        createService: () => service,
+        projectHome: home,
+        stdout,
+        stderr,
+        isInteractive: false,
+      });
+
+    test('waits for one that is late, says so once, and then answers', async () => {
+      const { home } = await starting();
+      const service = readsOnce(home);
+      setTimeout(
+        () => writeFileSync(join(home, 'security', 'environment.json'), '{}'),
+        1_800,
+      );
+      await show(home, service);
+      expect(stderr.mock.calls).toEqual([['Waiting for Station to start…']]);
+      expect(stdout.mock.calls).toEqual([[INITIAL.credential]]);
+      expect(service.initialize).not.toHaveBeenCalled();
+    });
+
+    test('a start that died costs no wait', async () => {
+      const { home, child } = await starting();
+      child.kill('SIGKILL');
+      await once(child, 'exit');
+      const before = Date.now();
+      await expect(show(home, readsOnce(home))).rejects.toThrow(
+        'gets one when it first starts',
+      );
+      expect(Date.now() - before).toBeLessThan(5_000);
+      expect(stderr).not.toHaveBeenCalled();
+    });
+
+    test('gives up after 90 seconds with the reason, not with "start it"', async () => {
+      const { home } = await starting();
+      const now = vi.spyOn(Date, 'now');
+      const start = Date.now();
+      let reads = 0;
+      now.mockImplementation(() => start + (reads++ > 3 ? 91_000 : 0));
+      await expect(show(home, readsOnce(home))).rejects.toThrow(
+        /is starting, but after 90 seconds .* `station doctor`/,
+      );
+      now.mockRestore();
+    });
+  });
 
   test('names the given address and the folder when that folder has no identity', async () => {
     const service = makeService();

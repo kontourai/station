@@ -28,6 +28,7 @@ import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PersonList } from '../../components/people/PersonList';
 import { PersonRow } from '../../components/people/PersonRow';
 import { Empty, ErrorState } from '../../components/state';
+import { AttachedNotice } from '../../components/state/AttachedNotice';
 import { errorText, userFacingErrorMessage } from '../../utils/errorText';
 import { plural } from '../../utils/plural';
 import {
@@ -108,9 +109,12 @@ function PeopleFrame({ children }: { children: ReactNode }) {
 function PeopleReadRefusal() {
   return (
     <PeopleFrame>
-      <Empty
-        variant="compact"
-        label="Ask the Station operator to review who can connect."
+      <AttachedNotice
+        notice={{
+          tone: 'info',
+          text: 'This device can’t show people',
+          detail: 'Open Station on the computer it runs on.',
+        }}
       />
     </PeopleFrame>
   );

@@ -481,11 +481,11 @@ describe.skipIf(!chromiumAvailable)(
           // select that fills it.
           const select = renderToStaticMarkup(
             <span className="choice-trigger start-composer__workspace">
-              <span aria-hidden="true">Current checkout</span>
+              <span aria-hidden="true">The folder</span>
               <ArrowDownGlyph className="choice-caret" />
               <Select aria-label="Workspace">
-                <option>Current checkout</option>
-                <option>New worktree</option>
+                <option>The folder</option>
+                <option>Separate copy</option>
               </Select>
             </span>,
           );
@@ -542,7 +542,7 @@ describe.skipIf(!chromiumAvailable)(
               )!.style.minInlineSize = '160px';
             });
           }
-          for (const label of ['Current checkout', 'New worktree']) {
+          for (const label of ['The folder', 'Separate copy']) {
             await workspace.selectOption({ label });
             const measurement = await workspace.evaluate(
               (select: HTMLSelectElement) => {
@@ -632,7 +632,8 @@ describe.skipIf(!chromiumAvailable)(
             );
             expect(measurement.workspaceHeight).toBeGreaterThanOrEqual(28);
             expect(measurement.workspaceWidth).toBeGreaterThanOrEqual(
-              wideWorkspace ? 160 : 140,
+              // A full press target; the words' own width is checked above.
+              wideWorkspace ? 160 : 44,
             );
             // Agent & model gives its width up before the toolbar takes a
             // row: the name is readable, or the control is its marks and

@@ -32,6 +32,7 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
+import { strayPresses } from '../../../tests/helpers/stray-presses';
 
 vi.mock('@kontourai/station-sdk', () => ({
   useFeaturePreviewsQuery: () => ({ data: [] }),
@@ -288,5 +289,35 @@ describe.skipIf(!chromiumAvailable)(
       },
       120_000,
     );
+
+    test('a mouse press on a pinned or an app row reaches the button it points at', async () => {
+      const page = await browser.newPage({
+        viewport: { width: 1440, height: 900 },
+      });
+      try {
+        await page.setContent(
+          `<style>${css}</style><nav class="sidebar">${await drawerMarkup()}</nav>`,
+        );
+        for (const [name, selector] of TARGETS.filter(([name]) =>
+          /^(Providers|Daily brief)/.test(name),
+        ))
+          expect(
+            await strayPresses(page, page.locator(selector)),
+            name,
+          ).toEqual([]);
+        // The icon keeps its ink from the name to the row's end.
+        const icon = page.locator('[data-pinned-id="providers"] svg').first();
+        const inks: string[] = [];
+        for (const [, selector] of TARGETS.slice(1, 3)) {
+          await page.locator(selector).hover();
+          inks.push(
+            await icon.evaluate((node) => getComputedStyle(node).color),
+          );
+        }
+        expect(inks[1]).toBe(inks[0]);
+      } finally {
+        await page.close();
+      }
+    }, 120_000);
   },
 );

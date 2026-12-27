@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { savePendingExchange } from '@kontourai/station-connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   fireEvent,
@@ -7,7 +8,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { IDBFactory } from 'fake-indexeddb';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { PageFrame } from '../../../components/page-frame';
 import { GuestDeviceOnboarding } from '../GuestDeviceOnboarding';
 
@@ -35,7 +37,12 @@ const account = (id: string) =>
     },
   });
 
-afterEach(() => vi.unstubAllGlobals());
+// A browser keeps the record of a question under way there.
+beforeEach(() => vi.stubGlobal('indexedDB', new IDBFactory()));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
 
 test('keeps the canonical empty Project state usable after a narrow rerender', async () => {
   vi.stubGlobal(
@@ -583,3 +590,116 @@ test('only this account’s admin role on this exact Project opens the independe
   expect(administration).toHaveBeenCalledOnce();
   expect(screen.queryByRole('button', { name: /Invite/ })).toBeNull();
 });
+
+const waitingFor = (accountId: string, left = 240_000) =>
+  savePendingExchange({
+    endpoint: window.location.origin,
+    matchNumber: '306156',
+    offerId: 'offer-1',
+    proof: 'proof-1',
+    requestId: 'request-1',
+    expiresAt: Date.now() + left,
+    browserSession: true,
+    requestKind: 'direct',
+    clientInstanceId: '11111111-1111-4111-8111-111111111111',
+    accountId,
+    requireAccountBinding: true,
+    requiredAccountBinding: {
+      issuer: 'station:test',
+      subject: 'subject',
+      displayName: 'Casey',
+    },
+  });
+
+test.each([
+  ['the account that asked', principalA, true],
+  ['another account in the same browser', principalB, false],
+])('after a reload %s: the wait is shown %#', async (_who, asked, shown) => {
+  waitingFor(asked);
+  const calls: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: string | URL) => {
+      const { pathname } = new URL(String(input), window.location.origin);
+      calls.push(pathname);
+      if (pathname === '/api/account-auth/session')
+        return Promise.resolve(account(principalA));
+      if (pathname === '/api/projects')
+        return Promise.resolve(new Response(null, { status: 401 }));
+      return new Promise<Response>(() => {});
+    }),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <GuestDeviceOnboarding
+        apiBase={apiA}
+        principalId={principalA}
+        onAccountRequired={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  if (shown) {
+    expect(await screen.findByText(/^Waiting for approval/)).toBeTruthy();
+    expect(screen.getByText(/306\s?156/)).toBeTruthy();
+    expect(screen.queryByText(/close this tab/)).toBeNull();
+    expect(screen.queryByText(/Keep this page open/)).toBeNull();
+    // It asks Station by itself, and doesn't ask for access a second time.
+    await waitFor(() =>
+      expect(calls.some((path) => path.endsWith('/pairing/exchange'))).toBe(
+        true,
+      ),
+    );
+    expect(calls.some((path) => path.endsWith('/access-request'))).toBe(false);
+  } else {
+    expect(
+      await screen.findByRole('button', { name: 'Set up browser' }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/306\s?156/)).toBeNull();
+  }
+});
+
+test.each([
+  ['the account that asked', principalA, true],
+  ['another account in the same browser', principalB, false],
+])(
+  'a request that ran out while the page was closed, for %s',
+  async (_who, asked, said) => {
+    waitingFor(asked, -1_000);
+    const asks: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string | URL) => {
+        const { pathname } = new URL(String(input), window.location.origin);
+        if (pathname === '/api/account-auth/session')
+          return Promise.resolve(account(principalA));
+        if (pathname === '/api/projects')
+          return Promise.resolve(new Response(null, { status: 401 }));
+        asks.push(pathname);
+        return new Promise<Response>(() => {});
+      }),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GuestDeviceOnboarding
+          apiBase={apiA}
+          principalId={principalA}
+          onAccountRequired={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    if (!said) {
+      await screen.findByRole('button', { name: 'Set up browser' });
+      expect(screen.queryByText('This request has expired')).toBeNull();
+      return;
+    }
+    expect(await screen.findByText('This request has expired')).toBeTruthy();
+    expect(asks).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Ask again' }));
+    // It asks the Station what it can do, and then for access.
+    await waitFor(() => expect(asks).not.toEqual([]));
+    expect(
+      await screen.findByRole('button', { name: 'Sending request…' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('This request has expired')).toBeNull();
+  },
+);

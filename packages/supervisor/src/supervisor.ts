@@ -3,8 +3,9 @@
  * processes into one supervisor process.
  */
 import { type ChildProcess, fork, type SendHandle } from 'node:child_process';
+import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import type { Socket } from 'node:net';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import packageJson from '../package.json' with { type: 'json' };
 import { createNetCatcher } from './catcher.ts';
 import { ControlServer } from './control-server.ts';
@@ -18,25 +19,27 @@ import {
 } from './generation-manager.ts';
 import {
   GenerationRegistry,
+  processFingerprint,
   reapStaleGenerations,
 } from './generation-registry.ts';
-import {
-  acquireInstanceLock,
-  breakLockCommandFor,
-  collectOlderEpochs,
-  type InstanceLock,
-  releaseInstanceLock,
-  SupervisorStartError,
-  stillHolds,
-} from './instance-lock.ts';
+import { type HomeLock, homeInUse, lockHome } from './home-lock.ts';
 import { ensurePrivateDir } from './private-dir.ts';
 import {
   type ControlEndpoint,
+  type StartProgressMessage,
   SUPERVISOR_ENV,
   SUPERVISOR_PROTOCOL,
   type SupervisorEvent,
 } from './protocol.ts';
 import { startSelfCheck } from './self-check.ts';
+import {
+  clearStartRecord,
+  forgetOtherVersion,
+  pauseBeforeStart,
+  readStartRecord,
+  recordFailedStart,
+  startedVersion,
+} from './start-record.ts';
 import { WorkloadHost } from './workload-host.ts';
 
 export const SUPERVISOR_VERSION: string = packageJson.version;
@@ -50,12 +53,13 @@ export const SUPERVISOR_VERSION: string = packageJson.version;
  */
 const CORE_EXEC_ARGV: readonly string[] = ['--max-semi-space-size=16'];
 
+/** A start that must not go on, said in one line. */
+export class SupervisorStartError extends Error {}
+
 export interface SupervisorOptions {
   /** The initial core entry; must already be inside `buildRoot`. */
   entry: string;
-  /** How long an empty or half-written lock file counts as live. */
-  lockPendingGraceMs?: number;
-  /** How often the holder re-confirms its lock epoch and socket. */
+  /** How often it looks after its lock and its socket. */
   selfCheckIntervalMs?: number;
   /** Timers for the self-check and generation manager; tests inject one. */
   clock?: Clock;
@@ -111,6 +115,26 @@ function catchesConnections(): boolean {
   if (forced === '1') return true;
   if (forced === '0') return false;
   return process.platform === 'win32';
+}
+
+/** An earlier version's lock file, whose very process may still be running. */
+async function heldByEarlierVersion(file: string): Promise<boolean> {
+  try {
+    const { pid, startFingerprint, releasedAt } = JSON.parse(
+      readFileSync(file, 'utf8'),
+    );
+    if (releasedAt !== undefined || !startFingerprint) return false;
+    const now = await processFingerprint(pid);
+    // A slow computer that can't say whose number that is proves nothing: the
+    // lock stays with who took it, and the next start asks again.
+    return (
+      now.status === 'unknown' ||
+      (now.status === 'ok' && now.value === startFingerprint)
+    );
+  } catch {
+    // Empty, half-written or gone: nobody can be proven by it.
+    return false;
+  }
 }
 
 /** Signals a generation and, on POSIX, every process in its group. */
@@ -260,9 +284,10 @@ export async function runSupervisor(options: SupervisorOptions): Promise<void> {
   );
   const registry = new GenerationRegistry(registryPath, log);
   const runDir = dirname(options.endpoint.tokenPath);
-  let lock: InstanceLock | null = null;
+  let lock: HomeLock | null = null;
   const releaseLock = () => {
-    if (lock) releaseInstanceLock(lock);
+    lock?.release();
+    lock = null;
   };
   const subscribers = new Set<(event: SupervisorEvent) => void>();
   let shuttingDown = false;
@@ -285,6 +310,11 @@ export async function runSupervisor(options: SupervisorOptions): Promise<void> {
     onEvent: (event) => manager.sendWorkloadEvent(event),
   });
 
+  // Failed starts belong to the version that failed, not to the one that an
+  // update put back.
+  const version = startedVersion(options.entry);
+  let failedHere = false;
+
   const manager = new GenerationManager({
     entry: options.entry,
     workloads,
@@ -306,12 +336,44 @@ export async function runSupervisor(options: SupervisorOptions): Promise<void> {
     onEvent: (event) => {
       for (const subscriber of [...subscribers]) subscriber(event);
     },
+    onFailedStart: (failed) => {
+      failedHere = true;
+      log(
+        recordFailedStart(
+          runDir,
+          options.instance,
+          failed,
+          clock.now(),
+          version,
+        ).says,
+      );
+    },
+    // For whoever started this and watches the clock too, as an update does.
+    // Not once a start has failed here: trying again is no progress.
+    onStartProgress: (limitMs) => {
+      if (options.exitWithParent && !failedHere && process.connected)
+        process.send?.({
+          type: 'start.progress',
+          ...(limitMs === undefined ? {} : { limitMs }),
+        } satisfies StartProgressMessage);
+    },
+    onServing: () => clearStartRecord(runDir, options.instance),
+    // Started by a service, which would only start it again from zero.
+    ...(options.exitWithParent
+      ? {
+          keepTrying: true,
+          pauseAfterFailedStart: () =>
+            pauseBeforeStart(
+              readStartRecord(runDir, options.instance),
+              clock.now(),
+            ),
+        }
+      : {}),
     onGiveUp: () => void shutdown(1),
   });
 
   const control = new ControlServer({
-    mayReplaceStaleSocket: () =>
-      lock !== null && stillHolds(lock, runDir, options.instance),
+    mayReplaceStaleSocket: () => lock !== null,
     endpoint: options.endpoint,
     instance: options.instance,
     version: SUPERVISOR_VERSION,
@@ -403,52 +465,27 @@ export async function runSupervisor(options: SupervisorOptions): Promise<void> {
     process.on('unhandledRejection', onFatal);
   }
 
-  // The instance lock comes first (see instance-lock.ts for why it is
-  // correct). It is keyed by home and instance alone, never by --control.
+  // First of all: one Station per home, whatever its instance is called.
   ensurePrivateDir(runDir, process.platform, () => process.getuid?.());
-  const testDelay = Number(
-    process.env.STATION_SUPERVISOR_TEST_LOCK_DELAY_MS ?? 0,
-  );
-  const held = await acquireInstanceLock({
-    runDir,
-    instance: options.instance,
-    control: options.endpoint.path,
-    description: `instance ${options.instance} in ${resolve(options.home)}`,
-    breakLockCommand: breakLockCommandFor(
-      resolve(options.home),
-      options.instance,
-    ),
-    log,
-    pendingGraceMs: options.lockPendingGraceMs,
-    testDelayMs: Number.isFinite(testDelay)
-      ? Math.min(Math.max(testDelay, 0), 2_000)
-      : 0,
-  });
-  lock = held;
+  lock = lockHome(options.home);
+  if (!lock) throw new SupervisorStartError(homeInUse(options.home));
   try {
-    // Test-only: hold the window between winning the epoch and re-checking it.
-    const postAcquireDelay = Number(
-      process.env.STATION_SUPERVISOR_TEST_POST_ACQUIRE_DELAY_MS ?? 0,
-    );
-    if (Number.isFinite(postAcquireDelay) && postAcquireDelay > 0) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, Math.min(postAcquireDelay, 5_000)),
-      );
-    }
-    // Then the socket: only an epoch winner gets here, so only it may replace
+    // What earlier versions kept there instead of one lock. Its owner may
+    // still run: the new lock says nothing about a Station that has none.
+    const older = readdirSync(runDir)
+      .filter((name) => /^instance-.+\.lock\.\d+$/.test(name))
+      .map((name) => join(runDir, name));
+    for (const file of older)
+      if (await heldByEarlierVersion(file))
+        throw new SupervisorStartError(homeInUse(options.home));
+    for (const file of older) rmSync(file, { force: true });
+    // Then the socket: only the lock's holder gets here, so only it may replace
     // a stale socket file, and binding still refuses a live listener.
     await control.listen();
-    // Still ours? Defense in depth: a later epoch here means step down.
-    if (!stillHolds(held, runDir, options.instance)) {
-      throw new SupervisorStartError(
-        `instance lock epoch ${held.epoch} was superseded before start-up finished; refusing to start`,
-      );
-    }
-    collectOlderEpochs(held, runDir, options.instance);
     for (const leftover of control.sweepLeftovers())
       log(`removed leftover ${leftover}`);
-    log(`acquired instance lock epoch ${held.epoch}`);
     control.publishToken();
+    forgetOtherVersion(runDir, options.instance, version);
     // Holding the lock, any generation still on record was orphaned by a
     // supervisor that died; reaping refuses to start if one survives.
     const { kept } = await reapStaleGenerations(registryPath, { log });
@@ -474,21 +511,24 @@ export async function runSupervisor(options: SupervisorOptions): Promise<void> {
       void onLauncherGone();
     }
   }
-  // While serving, keep confirming the lock is ours and the socket is in place.
+  // While serving, look after the lock and the socket.
   stopSelfCheck = startSelfCheck({
     clock,
     intervalMs: options.selfCheckIntervalMs ?? 5_000,
     log,
     check: async () => {
       if (shuttingDown) return;
-      if (!stillHolds(held, runDir, options.instance)) {
-        log(
-          `instance lock epoch ${held.epoch} was superseded; draining and exiting`,
-        );
-        stopSelfCheck();
-        await manager.stop();
-        await shutdown(1);
-        return;
+      if (lock && !lock.intact()) {
+        // An update replaced the home as a whole, and the lock file with it.
+        lock.release();
+        lock = lockHome(options.home);
+        if (!lock) {
+          log(`${homeInUse(options.home)} Draining and exiting`);
+          stopSelfCheck();
+          await manager.stop();
+          await shutdown(1);
+          return;
+        }
       }
       if (control.socketIntact()) return;
       log('control socket path is missing or replaced; re-binding');

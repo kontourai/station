@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import {
   type ConversationKeyInspection,
   conversationKeyDecision,
@@ -90,6 +91,7 @@ import {
   legacyWorktreeContinuationRefusal,
 } from './continuation-workspace-error.js';
 import {
+  AgentCatalogRefreshingError,
   agentExecutionBindingMetadata,
   type EnvironmentAccess,
   type ExecutionTargetResolverDependencies,
@@ -220,8 +222,9 @@ export interface ForegroundMessageInput
   ambientContext?: string;
   clientTurnId?: string;
   /**
-   * #3568: stops only the bounded wait a same-key retry spends joining
-   * another attempt's turn, when the caller goes away. The route passes its
+   * Stops only the bounded waits before anything is sent, when the caller goes
+   * away: for the Agents while they are read again, and the one a same-key
+   * retry spends joining another attempt's turn (#3568). The route passes its
    * request's signal here. It is never a send's signal: a send must still go
    * through once Station has it (`sendTurn`'s own `signal` contract).
    */
@@ -836,6 +839,36 @@ async function refuseUngrantedCarriedPick(
   if (fullAccess) throw new FullAccessNotGrantedError();
 }
 
+/** Below the 30 seconds after which the web app's proxy gives a request up. */
+const AGENTS_WAIT_MS = 25_000;
+const AGENTS_LOOK_MS = 200;
+
+/**
+ * Resolves the target, and again while Station reads its Agents anew: after a
+ * sign-in or a changed setting that takes a moment, and is no reason to refuse
+ * a message. Nothing is reserved or sent yet, so whoever goes away meanwhile
+ * has sent nothing.
+ */
+async function resolveOnceAgentsAreRead<T>(
+  resolve: () => Promise<T>,
+  signal: AbortSignal | undefined,
+): Promise<T> {
+  const giveUpAt = performance.now() + AGENTS_WAIT_MS;
+  for (;;) {
+    signal?.throwIfAborted();
+    try {
+      return await resolve();
+    } catch (error) {
+      if (
+        !(error instanceof AgentCatalogRefreshingError) ||
+        performance.now() >= giveUpAt
+      )
+        throw error;
+    }
+    await sleep(AGENTS_LOOK_MS, undefined, { signal });
+  }
+}
+
 /**
  * Shared foreground execution seam for API, SDK, CLI, MCP, and UI.
  *
@@ -873,12 +906,16 @@ export async function executeForegroundMessage(
     ...input,
     delegation: captureInheritedDelegationToolContext(input.delegation),
   };
-  let resolved = await resolveExecutionTarget(
-    input.target,
-    deps,
-    input.handoffIntent?.stagedHandoff
-      ? { stagedAgentChange: true }
-      : undefined,
+  let resolved = await resolveOnceAgentsAreRead(
+    () =>
+      resolveExecutionTarget(
+        input.target,
+        deps,
+        input.handoffIntent?.stagedHandoff
+          ? { stagedAgentChange: true }
+          : undefined,
+      ),
+    input.joinWaitSignal,
   );
   if (input.mcpPromptOrigin && resolved.access.kind !== 'current')
     throw new Error(

@@ -1,0 +1,7 @@
+{
+  "revision": "65007b789aea18cf5dc9344042281baffaf408ac",
+
+  "notes": [
+    {"path":"docs/reference/browser-and-devices.md","note":"Only a test changed: it waits until a clip's expiry has started. A clip is still held for 60 seconds and kept while a Task takes it, as the page says.","inputs":["docs/reference/browser-and-devices.md","src-server/services/browser/__tests__/browser-human-recording.test.ts"]}
+  ]
+}

@@ -560,8 +560,9 @@ describe('station start, restart and stop under the process supervisor', () => {
       );
       expect(started.code, `${started.stdout}\n${started.stderr}`).toBe(0);
       expect(started.stdout).toContain('✓ Supervisor: pid');
-      expect(started.stdout).toContain(`✓ Consent: http://${host}:`);
-      expect(started.stdout).not.toContain('Consent listener unavailable');
+      expect(started.stdout).toContain(`✓ Approvals: http://${host}:`);
+      expect(started.stdout).not.toContain("Approvals aren't available");
+      expect(started.stdout).not.toContain("Station hasn't reported");
       const record = readRecord();
       launchedPids.add(record.serverPid);
       launchedPids.add(record.uiPid);

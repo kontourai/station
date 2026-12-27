@@ -135,6 +135,13 @@
   outline-color: var(--k-focus) !important;
 }
 
+/* A heading takes the focus after a jump so that a screen reader starts there.
+   Nobody can tab to it or press it, so it shows no ring, and neither the
+   browser's own one. */
+:is(h1, h2, h3, h4, h5, h6)[tabindex="-1"]:focus {
+  outline: none;
+}
+
 /* The browser's own placeholder grey ignores the theme and falls below 4.5:1
    on most field surfaces. A component rule can still choose its own colour. */
 ::placeholder {

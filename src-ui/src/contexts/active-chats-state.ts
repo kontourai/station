@@ -326,6 +326,8 @@ export type EphemeralMessage = ChatMessage & {
     /** Ask first with the shared unconfirmed-message discard. */
     confirm?: 'unconfirmed-discard';
   };
+  /** A lesser way on, drawn after `action`. */
+  secondAction?: { label: string; handler: () => void };
   terminalSession?: boolean;
   /** #1796: rendered by `FullAccessRefusalCard`, never as Markdown. */
   fullAccessRefusal?: FullAccessRefusalNotice;
@@ -2168,6 +2170,7 @@ export function createEphemeralMessageState(
       /** Ask first with the shared unconfirmed-message discard. */
       confirm?: 'unconfirmed-discard';
     };
+    secondAction?: { label: string; handler: () => void };
     sendFailure?: boolean;
     deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
     queuedRetry?: boolean;

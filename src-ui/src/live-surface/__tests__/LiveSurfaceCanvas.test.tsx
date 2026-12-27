@@ -24,6 +24,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from '@testing-library/react';
 import { Profiler } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -37,6 +38,18 @@ import {
 } from '../LiveSurfaceCanvas';
 import { liveSurfaceH264Declines } from '../useLiveSurface';
 import { inputSourceFixture } from './fixtures/inputSourceFixture';
+
+const asked = vi.hoisted(() => ({ onDrawn: vi.fn() }));
+// Only what Ask is told by the view; its own dialog has its own tests.
+vi.mock('../../components/visual-assistance/LiveConversation', async () => {
+  const { useEffect } = await import('react');
+  return {
+    default: ({ subscribe }: { subscribe(fn: () => void): () => void }) => {
+      useEffect(() => subscribe(asked.onDrawn), [subscribe]);
+      return <p>Asking</p>;
+    },
+  };
+});
 
 const SURFACE = 'browser:session-1';
 const API = 'http://127.0.0.1:3999';
@@ -78,7 +91,11 @@ function stateRecord(l: LiveSurfaceControlLease): LiveSurfaceRecord {
   };
 }
 
-function frameRecord(seq: number, epoch: number): LiveSurfaceRecord {
+function frameRecord(
+  seq: number,
+  epoch: number,
+  size: { width: number; height: number } = { width: 1280, height: 800 },
+): LiveSurfaceRecord {
   return {
     kind: 'frame',
     header: {
@@ -86,8 +103,7 @@ function frameRecord(seq: number, epoch: number): LiveSurfaceRecord {
       seq,
       epoch,
       codec: 'png',
-      width: 1280,
-      height: 800,
+      ...size,
       deviceScaleFactor: 2,
       capturedAt: 1,
     },
@@ -2229,12 +2245,18 @@ describe('LiveSurfaceCanvas: which input may take control', () => {
     return { ...h, transport, claims };
   }
 
+  let view: ReturnType<typeof render>;
   async function renderWith(
     h: ReturnType<typeof claimableHarness>,
     initial: LiveSurfaceControlLease,
-    extra: { inputRequiresLease?: boolean } = {},
+    extra: {
+      inputRequiresLease?: boolean;
+      onRefitPress?: () => void;
+      onTakingControl?: () => void;
+      onControlState?: (state: LiveSurfaceControlState) => void;
+    } = {},
   ) {
-    render(
+    view = render(
       <LiveSurfaceCanvas
         apiBase={API}
         surfaceId={SURFACE}
@@ -2298,6 +2320,104 @@ describe('LiveSurfaceCanvas: which input may take control', () => {
         batch.events.map((event) => (event as { type: string }).type),
       ),
     ).toEqual(['down', 'up']);
+  });
+
+  test('a press that will lay the surface out anew does only that: neither it nor its release is input, whenever control arrives', async () => {
+    const h = claimableHarness();
+    const onRefitPress = vi.fn();
+    const stream = await renderWith(h, lease(4, AGENT_HOLD), { onRefitPress });
+    const canvas = screen.getByTestId('live-surface-canvas');
+    const at = { clientX: 100, clientY: 100, button: 0, pointerId: 1 };
+    fireEvent.pointerDown(canvas, at);
+    expect(onRefitPress).toHaveBeenCalledTimes(1);
+    expect(canvas.getAttribute('data-refitting')).toBe('true');
+    // On the same computer, control is there before the button goes up.
+    await stream.push(stateRecord(lease(8, MY_HOLD)));
+    fireEvent.pointerMove(canvas, { ...at, clientX: 140 });
+    fireEvent.pointerUp(canvas, { ...at, clientX: 140 });
+    await flush();
+    expect(h.inputs).toEqual([]);
+  });
+
+  test.each([
+    ['the first picture in the new layout', true],
+    ['a second, if none comes', false],
+  ])('a further press waits for %s', async (_what, picture) => {
+    const h = claimableHarness();
+    const onRefitPress = vi.fn();
+    const stream = await renderWith(h, lease(8, MY_HOLD), { onRefitPress });
+    const canvas = screen.getByTestId('live-surface-canvas');
+    click();
+    click();
+    await flush();
+    expect(onRefitPress).toHaveBeenCalledTimes(1);
+    expect(h.inputs).toEqual([]);
+    // Another picture of the old layout does not end it.
+    await stream.push(frameRecord(2, 8));
+    expect(canvas.getAttribute('data-refitting')).toBe('true');
+    if (picture)
+      await stream.push(frameRecord(3, 8, { width: 390, height: 640 }));
+    await waitFor(
+      () => expect(canvas.hasAttribute('data-refitting')).toBe(false),
+      { timeout: picture ? 500 : 2_000 },
+    );
+  });
+
+  test('a cancelled press is forgotten: the next real one is released on the surface', async () => {
+    const h = claimableHarness();
+    const stream = await renderWith(h, lease(8, MY_HOLD), {
+      onRefitPress: vi.fn(),
+    });
+    const canvas = screen.getByTestId('live-surface-canvas');
+    const at = { clientX: 100, clientY: 100, button: 0, pointerId: 1 };
+    fireEvent.pointerDown(canvas, at);
+    fireEvent.pointerCancel(canvas, at);
+    // The page fits by now, and a mouse keeps its number.
+    view.rerender(
+      <LiveSurfaceCanvas
+        apiBase={API}
+        surfaceId={SURFACE}
+        label="Browser: example.com"
+        transport={h.transport as never}
+      />,
+    );
+    await stream.push(frameRecord(2, 8, { width: 390, height: 640 }));
+    await waitFor(() =>
+      expect(canvas.hasAttribute('data-refitting')).toBe(false),
+    );
+    layoutCanvas({ left: 0, top: 0, width: 390, height: 640 });
+    click();
+    await flush();
+    expect(
+      h.inputs.flatMap(({ events }) =>
+        events.map((event) => (event as { type: string }).type),
+      ),
+    ).toEqual(['down', 'up']);
+  });
+
+  test('every way to take control says so first; looking around does not', async () => {
+    const h = claimableHarness();
+    const onTakingControl = vi.fn();
+    let state: LiveSurfaceControlState | undefined;
+    await renderWith(h, lease(4, AGENT_HOLD), {
+      onTakingControl,
+      onControlState: (next) => {
+        state = next;
+      },
+    });
+    hoverAndScroll();
+    await flush();
+    expect(onTakingControl).not.toHaveBeenCalled();
+    click();
+    expect(onTakingControl).toHaveBeenCalledTimes(1);
+    // The host's Take control and its shortcut both go through this.
+    await act(async () => state?.claimControl());
+    expect(onTakingControl).toHaveBeenCalledTimes(2);
+    const keyboard = screen.getByLabelText(/^Keyboard input for/);
+    fireEvent.keyDown(keyboard, { key: 'Enter', code: 'Enter' });
+    expect(onTakingControl).toHaveBeenCalledTimes(3);
+    fireEvent.keyUp(keyboard, { key: 'Enter', code: 'Enter' });
+    expect(onTakingControl).toHaveBeenCalledTimes(3);
   });
 
   test('once this viewer holds control, hover and wheel reach the surface', async () => {
@@ -2860,5 +2980,103 @@ describe('LiveSurfaceCanvas: client H.264 (#4418)', () => {
     expect(new URL(h.streams.at(-1)!.url).searchParams.has('codec')).toBe(
       false,
     );
+  });
+});
+
+describe('a page at rest comes once more, sharp (as fine as the screen)', () => {
+  /** What each decoded picture really has, whatever its header says. */
+  function pictures(...widths: number[]) {
+    let resolveLast: (() => void) | undefined;
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => {
+        const width = widths.shift()!;
+        if (!widths.length)
+          await new Promise<void>((resolve) => {
+            resolveLast = resolve;
+          });
+        return { width, height: (width * 800) / 1280, close() {} };
+      }),
+    );
+    return { last: () => act(async () => resolveLast!()) };
+  }
+
+  async function show(fit?: { aspect: number }) {
+    const h = harness();
+    render(
+      <LiveSurfaceCanvas
+        apiBase={API}
+        surfaceId={SURFACE}
+        label="Browser: example.com"
+        transport={h.transport as never}
+        fit={fit}
+      />,
+    );
+    await flush();
+    const stream = h.streams.at(-1)!;
+    await stream.push(stateRecord(lease(0)));
+    const canvas = screen.getByTestId(
+      'live-surface-canvas',
+    ) as HTMLCanvasElement;
+    return {
+      stream,
+      canvas,
+      pixels: () => [canvas.width, canvas.height],
+      surface: () => [
+        canvas.dataset.surfaceWidth,
+        canvas.dataset.surfaceHeight,
+      ],
+    };
+  }
+
+  test('it is drawn with its own pixels, while input still maps to the page', async () => {
+    const decoded = pictures(1280, 2560, 1280);
+    const { stream, canvas, pixels, surface } = await show();
+    await stream.push(frameRecord(1, 0));
+    expect(pixels()).toEqual([1280, 800]);
+    await stream.push(frameRecord(2, 0));
+    expect(pixels()).toEqual([2560, 1600]);
+    expect(surface()).toEqual(['1280', '800']);
+    expect(drawImage).toHaveBeenLastCalledWith(
+      expect.anything(),
+      0,
+      0,
+      2560,
+      1600,
+    );
+    // The next live picture arrives. Until it is decoded the sharp one stays:
+    // setting a canvas's size, even to the same, wipes it.
+    const sizes = vi.spyOn(canvas, 'width', 'set');
+    await stream.push(frameRecord(3, 0));
+    expect(sizes).not.toHaveBeenCalled();
+    expect(pixels()).toEqual([2560, 1600]);
+    await decoded.last();
+    expect(pixels()).toEqual([1280, 800]);
+    expect(drawImage).toHaveBeenCalledTimes(3);
+  });
+
+  test('Ask isn’t told that the page changed', async () => {
+    pictures(1280, 1280, 2560, 1280, 1280);
+    asked.onDrawn.mockReset();
+    const h = harness();
+    const stream = await renderLive(h, lease(0), undefined, {
+      projectSlug: 'test',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Visual assistance' }));
+    await screen.findByText('Asking');
+    await stream.push(frameRecord(2, 0));
+    expect(asked.onDrawn).toHaveBeenCalledTimes(1);
+    await stream.push(frameRecord(3, 0));
+    expect(drawImage).toHaveBeenCalledTimes(3);
+    expect(asked.onDrawn).toHaveBeenCalledTimes(1);
+    await stream.push(frameRecord(4, 0));
+    expect(asked.onDrawn).toHaveBeenCalledTimes(2);
+  });
+
+  test('a device’s view keeps the header’s size', async () => {
+    pictures(2560, 1280);
+    const { stream, pixels } = await show({ aspect: 1.6 });
+    await stream.push(frameRecord(1, 0));
+    expect(pixels()).toEqual([1280, 800]);
   });
 });

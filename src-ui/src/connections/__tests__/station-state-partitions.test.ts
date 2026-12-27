@@ -26,6 +26,7 @@ import {
 import { SemanticDeliveryBuffer } from '../../hooks/orchestration/semanticDeliveryBuffer';
 import { applyOrchestrationSnapshot } from '../../hooks/orchestration/snapshotHandlers';
 import { handleTextDeltaEvent } from '../../hooks/orchestration/streamHandlers';
+import { viewRelayedChat } from '../../hooks/orchestration/streamQueryClientRegistry';
 import {
   conversationCapabilitiesFromAuthority,
   type StationConnection,
@@ -165,6 +166,9 @@ async function setup() {
       currentSessionId: 'same-session',
       orchestrationSessionStarted: true,
     });
+    // The chat is on screen: a paired Station is asked about it by name.
+    releases.push(viewRelayedChat(targetApiBase, `${environmentId}-tab`));
+    await vi.dynamicImportSettled();
     return lease.connection;
   };
   return {
@@ -184,7 +188,7 @@ function frame(
   id?: string,
 ) {
   const stream = wire.streams.get(
-    `${station.targetApiBase}/api/orchestration/events`,
+    `${station.targetApiBase}/api/orchestration/events?threadId=same-session`,
   );
   if (!stream) throw new Error('Missing owned stream');
   stream.options.onMessage?.({ event, data: JSON.stringify(data), id });
@@ -390,7 +394,9 @@ describe('Station state partitions', () => {
       activeChatsStore.getSnapshot()['a-tab'].streamingMessage?.content,
     ).toBe('still live');
     expect(
-      wire.streams.get(`${a.targetApiBase}/api/orchestration/events`)?.close,
+      wire.streams.get(
+        `${a.targetApiBase}/api/orchestration/events?threadId=same-session`,
+      )?.close,
     ).not.toHaveBeenCalled();
   });
 
@@ -646,7 +652,7 @@ describe('Station state partitions', () => {
     expect(activeChatsStore.getSnapshot()['b-tab'].backgroundTasks).toEqual([]);
     for (const station of [a, b]) {
       const stream = wire.streams.get(
-        `${station.targetApiBase}/api/orchestration/events`,
+        `${station.targetApiBase}/api/orchestration/events?threadId=same-session`,
       )!;
       expect(stream.options.requestScope).toEqual(station.requestScope);
     }

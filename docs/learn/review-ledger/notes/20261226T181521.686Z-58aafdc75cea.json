@@ -1,0 +1,33 @@
+{
+  "revision": "404deabbf5c14e96f3f9712e8c24f872232b65fb",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Tells the stage how much space is beside and below the page, for the full-screen button's place. Input, control and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Tells the stage how much space is beside and below the page, for the full-screen button's place. Input, control and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Tells the stage how much space is beside and below the page, for the full-screen button's place. Input, control and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Tells the stage how much space is beside and below the page, for the full-screen button's place. Input, control and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Tells the stage how much space is beside and below the page, for the full-screen button's place. Input, control and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Tells the stage how much space is beside and below the page, for the full-screen button's place. Input, control and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Tells the stage how much space is beside and below the page, for the full-screen button's place. Input, control and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Tells the stage how much space is beside and below the page, for the full-screen button's place. Input, control and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Tells the stage how much space is beside and below the page, for the full-screen button's place. Input, control and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Tells the stage how much space is beside and below the page, for the full-screen button's place. Input, control and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Tells the stage how much space is beside and below the page, for the full-screen button's place. Input, control and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Tells the stage how much space is beside and below the page, for the full-screen button's place. Input, control and drawing are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The full-screen button keeps to the page's corner instead of the pane's.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.css"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The full-screen button keeps to the page's corner instead of the pane's.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.css"]}
+  ]
+}

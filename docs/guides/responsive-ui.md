@@ -705,7 +705,8 @@ cannot add a scroll row below a dock that fills the viewport.
 
 ### Phone app toolbar
 
-On a phone the Station chip shows its dot and a chevron, and in words only
+On a phone the Station chip shows its dot and a chevron, with a warning triangle
+in place of the dot while the Station has a notice. In words it says only
 **Offline** and a **Busy** that lasts three failed checks; its
 accessible name carries the Station's name and any state word. The app wordmark
 wraps away whole before the chip yields space, and the home logo stays. Up to

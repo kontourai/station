@@ -715,16 +715,20 @@ const LOADING_TREATMENT_PATTERN =
 // show nothing at all while it asks. Only this exact form counts, on a query's
 // own `data`: a default (`data = []`, `const data = q.data ?? []`) is empty
 // before the answer, which is the fault this check exists for.
+// Capture the flat condition once. Repeating a group that can itself
+// consume && lets a near miss backtrack through every possible partition.
 const EMPTY_GATED_ON_ANSWER_PATTERN =
-  /\{\s*(\w+\.)?data\?\.(?:\w+\.)*length === 0(?:\s*&&\s*[^(){}<>|?]+)*\s*&&\s*\(?\s*<Empty\b/g;
+  /\{\s*(\w+\.)?data\?\.(?:\w+\.)*length === 0\s*&&([^(){}<>|?]*)(?:\(\s*)?<Empty\b/g;
 const DEFAULTED_DATA_PATTERN = /\bdata\s*=(?![=>])/;
 
 function rendersEmptyBeforeAnswer(content) {
   const defaulted = DEFAULTED_DATA_PATTERN.test(content);
   return EMPTY_RENDER_PATTERN.test(
-    content.replace(EMPTY_GATED_ON_ANSWER_PATTERN, (gated, query) =>
-      query || !defaulted ? '' : gated,
-    ),
+    content.replace(EMPTY_GATED_ON_ANSWER_PATTERN, (gated, query, tail) => {
+      const conditions = tail.trim();
+      if (conditions && !conditions.endsWith('&&')) return gated;
+      return query || !defaulted ? '' : gated;
+    }),
   );
 }
 
