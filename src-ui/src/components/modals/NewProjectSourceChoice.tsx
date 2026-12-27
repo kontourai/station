@@ -11,15 +11,12 @@ export function NewProjectSourceChoice({
   stationName,
   offerFolder,
   offerClone,
-  compact,
   onChange,
 }: {
   value: NewProjectSource;
   stationName: string;
   offerFolder: boolean;
   offerClone: boolean;
-  /** On a phone, once one is picked, the choices shrink to icon tiles. */
-  compact: boolean;
   onChange: (source: NewProjectSource) => void;
 }) {
   const name = useId();
@@ -47,9 +44,7 @@ export function NewProjectSourceChoice({
     },
   ] as const;
   return (
-    <fieldset
-      className={`new-project-modal__intents${compact ? ' new-project-modal__intents--compact' : ''}`}
-    >
+    <fieldset className="new-project-modal__intents">
       <legend className="editor-label">Where does the work live?</legend>
       <div className="new-project-modal__intent-grid">
         {choices

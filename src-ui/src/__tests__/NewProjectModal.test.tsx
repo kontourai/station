@@ -1299,7 +1299,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     // Cache-only: a warning the user can proceed past, never a veto.
     const advisory = await screen.findByRole('status');
     expect(advisory.textContent).toBe(
-      'A project called Audit Alpha may already exist. Station checks with the server when you create it.',
+      'You already have a Project called Audit Alpha.',
     );
     expect(screen.queryByRole('alert')).toBeNull();
     const create = screen.getByRole('button', {
@@ -1313,6 +1313,9 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     // the free name to take instead — no slug, and no POST.
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('Name taken');
+    expect(screen.getByRole('status').textContent).toBe(
+      'You already have a Project called Audit Alpha.',
+    );
     // A fixable blocking error is the danger tone, the same as the field's
     // border (editor-controls.css): not an amber chip beside a red border.
     expect(alert.querySelector('.status-pill--negative')).not.toBeNull();
@@ -2316,14 +2319,20 @@ describe('NewProjectModal: one question, three sources', () => {
     /** A Station where `taken` is there already. */
     const folders = (...taken: string[]) => {
       placeFixture.answer = (search) => {
-        const parent = search.get('parent') ?? '~/Station';
+        const parent = search.get('parent') || '~/Station';
+        const usual = parent === '~/Station' ? {} : { usual: '~/Station' };
         const name =
           search.get('name')?.toLowerCase().replaceAll(' ', '-') ?? 'project';
         return parent === '~/gone'
-          ? { parent, folder: `${parent}/${name}`, problem: 'missing-parent' }
+          ? {
+              parent,
+              folder: `${parent}/${name}`,
+              problem: 'missing-parent',
+              ...usual,
+            }
           : taken.includes(name)
-            ? { parent, folder: `${parent}/${name}-2`, taken: name }
-            : { parent, folder: `${parent}/${name}` };
+            ? { parent, folder: `${parent}/${name}-2`, taken: name, ...usual }
+            : { parent, folder: `${parent}/${name}`, ...usual };
       };
     };
     const line = () =>
@@ -2346,6 +2355,47 @@ describe('NewProjectModal: one question, three sources', () => {
         },
         { interval: 50 },
       );
+    });
+
+    test('says one thing when both the name and the folder are taken', async () => {
+      projectsQueryState.data = [{ slug: 'harbor-map', name: 'Harbor map' }];
+      folders('harbor-map');
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      name('Harbor map');
+      await waitFor(() =>
+        expect(line()).toBe('Goes to ~/Station/harbor-map-2Change'),
+      );
+      expect(screen.getByRole('status').textContent).toBe(
+        'You already have a Project called Harbor map.',
+      );
+    });
+
+    test('has a way back to Station’s own folder after Change', async () => {
+      folders();
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      name('Harbor map');
+      fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
+      expect(screen.queryByRole('button', { name: /^Use/ })).toBeNull();
+      fireEvent.change(screen.getAllByLabelText(/folder/i).at(-1)!, {
+        target: { value: '~/work' },
+      });
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Use ~/Station' }),
+      );
+      await waitFor(() => expect(line()).toBe('Goes to ~/Station/harbor-map'));
+    });
+
+    test('keeps one order for every source', () => {
+      folders();
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      for (const source of [/^Start empty/, /^A folder/, /^Clone from Git/]) {
+        const card = screen.getByRole('radio', { name: source });
+        fireEvent.click(card);
+        expect(
+          card.compareDocumentPosition(screen.getByLabelText('Name')) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+      }
     });
 
     test('is said under the name, follows it, and is where the Project is made', async () => {

@@ -42,9 +42,8 @@ interface ProjectsQueryResult {
  * `undefined` means "nothing cached is known to be taken" — never "the name is
  * free". Only the refreshed check at submit (and then the server) can say that.
  */
-function useCachedSlugConflictNotice(
+function useCachedNamesake(
   derivedSlug: string,
-  resolvedName: string,
   projects: readonly ProjectMetadata[] | undefined,
 ): string | undefined {
   if (!derivedSlug || !projects) return undefined;
@@ -53,9 +52,7 @@ function useCachedSlugConflictNotice(
     projects.map((project) => project.slug),
   );
   if (!conflict) return undefined;
-  // Deliberately NOT a stated conflict: this one says only what a
-  // possibly-stale cache can support.
-  return `A project called ${resolvedName} may already exist. Station checks with the server when you create it.`;
+  return projects.find((project) => project.slug === conflict.takenSlug)?.name;
 }
 
 export function useNewProjectModalState(
@@ -96,16 +93,15 @@ export function useNewProjectModalState(
     enabled: isOpen && draft.source !== 'folder',
     scope: authority,
     name: draft.resolvedName,
-    parent: draft.parentFolder?.trim() || undefined,
+    parent: draft.parentFolder?.trim(),
   });
   // Shares the `['projects']` cache the sidebar already holds, so opening the
   // modal usually costs no request at all.
   const projects = useScopedProjectsQuery({
     enabled: isOpen,
   }) as ProjectsQueryResult;
-  const nameAdvisory = useCachedSlugConflictNotice(
+  const namesake = useCachedNamesake(
     draft.derivedSlug,
-    draft.resolvedName,
     projects.isSuccess ? projects.data : undefined,
   );
 
@@ -211,7 +207,7 @@ export function useNewProjectModalState(
     apiBase,
     draft,
     iconCandidates,
-    nameAdvisory,
+    namesake,
     opensProject,
     place,
     submission,

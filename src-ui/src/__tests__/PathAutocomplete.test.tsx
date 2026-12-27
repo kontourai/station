@@ -395,6 +395,32 @@ describe('PathAutocomplete', () => {
     expect(onChange).toHaveBeenCalledWith('/tmp/project/');
   });
 
+  test('lists the typed folder once, whatever way its path is written', () => {
+    browseMock.mockReturnValue({
+      data: {
+        path: '/home/robin/work',
+        entries: [
+          {
+            name: 'harbor',
+            isDirectory: true,
+            path: '/home/robin/work/harbor',
+          },
+          {
+            name: 'harbor-map',
+            isDirectory: true,
+            path: '/home/robin/work/harbor-map',
+          },
+        ],
+      },
+    });
+    render(
+      <PathAutocomplete gitTags value="~/work/harbor" onChange={vi.fn()} />,
+    );
+    expect(
+      screen.getAllByRole('button').map((option) => option.textContent),
+    ).toEqual(['harbor~/work/harbor', 'harbor-map/home/robin/work/harbor-map']);
+  });
+
   test('enter accepts the exact typed directory and appends a trailing slash', () => {
     browseMock.mockImplementation((path?: string) => {
       if (path === '/tmp/project') {

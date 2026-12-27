@@ -23,10 +23,13 @@ const inside = (parent: string, name: string) =>
 export function NewProjectPlace({
   state,
   place,
+  nameTaken,
   onUseFolder,
 }: {
   state: ReturnType<typeof useNewProjectModalState>;
   place: Place;
+  /** Said at the button; another name changes this folder too. */
+  nameTaken: boolean;
   /** Works in a folder that is there already, instead of making one. */
   onUseFolder?: (path: string) => void;
 }) {
@@ -34,6 +37,7 @@ export function NewProjectPlace({
   const station = useActiveStationName();
   const fieldId = useId();
   const lineId = useId();
+  const taken = nameTaken ? undefined : place.taken;
   const [changing, setChanging] = useState(draft.parentFolder !== null);
   const elsewhere = station && !isLoopbackOrigin(state.apiBase);
   return (
@@ -51,6 +55,7 @@ export function NewProjectPlace({
             placeholder={place.parent}
             className="editor-input path-autocomplete__input new-project-modal__working-dir-input"
             browsable
+            gitTags
             browseLabel="Browse…"
             aria-invalid={place.problem ? true : undefined}
             aria-describedby={lineId}
@@ -60,7 +65,7 @@ export function NewProjectPlace({
       <p
         className={`new-project-modal__place${place.problem ? ' new-project-modal__place--problem' : ''}`}
         id={lineId}
-        role={place.problem || place.taken ? 'status' : undefined}
+        role={place.problem || taken ? 'status' : undefined}
       >
         {place.problem ? (
           <span>{PROBLEMS[place.problem]}</span>
@@ -73,19 +78,29 @@ export function NewProjectPlace({
             {elsewhere && ` on ${station}`}
           </span>
         )}
-        {(place.taken || !changing) && (
+        {(taken || !changing || place.usual) && (
           <span className="new-project-modal__place-more">
-            {place.taken && <span>{place.taken} is taken.</span>}
-            {place.taken && onUseFolder && (
+            {taken && <span>{taken} is taken.</span>}
+            {taken && onUseFolder && (
               <Button
                 variant="ghost"
                 tone="link"
-                onClick={() => onUseFolder(inside(place.parent, place.taken!))}
+                onClick={() => onUseFolder(inside(place.parent, taken))}
               >
                 Use it instead
               </Button>
             )}
-            {!changing && (
+            {changing ? (
+              place.usual && (
+                <Button
+                  variant="ghost"
+                  tone="link"
+                  onClick={() => draft.setParentFolder(place.usual!)}
+                >
+                  Use {place.usual}
+                </Button>
+              )
+            ) : (
               <Button
                 variant="ghost"
                 tone="link"

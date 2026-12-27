@@ -631,6 +631,8 @@ export interface NewProjectFolder {
   folder: string;
   /** What has the name already, in `parent`; `folder` got a number then. */
   taken?: string;
+  /** Station's own folder for Projects, when this place is another one. */
+  usual?: string;
   /** No folder can be made there. */
   problem?: 'missing-parent' | 'not-writable' | 'inside-station';
 }

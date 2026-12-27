@@ -23,12 +23,12 @@ export function useNewProjectPlace({
   enabled: boolean;
   scope: ReturnType<typeof useHostRequestAuthorityScope>;
   name: string;
-  /** Absent: where the last one went. */
+  /** Absent: where the last one went. Empty: Station's own folder. */
   parent?: string;
 }): NewProjectPlace | undefined {
   const search = new URLSearchParams({
     name,
-    ...(parent ? { parent } : {}),
+    ...(parent === undefined ? {} : { parent }),
   }).toString();
   const [settled, setSettled] = useState(search);
   const latest = useRef(search);

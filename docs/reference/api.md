@@ -1039,8 +1039,9 @@ A name that is taken there gets a number (`harbor-map-2`); nothing is replaced.
 `copies` is kept for separate copies of repositories in Station's own folder.
 
 `GET /api/projects/creation-requests?name=<name>&parent=<folder>` tells the
-operator in person beforehand, and makes nothing. `data.folder` has `parent` and
-`folder`, `taken` when a folder with the plain name is already there, and
+operator in person beforehand, and makes nothing. An empty `parent` asks about
+Station's own folder. `data.folder` has `parent` and `folder`, `usual` with
+Station's own folder when `parent` is another one, `taken` when a folder with the plain name is already there, and
 `problem` when it can't be made: `missing-parent`, `not-writable` or
 `inside-station`. Another caller gets `{available: false}` and no paths. Creation
 decides again, so a name taken in between still gets the next free one.

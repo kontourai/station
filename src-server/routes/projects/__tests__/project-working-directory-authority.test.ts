@@ -346,7 +346,11 @@ test('where a new Project goes is told to the operator only, and choosing it nee
     ).body.data;
   expect(await ask(f.operator.credential, f.folderA)).toEqual({
     available: true,
-    folder: { parent: f.folderA, folder: join(f.folderA, 'harbor-map') },
+    folder: {
+      parent: f.folderA,
+      folder: join(f.folderA, 'harbor-map'),
+      usual: `${f.projectHome}-projects`,
+    },
   });
   expect(await ask(f.operator.credential, f.projectHome)).toMatchObject({
     folder: { problem: 'inside-station' },

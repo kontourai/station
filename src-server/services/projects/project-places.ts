@@ -245,6 +245,8 @@ export class ProjectPlaces {
       const problem = await this.problem(parent);
       return { parent, ...(problem ? { problem } : {}) };
     }
+    // Asked for by leaving the field empty.
+    if (chosen !== undefined) return { parent: this.own() };
     const saved = this.last.read()?.parent;
     if (
       typeof saved === 'string' &&
@@ -280,13 +282,21 @@ export class ProjectPlaces {
     const name = input.name?.trim() ? projectFolderName(input.name) : undefined;
     const at = (folder?: string) =>
       shortenHome(folder ? join(parent, folder) : parent);
+    const usual =
+      parent === this.own() ? {} : { usual: shortenHome(this.own()) };
     if (problem || !name)
-      return { parent: at(), folder: at(name), ...(problem && { problem }) };
+      return {
+        parent: at(),
+        folder: at(name),
+        ...usual,
+        ...(problem && { problem }),
+      };
     const isFree = await this.free(parent);
     const folder = [...candidates(name)].find(isFree) ?? name;
     return {
       parent: at(),
       folder: at(folder),
+      ...usual,
       // Only what can be used instead: a folder that is really there.
       ...(folder !== name && (await isDirectory(join(parent, name)))
         ? { taken: name }

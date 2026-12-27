@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
@@ -65,6 +65,17 @@ function NewProjectModalHeader({
   );
 }
 
+const NAME_NOTICE_ID = 'new-project-name-notice';
+
+/** A Project has this name: known beforehand, or said by the Station. */
+function nameIsTaken({ namesake, submission }: NewProjectModalState) {
+  return (
+    !submission.hasCreatedProject &&
+    !submission.hasRecoveryIntent &&
+    (namesake !== undefined || Boolean(submission.nameConflict))
+  );
+}
+
 function NewProjectIdentityInput({
   state,
   inputRef,
@@ -76,7 +87,7 @@ function NewProjectIdentityInput({
   hint: string;
   onUseFolder?: (path: string) => void;
 }) {
-  const { draft, iconCandidates, nameAdvisory, place, submission } = state;
+  const { draft, iconCandidates, place, submission } = state;
   return (
     <NewProjectIdentityField
       inputRef={inputRef}
@@ -85,13 +96,8 @@ function NewProjectIdentityInput({
       iconDisabled={draft.iconDisabled}
       name={draft.name}
       derivedName={draft.derivedName}
-      derived={draft.source !== 'empty' && !draft.nameTouched}
       nameConflict={submission.nameConflict}
-      nameAdvisory={
-        submission.hasCreatedProject || submission.hasRecoveryIntent
-          ? undefined
-          : nameAdvisory
-      }
+      nameNoticeId={nameIsTaken(state) ? NAME_NOTICE_ID : undefined}
       showIconChoices={draft.showIconChoices}
       iconCandidatesFetching={iconCandidates.isFetching}
       onIconChange={(icon, disabled) => {
@@ -111,6 +117,7 @@ function NewProjectIdentityInput({
         <NewProjectPlace
           state={state}
           place={place}
+          nameTaken={nameIsTaken(state)}
           onUseFolder={onUseFolder}
         />
       )}
@@ -237,8 +244,6 @@ function NewProjectDetails({
   nameRef: RefObject<HTMLInputElement | null>;
 }) {
   const { draft } = state;
-  // A phone shrinks the choices to icon tiles once the person has chosen one.
-  const [picked, setPicked] = useState(false);
   const source = draft.source;
   const hint = draft.nameTouched ? NAME_HINTS.empty : NAME_HINTS[source];
   const identity = (
@@ -278,20 +283,17 @@ function NewProjectDetails({
       (next === 'clone' && !cloneUsable)
     )
       return;
-    setPicked(true);
     moveTo(state, clone, next);
   }
 
   return (
     <>
-      {source === 'empty' && identity}
       {(folderUsable || cloneUsable) && (
         <NewProjectSourceChoice
           value={source}
           stationName={stationName}
           offerFolder={folderUsable}
           offerClone={cloneUsable}
-          compact={picked}
           onChange={choose}
         />
       )}
@@ -306,7 +308,7 @@ function NewProjectDetails({
           onUseFolder={folderUsable ? () => choose('folder') : undefined}
         />
       )}
-      {source !== 'empty' && identity}
+      {identity}
       <NewProjectMoreOptions
         state={state}
         clone={clone}
@@ -399,12 +401,31 @@ function NewProjectForm({
       </div>
       {problem && <ErrorState variant="compact" mark="glyph" title={problem} />}
       <ResponsiveSurfaceActions className="new-project-modal__actions">
-        {hint && (
+        {nameIsTaken(state) && !clone?.notice && !clone?.failure ? (
+          <p
+            className={`new-project-modal__hint new-project-modal__namesake${
+              submission.nameConflict
+                ? ' new-project-modal__namesake--refused'
+                : ''
+            }`}
+            id={NAME_NOTICE_ID}
+            role="status"
+          >
+            {state.namesake === undefined ? (
+              'You already have a Project with this name.'
+            ) : (
+              <>
+                You already have a Project called{' '}
+                <span title={state.namesake}>{state.namesake}.</span>
+              </>
+            )}
+          </p>
+        ) : (
           <p
             className="new-project-modal__hint"
             role={clone?.notice ? 'status' : undefined}
           >
-            {!clone?.notice && !clone?.failure && (
+            {hint && !clone?.notice && !clone?.failure && (
               <InfoGlyph aria-hidden="true" />
             )}
             {hint}

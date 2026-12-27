@@ -2377,7 +2377,7 @@ repository?**, pick **URL** and enter the explicit HTTPS or SSH repository URL, 
 subfolder such as `apps/web`. Station uses the repository name for an untouched
 name field. The line under **Name** says where the clone goes, normally
 `~/Station/<name>`; **Change** picks another place, and the next Project starts
-out there. When a folder with that name is already there, the clone gets a
+out there. **Use ~/Station** goes back. When a folder with that name is already there, the clone gets a
 number, and **Use it instead** makes the Project in the folder that is there,
 without cloning. **Create project** clones the repository, then makes the Project in
 the clone; there is no separate acquire step. A URL that is plainly not an

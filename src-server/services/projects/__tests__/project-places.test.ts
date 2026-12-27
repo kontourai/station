@@ -171,6 +171,14 @@ describe('a new folder', () => {
     f.places.remember(parent);
     const later = new ProjectPlaces(f.home, () => []);
     expect((await later.propose({ name: 'Harbor map' })).parent).toBe(parent);
+    // The page offers the way back, and an emptied field is the same as it.
+    expect(await later.propose({ name: 'Harbor map' })).toMatchObject({
+      usual: f.own,
+    });
+    expect(await later.propose({ name: 'Harbor map', parent: '' })).toEqual({
+      parent: f.own,
+      folder: join(f.own, 'harbor-map'),
+    });
     f.places.remember(join(f.root, 'gone'));
     expect((await later.propose({ name: 'Harbor map' })).parent).toBe(f.own);
   });
