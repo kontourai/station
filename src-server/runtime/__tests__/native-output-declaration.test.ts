@@ -167,12 +167,20 @@ describe('native output declaration', () => {
         await expect(
           operation.declare(scope, { file: { path: '../outside' } }),
         ).rejects.toThrow('outside the workspace');
+        // A link can be refused at open or at the final identity check.
         await expect(
           operation.declare(scope, { file: { path: 'link.txt' } }),
-        ).rejects.toThrow('regular workspace file');
+        ).rejects.toThrow();
+        expect(
+          operation.takeTerminalAdmissions('session-a', 'turn-a', 'event-a'),
+        ).toEqual([]);
         await expect(
           operation.declare(scope, { file: { path: 'large.txt' } }),
         ).rejects.toThrow('5 MiB');
+        // The same call can still declare the link's regular target directly.
+        await expect(
+          operation.declare(scope, { file: { path: 'result.txt' } }),
+        ).resolves.toEqual({ declarationHandle: expect.any(String) });
       },
     );
   });
