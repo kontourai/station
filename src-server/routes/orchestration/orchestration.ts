@@ -8631,10 +8631,18 @@ export function createOrchestrationRoutes(
 
   // Native-SDK chat refresh: the persisted events projected into conversation
   // messages (same shape ACP/internal return), via the shared projection.
-  const sessionOutputsUnavailable = (c: Context, status: 404 | 503 = 404) => {
+  const sessionOutputsUnavailable = (
+    c: Context,
+    status: 404 | 503 = 404,
+    code?: 'session-output-changed',
+  ) => {
     c.header('Cache-Control', 'private, no-store');
     return c.json(
-      { success: false, error: 'Session outputs unavailable' },
+      {
+        success: false,
+        error: 'Session outputs unavailable',
+        ...(code ? { code } : {}),
+      },
       status,
     );
   };
@@ -8688,7 +8696,11 @@ export function createOrchestrationRoutes(
           orchestrationService.canUserReadSession(sessionId, authority),
       });
       if (outcome?.status === 'unavailable')
-        return sessionOutputsUnavailable(c, 503);
+        return sessionOutputsUnavailable(
+          c,
+          503,
+          outcome.changed && 'session-output-changed',
+        );
       if (outcome?.status !== 'found') return sessionOutputsUnavailable(c);
       if (
         deps.isRequestPrincipalCurrent?.(c.req.raw) !== true ||

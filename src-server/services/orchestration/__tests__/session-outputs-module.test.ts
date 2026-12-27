@@ -489,6 +489,65 @@ describe('SessionOutputsModule', () => {
     });
   });
 
+  test.each([
+    ['was edited', (path: string) => writeFileSync(path, 'no')],
+    ['was deleted', (path: string) => rmSync(path)],
+    [
+      'became a folder',
+      (path: string) => {
+        rmSync(path);
+        mkdirSync(path);
+      },
+    ],
+  ])(
+    'tells a delivered file that %s from one it cannot read, and logs why',
+    async (_, change) => {
+      const root = mkdtempSync(join(tmpdir(), 'station-output-inspection-'));
+      directories.push(root);
+      const path = join(root, 'report.txt');
+      writeFileSync(path, 'ok');
+      change(path);
+      const reportUnavailable = vi.fn();
+      let workspace: string | undefined = root;
+      const module = createSessionOutputsModule({
+        eventStore: source([
+          row(0, {
+            kind: 'workspace-file',
+            relativePath: 'report.txt',
+            digest: createHash('sha256').update('ok').digest('hex'),
+            length: 2,
+          }),
+        ]) as any,
+        canReadSession: () => true,
+        workspaceForSession: () => workspace,
+        reportUnavailable,
+      });
+      const inspect = () =>
+        module.inspect({
+          sessionId: 'session-a',
+          eventId: 'event-0',
+          authority,
+          current: () => true,
+        });
+      await expect(inspect()).resolves.toEqual({
+        status: 'unavailable',
+        changed: true,
+      });
+      workspace = undefined;
+      await expect(inspect()).resolves.toEqual({ status: 'unavailable' });
+      expect(reportUnavailable.mock.calls).toEqual([
+        [
+          { action: 'inspect', sessionId: 'session-a', eventId: 'event-0' },
+          expect.any(Error),
+        ],
+        [
+          { action: 'inspect', sessionId: 'session-a', eventId: 'event-0' },
+          new Error('the chat has no working folder'),
+        ],
+      ]);
+    },
+  );
+
   test('keeps only an exact file declaration in the Task-owned workspace', async () => {
     const root = mkdtempSync(join(tmpdir(), 'station-output-keep-'));
     directories.push(root);

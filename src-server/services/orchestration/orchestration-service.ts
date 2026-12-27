@@ -4261,6 +4261,14 @@ export class OrchestrationService {
       workspaceForSession: (threadId) =>
         this.sessionReadModel.get(threadId)?.cwd ??
         this.options.eventStore?.readSessionByThread(threadId)?.cwd,
+      reportUnavailable: ({ action, sessionId, eventId }, error) => {
+        this.options.logger.warn('What an agent delivered could not be read', {
+          action,
+          threadId: sessionId,
+          ...(eventId ? { eventId } : {}),
+          error: errorMessage(error),
+        });
+      },
       ...(this.options.nativeDeclaredPullRequestResolver
         ? {
             pullRequestResolver: this.options.nativeDeclaredPullRequestResolver,

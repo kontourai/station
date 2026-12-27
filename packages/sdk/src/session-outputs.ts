@@ -52,7 +52,11 @@ export function useSessionOutputInspection(
           { signal, requestScope: config?.requestScope },
         );
       } catch (error) {
-        if (!signal?.aborted) revoke();
+        // 503: this reader may see it, and Station could not read it now.
+        const refused = !(
+          error instanceof SessionOutputsRequestError && error.status === 503
+        );
+        if (refused && !signal?.aborted) revoke();
         throw error;
       }
     },

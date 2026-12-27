@@ -215,7 +215,8 @@ Otherwise, choose **⋯** then **Chat inventory** in the chat header. Pick a gro
 then **View details** on an item to read the authored message, attachment
 metadata, or recorded tool result. **Recorded origin** identifies the Session,
 turn and event; **Open session** opens the surrounding work. Output rows keep
-their **Inspect output** action. Items that cannot be read show an unavailable
+their **Inspect output** action. If a delivered file was changed, moved or
+deleted since, the window says so. Items that cannot be read show an unavailable
 state rather than an empty result. For a single answer, choose **Basis** from
 its footer on desktop or its **⋯** menu on a phone.
 

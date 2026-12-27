@@ -1,12 +1,15 @@
 import type { StationBasisPaneRequestScope } from '@kontourai/station-basis-pane/station-basis-pane';
 import type { StationSessionOutputRow } from '@kontourai/station-contracts/session-inventory';
-import { useSessionOutputInspection } from '@kontourai/station-sdk/session-outputs';
+import {
+  SessionOutputsRequestError,
+  useSessionOutputInspection,
+} from '@kontourai/station-sdk/session-outputs';
 import { useEffect, useMemo } from 'react';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../components/ResponsiveDialogSurface';
-import { SkeletonBlock } from '../components/state';
+import { ErrorState, SkeletonBlock } from '../components/state';
 
 export function SessionOutputInspector({
   row,
@@ -45,9 +48,16 @@ export function SessionOutputInspector({
     },
     [imageUrl],
   );
+  // Station answered, and could not read the file: that is said here. Any other
+  // refusal may mean that this reader lost access, so the window closes.
+  const { error } = inspection;
+  const unreadable =
+    error instanceof SessionOutputsRequestError && error.status === 503;
+  const changed = unreadable && error.code === 'session-output-changed';
+  const closes = !!error && !unreadable;
   useEffect(() => {
-    if (inspection.error) onUnavailable();
-  }, [inspection.error, onUnavailable]);
+    if (closes) onUnavailable();
+  }, [closes, onUnavailable]);
   return (
     <ResponsiveDialogSurface
       layer="dialog"
@@ -63,11 +73,26 @@ export function SessionOutputInspector({
       {inspection.isLoading ? (
         <SkeletonBlock count={3} label="Loading output" />
       ) : null}
-      {inspection.error ? (
-        <p role="alert">This output is unavailable.</p>
+      {closes ? <ErrorState title="This output is unavailable." /> : null}
+      {changed ? (
+        <ErrorState
+          title="This isn't the file the agent delivered any more"
+          description="It was changed, moved or deleted since. Ask the agent for it again."
+        />
+      ) : unreadable ? (
+        <ErrorState
+          title="Station couldn't open this file"
+          description="Try again. If it keeps happening, Station's log says why."
+          onRetry={() => void inspection.refetch()}
+          retrying={inspection.isFetching}
+        />
       ) : null}
       {inspection.data?.kind === 'metadata' ? (
-        <p>Metadata only. This pull request is live external state.</p>
+        <p>
+          {row.output.descriptor.kind === 'pull-request'
+            ? 'Metadata only. This pull request is live external state.'
+            : "There's no preview for this kind of file. Keep it in a Task to download it."}
+        </p>
       ) : null}
       {inspection.data?.kind === 'text' ? (
         <pre className="session-output-inspector__text">

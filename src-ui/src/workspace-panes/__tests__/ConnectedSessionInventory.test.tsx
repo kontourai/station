@@ -3,6 +3,7 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { SessionInventoryProjection } from '@kontourai/station-contracts/session-inventory';
+import { SessionOutputsRequestError } from '@kontourai/station-sdk/session-outputs';
 import { chromium, expect as expectPlaywright } from '@playwright/test';
 import {
   act,
@@ -54,7 +55,8 @@ vi.mock('@kontourai/station-sdk/session-inventory', async (importOriginal) => ({
   useSessionInventoryQuery: (...args: unknown[]) => hooks.inventory(...args),
   useSessionInventoryGroupPage: (...args: unknown[]) => hooks.page(...args),
 }));
-vi.mock('@kontourai/station-sdk/session-outputs', () => ({
+vi.mock('@kontourai/station-sdk/session-outputs', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useSessionOutputInspection: (...args: unknown[]) => hooks.inspection(...args),
 }));
 vi.mock('@kontourai/station-sdk', () => ({
@@ -935,6 +937,63 @@ describe('ConnectedSessionInventory', () => {
         expect.objectContaining({ enabled: true, requestScope }),
       ),
     );
+  });
+
+  test.each([
+    [
+      'changed since',
+      'session-output-changed',
+      "This isn't the file the agent delivered any more",
+      false,
+    ],
+    ['not readable now', undefined, "Station couldn't open this file", true],
+  ])(
+    'says in the open window when a delivered file is %s',
+    async (_, code, words, retry) => {
+      configure();
+      const refetch = vi.fn();
+      const error = new SessionOutputsRequestError(503);
+      Object.assign(error, { code });
+      hooks.inspection.mockReturnValue({ error, isLoading: false, refetch });
+      render(
+        <ConnectedSessionInventory
+          sessionId="session"
+          currentProjectId="project"
+        />,
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Outputs 2+, at least 2 items' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Inspect output' }));
+      const window = await screen.findByRole('dialog', {
+        name: 'Session output',
+      });
+      expect(within(window).getByText(words)).toBeTruthy();
+      const again = within(window).queryByRole('button', { name: 'Retry' });
+      expect(!!again).toBe(retry);
+      if (again) fireEvent.click(again);
+      expect(refetch).toHaveBeenCalledTimes(retry ? 1 : 0);
+    },
+  );
+
+  test('closes the window when this reader lost access to the output', async () => {
+    configure();
+    hooks.inspection.mockReturnValue({
+      error: new SessionOutputsRequestError(404),
+      isLoading: false,
+    });
+    render(
+      <ConnectedSessionInventory
+        sessionId="session"
+        currentProjectId="project"
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Outputs 2+, at least 2 items' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect output' }));
+    await waitFor(() => expect(hooks.inspection).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   test('keeps only in the explicitly selected Task with the captured authority', async () => {
