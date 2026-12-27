@@ -82,7 +82,7 @@ export function SessionOutputInspector({
       ) : unreadable ? (
         <ErrorState
           title="Station couldn't open this file"
-          description="Try again. If it keeps happening, Station's log says why."
+          description="Try again, or ask the agent for it again."
           onRetry={() => void inspection.refetch()}
           retrying={inspection.isFetching}
         />
