@@ -14,6 +14,85 @@ import {
 auditedTest.describe('Command palette real shell qualification', () => {
   auditedTest.setTimeout(LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS + 30_000);
 
+  for (const [choice, destination] of [
+    ['Settings link', '/settings?view=appearance'],
+    ['left panel', '/customize'],
+    ['command palette', '/automations'],
+  ] as const) {
+    auditedTest(
+      `navigation after dialog close via ${choice}`,
+      async ({ page }) => {
+        const start = '/settings?view=keyboard-shortcuts';
+        await page.goto(start);
+        await waitForLocalUiAccessReadiness(page);
+        await expect(
+          page.getByText('Open command palette', { exact: true }),
+        ).toBeVisible();
+        await page.keyboard.press('ControlOrMeta+/');
+        const close = page.getByRole('button', {
+          name: 'Close keyboard shortcuts',
+        });
+        await expect(close).toBeVisible();
+
+        // Hold only the cleanup Back. Chromium still owns every traversal and popstate.
+        const back = await page.evaluateHandle(() => {
+          const original = history.back.bind(history);
+          let pending = false;
+          history.back = () => {
+            history.back = original;
+            pending = true;
+          };
+          return {
+            pending: () => pending,
+            release: () =>
+              new Promise<void>((resolve) => {
+                const settled = (event: PopStateEvent) => {
+                  if (
+                    !event.isTrusted ||
+                    history.state?.__stationDialog ||
+                    history.state?.__stationDialogClosed
+                  )
+                    return;
+                  window.removeEventListener('popstate', settled);
+                  resolve();
+                };
+                window.addEventListener('popstate', settled);
+                original();
+              }),
+          };
+        });
+        await close.click();
+        await expect(close).toBeHidden();
+        expect(await back.evaluate((step) => step.pending())).toBe(true);
+
+        if (choice === 'Settings link') {
+          await page
+            .getByRole('link', { name: 'Appearance', exact: true })
+            .click();
+        } else if (choice === 'left panel') {
+          await page
+            .getByRole('navigation', { name: 'Primary navigation' })
+            .getByRole('button', { name: /^Customize(?:, needs attention)?$/ })
+            .click();
+        } else {
+          await page.keyboard.press('ControlOrMeta+k');
+          const palette = page.getByRole('dialog', { name: 'Command palette' });
+          await palette
+            .getByRole('combobox', { name: /Search commands/ })
+            .fill('Automations');
+          await palette.getByRole('option', { name: /^Automations/ }).click();
+        }
+        await back.evaluate((step) => step.release());
+        await expect(page).toHaveURL(destination);
+        await page.goBack();
+        await expect(page).toHaveURL(start);
+        await expect(close).toBeHidden();
+        await page.goForward();
+        await expect(page).toHaveURL(destination);
+      },
+    );
+  }
+
   auditedTest(
     'ordinary registered shortcut opens and Escape restores focus',
     async ({ page }) => {
