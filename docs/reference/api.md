@@ -11217,9 +11217,12 @@ own bearer and nothing else:
 - The code request (`POST .../pairing/request`), the bearer exchange
   (`POST .../pairing/exchange` without cookie delivery) and the address check
   below carry no credential, so they need none.
+- `GET /.well-known/station/v1` needs none either: which Station answers, its
+  version and what it supports. Station tells that to everybody who asks. Only
+  this one read is meant; nothing below the path is.
 - Every other request is admitted only when it carries an `Authorization`
-  bearer: the compatibility handshake, the authority read and the `/api` routes,
-  same-origin or cross-origin. Its `Cookie` header is removed before anything
+  bearer: the authority read and the `/api` routes, same-origin or
+  cross-origin. Its `Cookie` header is removed before anything
   reads it, deployment-account authentication never runs for it, and a request
   with no bearer is refused (403 `origin_forbidden`, no CORS headers).
 - A same-origin browser read carries no `Origin`, so the address it was sent to

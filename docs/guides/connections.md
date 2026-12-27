@@ -441,9 +441,11 @@ When that request is handed to the application shell, the dialog's status line
 follows it: waiting for approval, then saved. Station checks compatibility and displays the destination's
 reported identity. That public response is not a signing-key trust decision.
 In a browser, the destination must permit the current page's exact origin
-through its existing `--allowed-origin` startup setting. (An address added on
-the destination's Station page lets a device there connect with a code; it does
-not let the page read the destination's identity before it holds a bearer.)
+through its existing `--allowed-origin` startup setting, or list it under
+**Allowed addresses** on the destination's Station page. A page on a listed
+address can read which Station answers, its version and what it supports, and
+connect with a code there; everything else it does needs the device's own
+access.
 HTTPS pages may also block an HTTP destination. If identification fails, no access request has been
 submitted. Use the native app or open the destination directly for Device
 pairing when the browser cannot read its response. The current receiver also

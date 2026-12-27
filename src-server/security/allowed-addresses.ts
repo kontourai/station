@@ -2,11 +2,11 @@
  * The web addresses an operator has added to this Station's allowed list.
  *
  * An allowed address is a browser origin whose pages may pair a device with
- * this Station using a code. It is pairing-only: the origin policy
- * (`createStationOriginPolicy`) hands it to the code request, the bearer
- * exchange and the address check, and to nothing else. Credentialed CORS, the
- * WebSocket listeners and every cookie-backed route read the plain policy, so
- * a page on an added address cannot call the API. The start-up list
+ * this Station using a code. The origin policy (`createStationOriginPolicy`)
+ * hands it to the code request, the bearer exchange, the address check and the
+ * public handshake; everything else needs the device's own bearer. Credentialed
+ * CORS, the WebSocket listeners and every cookie-backed route read the plain
+ * policy. The start-up list
  * (`ALLOWED_ORIGINS` and the `--allowed-origin` flag) is read-only and always
  * wins: removing a stored address never removes one set at start-up.
  *
