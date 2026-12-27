@@ -1,14 +1,8 @@
-import {
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { RECORDED_CHANGES_MIGRATION } from '../../../domain/migrations/035-recorded-changes.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { createSqliteRecordedChangesStore } from '../../orchestration/recorded-changes-store.js';
@@ -40,15 +34,16 @@ const chainOf = (
   task: { id: string; createdAt: string },
 ) => store.chain({ task });
 
+// Before the hook below: hooks run last to first, and the database closes first.
+const makeTempDir = trackTempDirs();
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), 'station-task-record-'));
+  home = makeTempDir('station-task-record-');
   db = new DatabaseSync(':memory:');
   db.exec(RECORDED_CHANGES_MIGRATION);
 });
 
 afterEach(() => {
   db.close();
-  rmSync(home, { recursive: true, force: true });
 });
 
 describe('who changed a Task', () => {
