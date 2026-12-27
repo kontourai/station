@@ -74,10 +74,9 @@ type DiffCommentSide = DiffComment['side'];
  * into the diff's shadow root where a page rule cannot. The library also
  * fades the missing newline note to 60%, too faint over the change tints.
  */
-export const STATION_DIFF_CSS = `
-  [data-metadata] > [data-additions-count], [data-metadata] > [data-deletions-count] { display: none; }
-  [data-no-newline] > span { opacity: 1; color: var(--text-secondary); }
-`;
+export const STATION_DIFF_CSS =
+  '\n  [data-metadata] > [data-additions-count], [data-metadata] > [data-deletions-count] { display: none; }' +
+  '\n  [data-no-newline] > span { opacity: 1; color: var(--text-secondary); }\n';
 
 /** Metadata carried on each annotated diff line: its comments + composer flag. */
 interface DiffCommentAnnotation {
