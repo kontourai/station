@@ -519,11 +519,13 @@ function newChatOrderKey(agent: AgentData): string {
  * of that engine's own Agents stands in for it, or the alias cannot start and
  * an Agent someone authored runs on the same engine connection (the
  * archive#3027(c) dead row). A runnable alias stays: an authored Agent never
- * takes its engine away. One rule for the picker's rows and the fixed order,
- * so the default for new chats is always a row the picker shows.
+ * takes its engine away, and so does one that is a saved default: only an app
+ * that stands in for it takes its place. One rule for the picker's rows and the
+ * fixed order, so the default for new chats is always a row the picker shows.
  */
 export function aliasFoldedAway(
   agents: Iterable<AgentData>,
+  savedDefaults: readonly (string | undefined)[] = [],
 ): (agent: AgentData) => boolean {
   const engineOwned = new Set<string>();
   const anyBound = new Set<string>();
@@ -539,14 +541,16 @@ export function aliasFoldedAway(
     if (!agent.engineDefault || !connectionId) return false;
     return (
       engineOwned.has(connectionId) ||
-      (anyBound.has(connectionId) && !agentRunnability(agent).runnable)
+      (anyBound.has(connectionId) &&
+        !agentRunnability(agent).runnable &&
+        !savedDefaults.includes(agent.slug))
     );
   };
 }
 
 /**
- * The row that shows the Station's default for new chats among `agents`: the
- * stored Agent itself, or, when it is an engine's alias row that another of
+ * The row that shows a saved default (the Station's for new chats, or a
+ * Project's) among `agents`: the stored Agent itself, or, when it is an engine's alias row that another of
  * that engine's own Agents now stands in for, that Agent (the row the menu
  * shows in its place). The stored record is left as it is.
  */
@@ -558,7 +562,7 @@ export function newChatDefaultRow(
   const stored = agents.find((agent) => agent.slug === storedSlug);
   const connectionId = stored?.execution?.agentConnectionId;
   if (!stored?.engineDefault || !connectionId) return storedSlug;
-  if (!aliasFoldedAway(agents)(stored)) return storedSlug;
+  if (!aliasFoldedAway(agents, [storedSlug])(stored)) return storedSlug;
   const standIns = agents
     .filter(
       (agent) =>
@@ -572,6 +576,13 @@ export function newChatDefaultRow(
           Number(agentRunnability(a).runnable) || a.slug.localeCompare(b.slug),
     );
   return standIns[0]?.slug ?? storedSlug;
+}
+
+/** Station is updating its Agents, and this one is back in a moment. */
+export function agentIsUpdating(agent: AgentData): boolean {
+  return (
+    !agentRunnability(agent).runnable && agent.unavailableFix?.kind === 'none'
+  );
 }
 
 /** The runnable Agents the fixed order can pick, in that order. */
@@ -633,6 +644,7 @@ export function resolveNewChatDefaultSelection({
   lastChosenModelByBinding = {},
   preferredAgentSlug,
   keepPreferred = false,
+  agentsUpdating = false,
 }: {
   flatList: AgentData[];
   /**
@@ -650,6 +662,8 @@ export function resolveNewChatDefaultSelection({
   preferredAgentSlug?: string;
   /** It is a saved default: no other Agent takes its place while it can't start. */
   keepPreferred?: boolean;
+  /** Station is updating its Agents: the list may still lack some. */
+  agentsUpdating?: boolean;
   lastChosenModelByBinding?: LastChosenModelMap;
 }) {
   const preferredAgent = preferredAgentSlug
@@ -670,9 +684,7 @@ export function resolveNewChatDefaultSelection({
   // waits for the saved default, whichever Agent is back first.
   const defaultUpdating =
     keepPreferred &&
-    preferredAgent !== undefined &&
-    !agentRunnability(preferredAgent).runnable &&
-    preferredAgent.unavailableFix?.kind === 'none';
+    (preferredAgent ? agentIsUpdating(preferredAgent) : agentsUpdating);
   const agent = defaultUpdating
     ? undefined
     : preferredAgent &&
@@ -715,7 +727,9 @@ export function resolveNewChatDefaultSelection({
     /** Several could start, whether or not something says which. */
     severalReady: !onlyOne && runnable.length > 1,
     missingPreferredAgentSlug:
-      preferredAgentSlug && !preferredAgent ? preferredAgentSlug : undefined,
+      preferredAgentSlug && !preferredAgent && !defaultUpdating
+        ? preferredAgentSlug
+        : undefined,
     effectiveModel: guaranteeConcreteModel(effectiveModel),
   };
 }
@@ -824,6 +838,7 @@ export function buildNewChatModalViewModel({
   selectedProjectAgentFilter,
   providerManagedAgentSlugs = [],
   recentSlugs,
+  savedDefaults,
 }: {
   agents: AgentData[];
   projects: ProjectMetadata[];
@@ -837,6 +852,8 @@ export function buildNewChatModalViewModel({
   layoutIcon?: string;
   providerManagedAgentSlugs?: AgentId[];
   recentSlugs: string[];
+  /** The Project's and the Station's saved default, whose rows stay. */
+  savedDefaults?: readonly (string | undefined)[];
 }): NewChatModalViewModel {
   const contextOptions = buildContextOptions(projects);
   const filteredContextOptions = filterContextOptions(
@@ -877,7 +894,10 @@ export function buildNewChatModalViewModel({
   // also uses). Purely derived state: deleting that Agent un-hides the alias
   // on the next build. Derived from the pre-search eligible set so typing a
   // query matching only the alias cannot resurrect it.
-  const isDemotedAliasRow = aliasFoldedAway(eligibleAgents.values());
+  const isDemotedAliasRow = aliasFoldedAway(
+    eligibleAgents.values(),
+    savedDefaults,
+  );
   const filtered = [...eligibleAgents.values()].filter(
     (agent) =>
       !isDemotedAliasRow(agent) &&

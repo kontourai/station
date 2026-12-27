@@ -1004,6 +1004,35 @@ describe('an Agent that is not set up is never selected for you', () => {
     }
   }, 30_000);
 
+  test('while Station updates its Agents, both boxes say calmly that they look, with no setup for another Agent', async () => {
+    state.config = { newChatDefault: { agent: 'claude', reason: 'chosen' } };
+    const updating = {
+      ...CLAUDE,
+      available: false,
+      unavailableReason: 'Station is updating its agents.',
+      unavailableFix: { kind: 'none' },
+    } as unknown as AgentData;
+    state.agents = [updating, MUSE];
+    const { dock, home, dockSelect } = renderBoth();
+    for (const box of [screen.getByTestId('home'), dock()]) {
+      expect(
+        within(box).getByRole('status', {
+          name: 'Checking which Agent will start',
+        }),
+      ).toBeTruthy();
+      expect(box.textContent).not.toContain('Choose agent');
+      expect(box.textContent).not.toContain('Muse Code');
+    }
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(
+      within(dock()).queryByRole('region', { name: 'Set up an engine' }),
+    ).toBeNull();
+    expect(
+      home().queryByRole('region', { name: 'Set up an engine' }),
+    ).toBeNull();
+    expect(dockSelect).not.toHaveBeenCalled();
+  });
+
   test('a start that would use the saved default by itself opens the draft instead, with the message kept', async () => {
     state.config = { newChatDefault: { agent: 'muse', reason: 'chosen' } };
     state.agents = [CLAUDE, MUSE];
