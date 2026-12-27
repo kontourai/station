@@ -81,6 +81,8 @@ export const DEFAULT_TIMINGS = Object.freeze({
   ownStopTimeoutMs: 60_000,
   handoffAckMs: 15_000,
   preparedTimeoutMs: 240_000,
+  /** One trial in all, however much it moves: Station is away meanwhile. */
+  trialLimitMs: 4 * 60 * 60_000,
   /** Without progress, not in all (`waitForCommand`). */
   homeSnapshotTimeoutMs: 30 * 60_000,
   // Self-supervision (see selfSupervised): the first relaunch waits what
@@ -279,6 +281,22 @@ function statePaths(installRoot) {
     lock: join(runtime, SERVICE_STATE_LOCK),
     backups: join(runtime, 'update-backups'),
   };
+}
+
+/** A count within one step is written to the record this often at most. */
+const STEP_TELL_MS = 2_000;
+
+/** A step as the supervisor names it (`onBootProgress`), or none. */
+function stepOf(at) {
+  const count = (value) => (Number.isSafeInteger(value) ? value : undefined);
+  return typeof at?.step === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(at.step)
+    ? { step: at.step, done: count(at.done), total: count(at.total) }
+    : undefined;
+}
+
+/** What an update's record keeps once it is over, for whoever tells of it. */
+function historyOf({ startedAt, backedUpAt, trialStartedAt }) {
+  return { startedAt, backedUpAt, trialStartedAt };
 }
 
 function validUpdate(update, activeVersion) {
@@ -957,6 +975,7 @@ class Launcher {
       {
         cwd: paths.dir,
         stdio: ['ignore', 'inherit', 'inherit'],
+        env: { ...process.env, STATION_SERVICE_LAUNCHER_STOP: '1' },
         timeout: this.timings.ownStopTimeoutMs,
         windowsHide: true,
       },
@@ -1116,6 +1135,7 @@ class Launcher {
       this.enqueue(() => this.onExit(managed, code, signal)),
     );
     if (role === 'trial') {
+      this.trialEndsAt = Date.now() + this.timings.trialLimitMs;
       this.timer = setTimeout(
         () => this.enqueue(() => this.onPreparedTimeout(managed)),
         this.timings.preparedTimeoutMs,
@@ -1265,7 +1285,9 @@ class Launcher {
       return;
     }
     if (update.phase === 'stopping') {
-      update = { ...update, phase: 'backing-up' };
+      // `at` can be there after a launcher that died while it stopped a
+      // version that didn't answer.
+      update = { ...update, phase: 'backing-up', at: undefined };
       this.persist({ ...this.state, update });
     }
     try {
@@ -1293,7 +1315,16 @@ class Launcher {
       return;
     }
     crashPoint('backup');
-    update = { ...update, phase: 'trial', attempts: update.attempts + 1 };
+    const at = new Date().toISOString();
+    update = {
+      ...update,
+      phase: 'trial',
+      attempts: update.attempts + 1,
+      // A trial that is tried again still has the first one's copy.
+      backedUpAt: update.backedUpAt ?? at,
+      trialStartedAt: at,
+      at: undefined,
+    };
     this.persist({ ...this.state, update }, 'attempt');
     try {
       this.startChild(update.targetVersion, 'trial', update);
@@ -1318,6 +1349,23 @@ class Launcher {
     if (message.type === 'prepared')
       await this.onPrepared(managed, message.updateId);
     if (message.type === 'progress') this.onProgress(managed, message);
+    if (message.type === 'start-failed') this.onStartFailed(managed, message);
+  }
+
+  /** Kept with the update, so that its end can say what the last start did. */
+  onStartFailed(managed, { updateId, says }) {
+    const update = this.state.update;
+    if (
+      managed.role !== 'trial' ||
+      update?.status !== 'pending' ||
+      update.id !== updateId ||
+      typeof says !== 'string'
+    )
+      return;
+    this.persist({
+      ...this.state,
+      update: { ...update, lastStart: says.slice(0, 300) },
+    });
   }
 
   /**
@@ -1325,7 +1373,7 @@ class Launcher {
    * database update is no failure. A version that starts over reports no more
    * progress (its supervisor sees to that), so it still runs out of time.
    */
-  onProgress(managed, { updateId, limitMs }) {
+  onProgress(managed, { updateId, limitMs, at }) {
     const update = this.state.update;
     if (
       managed.role !== 'trial' ||
@@ -1334,13 +1382,25 @@ class Launcher {
     )
       return;
     clearTimeout(this.timer);
+    this.tellStep(update, stepOf(at));
     const step = Number.isSafeInteger(limitMs)
       ? Math.min(Math.max(limitMs, 0), MAX_STEP_MS)
       : 0;
+    const left = this.trialEndsAt - Date.now();
     this.timer = setTimeout(
       () => this.enqueue(() => this.onPreparedTimeout(managed)),
-      this.timings.preparedTimeoutMs + step,
+      Math.max(0, Math.min(this.timings.preparedTimeoutMs + step, left)),
     );
+  }
+
+  /** For the page of whoever waits; a count now and then, not each one. */
+  tellStep(update, at) {
+    if (!at) return;
+    const now = Date.now();
+    if (update.at?.step === at.step && now < this.stepToldAt + STEP_TELL_MS)
+      return;
+    this.stepToldAt = now;
+    this.persist({ ...this.state, update: { ...update, at } });
   }
 
   async onUpdateRequest(managed, message) {
@@ -1410,7 +1470,14 @@ class Launcher {
         `${managed.version} did not confirm the liveness handoff; stopping it anyway`,
       );
     this.child = null;
+    // For the page of whoever waits. Not over a closed channel (Windows).
+    const onSilent = (said) => {
+      if (said?.type === 'stop-silent' && said.updateId === update.id)
+        this.tellStep(update, { step: 'silent' });
+    };
+    managed.process.on('message', onSilent);
     await this.terminate(managed);
+    managed.process.off('message', onSilent);
     if (this.stopping) return;
     await this.continueUpdate(update);
   }
@@ -1435,6 +1502,7 @@ class Launcher {
       targetVersion: update.targetVersion,
       ...(update.requestId ? { requestId: update.requestId } : {}),
       status: 'committed',
+      ...historyOf(update),
       attempts: update.attempts,
       finishedAt: new Date().toISOString(),
     };
@@ -1459,7 +1527,17 @@ class Launcher {
       update?.status !== 'pending'
     )
       return;
-    await this.rollBack(update, 'prepared-timeout', managed);
+    const hours = Math.round(this.timings.trialLimitMs / 3_600_000);
+    await this.rollBack(
+      Date.now() < this.trialEndsAt
+        ? update
+        : {
+            ...update,
+            lastStart: `The new version was still starting after ${hours} hours.`,
+          },
+      'prepared-timeout',
+      managed,
+    );
   }
 
   async onExit(managed, code, signal) {
@@ -1507,9 +1585,11 @@ class Launcher {
       // stopped: there is nothing to restore. After one, there is, and
       // nothing to restore it from (#2675 D review F7): the old version
       // starts on the home as it is, and the update is recorded as failed.
+      const touched = update.attempts > 0;
       this.finishRollback(
         update,
-        update.attempts > 0 ? 'backup-missing' : reason,
+        touched ? 'backup-missing' : reason,
+        touched ? 'no' : 'not-needed',
       );
       return;
     }
@@ -1534,10 +1614,11 @@ class Launcher {
       `--backup-dir=${backupDir}`,
       `--base=${this.home}`,
     ]);
-    this.finishRollback(update, reason);
+    this.finishRollback(update, reason, 'yes');
   }
 
-  finishRollback(update, reason) {
+  /** `restored`: whether the data from before the update was put back. */
+  finishRollback(update, reason, restored) {
     const backupDir = this.backupDir(update);
     const finished = {
       id: update.id,
@@ -1552,6 +1633,9 @@ class Launcher {
         ? 'failed'
         : 'rolled-back',
       reason,
+      ...(update.lastStart ? { lastStart: update.lastStart } : {}),
+      ...historyOf(update),
+      restored,
       attempts: update.attempts,
       finishedAt: new Date().toISOString(),
     };
@@ -1561,7 +1645,9 @@ class Launcher {
     );
     rmSync(backupDir, { recursive: true, force: true });
     pointCurrentAt(this.installRoot, update.fromVersion);
-    log(`update to ${update.targetVersion} ${finished.status}: ${reason}`);
+    log(
+      `update to ${update.targetVersion} ${finished.status}: ${reason}${update.lastStart ? ` (${update.lastStart})` : ''}`,
+    );
     this.startChild(update.fromVersion, 'active');
   }
 
@@ -1581,6 +1667,9 @@ class Launcher {
       ...(update.requestId ? { requestId: update.requestId } : {}),
       status: 'needs-operator',
       reason,
+      ...(update.lastStart ? { lastStart: update.lastStart } : {}),
+      ...historyOf(update),
+      restored: 'no',
       attempts: update.attempts,
       restoreAttempts,
       finishedAt: new Date().toISOString(),

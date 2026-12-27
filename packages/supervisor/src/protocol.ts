@@ -28,6 +28,8 @@ import { posix, win32 } from 'node:path';
 
 /** A core cannot start until an operator repairs its home or machine policy. */
 export const CORE_STARTUP_REFUSED_EXIT_CODE = 78;
+/** Another program has a port that the core needs. It may let go of it. */
+export const CORE_PORT_TAKEN_EXIT_CODE = 75;
 
 export const SUPERVISOR_PROTOCOL = Object.freeze({ major: 1, minor: 5 });
 
@@ -419,6 +421,15 @@ export const BOOT_STEP_LIMIT_MAX_MS = 30 * 60_000;
 export interface StartProgressMessage {
   readonly type: 'start.progress';
   readonly limitMs?: number;
+  /** Where it is, for a person who waits; absent for more time alone. */
+  readonly at?: StartStep;
+}
+
+/** One named step of a start, and how much of it is done, if it can count. */
+export interface StartStep {
+  readonly step: string;
+  readonly done?: number;
+  readonly total?: number;
 }
 
 export interface DrainProgressMessage {
