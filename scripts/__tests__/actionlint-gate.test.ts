@@ -4787,6 +4787,37 @@ describe('pull-request and merge-queue workflows restore shared caches only', ()
     return step;
   }
 
+  test.each([
+    'confirm-first',
+    'confirm-second',
+    'confirm-third',
+    'ios-verdict',
+  ])('refuses any extra step in the no-checkout job %s', (jobId) => {
+    const document = doc(IOS);
+    document.jobs[jobId].steps.push({ run: 'echo unexpected' });
+    expect(
+      persistentRunnerPolicyFindings([{ file: IOS, document }]),
+    ).toContainEqual(
+      expect.objectContaining({
+        jobId,
+        message: expect.stringContaining('explicitly check out'),
+      }),
+    );
+  });
+
+  test.each(['ios-second', 'ios-third'])(
+    'refuses an independent cache restore in %s',
+    (jobId) => {
+      const document = doc(IOS);
+      document.jobs[jobId].steps = structuredClone(
+        document.jobs[IOS_JOB].steps,
+      );
+      expect(cacheFindings(IOS, document)).toEqual([
+        { file: IOS, jobId, message: RESTORE },
+      ]);
+    },
+  );
+
   test('the reviewed iOS restore and the trusted warmer pass unchanged (false-positive control)', () => {
     // The restore is really there: without this, a deleted restore would make
     // the empty-findings assertion below vacuous.
@@ -4879,9 +4910,13 @@ describe('pull-request and merge-queue workflows restore shared caches only', ()
   ])('rejects %s in the listed iOS job', (_name, step) => {
     const document = doc(IOS);
     document.jobs[IOS_JOB].steps.push(structuredClone(step));
-    expect(cacheFindings(IOS, document)).toEqual([
-      { file: IOS, jobId: IOS_JOB, message: WRITE },
-    ]);
+    expect(cacheFindings(IOS, document)).toEqual(
+      [IOS_JOB, 'ios-second', 'ios-third'].map((jobId) => ({
+        file: IOS,
+        jobId,
+        message: WRITE,
+      })),
+    );
   });
 
   test('rejects a cache save in a merge-queue-only workflow outside the base-controlled set', () => {
@@ -4964,9 +4999,13 @@ describe('pull-request and merge-queue workflows restore shared caches only', ()
   ])('rejects a restore not pinned to the reviewed SHA (%s)', (uses) => {
     const document = doc(IOS);
     iosRestoreStep(document).uses = uses;
-    expect(cacheFindings(IOS, document)).toEqual([
-      { file: IOS, jobId: IOS_JOB, message: RESTORE },
-    ]);
+    expect(cacheFindings(IOS, document)).toEqual(
+      [IOS_JOB, 'ios-second', 'ios-third'].map((jobId) => ({
+        file: IOS,
+        jobId,
+        message: RESTORE,
+      })),
+    );
   });
 });
 
@@ -5069,7 +5108,10 @@ describe('untrusted-workflow cache policy follows callees and allowlists actions
       uses('kontourai/station/.github/actions/setup-verified-pnpm@').length,
     ).toBeGreaterThan(0);
     expect(uses('github/codeql-action/init@')).toHaveLength(1);
-    expect(uses('actions/cache/restore@')).toHaveLength(4);
+    // Three Chromium jobs and three aliases of one iOS restore.
+    const restores = uses('actions/cache/restore@');
+    expect(restores).toHaveLength(6);
+    expect(new Set(restores).size).toBe(4);
     // The one live untrusted -> reusable-workflow edge, and the cache it would
     // reach if its guard ever stopped excluding untrusted events.
     expect(docOf(workflows, CI).jobs['full-regression'].uses).toBe(`./${FULL}`);
@@ -5365,18 +5407,20 @@ describe('untrusted-workflow cache policy follows callees and allowlists actions
     for (const { file, document } of workflows) {
       if (!isUntrusted(document)) continue;
       for (const [jobId, job] of Object.entries(document.jobs)) {
-        for (const step of job.steps ?? []) {
+        for (const [index, step] of (job.steps ?? []).entries()) {
           if (!String(step.uses).startsWith('actions/setup-node@')) continue;
           checked += 1;
           expect(step.with?.['package-manager-cache'], `${file} ${jobId}`).toBe(
             false,
           );
+          // Mutating an anchored step affects every job that references it.
+          const expected = Object.entries(document.jobs)
+            .filter(([, candidate]) => candidate.steps?.includes(step))
+            .map(([jobId]) => ({ file, jobId, message: AUTO_CACHE }));
           for (const value of [undefined, true, 'true']) {
             const mutated = real();
-            const target = docOf(mutated, file).jobs[jobId].steps?.find(
-              (candidate) =>
-                String(candidate.uses).startsWith('actions/setup-node@'),
-            ) as Step;
+            const jobToMutate = docOf(mutated, file).jobs[jobId];
+            const target = jobToMutate.steps?.[index] as Step;
             if (value === undefined)
               delete target.with?.['package-manager-cache'];
             else
@@ -5384,7 +5428,7 @@ describe('untrusted-workflow cache policy follows callees and allowlists actions
                 'package-manager-cache'
               ] = value;
             expect(cacheFindings(mutated), `${file} ${jobId} ${value}`).toEqual(
-              [{ file, jobId, message: AUTO_CACHE }],
+              expected,
             );
           }
         }
