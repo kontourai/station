@@ -26482,8 +26482,9 @@ mod tests {
             ".station-profile-store-v1",
             STATION_PROFILE_STORE_GENESIS_SIGNATURE,
         );
-        let unfinished = ("config/profiles.json", "");
         let old_temporary = format!("config/.profiles-genesis-{id}.tmp");
+        // Not the list: one that cannot be read is only refused when it is read.
+        let unfinished = (old_temporary.as_str(), "");
         let shared_temporary = format!("config/profiles.json.{id}.tmp");
         let marker_temporary = format!(".station-profile-store-v1.{id}.tmp");
         let lay = |files: &[(&str, &str)]| {
