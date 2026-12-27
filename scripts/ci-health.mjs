@@ -200,9 +200,48 @@ export function classifyReentry(
     return 'passedUnchanged';
   return 'unresolvedUnchanged';
 }
+// A Mac that never starts can leave the run red even when its replacement
+// succeeds. Older workflows used the verdict name for the build itself.
+function queueFailures(groups, jobs) {
+  const ios = new Set(
+    groups
+      .flat()
+      .filter(
+        (run) =>
+          workflowFile(run) === 'build-ios.yml' ||
+          (run.path == null && run.name === 'PR: iOS build'),
+      )
+      .map(runKey),
+  );
+  const separate = new Set(
+    jobs
+      .filter(
+        (job) =>
+          job.name === 'iOS build attempt 1' && ios.has(job.health_run_key),
+      )
+      .map((job) => job.health_run_key),
+  );
+  const decisions = new Map();
+  for (const job of jobs) {
+    if (
+      job.name === 'build-ios-verification' &&
+      separate.has(job.health_run_key) &&
+      (job.conclusion === 'success' || jobFailed(job))
+    )
+      decisions.set(job.health_run_key, job);
+  }
+  const failures = groups.filter((group) =>
+    group.some((run) => {
+      const verdict = decisions.get(runKey(run));
+      return verdict ? jobFailed(verdict) : failed(run);
+    }),
+  );
+  return { failures, decisions };
+}
+
 // Report the earliest observed failing job once per failed queue branch.
 // Later aggregates and stopped siblings can repeat the same signal.
-function firstFailedJobs(groups, jobs) {
+function firstFailedJobs(groups, jobs, decisions) {
   const counts = new Map();
   for (const group of groups) {
     const attempts = new Map(group.map((run) => [runKey(run), run]));
@@ -210,6 +249,8 @@ function firstFailedJobs(groups, jobs) {
       .filter(
         (job) =>
           attempts.has(job.health_run_key) &&
+          (!decisions.has(job.health_run_key) ||
+            decisions.get(job.health_run_key) === job) &&
           jobFailed(job) &&
           Number.isFinite(time(job.completed_at)),
       )
@@ -229,7 +270,7 @@ function firstFailedJobs(groups, jobs) {
 
 export function mergeMetrics(runs, jobs, timelines, since, until) {
   const groups = groupRuns(runs, 'merge_group');
-  const failures = groups.filter((group) => group.some(failed));
+  const { failures, decisions } = queueFailures(groups, jobs);
   const prs = new Set(
     failures.flatMap((group) =>
       group.flatMap((r) => r.pull_requests.map((p) => p.number)),
@@ -301,7 +342,7 @@ export function mergeMetrics(runs, jobs, timelines, since, until) {
   return {
     groupsBuilt: groups.length,
     groupsFailed: failures.length,
-    firstFailedJobs: firstFailedJobs(failures, jobs),
+    firstFailedJobs: firstFailedJobs(failures, jobs, decisions),
     groupsCancelled: groups.filter((g) =>
       g.some((r) => r.conclusion === 'cancelled'),
     ).length,
@@ -1172,9 +1213,9 @@ export async function collectHealth(
         r.pull_requests = [...numbers].map((number) => ({ number }));
     }
     const failedPRs = new Set(
-      groupRuns(runs, 'merge_group')
-        .filter((g) => g.some(failed))
-        .flatMap((g) => g.flatMap((r) => r.pull_requests.map((p) => p.number))),
+      queueFailures(groupRuns(runs, 'merge_group'), jobs).failures.flatMap(
+        (g) => g.flatMap((r) => r.pull_requests.map((p) => p.number)),
+      ),
     );
     for (const pr of failedPRs)
       timelines[pr] = await pages(
