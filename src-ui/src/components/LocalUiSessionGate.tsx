@@ -17,7 +17,7 @@ import {
   subscribeBrowserRelayAccountScope,
 } from '../lib/browserRelayAccountScope';
 import { captureBrowserRelayRoute } from '../lib/browserRelayRouteBinding';
-import { clearAfterRefusal } from '../lib/clearAfterRefusal';
+import { clearAfterRefusal, keepSavedData } from '../lib/clearAfterRefusal';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { localManagementDestination } from '../lib/local-management-destination';
 import {
@@ -447,6 +447,15 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
       brokerRoute: relayRoute,
     });
   }, [refusedAt, relayRoute]);
+  const acceptedAt =
+    effectiveResolution?.kind === 'authenticated'
+      ? relayRoute
+        ? activeConnection?.url
+        : (identityReadBase.current ?? apiBase)
+      : undefined;
+  useEffect(() => {
+    if (acceptedAt) keepSavedData(acceptedAt);
+  }, [acceptedAt]);
   const noSession = relayRoute
     ? relayRefused
     : resolution?.kind === 'access-required';
@@ -510,7 +519,10 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
               'notice' in effectiveResolution
                 ? effectiveResolution.notice
                 : undefined,
-            stationAnswered: effectiveResolution.kind === 'access-required',
+            // Over a relay this screen also shows while it still asks.
+            stationAnswered:
+              effectiveResolution.kind === 'access-required' &&
+              (!relayRoute || relayRefused),
             onSessionEstablished: handleSessionEstablished,
             onRelayOnboardingChange: setRelayOnboardingOpen,
           }}
