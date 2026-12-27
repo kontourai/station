@@ -198,7 +198,11 @@ async function watchServer(driver: DirectWebDriver, scene: string) {
   result.states[scene] = states;
   const until = Date.now() + 90_000;
   while (Date.now() < until) {
-    const { desktopLogPath: _path, ...state } = await serverState(driver);
+    // A busy page may miss one question; the next one asks again.
+    const answer = await serverState(driver).catch(
+      (error): ServerState => ({ error: forPublic(String(error)) }),
+    );
+    const { desktopLogPath: _path, ...state } = answer;
     const known = JSON.stringify(state);
     if (known !== JSON.stringify(states.at(-1))) states.push(state);
     if (/running|failed/iu.test(state.phase ?? '')) return;

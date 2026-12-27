@@ -400,25 +400,35 @@ export class DirectWebDriver {
    * what the screen was.
    */
   async reportVisible(): Promise<'hidden' | 'visible'> {
+    let was: 'hidden' | 'visible' | undefined;
+    // One question, asked again until the app's page answers it: while the app
+    // boots a single one may time out, and what is set on the window's first,
+    // blank page is lost with it.
     await this.waitUntil(
-      () => this.execute(() => document.readyState !== 'loading'),
+      async () => {
+        was = await this.execute(() => {
+          if (
+            location.href === 'about:blank' ||
+            document.readyState === 'loading'
+          )
+            return undefined;
+          if (document.visibilityState !== 'hidden') return 'visible';
+          // Assigned, not written in a literal: a literal's `get:` is a named
+          // function, which the test runner wraps in a helper the page lacks.
+          const state: PropertyDescriptor = { configurable: true };
+          state.get = () => 'visible';
+          Reflect.defineProperty(document, 'visibilityState', state);
+          const hidden: PropertyDescriptor = { configurable: true };
+          hidden.get = () => false;
+          Reflect.defineProperty(document, 'hidden', hidden);
+          document.dispatchEvent(new Event('visibilitychange'));
+          return 'hidden';
+        });
+        return Boolean(was);
+      },
       { timeout: 60_000, timeoutMsg: 'The app page never loaded.' },
     );
-    return this.execute(() => {
-      const wasHidden = document.visibilityState === 'hidden';
-      if (wasHidden) {
-        // Assigned, not written in a literal: a literal's `get:` is a named
-        // function, which the test runner wraps in a helper the page lacks.
-        const state: PropertyDescriptor = { configurable: true };
-        state.get = () => 'visible';
-        Reflect.defineProperty(document, 'visibilityState', state);
-        const hidden: PropertyDescriptor = { configurable: true };
-        hidden.get = () => false;
-        Reflect.defineProperty(document, 'hidden', hidden);
-        document.dispatchEvent(new Event('visibilitychange'));
-      }
-      return wasHidden ? 'hidden' : 'visible';
-    });
+    return was!;
   }
 
   /** A base64 PNG of the WebView, so a claim about a render can be looked at. */
