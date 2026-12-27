@@ -201,3 +201,5 @@ if(Test-Path $logs){ Copy-Item $logs (Join-Path $Out 'app-logs') -Recurse -Error
 StopOurs
 [ordered]@{ part=$Part; version=$app.VersionInfo.ProductVersion; rows=$rows; failed=$problems } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $Out "result-$Part.json")
 if ($problems.Count) { exit 1 }
+# Not the result of the last program this script happened to call.
+exit 0

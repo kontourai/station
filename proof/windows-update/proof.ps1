@@ -152,3 +152,5 @@ $logs=Join-Path $env:LOCALAPPDATA 'io.kontourai.station.nightly\logs'; if(Test-P
 Clean
 [ordered]@{ attempt=$Attempt; from=$oldVersion; to=$newVersion; waitingLine=$script:shown.waiting; windowHungLooks=$script:hungFor; failed=$problems } | ConvertTo-Json | Tee-Object (Join-Path $Out "result-$Attempt.json")
 if ($problems.Count) { exit 1 }
+# Not the result of the last program this script happened to call.
+exit 0
