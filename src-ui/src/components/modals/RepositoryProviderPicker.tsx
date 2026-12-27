@@ -112,6 +112,9 @@ export function RepositoryProviderPicker({
             />
           ) : catalog.data ? (
             <>
+              <p className="editor-hint">
+                Signed in as {catalog.data.account.login}
+              </p>
               <label htmlFor={protocolId}>Clone protocol</label>
               <select
                 id={protocolId}

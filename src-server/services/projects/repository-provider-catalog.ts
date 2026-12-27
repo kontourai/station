@@ -139,6 +139,21 @@ export class RepositoryProviderCatalog {
         : undefined;
     }
   }
+  /** The account the list is read with, or nothing. */
+  async gitHubLogin(): Promise<string | undefined> {
+    try {
+      const { stdout } = await this.transport('gh', [
+        'api',
+        'user',
+        '--hostname',
+        'github.com',
+      ]);
+      return userSchema.parse(JSON.parse(stdout)).login;
+    } catch {
+      return undefined;
+    }
+  }
+
   async list(
     provider: RepositoryProvider,
     page: number,

@@ -1,7 +1,10 @@
 import { Hono } from 'hono';
 import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import type { GitHubSignInManager } from '../../../services/projects/github-sign-in.js';
+import type {
+  GitHubSignInManager,
+  GitHubSignOutResult,
+} from '../../../services/projects/github-sign-in.js';
 import { RepositoryAcquisitionService } from '../../../services/projects/repository-acquisition-service.js';
 import { RepositoryProviderCatalog } from '../../../services/projects/repository-provider-catalog.js';
 import { createRepositoryAcquisitionRoutes } from '../repository-acquisition-routes.js';
@@ -145,4 +148,73 @@ test('only the operator may start, read or end a GitHub sign-in', async () => {
   allowed = false;
   expect(stillAllowed()).toBe(false);
   await expect(answer.text()).rejects.toThrow('authorization ended');
+});
+
+test('signing out of GitHub is for the operator, names one account, and says why it did not happen', async () => {
+  let result: GitHubSignOutResult = 'signed-out';
+  const signOut = vi.fn(async () => result);
+  const manager = {
+    signOut,
+    view: async () => ({ signIn: null, gitKeepsOwnSignIn: false }),
+  };
+  const app = (mayOperate: () => boolean) =>
+    new Hono().route(
+      '/',
+      createRepositoryAcquisitionRoutes(
+        new RepositoryAcquisitionService(temp('github-sign-out-')),
+        mayOperate,
+        new RepositoryProviderCatalog(vi.fn()),
+        () => manager as unknown as GitHubSignInManager,
+      ),
+    );
+  const press = (target: Hono, body: unknown) =>
+    target.request('/repository-providers/github/sign-out', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  expect(
+    (
+      await press(
+        app(() => false),
+        { account: 'maya' },
+      )
+    ).status,
+  ).toBe(403);
+  for (const account of ['', '--help', 'a b', 'maya\n', undefined])
+    expect(
+      (
+        await press(
+          app(() => true),
+          { account },
+        )
+      ).status,
+    ).toBe(400);
+  expect(signOut).not.toHaveBeenCalled();
+
+  expect(
+    await (
+      await press(
+        app(() => true),
+        { account: 'maya' },
+      )
+    ).json(),
+  ).toEqual({
+    success: true,
+    data: { signIn: null, gitKeepsOwnSignIn: false },
+  });
+  expect(signOut).toHaveBeenCalledWith('maya', expect.any(Function));
+  for (const [outcome, status, code] of [
+    ['account-changed', 409, 'github_account_changed'],
+    ['failed', 503, 'github_sign_out_failed'],
+    ['not-allowed', 403, 'repository_operator_required'],
+  ] as const) {
+    result = outcome;
+    const answer = await press(
+      app(() => true),
+      { account: 'maya' },
+    );
+    expect(answer.status).toBe(status);
+    expect(await answer.json()).toMatchObject({ success: false, code });
+  }
 });

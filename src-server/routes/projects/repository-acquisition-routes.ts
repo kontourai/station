@@ -18,6 +18,11 @@ import {
 } from '../../services/projects/repository-provider-catalog.js';
 import { getBody, param, validate } from '../schemas/schemas.js';
 
+/** A GitHub login, as the list names it. */
+const githubSignOutSchema = z
+  .object({ account: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/) })
+  .strict();
+
 /** Acquisition uses this host's Git credentials; only its operator may invoke it. */
 export function createRepositoryAcquisitionRoutes(
   service: RepositoryAcquisitionService,
@@ -41,6 +46,43 @@ export function createRepositoryAcquisitionRoutes(
         c.json({ success: true, data: await manager.view() }),
         async () => mayOperateNow() && !c.req.raw.signal.aborted,
       );
+    },
+  );
+  app.post(
+    '/repository-providers/github/sign-out',
+    validate(githubSignOutSchema),
+    async (c) => {
+      const mayOperateNow = () => mayOperate(c.req.raw);
+      if (!mayOperateNow()) return denied(c);
+      const { account } = getBody(c) as z.infer<typeof githubSignOutSchema>;
+      const manager = signIn();
+      const result = await manager
+        .signOut(account, mayOperateNow)
+        .catch(() => 'failed' as const);
+      if (result === 'not-allowed' || !mayOperateNow()) return denied(c);
+      if (result === 'signed-out')
+        return guardProjectResponse(
+          c.json({ success: true, data: await manager.view() }),
+          async () => mayOperateNow() && !c.req.raw.signal.aborted,
+        );
+      return result === 'account-changed'
+        ? c.json(
+            {
+              success: false,
+              code: 'github_account_changed',
+              error: 'Another GitHub account is active now.',
+            },
+            409,
+          )
+        : c.json(
+            {
+              success: false,
+              code: 'github_sign_out_failed',
+              error:
+                "GitHub's tool couldn't sign out. Check the Station computer's internet connection, then try again.",
+            },
+            503,
+          );
     },
   );
   app.get('/repository-providers/:provider', async (c) => {

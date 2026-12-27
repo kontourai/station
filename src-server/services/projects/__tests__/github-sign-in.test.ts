@@ -21,6 +21,8 @@ class Program extends EventEmitter {
 
 let programs: Array<Program & { args: readonly string[] }>;
 let signedIn: Array<boolean | undefined>;
+/** The active account first; signing it out leaves the others. */
+let accounts: string[];
 let allowed: boolean;
 let deps: { [K in keyof GitHubSignInDeps]: GitHubSignInDeps[K] } & {
   changed: ReturnType<typeof vi.fn>;
@@ -31,9 +33,11 @@ beforeEach(() => {
   vi.useFakeTimers();
   programs = [];
   signedIn = [false, true];
+  accounts = ['maya', 'maya-work'];
   allowed = true;
   deps = {
     signedIn: async () => signedIn.shift(),
+    account: async () => accounts[0],
     gitReady: async () => true,
     gitKeepsOwn: async () => false,
     onlyForStation: async () => false,
@@ -309,5 +313,80 @@ describe('GitHubSignInManager', () => {
     programs[0].emit('exit', 0);
     await settle();
     expect(manager.status()?.phase).toBe('completed');
+  });
+});
+
+describe('signing out', () => {
+  /** How the tool ends each `auth logout`, in order. */
+  let ends: Array<{ code: number; says?: string; signsOut?: boolean }>;
+  beforeEach(() => {
+    ends = [{ code: 0, signsOut: true }];
+    deps.spawn = (_file, args) => {
+      const program = Object.assign(new Program(), { args });
+      programs.push(program);
+      queueMicrotask(async () => {
+        const end = ends.shift();
+        if (end?.signsOut) accounts.shift();
+        if (end?.says) program.stderr.write(end.says);
+        await Promise.resolve();
+        setTimeout(() => program.emit('exit', end?.code ?? 1), 1);
+      });
+      return program;
+    };
+  });
+  const signOut = async (account = 'maya') => {
+    const result = manager.signOut(account, () => allowed);
+    await vi.advanceTimersByTimeAsync(10);
+    return result;
+  };
+
+  test('names the account, and everything that remembers it asks again', async () => {
+    expect(await signOut()).toBe('signed-out');
+    expect(programs.map(({ args }) => args.join(' '))).toEqual([
+      'auth logout --hostname github.com --user maya',
+    ]);
+    expect(deps.changed).toHaveBeenCalledOnce();
+    expect((await manager.view()).signIn).toBeNull();
+  });
+
+  test('an older tool that knows one account only is asked without the name', async () => {
+    ends = [
+      { code: 1, says: 'unknown flag: --user\n' },
+      { code: 0, signsOut: true },
+    ];
+    expect(await signOut()).toBe('signed-out');
+    expect(programs[1].args.join(' ')).toBe(
+      'auth logout --hostname github.com',
+    );
+  });
+
+  test('another account than the one on the screen is never signed out', async () => {
+    accounts = ['maya-work', 'maya'];
+    expect(await signOut()).toBe('account-changed');
+    expect(programs).toEqual([]);
+  });
+
+  test.each([
+    [{ code: 1, says: 'error connecting to github.com' }],
+    [{ code: 0 }],
+  ])(
+    'an account that is still there was not signed out, whatever the tool said (%j)',
+    async (end) => {
+      ends = [end];
+      expect(await signOut()).toBe('failed');
+      expect(programs).toHaveLength(1);
+    },
+  );
+
+  test('nobody who has lost the right signs anybody out', async () => {
+    allowed = false;
+    expect(await signOut()).toBe('not-allowed');
+    expect(programs).toEqual([]);
+  });
+
+  test('without Git nothing starts', async () => {
+    deps.gitReady = async () => false;
+    expect(await signOut()).toBe('failed');
+    expect(programs).toEqual([]);
   });
 });
