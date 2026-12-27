@@ -38,6 +38,11 @@ import {
   isAccessRefusal,
 } from '../../services/projects/file-tree-service.js';
 import {
+  type GitName,
+  NAMES,
+  textOf,
+} from '../../services/projects/git-names.js';
+import {
   type LiveRepository,
   openLiveRepository,
   type ProjectRepositoryReadOptions,
@@ -50,7 +55,11 @@ import {
   usesJj,
   versionControlFact,
 } from '../../services/projects/version-control.js';
-import { readWorkspaceDiff } from '../../services/projects/workspace-diff-service.js';
+import {
+  filesChanged,
+  readWorkspaceDiff,
+  type UndrawnReason,
+} from '../../services/projects/workspace-diff-service.js';
 import { codingOps } from '../../telemetry/metrics.js';
 import { mapWithConcurrency } from '../../utils/bounded-async.js';
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
@@ -129,6 +138,10 @@ function codingExecNotGranted(request: Request) {
  * log, branches. Diff reads every changed file. Checkout writes the tree.
  */
 const GIT_QUICK_TIMEOUT_MS = 10_000;
+/** One answer about everything that has changed, all its readings together. */
+const CHANGES_DEADLINE_MS = 30_000;
+/** Of it, for the look at the list that says whether anything changed. */
+const LIST_AGAIN_MS = 5_000;
 const GIT_READ_TIMEOUT_MS = 20_000;
 const GIT_CHECKOUT_TIMEOUT_MS = 60_000;
 
@@ -153,6 +166,19 @@ function gitFailure(c: Context, error: unknown): Response {
       504,
     );
   }
+  if (
+    (error as { code?: unknown } | null)?.code ===
+    'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
+  )
+    return c.json(
+      {
+        success: false,
+        error:
+          'There are more changed files here than Station can list. Name what doesn’t belong in .gitignore, or commit some of them in a terminal.',
+        code: 'too-many-changes',
+      },
+      400,
+    );
   if (objectNotFetched(error)) {
     return c.json(
       {
@@ -247,6 +273,19 @@ async function discoverRepos(
   }
   await walk(workspace, 0);
   return roots;
+}
+
+/** What a patch leaves out, by name. Names that are no text are a number. */
+function namedUndrawn(undrawn: ReadonlyMap<GitName, UndrawnReason>) {
+  const reasons = new Map<string, UndrawnReason>();
+  for (const [name, reason] of undrawn) {
+    const path = textOf(name);
+    if (path !== null) reasons.set(path, reason);
+  }
+  return {
+    undrawn: [...reasons.keys()].sort(),
+    undrawnReasons: Object.fromEntries(reasons),
+  };
 }
 
 /** The `/repos` answer body for one workspace. */
@@ -1220,7 +1259,13 @@ export function createCodingRoutes(
   });
 
   app.get('/git/diff', async (c) => {
-    let shown: Awaited<ReturnType<typeof readCommitFiles>> | undefined;
+    let shown:
+      | Omit<Awaited<ReturnType<typeof readCommitFiles>>, 'changes'>
+      | undefined;
+    // For the whole answer, however often the repository has to be read.
+    const deadline = Date.now() + CHANGES_DEADLINE_MS;
+    // Only a caller that can say what is missing gets a partial patch.
+    const nameUndrawn = c.req.query('undrawn') === 'named';
     try {
       const location = await readLocation(
         c,
@@ -1235,29 +1280,68 @@ export function createCodingRoutes(
         location,
         { diff: '', files: [], nested: [], revision: null },
         async (repository) => {
-          // What Commit takes back. Read before the patch: if the folder
-          // changes in between, the revision is the older one, and a commit
-          // from this answer is refused rather than recording the unseen.
-          shown = await readCommitFiles(
-            repository.top,
-            async (args) =>
-              (
-                await execGit([...repository.repoArgs, ...args], {
-                  cwd: repository.top,
-                  encoding: 'utf-8',
-                  timeout: GIT_QUICK_TIMEOUT_MS,
-                  maxBuffer: 16 * 1024 * 1024,
-                })
-              ).stdout,
-          );
-          // Only a caller that can say what is missing gets a partial patch.
-          const nameUndrawn = c.req.query('undrawn') === 'named';
-          const { diff, undrawn } = await readWorkspaceDiff(
-            repository,
-            undefined,
-            { nameUndrawn },
-          );
-          return { diff, ...(nameUndrawn && { undrawn }), ...shown };
+          const list = () =>
+            readCommitFiles(
+              repository.top,
+              async (args) =>
+                (
+                  await execGit([...repository.repoArgs, ...args], {
+                    cwd: repository.top,
+                    ...NAMES,
+                    timeout: Math.max(
+                      1,
+                      Math.min(GIT_QUICK_TIMEOUT_MS, deadline - Date.now()),
+                    ),
+                    maxBuffer: 16 * 1024 * 1024,
+                  })
+                ).stdout,
+            );
+          for (let attempt = 1; ; attempt += 1) {
+            const began = Date.now();
+            // What Commit takes back. Read before the patch and after it: only
+            // when both are the same did the patch show this list. If they
+            // aren't, the older one stands here, and a commit from this answer
+            // is refused rather than recording the unseen.
+            const { changes, ...files } = await list();
+            shown = files;
+            const read = await readWorkspaceDiff(repository, undefined, {
+              nameUndrawn,
+              deadline: deadline - LIST_AGAIN_MS,
+            });
+            const changing =
+              read.changing || (await list()).revision !== files.revision;
+            // An agent writes there: once more, while there is time for it.
+            const again = 2 * (Date.now() - began);
+            if (changing && attempt < 3 && Date.now() + again < deadline)
+              continue;
+            if (!nameUndrawn) {
+              if (changing) throw filesChanged();
+              return { diff: read.diff, ...files };
+            }
+            const undrawn = new Map(read.undrawn);
+            // Every file of the list is shown or named.
+            for (const [name, status] of changes)
+              if (
+                // Added and removed again: nothing is left of it.
+                status !== 'AD' &&
+                !read.drawn.has(name) &&
+                !undrawn.has(name)
+              )
+                undrawn.set(
+                  name,
+                  changing
+                    ? 'changed'
+                    : /^[MADRCT]/.test(status)
+                      ? 'staged'
+                      : 'unclear',
+                );
+            return {
+              diff: read.diff,
+              ...namedUndrawn(undrawn),
+              ...(changing && { changing }),
+              ...files,
+            };
+          }
         },
       );
     } catch (e: unknown) {
