@@ -477,20 +477,23 @@ describe('PR Gallery verdict', () => {
     expect(result.out).not.toContain('title=Gallery verdict');
   });
 
-  it('does not blame the pull request when main could not be compared', () => {
-    const result = verdict({
-      COMPOSE: 'success',
-      CAPTURE: 'failure',
-      DIFF: 'skipped',
-      ASSERTIONS: 'skipped',
-      ATTRIBUTION: 'unattributed',
-    });
-    expect(result.status, result.out).toBe(1);
-    expect(result.out).toContain(
-      `could not compare it with main at ${sha}, so nothing says whether this pull request caused it`,
-    );
-    expect(result.out).not.toContain('attribution: pr');
-  });
+  it.each(['unattributed', ''])(
+    'does not blame the pull request when main could not be compared (%o)',
+    (ATTRIBUTION) => {
+      const result = verdict({
+        COMPOSE: 'success',
+        CAPTURE: 'failure',
+        DIFF: 'skipped',
+        ASSERTIONS: 'skipped',
+        ATTRIBUTION,
+      });
+      expect(result.status, result.out).toBe(1);
+      expect(result.out).toContain(
+        `could not compare it with main at ${sha}, so nothing says whether this pull request caused it`,
+      );
+      expect(result.out).not.toContain('fails the Gallery');
+    },
+  );
 
   it('stays red on a sample that main fails too, without blaming anybody', () => {
     const result = verdict({
@@ -502,9 +505,9 @@ describe('PR Gallery verdict', () => {
     });
     expect(result.status, result.out).toBe(1);
     expect(result.out).toContain(
-      `Main at ${sha} fails too on every screen compared with it, but not all failing screens were compared`,
+      `::error title=Gallery fails on main too::Nothing here points to this pull request: main at ${sha} fails the same way on every screen compared.`,
     );
-    expect(result.out).not.toContain('attribution: ');
+    expect(result.out).not.toContain('Gallery verdict');
   });
 
   it('says when it excuses a failure, and which main', () => {
@@ -762,7 +765,7 @@ describe('PR Gallery attributes a failure main already has', () => {
   });
 
   describe('with more failing screens than it compares', () => {
-    const names = Array.from({ length: 45 }, (_, index) => `s${index}`);
+    const names = Array.from({ length: 105 }, (_, index) => `s${index}`);
     const overlap = 'hit-target:overlap:left-panel';
     const sampled = (
       composed: unknown[],
@@ -794,11 +797,12 @@ describe('PR Gallery attributes a failure main already has', () => {
     it('says that main has it too, how many it compared, and stays red', () => {
       const result = sampled(names.map((name) => withFinding(name, overlap)));
       expect(result.output, result.out).toBe('verdict=sample\n');
-      const said =
-        'has this too on all 40 screens compared; the other 5 failing screen(s) were not compared.';
-      expect(result.out).toContain(said);
-      expect(result.summary).toContain(said);
-      expect(result.summary.match(/NOT COMPARED s\d+/g)).toHaveLength(5);
+      for (const place of [result.out, result.summary]) {
+        expect(place).toContain('Nothing here points to this pull request');
+        expect(place).toContain('on all 100 screens compared. The other 5');
+        expect(place).toContain('What to do: ');
+        expect(place.match(/NOT COMPARED s\d+: hit-target/g)).toHaveLength(5);
+      }
       expect(result.out).not.toContain('already on main');
     });
 
@@ -810,6 +814,18 @@ describe('PR Gallery attributes a failure main already has', () => {
       );
       expect(result.output, result.out).toBe('verdict=pr\n');
       expect(result.summary).toContain('INTRODUCED s33: overflow:document');
+    });
+
+    it('finds one new failure among 60 old ones, also of the same kind', () => {
+      const some = names.slice(0, 61);
+      const result = sampled(
+        some.map((name) => withFinding(name, overlap)),
+        (name) => (name === 's47' ? screen(name) : withFinding(name, overlap)),
+      );
+      expect(result.output, result.out).toBe('verdict=pr\n');
+      expect(result.summary).toContain(`INTRODUCED s47: ${overlap}`);
+      expect(result.summary.match(/INTRODUCED/g)).toHaveLength(1);
+      expect(result.summary.match(/ALSO ON MAIN/g)).toHaveLength(60);
     });
 
     it('says nothing is known when main could not be captured', () => {
@@ -1601,14 +1617,14 @@ describe('gallery-main-attribution decisions', () => {
     identity,
   });
   it('bounds the base capture and compares a sample past the bound', () => {
-    expect(DEFAULT_MAX_SCREENS).toBe(40);
-    const names = Array.from({ length: 41 }, (_, index) => `s${index}`);
+    expect(DEFAULT_MAX_SCREENS).toBe(100);
+    const names = Array.from({ length: 101 }, (_, index) => `s${index}`);
     const failures = names.map((name) => failure(name));
     expect(
-      planAttribution(failures.slice(0, 40), names, DEFAULT_MAX_SCREENS),
-    ).toEqual({ screens: names.slice(0, 40).sort(), uncompared: [] });
+      planAttribution(failures.slice(0, 100), names, DEFAULT_MAX_SCREENS),
+    ).toEqual({ screens: names.slice(0, 100).sort(), uncompared: [] });
     const plan = planAttribution(failures, names, DEFAULT_MAX_SCREENS);
-    expect(plan.screens).toHaveLength(40);
+    expect(plan.screens).toHaveLength(100);
     expect(plan.uncompared).toHaveLength(1);
     expect([...plan.screens, ...plan.uncompared].sort()).toEqual(
       [...names].sort(),

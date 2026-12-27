@@ -2441,11 +2441,12 @@ PRs red, while breaking the same screen another way stays red. A crash or
 test-level assertion with no failing screen, a failing screen `main` lacks, an
 incomplete capture, or an attribution that cannot run also stays red; when a
 tool failed or the capture is incomplete, the verdict says the failure was not
-compared with `main` instead of naming the PR. Of more than 40 failing screens
-the job compares 40, one for each different failure first. If `main` fails on
-all of them too, it stays red and says **Main has this too on all 40 screens
-compared**, with the number that was not compared; if `main` lacks one of the
-failures, that is the PR's. A PR failure hidden behind an earlier failing
+compared with `main` instead of naming the PR. Up to 100 failing screens are all
+compared. Of more, the job compares 100, one for each different failure first. If
+`main` lacks one of the compared failures, that is the PR's. If `main` has them
+all, the job stays red under **Gallery fails on main too**: it says that nothing
+points to the PR, lists every failure it did not compare, and what to do. The PR
+could still have broken one of those screens the same way as `main`. A PR failure hidden behind an earlier failing
 assertion in the same test is not seen until `main` is fixed, a different
 console error on an otherwise identical failure is not distinguished, and the
 excused screens get no pixel report. The base judge is authoritative for honest

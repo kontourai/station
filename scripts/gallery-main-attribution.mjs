@@ -12,8 +12,8 @@
 // screens to capture again on the bare base. It prints
 // `unattributable=<reason>` when that cannot settle it: no screen-level
 // failure (a test-level assertion), or a failing screen main does not have.
-// Of more than --max failing screens (default 40, about four minutes of
-// capture) it names a sample; the plan file lists the others as `uncompared`.
+// Of more than --max failing screens (default 100, about nine of the step's
+// 15 minutes) it names a sample; the plan file lists the others as `uncompared`.
 // A capture that is missing any of the requested screens or has unexpected
 // ones is an input error (below), said before anything in it is judged:
 // nothing tells whose fault the screens it never reached are. The plan file
@@ -46,7 +46,7 @@ import { dirname, join, resolve } from 'node:path';
 import { judge, readAllowlist } from './gallery-ui-findings.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
-export const DEFAULT_MAX_SCREENS = 40;
+export const DEFAULT_MAX_SCREENS = 100;
 const SCREEN_MAP = 'tests/gallery-screen-sources.json';
 const ALLOWLIST = 'tests/gallery-ui-findings.allowlist.json';
 const SHA = /^[0-9a-f]{40}$/;
@@ -426,23 +426,30 @@ function runPlan(options) {
 }
 
 /** A sample never excuses anything: it says what was compared, and stays red. */
-function reportSample(options, { verdict, alsoOnMain }, screens, uncompared) {
-  const others = `the other ${uncompared.length} failing screen(s) were not compared`;
+function reportSample(options, { verdict, alsoOnMain }, plan) {
+  const { screens, uncompared } = plan;
+  const open = new Set(uncompared);
+  const others = `The other ${uncompared.length} failing screen(s) were not compared.`;
   const said =
     verdict === 'main'
-      ? `Main at ${options['base-sha']} has this too on all ${screens.length} screens compared; ${others}.`
-      : `Main at ${options['base-sha']} does not have the lazy chunks that failed to download here, and ${others}, so nothing says whether this pull request caused the failures.`;
+      ? `Nothing here points to this pull request: main at ${options['base-sha']} fails the same way on all ${screens.length} screens compared. ${others} What to do: look through the lines NOT COMPARED for a screen this pull request changes. If there is none, the failures are main's to fix, and this check does not stop the merge.`
+      : `Main at ${options['base-sha']} does not have the lazy chunks that failed to download here. ${others} So nothing says whether this pull request caused the failures. What to do: run this check again.`;
   const lines = [
-    said,
+    ...listFailures(plan.failures.filter(({ screen }) => open.has(screen))).map(
+      (line) => `NOT COMPARED ${line}`,
+    ),
     ...listFailures(alsoOnMain).map((line) => `ALSO ON MAIN ${line}`),
-    ...uncompared.map((name) => `NOT COMPARED ${name}`),
   ];
-  console.log(`::error title=Gallery compared a sample with main::${said}`);
+  const title =
+    verdict === 'main'
+      ? 'Gallery fails on main too'
+      : 'Gallery not compared with main';
+  console.log(`::error title=${title}::${said}`);
   for (const line of lines) console.log(line);
   if (options.summary)
     appendFileSync(
       options.summary,
-      `\n### Gallery failure attribution\n\n${said}\n\n\`\`\`\n${lines.slice(1).join('\n')}\n\`\`\`\n`,
+      `\n### ${title}\n\n${said}\n\n\`\`\`\n${lines.join('\n')}\n\`\`\`\n`,
     );
   console.log(`verdict=${verdict === 'main' ? 'sample' : 'unattributed'}`);
   return 0;
@@ -476,7 +483,7 @@ function runCompare(options) {
   );
   const sha = options['base-sha'];
   if (uncompared.length > 0 && result.verdict !== 'pr')
-    return reportSample(options, result, plan.screens, uncompared);
+    return reportSample(options, result, plan);
   const lines =
     result.verdict === 'infrastructure'
       ? [

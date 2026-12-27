@@ -603,13 +603,14 @@ jobs:
             echo "::error title=Gallery chunk load failure::A lazy UI chunk failed to download during the capture, and main at ${BASE_SHA} captured those screens cleanly. No layout was judged on those screens, so this is not a layout finding of this pull request; the attribution step names each screen and chunk (#5028). If the same chunk fails again on a re-run, suspect this pull request's change to that chunk."
             exit 1
           fi
-          if [[ "$ATTRIBUTION" == unattributed ]]; then
+          # Empty when the comparison ran out of time or did not start.
+          if [[ -z "$ATTRIBUTION" || "$ATTRIBUTION" == unattributed ]]; then
             echo "::error title=Gallery verdict::The Gallery failed, and the check could not compare it with main at ${BASE_SHA}, so nothing says whether this pull request caused it. The attribution step gives the reason."
             exit 1
           fi
           if [[ "$ATTRIBUTION" == sample ]]; then
-            echo "::error title=Gallery verdict::Main at ${BASE_SHA} fails too on every screen compared with it, but not all failing screens were compared, so nothing says whether this pull request adds a failure. The attribution step lists both."
+            echo "::error title=Gallery fails on main too::Nothing here points to this pull request: main at ${BASE_SHA} fails the same way on every screen compared. Too many screens fail to compare them all. The note of the attribution step says how many were not compared and what to do."
             exit 1
           fi
-          echo "::error title=Gallery verdict::This pull request, merged into main at ${BASE_SHA}, fails the Gallery (attribution: ${ATTRIBUTION:-not run})."
+          echo "::error title=Gallery verdict::This pull request, merged into main at ${BASE_SHA}, fails the Gallery (attribution: ${ATTRIBUTION})."
           exit 1
