@@ -658,6 +658,9 @@ export function StartComposer({
       data-coarse-pointer={coarsePointer || undefined}
       aria-label="Start work"
       onSubmit={(event) => {
+        // A window opened from this box has forms of its own (the code of a
+        // sign-in), and React hands their submit on to here.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (!canStart || pending) return;
         setStarts((count) => count + 1);

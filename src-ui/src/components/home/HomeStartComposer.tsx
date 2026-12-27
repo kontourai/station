@@ -67,6 +67,7 @@ import {
   useStartStationChoice,
 } from '../chat-start/StartStationControl';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
+import { engineSignInLine } from '../engine-sign-in/engine-sign-in-line';
 import { storedProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import {
@@ -1184,7 +1185,16 @@ export function HomeStartComposer({
             : notice && { ...notice, onDismiss: () => setNotice(null) })
         }
         signInFirst={!onShapeTask && Boolean(signInTarget)}
-        note={signInNote}
+        note={
+          signInNote ??
+          (!onShapeTask && agent && stationFor(agent) === 'current'
+            ? engineSignInLine(
+                agentConnections,
+                agent.execution?.agentConnectionId,
+                Boolean(prompt.trim()),
+              )
+            : undefined)
+        }
       >
         {fixedProjectMissing && (
           <p role="alert">
