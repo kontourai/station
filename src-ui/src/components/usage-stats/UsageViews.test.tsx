@@ -37,6 +37,7 @@ const fixture = vi.hoisted(() => ({
   fleet: false,
   authorityKey: 'anderson',
   partial: false,
+  modelIds: ['gpt-6'],
   useMuse: false,
   enginesLoading: false,
   accountMode: 'unavailable' as
@@ -103,7 +104,10 @@ function results(query: UsageRollupQuery) {
     delete row.estimatedCost;
   }
   return {
-    rows: [row],
+    rows:
+      group === 'model'
+        ? fixture.modelIds.map((id) => ({ ...row, key: `model:${id}` }))
+        : [row],
     coverage: [
       {
         state: fixture.partial ? 'partial' : 'complete',
@@ -254,6 +258,7 @@ beforeEach(() => {
   fixture.fleet = false;
   fixture.authorityKey = 'anderson';
   fixture.partial = false;
+  fixture.modelIds = ['gpt-6'];
   fixture.useMuse = false;
   fixture.enginesLoading = false;
   fixture.accountMode = 'unavailable';
@@ -405,6 +410,14 @@ test('each preset loads its grouping and displays its recorded identity', () => 
       expect.objectContaining({ groupBy, localOnly: true }),
     );
   }
+});
+
+test('two models that read alike stay apart in usage by model', () => {
+  fixture.modelIds = ['gpt-5.5', 'gpt-5-5', 'gpt-6'];
+  renderViews();
+  fireEvent.click(screen.getByRole('tab', { name: 'By model' }));
+  for (const name of ['GPT 5.5 (gpt-5.5)', 'GPT 5.5 (gpt-5-5)', 'GPT 6'])
+    expect(screen.getByRole('button', { name })).toBeTruthy();
 });
 
 test('turning off the server preview hides the Agent preset and grouping', () => {

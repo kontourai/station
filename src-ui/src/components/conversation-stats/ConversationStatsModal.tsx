@@ -18,7 +18,7 @@ import {
   formatMeasuredCostUsd,
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
-import { modelIdentityLabel } from '../../utils/modelCapabilities';
+import { modelIdLabels } from '../../utils/modelCapabilities';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import {
@@ -206,6 +206,7 @@ export function ConversationStatsModal({
   const showEstimates = useShowEstimatedCosts();
   if (!isVisible) return null;
 
+  const modelName = modelIdLabels(Object.keys(stats?.modelStats ?? {}));
   const unreportedNote = stats
     ? describeUnreportedMeasurements(
         conversationStatsMeasurementView(stats),
@@ -615,7 +616,7 @@ export function ConversationStatsModal({
                           opacity: 0.8,
                         }}
                       >
-                        {modelIdentityLabel(modelId)}
+                        {modelName(modelId)}
                       </div>
                       <div
                         style={{

@@ -262,6 +262,19 @@ export function modelIdentityLabel(
   return modelDisplayLabel(id, catalog);
 }
 
+/**
+ * `modelListLabels` for a list that only recorded the ids, such as usage and a
+ * chat's statistics: two rows never read alike with different numbers.
+ */
+export function modelIdLabels(
+  ids: readonly string[],
+  name: (id: string) => string = (id) => modelIdentityLabel(id),
+): (id: string) => string {
+  const entry = (id: string) => ({ id, name: name(id) });
+  const nameOf = modelListLabels(ids.map(entry));
+  return (id) => nameOf(entry(id));
+}
+
 /** The model part of `provider-or-route/model`; any other name unchanged. */
 function modelPartOfRoute(name: string): string {
   const parts = name.split('/');

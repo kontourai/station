@@ -3,7 +3,7 @@ import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display'
 import type { UsageRollupRow } from '@kontourai/station-contracts/usage-rollup';
 import type { UsageRollupQuery } from '@kontourai/station-sdk/usage-rollup-query';
 import { formatCostBuckets } from '../../lib/cost-formatting';
-import { modelIdentityLabel } from '../../utils/modelCapabilities';
+import { modelIdLabels } from '../../utils/modelCapabilities';
 
 export const groupLabels = {
   day: 'Day',
@@ -126,18 +126,26 @@ export function writePersonalUsageViews(
   return defaultStorage.get(key) === value;
 }
 
-export function usageGroupLabel(
-  row: UsageRollupRow,
+/** The label of each row in one list; two models that read alike stay apart. */
+export function usageGroupLabels(
+  rows: readonly UsageRollupRow[],
   group: UsageGroup,
-): string {
-  if (group === 'agent') return row.agentName ?? row.agentId ?? 'Unattributed';
-  const key = row.key.slice(group.length + 1);
-  if (key === 'unattributed' || key === 'null') return 'Unattributed';
-  if (group === 'day' && Number.isFinite(Date.parse(key)))
-    return dayLabel.format(new Date(key));
-  if (group === 'provider') return engineDisplayLabel(key) ?? key;
-  if (group === 'model') return modelIdentityLabel(key);
-  return group === 'connection' && key.startsWith('"') ? JSON.parse(key) : key;
+): (row: UsageRollupRow) => string {
+  const keyOf = (row: UsageRollupRow) => row.key.slice(group.length + 1);
+  const modelName = modelIdLabels(group === 'model' ? rows.map(keyOf) : []);
+  return (row) => {
+    if (group === 'agent')
+      return row.agentName ?? row.agentId ?? 'Unattributed';
+    const key = keyOf(row);
+    if (key === 'unattributed' || key === 'null') return 'Unattributed';
+    if (group === 'day' && Number.isFinite(Date.parse(key)))
+      return dayLabel.format(new Date(key));
+    if (group === 'provider') return engineDisplayLabel(key) ?? key;
+    if (group === 'model') return modelName(key);
+    return group === 'connection' && key.startsWith('"')
+      ? JSON.parse(key)
+      : key;
+  };
 }
 
 export function usageRowCost(row: UsageRollupRow, showEstimates: boolean) {

@@ -78,6 +78,29 @@ describe('ConversationStatsModal — measured figures', () => {
     expect(screen.getByText('Total: $0.0000 est.')).toBeTruthy();
   });
 
+  test('two models that read alike each show their id beside the name', () => {
+    const measured = { inputTokens: 1, outputTokens: 1, totalTokens: 2 };
+    renderModal({
+      ...MEASURED,
+      modelStats: {
+        'gpt-5.5': { ...measured, turns: 1, toolCalls: 0 },
+        'gpt-5-5': { ...measured, turns: 2, toolCalls: 0 },
+        'zai/glm-5.3': { ...measured, turns: 3, toolCalls: 0 },
+        'openrouter/glm-5.3': { ...measured, turns: 4, toolCalls: 0 },
+        'claude-opus-5': { ...measured, turns: 5, toolCalls: 0 },
+      } as unknown as ConversationStatsSnapshot['modelStats'],
+    });
+
+    for (const name of [
+      'GPT 5.5 (gpt-5.5)',
+      'GPT 5.5 (gpt-5-5)',
+      'zai/glm-5.3',
+      'openrouter/glm-5.3',
+      'Opus 5',
+    ])
+      expect(screen.getByText(name)).toBeTruthy();
+  });
+
   test('keeps per-model missing measurements distinct from measured zeroes', () => {
     renderModal({
       ...MEASURED,
