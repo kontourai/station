@@ -120,8 +120,8 @@ describe('useConnectionStatus', () => {
       const answers: Array<{ url: string; answer: () => void }> = [];
       const checkHealth = vi.fn(
         (url: string) =>
-          new Promise<ConnectionHealthCheckResult>((resolve) => {
-            answers.push({ url, answer: () => resolve({ ok: true }) });
+          new Promise<boolean>((resolve) => {
+            answers.push({ url, answer: () => resolve(true) });
           }),
       );
       const { result } = renderHook(
@@ -143,10 +143,10 @@ describe('useConnectionStatus', () => {
 
     it('stays there too when a check still starts with the old one right after the choice', async () => {
       const { store, id, idOf } = twoAddresses();
-      let answer = (_: ConnectionHealthCheckResult) => {};
+      let answer = (_: boolean) => {};
       const checkHealth = vi.fn(
         (_url: string) =>
-          new Promise<ConnectionHealthCheckResult>((resolve) => {
+          new Promise<boolean>((resolve) => {
             answer = resolve;
           }),
       );
