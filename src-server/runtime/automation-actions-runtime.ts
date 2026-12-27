@@ -939,13 +939,15 @@ class AutomationActionsRuntime implements AutomationActions {
   /**
    * #5869: a stepped run's entries name the run's own Session. The inbox
    * and the continuation both compare it with the conversation's current
-   * Session, so an entry is never sent to any other.
+   * Session, so an entry is never sent to any other. So does what a rule adds
+   * to its run in a chat. A rule that still waits there has no run yet, and
+   * goes where the chat goes.
    */
   private sessionPin(intent: AutomationActionIntent): {
     expectedInboxSessionId?: string;
   } {
     return (automationRunIsStepped(intent) ||
-      intent.action.kind === 'post-to-thread') &&
+      (intent.action.kind === 'post-to-thread' && !waitsForItsTurn(intent))) &&
       intent.sessionId
       ? { expectedInboxSessionId: intent.sessionId }
       : {};
