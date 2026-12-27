@@ -37,6 +37,9 @@ jobs:
       - name: Build, and run the installer cases of verify-windows-installer-space.ps1
         shell: pwsh
         run: ./scripts/build-windows-nightly.ps1 -SourceSha (git rev-parse HEAD) -BundleVersion 255290
+      - name: The command as people install it
+        shell: bash
+        run: npm run build:cli && mkdir -p dist-command && npm pack ./packages/cli --pack-destination dist-command
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -45,28 +48,8 @@ jobs:
             dist-windows-nightly/*-setup.exe
             dist-windows-nightly/*receipt.json
             dist-windows-nightly/installer-space-proof/receipt.json
+            dist-command/*.tgz
           retention-days: 7
-  person:
-    name: What the command costs a person
-    runs-on: windows-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with: { install: false }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
-      - run: npm run dependencies:ci
-      - name: Build the command, its server and its page
-        shell: bash
-        run: npm run build && npm run build:cli
-      - name: Count what a person does with the command
-        shell: pwsh
-        run: ./proof/first-start/command-count.ps1 -Out "$env:RUNNER_TEMP/count"
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: command-count, path: '${{ runner.temp }}/count', retention-days: 14 }
   first-start:
     name: First start, ${{ matrix.part }}
     needs: build
@@ -76,56 +59,26 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        part: [race-before, race, locks, history, twice, cuts-1, cuts-2, cuts-3, count]
+        part: [both, orphan, look, look-noscan]
     permissions: { contents: read, actions: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - if: matrix.part != 'race-before'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: windows-installer, path: built }
-      # The first round's build, whose app does not have the last fix yet.
-      - if: matrix.part == 'race-before'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: windows-installer, path: built, run-id: 52165221653, github-token: '${{ github.token }}' }
+      - if: matrix.part == 'both'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc }
+      - if: matrix.part == 'both'
+        name: Install the command
+        shell: pwsh
+        run: npm install -g (Get-ChildItem built -Recurse -Filter *.tgz | Select-Object -First 1).FullName; (Get-Command station.cmd).Source
       - name: First start
         shell: pwsh
-        run: ./proof/first-start/first-start.ps1 -Installer (Get-ChildItem built -Recurse -Filter *setup.exe | Select-Object -First 1).FullName -Out "$env:RUNNER_TEMP/proof" -Part ${{ matrix.part == 'race-before' && 'race' || matrix.part }} ${{ matrix.part == 'race-before' && '-Before' || '' }}
+        run: ./proof/first-start/first-start.ps1 -Installer (Get-ChildItem built -Recurse -Filter *setup.exe | Select-Object -First 1).FullName -Out "$env:RUNNER_TEMP/proof" -Part ${{ startsWith(matrix.part, 'look') && 'look' || matrix.part }} ${{ matrix.part == 'look-noscan' && '-NoScan' || '' }}
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: first-start-${{ matrix.part }}
-          path: ${{ runner.temp }}/proof
-          retention-days: 14
-  update:
-    name: Attempt ${{ matrix.attempt }}
-    needs: [build, first-start]
-    # Three machines at a time in all, so one after the other, whatever the first says.
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
-    runs-on: windows-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      max-parallel: 3
-      matrix:
-        attempt: [0, 1] # the others had their own run: 52165221653
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc }
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: windows-installer, path: built }
-      - name: Download the older version
-        shell: pwsh
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release download nightly-desktop --repo kontourai/station --dir older --pattern 'station-0.2.0-nightly.20261225.3-windows-x86_64-setup.exe'
-      - name: Update
-        shell: pwsh
-        run: ./proof/windows-update/proof.ps1 -InstallerA (Resolve-Path older/*setup.exe) -InstallerB (Get-ChildItem built -Recurse -Filter *setup.exe | Select-Object -First 1).FullName -Out "$env:RUNNER_TEMP/proof" -Attempt ${{ matrix.attempt }}
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: windows-update-${{ matrix.attempt }}
           path: ${{ runner.temp }}/proof
           retention-days: 14

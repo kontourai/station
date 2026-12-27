@@ -16421,6 +16421,14 @@ fn log_dir_is_writable(dir: &std::path::Path) -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // PROOF BRANCH ONLY: when our own code begins, for the first start on Windows.
+    #[cfg(windows)]
+    if let Ok(now) = SystemTime::now().duration_since(UNIX_EPOCH) {
+        let _ = std::fs::write(
+            std::env::temp_dir().join("station-run-begins.txt"),
+            now.as_millis().to_string(),
+        );
+    }
     #[cfg(target_os = "linux")]
     linux_webkit::configure();
     let (log_level, invalid_log_level) =

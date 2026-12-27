@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Installer,[Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][ValidateSet('count','locks','cuts-1','cuts-2','cuts-3','race','history','twice')][string]$Part,[switch]$Before)
+param([Parameter(Mandatory)][string]$Installer,[Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][ValidateSet('count','locks','cuts-1','cuts-2','cuts-3','race','history','twice','both','orphan','look')][string]$Part,[switch]$Before,[switch]$NoScan)
 # Does Station's very first start survive a hard end at any moment, and how often does it start PowerShell? Disposable machine only: it removes
 # every Station Nightly file of this user between tries.
 $ErrorActionPreference='Stop'
@@ -15,6 +15,9 @@ public static class Win {
   [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [StructLayout(LayoutKind.Sequential)] struct Rect { public int L,T,R,B; }
+  [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out Rect r);
+  public static List<string> Large(uint owner){ var all=new List<string>(); EnumWindows((h,p)=>{ uint pid; GetWindowThreadProcessId(h,out pid); if(pid!=owner||!IsWindowVisible(h)) return true; Rect r; GetWindowRect(h,out r); var s=new StringBuilder(512); GetWindowText(h,s,512); if(s.Length>0&&r.R-r.L>200&&r.B-r.T>90) all.Add(s+" "+(r.R-r.L)+"x"+(r.B-r.T)); return true;},IntPtr.Zero); return all; }
   // Every visible window of these processes with all its text.
   public static List<string> Texts(uint[] owners){ var all=new List<string>(); EnumWindows((h,p)=>{ uint pid; GetWindowThreadProcessId(h,out pid); if(Array.IndexOf(owners,pid)<0||!IsWindowVisible(h)) return true;
       var s=new StringBuilder(4096); GetWindowText(h,s,4096); var line=s.ToString(); EnumChildWindows(h,(c,q)=>{ var t=new StringBuilder(4096); GetWindowText(c,t,4096); if(t.Length>0) line+=" | "+t; return true;},IntPtr.Zero); if(line!="") all.Add(line); return true;},IntPtr.Zero); return all; }
@@ -42,6 +45,8 @@ function Ready { $s=Servers; $s.Count -and @(Get-NetTCPConnection -State Listen 
 function WaitReady([int]$seconds=300) { $c=[Diagnostics.Stopwatch]::StartNew(); while($c.Elapsed.TotalSeconds -lt $seconds){ if(Ready){ return [math]::Round($c.Elapsed.TotalSeconds,1) }; if(-not (Apps).Count -and $c.Elapsed.TotalSeconds -gt 20){ return $null }; Start-Sleep -Milliseconds 300 }; return $null }
 $problems=[Collections.Generic.List[string]]::new(); $rows=[Collections.Generic.List[object]]::new()
 function Expect([bool]$ok,[string]$what) { Write-Host "$(if($ok){'ok  '}else{'FAIL'}) $what"; if(-not $ok){ $script:problems.Add($what) } }
+# The app's real windows: visible, with a title, and large enough to be more than a helper.
+function Said2([int]$id) { @([Win]::Large([uint32]$id)) }
 # What stands in the way when a start does not get ready.
 function Why { "files [$(Names)] said [$((Said) -join ' ## ')]" }
 function Marker { Test-Path (Join-Path $root '.station-profile-store-v1') }
@@ -70,6 +75,49 @@ try {
       Expect ($list.Count -gt 0) 'the count sees something'
       $rows.Add([ordered]@{ start=$what; readyAfter=$sec; untilReady=$before; all=$list })
     }
+  }
+  elseif ($Part -eq 'both') {
+    # The installed command and the app, each with what the other really wrote. Nothing is laid by hand.
+    $command=(Get-Command station.cmd).Source; function Command([string]$arguments) { $o=(cmd /c "`"$command`" $arguments 2>&1") -join ' | '; @{ rc=$LASTEXITCODE; said=$o } }
+    # Ends a program (and what it started) while it holds the lock with its record in it. Says whether that worked.
+    function EndWhileLocked([scriptblock]$start,[string]$lock) { for($i=1;$i -le 12;$i++){ Fresh; if($lock -eq $listLock){ $r=Command 'stations add seed https://seed.example.test'; if($r.rc){ throw "seed: $($r.said)" } }
+        $p=& $start; $c=[Diagnostics.Stopwatch]::StartNew(); while($c.Elapsed.TotalSeconds -lt 60){ $f=Get-Item $lock -Force -ErrorAction SilentlyContinue; if($f -and $f.Length -gt 0){ taskkill /PID $p.Id /T /F 2>&1 | Out-Null; break } }
+        StopOurs; $f=Get-Item $lock -Force -ErrorAction SilentlyContinue; if($f -and $f.Length -gt 0){ Write-Host "held after $i tries: $(Names) owner $((Get-Acl $lock).Owner)"; return $true } }; return $false }
+    $byCommand={ Start-Process cmd -ArgumentList '/c',"`"`"$command`" stations add cut https://cut.example.test`"" -PassThru -WindowStyle Hidden }; $byApp={ Start-Process $app.FullName -PassThru }
+    Fresh; $r=Command 'stations add one https://one.example.test'; Expect ($r.rc -eq 0) "the command makes the first list: $($r.said)"; $made=Names
+    Start-Process $app.FullName | Out-Null; $sec=WaitReady; Expect ([bool]$sec) "the app starts with the command's list and marker [$made]: ready after $sec s $(if(-not $sec){Why})"; Start-Sleep 12; StopOurs
+    $r=Command 'stations list'; Expect ($r.rc -eq 0 -and $r.said -match 'one\.example\.test') "and the saved Station is still there: $($r.said)"
+    Fresh; Start-Process $app.FullName | Out-Null; Expect ([bool](WaitReady)) 'the app makes the first list'; Start-Sleep 12; StopOurs; $made=Names
+    $r=Command 'stations add two https://two.example.test'; Expect ($r.rc -eq 0) "the command adds to the app's list [$made]: $($r.said)"; $r=Command 'stations list'; Expect ($r.said -match 'two\.example\.test') "and lists it: $($r.said)"
+    foreach($lock in $genesisLock,$listLock){ $what=Split-Path $lock -Leaf
+      $held=EndWhileLocked $byCommand $lock; Expect $held "the command was ended while it held $what"; if($held){ Start-Process $app.FullName | Out-Null; $sec=WaitReady; Expect ([bool]$sec) "the app goes past the command's $what`: ready after $sec s $(if(-not $sec){Why})"; StopOurs }
+      $held=EndWhileLocked $byApp $lock; Expect $held "the app was ended while it held $what"; if($held){ $c=[Diagnostics.Stopwatch]::StartNew(); $r=Command 'stations add three https://three.example.test'; Expect ($r.rc -eq 0) "the command goes past the app's $what after $([int]$c.Elapsed.TotalSeconds) s: $($r.said)" } }
+  }
+  elseif ($Part -eq 'orphan') {
+    # Only the app ends, at different moments; its server lives on for a while. Opening the app again has to work.
+    foreach($when in 'as soon as its server exists','two seconds later','when the server is ready'){ Fresh; $p=Start-Process $app.FullName -PassThru; $c=[Diagnostics.Stopwatch]::StartNew(); while(-not (Servers).Count -and $c.Elapsed.TotalSeconds -lt 120){ Start-Sleep -Milliseconds 30 }
+      if($when -match 'two'){ Start-Sleep 2 } elseif($when -match 'ready'){ [void](WaitReady) }; $old=@(Servers | ForEach-Object ProcessId); Stop-Process -Id $p.Id -Force; Start-Sleep -Milliseconds 300; $alive=@($old | Where-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue }).Count
+      Expect ($old.Count -gt 0) "${when}: the app ended, its server $(if($alive){'lives on'}else{'ended with it'})"; $c.Restart(); Start-Process $app.FullName | Out-Null; Start-Sleep 1; $sec=WaitReady; $first=[int]$c.Elapsed.TotalSeconds; Start-Sleep 25
+      $n=(Apps).Count; $servers=(Servers).Count; $said=@(Said) -join ' ## '; Expect ([bool]$sec -and $n -eq 1 -and $servers -eq 1) "${when}: opened again, ready after $first s, app $n times, server $servers times $said $(if(-not $sec){Why})"; Shot "orphan-$($when -replace ' ','-')"
+      $rows.Add([ordered]@{ when=$when; serverLived=[bool]$alive; readyAfter=$first; apps=$n; servers=$servers }) }
+  }
+  elseif ($Part -eq 'look') {
+    # What a person sees and waits for. A picture every second; the times of Windows, of our first line, of the first log line, and of the window.
+    if($NoScan){ Add-MpPreference -ExclusionPath $install,$root,$env:TEMP -ExclusionProcess 'station-nightly.exe','station-node.exe'; Write-Host "the virus scanner leaves out: $((Get-MpPreference).ExclusionPath -join ', ')" }
+    Write-Host "virus scanner on: $((Get-MpComputerStatus).RealTimeProtectionEnabled)"; $mark=Join-Path $env:TEMP 'station-run-begins.txt'; $log=Join-Path $logs 'station.log'
+    foreach($round in 'first','second new folder','third new folder','ordinary start'){ if($round -eq 'ordinary start'){ StopOurs; Remove-Item $logs -Recurse -Force -ErrorAction SilentlyContinue } else { Fresh }; Remove-Item $mark -ErrorAction SilentlyContinue
+      $t0=[DateTime]::UtcNow; $p=Start-Process $app.FullName -PassThru; $at=@{}; $next=0; $c=[Diagnostics.Stopwatch]::StartNew()
+      while($c.Elapsed.TotalSeconds -lt 150){ $now=([DateTime]::UtcNow-$t0).TotalSeconds
+        if(-not $at.ours -and (Test-Path $mark)){ $at.ours=([int64](Get-Content $mark)-([DateTimeOffset]$t0).ToUnixTimeMilliseconds())/1000 }
+        if(-not $at.log -and (Test-Path $log)){ $at.log=((Get-Item $log).CreationTimeUtc-$t0).TotalSeconds }
+        if(-not $at.window -and @(Said2 $p.Id).Count){ $at.window=$now; Shot "$round-window" }
+        if(-not $at.server -and (Ready)){ $at.server=$now }
+        if($now -ge $next -and $now -lt 60){ Shot ("{0}-{1:00}" -f $round,[int]$next); $next++ }
+        if($at.window -and $at.server -and $now -gt $at.window+3){ break }; Start-Sleep -Milliseconds 60 }
+      $at.process=((Get-Process -Id $p.Id -ErrorAction SilentlyContinue).StartTime.ToUniversalTime()-$t0).TotalSeconds; Shot "$round-end"
+      Write-Host ("LOOK {0,-18} process {1:n1}  our first line {2:n1}  first log line {3:n1}  server {4:n1}  window {5:n1}" -f $round,$at.process,$at.ours,$at.log,$at.server,$at.window); $rows.Add([ordered]@{ round=$round; noScan=[bool]$NoScan; process=$at.process; ours=$at.ours; log=$at.log; server=$at.server; window=$at.window })
+      if(Test-Path $log){ Copy-Item $log (Join-Path $Out "$($round -replace ' ','-').log") } }
+    Expect ($rows.Count -eq 4) 'four starts were timed'
   }
   elseif ($Part -eq 'race') {
     # The folder exists because an earlier start had to wait. The app's own lock in config/ must not look like a lost list.
