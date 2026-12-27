@@ -8,17 +8,16 @@
  * hand-off itself.
  */
 import { EventEmitter } from 'node:events';
-import { join } from 'node:path';
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { MonitoringEmitter } from '../../../monitoring/emitter.js';
 import { captureRuntimeConfigurationLease } from '../../../runtime/plugins/runtime-configuration-lease.js';
 import { streamPrimaryAgentChat } from '../chat-primary-stream.js';
 import { ChatTurnDedupStore } from '../chat-turn-dedup.js';
+import { trackChatEventStores } from './chat-event-stores.js';
 
 describe('streamPrimaryAgentChat: the relay thread reaches tool approvals', () => {
-  const makeTempDir = trackTempDirs();
+  const openStore = trackChatEventStores('chat-primary-stream-relay-');
   let dedupStore: ChatTurnDedupStore;
   let memoryAdapter: Record<string, unknown>;
 
@@ -108,9 +107,7 @@ describe('streamPrimaryAgentChat: the relay thread reaches tool approvals', () =
   };
 
   beforeEach(() => {
-    dedupStore = new ChatTurnDedupStore(
-      join(makeTempDir('chat-primary-stream-relay-'), 'chat-turn-dedup.json'),
-    );
+    dedupStore = new ChatTurnDedupStore(openStore());
     const conversations = new Map<string, { id: string }>();
     memoryAdapter = {
       getConversation: vi.fn(
