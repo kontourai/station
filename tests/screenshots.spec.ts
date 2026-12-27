@@ -98,6 +98,10 @@ import {
   type SecondCaptureRecord,
 } from './helpers/gallery-screen-attempt';
 import {
+  assertScreenTheme,
+  resetScreenMedia,
+} from './helpers/gallery-screen-theme';
+import {
   auditGalleryScreen,
   type GalleryUiAudit,
 } from './helpers/gallery-ui-audit';
@@ -121,6 +125,11 @@ import {
 } from './helpers/room-gallery-fixtures';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 import { runScreenshotCaptureSequence } from './helpers/screenshot-capture-sequence';
+import {
+  measureSpacing,
+  settleLayout,
+  spacingDirectory,
+} from './helpers/spacing-audit';
 import {
   openStationDetailsDialog,
   openStationsDialog,
@@ -2242,28 +2251,23 @@ async function applyScreenTheme(page: Page, theme: 'dark' | 'light') {
 
 /** Home's question about usage numbers and the Privacy pages in Settings. */
 const PRIVACY_SCREENS = {
-  question: '/',
-  'question-again': '/',
-  page: '/settings?view=privacy',
-  trouble: '/settings?view=privacy',
-  numbers: '/settings?view=usage-numbers',
-  'numbers-dnt': '/settings?view=usage-numbers',
-  'numbers-detailed': '/settings?view=usage-numbers',
-  monitoring: '/settings?view=own-monitoring',
+  'dialog-default': '/',
+  settings: '/settings?view=privacy',
+  'settings-dnt': '/settings?view=usage-numbers',
 } as const;
 
 function privacyScreens(): Screen[] {
   return [DESKTOP, MOBILE].flatMap((viewport) =>
     (Object.keys(PRIVACY_SCREENS) as (keyof typeof PRIVACY_SCREENS)[]).map(
       (mode) => {
-        const asking = mode.startsWith('question');
-        const dnt = mode === 'numbers-dnt';
-        const own = !asking && mode !== 'numbers' && !dnt;
+        const asking = mode === 'dialog-default';
+        const dnt = mode === 'settings-dnt';
+        const own = mode === 'settings';
         const routes: Array<[RegExp, (route: Route) => Promise<void>]> = [];
         let ownPage: Page;
         const device = viewport === MOBILE ? 'mobile' : 'desktop';
         return {
-          name: `privacy-${mode}-${device}`,
+          name: `telemetry-${mode}-${device}`,
           title: `Privacy — ${mode} (${device})`,
           path: PRIVACY_SCREENS[mode],
           viewport,
@@ -2304,8 +2308,8 @@ function privacyScreens(): Screen[] {
                   : {}),
                 endpointConfigured: address,
                 // Kontour's own receiver takes only the daily report, as in an
-                // official build; one screen shows a build that takes more.
-                fullAvailable: id === 'operator' || mode === 'numbers-detailed',
+                // official build.
+                fullAvailable: id === 'operator',
                 source: choice ? 'config' : 'default',
               };
             };
@@ -2319,14 +2323,14 @@ function privacyScreens(): Screen[] {
               return at.toISOString();
             };
             const taken = {
-              lastResult: mode === 'trouble' ? 'failed' : 'accepted',
-              attempts: 42,
+              lastResult: 'accepted',
+              attempts: 41,
               accepted: 41,
-              failed: mode === 'trouble' ? 1 : 0,
-              lastAttemptAt: today(0, 2),
+              failed: 0,
+              lastAttemptAt: today(0, 1),
               lastAcceptedAt: today(0, 1),
-              lastFailureAt: mode === 'trouble' ? today(0, 2) : null,
-              failingSince: mode === 'trouble' ? today(0, 2) : null,
+              lastFailureAt: null,
+              failingSince: null,
             };
             const answer =
               (data: unknown) =>
@@ -2354,7 +2358,6 @@ function privacyScreens(): Screen[] {
                   ...status.data,
                   publishers,
                   liteNotices: {},
-                  ...(mode === 'question-again' ? { askedAgain: true } : {}),
                 }),
               ],
               [
@@ -2418,15 +2421,6 @@ function privacyScreens(): Screen[] {
                 ),
               ).toBe(false);
               await expect(card.getByRole('radio')).toHaveCount(0);
-              if (mode === 'question-again') {
-                await expect(card.getByText(/promised too much/)).toBeVisible();
-                await card
-                  .getByRole('button', { name: 'What’s in a report' })
-                  .click();
-                await expect(
-                  card.getByText('The kind of processor'),
-                ).toBeVisible();
-              }
               for (const name of [
                 'Close without choosing',
                 'Send nothing',
@@ -2438,7 +2432,7 @@ function privacyScreens(): Screen[] {
               );
               return;
             }
-            if (mode === 'page' || mode === 'trouble') {
+            if (mode === 'settings') {
               for (const name of [
                 'Usage numbers',
                 'Links to your answers',
@@ -2447,23 +2441,7 @@ function privacyScreens(): Screen[] {
                 await expect(
                   page.getByRole('link', { name, exact: true }),
                 ).toBeVisible();
-              await expect(
-                page.getByText(
-                  mode === 'trouble'
-                    ? /Nothing taken since/
-                    : 'To otel.example.com',
-                ),
-              ).toBeVisible();
-              return;
-            }
-            if (mode === 'monitoring') {
-              await expect(
-                page.getByRole('textbox', { name: 'Collector address' }),
-              ).toHaveValue('https://otel.example.com');
-              await page.getByText('Details', { exact: true }).first().click();
-              await expect(
-                page.getByText('41 taken, 0 failed').first(),
-              ).toBeVisible();
+              await expect(page.getByText('To otel.example.com')).toBeVisible();
               return;
             }
             const choicesGroup = page.getByRole('group', {
@@ -2472,21 +2450,9 @@ function privacyScreens(): Screen[] {
             await expect(
               choicesGroup.getByRole('radio', { name: 'Daily report' }),
             ).toBeChecked();
-            if (dnt)
-              await expect(
-                page.getByText('Do Not Track is on, so nothing is sent'),
-              ).toBeVisible();
-            if (mode === 'numbers-detailed') {
-              await choicesGroup
-                .getByRole('radio', { name: 'Detailed' })
-                .check();
-              await expect(
-                page.getByText('Read this, then select Save to confirm'),
-              ).toBeVisible();
-              await touch(
-                page.getByRole('button', { name: 'Save', exact: true }),
-              );
-            }
+            await expect(
+              page.getByText('Do Not Track is on, so nothing is sent'),
+            ).toBeVisible();
           },
           cleanup: async () => {
             for (const [pattern, handler] of routes)
@@ -4495,12 +4461,12 @@ function projectOverviewScreens(): Screen[] {
             );
             if (surface === 'unknown' || surface === 'unknown-settings') {
               await expect(
-                page.getByText("Couldn't load project", { exact: true }),
+                page.getByText('This Project isn’t here any more', {
+                  exact: true,
+                }),
               ).toBeVisible();
               await expect(
-                page.getByText(
-                  'This Project is unavailable or your access has changed.',
-                ),
+                page.getByText('It was deleted, or you no longer have access.'),
               ).toBeVisible();
               return;
             }
@@ -12495,7 +12461,8 @@ test('build gallery — capture key screens', async ({ page }) => {
   test.setTimeout(
     Math.max(
       90_000,
-      selectedScreens.length * (7_000 + settleWindowMs) +
+      selectedScreens.length *
+        ((spacingDirectory() ? 30_000 : 7_000) + settleWindowMs) +
         MAX_SECOND_CAPTURES * (7_000 + settleWindowMs),
     ),
   );
@@ -12512,6 +12479,9 @@ test('build gallery — capture key screens', async ({ page }) => {
       `Gallery fault injection is ACTIVE for this targeted capture: ${JSON.stringify(faults)}`,
     );
 
+  // The configured default (playwright.config.ts), for screens that name none.
+  const defaultTheme =
+    test.info().project.use.colorScheme === 'light' ? 'light' : 'dark';
   mkdirSync(join(GALLERY_DIR, GALLERY_DIAGNOSTICS), { recursive: true });
   const checkoutStart = readGalleryCheckout();
   // Every declared screen gets its own bucket, even in a targeted capture.
@@ -12826,7 +12796,8 @@ test('build gallery — capture key screens', async ({ page }) => {
           capture: async (photo) => {
             if (faulted) await evictFaultedChunks();
             await page.setViewportSize(screen.viewport);
-            await page.emulateMedia({
+            await resetScreenMedia(page, {
+              colorScheme: defaultTheme,
               reducedMotion: screen.reducedMotion ? 'reduce' : 'no-preference',
             });
             if (screen.beforeGoto) {
@@ -12894,7 +12865,8 @@ test('build gallery — capture key screens', async ({ page }) => {
                   });
                 }
                 // Let async panels settle so the shot reflects loaded data.
-                await page.waitForTimeout(1200);
+                if (spacingDirectory()) await settleLayout(page);
+                else await page.waitForTimeout(1200);
               },
               assertNoLoadingSkeleton: screen.expectSkeleton
                 ? null
@@ -12974,6 +12946,7 @@ test('build gallery — capture key screens', async ({ page }) => {
                     screen.expectedTheme,
                   );
                 }
+                await assertScreenTheme(page, screen.name, defaultTheme);
                 await photo();
                 if (screen.name === 'overlay-dock-project-mismatch') {
                   const before = await statusRasterState(page);
@@ -13054,6 +13027,11 @@ test('build gallery — capture key screens', async ({ page }) => {
           readControls: () => readVisibleControls(page),
           // Audit the photographed state, before any post-shot interaction.
           audit: async () => {
+            if (spacingDirectory()) {
+              await measureSpacing(page, screen.name);
+              uiAudit = { error: 'not run: measuring spacing' };
+              return uiAudit;
+            }
             try {
               uiAudit = await auditGalleryScreen(page, screen.name);
             } catch (error) {

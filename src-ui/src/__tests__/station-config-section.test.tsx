@@ -8,7 +8,13 @@ vi.mock('../views/settings/composite-editors', () => ({
   DEFERRED_COMPOSITE_KEYS: ['approvalGuardian', 'distributionProfile'],
 }));
 
+// It asks the Station; `KeepAwakeNow.test.ts` covers what it says.
+vi.mock('../views/settings/KeepAwakeNow', () => ({
+  KeepAwakeNow: () => <span>Awake now: 2 chats are working.</span>,
+}));
+
 import {
+  AGENT_RUNS_KEYS,
   STATION_SETTING_KEYS_BY_SECTION,
   StationConfigSection,
 } from '../views/settings/StationConfigSection';
@@ -52,6 +58,8 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'androidSdkPath',
   // Java for that host's Android SDK tools (live).
   'javaHomePath',
+  // Whether the computer stays awake while agents work.
+  'keepAwakeWhileAgentsWork',
   // #3157: whether a usage-limit stop resumes itself after the reset.
   'usageLimitAutoResume',
   // #4389: where a new chat with no project runs.
@@ -174,6 +182,27 @@ test('the configured runtime explains an inactive step limit without dropping it
   expect(
     (screen.getByLabelText('Default max turns') as HTMLInputElement).value,
   ).toBe('17');
+});
+
+test('the keep-awake switch says what it does now, in place of where it comes from', () => {
+  render(
+    <StationConfigSection
+      containerScope="station"
+      section="agent-runs"
+      settingKeys={AGENT_RUNS_KEYS.first}
+      config={{}}
+      onChange={vi.fn()}
+    />,
+  );
+  expect(
+    screen.getByRole('switch', {
+      name: 'Keep this computer awake while agents work',
+    }),
+  ).toBeTruthy();
+  expect(screen.getByText('Awake now: 2 chats are working.')).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: /^Where .* comes from$/ }),
+  ).toBeNull();
 });
 
 test('#1582 D9: the terminal shell input shows the host default this server reported', () => {

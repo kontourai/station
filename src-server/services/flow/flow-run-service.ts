@@ -21,6 +21,7 @@ import type {
 } from '@kontourai/flow';
 import type { GateEvaluationRef } from '@kontourai/flow/gate-evaluation-contract';
 import type { GateEvaluationReadResult } from '@kontourai/flow/gate-evaluation-reader';
+import { stationChecksException } from '@kontourai/station-contracts';
 import type { FlowGateReevaluationDetails } from '@kontourai/station-contracts/runtime-events';
 import { spawnChildWorkload } from '@kontourai/station-shared/child-workload';
 import { createStationTempDir } from '@kontourai/station-shared/temp-dir';
@@ -37,6 +38,7 @@ import {
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
+import { createLogger } from '../../utils/logger.js';
 import { flowRunDir } from '../evidence/local-artifact-paths.js';
 import { buildSyntheticTrustBundle } from '../evidence/trust-bundle.js';
 import { registerDetachedOwnedChild } from '../infra/process-utils.js';
@@ -44,6 +46,8 @@ import {
   boundFlowDiagnosticText,
   projectFlowGateDiagnostics,
 } from './flow-gate-diagnostics.js';
+
+const logger = createLogger({ name: 'flow-run-service' });
 
 /**
  * Stable Flow error codes Station branches on. Flow 3 attaches a `code` to its
@@ -1093,6 +1097,7 @@ export class FlowRunService {
             authority: options.authority,
           });
           flowExceptionsAccepted.add(1, { gate: options.gate });
+          await this.checkExceptedGate(workspace, runId, options.gate);
           return exception;
         },
       );
@@ -1101,6 +1106,62 @@ export class FlowRunService {
     } finally {
       this.decided += 1;
     }
+  }
+
+  /**
+   * Flow lets an exception count only when the gate is checked again. Only that
+   * gate is: the ones after it keep their attempts. The exception stands
+   * whatever happens here, and `settleAcceptedException` tries again.
+   */
+  private async checkExceptedGate(
+    cwd: string,
+    runId: string,
+    gate: string,
+  ): Promise<boolean> {
+    try {
+      const { evaluateRun } = await import('@kontourai/flow');
+      const { outcomes } = await evaluateRun(runId, { cwd, gate });
+      this.recordGateEvaluations(outcomes);
+      return true;
+    } catch (error: unknown) {
+      logger.warn('Could not check a Flow run after its exception', {
+        runId,
+        gate,
+        error: errorMessage(error),
+      });
+      return false;
+    }
+  }
+
+  /**
+   * Checks a run whose exception was accepted in Station and has not counted
+   * yet, because that check failed or Station stopped in between. See
+   * `stationChecksException` for the runs it leaves alone.
+   */
+  async settleAcceptedException(cwd: string, runId: string): Promise<void> {
+    const workspace = await realpath(cwd);
+    await exceptionDecisions.run(
+      JSON.stringify([workspace, runId]),
+      async () => {
+        const state: FlowRunState = (await this.loadRun(workspace, runId))
+          .state;
+        if (state.status !== 'accepted_by_exception') return;
+        const waiting = state.exceptions.find(
+          (exception) =>
+            stationChecksException(exception, Date.now()) &&
+            !state.gate_outcomes.some(
+              (outcome) =>
+                outcome.gate_id === exception.gate_id &&
+                outcome.status === 'pass',
+            ),
+        );
+        if (
+          waiting &&
+          (await this.checkExceptedGate(workspace, runId, waiting.gate_id))
+        )
+          this.decided += 1;
+      },
+    );
   }
 
   /** Generate (and persist) the run report; return it as json or markdown. */

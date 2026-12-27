@@ -12,6 +12,7 @@ import type {
   SettingDefinition,
   SettingProvenanceEntry,
 } from '@kontourai/station-contracts/settings-registry';
+import type { ReactNode } from 'react';
 import type { PendingOverrideChange } from './SettingInheritanceLayers';
 
 export interface RegistryRowComponentProps {
@@ -58,4 +59,6 @@ export interface RegistryRowComponentProps {
   pending?: PendingOverrideChange;
   /** Drops this key's project override; see `SettingRowStatus`. */
   onResetToInherited?: () => void;
+  /** What the setting is doing now, as the last line under its description. */
+  now?: ReactNode;
 }

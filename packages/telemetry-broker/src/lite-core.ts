@@ -520,24 +520,34 @@ export function publicationPage(input: {
     estimate: Number(row.estimate),
   }));
   const last = cells.at(-1);
-  return {
-    scope: 'weekly-fixed-domain-marginals',
-    publisher: input.publisher,
-    ...(input.unit === 'reports'
-      ? { privacyUnit: 'one-daily-report', countUnit: 'reports' }
+  const weekEpsilon = 7 * input.maximumCoordinates * PUBLIC_COUNT_EPSILON;
+  // The last field is one sender's week: a network's, or an installation's
+  // seven reports.
+  const counted: {
+    privacyUnit: string;
+    countUnit: string;
+    maximumNetworkWeekEpsilon?: number;
+    maximumInstallationWeekEpsilon?: number;
+  } =
+    input.unit === 'reports'
+      ? {
+          privacyUnit: 'one-daily-report',
+          countUnit: 'reports',
+          maximumInstallationWeekEpsilon: weekEpsilon,
+        }
       : {
           privacyUnit: 'distinct-daily-network-key-per-value',
           countUnit: 'network-days',
-        }),
+          maximumNetworkWeekEpsilon: weekEpsilon,
+        };
+  return {
+    scope: 'weekly-fixed-domain-marginals',
+    publisher: input.publisher,
+    ...counted,
     databaseDay: input.databaseDay,
     epsilonPerCount: PUBLIC_COUNT_EPSILON,
     epsilonPerAddedPing: PUBLIC_SENSITIVITY * PUBLIC_COUNT_EPSILON,
     maximumPublicCoordinatesPerWeek: input.maximumCoordinates,
-    // One sender's week: a network's, or an installation's seven reports.
-    [input.unit === 'reports'
-      ? 'maximumInstallationWeekEpsilon'
-      : 'maximumNetworkWeekEpsilon']:
-      7 * input.maximumCoordinates * PUBLIC_COUNT_EPSILON,
     weekBasis: 'ISO-8601-UTC-receiver-arrival',
     deliveryCoverage: 'unknown',
     cells,

@@ -175,6 +175,13 @@ disables standing grants and Settings shows the error.
 
 See the [delegation grants decision](../decisions/delegation-grants.md).
 
+### keep awake
+
+`keepAwakeWhileAgentsWork` is a Station boolean, default `true`, saved in
+`config/app.json`. A change applies at once. See
+[Keep this computer awake](../user/settings.md#keep-this-computer-awake) for
+what counts as work and what each system can do.
+
 ### nearby discovery
 
 `lanDiscoveryEnabled` is a Station boolean, default `false`, saved in

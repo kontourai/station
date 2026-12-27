@@ -45,7 +45,7 @@ type FirstRunEngineState =
   | 'blocked'
   | 'undetected';
 
-interface FirstRunEngineOption {
+export interface FirstRunEngineOption {
   engineId: string;
   name: string;
   engineConnectionId?: EngineConnectionId;

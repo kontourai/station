@@ -218,6 +218,10 @@ with its feature. A new rule should have real consumers and one style owner.
   and [PageRow](../../src-ui/src/components/PageRow.tsx). The row owns its
   label, density-sensitive description and internal spacing. Compare the
   description at both densities before adding a feature override.
+- A card has one inset, `--st-card-pad`. `PageSection` uses it for its header
+  and body (`--page-section-inset`), so a title and what it heads share an edge;
+  a page that needs another inset sets that one property. Content on a flush
+  page takes the page's gutter from `page-frame__body-inset`.
 - Pass one compact button or link directly to the `PageSection` actions slot.
   It shares the title line whenever it fits, with the description underneath.
   Larger groups wrap at the available section width. Keep phone targets at

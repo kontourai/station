@@ -270,6 +270,15 @@ export class AttachedPathProbe {
     return typeof value === 'string' ? value : undefined;
   }
 
+  /**
+   * For a decision that must not guess: the real path, `null` when there is no
+   * such folder, `undefined` when nobody could look.
+   */
+  async realPath(path: string): Promise<string | null | undefined> {
+    const value = await this.request('canonical', lexicalPath(path), true);
+    return typeof value === 'string' || value === null ? value : undefined;
+  }
+
   /** The repository a folder belongs to; `undefined` when in none, hung, or could not be asked. */
   async repository(path: string): Promise<RepositoryLocation | undefined> {
     const value = await this.request('repository', path);
@@ -323,7 +332,11 @@ export class AttachedPathProbe {
     for (const stuck of this.stuck) this.killChild(stuck);
   }
 
-  private async request(op: ProbeOperation, path: string): Promise<Answer> {
+  private async request(
+    op: ProbeOperation,
+    path: string,
+    neverGuess = false,
+  ): Promise<Answer> {
     if (this.closed) return UNREAD;
     const backedOff = this.backoff.get(path);
     if (backedOff) {
@@ -338,7 +351,7 @@ export class AttachedPathProbe {
       // unread; any other folder reads as a missing folder does, by its path
       // as written and with no repository, never by its real path.
       this.noteStuckLimit();
-      return this.underStuckFolder(path) ? UNREAD : null;
+      return neverGuess || this.underStuckFolder(path) ? UNREAD : null;
     }
     const child = this.ensureChild();
     if (!child || !(await child.ready) || this.child !== child) return UNREAD;

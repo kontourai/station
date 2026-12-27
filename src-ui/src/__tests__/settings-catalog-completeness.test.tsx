@@ -418,15 +418,11 @@ vi.mock('@kontourai/station-sdk', async () => {
     // about.
     useConfigQuery: () => ({ data: { telemetryEnabled: true } }),
     useUpdateConfigMutation: () => ({ mutate: vi.fn(), isPending: false }),
-    useTelemetryDeliveryStatusQuery: () => {
-      if (!projectSharingPreviewEnabled)
-        throw new Error('Catalog fixture has no captured telemetry authority');
-      return {
-        data: catalogTelemetryDelivery,
-        isFetching: false,
-        isError: false,
-      };
-    },
+    useTelemetryDeliveryStatusQuery: () => ({
+      data: catalogTelemetryDelivery,
+      isFetching: false,
+      isError: false,
+    }),
     useCheckTelemetryConnectionMutation: () => ({
       isError: false,
       isPending: false,
@@ -461,6 +457,8 @@ vi.mock('@kontourai/station-sdk', async () => {
       isPending: false,
       error: null,
     }),
+    // A host that cannot say, so the switch stands without its live line.
+    useKeepAwakeQuery: () => ({ data: null }),
     useWorkloadBudgetsQuery: () => ({
       isLoading: false,
       error: null,
@@ -1020,7 +1018,7 @@ describe('settings catalog completeness', () => {
           value={{
             status: settingsObservation ? 'verified' : 'unavailable',
             observation: settingsObservation,
-            namespace: null,
+            namespace: 'catalog-fixture',
           }}
         >
           <Suspense
@@ -1171,6 +1169,10 @@ describe('settings catalog completeness', () => {
         );
         if (title !== 'Permissions and safety')
           expect(new URL(href).searchParams.get('highlight')).toBe(setting);
+      } else if (title === 'Privacy & sharing') {
+        expect(
+          await screen.findByRole('link', { name: 'Usage numbers' }),
+        ).toBeTruthy();
       } else {
         const sounds = screen.getByText('Notification sounds', {
           selector: 'summary',

@@ -8,6 +8,7 @@
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { describe, expect, test } from 'vitest';
 import { scheduleSentence } from '../lib/scheduleSentence';
+import { attentionKindLabel } from '../utils/notificationLabels';
 import {
   automationCreatedLabel,
   automationCreatedOn,
@@ -106,6 +107,16 @@ describe('nextRunText', () => {
       nextRunText(job({ nextRun: '2026-11-23T08:00:00.000Z' }), now),
     ).toMatch(/^Next: Mon/);
     expect(nextRunText(job({}), now)).toBe('Next run unknown');
+    // The rule is read in its own zone and the next run on the reader's
+    // clock: when those differ, the row says whose clock it is.
+    const weekdays = job({
+      nextRun: '2026-11-23T08:00:00.000Z',
+      schedule: { kind: 'cron', expr: '0 8 * * 1-5', timezone: 'UTC' },
+    });
+    expect(nextRunText(weekdays, now, 'America/Denver')).toMatch(
+      /^Next: .*\d (AM|PM) your time$/,
+    );
+    expect(nextRunText(weekdays, now, 'UTC')).toMatch(/^Next: .*\d (AM|PM)$/);
     expect(
       nextRunText(job({ schedule: { kind: 'at', timeMs: now - 1000 } }), now),
     ).toBe('No more runs');
@@ -120,6 +131,25 @@ describe('status and flag', () => {
       'Paused',
     );
     expect(automationStatus(job({}), true, now)).toBe('Running');
+    // One that stopped at a tool says what the Inbox says, not "Active"; off or
+    // running again, that comes first.
+    const stoppedAtTool = {
+      at: '2026-11-20T15:00:00.000Z',
+      reason: 'Stopped.',
+      runId: 'r-1',
+    };
+    expect(automationStatus(job({ stoppedAtTool }), false, now)).toBe(
+      attentionKindLabel('automation-stopped'),
+    );
+    expect(
+      automationStatus(job({ stoppedAtTool, enabled: false }), false, now),
+    ).toBe('Paused');
+    expect(automationStatus(job({ stoppedAtTool }), true, now)).toBe('Running');
+    // It waits for the person, so it stands above the ones that run.
+    expect(statusRank(job({ stoppedAtTool }), now)).toBeLessThan(
+      statusRank(job({}), now),
+    );
+    expect(statusRank(job({ stoppedAtTool, enabled: false }), now)).toBe(1);
   });
 
   test('a one-time automation that has had its run is Done, on or off', () => {

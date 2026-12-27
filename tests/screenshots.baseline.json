@@ -1818,6 +1818,42 @@
       "width": 390,
       "height": 844,
       "sha256": "daf701a8118ba1c80c7438b01419d07216cb0713f1196310f98a7d8cf32df84a"
+    },
+    {
+      "name": "telemetry-dialog-default-desktop",
+      "width": 1440,
+      "height": 900,
+      "sha256": "5bc005f441eb80ab8592a63e6c9c7995bce8072c921ad6634da45ff932876ba6"
+    },
+    {
+      "name": "telemetry-dialog-default-mobile",
+      "width": 390,
+      "height": 844,
+      "sha256": "0aee10a9d3638fc5ebeb186039dc0b23bb37a462ca06d34506b03a28492c28ab"
+    },
+    {
+      "name": "telemetry-settings-desktop",
+      "width": 1440,
+      "height": 900,
+      "sha256": "14b82267ed7343bb179fe2b1567906f86270cabe50c33eba27a4d9552826c325"
+    },
+    {
+      "name": "telemetry-settings-dnt-desktop",
+      "width": 1440,
+      "height": 900,
+      "sha256": "833b31a60f3588f97a904f927b441e53c9dfe2b90392fb3dbe1b7dcdffaa6b30"
+    },
+    {
+      "name": "telemetry-settings-dnt-mobile",
+      "width": 390,
+      "height": 844,
+      "sha256": "2add27a2f790e84ad3520d743a10ea88ad8a7cea15ddc3b627bee6f178924292"
+    },
+    {
+      "name": "telemetry-settings-mobile",
+      "width": 390,
+      "height": 844,
+      "sha256": "7e9302e0a46ab368690aa4bd499bed4fa3917f357c1f8813183e26864c377f46"
     }
   ]
 }

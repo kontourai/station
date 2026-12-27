@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { engineId } from '@kontourai/station-contracts/agent-identity';
 import { APPEARANCE_HOOKS } from '@kontourai/station-contracts/custom-appearance';
 import { CHAT_INPUT_MAX_CHARS } from '@shared/chat-input-limits';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -3620,6 +3621,26 @@ test.each([undefined, 'claude'])(
     expect(trigger.getAttribute('aria-label')).toMatch(
       /^Agent & model: Writer/,
     );
+  },
+);
+
+test.each([
+  ['station-agent', false],
+  ['claude', true],
+] as const)(
+  "beside Station's own mark, the engine %s is drawn only when it is another one",
+  async (executionEngineId, drawn) => {
+    renderChatInputArea({
+      executionEngineId,
+      agentLabel: 'Station',
+      agentIcon: <span>Agent mark</span>,
+      agentIconEngine: engineId('station'),
+    });
+    const marks = screen
+      .getByRole('button', { name: /^Agent & model/ })
+      .querySelector('.agent-model-trigger__marks');
+    // The Agent's mark, and the engine's only where it says something new.
+    await waitFor(() => expect(marks?.childElementCount).toBe(drawn ? 2 : 1));
   },
 );
 

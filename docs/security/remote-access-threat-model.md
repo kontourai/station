@@ -3149,7 +3149,8 @@ authority grant. The runtime registers both the
 [Claude transcript source](../../src-server/providers/sessions/claude-transcript-session-source.ts)
 and [Codex rollout source](../../src-server/providers/sessions/codex-rollout-session-source.ts).
 Discovery is confined to each source's configured roots;
-it accepts regular non-symlink JSONL files only, applies byte/line/event bounds,
+it accepts regular non-symlink JSONL files only (for Codex also zstd-compressed
+ones, refused when damaged or past 1 GiB decoded), applies byte/line/event bounds,
 and keeps source paths, raw transcript content, and external identifiers out of
 telemetry and public errors. Unknown or incomplete records are ignored or
 deferred rather than interpreted as commands.

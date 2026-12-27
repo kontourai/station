@@ -1199,8 +1199,14 @@ test('a choice made in the environment is not a person to ask again', async () =
   );
   vi.setSystemTime('2026-10-14T10:00:00Z');
   const live = await start();
+  expect((await live.telemetryStatus()).askedAgain).toBeUndefined();
+  // It stands without an answer. As after any yes, reports begin with the day
+  // after: here the day after the new words came into force.
+  await countUse(live, '2026-10-14', 'codex');
+  await countUse(live, '2026-10-15', 'ollama');
+  vi.setSystemTime('2026-10-16T10:00:00Z');
   await live.flushDaily();
-  expect(enginesSent(sink.payloads)).toEqual([['claude']]);
+  expect(enginesSent(sink.payloads)).toEqual([['ollama']]);
 });
 
 test('Detailed keeps nothing from before it was confirmed', async () => {

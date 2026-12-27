@@ -1,0 +1,127 @@
+{
+  "revision": "46787a6b0cec82ff328e74c19096094f66cd6d09",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-start/AgentPickerRow.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/guides/connections.md","src-server/services/connections/browser-code-login.ts","src-server/services/connections/credential-enrolment.ts","src-server/services/connections/device-code-login.ts","src-ui/src/components/engine-sign-in/EngineSignInPanel.tsx","src-ui/src/views/AgentConnectionView.tsx","src-ui/src/views/EngineAccountOverview.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/UsageTelemetryDisclosure.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-dock/useChatDockOverlays.ts","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"Corrected for the first start and sign-ins; the parts this page relies on are unchanged.","inputs":["docs/reference/usage-telemetry.md"]},
+
+    {"path":"docs/guides/testing.md","note":"One test that starts short-lived child processes joined the process group of the manifest. The groups and their rules are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"One test that starts short-lived child processes joined the process group of the manifest. The groups and their rules are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"One test that starts short-lived child processes joined the process group of the manifest. The groups and their rules are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"On Windows the check starts the program Station found, through its launcher; elsewhere nothing changed. What this page says about finding and checking an engine holds.","inputs":["src-server/providers/auth/cli-auth.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The attempt reads completed once the engine is usable. The relay and its secrets are unchanged.","inputs":["src-server/services/connections/browser-code-login.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The attempt reads completed once the engine is usable. The relay and its secrets are unchanged.","inputs":["src-server/services/connections/browser-code-login.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The status check starts the program through the shared helper (Windows only makes a difference). Profiles, folders and what is read are unchanged.","inputs":["src-server/services/connections/credential-enrolment.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The status check starts the program through the shared helper (Windows only makes a difference). Profiles, folders and what is read are unchanged.","inputs":["src-server/services/connections/credential-enrolment.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The status check starts the program through the shared helper (Windows only makes a difference). Profiles, folders and what is read are unchanged.","inputs":["src-server/services/connections/credential-enrolment.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The status check starts the program through the shared helper (Windows only makes a difference). Profiles, folders and what is read are unchanged.","inputs":["src-server/services/connections/credential-enrolment.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The attempt reads completed once the engine is usable. The relay is unchanged.","inputs":["src-server/services/connections/device-code-login.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The attempt reads completed once the engine is usable. The relay is unchanged.","inputs":["src-server/services/connections/device-code-login.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The attempt reads completed once the engine is usable. The relay is unchanged.","inputs":["src-server/services/connections/device-code-login.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The attempt reads completed once the engine is usable. The relay is unchanged.","inputs":["src-server/services/connections/device-code-login.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The Home card stays away where nothing has an address to send to; the page now says so. Consent, tiers and what is sent are unchanged.","inputs":["src-ui/src/components/UsageTelemetryDisclosure.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Only a start that asked to be told hears that its first message was accepted, also without a held sign-in. Layout, panes, history and shortcuts are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The open draft can hear whether its own first message was accepted. Panels, shortcuts and where chats open are unchanged.","inputs":["src-ui/src/components/chat-dock/useChatDockOverlays.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The open draft can hear whether its own first message was accepted. Panels, shortcuts and where chats open are unchanged.","inputs":["src-ui/src/components/chat-dock/useChatDockOverlays.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/components/chat-start/AgentPickerRow.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Added the place under the box where a message about the start is shown; it takes no room.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Added the place under the box where a message about the start is shown; it takes no room.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Added the place under the box where a message about the start is shown; it takes no room.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Read against the change: how an engine becomes usable after its sign-in and how a new chat finds its Agent. What this page says about it holds, or was corrected in the same change.","inputs":["src-ui/src/components/engine-sign-in/EngineSignInPanel.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Start waits while an engine is being made ready, asks when several are ready, and its messages are notices on the box. Updated where a guide describes it.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Start waits while an engine is being made ready, asks when several are ready, and its messages are notices on the box. Updated where a guide describes it.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Start waits while an engine is being made ready, asks when several are ready, and its messages are notices on the box. Updated where a guide describes it.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Start waits while an engine is being made ready, asks when several are ready, and its messages are notices on the box. Updated where a guide describes it.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/third-party/provider-icons.md","note":"Station Assistant keeps Station's own mark, whichever engine it runs on. No third-party mark was added or changed.","inputs":["src-ui/src/components/icons/AgentIcon.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"With several engines ready and none chosen, Start opens the Agent list and asks. The rest of the draft is as documented.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"With several engines ready and none chosen, Start opens the Agent list and asks. The rest of the draft is as documented.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"With several engines ready and none chosen, Start opens the Agent list and asks. The rest of the draft is as documented.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"With several engines ready and none chosen, Start opens the Agent list and asks. The rest of the draft is as documented.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"With several engines ready and none chosen, Start opens the Agent list and asks. The rest of the draft is as documented.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"With several engines ready and none chosen, Start opens the Agent list and asks. The rest of the draft is as documented.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The page offers one Sign in at the top when the engine wants it. The described sections stay.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The page offers one Sign in at the top when the engine wants it. The described sections stay.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The page offers one Sign in at the top when the engine wants it. The described sections stay.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The page offers one Sign in at the top when the engine wants it. The described sections stay.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The page offers one Sign in at the top when the engine wants it. The described sections stay.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The page offers one Sign in at the top when the engine wants it. The described sections stay.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The account card leaves the sign-in to the page's own button at the top, so it is offered once.","inputs":["src-ui/src/views/EngineAccountOverview.tsx"]}
+  ]
+}

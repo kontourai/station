@@ -1,5 +1,8 @@
 import type { ChatSendMode } from '@kontourai/station-contracts/account-preferences';
-import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import {
+  type EngineId,
+  parseEngineId,
+} from '@kontourai/station-contracts/agent-identity';
 import type {
   AcpApprovalControl,
   ToolPolicyDelivery,
@@ -90,6 +93,7 @@ import { PENDING_START_DRAFT_REASON } from '../chat-start/startChatSelection';
 import { ConversationManagedPolicyProvider } from '../conversation/ConversationConnectionContext';
 import { ConversationStopControl } from '../conversation/ConversationStopControl';
 import { AgentIcon } from '../icons/AgentIcon';
+import { sameEngineMark } from '../icons/BrandIcon';
 import {
   CloseGlyph,
   SendGlyph,
@@ -521,7 +525,7 @@ interface ChatInputAreaProps {
   /** The visible, context-preserving Agent handoff entry point. */
   agentLabel?: string;
   agentIcon?: React.ReactNode;
-  agentIconEngine?: string;
+  agentIconEngine?: EngineId;
   /**
    * How the Agent is reached ("via model-proxy (home-server)"), when it is
    * not direct. Kept apart from the name so a narrow composer drops it first
@@ -3482,7 +3486,7 @@ function ChatInputAreaContent({
                 buttonRef={modelButtonRef}
                 agentMark={agentIcon}
                 engineId={
-                  agentIcon && agentIconEngine === sessionEngineId
+                  agentIcon && sameEngineMark(agentIconEngine, sessionEngineId)
                     ? undefined
                     : sessionEngineId
                 }

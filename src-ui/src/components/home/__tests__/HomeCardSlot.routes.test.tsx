@@ -666,6 +666,19 @@ test.each([
   },
 );
 
+test('an official build has a receiver of its own, so it still asks', async () => {
+  const host = await hostFixture({
+    noOperatorEndpoint: true,
+    authorEndpoint: 'lite',
+  });
+  const { view } = mount(host);
+  try {
+    expect((await question()).textContent).toContain('If you say yes, Kontour');
+  } finally {
+    await finish(host, view);
+  }
+});
+
 test('a yes given to the word “anonymous” is asked about once more, and the card says why', async () => {
   const host = await hostFixture({ choices: CONFIRMED });
   await host.service.refreshLiteConfirmations({

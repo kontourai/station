@@ -162,7 +162,9 @@ The rule now:
   retired Connections eyebrow was static text for the opposite reason: `/connections` was a
   redirect-only resolver. Note eyebrows are produced on two
   paths — `SplitPaneLayout`'s breadcrumb trail and `PageEyebrowTrail` — and the linked-only-when-
-  navigable rule governs both.
+  navigable rule governs both. On a computer the top bar shows the way, with the page's own name
+  last, and the frame leaves the eyebrow out (`page-frame/top-bar-trail.ts`); a phone, whose top
+  bar shows no trail, keeps it.
 - **`src-ui/src/app-shell/page-frame-registry.ts` decides which routes get one.** It is a `Record`
   over `NavigationView['type']`, so a route added to the union without a decision is a **type
   error**. `null` is a decision, and every one carries its reason in the table.

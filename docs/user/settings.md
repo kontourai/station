@@ -380,18 +380,27 @@ always offered:
     and the messages in the Project's channels, also those other people wrote.
     With its settings go tool choices, agent teams, S3 connections, sign-ins made
     for this Project only, its Discord access and open invitations.
-  - Stays: Tasks with their files and recordings, chats, agents, registered knowledge libraries, the checkout,
-    pushed branches and pull requests. They're work and settings you may still
+  - Stays: Tasks with their files and recordings, chats, agents, registered knowledge libraries, and the
+    repository with its branches and pull requests. If the Project works in a folder without a repository, the
+    folder and its files stay. They're work and settings you may still
     need. Find the Tasks with Search; they stay linked to their pull requests.
-    Their files, plan, screenshots and recordings stay stored, but the app
-    shows them only while the Project exists; without it, only title and status.
+    Their files, plan, screenshots, recordings and requests to agents stay
+    stored, but the app shows them only while the Project exists; without it,
+    only title and status. A request that was on its way starts no agent.
     - A chat that began when an agent was asked in a channel keeps what was
       said there. Every chat also keeps what it started with: the Project's
       instructions and the titles of its memory notes at that time.
+    - Copies that Station keeps after a failed update hold all of its older
+      data, so they can still contain the Project. The question says so while
+      there are some. Station never deletes them by itself: **Updates** shows
+      where they are, and [the command line](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#settle-a-failed-update) can delete
+      them. A copy that had to stay with the install, in
+      `runtime/kept-update-backups/`, is not mentioned in the question.
     - An agent still says which Project it came from. If it was suspended, it
       stays suspended, so that it doesn't start working again by itself.
     - A copy of the channels on another Station stays there.
-  - Stops: running chats, and other people's access to the Project.
+  - Stops: running chats, automations and schedules that work in it, and other
+    people's access to the Project.
 
   If a chat is still running after 10 seconds, Station keeps the Project and
   its schedules on hold. Try **Delete** again when the chat stops. A Project
@@ -404,6 +413,12 @@ always offered:
 
   If Station can't clear everything at once, for example because a file is in
   use, it says so and keeps trying by itself.
+
+  A new Project with the name of a deleted one starts empty. While something of
+  the old one is still there, such as a Task or a chat, the new one gets another
+  short name, for example `pier-2`. You see it only in addresses and on the
+  command line. If Station can't read one of its files, the short name ends in
+  random letters instead; Station's log says which file.
 
 **Schedules** (the `project-schedules` Feature Preview) lists the Project's
 own automations. See
@@ -1304,6 +1319,33 @@ on, the microphone opens a menu first: choose **Dictate**. The command
 Disabling the preview removes the provider when the UI observes the change and
 cancels pending client dictation. See [local speech](https://github.com/kontourai/station/blob/main/docs/guides/local-speech.md)
 for requirements, limits and error recovery.
+
+### Keep this computer awake
+
+**Settings → General → Agent runs → Keep this computer awake while agents
+work** is on by default. The computer Station runs on then does not go to sleep
+from being idle while something runs: a chat that is replying, an agent's
+background task or child agent, or an automation. About 30 seconds after the
+last of them ends, it may sleep again. An open chat, one that waits for your
+answer, and an open terminal don't count. Work that runs on another Station
+keeps that Station's computer awake, not this one.
+
+The line under the switch says what is going on, such as **Awake now: 2 chats
+are working.**
+
+Only sleep from being idle is held off. The screen can turn off, and closing a
+laptop's lid or choosing Sleep works as always. On battery, Station does this
+only above 20% charge: at 20% it lets go, also in the middle of a run, and it
+starts again when the charger is connected. It never wakes a sleeping computer;
+see [Automations](automations.md).
+
+| System | How | Limits |
+| --- | --- | --- |
+| macOS | `caffeinate`, listed by `pmset -g assertions` | |
+| Windows | A system request held by a hidden Windows PowerShell | An organization's rules can block it. On battery, laptops with Modern Standby still sleep 5 minutes after their own sleep time. |
+| Linux | `systemd-inhibit --what=idle`, listed by `systemd-inhibit --list` | Needs systemd's login service, so most containers can't. A desktop with its own sleep timer, such as GNOME, may still sleep; turn that timer off there. |
+
+When Station ends in any way, a crash included, the request ends with it.
 
 ## Developer tools
 

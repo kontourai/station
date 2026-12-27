@@ -48,6 +48,8 @@ import {
 } from './AcceptException';
 import { FlowGateDiagnostics } from './FlowGateDiagnostics';
 import {
+  exceptionOutcome,
+  exceptionOutcomeWords,
   flowNames,
   gateStandingWords,
   runListName,
@@ -483,9 +485,8 @@ function RunStanding({
     useExceptionEntries(projectSlug, data.run.run_id).length > 0;
   const stopped = data.gates.find((gate) => gate.limit_exceeded);
   let text: string | null = null;
-  if (data.run.status === 'accepted_by_exception')
-    text =
-      'An exception was accepted. The run goes on the next time it is checked.';
+  const excepted = exceptionOutcome(data);
+  if (excepted) text = exceptionOutcomeWords(excepted, names);
   else if (data.run.status === 'blocked' && stopped)
     text = `The run stopped because the check of “${names.step(stopped.step_id)}” failed ${stopped.attempt ?? 'several'} times. ${
       mayAccept
@@ -558,9 +559,11 @@ function RunDetailBody({
             {runStatusWords(data.run.status)}
           </StatusChip>
           {runSubject(data.run) && <span>{runSubject(data.run)}</span>}
-          {data.current_step && data.run.status === 'active' && (
-            <span>Now at {names.step(data.current_step)}</span>
-          )}
+          {data.current_step &&
+            data.run.status === 'active' &&
+            !exceptionOutcome(data) && (
+              <span>Now at {names.step(data.current_step)}</span>
+            )}
           <span>Updated {runTime(data.run.updated_at)}</span>
         </p>
         <RunStanding data={data} names={names} projectSlug={projectSlug} />

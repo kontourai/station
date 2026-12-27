@@ -139,6 +139,24 @@ export const SETTINGS_SECTIONS = [
     synonyms: ['beta', 'experiments', 'early access'],
   },
   {
+    id: 'telemetry',
+    title: 'Privacy & sharing',
+    group: 'this-station',
+    synonyms: ['analytics', 'data collection', 'privacy'],
+  },
+  {
+    id: 'usage-numbers',
+    title: 'Usage numbers',
+    group: 'this-station',
+    synonyms: ['usage sharing', 'telemetry', 'daily report'],
+  },
+  {
+    id: 'own-monitoring',
+    title: 'Your own monitoring',
+    group: 'this-station',
+    synonyms: ['collector', 'otel', 'metrics and traces'],
+  },
+  {
     id: 'answer-shares',
     title: 'Links to your answers',
     group: 'this-station',
@@ -202,24 +220,6 @@ export const SETTINGS_SECTIONS = [
   // the two were the same words, so the nav offered a destination whose only
   // apparent content was itself, and the card's heading restated its first
   // row. The id stays `telemetry`.
-  {
-    id: 'telemetry',
-    title: 'Privacy & sharing',
-    group: 'this-station',
-    synonyms: ['analytics', 'data collection', 'privacy'],
-  },
-  {
-    id: 'usage-numbers',
-    title: 'Usage numbers',
-    group: 'this-station',
-    synonyms: ['usage sharing', 'telemetry', 'daily report'],
-  },
-  {
-    id: 'own-monitoring',
-    title: 'Your own monitoring',
-    group: 'this-station',
-    synonyms: ['collector', 'otel', 'metrics and traces'],
-  },
   {
     id: 'diagnostics',
     title: 'Diagnostics',
@@ -563,6 +563,73 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['experimentalLinkedPullRequestsEnabled'],
   },
   {
+    id: 'offline-reading',
+    title: 'Read chats without a connection',
+    section: 'telemetry',
+    help: 'Keeps a copy of recent chats on this device for 24 hours.',
+    keywords: ['offline', 'saved copies'],
+  },
+  {
+    id: 'usage-telemetry',
+    title: 'Usage numbers',
+    section: 'usage-numbers',
+    configKeys: ['telemetryTier'],
+    keywords: ['usage sharing', 'telemetry', 'privacy', 'kontour'],
+  },
+  {
+    id: 'usage-disclosure',
+    title: 'Everything a report can hold',
+    section: 'usage-numbers',
+    help: 'The list of what a daily report can hold.',
+    keywords: [
+      'usage disclosure',
+      'telemetry disclosure',
+      'counts',
+      'events',
+      'privacy',
+    ],
+  },
+  {
+    id: 'otel-delivery',
+    title: 'Request times and results',
+    section: 'own-monitoring',
+    keywords: ['collector', 'otel', 'export', 'metrics', 'traces'],
+  },
+  {
+    id: 'otelTelemetryEndpoint',
+    title: 'Address',
+    section: 'own-monitoring',
+    configKeys: ['otelTelemetryEndpoint'],
+    keywords: ['collector address', 'OTLP', 'destination', 'restart'],
+  },
+  {
+    id: 'otelTelemetryKeyRef',
+    title: 'Key',
+    section: 'own-monitoring',
+    configKeys: ['otelTelemetryKeyRef'],
+    keywords: ['collector key', 'secret binding', 'credential', 'restart'],
+  },
+  {
+    id: 'own-usage-numbers',
+    title: 'Usage numbers to your own receiver',
+    section: 'own-monitoring',
+    keywords: ['product receiver', 'telemetry destination', 'delivery'],
+  },
+  {
+    id: 'productTelemetryEndpoint',
+    title: 'Address of your own receiver',
+    section: 'own-monitoring',
+    configKeys: ['productTelemetryEndpoint'],
+    keywords: ['product', 'receiver', 'destination', 'endpoint'],
+  },
+  {
+    id: 'productTelemetryKeyRef',
+    title: 'Key of your own receiver',
+    section: 'own-monitoring',
+    configKeys: ['productTelemetryKeyRef'],
+    keywords: ['receiver', 'secret binding', 'credential', 'key'],
+  },
+  {
     id: 'shared-answers',
     title: 'Links to your answers',
     section: 'answer-shares',
@@ -746,73 +813,6 @@ const SETTINGS_CATALOG_SOURCE = [
   // ── Privacy ─────────────────────────────────────────────────────────────
   // Whether anything leaves this computer, to whom, and what it holds.
   {
-    id: 'offline-reading',
-    title: 'Read chats without a connection',
-    section: 'telemetry',
-    help: 'Keeps a copy of recent chats on this device for 24 hours.',
-    keywords: ['offline', 'saved copies'],
-  },
-  {
-    id: 'usage-telemetry',
-    title: 'Usage numbers',
-    section: 'usage-numbers',
-    configKeys: ['telemetryTier'],
-    keywords: ['usage sharing', 'telemetry', 'privacy', 'kontour'],
-  },
-  {
-    id: 'usage-disclosure',
-    title: 'Everything a report can hold',
-    section: 'usage-numbers',
-    help: 'The list of what a daily report can hold.',
-    keywords: [
-      'usage disclosure',
-      'telemetry disclosure',
-      'counts',
-      'events',
-      'privacy',
-    ],
-  },
-  {
-    id: 'otel-delivery',
-    title: 'Request times and results',
-    section: 'own-monitoring',
-    keywords: ['collector', 'otel', 'export', 'metrics', 'traces'],
-  },
-  {
-    id: 'otelTelemetryEndpoint',
-    title: 'Address',
-    section: 'own-monitoring',
-    configKeys: ['otelTelemetryEndpoint'],
-    keywords: ['collector address', 'OTLP', 'destination', 'restart'],
-  },
-  {
-    id: 'otelTelemetryKeyRef',
-    title: 'Key',
-    section: 'own-monitoring',
-    configKeys: ['otelTelemetryKeyRef'],
-    keywords: ['collector key', 'secret binding', 'credential', 'restart'],
-  },
-  {
-    id: 'own-usage-numbers',
-    title: 'Usage numbers to your own receiver',
-    section: 'own-monitoring',
-    keywords: ['product receiver', 'telemetry destination', 'delivery'],
-  },
-  {
-    id: 'productTelemetryEndpoint',
-    title: 'Address of your own receiver',
-    section: 'own-monitoring',
-    configKeys: ['productTelemetryEndpoint'],
-    keywords: ['product', 'receiver', 'destination', 'endpoint'],
-  },
-  {
-    id: 'productTelemetryKeyRef',
-    title: 'Key of your own receiver',
-    section: 'own-monitoring',
-    configKeys: ['productTelemetryKeyRef'],
-    keywords: ['receiver', 'secret binding', 'credential', 'key'],
-  },
-  {
     id: 'diagnostics-bundle',
     title: 'Diagnostics bundle',
     section: 'diagnostics',
@@ -853,6 +853,13 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'permissions',
     keywords: ['server logs', 'diagnostics', 'read_logs', 'agent approval'],
     configKeys: ['chatServerLogApproval'],
+  },
+  {
+    id: 'keep-awake',
+    title: 'Keep this computer awake while agents work',
+    section: 'agent-runs',
+    configKeys: ['keepAwakeWhileAgentsWork'],
+    keywords: ['sleep', 'awake', 'battery', 'energy', 'lid', 'overnight'],
   },
   {
     id: 'default-model',

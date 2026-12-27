@@ -1,0 +1,7 @@
+{
+  "revision": "97b67ea32c55d1f401334d839e8a309b5c5afdde",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"The state now stands under the name on every narrow row, and a stopped automation's notice has one step. The guide names the states and the step, not their place, so it stays right.","inputs":["docs/user/automations.md","src-ui/src/__tests__/AutomationPage.test.tsx","src-ui/src/views/schedule/ScheduleAutomationList.tsx"]}
+  ]
+}

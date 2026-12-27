@@ -5,7 +5,7 @@
  * holds its state:
  *
  * - `mode`: `signed-in` answers, `expired` refuses as an ended login does while
- *   `auth status` still reads signed in.
+ *   `auth status` still reads signed in, `signed-out` was never signed in.
  * - `log`: one line for every message it was given and what it did.
  *
  * "Work until it stops" runs one tool after another until the mode changes.
@@ -40,14 +40,20 @@ if (args.includes('--version') || args.includes('-v')) {
     'Usage: claude auth login [options]\n  --claudeai   Sign in with your Claude subscription\n  --console    Sign in with Anthropic Console',
   );
 } else if (args[0] === 'auth' && args[1] === 'status') {
+  const out = readFileSync(join(state, 'mode'), 'utf8').trim() === 'signed-out';
   console.log(
-    JSON.stringify({
-      loggedIn: true,
-      authMethod: 'claude.ai',
-      email: 'casey@example.test',
-      subscriptionType: 'max',
-    }),
+    JSON.stringify(
+      out
+        ? { loggedIn: false, authMethod: 'none' }
+        : {
+            loggedIn: true,
+            authMethod: 'claude.ai',
+            email: 'casey@example.test',
+            subscriptionType: 'max',
+          },
+    ),
   );
+  if (out) process.exitCode = 1;
 } else if (args[0] === 'auth' && args[1] === 'login') {
   console.log(
     `Opening browser to sign in…\nIf the browser didn't open, visit: https://claude.ai/oauth/authorize?code=true&client_id=stand-in&code_challenge=${'c'.repeat(43)}&state=stand-in`,

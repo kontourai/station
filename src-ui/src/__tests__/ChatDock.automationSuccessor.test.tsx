@@ -379,7 +379,7 @@ describe('a chat of a Task an automation started', () => {
       expect(contentArea.held).toBe(true);
       // The refused rows stay in the menu, disabled, with the one reason.
       const labels = await moreMenuLabels();
-      expect(labels).toContain(`New Task from this${REASON}`);
+      expect(labels).toContain(`Make this a Task${REASON}`);
       expect(labels).toContain(`Save to Project…${REASON}`);
       expect(labels).toContain(`Put in Orbit…${REASON}`);
       // The chip beside the title says why.
@@ -402,7 +402,7 @@ describe('a chat of a Task an automation started', () => {
       expect(typeof props.onResendFromMessage).toBe('function');
       expect(contentArea.held).toBe(false);
       const labels = await moreMenuLabels();
-      expect(labels.some((label) => label.includes('New Task from this'))).toBe(
+      expect(labels.some((label) => label.includes('Make this a Task'))).toBe(
         true,
       );
       expect(labels.some((label) => label.includes('Save to Project'))).toBe(
@@ -429,6 +429,6 @@ describe('a chat of a Task an automation started', () => {
       REASON,
     );
     expect(await screen.findByTestId('automation-chat-chip')).toBeTruthy();
-    expect(await moreMenuLabels()).toContain(`New Task from this${REASON}`);
+    expect(await moreMenuLabels()).toContain(`Make this a Task${REASON}`);
   });
 });

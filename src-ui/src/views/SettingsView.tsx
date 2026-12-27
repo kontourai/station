@@ -154,7 +154,10 @@ import {
   StationSettingFields,
   settingsStationAccess,
 } from './settings/SettingsStationAccess';
-import { StationConfigSection } from './settings/StationConfigSection';
+import {
+  AGENT_RUNS_KEYS,
+  StationConfigSection,
+} from './settings/StationConfigSection';
 import { StationRoutesSection } from './settings/StationRoutesSection';
 import { StationSettingsFailure } from './settings/StationSettingsFailure';
 import { StorageReportPanel } from './settings/StorageReport';
@@ -1632,14 +1635,13 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 {...settingsRow('diagnostics-bundle')}
                 description={`Includes health, configuration and any recent logs. ${DIAGNOSTICS_SHARING_WARNING}`}
                 control={
-                  <button
-                    type="button"
-                    className="settings__secondary-btn settings__diagnostics-download"
+                  <Button
+                    variant="secondary"
                     disabled={diagnosticsBundle.isPending}
                     onClick={() => diagnosticsBundle.mutate(undefined)}
                   >
                     Download diagnostics bundle
-                  </button>
+                  </Button>
                 }
               />
               {diagnosticsBundle.isPending && (
@@ -1658,13 +1660,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   title="Diagnostics bundle failed"
                   description="Station could not prepare the diagnostics bundle."
                   action={
-                    <button
-                      type="button"
-                      className="settings__secondary-btn"
+                    <Button
+                      variant="secondary"
                       onClick={() => diagnosticsBundle.mutate(undefined)}
                     >
                       Retry download
-                    </button>
+                    </Button>
                   }
                 />
               )}
@@ -1677,9 +1678,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 {...settingsRow('diagnostics-troubleshoot')}
                 description="Investigate a problem with the Station Assistant, then fix it, file it, or both."
                 control={
-                  <button
-                    type="button"
-                    className="settings__secondary-btn"
+                  <Button
+                    variant="secondary"
                     onClick={() =>
                       window.dispatchEvent(
                         new CustomEvent('station:open-troubleshoot'),
@@ -1687,7 +1687,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     }
                   >
                     Troubleshoot
-                  </button>
+                  </Button>
                 }
               />
             </Section>
@@ -1742,6 +1742,17 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 onRegionChange={(value) =>
                   setConfig({ ...config, region: value })
                 }
+                first={
+                  <StationConfigSection
+                    section="agent-runs"
+                    settingKeys={AGENT_RUNS_KEYS.first}
+                    embedded
+                    config={config}
+                    provenance={provenance}
+                    onChange={setConfig}
+                    containerScope="station"
+                  />
+                }
               >
                 {/* #2182: what a run starts with and what bounds it —
             which engine carries the built-in agent, its step and
@@ -1749,6 +1760,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             whether it is checkpointed. */}
                 <StationConfigSection
                   section="agent-runs"
+                  settingKeys={AGENT_RUNS_KEYS.rest}
                   embedded
                   config={config}
                   provenance={provenance}

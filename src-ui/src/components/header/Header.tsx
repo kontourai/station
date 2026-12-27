@@ -8,6 +8,7 @@ import type { NavigationView } from '../../types';
 import { activatable } from '../../utils/activatable';
 import { MenuGlyph, RefreshGlyph, SidebarGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
+import { useShowsTrail } from '../page-frame/top-bar-trail';
 import { CommandPaletteEntry } from './CommandPaletteEntry';
 import { HeaderActions } from './HeaderActions';
 import { RegionToolbarControls } from './RegionToolbarControls';
@@ -56,6 +57,7 @@ export function Header({
     toggleOverflow,
     userInitials,
   } = useHeaderViewModel({ currentView, onNavigate });
+  useShowsTrail(breadcrumb !== null);
   const projectSlug = breadcrumb?.projectSlug;
   const projectName = projectSlug
     ? (projects.find((project) => project.slug === projectSlug)?.name ??

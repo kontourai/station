@@ -21,6 +21,7 @@ import {
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
   seedActiveChats,
+  seedListedChats,
   seedOrchestrationRoutes,
   waitForMockOrchestrationSse,
 } from './helpers/orchestration';
@@ -146,6 +147,14 @@ async function seedCommonRoutes(page: Page, opts: { withChat?: boolean } = {}) {
   }
   await installMockOrchestrationSse(page);
   await seedOrchestrationRoutes(page);
+  if (opts.withChat !== false)
+    await seedListedChats(page, [
+      {
+        sessionId: 'session-1',
+        conversationId: 'conv-1',
+        title: 'Dev Agent Chat',
+      },
+    ]);
   await seedDeclaredDevStack(page, REVIEW_DRILL_INS);
   await seedDeveloperPreview(
     page,
