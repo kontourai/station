@@ -644,7 +644,7 @@ test.each([
           },
         }),
       });
-    expect((await runtime.engines()).map((row) => row.id)).toEqual([
+    expect((await runtime.engines?.())?.map((row) => row.id)).toEqual([
       'station',
       engine,
     ]);
