@@ -196,8 +196,7 @@ describe('Project Library routes', () => {
         expect(answer.status).toBe(400);
         expect(await json(answer)).toMatchObject({
           code: 'library-name-reserved',
-          error:
-            'Windows doesn’t allow this name. Rename the file and add it again.',
+          error: 'Windows doesn’t allow this name. Rename it and add it again.',
         });
       } else expect(answer.status).toBe(201);
     }

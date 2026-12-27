@@ -166,7 +166,7 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
               : code === 'library-file-too-large'
                 ? 'Over 25 MB'
                 : code === 'library-name-reserved'
-                  ? 'Windows doesn’t allow this name. Rename the file and add it again.'
+                  ? 'Windows doesn’t allow this name. Rename it and add it again.'
                   : 'Upload did not finish';
         failed.push({ path: entry.relativePath, message });
         if (code === 'library-full') {

@@ -213,8 +213,7 @@ function respondError(c: Context, error: unknown) {
         success: false,
         code: 'library-name-reserved',
         persisted: false,
-        error:
-          'Windows doesn’t allow this name. Rename the file and add it again.',
+        error: 'Windows doesn’t allow this name. Rename it and add it again.',
       },
       400,
       NO_STORE,
