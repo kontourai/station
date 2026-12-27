@@ -1,6 +1,5 @@
 import { writeFileSync } from 'node:fs';
 import {
-  AUTOMATION_RUN_POLICY,
   type SchedulerEvent,
   type SchedulerLogEntry,
 } from '@kontourai/station-contracts/scheduler';
@@ -14,7 +13,10 @@ import type {
   ScheduledTurnAdapter,
   ScheduledTurnOutcome,
 } from './builtin-scheduler.js';
-import type { ScheduledConversationRunner } from './scheduled-conversation-runs.js';
+import {
+  type ScheduledConversationRunner,
+  TARGETED_RUN_MAX_MS,
+} from './scheduled-conversation-runs.js';
 import {
   type SchedulerAnnouncementClaim,
   type SchedulerAnnouncementOutbox,
@@ -100,10 +102,10 @@ export interface SchedulerExecutionResult {
 
 const JOB_TIMEOUT = 10 * 60_000;
 /**
- * A targeted run settles from its own turn deadline; this outer bound only
- * catches a runner that never answers, so it sits a minute past that.
+ * A targeted run settles from its own limits; this outer bound only catches a
+ * runner that never answers, so it sits a minute past the longest run.
  */
-const TARGETED_JOB_TIMEOUT = AUTOMATION_RUN_POLICY.turnDeadlineMs + 60_000;
+export const TARGETED_JOB_TIMEOUT = TARGETED_RUN_MAX_MS + 60_000;
 
 /**
  * The strings below reach the durable run log and a manual run's receipt
@@ -320,6 +322,38 @@ export async function executeSchedulerJobAttempt({
     }
     if (turn.kind === 'indeterminate') {
       throw new SchedulerIndeterminateInvocationError(turn.error);
+    }
+    if (turn.kind === 'skipped') {
+      const completedAt = new Date().toISOString();
+      const settlement = receipt.settle({
+        success: false,
+        state: 'failed',
+        skipped: turn.skipped,
+        completedAt,
+        durationSecs: 0,
+        error: turn.error,
+        terminal: true,
+      });
+      const applied = settlement.kind === 'applied';
+      // The row says it. No notice: the question that holds the chat is one.
+      if (applied)
+        observe(() =>
+          broadcast({
+            event: 'job.skipped',
+            job: job.name,
+            provider: 'built-in',
+            id,
+          }),
+        );
+      return {
+        logId: id,
+        outcome: applied ? 'not-invoked' : 'indeterminate',
+        success: false,
+        error: applied
+          ? turn.error
+          : `${turn.error} (${receiptFailureLabel(settlement)})`,
+        durationSecs: 0,
+      };
     }
     if (turn.kind === 'failed') {
       throw new SchedulerTurnFailedError(turn.error, turn.failureCode);

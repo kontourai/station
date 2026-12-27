@@ -1219,8 +1219,10 @@ import { RemoteTaskTracker } from '../../services/remote-task-engines/tracker.js
 import {
   conversationAutomationsFrom,
   dedicatedConversationOwnersFrom,
+  readStoredPersonWait,
   readStoredScheduledTurnTerminal,
   ScheduledConversationRuns,
+  scheduledRunPlacementRefusal,
 } from '../../services/scheduling/scheduled-conversation-runs.js';
 import { workspaceOfSchedule } from '../../services/scheduling/scheduler-ledger.js';
 import type { SchedulerService } from '../../services/scheduling/scheduler-service.js';
@@ -9086,6 +9088,16 @@ export function configureRuntimeRoutes(
         eventStore.conversationSessions(conversationId).length > 0,
       entry: (conversationId, clientTurnId) =>
         inbox.entry(conversationId, clientTurnId),
+      withdraw: (conversationId, clientTurnId, userId) =>
+        inbox.cancelQueued(conversationId, [clientTurnId], userId).length > 0,
+      personWait: (sessionId) => readStoredPersonWait(eventStore, sessionId),
+      waitsForPerson: (conversationId) =>
+        readStoredPersonWait(
+          eventStore,
+          context.orchestrationService.currentConversationSessionId(
+            conversationId,
+          ) ?? conversationId,
+        ).waitingSince !== undefined,
       turnTerminal: (sessionId, turnId) =>
         readStoredScheduledTurnTerminal(eventStore, sessionId, turnId),
       startDedicated: stationServerEntry(
@@ -9139,6 +9151,7 @@ export function configureRuntimeRoutes(
       store: eventStore.threadInboxStore(),
       placementRefusal: (input) =>
         restartContinuation?.placementRefusal(input) ??
+        scheduledRunPlacementRefusal(input, Date.now()) ??
         standingAgents.placementRefusal(
           input.conversationId,
           input.clientTurnId,
