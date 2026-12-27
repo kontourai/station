@@ -656,6 +656,10 @@
 }
 
 /* ── Floating Save Pill ── */
+/* It floats over the page's end: the last row can still be scrolled clear of it. */
+.settings--unsaved {
+  padding-bottom: 5.5rem;
+}
 .settings__save-pill {
   position: fixed;
   /* archive#1831: the pill must clear the chat dock at ANY dock height — the

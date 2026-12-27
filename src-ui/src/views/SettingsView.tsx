@@ -1245,7 +1245,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // Reuse the same filter input across Overview, loading, and results.
   const renderSettingsFrame = (body: ReactNode, controls?: ReactNode) => (
     <>
-      <div className="settings">
+      <div
+        className={`settings${hasChanges || overrideDirty ? ' settings--unsaved' : ''}`}
+      >
         {highlightNotice}
         {configData && !showOverview && error && (
           <PageCallout
