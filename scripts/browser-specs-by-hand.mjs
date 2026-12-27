@@ -380,7 +380,7 @@ async function main([command, ...args]) {
       process.exitCode = 1;
     } else if ((process.env.RUN || 'success') !== 'success') {
       const ended =
-        'Every file passed, but a part ended with an error. Its log says why; this run does not count as a pass.';
+        'The table shows no failed file, but a part ended with an error. Its log says why; this run does not count as a pass.';
       console.log(`::error title=Browser specs::${ended}`);
       if (GITHUB_STEP_SUMMARY)
         appendFileSync(GITHUB_STEP_SUMMARY, `**${ended}**\n`);

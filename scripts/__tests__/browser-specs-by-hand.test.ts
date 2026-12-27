@@ -251,7 +251,7 @@ describe('the result', () => {
     );
   });
 
-  it('stays red when a part ended with an error although every file passed', () => {
+  it('stays red when a part ended with an error although no file failed', () => {
     const from = makeTempDir('browser-specs-by-hand-green-');
     writeFileSync(
       join(from, 'results.json'),
@@ -274,7 +274,9 @@ describe('the result', () => {
     const ended = report('failure');
     expect(ended.status).toBe(1);
     expect(ended.stdout).toContain('| alpha.spec.ts | passed | 2 of 2 |');
-    expect(ended.stdout).toContain('but a part ended with an error');
+    expect(ended.stdout).toContain(
+      'The table shows no failed file, but a part ended with an error.',
+    );
   });
 
   it('names the red files of a part on the page, and nothing in a green one', () => {
