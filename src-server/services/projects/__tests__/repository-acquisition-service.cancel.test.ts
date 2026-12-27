@@ -20,7 +20,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 if (!process.argv.includes('clone')) process.exit(1);
 const destination = process.argv.at(-1);
-fs.mkdirSync(destination);
+// Git clones into an empty folder that is there, as Station's is, and no other.
+fs.mkdirSync(destination, { recursive: true });
+if (fs.readdirSync(destination).length > 0) process.exit(128);
 fs.writeFileSync(path.join(destination, 'clone.pid'), String(process.pid));
 setTimeout(() => process.exit(1), 15000);
 `,
