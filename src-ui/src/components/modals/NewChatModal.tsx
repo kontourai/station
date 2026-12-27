@@ -653,6 +653,9 @@ export function NewChatModal({
   const draftAgent = start.agent;
   // Several engines are ready and nobody chose one: Start asks.
   const needsChoice = !draftAgent && defaultSelection?.needsChoice === true;
+  // Nobody picked an Agent, and the list is not whole yet: neither an Agent nor
+  // an engine to set up is named before every Agent is back.
+  const choosingAgent = !draftAgent && selectionModel.agentsUpdating === true;
   // A saved default stays selected while it can't start; nothing may start by
   // itself then, on it or on another Agent.
   const defaultCanStart = Boolean(
@@ -1726,7 +1729,7 @@ export function NewChatModal({
       else refusePinnedStart();
       return;
     }
-    if (defaultSelection?.defaultUpdating) return;
+    if (!defaultSelection?.agent && selectionModel.agentsUpdating) return;
     if (defaultSelection?.agent && !defaultCanStart) {
       automaticStartAttempted.current = true;
       // The draft names it, with what it needs and the button that helps.
@@ -1783,7 +1786,7 @@ export function NewChatModal({
     projectsLoaded,
     defaultSelection?.agent,
     defaultCanStart,
-    defaultSelection?.defaultUpdating,
+    selectionModel.agentsUpdating,
     defaultSelection?.needsChoice,
     preparedEngineId,
     flatList,
@@ -1847,7 +1850,8 @@ export function NewChatModal({
     runtimeLoading ||
     modelsLoading ||
     contextPending ||
-    !selectedContextResolved
+    !selectedContextResolved ||
+    choosingAgent
       ? { status: 'loading' }
       : {
           status: 'ready',
@@ -2201,7 +2205,7 @@ export function NewChatModal({
               !preparing &&
               !canEnableAgent &&
               !defaultSelection?.agent &&
-              !defaultSelection?.defaultUpdating &&
+              !choosingAgent &&
               !automaticStartAttempted.current) ? (
             <AutomaticEnginePreparation
               agents={scopedAgents}
@@ -2225,7 +2229,7 @@ export function NewChatModal({
           ) : preparing ||
             canEnableAgent ||
             defaultSelection?.agent ||
-            defaultSelection?.defaultUpdating ||
+            choosingAgent ||
             automaticStartAttempted.current ? (
             <SkeletonList
               count={1}
@@ -2685,7 +2689,7 @@ export function NewChatModal({
             )}
             {runtimeLoading || modelsLoading ? (
               <SkeletonList count={1} label="Checking chat setup" />
-            ) : needsChoice || homeAsks ? null : !draftAgent ||
+            ) : needsChoice || homeAsks || choosingAgent ? null : !draftAgent ||
               !agentRunnability(draftAgent).runnable ? (
               <React.Suspense
                 fallback={

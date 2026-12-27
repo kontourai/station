@@ -462,11 +462,18 @@ export function HomeStartComposer({
       target ? start.modelChoiceFor(target)?.environmentId : undefined,
       viewModel.selectedProject?.defaultEnvironment,
     );
+  // The list is not whole yet: what nobody picked, the Agent and the engine to
+  // sign in to alike, is settled once every Agent is back.
+  const agentsUpdating =
+    selection.agentsUpdating === true && start.agentSource !== 'picked';
   // Asking for an engine comes first: there is no engine here to sign in to.
   const chosenAgentNeedsSetup =
     start.agent && !agentRunnability(start.agent).runnable;
   const signInCandidate =
-    firstRun && !chooseEngineFirst && (firstSession || chosenAgentNeedsSetup)
+    firstRun &&
+    !chooseEngineFirst &&
+    !agentsUpdating &&
+    (firstSession || chosenAgentNeedsSetup)
       ? signInTargetFor({
           rows: firstRun.found.rows,
           agent: start.agent,
@@ -579,63 +586,65 @@ export function HomeStartComposer({
     modelsLoading ||
     contextPending ||
     !selectedContextResolved;
+  const choosingAgent = !agent && agentsUpdating;
   const effectiveChoice = agent ? start.modelFor(agent) : undefined;
   const modelLabel =
     effectiveChoice?.engineName && effectiveChoice.executionAgentId
       ? `${effectiveChoice.label} · ${effectiveChoice.engineName}`
       : effectiveChoice?.label;
-  const agentChip: StartAgentChip = loading
-    ? { status: 'loading' }
-    : {
-        status: 'ready',
-        agent,
-        modelLabel,
-        offeredModels: effectiveChoice?.offered,
-        effortLabel: effectiveChoice?.effortLabel,
-        executionAgent:
-          agents.find(
-            (entry) => entry.slug === effectiveChoice?.executionAgentId,
-          ) ?? agent,
-        executionAgentId: agent
-          ? start.modelChoiceFor(agent)?.executionAgentId
-          : undefined,
-        environmentId: agent
-          ? start.modelChoiceFor(agent)?.environmentId
-          : undefined,
-        needsSetup: agent ? !agentRunnability(agent).runnable : false,
-        modelNote: agent
-          ? newChatProjectModelNote({
-              projectChatDefaults: selection.projectChatDefaults,
-              agentSlug: agent.slug,
-              effectiveModel: selection.defaultEffectiveModelForAgent(agent),
-              chosen: !!start.modelChoiceFor(agent),
-            })
-          : undefined,
-        approvalProjectDefault:
-          selection.projectChatDefaults?.approvalMode.resolved,
-        approvalProjectDefaultUnavailable:
-          selection.projectChatDefaultsUnavailable,
-        approvalPick,
-        approvalConnections: acpConnections,
-        onApprovalPick: (mode) => {
-          setApprovalPick(mode);
-          setAutopilot(undefined);
-        },
-        autopilot:
-          currentStationKey && stationFor(agent) === 'current'
-            ? {
-                seconds: startAutopilot?.seconds,
-                onPick: (seconds) => {
-                  setApprovalPick(undefined);
-                  setAutopilot(
-                    seconds
-                      ? { stationKey: currentStationKey, seconds }
-                      : undefined,
-                  );
-                },
-              }
+  const agentChip: StartAgentChip =
+    loading || choosingAgent
+      ? { status: 'loading' }
+      : {
+          status: 'ready',
+          agent,
+          modelLabel,
+          offeredModels: effectiveChoice?.offered,
+          effortLabel: effectiveChoice?.effortLabel,
+          executionAgent:
+            agents.find(
+              (entry) => entry.slug === effectiveChoice?.executionAgentId,
+            ) ?? agent,
+          executionAgentId: agent
+            ? start.modelChoiceFor(agent)?.executionAgentId
             : undefined,
-      };
+          environmentId: agent
+            ? start.modelChoiceFor(agent)?.environmentId
+            : undefined,
+          needsSetup: agent ? !agentRunnability(agent).runnable : false,
+          modelNote: agent
+            ? newChatProjectModelNote({
+                projectChatDefaults: selection.projectChatDefaults,
+                agentSlug: agent.slug,
+                effectiveModel: selection.defaultEffectiveModelForAgent(agent),
+                chosen: !!start.modelChoiceFor(agent),
+              })
+            : undefined,
+          approvalProjectDefault:
+            selection.projectChatDefaults?.approvalMode.resolved,
+          approvalProjectDefaultUnavailable:
+            selection.projectChatDefaultsUnavailable,
+          approvalPick,
+          approvalConnections: acpConnections,
+          onApprovalPick: (mode) => {
+            setApprovalPick(mode);
+            setAutopilot(undefined);
+          },
+          autopilot:
+            currentStationKey && stationFor(agent) === 'current'
+              ? {
+                  seconds: startAutopilot?.seconds,
+                  onPick: (seconds) => {
+                    setApprovalPick(undefined);
+                    setAutopilot(
+                      seconds
+                        ? { stationKey: currentStationKey, seconds }
+                        : undefined,
+                    );
+                  },
+                }
+              : undefined,
+        };
   // The sidebar's colours, from the one project list it shows.
   const accents = useProjectAccents();
   const selectedProject = viewModel.selectedProject;

@@ -35,6 +35,7 @@ const state = vi.hoisted(() => ({
   /** The engine connections read in full, prerequisites included. */
   engines: [] as unknown[],
   catalogFetching: false,
+  catalogState: undefined as 'reconciling' | undefined,
   record: vi.fn(),
   projects: [] as unknown[],
   projectConfig: {} as Record<string, unknown>,
@@ -54,7 +55,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     data: [],
     isFetching: false,
     error: null,
-    catalogState: undefined,
+    catalogState: state.catalogState,
     dataUpdatedAt: 0,
     refetch: async () => ({}),
   }),
@@ -252,6 +253,7 @@ beforeEach(() => {
   state.config = { defaultModel: '' };
   state.capability = true;
   state.catalogFetching = false;
+  state.catalogState = undefined;
   state.connections = [];
   state.engines = [];
   state.record.mockReset();
@@ -371,6 +373,16 @@ describe('the default for new chats', () => {
     view.rerender({ list: [claude, updating(codex)] });
     expect(now()).toMatchObject({ defaultUpdating: true, needsChoice: false });
     expect(now().agent).toBeUndefined();
+
+    // The list itself is not whole yet: it lacks the default, which is not
+    // the same as this Station no longer having it.
+    state.catalogState = 'reconciling';
+    view.rerender({ list: [claude] });
+    expect(now()).toMatchObject({ defaultUpdating: true, needsChoice: false });
+    expect(now().agent).toBeUndefined();
+    state.catalogState = undefined;
+    view.rerender({ list: [claude] });
+    expect(now().agent?.slug).toBe('claude');
 
     view.rerender({ list: [claude, codex] });
     expect(now().defaultUpdating).toBe(false);
@@ -752,6 +764,51 @@ describe('the default for new chats', () => {
       expect(rows).toContain(view.result.current.defaultSelection.agent?.slug);
       expect(rows).toContain(view.result.current.newChatDefaultSlug);
       cleanup();
+    }
+  });
+
+  test('a saved engine that cannot start keeps its row beside an Agent someone wrote for it, for the Station and a Project', () => {
+    const alias = {
+      ...engineAgent('claude', 'Claude Code', false),
+      engineDefault: true,
+    } as AgentData;
+    const reviewer = {
+      slug: agentId('reviewer'),
+      name: 'Reviewer',
+      available: false,
+      execution: { agentConnectionId: engineConnectionId('claude') },
+    } as AgentData;
+    const app = {
+      ...engineAgent('claude', 'Claude Code', false),
+      slug: agentId('claude-code'),
+    } as AgentData;
+    const codex = engineAgent('codex', 'Codex', true);
+    signedIn(engine('codex', 'Codex'));
+    state.projects = [{ slug: 'alpha', name: 'Alpha', layoutCount: 0 }];
+    const read = (agents: AgentData[], context?: string) => {
+      const { viewModel, defaultSelection } = renderSelection(agents, context)
+        .result.current;
+      return {
+        rows: viewModel.flatList.map(({ slug }) => String(slug)),
+        selected: defaultSelection.agent?.slug,
+      };
+    };
+    // Not saved: a dead row beside the Agent someone wrote, as before.
+    expect(read([reviewer, alias, codex]).rows).not.toContain('claude');
+    for (const [config, projectConfig, context] of [
+      [{ agent: 'claude', reason: 'chosen' }, {}, undefined],
+      [undefined, { defaultAgent: 'claude' }, 'alpha'],
+    ] as const) {
+      state.config = { defaultModel: '', newChatDefault: config };
+      state.projectConfig = projectConfig;
+      const beside = read([reviewer, alias, codex], context);
+      expect(beside.selected).toBe('claude');
+      expect(beside.rows).toContain('claude');
+      // The engine's own app takes the row's place, and the choice with it.
+      const standIn = read([reviewer, alias, app, codex], context);
+      expect(standIn.selected).toBe('claude-code');
+      expect(standIn.rows).toContain('claude-code');
+      expect(standIn.rows).not.toContain('claude');
     }
   });
 
