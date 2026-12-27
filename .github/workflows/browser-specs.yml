@@ -10,17 +10,10 @@ name: "Tool: Browser specs"
 #
 # That code runs with a token that can only read, no secret and no cache. This
 # run belongs to main, so main would restore a cache that it wrote.
+# TRIAL on this branch only, never merged: the start is a push to it.
 on:
-  workflow_dispatch:
-    inputs:
-      branch:
-        description: A branch of this repository
-        required: true
-        type: string
-      specs:
-        description: Spec names, separated by spaces (empty means all)
-        type: string
-        default: ''
+  push:
+    branches: [ci/browser-specs-once]
 
 permissions:
   contents: read
@@ -34,7 +27,6 @@ concurrency:
 jobs:
   choose:
     name: Choose browser specs
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -66,7 +58,7 @@ jobs:
       - id: branch
         name: Find the branch
         env:
-          BRANCH: ${{ inputs.branch }}
+          BRANCH: main
         run: |
           set -euo pipefail
           git check-ref-format --branch "$BRANCH" > /dev/null
@@ -82,7 +74,7 @@ jobs:
       - id: plan
         name: Split the specs
         env:
-          SPECS: ${{ inputs.specs }}
+          SPECS: schedule text-ramp-contrast conversation-timeline acp-project-context chat-multi-turn-context connections-crud
         run: node .main/scripts/browser-specs-by-hand.mjs plan --root=code --specs="$SPECS"
 
   run:
