@@ -119,6 +119,21 @@ export function needsYouAttentionTotal(
   );
 }
 
+/** Whether something that failed is among what `needsYouAttentionTotal` counts. */
+export function hasFailedAttention(
+  attention: Parameters<typeof needsYouAttentionTotal>[0],
+): boolean {
+  return (
+    (attention?.automationsNeedingYou ?? 0) > 0 ||
+    Boolean(
+      attention?.items?.some(
+        (item) =>
+          item.kind === 'session-failed' && isNeedsYouAttentionItem(item),
+      ),
+    )
+  );
+}
+
 /**
  * Activity notifications that merely restate an attention item already on the
  * projection, suppressed in ONE place (#765 D5, archive#1780).

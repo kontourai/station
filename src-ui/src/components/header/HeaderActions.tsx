@@ -42,11 +42,14 @@ import {
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
-import { needsYouAttentionTotal } from '../../utils/attention';
+import {
+  hasFailedAttention,
+  needsYouAttentionTotal,
+} from '../../utils/attention';
 import { resolveAgentExecution } from '../../utils/execution';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { selectHelpPromptTarget } from '../agent-selection-policy';
-import { Count } from '../Count';
+import { BarCount } from '../BarCount';
 import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
@@ -336,6 +339,7 @@ export function HeaderActions({
   const notificationBadge = notificationDestination.badge?.({
     attentionCount: needsYouAttentionTotal(attention) + unsentHere,
   });
+  const failed = hasFailedAttention(attention);
   const news = useBellNews(
     authority && `${authority.apiBase} ${authority.authorityKey}`,
     attention?.items,
@@ -616,7 +620,7 @@ export function HeaderActions({
           title={notificationLabel}
           // A comma, not parentheses: the visible count must be a word of
           // the name for label-in-name (WCAG 2.5.3), and "(3" is not "3".
-          aria-label={`${notificationLabel}${notificationBadge ? `, ${notificationBadge.label}` : ''}`}
+          aria-label={`${notificationLabel}${notificationBadge ? `, ${notificationBadge.label}` : ''}${failed ? ', including a failure' : ''}`}
         >
           {/* #1552 D1: the shared `Glyph` family, not a hand-rolled `strokeWidth:
               2` SVG. This row's three glyphs were drawn at three weights (2 here
@@ -625,17 +629,10 @@ export function HeaderActions({
               weight a single decision rather than three. */}
           <BellGlyph />
           {notificationBadge && (
-            // The two-character cap bounds the toolbar width (#1132).
-            // The enclosing button names the exact count.
-            <Count
-              // A new key draws it again, which is the one pulse.
-              key={news.beat}
-              className={news.beat > 0 ? 'count-pill--new' : undefined}
-              tone="danger"
-              aria-hidden
-              value={
-                notificationBadge.count > 9 ? '9+' : notificationBadge.count
-              }
+            <BarCount
+              count={notificationBadge.count}
+              failed={failed}
+              beat={news.beat}
             />
           )}
         </button>

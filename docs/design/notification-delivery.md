@@ -51,7 +51,9 @@ phone; the rest wait behind one overflow row (**{n} more · View all**, with
 **Dismiss all**). A repeat reads `{message} ×3`. See
 [troubleshoot with an agent](troubleshoot-in-app.md).
 A request that waits for the person is never drawn over the page: the bell
-counts it and the Inbox lists it. The bell's number pulses once when something
+counts it and the Inbox lists it. The count is calm, and red only when
+something that failed is among it; a phone chat that covers the bell shows the
+same number in the same look at its way back. The bell's number pulses once when something
 new needs the person, and a screen reader hears it once. Neither happens for
 the chat on screen, and Reduced motion leaves the pulse out.
 On touch, a sideways swipe dismisses a transient toast. Pairing cards keep
