@@ -1,0 +1,7 @@
+{
+  "revision": "4a8ddc1c35d77f7f1065bb21724b331cf9c4c5a2",
+
+  "notes": [
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Looked at the picture. It groups by provider, and provider rows keep their icon and name; only the names of model, day and unattributed rows changed in the table.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]}
+  ]
+}

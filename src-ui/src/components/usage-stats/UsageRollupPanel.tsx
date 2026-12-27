@@ -215,6 +215,7 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
       row.pricingStatus === 'partial',
   );
   const receipts = data?.receipts ?? [];
+  const labelOf = usageGroupLabels(rows, groupBy);
   const emptyWindow =
     !rows.length &&
     !data?.taskOutcomes?.length &&
@@ -316,7 +317,7 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
                             provider={row.key.slice(groupBy.length + 1)}
                           />
                         ) : (
-                          row.key.slice(groupBy.length + 1)
+                          labelOf(row)
                         )
                       ) : (
                         row.key
