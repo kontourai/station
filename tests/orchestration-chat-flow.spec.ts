@@ -851,11 +851,12 @@ test.describe('Orchestration Chat Flow', () => {
           await expect(
             row.getByText('Canceled', { exact: true }),
           ).toBeVisible();
-          await expect(
-            row
-              .getByRole('group', { name: 'Message actions' })
-              .getByText('Canceled', { exact: true }),
-          ).toBeVisible();
+          // Desktop hides action buttons until hover. The outcome must stay.
+          await page.mouse.move(0, 0);
+          const outcome = row
+            .getByRole('group', { name: 'Message actions' })
+            .getByText('Canceled', { exact: true });
+          await expect(outcome).toHaveCSS('opacity', '1');
           await expect(status).toHaveCount(0);
           await expect(
             row.getByRole('button', { name: 'Copy answer' }),
