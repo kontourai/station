@@ -913,7 +913,7 @@ for (const access of ['owner', 'member', 'guest'] as const) {
 for (const layout of ['desktop', 'mobile'] as const) {
   test(
     layout +
-      ' Inbox search and keyboard selection retain the latest reader after a stale response',
+      ' chat search and keyboard selection retain the latest reader after a stale response',
     async ({ page, stations }, testInfo) => {
       await page.setViewportSize({
         width: layout === 'mobile' ? 390 : 1440,
@@ -1109,9 +1109,12 @@ for (const layout of ['desktop', 'mobile'] as const) {
             .click();
           await page.getByRole('menuitem', { name: /^In 1 hour\s*,/ }).click();
         }
-        const snoozed = inbox.getByRole('button', { name: /^Snoozed/ });
-        await expect(snoozed).toContainText('1');
-        await snoozed.click();
+        // A search opens every group, so what it finds is there to see.
+        await expect(
+          inbox
+            .getByRole('region', { name: /^Snoozed/ })
+            .getByRole('button', { name: /^First cold selection\b/ }),
+        ).toBeVisible();
         if (layout === 'desktop') {
           await firstRow.hover();
           await inbox
