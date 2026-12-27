@@ -141,6 +141,32 @@ describe('useConnectionStatus', () => {
       expect(answers[1].url).toBe(NEW);
     });
 
+    it('stays there too when a check still starts with the old one right after the choice', async () => {
+      const { store, id, idOf } = twoAddresses();
+      let answer = (_: ConnectionHealthCheckResult) => {};
+      const checkHealth = vi.fn(
+        (_url: string) =>
+          new Promise<ConnectionHealthCheckResult>((resolve) => {
+            answer = resolve;
+          }),
+      );
+      const { result } = renderHook(
+        () => useConnectionStatus({ checkHealth, pollInterval: 60_000 }),
+        { wrapper: wrapper(store) },
+      );
+      await waitFor(() => expect(checkHealth).toHaveBeenCalledOnce());
+      await act(async () => answer(true));
+
+      // Chosen, but the page has not rendered with it when the check starts.
+      act(() => {
+        store.selectEndpoint(id, idOf(NEW));
+        expect(result.current.recheck()).toBe('started');
+      });
+      expect(checkHealth.mock.calls.map(([url]) => url)).toEqual([OLD, OLD]);
+      await act(async () => answer(true));
+      expect(store.getActive()?.url).toBe(NEW);
+    });
+
     it('still goes over to the other one by itself when the one in use is gone', async () => {
       const { store } = twoAddresses();
       const checkHealth = vi.fn(async (url: string) => url === NEW);
