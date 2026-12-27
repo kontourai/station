@@ -8,7 +8,7 @@ import {
   type InstallationView,
 } from '@kontourai/station-contracts/acp';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { z } from 'zod';
 import {
   type ApiRequestScope,
@@ -108,15 +108,16 @@ const failureKinds = `failureKinds=${ENGINE_INSTALL_FAILURE_KINDS.join(',')}`;
 
 /**
  * An engine's installer: its command, and what its last run printed. Whether
- * one runs is the installation's record (`useInstallation`); `follow` reads
- * again while that is about this engine.
+ * one runs is the installation's record (`useInstallation`). With `record` this
+ * is read again while that is about this engine, and once more when it is over.
  */
 export function useEngineInstallTerminal(
   id: string,
   scope: ApiRequestScope,
-  { follow = false }: { follow?: boolean } = {},
+  record?: InstallationView | null,
 ) {
-  return useQuery({
+  const ours = record?.tool?.id === id;
+  const query = useQuery({
     queryKey: key(scope, id, 'installer'),
     queryFn: () =>
       read(`${base(scope, id)}?${failureKinds}`, scope, installSchema),
@@ -124,8 +125,14 @@ export function useEngineInstallTerminal(
     gcTime: 0,
     // What a view remembers of an installer is old when it opens.
     refetchOnMount: 'always',
-    refetchInterval: follow ? 1000 : false,
+    refetchInterval: ours && isInstalling(record) ? 1000 : false,
   });
+  const { refetch } = query;
+  const over = ours && record.state === 'ended' ? record.number : undefined;
+  useEffect(() => {
+    if (over) void refetch();
+  }, [over, refetch]);
+  return query;
 }
 
 const resultSchema = z.object({
@@ -186,7 +193,13 @@ export function useInstallation(scope: ApiRequestScope) {
       ),
     retry: false,
     onSuccess: (record) => client.setQueryData(queryKey, record),
-    onError: () => client.invalidateQueries({ queryKey }),
+    onError: () => {
+      // The command may be another one by now.
+      void client.invalidateQueries({
+        queryKey: ['engine-setup', scope.apiBase, scope.authorityKey],
+      });
+      return client.invalidateQueries({ queryKey });
+    },
   });
   return { query, change };
 }

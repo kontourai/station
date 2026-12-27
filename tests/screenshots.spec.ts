@@ -357,6 +357,14 @@ function fulfillGalleryEngineInstallSetup(route: Route): Promise<void> {
   });
 }
 
+/** `GET /acp/installation` for the same host: nothing is being installed. */
+function fulfillGalleryInstallation(route: Route): Promise<void> {
+  if (route.request().method() !== 'GET') return route.fallback();
+  return route.fulfill({
+    json: { success: true, data: { state: 'none', number: 'gallery.1' } },
+  });
+}
+
 /** Whether the page that sent this request is showing Home (the `/` route). */
 function galleryRequestIsFromHome(route: Route): boolean {
   return new URL(route.request().frame().page().url()).pathname === '/';
@@ -13037,6 +13045,7 @@ test('build gallery — capture key screens', async ({ page }) => {
     '**/api/environments/ssh/sessions',
     fulfillGalleryRemoteSessions,
   );
+  await page.route('**/acp/installation', fulfillGalleryInstallation);
   await page.route(
     /\/acp\/registry\/(claude|codex)\/install-terminal(\?|$)/,
     fulfillGalleryEngineInstallSetup,

@@ -1541,6 +1541,18 @@ test.describe('Connections CRUD', () => {
     ).toBeVisible();
 
     await page.route(
+      (url) => url.pathname === '/acp/installation',
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill(
+              json({
+                success: true,
+                data: { state: 'none', number: 'fixture.1' },
+              }),
+            )
+          : rejectUnexpectedFixtureRequest(route),
+    );
+    await page.route(
       (url) => url.pathname === '/acp/registry/codex/install-terminal',
       (route) =>
         route.request().method() === 'GET'

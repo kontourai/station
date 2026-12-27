@@ -45,7 +45,7 @@ export function useGitInstall({
   const hostName = hostLabel(device);
   const away = device?.deviceClass === 'paired';
   const installation = useOneInstallation('git', scope);
-  const { isKnown, record, running, result } = installation;
+  const { isKnown, record, running, result, stopped } = installation;
   const [attempt, setAttempt] = useState(0);
   /** The person does it there, or finishes it there: Station waits for Git. */
   const [byThem, setByThem] = useState(false);
@@ -66,12 +66,9 @@ export function useGitInstall({
   /** Its installer is done, and what it opened or left goes on without it. */
   const endedWell =
     result !== null &&
-    !result.stopped &&
-    !result.cleared &&
     (result.installed === true || (result.exitCode === 0 && !result.failure));
   const handedOver = endedWell && record?.number !== given;
-  const failed =
-    result !== null && !endedWell && !result.stopped && !result.cleared;
+  const failed = result !== null && !endedWell && !stopped && !result.cleared;
   const waits = Boolean(plan) && !running && (byThem || handedOver);
   const waiting = running || waits || installation.preparing;
 
@@ -231,6 +228,7 @@ export function useGitInstall({
     /** What runs, or what there is to copy. */
     command: byHand ?? (plan?.how === 'run' ? plan.command : undefined),
     waiting,
+    isAsking: installation.isAsking,
     /** What the pressed button says meanwhile. */
     waitingLabel: running || runs ? 'Installing Git…' : 'Waiting for Git…',
     running,

@@ -47,7 +47,7 @@ function ScopedCard({
   const [showSteps, setShowSteps] = useState(false);
   const [clearing, setClearing] = useState(false);
   const stepsId = useId();
-  if (query.isPending) return <SkeletonBlock />;
+  if (query.isPending || git.isAsking) return <SkeletonBlock />;
   // What is being installed comes first, whatever Git says meanwhile.
   if (!git.running) {
     // Git is there: the view that asked for it is on its way.

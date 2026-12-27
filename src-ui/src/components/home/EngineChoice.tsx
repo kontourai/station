@@ -92,10 +92,8 @@ function ScopedNativeCard({
   installCheck: InstallCheckState;
   onInstall: (engine: NativeInstallEngine) => void;
 }) {
-  const { running } = useOneInstallation(props.engine.id, scope);
-  const query = useEngineInstallTerminal(props.engine.id, scope, {
-    follow: running,
-  });
+  const { running, record } = useOneInstallation(props.engine.id, scope);
+  const query = useEngineInstallTerminal(props.engine.id, scope, record);
   const terminal = query.data?.terminal;
   const status = terminal?.status;
   // Home watches the install, so a finish is looked for once whether or not

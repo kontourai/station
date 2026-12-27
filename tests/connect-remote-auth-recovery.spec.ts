@@ -253,7 +253,10 @@ for (const fixture of [
             route.fulfill({ json: { success: true, data } });
           if (pathname === '/acp/connections') return answer([]);
           if (pathname === '/acp/registry') return answer([]);
-          if (/^\/acp\/registry\/[^/]+\/install-terminal$/.test(pathname)) {
+          if (
+            pathname === '/acp/installation' ||
+            /^\/acp\/registry\/[^/]+\/install-terminal$/.test(pathname)
+          ) {
             return route.fulfill({
               status: 403,
               json: {

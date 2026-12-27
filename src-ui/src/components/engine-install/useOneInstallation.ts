@@ -3,7 +3,7 @@ import {
   isInstalling,
   useInstallation,
 } from '@kontourai/station-sdk/engine-setup';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 
 type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
@@ -49,36 +49,59 @@ export function useOneInstallation(id: string, scope: Scope) {
     change.reset();
     change.mutate(what);
   };
-  const withNumber = (what: Omit<Parameters<typeof send>[0], 'number'>) =>
-    record && send({ ...what, number: record.number });
+  /** A press while nothing is known of the record: it can't be sent. */
+  const [unasked, setUnasked] = useState(false);
+  const withNumber = (what: Omit<Parameters<typeof send>[0], 'number'>) => {
+    setUnasked(!record);
+    if (record) send({ ...what, number: record.number });
+  };
 
   /** Said at the button, when the record itself doesn't say it. */
   const said = ((): string | undefined => {
-    if (!error || (active && ours)) return undefined;
+    if (unasked && !record)
+      return 'Station didn’t answer, and nothing has started. Try again.';
+    if (!error) return undefined;
+    if (lost && query.isError)
+      return 'Station doesn’t answer. This shows how it stands as soon as it does.';
     if (!pressedInstall)
-      return 'Station didn’t confirm that. This is how it stands now.';
+      return record?.state === 'running' || record?.state === 'preparing'
+        ? 'Station didn’t confirm that, and it still runs. Try again.'
+        : undefined;
+    if (active && ours) return undefined;
     if (codeOf(error) === 'installation-changed')
       return 'Something changed meanwhile. Choose Install again.';
-    return 'status' in error
-      ? error.message
-      : 'Station didn’t answer, and nothing has started. Try again.';
+    return lost
+      ? 'Station didn’t answer, and nothing has started. Try again.'
+      : error.message;
   })();
+
+  const result =
+    ours && record?.state === 'ended' ? (record.result ?? null) : null;
+  // Station's own limit stops one too, and then says why.
+  const stopped =
+    result?.stopped === true &&
+    !result.installed &&
+    (result.failure?.kind ?? 'stopped') === 'stopped';
 
   return {
     record,
     /** Station has answered, so what is shown is how it stands. */
     isKnown: query.isSuccess,
+    /** The first question is still on its way. */
+    isAsking: query.isPending,
     /** This one is being prepared, runs or is being ended. */
     running: active && ours,
     /** Something else is. */
     other: active && !ours ? record?.tool?.name : undefined,
     /** Its end, when it was the last one. */
-    result: ours && record?.state === 'ended' ? (record.result ?? null) : null,
+    result,
+    /** A person ended it, so it is no failure. */
+    stopped,
     pending: change.isPending,
     preparing:
       (active && ours && record?.state === 'preparing') ||
       (change.isPending && pressedInstall),
-    said: query.isFetching && error ? undefined : said,
+    said,
     install: (command: string) => withNumber({ id, command }),
     stop: () => withNumber({ method: 'DELETE' }),
     checkAgain: () => withNumber({ path: '/check' }),

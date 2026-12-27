@@ -155,7 +155,7 @@ function ScopedInstaller({
 }) {
   const installation = useOneInstallation(id, scope);
   const { record, running, result } = installation;
-  const query = useEngineInstallTerminal(id, scope, { follow: running });
+  const query = useEngineInstallTerminal(id, scope, record);
   const { navigate } = useNavigationActions();
   const hostName = hostLabel(useDevicePresentation());
   const [confirmation, setConfirmation] = useState<string | null>(null);
@@ -167,12 +167,6 @@ function ScopedInstaller({
     running && view?.terminal?.terminalId !== record?.terminalId
       ? null
       : view?.terminal;
-  // What it printed and how it ended are read once more when it's over.
-  const { refetch } = query;
-  const state = record?.state;
-  useEffect(() => {
-    if (state === 'ended') void refetch();
-  }, [state, refetch]);
   // The installer ended well, or badly but with its program there and starting.
   // A good exit code with a failure beside it is a download that never came.
   const finishedWell =
@@ -215,7 +209,8 @@ function ScopedInstaller({
     !query.isError && (running || attempt) ? 'managed' : 'offer',
   );
   // An engine that is already installed shows nothing while it loads.
-  if (query.isPending) return installNeeded ? <SkeletonBlock /> : null;
+  if (query.isPending || installation.isAsking)
+    return installNeeded ? <SkeletonBlock /> : null;
   if (query.isError)
     return (
       <ErrorState
@@ -230,7 +225,10 @@ function ScopedInstaller({
   if (!installNeeded && !running && !terminal) return null;
   // The installer's own end, said in words. A host that does not classify
   // what the installer printed sends nothing here, and the old line stands.
-  const failure = !running && !finishedWell ? view.failure : undefined;
+  const failure =
+    !running && !finishedWell && !installation.stopped
+      ? view.failure
+      : undefined;
   const explained = Boolean(failure) && view.allowed;
   const chooseAnother =
     onChooseAnother ?? (() => navigate('/customize/engines'));
@@ -274,14 +272,6 @@ function ScopedInstaller({
       : installation.preparing
         ? 'Preparing the installer…'
         : 'Installing…';
-  /** The installer is what the page is about: its state, Stop, its output. */
-  const showsRunning =
-    running &&
-    !reviewedHere &&
-    !failure &&
-    !looking &&
-    !couldNotCheck &&
-    !notFound;
   return (
     <div className={`editor-field${inDialog ? ' engine-install--dialog' : ''}`}>
       <ConfirmModal
@@ -344,7 +334,7 @@ function ScopedInstaller({
           {reviewedHere ? (
             <code className="engine-install-hint__command">{view.command}</code>
           ) : null}
-          {running && !showsRunning ? (
+          {running ? (
             <InstallationNow
               says={doing}
               startedElsewhere={record?.startedElsewhere}
@@ -417,17 +407,11 @@ function ScopedInstaller({
                   docsUrl={view.docsUrl}
                   onCheckAgain={lookup?.checkAgain ?? (() => undefined)}
                 />
-              ) : showsRunning ? (
-                <InstallationNow
-                  says={doing}
-                  startedElsewhere={record?.startedElsewhere}
-                  stop={view.canStop && !record?.unclear ? stopButton : null}
-                />
-              ) : (
+              ) : running ? null : (
                 <p role="status">
                   {finishedWell
                     ? 'Installer finished.'
-                    : result?.stopped
+                    : installation.stopped
                       ? 'Installation stopped.'
                       : 'Installation ended. Review the terminal before retrying.'}
                 </p>

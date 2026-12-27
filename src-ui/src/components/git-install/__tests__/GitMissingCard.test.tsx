@@ -12,8 +12,13 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  INSTALLER_TERMINAL,
+  installationHost,
+} from '../../../__tests__/installation-host-fixture';
 import { GitMissingCard } from '../GitMissingCard';
 
 const scope = {
@@ -33,166 +38,67 @@ vi.mock('../../../lib/clipboard', () => ({
   copyToClipboard: async () => clipboard.works,
 }));
 
-const TERMINAL = {
-  projectSlug: '__fixture',
-  projectId: '__fixture',
-  bindingKey: 'install:git',
-  terminalId: '7c8f4c0a-6d3f-4a51-9d0e-0d2a5b1c3e4f',
-};
-const THEIRS = '11111111-1111-4111-8111-111111111111';
-type Terminal = typeof TERMINAL & {
-  operationId: string;
-  status: string;
-  exitCode: number | null;
-};
+const GIT = { id: 'git', name: 'Git' };
 
 /**
- * A host as its routes answer: one installer at a time, one start per number,
- * and what it says of them is all a view has to go by.
+ * A computer without Git, and its one installation. What they say is all a
+ * view has to go by.
  */
 function host({
   install,
-  slow = 0,
-  other = false,
+  record,
   status = 200,
   ends,
 }: {
   install?: GitInstallPlan;
-  /** How long the start's answer takes. */
-  slow?: number;
-  /** Another device's installer runs already. */
-  other?: boolean;
+  /** How the installation stands when the page opens. */
+  record?: NonNullable<Parameters<typeof installationHost>[0]>['record'];
   status?: number;
   /** The installer is over at once, with this exit code. */
   ends?: number;
 }) {
-  const state = {
+  const installation = installationHost({ names: { git: 'Git' }, record });
+  const state = Object.assign(installation, {
     ready: false,
-    /** Requests that are lost, before or after the host has acted on them. */
-    loseStart: undefined as 'before' | 'after' | undefined,
-    loseStop: undefined as 'before' | 'after' | undefined,
-    /** The host refuses the next starts with this code. */
-    refuse: undefined as string | undefined,
-    /** It can't end the process: it says so, and the installer runs on. */
-    stuck: false,
-    /** How many reads of the installer fail from now on. */
-    failingReads: 0,
-    breaksWithStart: false,
-    reads: 0,
-    preparing: null as string | null,
-    stopped: new Set<string>(),
-    /** Starts as they arrive, with the numbers they carry. */
-    starts: [] as { command: string; operationId: string }[],
-    /** Installers that were really started. */
-    launches: 0,
-    stops: [] as { operationId: string }[],
-    terminal: (other
-      ? { ...TERMINAL, operationId: THEIRS, status: 'running', exitCode: null }
-      : null) as Terminal | null,
+    install,
+    /** The numbers this page's starts and stops carried. */
+    starts: () => installation.requested('POST').map(({ body }) => body),
+    stops: () =>
+      installation.requested('DELETE').map(({ body }) => body?.number),
+  });
+  state.beforeRead = () => {
+    if (ends !== undefined && state.record.state === 'running')
+      state.finish({ exitCode: ends });
   };
-  const reply = (data: unknown, code = 200, reason = 'refused') =>
-    new Response(
-      JSON.stringify(
-        code === 200
-          ? { success: true, data }
-          : { success: false, code: reason, error: 'refused' },
-      ),
-      { status: code, headers: { 'content-type': 'application/json' } },
-    );
-  const lost = () => new TypeError('connection lost');
   setClientCredentialResolver(() => ({
     origin: scope.apiBase,
     requestAuthority: scope,
     transport: async (url, init) => {
       const { pathname, search } = new URL(String(url));
-      if (pathname.endsWith('/git/ready'))
-        return status !== 200
-          ? reply(null, status)
-          : reply({
-              ready: state.ready,
-              ...(search && !state.ready ? { install } : {}),
-            });
-      if (!pathname.endsWith('/registry/git/install-terminal'))
+      const answered = await installation.answer(
+        pathname,
+        init?.method ?? 'GET',
+        init?.body,
+      );
+      if (answered) return answered;
+      if (!pathname.endsWith('/git/ready'))
         throw new Error(`unmodeled ${pathname}`);
-      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-      if (init?.method === 'DELETE') {
-        const { loseStop } = state;
-        state.loseStop = undefined;
-        if (loseStop === 'before') throw lost();
-        state.stops.push(body);
-        if (state.stuck)
-          return reply(null, 409, 'engine-install-still-running');
-        state.stopped.add(body.operationId);
-        if (
-          state.terminal?.operationId === body.operationId &&
-          state.terminal?.status === 'running'
-        )
-          state.terminal = {
-            ...state.terminal,
-            status: 'exited',
-            exitCode: null,
-          };
-        if (loseStop === 'after') throw lost();
-        return reply(null);
-      }
-      if (install?.how !== 'run') return reply(null, 404);
-      if (init?.method === 'POST') {
-        const { loseStart } = state;
-        state.loseStart = undefined;
-        state.starts.push(body);
-        if (state.breaksWithStart) state.failingReads = 100;
-        if (loseStart === 'before') throw lost();
-        if (state.terminal?.operationId === body.operationId)
-          return reply({ terminal: state.terminal });
-        if (state.refuse === 'engine-install-running')
-          state.terminal = {
-            ...TERMINAL,
-            operationId: THEIRS,
-            status: 'running',
-            exitCode: null,
-          };
-        if (state.refuse) return reply(null, 409, state.refuse);
-        if (state.terminal?.status === 'running')
-          return reply(null, 409, 'engine-install-running');
-        if (slow) {
-          state.preparing = body.operationId;
-          await new Promise((resolve) => setTimeout(resolve, slow));
-          state.preparing = null;
-        }
-        if (state.stopped.has(body.operationId))
-          return reply(null, 409, 'engine-install-stopped');
-        state.launches += 1;
-        state.terminal = {
-          ...TERMINAL,
-          operationId: body.operationId,
-          status: ends === undefined ? 'running' : 'exited',
-          exitCode: ends ?? null,
-        };
-        if (loseStart === 'after') throw lost();
-        return reply({ terminal: state.terminal });
-      }
-      if (state.failingReads > 0) {
-        state.failingReads -= 1;
-        throw lost();
-      }
-      state.reads += 1;
-      return reply({
-        name: 'Git',
-        command: install.command,
-        allowed: true,
-        canStop: true,
-        terminal: state.terminal,
-        preparing: state.preparing,
-        operation: `now.${state.reads}`,
-      });
+      const data = {
+        ready: state.ready,
+        ...(search && !state.ready ? { install: state.install } : {}),
+      };
+      return new Response(
+        JSON.stringify(
+          status === 200
+            ? { success: true, data }
+            : { success: false, code: 'refused', error: 'refused' },
+        ),
+        { status, headers: { 'content-type': 'application/json' } },
+      );
     },
   }));
   return state;
 }
-type Host = ReturnType<typeof host>;
-const end = (state: Host, status: string, exitCode: number | null) => {
-  state.terminal = { ...(state.terminal as Terminal), status, exitCode };
-};
 
 const folderReads = vi.fn(async () => 'read');
 function Folder() {
@@ -239,6 +145,15 @@ const WINDOWS: GitInstallPlan = {
   asks: 'windows',
 };
 
+const running = (number = 'fixture.2') =>
+  ({
+    state: 'running',
+    number,
+    tool: GIT,
+    terminalId: INSTALLER_TERMINAL,
+  }) as const;
+const button = (name: string) => screen.queryByRole('button', { name });
+
 test('a Mac: says that more than Git comes, and goes on once Apple’s window is done', async () => {
   const state = host({ install: APPLE, ends: 0 });
   mount();
@@ -246,7 +161,10 @@ test('a Mac: says that more than Git comes, and goes on once Apple’s window is
   expect(screen.getByText('Git isn’t installed on Studio Mac')).toBeTruthy();
   expect(screen.getByText(/comes with Apple’s developer tools/)).toBeTruthy();
   await press('Install Git');
-  expect(state.starts).toMatchObject([{ command: APPLE.command }]);
+  expect(state.starts()).toEqual([
+    { id: 'git', command: APPLE.command, number: 'fixture.1' },
+  ]);
+  await tick(2_000);
   expect(screen.getByText('Continue in Apple’s window')).toBeTruthy();
   await tick(10_000);
   expect(wentOn()).toBe(false);
@@ -265,164 +183,238 @@ test('Windows: names the terms before the press, and waits until the installer i
   state.ready = true;
   await tick(10_000);
   expect(wentOn()).toBe(false);
-  state.terminal = {
-    ...(state.terminal as Terminal),
-    status: 'exited',
-    exitCode: 0,
-  };
+  state.finish({ exitCode: 0 });
   await tick(5_000);
   expect(wentOn()).toBe(true);
 });
 
-test('Stop goes by the number, also before Station has answered the start', async () => {
-  const state = host({ install: WINDOWS, slow: 60_000 });
+test('Stop works also while it is only being prepared, and closing the view changes nothing about it', async () => {
+  const state = host({ install: WINDOWS });
+  state.staysPreparing = true;
   const view = mount();
   await tick();
   await press('Install Git');
   await press('Stop');
-  // Closing the view right after changes nothing about it.
   view.unmount();
-  await tick(61_000);
-  expect(state.stops).toEqual([{ operationId: state.starts[0]?.operationId }]);
+  await tick(1_000);
+  expect(state.stops()).toEqual(['fixture.2']);
+  expect(state.record).toMatchObject({
+    state: 'ended',
+    result: { stopped: true },
+  });
   expect(state.launches).toBe(0);
 });
 
-test('Stop is there until Station has confirmed the end', async () => {
+test('Stop is there until Station has ended it, and says so when Station didn’t get it', async () => {
   const state = host({ install: WINDOWS });
   mount();
   await tick();
   await press('Install Git');
   await tick(1_000);
-  // Lost on the way there, then on the way back.
-  state.loseStop = 'before';
+  state.lose = 'before';
   await press('Stop');
-  expect(screen.getByText('The installer couldn’t be stopped')).toBeTruthy();
-  // Station can't end it: it isn't called stopped either.
-  state.stuck = true;
+  const lost = 'Station didn’t confirm that, and it still runs. Try again.';
+  expect(screen.getByText(lost)).toBeTruthy();
+  state.staysEnding = true;
   await press('Stop');
-  await tick(3_000);
-  expect(screen.getByText('The installer couldn’t be stopped')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy();
-  state.stuck = false;
-  await press('Stop');
+  expect(screen.getByText('Ending the installation')).toBeTruthy();
+  expect(button('Install Git')).toBeNull();
+  state.finish({ exitCode: null });
   await tick(2_000);
-  expect(state.terminal?.status).toBe('exited');
-  expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+  expect(button('Stop')).toBeNull();
   expect(screen.queryByText('Git wasn’t installed')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Install Git' })).toBeTruthy();
+  expect(button('Install Git')).toBeTruthy();
 });
 
-test('Stop is there too while nobody knows whether the start arrived', async () => {
-  const state = host({ install: WINDOWS });
+test('Station can’t tell whether it has ended: it says so, looks again, and a person can say it', async () => {
+  const state = host({
+    install: WINDOWS,
+    record: { ...running(), state: 'ending', unclear: true },
+  });
   mount();
   await tick();
-  // The connection breaks with the start: no answer, and no read after it.
-  state.loseStart = 'after';
-  state.breaksWithStart = true;
-  await press('Install Git');
-  state.loseStop = 'before';
-  await press('Stop');
-  await tick(3_000);
-  expect(screen.getByText('The installer couldn’t be stopped')).toBeTruthy();
-  await press('Stop');
-  expect(state.stops).toEqual([{ operationId: state.starts[0]?.operationId }]);
-  expect(state.terminal?.status).toBe('exited');
+  expect(
+    screen.getByText('Station can’t tell whether the installer has ended'),
+  ).toBeTruthy();
+  expect(button('Stop')).toBeNull();
+  await press('Check again');
+  expect(state.requested('POST', '/check')).toHaveLength(1);
+  await press('It has ended');
+  const dialog = screen.getByRole('dialog');
+  expect(state.requested('POST', '/clear')).toEqual([]);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'It has ended' }));
+  await tick();
+  expect(state.record).toMatchObject({
+    state: 'ended',
+    result: { cleared: true },
+  });
+  // No failure: nobody knows how it went.
+  expect(screen.queryByText('Git wasn’t installed')).toBeNull();
+  expect(button('Install Git')).toBeTruthy();
 });
 
-test('an installer from another device shows here without a press, and can be stopped here', async () => {
-  const state = host({ install: WINDOWS, other: true });
+test('an installer from another device shows here without a press, says so, and can be stopped here', async () => {
+  const state = host({ install: WINDOWS, record: running('fixture.6') });
+  state.elsewhere = true;
   mount();
   await tick();
-  expect(screen.getByRole('button', { name: 'Installing Git…' })).toBeTruthy();
+  expect(button('Installing Git…')).toBeTruthy();
+  expect(screen.getByText('Started on another device.')).toBeTruthy();
   await press('Stop');
-  expect(state.stops).toEqual([{ operationId: THEIRS }]);
-  expect(state.starts).toEqual([]);
+  expect(state.stops()).toEqual(['fixture.6']);
+  expect(state.starts()).toEqual([]);
 });
 
-test('two devices, and the first stops: the second starts nothing, however often it is opened', async () => {
+test.each<[string, GitInstallPlan | undefined]>([
+  ['a command to copy', { how: 'copy', command: 'sudo apt-get install git' }],
+  ['only a guide', { how: 'guide' }],
+  ['none, because Git answers already', undefined],
+])(
+  'an installer that runs is shown first, though the plan is by now: %s',
+  async (_what, install) => {
+    const state = host({ install, record: running('fixture.6') });
+    state.ready = !install;
+    mount();
+    await tick();
+    expect(button('Installing Git…')).toBeTruthy();
+    expect(wentOn()).toBe(false);
+    await press('Stop');
+    expect(state.stops()).toEqual(['fixture.6']);
+  },
+);
+
+test('two devices press at the same moment: the second follows that one, and starts none of its own later', async () => {
   const state = host({ install: WINDOWS });
   mount();
   await tick();
   // The other one is quicker by a moment.
-  state.refuse = 'engine-install-running';
+  state.becomes({ kind: 'start', tool: GIT });
+  state.begin();
+  state.elsewhere = true;
   await press('Install Git');
-  state.refuse = undefined;
-  await tick(4_000);
-  expect(screen.getByRole('button', { name: 'Installing Git…' })).toBeTruthy();
+  await tick(1_000);
+  expect(button('Installing Git…')).toBeTruthy();
+  expect(screen.getByText('Started on another device.')).toBeTruthy();
   cleanup();
-  end(state, 'exited', null);
+  state.becomes({ kind: 'stop' });
+  state.finish({ exitCode: null });
   for (const _ of [1, 2]) {
     mount();
     await tick(30_000);
-    expect(screen.getByRole('button', { name: 'Install Git' })).toBeTruthy();
+    expect(button('Install Git')).toBeTruthy();
     cleanup();
   }
-  expect(state.starts).toHaveLength(1);
-  expect(state.launches).toBe(0);
+  expect(state.starts()).toHaveLength(1);
+  expect(state.launches).toBe(1);
 });
 
-test('a refused start is over: opened again, nothing is sent', async () => {
-  const state = host({ install: WINDOWS });
-  state.refuse = 'engine-installer-changed';
+test('another tool is being installed: said at the press, and free again by itself', async () => {
+  const state = host({
+    install: WINDOWS,
+    record: { ...running(), tool: { id: 'goose', name: 'Goose' } },
+  });
   mount();
   await tick();
+  const says = 'Goose is being installed. Wait for it to finish.';
+  expect(screen.queryByText(says)).toBeNull();
   await press('Install Git');
-  expect(screen.getByText('Git wasn’t installed')).toBeTruthy();
-  cleanup();
-  state.refuse = undefined;
+  expect(screen.getByText(says)).toBeTruthy();
+  expect(button('Stop')).toBeNull();
+  state.finish({ exitCode: 0 });
+  await tick(2_000);
+  expect(screen.queryByText(says)).toBeNull();
+  await press('Install Git');
+  expect(state.launches).toBe(1);
+});
+
+test('Git would be installed another way by now: that is read again, and the next press sends it', async () => {
+  const state = host({ install: WINDOWS });
+  state.refuse = {
+    code: 'engine-installer-changed',
+    error: 'The installer changed. Review its command again.',
+  };
   mount();
   await tick();
-  // Not waited for either: it can be pressed at once.
-  expect(screen.getByRole('button', { name: 'Install Git' })).toBeTruthy();
+  state.install = { ...WINDOWS, command: 'another one' };
+  await press('Install Git');
+  expect(
+    screen.getByText('The installer changed. Review its command again.'),
+  ).toBeTruthy();
   await tick(40_000);
-  expect(state.starts).toHaveLength(1);
-  expect(state.launches).toBe(0);
+  expect(state.starts()).toHaveLength(1);
+  await press('Install Git');
+  expect(state.starts()[1]).toMatchObject({ command: 'another one' });
+  expect(state.launches).toBe(1);
 });
 
-test('the start’s answer is lost after it began: Station says that it runs', async () => {
+test('the start’s answer is lost after it was accepted: Station says that it runs', async () => {
   const state = host({ install: WINDOWS });
-  state.loseStart = 'after';
+  state.lose = 'after';
   mount();
   await tick();
   await press('Install Git');
-  await tick(15_000);
-  expect(screen.queryByText('Git wasn’t installed')).toBeNull();
-  expect(state.starts).toHaveLength(1);
+  await tick(1_000);
+  expect(button('Installing Git…')).toBeTruthy();
+  expect(state.starts()).toHaveLength(1);
   await press('Stop');
-  expect(state.stops).toEqual([{ operationId: state.terminal?.operationId }]);
+  expect(state.stops()).toEqual(['fixture.2']);
 });
 
-test('a start that never arrived is not sent again: it is called off, and then the person decides', async () => {
+test('a start that never arrived is said, and not sent again by itself: the person decides', async () => {
   const state = host({ install: WINDOWS });
-  state.loseStart = 'before';
+  state.lose = 'before';
+  mount();
+  await tick();
+  await press('Install Git');
+  const says = 'Station didn’t answer, and nothing has started. Try again.';
+  expect(screen.getByText(says)).toBeTruthy();
+  await tick(90_000);
+  expect(state.starts()).toHaveLength(1);
+  await press('Install Git');
+  expect(state.launches).toBe(1);
+});
+
+test('a start that arrives late, after its connection was given up, is found', async () => {
+  const state = host({ install: WINDOWS });
+  state.lose = 'before';
   mount();
   await tick();
   await press('Install Git');
   await tick(5_000);
-  expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy();
-  await tick(15_000);
-  expect(screen.getByText('Git wasn’t installed')).toBeTruthy();
-  const [first] = state.starts;
-  expect(state.starts).toHaveLength(1);
-  // Should it still come, it starts nothing.
-  expect(state.stopped).toContain(first?.operationId);
-  await press('Install Git');
-  expect(state.launches).toBe(1);
-  expect(state.starts[1]?.operationId).not.toBe(first?.operationId);
+  state.becomes({ kind: 'start', tool: GIT });
+  state.begin();
+  await tick(4_000);
+  expect(button('Installing Git…')).toBeTruthy();
+  expect(screen.queryByText(/nothing has started/)).toBeNull();
 });
 
-test('Station doesn’t answer at all: nothing is started and it says so', async () => {
+test('called off here, and arriving late: it starts nothing', async () => {
+  const state = host({ install: WINDOWS });
+  const { number } = state.record;
+  // Another page has stopped what it took for running.
+  expect(state.becomes({ kind: 'stop' })).toBe(true);
+  expect(state.becomes({ kind: 'start', number, tool: GIT })).toBe(false);
+  mount();
+  await tick(10_000);
+  expect(button('Install Git')).toBeTruthy();
+  expect(state.launches).toBe(0);
+});
+
+test('Station doesn’t answer at all: the page says that, claims nothing, and shows it once it does', async () => {
   const state = host({ install: WINDOWS });
   mount();
   await tick();
-  state.failingReads = 3;
+  state.lose = 'after';
+  state.failingReads = 2;
   await press('Install Git');
-  expect(screen.getByText('Git wasn’t installed')).toBeTruthy();
-  expect(screen.getByText(/didn’t answer/)).toBeTruthy();
-  expect(state.starts).toEqual([]);
+  expect(screen.getByText(/^Station doesn’t answer/)).toBeTruthy();
+  expect(screen.queryByText(/nothing has started/)).toBeNull();
+  await tick(8_000);
+  expect(button('Installing Git…')).toBeTruthy();
+  expect(state.starts()).toHaveLength(1);
 });
 
-test('a failed read of the installer is no news: it is read again, and its end is seen', async () => {
+test('a failed read is no news: it is read again, and the end is seen', async () => {
   const state = host({ install: WINDOWS });
   mount();
   await tick();
@@ -430,67 +422,64 @@ test('a failed read of the installer is no news: it is read again, and its end i
   state.failingReads = 2;
   await tick(1_500);
   expect(state.failingReads).toBeLessThan(2);
-  expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy();
-  end(state, 'exited', 0);
+  expect(button('Stop')).toBeTruthy();
+  state.finish({ exitCode: 0 });
   state.ready = true;
   await tick(12_000);
   expect(wentOn()).toBe(true);
 });
 
 test.each([
-  ['failed', null],
-  ['exited', 1],
+  ['a bad exit code', { exitCode: 1 }],
+  ['no exit code', { exitCode: null }],
+  [
+    'a question nobody could answer',
+    {
+      exitCode: null,
+      stopped: true,
+      failure: { kind: 'needs-answer', exitCode: null },
+    },
+  ],
 ] as const)(
-  'an installer that ends as “%s” is not waited for',
-  async (status, exitCode) => {
-    const state = host({ install: WINDOWS });
+  'an installer that ends with %s is not waited for, also seen by a page opened later',
+  async (_what, result) => {
+    host({
+      install: WINDOWS,
+      record: { ...running(), state: 'ended', result },
+    });
     mount();
-    await tick();
-    await press('Install Git');
-    end(state, status, exitCode);
     await tick(3_000);
     expect(screen.getByText('Git wasn’t installed')).toBeTruthy();
+    expect(button('Install Git')).toBeTruthy();
   },
 );
 
-test('closed and opened again, the view follows the installer and can stop it', async () => {
+test('it never began: the reason is the host’s', async () => {
   const state = host({ install: WINDOWS });
-  const view = mount();
-  await tick();
-  await press('Install Git');
-  view.unmount();
+  state.staysPreparing = true;
   mount();
   await tick();
-  await press('Stop');
-  expect(state.starts).toHaveLength(1);
-  expect(state.stops).toEqual([{ operationId: state.starts[0]?.operationId }]);
+  await press('Install Git');
+  const reason = 'Station couldn’t find Microsoft’s App Installer.';
+  state.becomes({ kind: 'not-begun', reason });
+  await tick(2_000);
+  expect(screen.getByText('Git wasn’t installed')).toBeTruthy();
+  expect(screen.getByText(reason)).toBeTruthy();
 });
 
-test('after a reload of the whole page Stop is there too', async () => {
+test('closed and opened again, or loaded anew, the view follows the installer and can stop it', async () => {
   const state = host({ install: WINDOWS });
   mount();
   await tick();
   await press('Install Git');
   cleanup();
-  // Nothing in this window remembers the press any more.
+  // Another window, which remembers nothing of the press.
   scope.authorityKey = `${scope.authorityKey}-reloaded`;
   mount();
   await tick();
   await press('Stop');
-  expect(state.stops).toEqual([{ operationId: state.starts[0]?.operationId }]);
-});
-
-test('an installer that ended badly while the view was closed says so', async () => {
-  const state = host({ install: WINDOWS });
-  const view = mount();
-  await tick();
-  await press('Install Git');
-  view.unmount();
-  end(state, 'exited', 1);
-  mount();
-  await tick(3_000);
-  expect(screen.getByText('Git wasn’t installed')).toBeTruthy();
-  expect(state.starts).toHaveLength(1);
+  expect(state.starts()).toHaveLength(1);
+  expect(state.stops()).toEqual(['fixture.2']);
 });
 
 test('Git came while the view was closed: the first answer says so, and the old memory gives way', async () => {
@@ -502,18 +491,18 @@ test('Git came while the view was closed: the first answer says so, and the old 
   await tick();
   await press('Install Git');
   view.unmount();
-  end(state, 'exited', 0);
+  state.finish({ exitCode: 0 });
   state.ready = true;
   folderReads.mockClear();
   mount(client);
   await tick(500);
   expect(folderReads).toHaveBeenCalledOnce();
   expect(screen.queryByText('Git isn’t installed on this Station')).toBeNull();
-  expect(state.starts).toHaveLength(1);
+  expect(state.starts()).toHaveLength(1);
 });
 
 test('Git answers, but nobody knows whether its installer is done: that is asked first', async () => {
-  const state = host({ install: WINDOWS, other: true });
+  const state = host({ install: WINDOWS, record: running() });
   state.ready = true;
   state.failingReads = 2;
   mount();
@@ -522,19 +511,9 @@ test('Git answers, but nobody knows whether its installer is done: that is asked
   // Known now, and still at work.
   await tick(10_000);
   expect(wentOn()).toBe(false);
-  end(state, 'exited', 0);
+  state.finish({ exitCode: 0 });
   await tick(5_000);
   expect(wentOn()).toBe(true);
-});
-
-test('an installer that ended badly says so, and the button is there again', async () => {
-  host({ install: WINDOWS, ends: 1 });
-  mount();
-  await tick();
-  await press('Install Git');
-  await tick(3_000);
-  expect(screen.getByText('Git wasn’t installed')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Install Git' })).toBeTruthy();
 });
 
 test('Apple’s window was closed: the wait ends, and nothing more is started', async () => {
@@ -542,14 +521,34 @@ test('Apple’s window was closed: the wait ends, and nothing more is started', 
   mount();
   await tick();
   await press('Install Git');
-  expect(screen.getByRole('button', { name: 'Stop waiting' })).toBeTruthy();
-  await tick(31 * 60_000);
+  await tick(2_000);
+  expect(button('Stop waiting')).toBeTruthy();
+  for (let minute = 0; minute < 31; minute += 1) await tick(60_000);
   expect(screen.getByText('Git still isn’t there')).toBeTruthy();
-  // It may come much later, from anywhere: then the view goes on.
+  // Pressed again it is asked for again, with the present number.
+  await press('Install Git');
+  await tick(2_000);
+  expect(state.starts().map((start) => start?.number)).toEqual([
+    'fixture.1',
+    'fixture.2',
+  ]);
+  // It comes at last, from anywhere: then the view goes on.
   state.ready = true;
   await tick(5_000);
   expect(wentOn()).toBe(true);
-  expect(state.starts).toHaveLength(1);
+});
+
+test('“Stop waiting” holds: Station has nothing to end, and nobody waits any more', async () => {
+  const state = host({ install: APPLE, ends: 0 });
+  mount();
+  await tick();
+  await press('Install Git');
+  await tick(2_000);
+  await press('Stop waiting');
+  await tick(5_000);
+  expect(button('Install Git')).toBeTruthy();
+  expect(screen.queryByText('Git wasn’t installed')).toBeNull();
+  expect(state.stops()).toEqual([]);
 });
 
 test('away from a Linux desktop it shows the command to copy, and starts nothing there', async () => {
@@ -565,7 +564,7 @@ test('away from a Linux desktop it shows the command to copy, and starts nothing
   await press('Install Git');
   expect(screen.getByText('Run this on Studio Mac')).toBeTruthy();
   expect(screen.getAllByText(byHand)).toHaveLength(2);
-  expect(state.starts).toEqual([]);
+  expect(state.starts()).toEqual([]);
   state.ready = true;
   await tick(3_000);
   expect(wentOn()).toBe(true);
