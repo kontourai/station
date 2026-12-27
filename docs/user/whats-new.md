@@ -4,6 +4,14 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-27
 
+Nightly npm package `0.13.0-nightly.20261227.52119258840`
+
+[`18f8ae3`](https://github.com/kontourai/station/commit/18f8ae3ca0eac90d01ee57566e4ea8c30f3a11f3)
+
+This slice records workflow and maintenance changes. The [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md) keeps the full row.
+
+## 2026-12-27
+
 Nightly desktop `0.2.0-nightly.20261227.1` · Nightly for Android `0.2.0-nightly.20261227.1`
 
 [`dcc0da7`](https://github.com/kontourai/station/commit/dcc0da7708729b441e5e19bf2d3483d22c8ce93b)
@@ -116,11 +124,3 @@ Nightly desktop `0.2.0-nightly.20261225.3` · Nightly for Android `0.2.0-nightly
 - [#7059](https://github.com/kontourai/station/pull/7059) fix(chat): keep the dock's New chat when you go to another page
 - [#7054](https://github.com/kontourai/station/pull/7054) fix(typecheck): check from scratch, so that no stored result can hide an error
 - [#7001](https://github.com/kontourai/station/pull/7001) fix(update): protect your data after a failed update
-
-## 2026-12-25
-
-Nightly npm package `0.13.0-nightly.20261225.51862472238`
-
-[`45c7914`](https://github.com/kontourai/station/commit/45c7914a65b9efc11cc3be6c6c4af2d07b99df10)
-
-This slice records workflow and maintenance changes. The [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md) keeps the full row.
