@@ -36,6 +36,7 @@ import {
 import { join } from 'node:path';
 import type {
   ServiceStagePhase,
+  ServiceUpdateAttempt,
   ServiceUpdateIntent,
   ServiceUpdatePhase,
   ServiceUpdateProgress,
@@ -179,7 +180,15 @@ export class ServiceUpdateAlreadyRequestedError extends Error {
 export function writeServiceUpdateRequest(
   installRoot: string,
   targetVersion?: string,
-  options: { mode?: ServiceUpdateRequestMode } = {},
+  options: {
+    mode?: ServiceUpdateRequestMode;
+    /**
+     * The request, complete and on the disk, before the service can see it: to
+     * say its id first. It can still fail to be published after this, and a
+     * throw here publishes nothing.
+     */
+    beforePublish?: (request: ServiceUpdateRequest) => void;
+  } = {},
 ): ServiceUpdateRequest {
   if (targetVersion !== undefined && !VERSION.test(targetVersion))
     throw new Error(`Not an exact Station version: ${targetVersion}`);
@@ -199,6 +208,7 @@ export function writeServiceUpdateRequest(
   const temp = temporaryPath(paths.request);
   writeTemporaryFile(temp, `${JSON.stringify(request)}\n`);
   try {
+    options.beforePublish?.(request);
     linkSync(temp, paths.request);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST')
@@ -378,6 +388,19 @@ function isVersion(value: unknown): value is string {
   return typeof value === 'string' && VERSION.test(value);
 }
 
+const RESTORED = ['yes', 'not-needed', 'no'] as const;
+
+/** Those of the record's times that are there and can be read. */
+function times(
+  update: Record<string, unknown>,
+): Pick<ServiceUpdateAttempt, 'startedAt' | 'backedUpAt' | 'trialStartedAt'> {
+  return Object.fromEntries(
+    (['startedAt', 'backedUpAt', 'trialStartedAt'] as const).flatMap((key) =>
+      isTimestamp(update[key]) ? [[key, update[key]]] : [],
+    ),
+  );
+}
+
 function isTimestamp(value: unknown): value is string {
   return typeof value === 'string' && Number.isFinite(Date.parse(value));
 }
@@ -454,7 +477,13 @@ function launcherUpdateProgress(
     requestId,
     fromVersion: update.fromVersion,
     targetVersion: update.targetVersion,
+    ...times(update),
+    // Only an update with a start that failed carries it.
+    ...(typeof update.lastStart === 'string' && update.status !== 'committed'
+      ? { lastStart: update.lastStart }
+      : {}),
   };
+  const restored = RESTORED.find((known) => known === update.restored);
   if (update.status === 'pending') {
     if (!PHASES.includes(update.phase as ServiceUpdatePhase)) return null;
     return {
@@ -462,6 +491,9 @@ function launcherUpdateProgress(
       ...base,
       phase: update.phase as ServiceUpdatePhase,
       attempts: update.attempts as number,
+      ...(record(update.at) && typeof record(update.at)?.step === 'string'
+        ? { at: update.at as { step: string } }
+        : {}),
     };
   }
   if (!isTimestamp(update.finishedAt)) return null;
@@ -477,6 +509,7 @@ function launcherUpdateProgress(
       state: 'needs-operator',
       ...base,
       reason: update.reason,
+      ...(restored ? { restored } : {}),
       restoreAttempts: update.restoreAttempts as number,
       finishedAt: update.finishedAt,
     };
@@ -489,6 +522,7 @@ function launcherUpdateProgress(
       state: update.status,
       ...base,
       reason: update.reason,
+      ...(restored ? { restored } : {}),
       finishedAt: update.finishedAt,
     };
   return null;

@@ -1800,6 +1800,11 @@ export function reportCliError(error: unknown): void {
     );
     return;
   }
+  // Somebody pressed Ctrl+C: that is no error, and it is reported as a stop.
+  if (error instanceof Error && error.name === 'StartInterruptedError') {
+    console.error(error.message);
+    return;
+  }
   console.error('Error:', describeCliError(error));
 }
 

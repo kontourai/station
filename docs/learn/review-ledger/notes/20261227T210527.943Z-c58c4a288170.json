@@ -1,0 +1,19 @@
+{
+  "revision": "19bb40fff2db971f31b055a238ee99f258452e3f",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Compared the testing guide on main with this branch: it adds one row to the table of limits that stretch on a busy host, for how long Testing Library waits. Read where this page cites the guide: it refers to other sections or to that table as a whole and names no value of it, so its claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Compared the testing guide on main with this branch: it adds one row to the table of limits that stretch on a busy host, for how long Testing Library waits. Read where this page cites the guide: it refers to other sections or to that table as a whole and names no value of it, so its claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Compared the testing guide on main with this branch: it adds one row to the table of limits that stretch on a busy host, for how long Testing Library waits. Read where this page cites the guide: it refers to other sections or to that table as a whole and names no value of it, so its claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Compared the testing guide on main with this branch: it adds one row to the table of limits that stretch on a busy host, for how long Testing Library waits. Read where this page cites the guide: it refers to other sections or to that table as a whole and names no value of it, so its claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Compared the testing guide on main with this branch: it adds one row to the table of limits that stretch on a busy host, for how long Testing Library waits. Read where this page cites the guide: it refers to other sections or to that table as a whole and names no value of it, so its claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Compared the testing guide on main with this branch: it adds one row to the table of limits that stretch on a busy host, for how long Testing Library waits. Read where this page cites the guide: it refers to other sections or to that table as a whole and names no value of it, so its claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Compared the testing guide on main with this branch: it adds one row to the table of limits that stretch on a busy host, for how long Testing Library waits. Read where this page cites the guide: it refers to other sections or to that table as a whole and names no value of it, so its claims are unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}

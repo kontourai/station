@@ -70,7 +70,7 @@ describe('a page opened before its Station answers for the first time', () => {
 
   test('after a few failed starts it says why, and still opens by itself', async () => {
     const says =
-      'Station has not started 3 times in a row: the last start stood still at “tasks” (40 of 125).';
+      'Station failed to start 3 times in a row: the last start stood still at “tasks” (40 of 125).';
     let answer = () =>
       Response.json(
         {

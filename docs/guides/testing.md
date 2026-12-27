@@ -3471,6 +3471,7 @@ liveness bounds ×4`.
 | Bound | Base | Where |
 | --- | --- | --- |
 | Vitest `testTimeout` and `hookTimeout` | 30 s | `vitest.config.ts` |
+| Testing Library `waitFor` and `findBy*` default in jsdom | 10 s scaled, leaving 1 s before the test deadline or half the timeout for tests shorter than 2 s | `vitest.setup.ts` |
 | Product-law per-observation default | 30 s | `productLawObservationTimeoutMs` |
 | Product-law total runtime ceiling | 150 s | `productLawRuntimeBudgetMs` |
 | Fallow watchdog per command | 240 s | `runFallowAnalysis` |

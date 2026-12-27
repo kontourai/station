@@ -49,6 +49,7 @@ export async function bundleLauncherFixtureCli(): Promise<string> {
 export type FixtureBehavior = {
   trial?: 'prepare' | 'exit' | 'hang' | 'slow' | 'moves-then-hangs';
   ignoreTerm?: boolean;
+  silentStop?: boolean;
   homeSchemaVersion?: number;
   stage?: string;
 };
@@ -131,6 +132,7 @@ export const TEST_TIMINGS = {
   ownStopTimeoutMs: 30_000,
   handoffAckMs: 5_000,
   preparedTimeoutMs: 6_000,
+  trialLimitMs: 60_000,
 };
 
 export type RunningLauncher = {

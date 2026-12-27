@@ -209,6 +209,10 @@ export function buildPrebuiltArchive(
     join(launcherSource, 'station-launcher.mjs'),
     join(root, 'bin', 'station-launcher.mjs'),
   );
+  copyFileSync(
+    join(launcherSource, 'station-launcher-select.mjs'),
+    join(root, 'bin', 'station-launcher-select.mjs'),
+  );
   writeFileSync(join(root, 'lib', 'station-cli.mjs'), options.cli ?? FAKE_CLI);
   for (const [path, content] of Object.entries(options.extraFiles ?? {}))
     writeFileSync(join(root, path), content);

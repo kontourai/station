@@ -548,9 +548,11 @@ function openPrivateFile(
           `Windows private log owner read failed: ${ownerStatus}`,
         );
       try {
+        // A log that Station makes is the person's own, also when it runs as
+        // administrator (`privateAttributes`). This one was there before.
         if (!functions.EqualSid(owner[0], sid))
           throw new Error(
-            'Windows private log must belong to the current user',
+            `Station can't write its log to ${file}: the file belongs to another Windows account, or to the Administrators. Rename or delete it, then start Station again.`,
           );
         const status = functions.SetSecurityInfo(
           handle,

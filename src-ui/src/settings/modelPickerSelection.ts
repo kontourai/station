@@ -1,5 +1,6 @@
 import {
   ENGINE_DEFAULT_MODEL_ID,
+  modelOptionLabel,
   type SelectableModel,
 } from '../utils/modelCapabilities';
 import {
@@ -48,7 +49,7 @@ export function visibleModelChoices(
       return (
         !needle ||
         [
-          model.name,
+          modelOptionLabel(model),
           model.id,
           model.originalId,
           model.providerName,

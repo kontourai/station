@@ -232,7 +232,7 @@ test('Runs on starts as the new-chat default, and falls back to the first runnab
   expect(screen.queryByText(/Same as new chats/)).toBeNull();
   expect(
     within(screen.getByRole('dialog', { name: 'New agent' })).getByText(
-      /Claude Code · Claude subscription · fixture-model/,
+      /Claude Code · Claude subscription · Fixture Model/,
     ),
   ).toBeTruthy();
 });

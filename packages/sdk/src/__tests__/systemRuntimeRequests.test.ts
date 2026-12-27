@@ -1266,6 +1266,56 @@ describe('the server update state (#3851)', () => {
     ).toMatchObject({ supported: false });
   });
 
+  it('passes on what the last failed start of a new version came to', async () => {
+    const { parseServiceUpdateProgress } = await import(
+      '../system-update-status-parser'
+    );
+    const base = {
+      requestId: 'r',
+      fromVersion: '1.0.0',
+      targetVersion: '1.1.0',
+      lastStart: "Station's last start ended by itself before its first step.",
+      startedAt: '2026-12-26T19:18:20.081Z',
+      backedUpAt: '2026-12-26T19:18:22.900Z',
+      trialStartedAt: '2026-12-26T19:18:23.000Z',
+    };
+    const finishedAt = '2026-12-26T19:23:23.880Z';
+    for (const update of [
+      {
+        ...base,
+        state: 'updating',
+        phase: 'trial',
+        attempts: 1,
+        at: { step: 'tasks', done: 40, total: 125 },
+      },
+      {
+        ...base,
+        state: 'rolled-back',
+        reason: 'candidate-exited:1',
+        finishedAt,
+      },
+      {
+        ...base,
+        state: 'needs-operator',
+        reason: 'candidate-exited:1',
+        restored: 'no',
+        restoreAttempts: 3,
+        finishedAt,
+      },
+    ])
+      expect(parseServiceUpdateProgress(update)).toEqual(update);
+    // A word it doesn't know is no promise that the data is back.
+    expect(
+      parseServiceUpdateProgress({
+        ...base,
+        state: 'rolled-back',
+        reason: 'x',
+        restored: 'maybe',
+        finishedAt,
+      }),
+    ).not.toHaveProperty('restored');
+  });
+
   it('progress parsing keeps staged and drops byte counts that are not progress', async () => {
     const { parseServiceUpdateProgress } = await import(
       '../system-update-status-parser'

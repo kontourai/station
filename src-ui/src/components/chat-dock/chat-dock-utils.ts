@@ -203,7 +203,10 @@ export function chatModelLabel(
 export function chatIdentityLine(
   agentName: string | undefined,
   modelLabel: string | null | undefined,
-  models: readonly Pick<SelectableModel, 'name' | 'catalogRoute'>[] = [],
+  models: readonly Pick<
+    SelectableModel,
+    'id' | 'originalId' | 'name' | 'catalogRoute'
+  >[] = [],
 ): string {
   const model = modelLabel?.includes('/')
     ? shortModelLabel(

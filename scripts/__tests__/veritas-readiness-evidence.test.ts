@@ -143,6 +143,14 @@ function buildReadinessFixture(root: string) {
   git(['commit', '--quiet', '-m', 'fixture']);
 }
 
+// Use Station's npm commands without putting absolute paths through the shell.
+// Imports resolve the installed tools while the working tree stays in the fixture.
+function installFixtureWrapper(root: string, entry: string) {
+  const url = pathToFileURL(resolve(entry)).href.replaceAll("'", '%27');
+  mkdirSync(dirname(join(root, entry)), { recursive: true });
+  writeFileSync(join(root, entry), `import '${url}';\n`);
+}
+
 function configureStyleFixture(root: string) {
   buildReadinessFixture(root);
   const mapPath = join(root, '.veritas/repo-map.json');
@@ -173,21 +181,13 @@ function configureStyleFixture(root: string) {
     'src-server',
     'src-ui',
     'packages',
-    'scripts',
     'tests',
     'examples',
     'src-shared',
   ])
     mkdirSync(join(root, dir));
-  // Keep the npm scripts intact. Imports resolve the real wrappers and
-  // installed tools while cwd and the entire lint input stay in the fixture.
-  for (const entry of [
-    'scripts/run-biome.mjs',
-    'scripts/run-veritas-readiness.mjs',
-  ]) {
-    const url = pathToFileURL(resolve(entry)).href.replaceAll("'", '%27');
-    writeFileSync(join(root, entry), `import '${url}';\n`);
-  }
+  installFixtureWrapper(root, 'scripts/run-biome.mjs');
+  installFixtureWrapper(root, 'scripts/run-veritas-readiness.mjs');
 }
 
 const makeTempDir = trackTempDirs({ lifetime: 'file' });
@@ -246,14 +246,13 @@ describe('Station Veritas readiness evidence boundary', () => {
       );
       const mapPath = join(root, '.veritas/repo-map.json');
       const map = JSON.parse(readFileSync(mapPath, 'utf8'));
-      map.evidence.evidenceChecks[0].command = `${JSON.stringify(process.execPath)} nested-check.mjs`;
+      map.evidence.evidenceChecks[0].command = 'node nested-check.mjs';
       writeJson(mapPath, map);
-      const cli = resolve('node_modules/@kontourai/veritas/bin/veritas.mjs');
+      const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
       writeJson(join(root, 'package.json'), {
-        scripts: {
-          'veritas:readiness': `${JSON.stringify(process.execPath)} ${JSON.stringify(cli)} readiness --working-tree`,
-        },
+        scripts: { 'veritas:readiness': scripts['veritas:readiness'] },
       });
+      installFixtureWrapper(root, 'scripts/run-veritas-readiness.mjs');
       const readiness = FAST_STATIC_COMMANDS.find(
         ([, args]) => args[1] === 'veritas:readiness',
       );
