@@ -301,10 +301,10 @@ describe('end-of-turn toasts', () => {
     expect(toastCards()).toHaveLength(0);
     passGrace();
     expect(
-      toastCards()[0]?.querySelector('.toast-card__content')?.textContent,
-    ).toBe(
-      'Dev Agent (Codex) failedRefactor auth · Usage limit reached. Try again at 5pm.',
-    );
+      toastCards()[0]?.querySelector('.toast-card__conversation > span')
+        ?.textContent,
+    ).toBe('Refactor auth · Usage limit reached. Try again at 5pm.');
+    expect(screen.getByText('Dev Agent (Codex) failed')).toBeTruthy();
   });
 
   test('a deferred-retriable Codex error is not the end of the turn', () => {

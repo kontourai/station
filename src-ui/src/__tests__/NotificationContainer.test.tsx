@@ -269,7 +269,7 @@ describe('NotificationContainer', () => {
     notifications = [
       {
         id: 'turn-failed',
-        type: 'turn-activity',
+        type: 'error',
         message: 'Turn failed',
         timestamp: Date.now(),
         dismissed: false,

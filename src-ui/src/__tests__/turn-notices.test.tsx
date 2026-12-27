@@ -149,6 +149,7 @@ test('it waits while something is open, and its time waits with it', async () =>
   open.setAttribute('aria-modal', 'true');
   document.body.append(open);
   ended('One');
+  // Not even for a moment.
   expect(screen.queryByTestId('toast-card')).toBeNull();
   pass(20_000);
   open.remove();

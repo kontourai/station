@@ -792,6 +792,18 @@ export function NotificationContainer({
   const turnsHeld = useTurnNoticesHeld(
     activeNotifications.some((item) => item.turns),
   );
+  // While it leaves the screen its time stands still already.
+  const heldTurns = activeNotifications
+    .flatMap((item) => (item.turns ? [item.id] : []))
+    .join(' ');
+  useLayoutEffect(() => {
+    if (!turnsHeld) return;
+    const ids = heldTurns.split(' ');
+    for (const id of ids) toastStore.pause(id, 'held', true);
+    return () => {
+      for (const id of ids) toastStore.pause(id, 'held', false);
+    };
+  }, [turnsHeld, heldTurns]);
   const transientNotifications = activeNotifications.filter(
     (item) =>
       !belongsToApprovalQueue(item) &&

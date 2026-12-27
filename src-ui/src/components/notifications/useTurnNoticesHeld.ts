@@ -29,9 +29,14 @@ function somethingOpen(): boolean {
 export function useTurnNoticesHeld(waiting: boolean): boolean {
   const [open, setOpen] = useState(() => waiting && somethingOpen());
   const [touching, setTouching] = useState(false);
+  // Looked at before the first paint, or the notice would flash up and go.
+  const [watched, setWatched] = useState(waiting);
+  if (watched !== waiting) {
+    setWatched(waiting);
+    if (waiting) setOpen(somethingOpen());
+  }
   useEffect(() => {
     if (!waiting) return;
-    setOpen(somethingOpen());
     let timer: ReturnType<typeof setTimeout> | undefined;
     const look = () => {
       timer ??= setTimeout(() => {
