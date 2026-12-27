@@ -127,6 +127,8 @@ const removalErrors = [...lockErrors, 'ENOTEMPTY', 'EMFILE', 'ENFILE'];
  * Node 24's Windows rmSync can report permission_denied as EPERM after
  * excluding it from native retries. Own the whole retry budget on Windows
  * so a briefly held handle gets a real delay and retries never multiply.
+ * With force: false, a missing path is still an error. If it disappears
+ * between attempts, report the first refusal that triggered the retry.
  */
 export function rmDirSyncRetrying(path: string, options: RmOptions = {}): void {
   const settings = { recursive: true, force: true, ...options };
