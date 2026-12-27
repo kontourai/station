@@ -578,6 +578,23 @@ function HomeWithDockToggle() {
   );
 }
 
+function useDraftMic(words: {
+  finish: (text: string) => void;
+}): speech.UseSTTResult {
+  const [transcript, setTranscript] = useState<string | null>('');
+  return {
+    supported: true,
+    state: transcript === null ? 'listening' : 'idle',
+    transcript: transcript ?? '',
+    startListening: () => {
+      words.finish = setTranscript;
+      setTranscript(null);
+    },
+    stopListening: vi.fn(),
+    cancelListening: vi.fn(),
+  };
+}
+
 test('opening directly into a chat leaves no pending Home mic and closing the dock restores dictation', async () => {
   state.dockOpen = true;
   state.activeChat = 'chat-1';
@@ -2434,12 +2451,11 @@ describe('Home and the dock start the same way', () => {
         ['Dock request', formOf(ui.dock())],
       ] as const;
       for (const [text, form] of surfaces) {
-        fireEvent.change(
-          within(form).getByRole('textbox', {
-            name: 'What would you like done?',
-          }),
-          { target: { value: text } },
-        );
+        const field = within(form).getByRole('textbox', {
+          name: 'What would you like done?',
+        });
+        fireEvent.change(field, { target: { value: 'Earlier draft' } });
+        fireEvent.change(field, { target: { value: text } });
         await copyLinkFrom(form);
         await waitFor(() => expect(copied).toHaveLength(1));
         const url = new URL(copied.pop()!);
@@ -3195,18 +3211,58 @@ describe('Home and the dock start the same way', () => {
     // Only the text that was sent leaves the field: words typed while the
     // start was pending stay.
     test('text typed while a start is pending survives the start', async () => {
-      const taken: CustomEvent[] = [];
-      window.addEventListener('station:open-new-chat', (event) => {
-        event.preventDefault();
-        taken.push(event as CustomEvent);
-      });
+      const { taken } = dismissingDock();
       renderHome();
       fireEvent.change(field(), { target: { value: 'First' } });
       await waitFor(() => expect(startButton().disabled).toBe(false));
+      fireEvent.change(field(), { target: { value: 'First, ready to send' } });
       fireEvent.click(startButton());
+      expect(taken.at(-1)!.detail.initialPrompt).toBe('First, ready to send');
       fireEvent.change(field(), { target: { value: 'First, and then more' } });
+      fireEvent.change(field(), {
+        target: { value: 'First, and then more while waiting' },
+      });
       act(() => taken.at(-1)!.detail.onClosed('started'));
-      expect(field().value).toBe('First, and then more');
+      expect(field().value).toBe('First, and then more while waiting');
+    });
+
+    test('late dictation joins the latest edit before send and while a start is pending', async () => {
+      const { taken } = dismissingDock();
+      const words = {
+        finish: (_text: string) => {
+          throw new Error('Dictation has not started');
+        },
+      };
+      const mic = vi
+        .spyOn(speech, 'useOptionalSTT')
+        .mockImplementation(useDraftMic.bind(null, words));
+      try {
+        renderHome();
+        const dictate = () =>
+          screen.findByRole('button', { name: 'Dictate message' });
+        fireEvent.change(field(), { target: { value: 'Review' } });
+        fireEvent.click(await dictate());
+        expect(
+          screen.getByRole('button', { name: 'Discard recording' }),
+        ).toBeTruthy();
+        fireEvent.change(field(), { target: { value: 'Review the latest' } });
+        act(() => words.finish('changes'));
+        expect(field().value).toBe('Review the latest changes');
+        fireEvent.click(startButton());
+        expect(taken.at(-1)!.detail.initialPrompt).toBe(
+          'Review the latest changes',
+        );
+        fireEvent.click(await dictate());
+        expect(
+          screen.getByRole('button', { name: 'Discard recording' }),
+        ).toBeTruthy();
+        fireEvent.change(field(), { target: { value: 'Next, check' } });
+        act(() => words.finish('the tests'));
+        act(() => taken.at(-1)!.detail.onClosed('started'));
+        expect(field().value).toBe('Next, check the tests');
+      } finally {
+        mic.mockRestore();
+      }
     });
 
     // Second review F3: what comes back is the dock's edited text, not the
