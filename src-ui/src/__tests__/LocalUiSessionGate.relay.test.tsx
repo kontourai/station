@@ -31,6 +31,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-connect')>()),
   useConnections: () => ({
     activeConnection: mocks.connection,
+    connections: [],
   }),
 }));
 vi.mock('../lib/browserRelayAccountScope', () => ({
