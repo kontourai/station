@@ -249,8 +249,12 @@
   color: var(--k-text);
 }
 .composer-run-control__label--agent-first > .composer-run-control__model {
-  flex: 1 1 8ch;
+  flex: 1000 1 8ch;
   min-width: calc(var(--composer-run-model, 8) * 1ch);
+}
+/* After the model it qualifies, so it wraps out of sight with it. */
+.composer-run-control__label--agent-first > .composer-run-control__effort {
+  order: 0;
 }
 
 /* A toolbar pill: the painted surface is quiet; the hit area remains 44px. */
