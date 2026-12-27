@@ -516,6 +516,7 @@ afterEach(async () => {
   activeChatsStore.removeChat('chat-a');
   activeChatsStore.removeChat('chat-b');
   activeChatsStore.removeChat('late-saved-tab');
+  activeChatsStore.removeChat('background-chat');
   openConversationAction.mockReset().mockResolvedValue(null);
   sideChats.enabled = false;
   sessionGoals.enabled = false;
@@ -756,29 +757,7 @@ test('a fullscreen pane bound to another Project leaves the draft alone', async 
 
 test('the dock passes a background-only session into its mobile work badge', async () => {
   dockProbe.mobile = true;
-  dockProbe.sessions = [
-    {
-      id: 'background-chat',
-      agentSlug: 'assistant',
-      agentName: 'Assistant',
-      title: 'Background research',
-      projectSlug: 'pulse',
-      status: 'idle',
-      source: 'manual',
-      input: '',
-      attachments: [],
-      queuedMessages: [],
-      inputHistory: [],
-      messages: [],
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      conversationActivity: {
-        conversationId: 'background-chat',
-        asOfSequence: 4,
-        runningChildWork: { count: 1, producers: ['engine-subagent'] },
-      },
-    },
-  ];
+  openChatWithBackgroundWork('background-chat');
   renderPane('pulse');
   expect(
     (await screen.findByTestId('mobile-dock-work-badge')).textContent,
@@ -791,16 +770,7 @@ test('the dock passes a background-only session into its mobile work badge', asy
 
 test('the dock tells its phone bar when the working chat is the one on screen', async () => {
   dockProbe.mobile = true;
-  dockProbe.sessions = [
-    {
-      ...chatSession('chat-a'),
-      conversationActivity: {
-        conversationId: 'chat-a',
-        asOfSequence: 4,
-        runningChildWork: { count: 1, producers: ['engine-subagent'] },
-      },
-    },
-  ];
+  openChatWithBackgroundWork('chat-a');
   navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
   renderDockedPane();
   await waitFor(() =>
@@ -823,6 +793,27 @@ test('the dock hands its phone bar the Agent and model line, not the connection 
     ),
   );
 });
+
+/** An open chat whose turn is over while a helper it started still works. */
+function openChatWithBackgroundWork(id: string) {
+  const conversationActivity = {
+    conversationId: id,
+    asOfSequence: 4,
+    runningChildWork: { count: 1, producers: ['engine-subagent'] },
+  };
+  dockProbe.sessions = [{ ...chatSession(id), conversationActivity }];
+  // The bar counts what the chat list counts, and the list reads the store.
+  activeChatsStore.initChat(id, {
+    agentSlug: 'assistant',
+    agentName: 'Assistant',
+    title: 'Background research',
+    projectSlug: 'pulse',
+  } as Parameters<typeof activeChatsStore.initChat>[1]);
+  activeChatsStore.updateChat(id, {
+    conversationId: id,
+    conversationActivity,
+  } as Parameters<typeof activeChatsStore.updateChat>[1]);
+}
 
 function chatSession(id: string): Record<string, any> {
   return {
