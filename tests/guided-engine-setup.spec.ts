@@ -683,3 +683,88 @@ for (const width of [390, 1440]) {
     });
   }
 }
+
+// The tools beside the engines, in every state their rows can show.
+const GIT_MISSING = {
+  ready: false,
+  install: {
+    how: 'run',
+    command: 'winget install --id Git.Git',
+    asks: 'windows',
+  },
+};
+const TOOL_STATES = [
+  { name: 'nothing-there', git: GIT_MISSING, tool: {}, login: null },
+  { name: 'fetching', tool: { received: 9_400_000 }, login: null },
+  { name: 'signed-out', tool: { found: 'station' }, login: null },
+  { name: 'signed-in', tool: { found: 'station' }, login: 'maya' },
+] as const;
+for (const width of [390, 1440]) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`the tools stand below the engines, each with its state and one button: ${width} ${theme}`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await page.addInitScript((theme) => {
+        localStorage.setItem('theme', theme);
+      }, theme);
+      await serveMissingEngine(page);
+      let state: (typeof TOOL_STATES)[number] = TOOL_STATES[0];
+      await page.route('**/api/connections/agents', (route) =>
+        route.fulfill(
+          json([
+            agentConnectionFixture({
+              id: 'claude',
+              name: 'Claude Code',
+              type: 'claude',
+            }),
+          ]),
+        ),
+      );
+      await page.route('**/acp/installation', (route) =>
+        route.fulfill(json({ state: 'none', number: 'fixture.1' })),
+      );
+      await page.route('**/api/coding/git/ready**', (route) =>
+        route.fulfill(json('git' in state ? state.git : { ready: true })),
+      );
+      await page.route('**/api/github-tool', (route) =>
+        route.fulfill(
+          json({
+            version: '2.108.0',
+            bytes: 14_320_655,
+            number: 'fixture.1',
+            ...state.tool,
+          }),
+        ),
+      );
+      await page.route(
+        '**/api/projects/repository-providers/github/account',
+        (route) => route.fulfill(json({ login: state.login })),
+      );
+      const engine = page
+        .getByRole('main')
+        .getByText('Claude Code', { exact: true })
+        .first();
+      const tools = page.getByRole('region', { name: /^Tools on / });
+      for (state of TOOL_STATES) {
+        await page.goto('/customize/engines');
+        await expect(tools).toBeVisible({ timeout: 30_000 });
+        // The engines come first, also on a phone.
+        expect((await engine.boundingBox())?.y).toBeLessThan(
+          (await tools.boundingBox())?.y ?? 0,
+        );
+        await expect(tools.getByText('GitHub', { exact: true })).toBeVisible();
+        await noSidewaysScroll(page);
+        await tools.scrollIntoViewIfNeeded();
+        await capture(
+          page,
+          testInfo,
+          `tools-${state.name}-${width}-${theme}.png`,
+        );
+      }
+      await expect(tools.getByText('Signed in as maya')).toBeVisible();
+      await expect(tools.getByRole('button')).toHaveCount(1);
+    });
+  }
+}

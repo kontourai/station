@@ -3177,6 +3177,14 @@ components with sample API responses and end before a remote sign-in or tool cal
 
 Each relationship has one clear home:
 
+- **Engines** lists, below the engines, **Tools on** the computer Station runs
+  on: Git, and GitHub with the account that is signed in. Each has its state and
+  one button: **Install Git**, **Set up GitHub**, **Sign in** or **Sign out**.
+  Only the Station operator sees it. A Project's repositories and the list of
+  your GitHub repositories name the account and link here, because the sign-in
+  belongs to the computer. Signing out needs the internet, since GitHub withdraws
+  the sign-in too; without it Station says that it didn't work, and you stay
+  signed in.
 - **Computers** combines saved Station and SSH relationships. Its rows distinguish
   authorization from observed reachability. **Add computer** asks whether to
   invite a device, connect another Station, or run work over SSH. Connecting a

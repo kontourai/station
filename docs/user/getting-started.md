@@ -205,6 +205,7 @@ run the command yourself.
 If the computer has no GitHub tool (`gh`), the list of your GitHub repositories
 offers **Set up GitHub**. Station fetches GitHub's own tool for itself, then you
 sign in. If you have the tool already or install it later, Station uses yours.
+To sign out, open **Customize → Engines** and look under **Tools on** your computer.
 
 With the copy Station fetched, Station itself can clone and push. Agents can't use
 that sign-in in their own commands, such as a `git push` of theirs over HTTPS. If

@@ -8,6 +8,7 @@ import {
 } from '@kontourai/station-sdk/client';
 import { Button } from '../../components/Button';
 import { GitHubSignInCard } from '../../components/GitHubSignInCard';
+import { InlineLink } from '../../components/InlineLink';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { errorText } from '../../utils/errorText';
 
@@ -185,7 +186,20 @@ function AuthenticationFacts({
                 : 'Not confirmed'}
           </dd>
           <dt>Account</dt>
-          <dd>{authentication?.account ?? 'Not reported'}</dd>
+          <dd>
+            {authentication?.account ?? 'Not reported'}
+            {signIn === 'signed-in' ? (
+              <>
+                {' · '}
+                <InlineLink
+                  to="/customize/engines"
+                  label="Manage the GitHub sign-in"
+                >
+                  Manage
+                </InlineLink>
+              </>
+            ) : null}
+          </dd>
           <dt>Reported token scopes</dt>
           <dd>
             {authentication?.scopes === undefined
