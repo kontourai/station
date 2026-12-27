@@ -30,7 +30,7 @@ import {
   createConnection as createRawConnection,
   createServer as createRawServer,
 } from 'node:net';
-import { tmpdir } from 'node:os';
+import { tmpdir, userInfo } from 'node:os';
 import { join, resolve, win32 } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { serve } from '@hono/node-server';
@@ -3677,7 +3677,10 @@ describe('lifecycle instance state', () => {
       expect(spawnChild).not.toHaveBeenCalled();
       expect(readdirSync(TEST_ALT_HOME).sort()).toEqual(before);
     } finally {
+      // Windows deletes no folder that a process still holds.
+      const gone = new Promise((done) => holder.once('exit', done));
       holder.kill('SIGKILL');
+      await gone;
     }
   });
 
@@ -10338,6 +10341,12 @@ describe('lifecycle build + restart ergonomics', () => {
         windowsHide: true,
       });
       realExecFileSync('icacls', [logFile, '/grant', '*S-1-1-0:R'], {
+        encoding: 'utf8',
+        windowsHide: true,
+      });
+      // What an administrator's program writes belongs to the Administrators.
+      // An earlier start of Station made this one, so it is the person's own.
+      realExecFileSync('icacls', [logFile, '/setowner', userInfo().username], {
         encoding: 'utf8',
         windowsHide: true,
       });
