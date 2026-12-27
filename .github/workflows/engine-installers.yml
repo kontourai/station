@@ -41,3 +41,7 @@ jobs:
       - run: npm run dependencies:ci
       - name: Install every engine as Station does, and start it
         run: node --import tsx scripts/engine-install-check.ts
+      - name: Fetch GitHub's tool as Station does, and start it
+        if: '!cancelled()'
+        timeout-minutes: 5
+        run: node --import tsx scripts/github-tool-check.ts
