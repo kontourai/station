@@ -287,6 +287,36 @@ test('an update of Station waits for it, and nothing begins while that is on its
   expect(await one.press()).toBe(true);
 });
 
+test('an update of Station doesn’t wait for what nobody can tell about', async () => {
+  const pc = computer();
+  const one = station(pc);
+  pc.ends = 'unclear';
+  await one.press();
+  await one.until('running');
+  await one.stop((await one.read()).number);
+  await one.until('ending', { unclear: true });
+  expect(await one.reserveRestart()).not.toBeNull();
+});
+
+test.each([true, false])(
+  'stopped, and Station restarted before that was done: it is still stopped (its process there: %s)',
+  async (there) => {
+    const pc = computer();
+    const home = temp('station-home-');
+    const before = station(pc, { home });
+    await before.press();
+    await before.until('running');
+    // The service takes the order and never answers this Station.
+    pc.service.closeInternal = () => new Promise(() => {});
+    await before.stop((await before.read()).number);
+    if (!there) pc.exit(null);
+    pc.service.closeInternal = async () => pc.exit(null);
+    const again = station(pc, { home, serverStart: 'two' });
+    await again.until('ended', { result: { stopped: true } });
+    expect([...pc.terminals.values()][0]?.active).toBe(false);
+  },
+);
+
 test('after a restart of Station the installer is found again, under a new number', async () => {
   const pc = computer();
   const home = temp('station-home-');

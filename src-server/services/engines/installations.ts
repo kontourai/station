@@ -126,10 +126,15 @@ export class Installations {
     return this.record.state !== 'none' && this.record.state !== 'ended';
   }
 
-  /** Nothing begins until it is released, or null while something runs. */
+  /**
+   * Nothing begins until it is released, or null while something runs. What
+   * nobody can tell about doesn't count: it may never be over, and a restart
+   * takes nothing from it.
+   */
   async reserveRestart(): Promise<{ release: () => void } | null> {
     await this.ready;
-    if (this.isActive() || this.restarting) return null;
+    if ((this.isActive() && !this.record.unclear) || this.restarting)
+      return null;
     this.restarting = true;
     return {
       release: () => {
@@ -351,9 +356,16 @@ export class Installations {
     );
     if (found?.active) {
       // It has a new number: whatever was sent before the restart is old.
-      const { unclear: _known, ...rest } = record;
-      this.set({ ...rest, state: 'running', terminalId: found.terminalId });
-      void this.follow(number, found.terminalId);
+      const { unclear, ...rest } = record;
+      const { terminalId } = found;
+      if (record.state === 'ending' && !unclear) {
+        // Somebody stopped it, and the restart came between.
+        this.set({ ...record, terminalId });
+        void this.end(number);
+        return;
+      }
+      this.set({ ...rest, state: 'running', terminalId });
+      void this.follow(number, terminalId);
       return;
     }
     if (record.unclear) {
@@ -361,13 +373,18 @@ export class Installations {
       return;
     }
     over(
-      found
-        ? await this.deps
-            .describe(found.terminalId)
-            .catch((): InstallationResult => ({ exitCode: null }))
-        : record.state === 'preparing'
-          ? { exitCode: null, reason: 'Station started again before it began.' }
-          : { exitCode: null },
+      record.state === 'ending'
+        ? { exitCode: null, stopped: true }
+        : found
+          ? await this.deps
+              .describe(found.terminalId)
+              .catch((): InstallationResult => ({ exitCode: null }))
+          : record.state === 'preparing'
+            ? {
+                exitCode: null,
+                reason: 'Station started again before it began.',
+              }
+            : { exitCode: null },
     );
   }
 }
