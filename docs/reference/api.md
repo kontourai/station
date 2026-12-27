@@ -8746,8 +8746,10 @@ each `worked`, `failed`, `skipped` or `unknown`, and `more` when older ones
 exist) and `pausedItself` (`{failures, at, reason?, reasonsDiffered?}` while Station keeps the
 job turned off for repeated failures and no person has turned it back on;
 `reason` is the one failure those runs shared, as each recorded it, and is
-absent when they differed). A run's `metadata` also says `skipped: "late"` for
-a late occurrence recorded missed. An
+absent when they differed). A run's `metadata` also says `skipped`: `"late"` for
+a late occurrence recorded missed, `"chat-waiting"` or `"chat-busy"` for a run
+taken out of its chat's queue at its limit, behind a question nobody answered or
+behind other work. None of them counts as a failure. An
 agent sees jobs targeting its own conversation; a person
 sees jobs for conversations they can read, plus untargeted jobs. Project jobs
 require a person with current Project `view` or Station operator access.
