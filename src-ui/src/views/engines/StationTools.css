@@ -7,7 +7,7 @@
    row gives its spacing and its line to the tool. */
 .station-tools__tool {
   padding-block: var(--k-space-4);
-  border-bottom: 1px solid var(--border-primary);
+  border-bottom: 1px solid var(--k-line);
 }
 .station-tools__tool:first-child {
   padding-block-start: 0;
@@ -38,11 +38,4 @@
 .station-tools__more progress {
   width: 100%;
   accent-color: var(--k-action);
-}
-
-@media (max-width: 640px) {
-  .station-tools__more,
-  .station-tools__notice {
-    margin-inline-start: 0;
-  }
 }

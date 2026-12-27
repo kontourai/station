@@ -82,7 +82,7 @@ export function useGitHubToolSetup({
           ? 'Station didn’t answer. Try again.'
           : running
             ? 'Station didn’t confirm that. Try again.'
-            : 'Something changed meanwhile. Choose Set up GitHub again.';
+            : 'Something changed meanwhile. Try again.';
       return running && variables?.method === 'POST'
         ? null
         : { tone: 'warning', text, attempt };

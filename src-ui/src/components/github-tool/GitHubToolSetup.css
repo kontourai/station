@@ -16,7 +16,7 @@
 }
 
 .github-tool__line {
-  color: var(--color-text-secondary);
+  color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
 }

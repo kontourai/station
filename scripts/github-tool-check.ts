@@ -54,6 +54,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
         encoding: 'utf8',
         env: { ...withoutRunner(process.env), GH_CONFIG_DIR: home },
         timeout: 60_000,
+        windowsHide: true,
       },
     ),
   );

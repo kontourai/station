@@ -20,11 +20,6 @@
       "exempt": "person-only",
       "reason": "A person says that an installer has ended which Station can't see any more."
     },
-    "github-tool-fetch": {
-      "route": "POST /api/github-tool",
-      "exempt": "person-only",
-      "reason": "A person lets Station fetch GitHub's own tool where a repository list needs it; in a terminal they install it as they like."
-    },
     "engine-recommended-setup": {
       "route": "POST /acp/connections/:id/recommended-setup",
       "exempt": "person-only",
@@ -39,6 +34,11 @@
       "route": "PUT /api/orchestration/external-history/settings",
       "exempt": "person-only",
       "reason": "Whether Station may read each coding tool's local history is the owner's consent, given in Settings; the route refuses a request that may be an agent's."
+    },
+    "github-tool-fetch": {
+      "route": "POST /api/github-tool",
+      "exempt": "person-only",
+      "reason": "A person lets Station fetch GitHub's own tool where a repository list needs it; in a terminal they install it as they like."
     },
     "host-endpoint-check": {
       "route": "POST /api/pairing/endpoint-check",

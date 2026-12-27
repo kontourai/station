@@ -134,6 +134,8 @@ const SCAN_EXCLUSIONS = {
     'A mutation naming its own target: it starts one installer the caller named. A caller who may not start one is refused before anything is read. While something else is being installed, the refusal names that engine or tool; it reads no plugin. The `installed` signal is that wording.',
   'POST /acp/connections/:id/sign-in/start':
     'A mutation naming its own target. It is refused only while the installer of that same engine runs, so the name in the refusal is the engine the caller asked for. It reads no plugin.',
+  'POST /api/github-tool':
+    'A mutation with one fixed target: it fetches GitHub\u2019s own tool. Only the operator in person who may run commands on this computer gets past the first check. While something else is being installed, the refusal names that engine or tool; it reads no plugin.',
   'POST /api/plugin-proposals':
     'A mutation naming its own target (#2323 S5). Anyone but the operator, as a person, is answered with the proposal id and status alone, new or deduplicated, so a duplicate never hands back another author\u2019s record; it discloses only that an open ask for that target exists, and its id. For an update or remove proposal, a caller other than the operator or Station\u2019s own agents gets one identical 404 whether or not the plugin is installed (review M6); the operator and Station\u2019s agents can already list what is installed. An install proposal naming a local folder is refused (`plugin-source-host-folder`) before the folder is read for anyone but the operator or Station\u2019s own agents, so it cannot probe the host for a plugin.json. Reading proposals back (`GET /api/plugin-proposals` and `/:id`) is operator-person-only.',
   'DELETE /api/registry/plugins/:id':

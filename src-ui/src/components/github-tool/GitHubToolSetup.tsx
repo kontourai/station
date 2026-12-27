@@ -53,8 +53,7 @@ export function GitHubToolDetails({
       <li>A newer one comes with an update of Station.</li>
       <li>
         It goes when Station’s folder is removed. The sign-in stays in GitHub’s
-        own place on {stationName}. To remove the sign-in too, sign out here
-        first.
+        own place on {stationName} until you sign out here.
       </li>
     </ul>
   );

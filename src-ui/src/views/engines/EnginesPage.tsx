@@ -10,13 +10,14 @@ import {
   useEngineAccountsQuery,
   useEngineAccountUsageQuery,
 } from '@kontourai/station-sdk/engine-accounts';
-import { lazy, Suspense, useId, useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { AllowanceMeter } from '../../components/AllowanceMeter';
 import { Button } from '../../components/Button';
 import { asksForSignIn } from '../../components/engine-sign-in/account-sign-in-engine';
 import { EngineSignInButton } from '../../components/engine-sign-in/EngineSignInButton';
 import { InlineLink } from '../../components/InlineLink';
 import { BrandIcon } from '../../components/icons/BrandIcon';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { StatusChip } from '../../components/StatusChip';
@@ -106,9 +107,8 @@ const GROUP_WORDS: Record<
   },
 };
 
-const StationTools = lazy(() =>
-  import('./StationTools').then((module) => ({ default: module.StationTools })),
-);
+const loadStationTools = () =>
+  import('./StationTools').then((module) => ({ default: module.StationTools }));
 
 type ApiScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
@@ -482,13 +482,16 @@ export function EnginesPage() {
     );
   // Always last: what stands beside the engines never comes before them.
   const tools = scope ? (
-    <Suspense fallback={null}>
-      <StationTools
-        key={`${scope.apiBase}:${scope.authorityKey}`}
-        scope={scope}
-        stationName={hostName ?? currentDeviceNoun().stationComputer}
-      />
-    </Suspense>
+    <LazyBoundary
+      key={`${scope.apiBase}:${scope.authorityKey}`}
+      load={loadStationTools}
+      componentProps={{
+        scope,
+        stationName: hostName ?? currentDeviceNoun().stationComputer,
+      }}
+      surface={{ id: 'station-tools', label: 'the tools on this Station' }}
+      pending={null}
+    />
   ) : null;
   if (rows.length === 0)
     return (
