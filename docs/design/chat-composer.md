@@ -544,7 +544,8 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   text, files, chips and setup return survive and it never restarts itself.
   A plain New chat while a draft is open focuses it; a request carrying a
   prompt, files, choices, a hand-off or a Task replaces it, except one that asks
-  to fill only an empty draft (Customize's Ask Station to set something up, and
+  to fill only an empty draft (Customize's Ask Station to set something up, a
+  help menu prompt while the Assistant can't start, and
   a [prompt link](../user/settings.md#feature-previews)): the
   pane that takes it looks at its own draft, text and attachments both, fills an
   empty one and otherwise focuses the draft, keeps it and tells the sender, so
