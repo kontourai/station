@@ -19,8 +19,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useCopyToClipboardToast } from '../hooks/useCopyToClipboardToast';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useRowLinkActions } from '../hooks/useRowLinkActions';
 import { isPlainLeftClick } from '../utils/attentionOpen';
 import { parseEpochMs } from '../utils/parseEpochMs';
 import { relativeTime } from '../utils/relativeTime';
@@ -428,7 +428,7 @@ function TaskCard({
         : [];
   const mover = useRef<TaskStatusMoverHandle>(null);
   const [menuUsed, setMenuUsed] = useState(false);
-  const copy = useCopyToClipboardToast(true);
+  const linkActions = useRowLinkActions();
   // Done is offered once: by the card's own Mark done where it has one.
   const moves = taskStatusMoves(task).filter(
     ({ status }) => status !== 'done' || nextAction[0]?.key !== 'mark-done',
@@ -447,11 +447,7 @@ function TaskCard({
             },
           ]
         : []),
-      {
-        key: 'copy-link',
-        label: 'Copy link',
-        onSelect: () => void copy(new URL(href, window.location.href).href),
-      },
+      ...linkActions(href),
       ...moves.map(({ status, label }) => ({
         key: `move-${status}`,
         label,

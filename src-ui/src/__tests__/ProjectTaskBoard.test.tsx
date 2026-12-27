@@ -418,6 +418,7 @@ describe('a card’s right-click', () => {
     rightClick('Work todo');
     expect(menuRows()).toEqual([
       'Open Task',
+      'Open in a new tab',
       'Copy link',
       'In progress',
       'Blocked',
@@ -425,6 +426,18 @@ describe('a card’s right-click', () => {
       'Canceled',
     ]);
     expect(screen.getByText('Move to')).toBeTruthy();
+    const newTab = vi.spyOn(window, 'open').mockReturnValue(null);
+    try {
+      choose('Open in a new tab');
+      expect(newTab).toHaveBeenCalledWith(
+        `${window.location.origin}/tasks/todo`,
+        '_blank',
+        'noopener,noreferrer',
+      );
+    } finally {
+      newTab.mockRestore();
+    }
+    rightClick('Work todo');
     choose('Copy link');
     expect(copyLink).toHaveBeenCalledWith(
       `${window.location.origin}/tasks/todo`,
@@ -513,6 +526,7 @@ describe('a card’s right-click', () => {
       'Open Task',
       ...(button ? [button.textContent] : []),
       'Open PR #12',
+      'Open in a new tab',
       'Copy link',
       'In progress',
       'Blocked',

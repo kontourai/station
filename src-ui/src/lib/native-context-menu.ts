@@ -28,7 +28,9 @@ interface PlatformMenuEvent {
 
 export function isTouchContextMenu(event: MouseEvent) {
   const { pointerType } = event as Partial<PointerEvent>;
-  return pointerType === 'touch' || pointerType === 'pen';
+  return (
+    pointerType === 'touch' || (pointerType === 'pen' && event.button !== 2)
+  );
 }
 
 /**
@@ -124,23 +126,17 @@ export function rowButtons(group?: Element | null) {
   return controls.map((control, index) => {
     const box = control instanceof HTMLInputElement ? control : undefined;
     const disabled = control.matches(':disabled, [aria-disabled="true"]');
-    const description = control.getAttribute('aria-describedby');
-    const disabledReason = disabled
-      ? description
-          ?.split(/\s+/)
-          .map((id) => document.getElementById(id)?.textContent)
-          .join(' ')
-          .trim() ||
-        control.title ||
-        undefined
-      : undefined;
+    const label =
+      (box?.closest('label') ?? control).textContent?.trim() ||
+      (control.getAttribute('aria-label') ?? '');
+    // A title or accessible description can describe the whole row.
+    const reason = control.dataset.disabledReason?.trim();
     return {
       key: `row-${index}`,
-      label:
-        (box?.closest('label') ?? control).textContent?.trim() ||
-        (control.getAttribute('aria-label') ?? ''),
+      label,
       disabled,
-      disabledReason,
+      disabledReason:
+        disabled && reason && reason !== label ? reason : undefined,
       checked: box?.checked,
       tone: control.hasAttribute('data-danger')
         ? ('danger' as const)

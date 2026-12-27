@@ -344,6 +344,18 @@ describe('a row marked for its ⋯', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
+  test('only the secondary button on a pen opens the desktop menu', () => {
+    render(<MarkedRow />);
+    const text = screen.getByText('Tide tables');
+    for (const button of [0, 2]) {
+      const pen = createEvent.contextMenu(text, { button });
+      Object.defineProperty(pen, 'pointerType', { value: 'pen' });
+      fireEvent(text, pen);
+      expect(pen.defaultPrevented).toBe(button === 2);
+    }
+    expect(screen.getByRole('menu')).toBeTruthy();
+  });
+
   test('stays where it was opened when its rows change', () => {
     const { rerender } = render(<MarkedRow />);
     rightClick(screen.getByText('Tide tables'));
@@ -399,6 +411,7 @@ describe('a row marked for its ⋯', () => {
               type="button"
               aria-disabled="true"
               aria-describedby="blocked"
+              data-disabled-reason="A run is already active"
               onClick={start}
             >
               Start
@@ -418,6 +431,34 @@ describe('a row marked for its ⋯', () => {
     fireEvent.click(item);
     expect(start).not.toHaveBeenCalled();
     expect(screen.getByRole('menu')).toBeTruthy();
+  });
+
+  test('a disabled control does not repeat its label, tooltip or row description', () => {
+    render(
+      <div data-row-menu="">
+        <p id="description">Morning digest</p>
+        <ActionRow
+          primary={
+            <button
+              type="button"
+              disabled
+              title="run-123"
+              aria-describedby="description"
+              data-disabled-reason="Start"
+            >
+              Start
+            </button>
+          }
+          overflow={[{ key: 'edit', label: 'Edit', onSelect: pin }]}
+          overflowLabel="More"
+        />
+      </div>,
+    );
+    rightClick(screen.getByText('Morning digest'));
+    expect(
+      screen.getByRole('menuitem', { name: 'Start', description: '' })
+        .textContent,
+    ).toBe('Start');
   });
 
   test('a switch beside the ⋯ is listed with its state', () => {

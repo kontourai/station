@@ -10,8 +10,12 @@ import {
   useNavigationActions,
 } from '../../contexts/NavigationContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
-import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
+import {
+  type ContextMenuPoint,
+  useContextMenuGesture,
+} from '../../hooks/useContextMenuGesture';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useLongPress } from '../../hooks/useLongPress';
 import {
   projectViewPreferences,
   sessionBoardPosition,
@@ -97,7 +101,9 @@ export function ProjectSidebarRow({
   // Layout and sidecar reads are demand-driven, including rail popups.
   const [expanded, setExpanded] = useState<boolean>();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [menuRequest, setMenuRequest] = useState(0);
+  const [menuRequest, setMenuRequest] = useState<{
+    point?: ContextMenuPoint | null;
+  }>();
   const phone = useIsMobile();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
@@ -197,13 +203,18 @@ export function ProjectSidebarRow({
   // The page is this project's own when no view or Board inside it is the
   // current one; then that chip carries `aria-current` instead, as it does for
   // every other destination in the rail.
-  const openActions = () => {
-    setMenuRequest((value) => value + 1);
-    return true;
-  };
+  const openActions = () => setMenuRequest({});
+  const holdActions = useLongPress({
+    onLongPress: openActions,
+    onClick: handleClick,
+  });
   const gesture = useContextMenuGesture({
-    enabled: !member && !collapsed,
-    onOpen: openActions,
+    enabled: !phone && !member && !collapsed,
+    touchHold: false,
+    onOpen: (_, point) => {
+      setMenuRequest({ point });
+      return true;
+    },
   });
   const actionsLabel = `${project.name} actions`;
   const actionsClass = `sidebar__project-actions${phone ? ' sidebar__project-actions--touch' : ''}`;
@@ -284,15 +295,7 @@ export function ProjectSidebarRow({
       }`}
       ref={reorder?.registerRow}
     >
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: the row's `⋯` is the keyboard's way to the same menu. */}
-      <div
-        className="sidebar__project-row-main"
-        // The rest of the row (its chevron) for a mouse; a hold stays the name's.
-        onContextMenu={(event) => {
-          const { pointerType } = event.nativeEvent as PointerEvent;
-          if (pointerType !== 'touch') gesture.onContextMenu(event);
-        }}
-      >
+      <div className="sidebar__project-row-main" {...gesture}>
         <button
           type="button"
           className={btnClass}
@@ -303,12 +306,11 @@ export function ProjectSidebarRow({
           }
           aria-haspopup={collapsed ? 'dialog' : undefined}
           aria-expanded={collapsed ? menuOpen : undefined}
-          onClick={handleClick}
-          {...gesture}
           onPointerDown={(event) => {
-            gesture.onPointerDown(event);
             if (collapsed && menuOpen) event.preventDefault();
           }}
+          onClick={handleClick}
+          {...(!member && !collapsed && phone ? holdActions : {})}
           title={collapsed ? railLabel : `Open ${project.name}`}
         >
           {collapsed ? (
