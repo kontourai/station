@@ -16,6 +16,8 @@ auditedTest.describe('Command palette real shell qualification', () => {
 
   for (const [choice, destination] of [
     ['Settings link', '/settings?view=appearance'],
+    ['Settings link then reload', '/settings?view=appearance'],
+    ['Settings link when Back is refused', '/settings?view=appearance'],
     ['left panel', '/customize'],
     ['command palette', '/automations'],
   ] as const) {
@@ -65,7 +67,7 @@ auditedTest.describe('Command palette real shell qualification', () => {
         await expect(close).toBeHidden();
         expect(await back.evaluate((step) => step.pending())).toBe(true);
 
-        if (choice === 'Settings link') {
+        if (choice.startsWith('Settings link')) {
           await page
             .getByRole('link', { name: 'Appearance', exact: true })
             .click();
@@ -82,7 +84,13 @@ auditedTest.describe('Command palette real shell qualification', () => {
             .fill('Automations');
           await palette.getByRole('option', { name: /^Automations/ }).click();
         }
-        await back.evaluate((step) => step.release());
+        if (choice === 'Settings link then reload') {
+          await expect(page).toHaveURL(destination);
+          await page.reload();
+          await waitForLocalUiAccessReadiness(page);
+        } else if (choice !== 'Settings link when Back is refused') {
+          await back.evaluate((step) => step.release());
+        }
         await expect(page).toHaveURL(destination);
         await page.goBack();
         await expect(page).toHaveURL(start);

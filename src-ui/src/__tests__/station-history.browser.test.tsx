@@ -156,6 +156,25 @@ test.for(['chromium', 'webkit'] as const)(
       await closed();
       await page.goForward();
       await browserExpect(page).toHaveURL('http://station.test/agents');
+      await page.goBack();
+      await closed();
+
+      // A WebView may ignore the cleanup Back entirely. The chosen page
+      // still opens immediately and the user's next Back is theirs.
+      await button('Shortcuts').click();
+      await opened();
+      await page.evaluate(() => {
+        const back = history.back.bind(history);
+        history.back = () => {
+          history.back = back;
+        };
+      });
+      await button('Close keyboard shortcuts').click();
+      await browserExpect(sheet).toHaveCount(0);
+      await button('Projects').click();
+      await browserExpect(page).toHaveURL('http://station.test/projects');
+      await page.goBack();
+      await closed();
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
