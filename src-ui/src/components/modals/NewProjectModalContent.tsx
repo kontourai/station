@@ -360,6 +360,10 @@ function NewProjectForm({
   const problem =
     sourceError ??
     submission.error ??
+    // Nobody typed this name just now, so the chip at the field isn't enough.
+    (clone?.recovering && submission.nameConflict
+      ? `You already have a Project called ${draft.resolvedName}.`
+      : null) ??
     (draft.source === 'folder'
       ? null
       : (submission.directoryError ?? submission.directoryNotice));
