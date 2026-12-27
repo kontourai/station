@@ -2390,6 +2390,25 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(repositoryFixture.mutate).not.toHaveBeenCalled();
   });
 
+  test('a new Project stays in its form until it is made, and is never called unconfirmed', async () => {
+    savedCreationFixture.enabled = true;
+    const made = deferred<{ id: string; slug: string }>();
+    createProjectMock.mockReturnValueOnce(made.promise);
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Tide' },
+    });
+    fireEvent.click(createProjectButton());
+    await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('heading', { name: 'New project' })).toBeTruthy();
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+      'Tide',
+    );
+    expect(document.body.textContent).not.toMatch(/Finish set|couldn't/);
+    await act(async () => made.resolve({ id: 'made', slug: 'tide' }));
+    await waitFor(() => expect(setProjectMock).toHaveBeenCalledWith('tide'));
+  });
+
   describe('one press on Create, from a repository', () => {
     const startClone = () => {
       folderCheckFixture.real = true;

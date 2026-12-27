@@ -439,7 +439,8 @@ function NewProjectFrame({
   const offerFolder = hasLocalStationForProfile(profile);
   const { draft, opensProject, submission } = state;
   const creationRecovery =
-    submission.hasRecoveryIntent || submission.hasCreatedProject;
+    !submission.creating &&
+    (submission.hasRecoveryIntent || submission.hasCreatedProject);
   const cloneRecovery = clone?.recovering && !creationRecovery;
   const recovering = creationRecovery || cloneRecovery;
   const record = clone?.acquisition.record;
@@ -624,12 +625,14 @@ function NewProjectFrame({
                 state={
                   submission.hasCreatedProject
                     ? 'done'
-                    : unavailable
-                      ? 'failed'
-                      : 'unknown'
+                    : submission.submitting
+                      ? 'running'
+                      : unavailable
+                        ? 'failed'
+                        : 'unknown'
                 }
                 detail={
-                  submission.hasCreatedProject
+                  submission.hasCreatedProject || submission.submitting
                     ? undefined
                     : unavailable
                       ? 'The original project is no longer available.'
