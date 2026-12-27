@@ -456,7 +456,7 @@ describe('ConnectedSessionInventory', () => {
     expect(
       screen.queryByText('Compare the two invoices, including tax.'),
     ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Open session' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
     expect(onDismiss).toHaveBeenCalledOnce();
     expect(hooks.showSurface).toHaveBeenCalledWith('chat', {
       session: 'session',
@@ -561,7 +561,7 @@ describe('ConnectedSessionInventory', () => {
       expect.anything(),
     );
     expect(
-      within(details).getByRole('button', { name: 'Open session' }),
+      within(details).getByRole('button', { name: 'Open chat' }),
     ).toBeTruthy();
   });
 
@@ -571,16 +571,16 @@ describe('ConnectedSessionInventory', () => {
     const failure = screen.getByRole('alert');
     // #4177: hosted deployments also withdraw the flag, so the copy must not
     // claim the host is outdated; it only offers updating as one remedy.
+    expect(failure.textContent).toContain("Details aren't available here");
     expect(failure.textContent).toContain(
-      "This Station can't show input details",
+      'may run an older version. Update it',
     );
-    expect(failure.textContent).toContain('update Station on the host');
-    expect(failure.textContent).not.toContain('runs an older version');
+    expect(failure.textContent).not.toContain('Station runs an older version');
     // Not a retry of the read: a re-ask of the host, for after it updates.
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(
       [...failure.querySelectorAll('button')].map((b) => b.textContent),
-    ).toEqual(['Check again', 'Open session']);
+    ).toEqual(['Check again', 'Open chat']);
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
     expect(recheckHost).toHaveBeenCalledOnce();
     expect(screen.queryByText('Recorded origin')).toBeNull();
@@ -615,10 +615,10 @@ describe('ConnectedSessionInventory', () => {
     view.rerender(<ConnectedSessionInventory sessionId="session" />);
     const failure = screen.getByRole('alert');
     expect(failure.textContent).toContain(
-      "This Station still can't show input details",
+      "Details still aren't available here",
     );
     expect(failure.textContent).toContain(
-      "Checked again just now: the Station host this app is connected to still doesn't offer input details.",
+      'Checked just now. If this Station runs an older version, update it',
     );
     // A hosted deployment never serves the read; the result must not call
     // the host outdated.
@@ -828,14 +828,14 @@ describe('ConnectedSessionInventory', () => {
     ).toBeNull();
   });
 
-  test('a read input shows its text, then its recorded origin and Open session', () => {
+  test('a read input shows its text, then its recorded origin and Open chat', () => {
     openInputDetails(SUCCESS_INPUT);
     const details = screen.getByRole('region', {
       name: 'Authored message details',
     });
     expect(details.querySelector('pre')?.textContent).toBe('Continue');
     expect(screen.getByText('Recorded origin')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open session' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open chat' })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 

@@ -777,7 +777,3 @@
 .session-inventory__item-details-actions > * {
   flex: 1 1 100%;
 }
-/* An error's buttons start where its sentence starts. */
-.session-inventory__item-failure .session-inventory__item-details-actions {
-  justify-content: flex-start;
-}

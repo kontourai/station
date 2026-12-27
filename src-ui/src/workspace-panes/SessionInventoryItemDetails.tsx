@@ -42,7 +42,7 @@ export function describeItemReadFailure(
     return {
       title: `This ${noun} isn't available`,
       description:
-        'It may have been removed, or this device may no longer have access to this session.',
+        'It may have been removed, or this device may no longer have access to this chat.',
       retryable: false,
     };
   if (status >= 200 && status < 300)
@@ -156,13 +156,13 @@ function InputDetails({
       <ReadFailure
         title={
           stillUnsupported
-            ? "This Station still can't show input details"
-            : "This Station can't show input details"
+            ? "Details still aren't available here"
+            : "Details aren't available here"
         }
         description={
           stillUnsupported
-            ? "Checked again just now: the Station host this app is connected to still doesn't offer input details. If it runs an older version, update Station on the host and check again. You can also open the session to read the message in the conversation."
-            : "The Station host this app is connected to doesn't offer input details. It may run an older version: update Station on the host and check again. You can also open the session to read the message in the conversation."
+            ? 'Checked just now. If this Station runs an older version, update it and check again. Or open the chat to read the message.'
+            : 'This Station may run an older version. Update it and check again, or open the chat to read the message.'
         }
         retry={{
           label: 'Check again',
@@ -328,11 +328,11 @@ export function SessionInventoryItemDetails({
         ? row.provenanceSessionId
         : undefined;
   const openSessionButton = sessionId ? (
-    <Button onClick={() => openSession(sessionId)}>Open session</Button>
+    <Button onClick={() => openSession(sessionId)}>Open chat</Button>
   ) : null;
   // The recorded origin describes a body that was read. Under a failed read
   // it is noise between the failure and what to do next, so the body owns
-  // whether it appears; Open session moves into the failure as its way out.
+  // whether it appears; Open chat moves into the failure as its way out.
   const footer = (
     <div className="session-inventory__item-details-footer">
       <details>
