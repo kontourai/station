@@ -1432,6 +1432,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/station-agent-smoke.test.ts',
   'scripts/__tests__/engine-delivery-probes.test.ts',
   'scripts/__tests__/engine-delivery-routes.test.ts',
+  // Starts the check's own script once, to see it refuse.
+  'scripts/__tests__/engine-install-check.test.ts',
   // Matrix CLI refusals and sends use real routes, SQLite and a fake adapter.
   'src-server/routes/orchestration/__tests__/engine-matrix.integration.test.ts',
   // Drives the deploy-ledger commit-back's
@@ -1882,6 +1884,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/shared/src/__tests__/windows-powershell-modules.process.test.ts',
   // On Windows, starts a short program through the npm launcher reader.
   'src-server/providers/auth/__tests__/windows-cli-invocation.process.test.ts',
+  // Real git on temporary folders, and processes that are ended hard.
+  'src-server/services/projects/track-changes/__tests__/track-changes.process.test.ts',
   'src-server/services/ssh/__tests__/openssh-worker-probe.test.ts',
   // Holds the system's own keep-awake request and kills its owner.
   'src-server/services/power/__tests__/awake-hold.process.test.ts',

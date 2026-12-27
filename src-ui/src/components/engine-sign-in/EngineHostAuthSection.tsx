@@ -38,9 +38,7 @@ const INSTALL_FAILURE: Record<
   'consent-required': 'Installing needs your go-ahead.',
 };
 
-function megabytes(bytes: number | undefined): string {
-  return bytes === undefined ? '?' : `${(bytes / 1_000_000).toFixed(1)} MB`;
-}
+const megabytes = (bytes = 0) => Math.floor(bytes / 1_000_000);
 
 function InstallBlock({
   engineName,
@@ -58,7 +56,18 @@ function InstallBlock({
   scope: Scope;
 }) {
   const mutation = useManagedEngineInstallMutation(connectionId, scope);
-  const { state } = install;
+  const { state, number, other } = install;
+  // Refused because something else was being installed: free again after it.
+  const { reset } = mutation;
+  const [waits, setWaits] = useState(false);
+  const refused = mutation.isError;
+  useEffect(() => {
+    if (refused && other) setWaits(true);
+    if (waits && !other) {
+      setWaits(false);
+      reset();
+    }
+  }, [refused, other, waits, reset]);
   if (state.kind === 'installed')
     return <small>{`${engineName} ${state.version} is installed.`}</small>;
   if (state.kind === 'unsupported-platform')
@@ -67,9 +76,23 @@ function InstallBlock({
     );
   if (state.kind === 'installing')
     return (
-      <small role="status" aria-live="polite">
-        {`Installing ${engineName} ${install.version}: ${megabytes(state.receivedBytes)} of ${megabytes(state.totalBytes)}.`}
-      </small>
+      <div className="engine-sign-in__keys">
+        <strong>{`Installing ${engineName}`}</strong>
+        <div className="engine-sign-in__download">
+          <progress
+            aria-label={`Download of ${engineName}`}
+            max={state.totalBytes ?? 1}
+            // Without a value until the size is known.
+            value={state.totalBytes ? state.receivedBytes : undefined}
+          />
+          {state.totalBytes ? (
+            <small>
+              {`${megabytes(state.receivedBytes)} of ${megabytes(state.totalBytes)} MB`}
+            </small>
+          ) : null}
+        </div>
+        <small role="status">This finishes by itself.</small>
+      </div>
     );
   return (
     <div className="engine-sign-in__keys">
@@ -95,14 +118,16 @@ function InstallBlock({
           variant="primary"
           disabled={!allowed || !engineOn}
           pending={mutation.isPending}
-          onClick={() => mutation.mutate({ consent: true })}
+          onClick={() => mutation.mutate({ consent: true, number })}
         >
           {state.kind === 'failed' ? 'Try the install again' : 'Install'}
         </Button>
       </div>
       {mutation.error && (
         <small role="alert">
-          {describeStationFailure(mutation.error).body}
+          {other
+            ? `${other} is being installed. Wait for it to finish.`
+            : describeStationFailure(mutation.error).body}
         </small>
       )}
     </div>

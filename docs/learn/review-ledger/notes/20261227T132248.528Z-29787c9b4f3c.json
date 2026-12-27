@@ -1,0 +1,7 @@
+{
+  "revision": "1354b245df88a62627de2c5b127a1ffdc7a322ee",
+
+  "notes": [
+    {"path":"docs/guides/acp.md","note":"Compared the installer paragraph with installer-shell.ts, engine-setup-actions.ts and EngineInstallTerminal.tsx: the system's own shell, App Installer's program by its full path, both looked for at the press, and the guide when one isn't there.","inputs":["docs/guides/acp.md"]}
+  ]
+}

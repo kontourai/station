@@ -35,6 +35,7 @@ let station: GitHubSignIn | null;
 let begins: GitHubSignIn;
 let requests: string[];
 let keepsOwn: boolean;
+let onlyForStation: true | undefined;
 const clients: QueryClient[] = [];
 
 beforeEach(() => {
@@ -42,6 +43,7 @@ beforeEach(() => {
   begins = { phase: 'starting', expiresAt };
   requests = [];
   keepsOwn = false;
+  onlyForStation = undefined;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -53,7 +55,7 @@ beforeEach(() => {
       if (method === 'DELETE') station = { phase: 'cancelled', expiresAt };
       return Response.json({
         success: true,
-        data: { signIn: station, gitKeepsOwnSignIn: keepsOwn },
+        data: { signIn: station, gitKeepsOwnSignIn: keepsOwn, onlyForStation },
       });
     }),
   );
@@ -65,7 +67,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function mount(props: { forRefusedCopy?: boolean } = {}) {
+function mount(props: { forRefusedCopy?: boolean; startNow?: boolean } = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -192,4 +194,37 @@ test("where Git was refused with its own sign-in, this one isn't offered as the 
     await screen.findByText(/already has its own sign-in for GitHub/),
   ).toBeTruthy();
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+test("with Station's own copy of the tool it says who can use the sign-in", async () => {
+  onlyForStation = true;
+  mount();
+  expect(
+    await screen.findByText(
+      "Station can clone and push with this sign-in. Agents can't use it in their own commands.",
+    ),
+  ).toBeTruthy();
+  expect(requests).toEqual([]);
+});
+
+test('right after Station got its own copy the code comes without a press, once', async () => {
+  onlyForStation = true;
+  begins = waiting;
+  const { poll } = mount({ startNow: true });
+  expect(await screen.findByText('4F2A-91CD')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(main().textContent).toBe('Sign in to GitHub'));
+  await poll();
+  expect(requests).toEqual(['POST', 'DELETE']);
+});
+
+test("with the person's own tool nothing starts before a press, because Git's settings change", async () => {
+  const { poll } = mount({ startNow: true });
+  expect(
+    await screen.findByText(
+      'Git on Kontour Station will use this sign-in for GitHub.',
+    ),
+  ).toBeTruthy();
+  await poll();
+  expect(requests).toEqual([]);
 });

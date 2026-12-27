@@ -8,7 +8,10 @@ import {
 } from '../../../__test-utils__/stand-in-git.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { execGit } from '../../../utils/git-exec.js';
-import { resolveWorkspaceIdentity } from '../workspace-identity.js';
+import {
+  resolveFolders,
+  resolveWorkspaceIdentity,
+} from '../workspace-identity.js';
 
 const roots: string[] = [];
 const makeFaultDir = trackTempDirs();
@@ -50,6 +53,21 @@ test('keeps existing non-git and foreign Windows workspaces usable', async () =>
   await expect(
     resolveWorkspaceIdentity(join(root, 'missing')),
   ).rejects.toThrow();
+});
+
+test('a folder that never answers, or is gone, is unknown and holds nobody up', async () => {
+  expect(
+    await resolveFolders(
+      ['/work/here', '/net/hangs', '/work/gone'],
+      (folder) =>
+        folder === '/net/hangs'
+          ? new Promise(() => {})
+          : folder === '/work/gone'
+            ? Promise.reject(new Error('ENOENT'))
+            : Promise.resolve(folder),
+      20,
+    ),
+  ).toEqual(['/work/here', undefined, undefined]);
 });
 
 describe

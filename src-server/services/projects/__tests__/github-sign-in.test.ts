@@ -36,6 +36,7 @@ beforeEach(() => {
     signedIn: async () => signedIn.shift(),
     gitReady: async () => true,
     gitKeepsOwn: async () => false,
+    onlyForStation: async () => false,
     program: async () => ({ file: '/tools/gh', env: { PATH: '/tools' } }),
     spawn: (_file, args) => {
       const program = Object.assign(new Program(), { args });
@@ -165,6 +166,19 @@ describe('GitHubSignInManager', () => {
       });
     },
   );
+
+  test("Station's own copy of the tool never gets into the person's Git settings", async () => {
+    deps.onlyForStation = async () => true;
+    await startWithCode();
+    programs[0].emit('exit', 0);
+    await settle();
+    expect(programs).toHaveLength(1);
+    expect(await manager.view()).toEqual({
+      signIn: { phase: 'completed', expiresAt: expect.any(String) },
+      gitKeepsOwnSignIn: false,
+      onlyForStation: true,
+    });
+  });
 
   test("a client's polls don't read Git's settings again", async () => {
     const read = vi.fn(async () => false);

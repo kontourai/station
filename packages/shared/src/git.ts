@@ -1,6 +1,12 @@
 import { execFileSync, execSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import {
+  accessSync,
+  constants,
+  existsSync,
+  realpathSync,
+  statSync,
+} from 'node:fs';
+import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 
 /**
  * macOS ships `/usr/bin/git` on every Mac, but without Apple's developer
@@ -11,6 +17,32 @@ const APPLE_GIT = '/usr/bin/git';
 
 /** `/var/empty` belongs to root and stays empty, so starting this is `ENOENT`. */
 export const MISSING_GIT = '/var/empty/git';
+
+/** The program a path starts, links followed; undefined when it starts none. */
+export function programAt(path: string): string | undefined {
+  try {
+    accessSync(path, constants.X_OK);
+    return statSync(path).isFile() ? realpathSync(path) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The first git on the search path that can be started, by its full path. A
+ * relative or empty folder is another one wherever git is started, so nothing
+ * can be said of what is in it and it never counts.
+ */
+function firstGit(
+  env: NodeJS.ProcessEnv,
+  program: (path: string) => string | undefined = programAt,
+): string | undefined {
+  return (env.PATH ?? '/usr/bin:/bin')
+    .split(delimiter)
+    .filter((directory) => isAbsolute(directory))
+    .map((directory) => join(directory, 'git'))
+    .find((path) => program(path) !== undefined);
+}
 
 /** What `xcode-select -p` answered, by the `DEVELOPER_DIR` it was asked with. */
 const selectedDeveloperDirs = new Map<string, string | undefined>();
@@ -47,10 +79,13 @@ export function gitCommand(
   host: {
     platform: NodeJS.Platform;
     exists: (path: string) => boolean;
+    /** The program a path starts, links followed; undefined for none. */
+    program: (path: string) => string | undefined;
     developerDir: (env: NodeJS.ProcessEnv) => string | undefined;
   } = {
     platform: process.platform,
     exists: existsSync,
+    program: programAt,
     developerDir: (asked) => {
       const key = asked.DEVELOPER_DIR ?? '';
       if (!selectedDeveloperDirs.has(key))
@@ -65,11 +100,8 @@ export function gitCommand(
     host.exists(join(directory, 'Contents/Developer/usr/bin/git'));
   const chosen = env.DEVELOPER_DIR || '/var/db/xcode_select_link';
   if (holdsGit(chosen)) return 'git';
-  const first = (env.PATH ?? '/usr/bin:/bin')
-    .split(delimiter)
-    .map((directory) => join(directory || '.', 'git'))
-    .find(host.exists);
-  if (first !== APPLE_GIT) return 'git';
+  const first = firstGit(env, host.program);
+  if (!first || host.program(first) !== APPLE_GIT) return 'git';
   const selected = host.developerDir(env);
   if (selected && holdsGit(selected)) return 'git';
   // The default search, for tools installed after the question was asked.
@@ -81,6 +113,17 @@ export function gitCommand(
       '/Library/Developer/CommandLineTools',
     ].some(holdsGit);
   return installed ? 'git' : MISSING_GIT;
+}
+
+/**
+ * The git that starts with `env`, by its full path: the first on the search
+ * path that can be started, and never Apple's stand-in. It is the same program
+ * from whatever folder it is started. Not for Windows, whose search is its own.
+ */
+export function gitProgram(
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  return gitCommand(env) === MISSING_GIT ? undefined : firstGit(env);
 }
 
 /**

@@ -141,7 +141,7 @@ test.each([
 
 test('missing provider CLI offers setup and can retry in the same picker', async () => {
   const fetch = vi.fn(async (url: string) => {
-    if (!url.endsWith('/repository-providers/github?page=1'))
+    if (!url.endsWith('/repository-providers/gitlab?page=1'))
       throw new Error(`Unexpected fixture request: ${url}`);
     return new Response(
       JSON.stringify({
@@ -154,16 +154,16 @@ test('missing provider CLI offers setup and can retry in the same picker', async
   });
   vi.stubGlobal('fetch', fetch);
   mount();
-  fireEvent.click(screen.getByRole('button', { name: 'GitHub' }));
+  fireEvent.click(screen.getByRole('button', { name: 'GitLab' }));
   expect(
-    await screen.findByRole('button', { name: 'Set up GitHub CLI' }),
+    await screen.findByRole('button', { name: 'Set up GitLab CLI' }),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Retry repositories' }));
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   fireEvent.click(screen.getByRole('button', { name: 'URL' }));
   expect(screen.getByLabelText('Address of the repository')).toBeTruthy();
   expect(
-    screen.queryByRole('button', { name: 'Set up GitHub CLI' }),
+    screen.queryByRole('button', { name: 'Set up GitLab CLI' }),
   ).toBeNull();
 });
 
@@ -235,6 +235,64 @@ test('without a GitHub sign-in the picker offers it, and the repositories come b
     }),
   ).toBeTruthy();
   expect(screen.queryByText('4F2A-91CD')).toBeNull();
+});
+
+test("without GitHub's tool one press sets it up, and the code follows by itself", async () => {
+  let found = false;
+  let signIn: Record<string, unknown> | null = null;
+  const presses: string[] = [];
+  const expiresAt = '2026-12-27T20:00:00.000Z';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      if (method !== 'GET') presses.push(`${method} ${new URL(url).pathname}`);
+      if (new URL(url).pathname === '/api/github-tool') {
+        if (method === 'POST') found = true;
+        return Response.json({
+          success: true,
+          data: {
+            version: '2.97.0',
+            bytes: 14_000_000,
+            number: '1',
+            ...(found ? { found: 'station' } : {}),
+          },
+        });
+      }
+      if (url.endsWith('/repository-providers/github/sign-in')) {
+        if (method === 'POST')
+          signIn = {
+            phase: 'awaiting-approval',
+            expiresAt,
+            userCode: '4F2A-91CD',
+          };
+        return Response.json({
+          success: true,
+          data: { signIn, gitKeepsOwnSignIn: false, onlyForStation: true },
+        });
+      }
+      if (url.endsWith('/repository-providers/github?page=1'))
+        return Response.json(
+          {
+            success: false,
+            code: 'repository_cli_missing',
+            error: 'The provider CLI is missing on this Station.',
+          },
+          { status: 503 },
+        );
+      throw new Error(`Unexpected fixture request: ${url}`);
+    }),
+  );
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'GitHub' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Set up GitHub' }));
+  expect(
+    await screen.findByText('4F2A-91CD', undefined, { timeout: 5_000 }),
+  ).toBeTruthy();
+  expect(presses).toEqual([
+    'POST /api/github-tool',
+    'POST /api/projects/repository-providers/github/sign-in',
+  ]);
 });
 
 test.each(['github', 'gitlab'] as const)(

@@ -123,3 +123,61 @@ process.exit(process.argv.includes('clone') ? 128 : 1);
     expect(String((failure as Error).stack)).not.toContain('secret');
   },
 );
+
+test
+  .skipIf(process.platform === 'win32')
+  .each<[string, string | undefined, string[]]>([
+    [
+      'nothing',
+      undefined,
+      ['', "!'/station/tools/gh/bin/gh' auth git-credential"],
+    ],
+    ['an entry of their own', 'company --github', ['company --github']],
+  ])(
+  "Station's own GitHub tool is lent to one clone, over settings with %s",
+  async (_name, own, expected) => {
+    const cwd = temp('git-clone-lent-tool-');
+    const home = temp('git-clone-lent-home-');
+    const config = join(home, '.gitconfig');
+    const key = 'credential.https://github.com.helper';
+    writeFileSync(config, '');
+    vi.stubEnv('GIT_CONFIG_GLOBAL', config);
+    vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
+    try {
+      if (own) await execGit(['config', '--file', config, '--add', key, own]);
+      const before = readFileSync(config, 'utf8');
+      const capture = join(cwd, 'capture');
+      const { stdout } = await execGit(['--exec-path']);
+      writeFileSync(
+        join(cwd, 'git'),
+        `#!/usr/bin/env node
+const { spawnSync } = require('node:child_process');
+const args = process.argv.slice(2);
+if (args.includes('clone')) {
+  const found = Object.keys(process.env).filter((name) => /^GIT_CONFIG_KEY_/.test(name) && process.env[name] === ${JSON.stringify(key)}).map((name) => process.env[name.replace('KEY', 'VALUE')]);
+  require('node:fs').writeFileSync(${JSON.stringify(capture)}, JSON.stringify({ found, named: args.join(' ').includes('/station/tools') }));
+  process.exit(0);
+}
+process.exit(spawnSync(${JSON.stringify(join(stdout.trim(), 'git'))}, args, { stdio: 'inherit' }).status ?? 1);
+`,
+        { mode: 0o755 },
+      );
+      await spawnCancellableGit(
+        ['clone', '--', 'https://github.com/a/b.git', 'checkout'],
+        {
+          cwd,
+          env: { PATH: `${cwd}:${process.env.PATH}` },
+          hardening: { githubTool: '/station/tools/gh/bin/gh' },
+        },
+        new AbortController().signal,
+      ).completed;
+      expect(JSON.parse(readFileSync(capture, 'utf8'))).toEqual({
+        found: expected,
+        named: false,
+      });
+      expect(readFileSync(config, 'utf8')).toBe(before);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  },
+);

@@ -36,6 +36,7 @@ import { readCheckoutRemotes } from './checkout-remote-reader.js';
 import { requireProjectRepository } from './git-read-repository.js';
 import { checkRepositoryConfig } from './git-repository-config.js';
 import { ProjectPlaceError, ProjectPlaces } from './project-places.js';
+import { stationsGitHubToolFor } from './stations-github-tool.js';
 
 const logger = createLogger({ name: 'repository-acquisitions' });
 const requestIdSchema = z.string().uuid();
@@ -882,6 +883,8 @@ export class RepositoryAcquisitionService {
         ];
         if (request.sourceRef) args.push('--branch', request.sourceRef);
         args.push('--', request.sourceUrl, checkoutPath);
+        const githubTool = await stationsGitHubToolFor(request.sourceUrl);
+        assertCurrent();
         const controller = new AbortController();
         const { child, completed } = spawnCancellableGit(
           args,
@@ -891,6 +894,7 @@ export class RepositoryAcquisitionService {
             timeout: 120000,
             hardening: {
               allowFileProtocol: isLocalGitSource(request.sourceUrl),
+              ...(githubTool ? { githubTool } : {}),
             },
           },
           controller.signal,

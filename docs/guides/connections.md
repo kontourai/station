@@ -2467,7 +2467,9 @@ token, and confirms the sign-in by asking GitHub. Then it runs
 that a private repository would be listed but not cloned. If Git's settings there
 already name another sign-in for exactly GitHub's address, they stay as they are,
 and the window says so before you sign in; a general helper such as the Mac's
-keychain doesn't count as one. A code lasts 15 minutes.
+keychain doesn't count as one. With Station's own copy of `gh`, those settings are
+not touched: Station lends it to its own clone and to **Push** in Changes, and agents
+can't use the sign-in in their own commands. A code lasts 15 minutes.
 Only the Station's operator can start, see or cancel the sign-in. When a copy
 fails because Git has no sign-in for GitHub, the same **Sign in to GitHub** stands
 in its place, and the copy goes on afterwards; with an account that is signed in

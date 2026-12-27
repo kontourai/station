@@ -16,6 +16,10 @@ import { EngineStationTools } from '../components/acp-connections/EngineStationT
 import { EngineInstallTerminal } from '../components/engine-install/EngineInstallTerminal';
 import { NativeEngineInstall } from '../components/engine-install/NativeEngineInstall';
 import { HomeInstallDialog } from '../components/home/HomeInstallDialog';
+import {
+  INSTALLER_TERMINAL,
+  installationHost,
+} from './installation-host-fixture';
 
 const owner = {
   apiBase: 'https://engine-setup.test',
@@ -109,6 +113,14 @@ function mount(component: React.ReactElement) {
     <QueryClientProvider client={client}>{component}</QueryClientProvider>,
   );
 }
+type Ended = {
+  exitCode: number;
+  failure?: Record<string, unknown>;
+  /** The program is there and starts, so it counts as installed. */
+  installed?: boolean;
+};
+type HostRecord = NonNullable<Parameters<typeof installationHost>[0]>['record'];
+
 function serve({
   repairNeeded = false,
   loseInstallResponse = false,
@@ -121,22 +133,19 @@ function serve({
   endsWith,
   startEnds,
   refuseStart = false,
+  record,
 }: {
   /** Once an install has been started, the installer exits with this code. */
   endsWith?: number;
   /**
-   * A start makes a new terminal that is already over (and says why) by the
-   * first read that sees it: an install that starts and ends between two reads.
+   * An install that starts and ends between two reads, in a new terminal that
+   * is already over (and says why) by the first read that sees it.
    */
-  startEnds?: { exitCode: number; failure?: Record<string, unknown> };
+  startEnds?: Ended;
   /** The host refuses to start: nothing runs and the terminal stays as it was. */
   refuseStart?: boolean;
-  failedInstaller?: {
-    exitCode: number;
-    failure?: Record<string, unknown>;
-    /** The program is there and starts, so it counts as installed. */
-    installed?: boolean;
-  };
+  /** An earlier installer that ended like this. */
+  failedInstaller?: Ended;
   repairNeeded?: boolean;
   loseInstallResponse?: boolean;
   /** The host refuses the installer view to anyone but the operator. */
@@ -145,27 +154,61 @@ function serve({
   output?: string;
   existingTerminal?: boolean;
   completedTerminal?: boolean;
+  /** How the host's installation stands when the page opens. */
+  record?: HostRecord;
 } = {}) {
   const calls: Array<{ path: string; method: string; body?: string }> = [];
-  let terminal: Record<string, unknown> | null =
-    existingTerminal || completedTerminal || failedInstaller
-      ? {
-          projectSlug: '.engine-install',
-          projectId: '.engine-install',
-          bindingKey: 'install:antigravity',
-          terminalId: '51d5b28e-d89a-4aba-99f9-063f854a2958',
-          operationId: '00000000-0000-4000-8000-000000000001',
-          status: completedTerminal || failedInstaller ? 'exited' : 'running',
-          exitCode: failedInstaller
-            ? failedInstaller.exitCode
-            : completedTerminal
-              ? 0
-              : null,
-        }
-      : null;
-  let failure = failedInstaller?.failure;
+  const tool = { id: 'antigravity', name: 'Google Antigravity' };
+  const before: Ended | undefined =
+    failedInstaller ?? (completedTerminal ? { exitCode: 0 } : undefined);
+  const installation = installationHost({
+    names: { antigravity: tool.name },
+    record:
+      record ??
+      (existingTerminal
+        ? { state: 'running', tool, terminalId: INSTALLER_TERMINAL }
+        : undefined),
+  });
+  let terminal: Record<string, unknown> | null = null;
+  let view: Partial<Ended> = before ?? {};
+  const terminalOf = (terminalId: string, exitCode?: number | null) => ({
+    projectSlug: '.engine-install',
+    projectId: '.engine-install',
+    bindingKey: 'install:antigravity',
+    terminalId,
+    operationId: 'fixture.2',
+    status: exitCode === undefined ? 'running' : 'exited',
+    exitCode: exitCode ?? null,
+  });
+  if (before || existingTerminal)
+    terminal = terminalOf(INSTALLER_TERMINAL, before?.exitCode);
+  // The terminal follows the record, as on a real host.
+  installation.changed = ({ state, terminalId, result }) => {
+    if (!terminalId) return;
+    if (state === 'running') {
+      view = {};
+      terminal = terminalOf(terminalId);
+    }
+    if (state === 'ended') terminal = terminalOf(terminalId, result?.exitCode);
+  };
+  installation.beforeRead = () => {
+    if (installation.record.state !== 'running' || !installation.launches)
+      return;
+    const end =
+      startEnds ?? (endsWith === undefined ? null : { exitCode: endsWith });
+    if (!end) return;
+    view = end;
+    installation.finish({ exitCode: end.exitCode });
+  };
+  if (startEnds)
+    installation.terminalId = '7c0e4b1a-5f3d-4a86-9d27-3b8e1f6a2c90';
+  if (loseInstallResponse) installation.lose = 'after';
+  if (refuseStart)
+    installation.refuse = {
+      code: 'engine-installer-changed',
+      error: 'The installer changed. Review its command again.',
+    };
   let selected = false;
-  let started = false;
   setClientCredentialResolver(() => ({
     origin: owner.apiBase,
     requestAuthority: scope,
@@ -177,8 +220,10 @@ function serve({
         method,
         body: typeof init?.body === 'string' ? init.body : undefined,
       });
-      let data: unknown;
-      if (path.endsWith('/install-terminal') && operatorOnly)
+      if (
+        operatorOnly &&
+        (path.endsWith('/install-terminal') || path === '/acp/installation')
+      )
         return new Response(
           JSON.stringify({
             success: false,
@@ -189,62 +234,21 @@ function serve({
           }),
           { status: 403, headers: { 'content-type': 'application/json' } },
         );
-      if (
-        path.endsWith('/install-terminal') &&
-        method === 'POST' &&
-        refuseStart
-      )
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: {
-              code: 'engine-installer-changed',
-              message: 'The installer changed. Review it again.',
-            },
-          }),
-          { status: 409, headers: { 'content-type': 'application/json' } },
-        );
-      if (path.endsWith('/install-terminal')) {
-        if (method === 'POST') started = true;
-        if (method === 'GET' && started && endsWith !== undefined && terminal)
-          terminal = { ...terminal, status: 'exited', exitCode: endsWith };
-        if (method === 'POST')
-          terminal = {
-            projectSlug: '.engine-install',
-            projectId: '.engine-install',
-            bindingKey: 'install:antigravity',
-            terminalId: '51d5b28e-d89a-4aba-99f9-063f854a2958',
-            operationId: JSON.parse(String(init?.body)).operationId,
-            status: 'running',
-            exitCode: null,
-          };
-        if (method === 'POST' && startEnds) {
-          failure = startEnds.failure;
-          terminal = {
-            ...terminal,
-            terminalId: '7c0e4b1a-5f3d-4a86-9d27-3b8e1f6a2c90',
-            status: 'exited',
-            exitCode: startEnds.exitCode,
-          };
-        }
-        if (method === 'POST' && loseInstallResponse)
-          throw new Error('Install response was lost');
-        if (method === 'DELETE' && terminal)
-          terminal = { ...terminal, status: 'exited', exitCode: 143 };
-        data =
-          method === 'GET'
-            ? {
-                name: 'Google Antigravity',
-                command: 'reviewed-installer',
-                ...(docsUrl ? { docsUrl } : {}),
-                ...(output ? { output } : {}),
-                allowed: true,
-                canStop: true,
-                terminal,
-                ...(failure ? { failure } : {}),
-                ...(failedInstaller?.installed ? { installed: true } : {}),
-              }
-            : { terminal };
+      const answered = await installation.answer(path, method, init?.body);
+      if (answered) return answered;
+      let data: unknown;
+      if (path.endsWith('/install-terminal') && method === 'GET') {
+        data = {
+          name: tool.name,
+          command: 'reviewed-installer',
+          ...(docsUrl ? { docsUrl } : {}),
+          ...(output ? { output } : {}),
+          allowed: true,
+          canStop: true,
+          terminal,
+          ...(view.failure ? { failure: view.failure } : {}),
+          ...(view.installed ? { installed: true } : {}),
+        };
       } else if (path.endsWith('/station-tools')) {
         if (method === 'POST') selected = true;
         data = {
@@ -272,7 +276,7 @@ function serve({
       });
     },
   }));
-  return calls;
+  return Object.assign(calls, { installation });
 }
 test('installation requires review of the exact command and attaches only to the server-created terminal', async () => {
   vi.stubGlobal('crypto', {
@@ -309,9 +313,10 @@ test('installation requires review of the exact command and attaches only to the
   );
   expect(
     JSON.parse(calls.find((call) => call.method === 'POST')?.body ?? '{}'),
-  ).toMatchObject({
+  ).toEqual({
     command: 'reviewed-installer',
-    operationId: expect.any(String),
+    id: 'antigravity',
+    number: 'fixture.1',
   });
   fireEvent.click(screen.getByRole('button', { name: 'Stop installation' }));
   await waitFor(() =>
@@ -320,10 +325,13 @@ test('installation requires review of the exact command and attaches only to the
   const stopped = JSON.parse(
     calls.find((call) => call.method === 'DELETE')?.body ?? '{}',
   );
-  expect(stopped).toEqual({
-    terminalId: '51d5b28e-d89a-4aba-99f9-063f854a2958',
-    operationId: expect.any(String),
-  });
+  expect(stopped).toEqual({ number: 'fixture.2' });
+  // A person ended it: said as that, not as a failure.
+  expect(await screen.findByText('Installation stopped.')).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Retry installation' }),
+  ).toBeTruthy();
 });
 
 test('knowledge and docs are an explicit choice, named for what they add, and point to the Agent’s Station tools', async () => {
@@ -408,7 +416,9 @@ test('a fresh pane discovers a running installer and offers Stop', async () => {
     }),
   ).toBeNull();
   // What happens stands first, then the way to end it, in one row.
-  const row = screen.getByText('Installing…').closest('.action-row');
+  const row = screen
+    .getByText('Installing…')
+    .closest('.engine-install-running');
   expect(row?.textContent).toBe('Installing…Stop installation');
 });
 
@@ -680,6 +690,31 @@ test('an installer that failed says why, offers three ways forward and keeps wha
   expect(calls.some((call) => call.method === 'POST')).toBe(false);
 });
 
+test('an installer that ended well without a download says so, and Station does not look for the engine', async () => {
+  const failure = { kind: 'network', exitCode: 0 } as const;
+  serve({ startEnds: { exitCode: 0, failure } });
+  const finished = vi.fn();
+  mount(
+    <EngineInstallTerminal
+      id="antigravity"
+      onFinished={finished}
+      lookup={{ looking: true, checkAgain: vi.fn() }}
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: 'Install Google Antigravity on Studio Mac',
+    }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Install' }));
+  expect(await screen.findByText(/couldn’t reach the download/)).toBeTruthy();
+  expect(screen.queryByText(/Looking for|exit code|Installer finished/)).toBe(
+    null,
+  );
+  expect(finished).not.toHaveBeenCalled();
+});
+
 test('an installer that ended badly but installed its program counts as installed', async () => {
   serve({
     completedTerminal: true,
@@ -921,10 +956,11 @@ test('an install started from Home opens in a dialog on the same installer, and 
   expect(await screen.findByTestId('terminal')).toBeTruthy();
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
   const started = calls.find((call) => call.method === 'POST');
-  expect(started?.path).toBe('/acp/registry/antigravity/install-terminal');
+  expect(started?.path).toBe('/acp/installation');
   expect(JSON.parse(started?.body ?? '{}')).toEqual({
     command: 'reviewed-installer',
-    operationId: expect.any(String),
+    id: 'antigravity',
+    number: 'fixture.1',
   });
   expect(navigate).not.toHaveBeenCalled();
 });
@@ -959,12 +995,13 @@ test('through the dialog, the host’s operator-only refusal leaves no installer
   const calls = serve({ operatorOnly: true });
   const { onClose } = homeDialog();
   await waitFor(() => expect(onClose).toHaveBeenCalled());
-  // The same installer route the engine page asks, and nothing else.
-  expect(
-    calls.every(
-      (call) => call.path === '/acp/registry/antigravity/install-terminal',
-    ),
-  ).toBe(true);
+  // The same two reads the engine page asks, and nothing else.
+  expect(new Set(calls.map((call) => call.path))).toEqual(
+    new Set([
+      '/acp/registry/antigravity/install-terminal',
+      '/acp/installation',
+    ]),
+  );
   expect(calls.every((call) => call.method === 'GET')).toBe(true);
   expect(screen.queryByText("Couldn't load installer")).toBeNull();
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
@@ -1034,7 +1071,7 @@ test('a dialog opened on an install that is already running shows Stop, and Stop
     expect(calls.some((call) => call.method === 'DELETE')).toBe(true),
   );
   expect(calls.find((call) => call.method === 'DELETE')?.path).toBe(
-    '/acp/registry/antigravity/install-terminal',
+    '/acp/installation',
   );
 });
 
@@ -1088,7 +1125,8 @@ test('Try again in the dialog returns to the review: the command and Install, on
     JSON.parse(calls.find((c) => c.method === 'POST')?.body ?? '{}'),
   ).toEqual({
     command: 'reviewed-installer',
-    operationId: expect.any(String),
+    id: 'antigravity',
+    number: 'fixture.1',
   });
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
 });
@@ -1132,6 +1170,279 @@ test('a retry that starts and ends between two reads leaves the review and shows
   ).toBeTruthy();
 });
 
+const installIn = async (dialog: HTMLElement) =>
+  fireEvent.click(
+    await within(dialog).findByRole('button', { name: 'Install' }),
+  );
+const openDialog = () =>
+  screen.findByRole('dialog', { name: 'Install Google Antigravity' });
+
+test('while its installer is still being prepared the page says so and can stop it, and then it runs', async () => {
+  const { installation } = serve();
+  installation.staysPreparing = true;
+  homeDialog();
+  const dialog = await openDialog();
+  await installIn(dialog);
+  // There is no terminal yet, and it is said all the same.
+  expect(
+    await within(dialog).findByText('Preparing the installer…'),
+  ).toBeTruthy();
+  expect(within(dialog).queryByTestId('terminal')).toBeNull();
+  expect(
+    within(dialog).getByRole('button', { name: 'Stop installation' }),
+  ).toBeTruthy();
+  installation.begin();
+  expect(
+    await within(dialog).findByTestId('terminal', undefined, {
+      timeout: 5_000,
+    }),
+  ).toBeTruthy();
+  expect(within(dialog).getByText('Installing…')).toBeTruthy();
+});
+
+test('something else is being installed: said at the press, and free by itself once that is over', async () => {
+  const { installation } = serve({
+    record: {
+      state: 'running',
+      number: 'fixture.7',
+      tool: { id: 'goose', name: 'Goose' },
+      terminalId: INSTALLER_TERMINAL,
+    },
+  });
+  homeDialog();
+  const dialog = await openDialog();
+  const says = 'Goose is being installed. Wait for it to finish.';
+  await within(dialog).findByRole('button', { name: 'Install' });
+  expect(within(dialog).queryByText(says)).toBeNull();
+  await installIn(dialog);
+  expect(await within(dialog).findByText(says)).toBeTruthy();
+  // That one isn't shown as if it were this one.
+  expect(
+    within(dialog).queryByRole('button', { name: 'Stop installation' }),
+  ).toBeNull();
+  installation.finish({ exitCode: 0 });
+  await waitFor(() => expect(within(dialog).queryByText(says)).toBeNull(), {
+    timeout: 5_000,
+  });
+  expect(installation.launches).toBe(0);
+  await installIn(dialog);
+  await within(dialog).findByRole('button', { name: 'Stop installation' });
+  expect(
+    installation.requested('POST').map(({ body }) => body?.number),
+  ).toEqual(['fixture.7', 'fixture.7']);
+});
+
+test('an old number starts nothing: the page shows how it stands, and only another press sends the present one', async () => {
+  const { installation } = serve();
+  homeDialog();
+  const dialog = await openDialog();
+  await within(dialog).findByRole('button', { name: 'Install' });
+  // Somebody else has started and stopped one meanwhile.
+  installation.record = { ...installation.record, number: 'fixture.5' };
+  await installIn(dialog);
+  expect(
+    await within(dialog).findByText(
+      'Something changed meanwhile. Choose Install again.',
+    ),
+  ).toBeTruthy();
+  expect(installation.requested('POST')).toHaveLength(1);
+  await installIn(dialog);
+  await within(dialog).findByRole('button', { name: 'Stop installation' });
+  expect(
+    installation.requested('POST').map(({ body }) => body?.number),
+  ).toEqual(['fixture.1', 'fixture.5']);
+  expect(installation.launches).toBe(1);
+});
+
+test('one that another device prepares shows here, says so, and can be stopped', async () => {
+  const { installation } = serve({
+    record: {
+      state: 'preparing',
+      number: 'fixture.4',
+      tool: { id: 'antigravity', name: 'Google Antigravity' },
+    },
+  });
+  installation.elsewhere = true;
+  homeDialog();
+  const dialog = await openDialog();
+  expect(
+    await within(dialog).findByText(
+      'Preparing the installer… Started on another device.',
+    ),
+  ).toBeTruthy();
+  expect(within(dialog).queryByRole('button', { name: 'Install' })).toBeNull();
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Stop installation' }),
+  );
+  expect(
+    await within(dialog).findByRole('button', { name: 'Install' }),
+  ).toBeTruthy();
+  expect(installation.requested('DELETE')).toMatchObject([
+    { body: { number: 'fixture.4' } },
+  ]);
+  expect(installation.launches).toBe(0);
+});
+
+test('Station can’t tell whether it has ended: it looks again, or a person says so after confirming', async () => {
+  const { installation } = serve({ existingTerminal: true });
+  installation.staysEnding = true;
+  homeDialog();
+  const dialog = await openDialog();
+  fireEvent.click(
+    await within(dialog).findByRole('button', { name: 'Stop installation' }),
+  );
+  expect(
+    await within(dialog).findByText('Ending the installation…'),
+  ).toBeTruthy();
+  installation.becomes({ kind: 'unclear' });
+  expect(
+    await within(dialog).findByText(
+      'Station can’t tell whether the installer has ended.',
+      undefined,
+      { timeout: 5_000 },
+    ),
+  ).toBeTruthy();
+  expect(
+    within(dialog).queryByRole('button', { name: 'Stop installation' }),
+  ).toBeNull();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Check again' }));
+  await waitFor(() =>
+    expect(installation.requested('POST', '/check')).toHaveLength(1),
+  );
+  const ended = within(dialog).getByRole('button', { name: 'It has ended' });
+  await waitFor(() =>
+    expect((ended as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(ended);
+  const asks = await screen.findByRole('dialog', {
+    name: 'Has the installer ended on Studio Mac?',
+  });
+  expect(installation.requested('POST', '/clear')).toEqual([]);
+  fireEvent.click(within(asks).getByRole('button', { name: 'It has ended' }));
+  await waitFor(() =>
+    expect(installation.record).toMatchObject({
+      state: 'ended',
+      result: { cleared: true },
+    }),
+  );
+});
+
+test('a Stop that Station didn’t get is said at once, and the installer still has its Stop', async () => {
+  const { installation } = serve({ existingTerminal: true });
+  installation.lose = 'before';
+  homeDialog();
+  const dialog = await openDialog();
+  fireEvent.click(
+    await within(dialog).findByRole('button', { name: 'Stop installation' }),
+  );
+  expect(
+    await within(dialog).findByText(
+      'Station didn’t confirm that, and it still runs. Try again.',
+    ),
+  ).toBeTruthy();
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Stop installation' }),
+  );
+  expect(await within(dialog).findByText('Installation stopped.')).toBeTruthy();
+});
+
+test('a press while Station doesn’t answer says so, and sends nothing later', async () => {
+  const { installation } = serve();
+  installation.failingReads = 1;
+  homeDialog();
+  const dialog = await openDialog();
+  const says = 'Station didn’t answer, and nothing has started. Try again.';
+  await installIn(dialog);
+  expect(await within(dialog).findByText(says)).toBeTruthy();
+  // It is asked again by itself, and only that.
+  await waitFor(() => expect(within(dialog).queryByText(says)).toBeNull(), {
+    timeout: 6_000,
+  });
+  expect(installation.requested('POST')).toEqual([]);
+}, 10_000);
+
+test.each([
+  ['a good end', { exitCode: 0 }, 'Retry installation'],
+  [
+    'a failure',
+    { exitCode: 3, failure: { kind: 'stopped', exitCode: 3 } },
+    'Try again',
+  ],
+])(
+  'after %s, a retry that can’t begin says why, isn’t taken for that one, and can be pressed again',
+  async (_what, failedInstaller, again) => {
+    const { installation } = serve({ failedInstaller });
+    installation.staysPreparing = true;
+    const finished = vi.fn();
+    mount(<EngineInstallTerminal id="antigravity" onFinished={finished} />);
+    fireEvent.click(await screen.findByRole('button', { name: again }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Install' }));
+    await screen.findByText('Preparing the installer…');
+    installation.becomes({ kind: 'not-begun', reason: 'No App Installer.' });
+    expect(
+      await screen.findByText('No App Installer.', undefined, {
+        timeout: 5_000,
+      }),
+    ).toBeTruthy();
+    expect(finished).not.toHaveBeenCalled();
+    expect(screen.queryByText('Installer finished.')).toBeNull();
+    expect(
+      await screen.findByRole('button', {
+        name: 'Install Google Antigravity on Studio Mac',
+      }),
+    ).toBeTruthy();
+  },
+);
+
+test('an installer that stopped to ask something still says why, though Station ended it', async () => {
+  serve({
+    failedInstaller: {
+      exitCode: 0,
+      failure: { kind: 'stopped', exitCode: null },
+    },
+    record: {
+      state: 'ended',
+      number: 'fixture.2',
+      tool: { id: 'antigravity', name: 'Google Antigravity' },
+      terminalId: INSTALLER_TERMINAL,
+      result: {
+        exitCode: null,
+        stopped: true,
+        failure: { kind: 'needs-answer', exitCode: null },
+      },
+    },
+  });
+  mount(<EngineInstallTerminal id="antigravity" onFinished={vi.fn()} />);
+  expect(
+    await screen.findByRole('alert', { name: 'Installer failure' }),
+  ).toBeTruthy();
+});
+
+test('a computer without the installer’s program says so in place of the installer, with the guide', async () => {
+  const docsUrl = 'https://example.test/guide';
+  const { installation } = serve({ docsUrl });
+  installation.staysPreparing = true;
+  homeDialog();
+  const dialog = await openDialog();
+  await installIn(dialog);
+  await within(dialog).findByText('Preparing the installer…');
+  installation.becomes({
+    kind: 'not-begun',
+    reason: 'Station couldn’t find App Installer.',
+  });
+  await within(dialog).findByText('Installer not started', undefined, {
+    timeout: 5_000,
+  });
+  expect(
+    within(dialog).getByText('Station couldn’t find App Installer.'),
+  ).toBeTruthy();
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Install guide' }),
+  );
+  expect(openExternalLink).toHaveBeenCalledWith(docsUrl);
+  expect(installation.requested('POST')).toHaveLength(1);
+});
+
 test('a start the host refuses leaves the review standing: no new attempt exists to move to', async () => {
   vi.stubGlobal('crypto', {
     getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto),
@@ -1146,7 +1457,9 @@ test('a start the host refuses leaves the review standing: no new attempt exists
   );
   fireEvent.click(within(dialog).getByRole('button', { name: 'Install' }));
   expect(
-    await within(dialog).findByText('Installation status unconfirmed'),
+    await within(dialog).findByText(
+      'The installer changed. Review its command again.',
+    ),
   ).toBeTruthy();
   // The host read again after the refusal and still shows the old attempt.
   await waitFor(() =>

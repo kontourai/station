@@ -76,6 +76,9 @@
  *      meant to sign). The explicit operator commit opts back into the
  *      operator's own signing (`operatorSigning`), and that route refuses a
  *      repository whose own config sets any `gpg.*` key.
+ *    - `diff.noprefix`, `diff.mnemonicPrefix`, `diff.srcPrefix` and
+ *      `diff.dstPrefix` back to git's own `a/` and `b/`: a patch is read by
+ *      programs here, which would take `w/src/a.txt` for the file's name.
  *    - `submodule.recurse=false`, `push.recurseSubmodules=no`,
  *      `fetch.recurseSubmodules=false`: git never walks into a submodule,
  *      whose config and hooks nothing here has looked at.
@@ -280,6 +283,13 @@ export interface GitHardeningOptions {
    * decision on #2363).
    */
   operatorHooks?: boolean;
+  /**
+   * The program file of Station's own copy of GitHub's tool, to answer for
+   * github.com in this one command. For a clone or a push the operator asked
+   * for: that copy is never named in the operator's own Git settings. An entry of
+   * theirs for exactly that address wins.
+   */
+  githubTool?: string;
 }
 
 /**
@@ -343,6 +353,12 @@ function hardeningSettings(
   return [
     ...(options.operatorHooks ? [] : [`core.hooksPath=${HOOKS_DISABLED}`]),
     'diff.ignoreSubmodules=all',
+    // Whoever reads a patch takes the names behind `a/` and `b/`. A person may
+    // have git write others for their own eyes.
+    'diff.noprefix=false',
+    'diff.mnemonicPrefix=false',
+    'diff.srcPrefix=a/',
+    'diff.dstPrefix=b/',
     'status.submoduleSummary=false',
     'core.fsmonitor=false',
     'core.pager=cat',
@@ -656,8 +672,24 @@ function appendConfigPairs(
  */
 function credentialSettings(
   settings: OperatorNetworkSettings | null,
+  { githubTool }: GitHardeningOptions = {},
 ): string[] {
-  return ['credential.helper=', ...(settings?.credentials ?? [])];
+  const operators = settings?.credentials ?? [];
+  const github = 'credential.https://github.com.helper=';
+  const lendTool =
+    settings !== null &&
+    githubTool !== undefined &&
+    !operators.some((setting) =>
+      /^credential\.https:\/\/github\.com\/?\.helper=/i.test(setting),
+    );
+  return [
+    'credential.helper=',
+    ...operators,
+    // The empty one first, as the tool itself sets it up: only it answers.
+    ...(lendTool
+      ? [github, `${github}!${shellQuote(githubTool)} auth git-credential`]
+      : []),
+  ];
 }
 
 function needsOperatorSettings(args: readonly string[]): boolean {
@@ -691,7 +723,8 @@ export interface GitRunOptions {
   timeout?: number;
   maxBuffer?: number;
   input?: Buffer | string;
-  encoding?: 'utf8' | 'utf-8';
+  /** `latin1` keeps every byte, for names that may be no text. */
+  encoding?: 'utf8' | 'utf-8' | 'latin1';
   windowsHide?: boolean;
 }
 
@@ -720,13 +753,14 @@ export async function execGit(
       cwd: execOptions.cwd,
       timeout: execOptions.timeout,
       maxBuffer: execOptions.maxBuffer,
+      ...(execOptions.encoding === 'latin1' ? { encoding: 'latin1' } : {}),
       input: execOptions.input,
       env: appendConfigPairs(
         mergeEnv(
           hardenedGitEnv(execOptions.env, hardening),
           networkEnv(operator),
         ),
-        credentialSettings(operator),
+        credentialSettings(operator, hardening),
       ),
     },
   );
@@ -812,7 +846,7 @@ export function execGitSync(
           hardenedGitEnv(execOptions.env, hardening),
           networkEnv(operator),
         ),
-        credentialSettings(operator),
+        credentialSettings(operator, hardening),
       ),
       windowsHide: true,
     },
@@ -842,7 +876,7 @@ export function spawnGit(
           hardenedGitEnv(spawnOptions.env, hardening),
           networkEnv(operator),
         ),
-        credentialSettings(operator),
+        credentialSettings(operator, hardening),
       ),
       windowsHide: true,
     }),

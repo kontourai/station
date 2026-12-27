@@ -76,8 +76,18 @@ function serve(
       };
       calls.push(call);
       const custom = respond(call, view) as
-        | { view?: Record<string, unknown>; attempt?: unknown; data?: unknown }
+        | {
+            view?: Record<string, unknown>;
+            attempt?: unknown;
+            data?: unknown;
+            refused?: string;
+          }
         | undefined;
+      if (custom?.refused)
+        return new Response(
+          JSON.stringify({ success: false, error: custom.refused }),
+          { status: 409, headers: { 'Content-Type': 'application/json' } },
+        );
       if (custom?.view) view = custom.view;
       if (custom && 'data' in custom) return reply(custom.data);
       if (custom && 'attempt' in custom) attempt = custom.attempt;
@@ -720,6 +730,7 @@ const bundleView = {
       installId: 'kiro-kas',
       version: '0.66.104',
       state: { kind: 'not-installed' },
+      number: 'fixture.1',
     },
     allowed: { install: true },
   },
@@ -769,7 +780,7 @@ test('an engine Station signs in: install with consent, then a Builder ID sign-i
   await waitFor(() =>
     expect(
       calls.find((call) => call.path.endsWith('/managed-install'))?.body,
-    ).toBe(JSON.stringify({ consent: true })),
+    ).toBe(JSON.stringify({ consent: true, number: 'fixture.1' })),
   );
 
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
@@ -783,6 +794,80 @@ test('an engine Station signs in: install with consent, then a Builder ID sign-i
   expect(openLink).toHaveBeenCalledWith(
     'https://device.sso.us-east-1.amazonaws.com/?user_code=ABCD-EFGH',
   );
+});
+
+test('an engine Station downloads waits for another installation: said at the press, and free again by itself', async () => {
+  const { install } = bundleView.hostAuth;
+  const says = 'Goose is being installed. Wait for it to finish.';
+  let other: string | undefined = 'Goose';
+  const view = () => ({
+    ...bundleView,
+    hostAuth: {
+      ...bundleView.hostAuth,
+      install: { ...install, number: 'fixture.2', ...(other ? { other } : {}) },
+    },
+  });
+  const calls = serve(bundleView, (call) => {
+    if (call.path.endsWith('/managed-install')) return { refused: says };
+    if (call.path.endsWith('/sign-in')) return { data: view() };
+    return undefined;
+  });
+  renderPanel();
+  const button = await screen.findByRole('button', { name: 'Install' });
+  expect(screen.queryByText(says)).toBeNull();
+  fireEvent.click(button);
+  expect(await screen.findByText(says)).toBeTruthy();
+  other = undefined;
+  await waitFor(() => expect(screen.queryByText(says)).toBeNull(), {
+    timeout: 5_000,
+  });
+  expect(
+    calls.filter((call) => call.path.endsWith('/managed-install')),
+  ).toHaveLength(1);
+});
+
+test('a download shows how far it is, also after leaving the page and coming back', async () => {
+  const { install } = bundleView.hostAuth;
+  const at = (receivedBytes: number, totalBytes?: number) => ({
+    ...bundleView,
+    hostAuth: {
+      ...bundleView.hostAuth,
+      install: {
+        ...install,
+        state: {
+          kind: 'installing',
+          startedAt: '2026-11-13T10:00:01.000Z',
+          receivedBytes,
+          ...(totalBytes ? { totalBytes } : {}),
+        },
+      },
+    },
+  });
+  // Its size isn't known yet: a bar without a number.
+  let now = at(0);
+  const calls = serve(bundleView, (call) =>
+    call.path.endsWith('/sign-in') ? { data: now } : undefined,
+  );
+  const page = renderPanel();
+  const bar = () =>
+    screen.findByRole<HTMLProgressElement>('progressbar', {
+      name: 'Download of Kiro (KAS, no CLI)',
+    });
+  expect((await bar()).hasAttribute('value')).toBe(false);
+  expect(screen.queryByText(/ MB$/)).toBeNull();
+  expect(screen.getByText('This finishes by itself.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^(Install|Stop)/ })).toBeNull();
+  now = at(3_400_000, 54_000_000);
+  expect(
+    await screen.findByText('3 of 54 MB', undefined, { timeout: 5_000 }),
+  ).toBeTruthy();
+  page.unmount();
+  now = at(20_000_000, 54_000_000);
+  renderPanel();
+  expect(await screen.findByText('20 of 54 MB')).toBeTruthy();
+  expect((await bar()).value).toBe(20_000_000);
+  expect(screen.getByText('This finishes by itself.')).toBeTruthy();
+  expect(calls.every((call) => call.method === 'GET')).toBe(true);
 });
 
 test('Identity Center needs a start URL and region before it can start', async () => {

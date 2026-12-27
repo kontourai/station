@@ -805,6 +805,81 @@ station-control `get_project` tool adds this answer as `checkoutFreshness`
 when the route returns one; it leaves the field out otherwise and never fails
 the Project read for it.
 
+## Track changes in a Project folder
+
+For a Project folder without a history. All three are for the Station operator
+in person; anyone else, an Agent included, is refused.
+
+| Route | Answer |
+| --- | --- |
+| `GET /api/coding/git/track-changes?projectSlug=&path=` | `path` is the folder the view shows; only the Project's own folder gets an offer. `offer` with the number of `files` a start saves, what it `leavesOut` (up to 1,000 names, `leavesOutMore` counts the rest) and a `fingerprint` of exactly that, `failed` with the reason of the last start, and `install` when Git is missing; `saving` while the first snapshot is being saved; `refused` with a `reason` and, where one stands in the way, a `path`; or `none`, with `undo` and `leavesOut` while Station's first snapshot is all there is. Reading writes nothing in the folder. |
+| `POST /api/coding/git/track-changes` | `{ projectSlug, path, fingerprint }`. `saving`, to be followed with `GET`; `busy` while an agent works in the folder, inside it or around it, with `unknown` when Station can't tell; or `look-again` with the present offer when the folder isn't what the `fingerprint` names. |
+| `DELETE /api/coding/git/track-changes` | `{ projectSlug, path }`. `undone` with the folder the history was moved to (`kept`), `busy`, or `not-possible` once anything else was saved. |
+
+Station starts only where there is nothing called `.git`: another history, an
+empty one included, is left alone. It makes the whole history in a new folder
+beside the files (`.station-history-new-…`), which only its owner may open: the
+rules, exactly the listed files, and one commit, "Starting point" by "Station".
+Then it asks once more whether the person still may and the Project still is
+this folder, and puts the history in place as `.git` in one step that fails when
+something is there. Cut short before that, nothing has happened, and the next
+start clears what Station itself left, by its exact name. The person's own Git
+settings, templates, hooks and filters have no part in it, except the name of
+the first branch and the ignore rules they keep for all folders.
+
+What stays out is noted in the history's own `info/exclude`: files whose name
+often stands for secrets, small files that begin with a private key,
+`.env.example` and its like with values in them, files over 100 MB, and folders
+a tool makes again (`node_modules`, virtual environments, `.next`). A person's
+own ignore rules count and are stronger. A password in an ordinary file isn't
+recognized and goes in.
+
+The undo moves `.git` to `.station-history-<date>`. It is there while Station's
+commit is the only one, on any branch or in any stash, with no other branch,
+tag, remote or staged file.
+
+A start is refused for the home folder and folders above it, disks, system
+folders, Station's own folder, folders with a repository or another version
+control system in or around them, files Station can't open, files with a
+`filter`, `ident` or `working-tree-encoding` in `.gitattributes` (Git LFS), more
+than 2 GB, more names to leave out than the view could read again, and more than
+50,000 files; that refusal says how many it `found` and the `limit`. It fails
+with `not-private` on a disk that can't keep others from reading the history.
+
+## Git on the computer Station runs on
+
+`GET /api/coding/git/ready` answers `{ ready }`: whether Git answers when it is
+started. It never opens Apple's install window. With `?install` it adds, when Git
+is missing, `install`: `run` with the command Station would start, `copy` with
+one for a person, or `guide`. Only the Station operator in person may ask; anyone
+else, an Agent included, is refused.
+
+`GET /api/coding/repos` says `gitMissing: true` for a Project folder with
+repositories in it, or inside one, on a computer without Git. It never names
+the folder above. Git is installed as `POST /acp/installation` with the id `git`.
+
+## GitHub's own tool, fetched by Station
+
+`/api/github-tool` answers and fetches GitHub's `gh` for a computer without it.
+Only the Station operator in person who may run commands on this computer gets an
+answer; everybody else, an Agent included, gets 403 `operator_only`.
+
+| Route | Request and result |
+| --- | --- |
+| `GET /api/github-tool` | `found` (`person` or `station`: whose copy Station starts), the `version` and `bytes` Station would fetch (`bytes` is absent when GitHub has no build for this computer), `number`, and where they apply `received`, `ending`, `other` and `failure` (`unreachable`, `not-as-published`, `not-saved`). |
+| `POST /api/github-tool` | Fetch it, with `{ number }`. A second press joins the first, and one that is there by now is answered as `found`. |
+| `DELETE /api/github-tool` | Stop, with `{ number }`. |
+
+It takes the Station's one place for an [installation](#guided-acp-engine-setup): a request
+that doesn't fit is answered with 409, `installation-running` or
+`installation-changed`, and the present view in `data`. Station fetches exactly
+the build pinned in `github-tool.ts` from GitHub's release page, follows no
+forwarding except the one to GitHub's file host, and checks length and SHA-256
+before it unpacks. The one program goes to `tools/gh/bin` in Station's home, which
+is searched last, so a `gh` of the person's own always comes first. Station writes
+nothing outside its home for it. After an update that pins a newer version,
+Station replaces a copy it fetched earlier.
+
 ## Project Open Factory
 
 `GET /api/projects/:slug/open-factory` reports what the Project's Open Factory
@@ -1102,7 +1177,8 @@ provider calls and at response-body release.
 in to github.com without a terminal and answers `GitHubSignInView` at once; `GET`
 reads it and `DELETE` cancels. `signIn` is the current one (`null` before the
 first), and `gitKeepsOwnSignIn` is true when Git's settings there name another
-sign-in for exactly GitHub's address, which Station then leaves alone. The
+sign-in for exactly GitHub's address, which Station then leaves alone.
+`onlyForStation` is true with Station's own copy of `gh`. The
 `phase` goes from `starting` to `awaiting-approval`, which carries the one-time
 `userCode` to enter at `https://github.com/login/device`, then `checking` and
 `completed`, or ends as `failed` with a `reason` (`tool-missing`, `git-missing`,
@@ -5427,17 +5503,37 @@ cannot perform them, and launch repair requires command authority.
 
 | Route | Request and result |
 | --- | --- |
-| `GET /acp/registry/:id/install-terminal` | Read the reviewed installer command and retained attempt. |
-| `POST /acp/registry/:id/install-terminal` | Confirm `{ command, operationId }`; return the server-owned terminal. Reusing the operation id returns the retained attempt. |
-| `DELETE /acp/registry/:id/install-terminal` | Stop the exact `{ terminalId, operationId }` attempt. |
+| `GET /acp/registry/:id/install-terminal` | Read the reviewed installer command, its last terminal, and why that one ended badly. A terminal whose process is still there reads as `running`, whatever its record says. |
+| `GET /acp/installation` | The Station's one installation: `state` (`none`, `preparing`, `running`, `ending`, `ended`), `number`, and where they apply `tool`, `terminalId`, `unclear`, `startedElsewhere` and `result`. |
+| `POST /acp/installation` | Confirm `{ number, id, command }`. Accepted only in `none` or `ended` and with the present number; the answer comes at once, and what takes time follows. |
+| `DELETE /acp/installation` | Stop, with `{ number }`. In `none` or `ended` nothing is running; the number goes up, so a start that was sent before matches no more. |
+| `POST /acp/installation/check` | `unclear`: look again, with `{ number }`. |
+| `POST /acp/installation/clear` | `unclear`: a person says that it has ended, with `{ number }`. |
 | `GET /acp/connections/:id/station-tools` | Read the canonical Agent's selection, observed HTTP support and any unambiguous recommended launch. |
 | `POST /acp/connections/:id/station-tools` | Explicitly add Station Control, Knowledge and Docs while preserving existing authored fields and restrictions. |
 | `POST /acp/connections/:id/recommended-setup` | Confirm `{ id, command, args }` from the reviewed recommendation; preserve the saved connection identity and check it again. |
 
+A Station installs one thing at a time, whatever it is. A request that doesn't
+fit how the installation stands is answered with 409 and the present `record`,
+and changes nothing: `installation-changed` for an older number,
+`installation-running` while something is being installed (the message names it),
+and `engine-installer-changed` when the command is another one by now. After a
+lost answer read the record; never send the change again by itself. `unclear`
+means that the installer was being ended and Station can't tell whether it has.
+A `result` holds the `exitCode` and, where they apply, `failure`, `installed`,
+`stopped`, `cleared`, and `reason` when nothing was started, for example because
+App Installer isn't on this computer. The record is kept through a restart of
+Station: an installer that still runs is found again, under a new number. While
+something is being installed, Station doesn't restart for its own update, and
+signing in to the same engine waits (409 `installation-running`). An engine
+Station downloads itself (`POST /acp/connections/:id/managed-install`, with
+`{ consent: true, number }`) takes the same place; it says `cannotStop`, because
+that download can't be interrupted.
+
 Installation uses only Station’s own reviewed recipes (built-in engines, Claude
-Code and Codex) and a 15-minute lifetime enforced by the terminal host. A host
-without that capability refuses before launch. Every installer starts with a clean
-environment, and npm installs run one at a time across engines. These routes have their own owner/permission refusals; they do not
+Code, Codex and Git) and a 30-minute lifetime enforced by the terminal host. A
+host without that capability refuses before launch. Every installer starts with a
+clean environment. These routes have their own owner/permission refusals; they do not
 extend the earlier `command-not-granted` response contract. See the
 [setup guide](../guides/acp.md#set-up-an-engine-from-chat) and
 [SDK hooks](sdk.md#engine-setup-queries) for the person-driven sequence,

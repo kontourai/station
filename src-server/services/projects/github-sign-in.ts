@@ -31,6 +31,7 @@ import {
   withoutTerminalSequences,
 } from '../connections/device-code-login.js';
 import { githubSignInChanged } from '../integrations/integration-status-service.js';
+import { isStationsGitHubTool } from '../setup/station-tools.js';
 import { RepositoryProviderCatalog } from './repository-provider-catalog.js';
 
 const logger = createLogger({ name: 'github-sign-in' });
@@ -88,6 +89,8 @@ export interface GitHubSignInDeps {
   gitReady: () => Promise<boolean>;
   /** `undefined`: the settings can't be read, so nothing is written there. */
   gitKeepsOwn: () => Promise<boolean | undefined>;
+  /** Whether the tool is Station's own copy, which only Station uses. */
+  onlyForStation: () => Promise<boolean>;
   program: () => Promise<{ file: string; env: NodeJS.ProcessEnv } | undefined>;
   spawn: typeof spawnSignInProgram;
   /** The remembered sign-in state elsewhere in Station is out of date. */
@@ -103,6 +106,10 @@ function hostDeps(): GitHubSignInDeps {
     signedIn: () => catalog.signedInToGitHub(),
     gitReady: async () => (await readGitPresence()) === 'ready',
     gitKeepsOwn: gitKeepsOwnGitHubSignIn,
+    onlyForStation: async () => {
+      const file = await findCliBinaryAsync('gh');
+      return file !== undefined && isStationsGitHubTool(file);
+    },
     program: async () => {
       const file = await findCliBinaryAsync('gh');
       if (!file) return undefined;
@@ -145,6 +152,7 @@ export class GitHubSignInManager {
   #stopping: Promise<unknown> = Promise.resolve();
   #closed = false;
   #gitKeepsOwn: boolean | undefined;
+  #onlyForStation = false;
 
   constructor(deps: GitHubSignInDeps = hostDeps()) {
     this.#deps = deps;
@@ -153,14 +161,21 @@ export class GitHubSignInManager {
   /** What a client reads. Git's settings are not read at every poll. */
   async view(): Promise<GitHubSignInView> {
     const before = this.status();
-    if (!before || !live(before))
-      this.#gitKeepsOwn = await this.#deps.gitKeepsOwn();
+    if (!before || !live(before)) await this.#look();
     return {
       signIn: this.status() ?? null,
       ...(this.#gitKeepsOwn === undefined
         ? {}
         : { gitKeepsOwnSignIn: this.#gitKeepsOwn }),
+      ...(this.#onlyForStation ? { onlyForStation: true } : {}),
     };
+  }
+
+  async #look(): Promise<void> {
+    [this.#gitKeepsOwn, this.#onlyForStation] = await Promise.all([
+      this.#deps.gitKeepsOwn(),
+      this.#deps.onlyForStation(),
+    ]);
   }
 
   status(): GitHubSignIn | undefined {
@@ -273,7 +288,8 @@ export class GitHubSignInManager {
    * its default; without one it can't ask and leaves Git out, and a private
    * repository would be listed but not cloned. The window says it beforehand.
    * It covers GitHub's addresses only, and an entry of the person's own for
-   * them stays, asked again right before. Failing here doesn't undo the sign-in: a clone
+   * them stays, asked again right before. Station's own copy of the tool is
+   * never named there: Station lends it to its own clone and push instead. Failing here doesn't undo the sign-in: a clone
    * says itself when Git is refused.
    */
   async #letGitUseIt(program: {
@@ -281,8 +297,8 @@ export class GitHubSignInManager {
     env: NodeJS.ProcessEnv;
   }): Promise<void> {
     try {
-      this.#gitKeepsOwn = await this.#deps.gitKeepsOwn();
-      if (this.#gitKeepsOwn !== false) return;
+      await this.#look();
+      if (this.#gitKeepsOwn !== false || this.#onlyForStation) return;
       const child = this.#deps.spawn(
         program.file,
         ['auth', 'setup-git', '--hostname', 'github.com'],

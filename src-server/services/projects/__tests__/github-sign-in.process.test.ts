@@ -48,6 +48,7 @@ else {
     signedIn: async () => has('signed-in'),
     gitReady: async () => true,
     gitKeepsOwn: async () => false,
+    onlyForStation: async () => false,
     program: async () => ({ file: 'gh', env: { ...process.env } }),
     spawn: spawnSignInProgram,
     changed: () => {},

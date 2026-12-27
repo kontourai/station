@@ -96,6 +96,11 @@ export interface GitHubSignInView {
    * Git won't use this one. Absent when the settings can't be read.
    */
   gitKeepsOwnSignIn?: boolean;
+  /**
+   * The tool is Station's own copy: only Station uses the sign-in, and the
+   * person's Git settings aren't touched.
+   */
+  onlyForStation?: true;
 }
 
 /** An immutable, explicitly shared read-only source registration. AWS credentials stay on the host. */

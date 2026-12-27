@@ -1,6 +1,7 @@
 export type WindowsSystemUtility =
   | 'cmd'
   | 'powershell'
+  | 'reg'
   | 'schtasks'
   | 'taskkill'
   | 'whoami';

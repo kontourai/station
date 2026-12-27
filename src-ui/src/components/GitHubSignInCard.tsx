@@ -56,6 +56,7 @@ export function GitHubSignInCard({
   stationName,
   title,
   forRefusedCopy = false,
+  startNow = false,
   onSignedIn,
 }: {
   authority: ApiRequestScope;
@@ -66,6 +67,12 @@ export function GitHubSignInCard({
    * one can't help, and the card says so instead of offering it.
    */
   forRefusedCopy?: boolean;
+  /**
+   * The person has just pressed "Set up GitHub", so the code comes without a
+   * second press. Only with Station's own copy of the tool: with theirs, Git's
+   * settings change, and that is said before a press.
+   */
+  startNow?: boolean;
   onSignedIn: () => void;
 }) {
   const client = useQueryClient();
@@ -120,6 +127,21 @@ export function GitHubSignInCard({
     signedIn.current();
   }, [phase]);
 
+  const start = () => {
+    setAttempt((count) => count + 1);
+    followed.current = true;
+    change.mutate('POST');
+  };
+  const begun = useRef(false);
+  const startsItself =
+    startNow && view?.onlyForStation === true && !live && !keepsOwn;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: starts once, when the first answer allows it.
+  useEffect(() => {
+    if (!startsItself || begun.current) return;
+    begun.current = true;
+    start();
+  }, [startsItself]);
+
   const code = signIn?.phase === 'awaiting-approval' ? signIn.userCode : null;
   const starting = change.isPending && change.variables === 'POST';
   const waiting = starting || live || phase === 'completed';
@@ -158,9 +180,7 @@ export function GitHubSignInCard({
               void openExternalLink(GITHUB_SIGN_IN_URL);
               return;
             }
-            setAttempt((count) => count + 1);
-            followed.current = true;
-            change.mutate('POST');
+            start();
           }}
         >
           {code
@@ -191,8 +211,10 @@ export function GitHubSignInCard({
             ? 'This goes on by itself once GitHub has the code.'
             : keepsOwn
               ? `Git already has its own sign-in for GitHub on ${stationName}. It stays as it is.`
-              : keepsOwn === false &&
-                `Git on ${stationName} will use this sign-in for GitHub.`}
+              : view?.onlyForStation
+                ? "Station can clone and push with this sign-in. Agents can't use it in their own commands."
+                : keepsOwn === false &&
+                  `Git on ${stationName} will use this sign-in for GitHub.`}
         </span>
       </AttachedNotice>
     </section>
