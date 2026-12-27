@@ -155,7 +155,7 @@
       "legacy-token:--text-secondary": 2
     },
     "src-ui/src/components/ContextMenu.tsx": {
-      "bespoke-action:{`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}`}": 1
+      "bespoke-action:{`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}${action.disabledReason || action.unavailable ? ' action-overflow__row--explained' : ''}`}": 1
     },
     "src-ui/src/components/CreatePlusButton.css": {
       "legacy-token:--radius-pill": 1
