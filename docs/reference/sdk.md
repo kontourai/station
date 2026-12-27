@@ -109,7 +109,7 @@ native shell's host-owned transport), and `requestTicket`, `createSocket` and
   new session in `target` (`{projectId, bindingKey}`). `launch` names a
   server-resolved program (`{kind: 'shell'}`, `{kind: 'agent', connectionId,
   mode}`, or `{kind: 'repository-sign-in', provider}`). The repository sign-in
-  profile runs a fixed GitHub or GitLab browser login in an interactive terminal
+  profile runs a fixed GitLab browser login in an interactive terminal
   when the Station operator has command authority. The client supplies no executable
   or arguments. `legacyTerminalId`
   imports a pre-socket Coding terminal's owned history once.

@@ -1,6 +1,10 @@
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
+import {
+  type GitHubSignInManager,
+  gitHubSignIn,
+} from '../../services/projects/github-sign-in.js';
 import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
 import {
   RepositoryAcquisitionConflict,
@@ -19,8 +23,30 @@ export function createRepositoryAcquisitionRoutes(
   service: RepositoryAcquisitionService,
   mayOperate: (request: Request) => boolean = isOperatorInPersonNotAgent,
   catalog = new RepositoryProviderCatalog(),
+  signIn: () => GitHubSignInManager = gitHubSignIn,
 ) {
   const app = new Hono();
+  // Signs this computer's `gh` in, so only the operator in person may start,
+  // read or end it: the answer carries the code to approve.
+  app.on(
+    ['GET', 'POST', 'DELETE'],
+    '/repository-providers/github/sign-in',
+    (c) => {
+      const mayOperateNow = () => mayOperate(c.req.raw);
+      if (!mayOperateNow()) return denied(c);
+      const manager = signIn();
+      const data =
+        c.req.method === 'POST'
+          ? manager.start(mayOperateNow)
+          : c.req.method === 'DELETE'
+            ? manager.cancel()
+            : manager.status();
+      return guardProjectResponse(
+        c.json({ success: true, data: data ?? null }),
+        async () => mayOperateNow() && !c.req.raw.signal.aborted,
+      );
+    },
+  );
   app.get('/repository-providers/:provider', async (c) => {
     if (!mayOperate(c.req.raw)) return denied(c);
     const provider = z

@@ -9,6 +9,7 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   createIntegrationStatusProbes,
   createIntegrationStatusReader,
+  githubSignInChanged,
 } from '../../../services/integrations/integration-status-service.js';
 import { InboundWebhookConfigurationStore } from '../../../services/webhooks/inbound-webhook-store.js';
 import type { execGitContextCommand } from '../../../utils/git-exec.js';
@@ -331,6 +332,42 @@ describe('integration status route', () => {
     expect(exec).toHaveBeenCalledTimes(1);
     now += 100;
     await read(app);
+    expect(exec).toHaveBeenCalledTimes(2);
+  });
+
+  test('a sign-in Station ran is seen at once, and a check from before it cannot undo that', async () => {
+    let answerLate: ((error: Error) => void) | undefined;
+    const exec = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            answerLate = reject;
+          }),
+      )
+      .mockResolvedValue({ stdout: '', stderr: '' });
+    const app = route(
+      createIntegrationStatusReader(
+        createIntegrationStatusProbes({
+          exec: exec as typeof execGitContextCommand,
+          readDiscord: () => ({
+            state: 'connected',
+            reason: 'Gateway connected.',
+          }),
+          readWebhook: () => ({ schemaVersion: 1 }),
+          now: () => 1_000,
+        }),
+      ),
+    );
+    const github = async () =>
+      (await read(app)).connections[0].actions[0].state;
+    const before = github();
+    await vi.waitFor(() => expect(answerLate).toBeDefined());
+    githubSignInChanged();
+    expect(await github()).toBe('unverified');
+    answerLate?.(Object.assign(new Error('signed out'), { code: 4 }));
+    expect(await before).toBe('failed');
+    expect(await github()).toBe('unverified');
     expect(exec).toHaveBeenCalledTimes(2);
   });
 

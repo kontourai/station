@@ -2453,15 +2453,24 @@ the provider's returned clone transport. It does not clone automatically or
 establish that the host's separate Git credentials can access that repository.
 Discovery checks the account before and after listing, withholds late results
 after Station authority changes, and never reads or returns provider tokens.
-If the CLI or sign-in is unavailable, sign in on the host with `gh auth login`
-or `glab auth login`, retry, or choose **URL** and paste the address of the repository. Self-hosted forges remain an
+Without them, choose **URL** and paste the address of the repository. Self-hosted forges remain an
 explicit-URL flow; the account pickers target `github.com` and `gitlab.com`.
-When Station can identify a missing CLI or a provider sign-in failure, the
-picker shows installation or sign-in steps for that Station. The sign-in
-card shows the exact command and the Station. **Copy command** puts it on the
-clipboard. **Run in terminal** starts the fixed provider command in a fresh
+When Station can identify a missing CLI, the picker shows its installation steps
+for that Station.
+
+**Sign in to GitHub** works from any device, a phone too, and needs no terminal.
+It shows a code; **Copy and open GitHub** copies it and opens
+`github.com/login/device`. Enter the code there, and the repositories appear by
+themselves. Station runs GitHub's own `gh auth login` on its computer, keeps no
+token, and confirms the sign-in by asking GitHub. Then it runs
+`gh auth setup-git`, so that Git there uses the sign-in for `github.com`; without
+that a private repository would be listed but not cloned. A code lasts 15 minutes.
+Only the Station's operator can start, see or cancel the sign-in.
+
+For GitLab, the sign-in card shows the exact command and the Station. **Copy
+command** puts it on the clipboard. **Run in terminal** starts it in a fresh
 interactive terminal when this Station and the current dock Project allow it.
-Complete provider authorization, then retry the repository list.
+Complete the authorization, then retry the repository list.
 
 The Project overview and Sources open the repository tiles directly.
 Repository names link to their Git host. The overview marks which repository
@@ -2562,10 +2571,9 @@ read remains bounded by its original deadline.
 The account/scopes describe this Station’s `gh`, not a verified repository grant.
 Git may use another SSH key or credential helper. Other providers’ authentication
 is not reported here. Project/repository credential bindings are not managed in
-this view. **Sign-in help** names the owning machine and its supported `gh auth
-status` / `gh auth login --hostname github.com` commands; the browser cannot start
-remote sign-in. No connection credentials are copied to the browser or another
-Station. The metadata API and its legacy-compatible opt-in are described in the
+this view. When the sign-in needs attention, **Sign in to GitHub** starts it here
+with a code, as in the repository picker. No connection credentials are copied to
+the browser or another Station. The metadata API and its legacy-compatible opt-in are described in the
 [API reference](../reference/api.md#integration-capability-status-and-task-write-back).
 
 Sources combines repository repair with knowledge-store

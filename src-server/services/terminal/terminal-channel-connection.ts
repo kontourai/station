@@ -53,7 +53,7 @@ const launchProfile = z.discriminatedUnion('kind', [
   z
     .object({
       kind: z.literal('repository-sign-in'),
-      provider: z.enum(['github', 'gitlab']),
+      provider: z.literal('gitlab'),
     })
     .strict(),
   z

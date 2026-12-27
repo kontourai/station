@@ -1184,6 +1184,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/connections/__tests__/device-code-login.process.test.ts',
   // Starts each of Station's own sign-ins as one short-lived Node child.
   'src-server/services/connections/__tests__/sign-in-program.process.test.ts',
+  // Runs GitHub's sign-in with a pretend tool as one short-lived Node child.
+  'src-server/services/projects/__tests__/github-sign-in.process.test.ts',
   // #2787: drives the bounded-capture helper against real single-shot
   // children, one of which writes 64 MiB to prove the rejection path. It
   // imports no child_process itself; the helper under test does.

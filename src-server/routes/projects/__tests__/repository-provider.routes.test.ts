@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import type { GitHubSignInManager } from '../../../services/projects/github-sign-in.js';
 import { RepositoryAcquisitionService } from '../../../services/projects/repository-acquisition-service.js';
 import { RepositoryProviderCatalog } from '../../../services/projects/repository-provider-catalog.js';
 import { createRepositoryAcquisitionRoutes } from '../repository-acquisition-routes.js';
@@ -89,4 +90,49 @@ test.each([
   const response = await app.request('/repository-providers/github');
   expect(response.status).toBe(503);
   expect(await response.json()).toMatchObject({ success: false, code });
+});
+
+test('only the operator may start, read or end a GitHub sign-in', async () => {
+  const start = vi.fn(() => ({ phase: 'starting', expiresAt: 'soon' }));
+  const manager = {
+    start,
+    status: vi.fn(() => undefined),
+    cancel: vi.fn(() => ({ phase: 'cancelled', expiresAt: 'soon' })),
+  };
+  const app = (mayOperate: () => boolean) =>
+    new Hono().route(
+      '/',
+      createRepositoryAcquisitionRoutes(
+        new RepositoryAcquisitionService(temp('github-sign-in-')),
+        mayOperate,
+        new RepositoryProviderCatalog(vi.fn()),
+        () => manager as unknown as GitHubSignInManager,
+      ),
+    );
+  const path = '/repository-providers/github/sign-in';
+  for (const method of ['GET', 'POST', 'DELETE'])
+    expect((await app(() => false).request(path, { method })).status).toBe(403);
+  expect(start).not.toHaveBeenCalled();
+  expect(manager.status).not.toHaveBeenCalled();
+  expect(manager.cancel).not.toHaveBeenCalled();
+
+  let allowed = true;
+  const mine = app(() => allowed);
+  expect(await (await mine.request(path)).json()).toEqual({
+    success: true,
+    data: null,
+  });
+  const started = await mine.request(path, { method: 'POST' });
+  expect(await started.json()).toMatchObject({ data: { phase: 'starting' } });
+  expect(
+    await (await mine.request(path, { method: 'DELETE' })).json(),
+  ).toMatchObject({ data: { phase: 'cancelled' } });
+
+  // The sign-in keeps asking the same question after its request is over.
+  const [stillAllowed] = start.mock.calls[0] as unknown as [() => boolean];
+  expect(stillAllowed()).toBe(true);
+  const answer = await mine.request(path);
+  allowed = false;
+  expect(stillAllowed()).toBe(false);
+  await expect(answer.text()).rejects.toThrow('authorization ended');
 });

@@ -1098,6 +1098,18 @@ with a fixed sign-in recovery action. Discovery exposes no tokens and does not
 authorize or perform a clone. Current operator admission is rechecked after
 provider calls and at response-body release.
 
+`POST /api/projects/repository-providers/github/sign-in` signs the Station's `gh`
+in to github.com without a terminal and answers `GitHubSignIn` at once; `GET`
+reads the current one (`null` before the first) and `DELETE` cancels it. The
+`phase` goes from `starting` to `awaiting-approval`, which carries the one-time
+`userCode` to enter at `https://github.com/login/device`, then `checking` and
+`completed`, or ends as `failed` with a `reason` (`tool-missing`, `git-missing`,
+`not-started`, `no-code`, `expired`, `not-confirmed`) or `cancelled`. There is one
+sign-in at a time; a second `POST` joins it. `completed` means GitHub confirmed the
+account, not that the tool ended without an error. All three are for the operator
+in person, and a sign-in ends when its starter may no longer operate the Station.
+No answer carries a token.
+
 `POST /api/projects/repository-acquisitions` accepts
 `{requestId, sourceUrl, sourceRef?, subdirectory?, projectName?, parentDirectory?}`. Retain the UUID `requestId` across uncertain
 responses. The clone lies in `parentDirectory`, or in

@@ -1,0 +1,315 @@
+/**
+ * "Sign in to GitHub" without a terminal: Station runs GitHub's own tool,
+ * shows the one-time code it prints, and waits until the person has entered
+ * it at GitHub, on whatever device they hold.
+ *
+ * `gh` keeps the token. Station never reads, stores or logs it, and nothing
+ * the tool prints reaches a log or a client except the code. The address is
+ * GitHub's fixed one, never one read from the output.
+ *
+ * An exit code proves nothing. What decides is the question the repository
+ * list asks, so "signed in" here means the list works.
+ */
+import {
+  GITHUB_SIGN_IN_COMMAND,
+  type GitHubSignIn,
+  type GitHubSignInFailure,
+} from '@kontourai/station-contracts/project';
+import {
+  augmentedSpawnEnv,
+  findCliBinaryAsync,
+} from '../../providers/auth/cli-auth.js';
+import { readGitPresence } from '../../utils/git-exec.js';
+import { createLogger } from '../../utils/logger.js';
+import {
+  type DeviceCodeChildProcess,
+  spawnSignInProgram,
+  withoutTerminalSequences,
+} from '../connections/device-code-login.js';
+import { githubSignInChanged } from '../integrations/integration-status-service.js';
+import { RepositoryProviderCatalog } from './repository-provider-catalog.js';
+
+const logger = createLogger({ name: 'github-sign-in' });
+
+/** GitHub's codes last 15 minutes; the tool has no reason to outlive one. */
+export const GITHUB_SIGN_IN_TIMEOUT_MS = 15 * 60_000;
+/** How long the tool may take to print a code: it asks GitHub for one first. */
+export const GITHUB_SIGN_IN_CODE_TIMEOUT_MS = 60_000;
+/** How often the right to sign in is asked again while the code waits. */
+export const GITHUB_SIGN_IN_ACCESS_CHECK_MS = 5_000;
+const GIT_SETUP_TIMEOUT_MS = 10_000;
+const OUTPUT_MAX_CHARS = 16 * 1024;
+
+// "! First copy your one-time code: 4F2A-91CD", or, with gh's clipboard
+// setting on, "! One-time code (4F2A-91CD) copied to clipboard".
+const CODE_PATTERN =
+  /one-time code(?:: | \()([A-Z0-9]{4}-[A-Z0-9]{4})(?![A-Z0-9-])/i;
+
+/** The code in what `gh auth login` has printed so far, or nothing. */
+export function readGitHubCode(output: string): string | undefined {
+  return CODE_PATTERN.exec(withoutTerminalSequences(output))?.[1];
+}
+
+export interface GitHubSignInDeps {
+  /** Asked afresh every time. `undefined`: GitHub could not be asked. */
+  signedIn: () => Promise<boolean | undefined>;
+  /** Git must be there: `gh` starts it, and a Mac without it opens a window. */
+  gitReady: () => Promise<boolean>;
+  program: () => Promise<{ file: string; env: NodeJS.ProcessEnv } | undefined>;
+  spawn: typeof spawnSignInProgram;
+  /** The remembered sign-in state elsewhere in Station is out of date. */
+  changed: () => void;
+  now: () => number;
+  /** Returns a cancel function. */
+  schedule: (run: () => void, delayMs: number) => () => void;
+}
+
+function hostDeps(): GitHubSignInDeps {
+  const catalog = new RepositoryProviderCatalog();
+  return {
+    signedIn: () => catalog.signedInToGitHub(),
+    gitReady: async () => (await readGitPresence()) === 'ready',
+    program: async () => {
+      const file = await findCliBinaryAsync('gh');
+      if (!file) return undefined;
+      return {
+        file,
+        env: {
+          ...(await augmentedSpawnEnv()),
+          GH_PROMPT_DISABLED: '1',
+          GH_NO_UPDATE_NOTIFIER: '1',
+          NO_COLOR: '1',
+        },
+      };
+    },
+    spawn: spawnSignInProgram,
+    changed: githubSignInChanged,
+    now: Date.now,
+    schedule: (run, delayMs) => {
+      const timer = setTimeout(run, delayMs);
+      timer.unref?.();
+      return () => clearTimeout(timer);
+    },
+  };
+}
+
+interface Attempt {
+  record: GitHubSignIn;
+  /** The person who started it may still sign in here. */
+  readonly isCurrent: () => boolean;
+  child?: DeviceCodeChildProcess;
+  readonly timers: Set<() => void>;
+}
+
+const live = ({ phase }: GitHubSignIn) =>
+  phase === 'starting' || phase === 'awaiting-approval' || phase === 'checking';
+
+/** One sign-in at a time: there is one GitHub account per computer here. */
+export class GitHubSignInManager {
+  readonly #deps: GitHubSignInDeps;
+  #attempt?: Attempt;
+  #stopping: Promise<unknown> = Promise.resolve();
+  #closed = false;
+
+  constructor(deps: GitHubSignInDeps = hostDeps()) {
+    this.#deps = deps;
+  }
+
+  status(): GitHubSignIn | undefined {
+    const attempt = this.#attempt;
+    if (attempt) this.#endIfRefused(attempt);
+    return attempt?.record;
+  }
+
+  /** Answers at once; the code follows in `status`. A running one is joined. */
+  start(isCurrent: () => boolean): GitHubSignIn {
+    const running = this.#attempt;
+    if (running && live(running.record) && !this.#endIfRefused(running))
+      return running.record;
+    const attempt: Attempt = {
+      record: {
+        phase: this.#closed ? 'cancelled' : 'starting',
+        expiresAt: new Date(
+          this.#deps.now() + GITHUB_SIGN_IN_TIMEOUT_MS,
+        ).toISOString(),
+      },
+      isCurrent,
+      timers: new Set(),
+    };
+    this.#attempt = attempt;
+    if (this.#closed) return attempt.record;
+    this.#watchAccess(attempt);
+    void this.#run(attempt).catch(() => this.#fail(attempt, 'not-started'));
+    return attempt.record;
+  }
+
+  cancel(): GitHubSignIn | undefined {
+    const attempt = this.#attempt;
+    if (attempt) this.#settle(attempt, { phase: 'cancelled' });
+    return attempt?.record;
+  }
+
+  /** For Station's shutdown: ends a live sign-in and starts no other. */
+  close(): void {
+    this.#closed = true;
+    this.cancel();
+  }
+
+  async #run(attempt: Attempt): Promise<void> {
+    // The tool of a cancelled sign-in may still be on its way out.
+    await this.#stopping;
+    if (this.#over(attempt)) return;
+    if (await this.#deps.signedIn()) return this.#complete(attempt);
+    if (this.#over(attempt)) return;
+    if (!(await this.#deps.gitReady()))
+      return this.#fail(attempt, 'git-missing');
+    const program = await this.#deps.program();
+    if (!program) return this.#fail(attempt, 'tool-missing');
+    // Everything above waited, so who may is asked once more, here.
+    if (this.#over(attempt)) return;
+
+    const [, ...args] = GITHUB_SIGN_IN_COMMAND;
+    const child = this.#deps.spawn(program.file, args, { env: program.env });
+    attempt.child = child;
+    const ended = new Promise<void>((resolve, reject) => {
+      child.on('exit', () => resolve());
+      child.on('error', reject);
+    });
+    this.#readCode(attempt, child.stdout);
+    this.#readCode(attempt, child.stderr);
+    this.#after(attempt, GITHUB_SIGN_IN_CODE_TIMEOUT_MS, () => {
+      if (attempt.record.phase === 'starting') this.#fail(attempt, 'no-code');
+    });
+    this.#after(attempt, GITHUB_SIGN_IN_TIMEOUT_MS, () => {
+      if (attempt.record.phase !== 'checking') this.#fail(attempt, 'expired');
+    });
+    await ended;
+    attempt.child = undefined;
+    if (this.#over(attempt)) return;
+    if (attempt.record.phase === 'starting')
+      return this.#fail(attempt, 'no-code');
+    attempt.record = {
+      phase: 'checking',
+      expiresAt: attempt.record.expiresAt,
+    };
+    if (!(await this.#deps.signedIn()))
+      return this.#fail(attempt, 'not-confirmed');
+    if (this.#over(attempt)) return;
+    await this.#letGitUseIt(program);
+    this.#complete(attempt);
+  }
+
+  #readCode(attempt: Attempt, stream: NodeJS.ReadableStream | null): void {
+    let output = '';
+    stream?.on('data', (chunk: Buffer | string) => {
+      if (attempt.record.phase !== 'starting') return;
+      output = (output + chunk.toString()).slice(0, OUTPUT_MAX_CHARS);
+      const userCode = readGitHubCode(output);
+      if (!userCode) return;
+      attempt.record = {
+        phase: 'awaiting-approval',
+        expiresAt: attempt.record.expiresAt,
+        userCode,
+      };
+    });
+  }
+
+  /**
+   * In a terminal the tool asks whether Git may use this sign-in, with yes as
+   * its default; without one it can't ask and leaves Git out, and a private
+   * repository would be listed but not cloned. The window says it beforehand.
+   * It covers github.com only. Failing here doesn't undo the sign-in: a clone
+   * says itself when Git is refused.
+   */
+  async #letGitUseIt(program: {
+    file: string;
+    env: NodeJS.ProcessEnv;
+  }): Promise<void> {
+    try {
+      const child = this.#deps.spawn(
+        program.file,
+        ['auth', 'setup-git', '--hostname', 'github.com'],
+        { env: program.env },
+      );
+      child.stdout?.resume();
+      child.stderr?.resume();
+      const code = await new Promise<number | null>((resolve, reject) => {
+        const stop = this.#deps.schedule(() => {
+          void child.stop().catch(() => undefined);
+          resolve(null);
+        }, GIT_SETUP_TIMEOUT_MS);
+        child.on('exit', (exitCode) => {
+          stop();
+          resolve(exitCode);
+        });
+        child.on('error', (error) => {
+          stop();
+          reject(error);
+        });
+      });
+      if (code !== 0) throw new Error('ended without success');
+    } catch {
+      logger.warn('Git was not set up to use the GitHub sign-in');
+    }
+  }
+
+  #complete(attempt: Attempt): void {
+    this.#deps.changed();
+    this.#settle(attempt, { phase: 'completed' });
+  }
+
+  #fail(attempt: Attempt, reason: GitHubSignInFailure): void {
+    this.#settle(attempt, { phase: 'failed', reason });
+  }
+
+  /** The first end stands. The code goes with it: it is of no more use. */
+  #settle(attempt: Attempt, end: Pick<GitHubSignIn, 'phase' | 'reason'>): void {
+    if (!live(attempt.record)) return;
+    attempt.record = { ...end, expiresAt: attempt.record.expiresAt };
+    for (const stop of attempt.timers) stop();
+    attempt.timers.clear();
+    const child = attempt.child;
+    attempt.child = undefined;
+    if (child)
+      this.#stopping = child.stop().catch(() => {
+        logger.warn('The GitHub sign-in tool did not confirm its end');
+      });
+  }
+
+  #over(attempt: Attempt): boolean {
+    return !live(attempt.record) || this.#endIfRefused(attempt);
+  }
+
+  #endIfRefused(attempt: Attempt): boolean {
+    if (!live(attempt.record) || attempt.isCurrent()) return false;
+    this.#settle(attempt, { phase: 'cancelled' });
+    return true;
+  }
+
+  #watchAccess(attempt: Attempt): void {
+    this.#after(attempt, GITHUB_SIGN_IN_ACCESS_CHECK_MS, () => {
+      if (!this.#over(attempt)) this.#watchAccess(attempt);
+    });
+  }
+
+  #after(attempt: Attempt, delayMs: number, run: () => void): void {
+    const stop = this.#deps.schedule(() => {
+      attempt.timers.delete(stop);
+      run();
+    }, delayMs);
+    attempt.timers.add(stop);
+  }
+}
+
+let shared: GitHubSignInManager | undefined;
+
+/** The runtime's single one. Tests make their own. */
+export function gitHubSignIn(): GitHubSignInManager {
+  shared ??= new GitHubSignInManager();
+  return shared;
+}
+
+/** For shutdown; does nothing when nobody ever signed in here. */
+export function closeSharedGitHubSignIn(): void {
+  shared?.close();
+}

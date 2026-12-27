@@ -1,0 +1,270 @@
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  GITHUB_SIGN_IN_CODE_TIMEOUT_MS,
+  GITHUB_SIGN_IN_TIMEOUT_MS,
+  type GitHubSignInDeps,
+  GitHubSignInManager,
+  readGitHubCode,
+} from '../github-sign-in.js';
+
+// What gh 2.x prints on stderr when it has no terminal, colours included.
+const PROMPT =
+  '\n\u001b[0;33m!\u001b[0m First copy your one-time code: \u001b[0;1;39m4F2A-91CD\u001b[0m\n\u001b[0;1;39mOpen this URL\u001b[0m to continue in your web browser: https://github.com/login/device\n';
+
+class Program extends EventEmitter {
+  readonly stdout = new PassThrough();
+  readonly stderr = new PassThrough();
+  readonly stop = vi.fn(async () => {});
+}
+
+let programs: Array<Program & { args: readonly string[] }>;
+let signedIn: Array<boolean | undefined>;
+let allowed: boolean;
+let deps: { [K in keyof GitHubSignInDeps]: GitHubSignInDeps[K] } & {
+  changed: ReturnType<typeof vi.fn>;
+};
+let manager: GitHubSignInManager;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  programs = [];
+  signedIn = [false, true];
+  allowed = true;
+  deps = {
+    signedIn: async () => signedIn.shift(),
+    gitReady: async () => true,
+    program: async () => ({ file: '/tools/gh', env: { PATH: '/tools' } }),
+    spawn: (_file, args) => {
+      const program = Object.assign(new Program(), { args });
+      programs.push(program);
+      // Letting Git use the sign-in succeeds by itself.
+      if (args.includes('setup-git'))
+        queueMicrotask(() => program.emit('exit', 0));
+      return program;
+    },
+    changed: vi.fn(),
+    now: Date.now,
+    schedule: (run, delayMs) => {
+      const timer = setTimeout(run, delayMs);
+      return () => clearTimeout(timer);
+    },
+  };
+  manager = new GitHubSignInManager(deps);
+});
+afterEach(() => {
+  manager.close();
+  vi.useRealTimers();
+});
+
+const settle = () => vi.advanceTimersByTimeAsync(0);
+async function start() {
+  manager.start(() => allowed);
+  await settle();
+}
+async function startWithCode() {
+  await start();
+  programs[0].stderr.write(PROMPT);
+  await settle();
+}
+
+describe('readGitHubCode', () => {
+  test('reads the code from both sentences gh has for it', () => {
+    expect(readGitHubCode(PROMPT)).toBe('4F2A-91CD');
+    expect(
+      readGitHubCode('! One-time code (4F2A-91CD) copied to clipboard\n'),
+    ).toBe('4F2A-91CD');
+  });
+  test('takes nothing else for a code', () => {
+    expect(readGitHubCode('! First copy your one-time code: ')).toBeUndefined();
+    expect(readGitHubCode('gh version 2.97.0 ABCD-1234')).toBeUndefined();
+    expect(
+      readGitHubCode('one-time code: 4F2A-91CD-EVIL-0001'),
+    ).toBeUndefined();
+  });
+});
+
+describe('GitHubSignInManager', () => {
+  test('shows the code, then confirms with GitHub, lets Git use it and drops the code', async () => {
+    await startWithCode();
+    expect(programs[0].args).toEqual([
+      'auth',
+      'login',
+      '--hostname',
+      'github.com',
+      '--web',
+      '--scopes',
+      'workflow',
+    ]);
+    expect(manager.status()).toMatchObject({
+      phase: 'awaiting-approval',
+      userCode: '4F2A-91CD',
+    });
+    expect(deps.changed).not.toHaveBeenCalled();
+    programs[0].emit('exit', 0);
+    await settle();
+    expect(programs[1].args).toEqual([
+      'auth',
+      'setup-git',
+      '--hostname',
+      'github.com',
+    ]);
+    expect(manager.status()).toEqual({
+      phase: 'completed',
+      expiresAt: expect.any(String),
+    });
+    expect(deps.changed).toHaveBeenCalledOnce();
+  });
+
+  test('a code printed in two pieces is still read whole', async () => {
+    await start();
+    programs[0].stderr.write('! First copy your one-time code: 4F2A-9');
+    await settle();
+    expect(manager.status()?.phase).toBe('starting');
+    programs[0].stderr.write('1CD\n');
+    await settle();
+    expect(manager.status()?.userCode).toBe('4F2A-91CD');
+  });
+
+  test.each([false, undefined])(
+    'a clean end alone is no sign-in when GitHub answers %s',
+    async (answer) => {
+      signedIn = [false, answer];
+      await startWithCode();
+      programs[0].emit('exit', 0);
+      await settle();
+      expect(manager.status()).toMatchObject({
+        phase: 'failed',
+        reason: 'not-confirmed',
+      });
+      expect(programs).toHaveLength(1);
+      expect(deps.changed).not.toHaveBeenCalled();
+    },
+  );
+
+  test('an account that is signed in already starts nothing', async () => {
+    signedIn = [true];
+    await start();
+    expect(manager.status()?.phase).toBe('completed');
+    expect(programs).toEqual([]);
+  });
+
+  test('without Git or the tool nothing starts, and it says which', async () => {
+    deps.gitReady = async () => false;
+    await start();
+    expect(manager.status()?.reason).toBe('git-missing');
+    signedIn = [false];
+    deps.gitReady = async () => true;
+    deps.program = async () => undefined;
+    await start();
+    expect(manager.status()?.reason).toBe('tool-missing');
+    expect(programs).toEqual([]);
+  });
+
+  test('no code: said when the tool ends without one and when a minute passes', async () => {
+    await start();
+    programs[0].stderr.write('error connecting to github.com\n');
+    programs[0].emit('exit', 1);
+    await settle();
+    expect(manager.status()?.reason).toBe('no-code');
+    signedIn = [false];
+    await start();
+    await vi.advanceTimersByTimeAsync(GITHUB_SIGN_IN_CODE_TIMEOUT_MS);
+    expect(manager.status()?.reason).toBe('no-code');
+    expect(programs[1].stop).toHaveBeenCalledOnce();
+  });
+
+  test('a code nobody enters ends the tool when it runs out', async () => {
+    await startWithCode();
+    await vi.advanceTimersByTimeAsync(GITHUB_SIGN_IN_TIMEOUT_MS);
+    expect(manager.status()).toEqual({
+      phase: 'failed',
+      reason: 'expired',
+      expiresAt: expect.any(String),
+    });
+    expect(programs[0].stop).toHaveBeenCalledOnce();
+  });
+
+  test('Cancel ends the tool, and its late end changes nothing', async () => {
+    await startWithCode();
+    expect(manager.cancel()?.phase).toBe('cancelled');
+    programs[0].emit('exit', 0);
+    await settle();
+    expect(manager.status()?.phase).toBe('cancelled');
+    expect(programs[0].stop).toHaveBeenCalledOnce();
+    expect(deps.changed).not.toHaveBeenCalled();
+  });
+
+  test('losing the right to sign in ends a waiting one by itself', async () => {
+    await startWithCode();
+    allowed = false;
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(programs[0].stop).toHaveBeenCalledOnce();
+    expect(manager.status()).not.toHaveProperty('userCode');
+  });
+
+  test('losing it while Station still looks for the tool starts nothing', async () => {
+    let found: (() => void) | undefined;
+    deps.program = () =>
+      new Promise((resolve) => {
+        found = () => resolve({ file: '/tools/gh', env: {} });
+      });
+    await start();
+    allowed = false;
+    found?.();
+    await settle();
+    expect(programs).toEqual([]);
+    expect(manager.status()?.phase).toBe('cancelled');
+  });
+
+  test('a second press joins the running one; after its end a new one starts', async () => {
+    await startWithCode();
+    expect(manager.start(() => true).userCode).toBe('4F2A-91CD');
+    expect(programs).toHaveLength(1);
+    manager.cancel();
+    signedIn = [false];
+    await start();
+    expect(programs).toHaveLength(2);
+  });
+
+  test('a new one waits until the tool of the last one has really ended', async () => {
+    await startWithCode();
+    let gone: (() => void) | undefined;
+    programs[0].stop.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          gone = resolve;
+        }),
+    );
+    manager.cancel();
+    signedIn = [false];
+    await start();
+    expect(programs).toHaveLength(1);
+    gone?.();
+    await settle();
+    expect(programs).toHaveLength(2);
+  });
+
+  test("Station's end ends the tool and starts no other", async () => {
+    await startWithCode();
+    manager.close();
+    expect(programs[0].stop).toHaveBeenCalledOnce();
+    expect(manager.start(() => true).phase).toBe('cancelled');
+    await settle();
+    expect(programs).toHaveLength(1);
+  });
+
+  test('a sign-in stands even if Git could not be set up to use it', async () => {
+    const spawn = deps.spawn;
+    deps.spawn = (file, args, options) => {
+      const program = spawn(file, args, options);
+      if (args.includes('setup-git')) throw new Error('no such program');
+      return program;
+    };
+    await startWithCode();
+    programs[0].emit('exit', 0);
+    await settle();
+    expect(manager.status()?.phase).toBe('completed');
+  });
+});

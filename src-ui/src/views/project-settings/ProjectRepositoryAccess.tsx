@@ -7,8 +7,8 @@ import {
   StationHttpError,
 } from '@kontourai/station-sdk/client';
 import { Button } from '../../components/Button';
+import { GitHubSignInCard } from '../../components/GitHubSignInCard';
 import { ErrorState, SkeletonBlock } from '../../components/state';
-import { TerminalCommandAction } from '../../components/TerminalCommandAction';
 import { errorText } from '../../utils/errorText';
 
 export function ProjectRepositoryAccess({
@@ -52,10 +52,11 @@ export function ProjectRepositoryAccess({
         signIn={data.signIn}
       />
       {data.signIn === 'failed' && (
-        <TerminalCommandAction
-          provider="github"
+        <GitHubSignInCard
           authority={authority}
           stationName={stationName}
+          title="Sign in to GitHub"
+          onSignedIn={() => void data.status.refetch()}
         />
       )}
     </section>

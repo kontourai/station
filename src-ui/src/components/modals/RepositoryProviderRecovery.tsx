@@ -6,6 +6,7 @@ import {
 import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { Button } from '../Button';
+import { GitHubSignInCard } from '../GitHubSignInCard';
 import { TerminalCommandAction } from '../TerminalCommandAction';
 
 const setup = {
@@ -37,6 +38,15 @@ export function RepositoryProviderRecovery({
     return (
       <p role="alert">Ask this Station’s operator to add the repository.</p>
     );
+  if (provider === 'github' && code === 'repository_sign_in_required')
+    return (
+      <GitHubSignInCard
+        authority={authority}
+        stationName={stationName}
+        title="Your GitHub repositories"
+        onSignedIn={onRetry}
+      />
+    );
   return (
     <div className="content-stack">
       {code === 'repository_cli_missing' ? (
@@ -60,7 +70,6 @@ export function RepositoryProviderRecovery({
           </p>
           {code === 'repository_sign_in_required' && (
             <TerminalCommandAction
-              provider={provider}
               authority={authority}
               stationName={stationName}
             />

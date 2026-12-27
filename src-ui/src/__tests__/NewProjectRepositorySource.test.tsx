@@ -167,6 +167,73 @@ test('missing provider CLI offers setup and can retry in the same picker', async
   ).toBeNull();
 });
 
+test('without a GitHub sign-in the picker offers it, and the repositories come by themselves', async () => {
+  let signedIn = false;
+  let signIn: Record<string, unknown> | null = null;
+  const expiresAt = '2026-12-27T20:00:00.000Z';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/repository-providers/github/sign-in')) {
+        if (init?.method === 'POST')
+          signIn = {
+            phase: 'awaiting-approval',
+            expiresAt,
+            userCode: '4F2A-91CD',
+          };
+        else if (signIn) {
+          signedIn = true;
+          signIn = { phase: 'completed', expiresAt };
+        }
+        return Response.json({ success: true, data: signIn });
+      }
+      if (!url.endsWith('/repository-providers/github?page=1'))
+        throw new Error(`Unexpected fixture request: ${url}`);
+      if (!signedIn)
+        return Response.json(
+          {
+            success: false,
+            code: 'repository_sign_in_required',
+            error: 'Sign in to the provider on this Station.',
+          },
+          { status: 503 },
+        );
+      return Response.json({
+        success: true,
+        data: {
+          provider: 'github',
+          account: { id: '1', login: 'maya' },
+          page: 1,
+          hasMore: false,
+          observedAt: expiresAt,
+          repositories: [
+            {
+              id: '7',
+              fullName: 'harbour/menu-board',
+              webUrl: 'https://github.com/harbour/menu-board',
+              httpsCloneUrl: 'https://github.com/harbour/menu-board.git',
+              sshCloneUrl: 'git@github.com:harbour/menu-board.git',
+              visibility: 'private',
+            },
+          ],
+        },
+      });
+    }),
+  );
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'GitHub' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Sign in to GitHub' }),
+  );
+  expect(await screen.findByText('4F2A-91CD')).toBeTruthy();
+  expect(
+    await screen.findByText('harbour/menu-board', undefined, {
+      timeout: 4_000,
+    }),
+  ).toBeTruthy();
+  expect(screen.queryByText('4F2A-91CD')).toBeNull();
+});
+
 test.each(['github', 'gitlab'] as const)(
   '%s account selection keeps the chosen provider transport and branch through actual acquisition dispatch',
   async (provider) => {
