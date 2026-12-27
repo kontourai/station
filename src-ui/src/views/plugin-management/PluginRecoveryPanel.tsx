@@ -118,8 +118,9 @@ export function PluginRecoveryPanel({
           ...basis.permissions.pendingConsent,
           ...basis.dependencies.flatMap((dependency) =>
             dependency.consent.permissions.map((permission) => ({
-              permission: `${dependency.id}: ${permission}`,
+              permission,
               tier: permissionTier(permission),
+              dependency: dependency.id,
             })),
           ),
         ],

@@ -11,13 +11,14 @@ import {
 import { PermissionRequestModal } from '../components/modals/PermissionRequestModal';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useNativeConsentBroker } from '../platform/native/useNativeConsentBroker';
+import type { ReviewedPermission } from './permission-vocabulary';
 
 // ── Types ──────────────────────────────────────────────
 
 interface ConsentRequest {
   pluginName: string;
   displayName: string;
-  permissions: PluginPermissionPrompt[];
+  permissions: ReviewedPermission[];
   /**
    * archive#4288. `true` when the plugin is NOT installed yet and the answer
    * decides whether it gets installed at all. Approving records nothing here:
@@ -46,7 +47,7 @@ interface PermissionContextType {
   requestInstallConsent: (
     pluginName: string,
     displayName: string,
-    permissions: PluginPermissionPrompt[],
+    permissions: ReviewedPermission[],
     options?: { action: 'recover' },
   ) => Promise<boolean>;
   /** Grant permissions on the server */
@@ -96,7 +97,7 @@ export function PermissionManager({ children }: { children: ReactNode }) {
     (
       pluginName: string,
       displayName: string,
-      permissions: PluginPermissionPrompt[],
+      permissions: ReviewedPermission[],
       options?: { action: 'recover' },
     ): Promise<boolean> => {
       return new Promise((resolve) => {
