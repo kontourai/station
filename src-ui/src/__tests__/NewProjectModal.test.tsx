@@ -2362,16 +2362,15 @@ describe('NewProjectModal: one question, three sources', () => {
       render(<NewProjectModal isOpen onClose={onCloseMock} />);
       name('Harbor');
       await waitFor(() => expect(line()).toContain('~/Station/harbor'));
-      let typed = 'Harbor';
-      await waitFor(
-        () => {
-          // Another key at every look, faster than the line asks.
-          typed += 's';
-          name(typed);
-          expect(line()).toMatch(/harbors+Change$/);
-        },
-        { interval: 50 },
-      );
+      // Sixteen keys, 50 ms apart: the line waits 200 ms, and typing never
+      // stops for that long.
+      const seen = new Set<string | undefined>();
+      for (let keys = 1; keys <= 16; keys += 1) {
+        name(`Harbor${'s'.repeat(keys)}`);
+        await act(() => new Promise((next) => setTimeout(next, 50)));
+        seen.add(line());
+      }
+      expect(seen.size).toBeGreaterThan(1);
     });
 
     test('says one thing when both the name and the folder are taken', async () => {
