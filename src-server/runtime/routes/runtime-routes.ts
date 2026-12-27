@@ -338,6 +338,10 @@ import {
 } from '../../services/pull-requests/pull-request-review-guide-normalize.js';
 import { PullRequestReviewGuideStore } from '../../services/pull-requests/pull-request-review-guide-store.js';
 import { matchPullRequestOpen } from '../../services/pull-requests/pull-request-watch-guard.js';
+import {
+  GitHubTool,
+  renewGitHubTool,
+} from '../../services/setup/github-tool.js';
 import { readTelemetryCompanionPrerequisites } from '../../services/telemetry-companion.js';
 import {
   prepareTelemetryCompanionArchive,
@@ -613,6 +617,7 @@ import {
   createEngineSetupActionsRoutes,
   createInstalling,
 } from '../../routes/connections/engine-setup-actions.js';
+import { createGitHubToolRoutes } from '../../routes/connections/github-tool.js';
 import { createModelsRoutes } from '../../routes/connections/models.js';
 import { createProviderRoutes } from '../../routes/connections/providers.js';
 import { createConsentNativeRoutes } from '../../routes/consent/consent-native-routes.js';
@@ -4560,6 +4565,14 @@ export function configureRuntimeRoutes(
     home: context.configLoader.getProjectHomeDir(),
     terminals: () => context.scopedTerminals.sessions,
   });
+  const githubTool = new GitHubTool(context.configLoader.getProjectHomeDir());
+  // Not while Station starts; a copy it never fetched is left alone.
+  setTimeout(() => {
+    void renewGitHubTool(githubTool, installing.installations).catch(
+      (error: unknown) =>
+        context.logger.warn('GitHub’s tool was not renewed', { error }),
+    );
+  }, 60_000).unref();
   const serverUpdate = new ServerUpdateCoordinator({
     provenance: resolveThisServerProvenance,
     // #4522: the managed policy's update limit, loaded once at startup.
@@ -11004,6 +11017,15 @@ export function configureRuntimeRoutes(
   });
   context.app.route('/api/agents', enrichedAgentRoutes);
 
+  if (isPersonalHost)
+    context.app.route(
+      '/api/github-tool',
+      createGitHubToolRoutes({
+        tool: githubTool,
+        installations: installing.installations,
+        current: isRequestPrincipalCurrent,
+      }),
+    );
   context.app.route(
     '/acp',
     createEngineSetupActionsRoutes({

@@ -630,6 +630,7 @@ export function createACPSignInRoutes(input: SignInInput) {
         );
       const accepted = await installations.download(body.data.number ?? '', {
         tool: { id: config.id, name: config.name },
+        cannotStop: true,
         allowed: () => mayInstallEngines(c),
         run: async () => {
           await installer.start(installId, { consent: true }).completion;

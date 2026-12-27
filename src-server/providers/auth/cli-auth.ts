@@ -6,6 +6,7 @@ import { execFileChildWorkload as execFile } from '@kontourai/station-shared/chi
 import { windowsSystemUtilityPath } from '@kontourai/station-shared/windows-system-utility';
 import { allowedEnvironment } from '../../services/engines/installer-environment.js';
 import { ensureEngineSpawnTmpDir } from '../../services/infra/engine-spawn-tmpdir.js';
+import { stationToolFolders } from '../../services/setup/station-tools.js';
 import {
   defaultTerminalShell,
   terminalShellInstalled,
@@ -99,6 +100,7 @@ export function wellKnownInstallDirCandidates(): string[] {
         : []),
       ...(process.env.APPDATA ? [join(process.env.APPDATA, 'npm')] : []),
       ...prefixBin,
+      ...stationToolFolders(),
     ];
   }
   const home = homedir();
@@ -112,6 +114,7 @@ export function wellKnownInstallDirCandidates(): string[] {
     `${home}/.nix-profile/bin`,
     `${home}/.local/share/mise/shims`,
     ...prefixBin,
+    ...stationToolFolders(),
   ];
 }
 

@@ -19,8 +19,14 @@ const STATES: Record<string, InstallationRecord> = {
   ending: at('ending', { tool, terminalId: 't' }),
   "ending, can't tell": at('ending', { tool, terminalId: 't', unclear: true }),
   ended: at('ended', { tool, terminalId: 't', result: { exitCode: 0 } }),
-  'a download, preparing': at('preparing', { tool, cannotStop: true }),
-  'a download, running': at('running', { tool, cannotStop: true }),
+  'a download, preparing': at('preparing', { tool, download: true }),
+  'a download, running': at('running', { tool, download: true }),
+  'a download, ending': at('ending', { tool, download: true }),
+  'one that can’t be stopped': at('running', {
+    tool,
+    download: true,
+    cannotStop: true,
+  }),
 };
 const result = { exitCode: 3 };
 const EVENTS: Record<string, InstallationEvent> = {
@@ -51,10 +57,16 @@ const ARROWS: [string, string, string, string][] = [
   ['ending', "can't tell", 'ending', NOW],
   ["ending, can't tell", 'gone', 'ended', NOW],
   ["ending, can't tell", 'clear', 'ended', NOW],
-  // Station's own download has no process, and can't be stopped.
+  // Station's own download has no process; some can't be stopped.
   ['a download, preparing', 'begun', 'running', NOW],
   ['a download, preparing', 'not begun', 'ended', NOW],
+  ['a download, preparing', 'stop', 'ending', NOW],
+  ['a download, running', 'stop', 'ending', NOW],
   ['a download, running', 'gone', 'ended', NOW],
+  ['a download, ending', 'begun', 'ending', NOW],
+  ['a download, ending', 'not begun', 'ended', NOW],
+  ['a download, ending', 'gone', 'ended', NOW],
+  ['one that can’t be stopped', 'gone', 'ended', NOW],
 ];
 
 describe('the record of installations', () => {

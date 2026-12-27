@@ -2137,6 +2137,7 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
       '/acp/setup',
       '/acp/registry/:id/install-terminal',
       '/acp/installation',
+      '/api/github-tool',
       '/acp/connections/:id/station-tools',
     ] as const
   ).map(
@@ -2157,6 +2158,8 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
       ['DELETE', '/acp/installation'],
       ['POST', '/acp/installation/check'],
       ['POST', '/acp/installation/clear'],
+      ['POST', '/api/github-tool'],
+      ['DELETE', '/api/github-tool'],
     ] as const
   ).map(
     ([method, prefix]): PairingScopeRouteRule => ({

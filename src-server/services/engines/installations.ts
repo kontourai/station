@@ -85,6 +85,7 @@ const stored = z.object({
     tool: z.object({ id: z.string(), name: z.string() }).optional(),
     terminalId: z.string().optional(),
     unclear: z.literal(true).optional(),
+    download: z.literal(true).optional(),
     cannotStop: z.literal(true).optional(),
     result: z.looseObject({ exitCode: z.number().nullable() }).optional(),
     startedFrom: z.string().optional(),
@@ -98,6 +99,8 @@ export class Installations {
   private record: InstallationRecord;
   private operation = '';
   private restarting = false;
+  /** Ends the download that runs. */
+  private downloading: AbortController | undefined;
   private readonly file: string;
   private rebuilt: Promise<void> | undefined;
   private readonly bootedAt: () => number;
@@ -179,7 +182,7 @@ export class Installations {
   /**
    * A download of Station's own, without a process: `run` begins it at once
    * and says how it ended. It has the same place as every other installation,
-   * and can't be stopped.
+   * and Stop aborts its signal, unless it `cannotStop`.
    */
   async download(
     number: string,
@@ -187,22 +190,35 @@ export class Installations {
       tool,
       run,
       allowed,
+      startedFrom,
+      cannotStop,
     }: {
       tool: { id: string; name: string };
-      run: () => Promise<InstallationResult>;
+      run: (signal: AbortSignal) => Promise<InstallationResult>;
       allowed: () => boolean;
+      startedFrom?: string | undefined;
+      cannotStop?: true;
     },
   ): Promise<boolean> {
     await this.ready;
     if (
       this.restarting ||
       !allowed() ||
-      !this.apply({ kind: 'start', number, tool, cannotStop: true })
+      !this.apply({
+        kind: 'start',
+        number,
+        tool,
+        download: true,
+        ...(startedFrom ? { startedFrom } : {}),
+        ...(cannotStop ? { cannotStop } : {}),
+      })
     )
       return false;
     const { number: own } = this.record;
     this.apply({ kind: 'begun', number: own });
-    void run()
+    const stopped = new AbortController();
+    this.downloading = stopped;
+    void run(stopped.signal)
       .catch((): InstallationResult => ({ exitCode: null }))
       .then((result) => this.apply({ kind: 'gone', number: own, result }));
     return true;
@@ -211,8 +227,9 @@ export class Installations {
   async stop(number: string, allowed = () => true): Promise<boolean> {
     await this.ready;
     if (!allowed() || !this.apply({ kind: 'stop', number })) return false;
-    if (this.record.state === 'ending' && this.record.terminalId)
-      void this.end(number);
+    if (this.record.state !== 'ending') return true;
+    if (this.record.download) this.downloading?.abort();
+    else if (this.record.terminalId) void this.end(number);
     return true;
   }
 
@@ -365,7 +382,12 @@ export class Installations {
       return;
     }
     const over = (result: InstallationResult) => {
-      const { unclear: _known, cannotStop: _over, ...rest } = record;
+      const {
+        unclear: _known,
+        download: _done,
+        cannotStop: _over,
+        ...rest
+      } = record;
       this.set({ ...rest, state: 'ended', result });
     };
     // No process outlives the computer.
@@ -412,10 +434,10 @@ export class Installations {
           ? await this.deps
               .describe(found.terminalId)
               .catch((): InstallationResult => ({ exitCode: null }))
-          : record.state === 'preparing' || record.cannotStop
+          : record.state === 'preparing' || record.download
             ? {
                 exitCode: null,
-                reason: record.cannotStop
+                reason: record.download
                   ? 'Station started again before it was done.'
                   : 'Station started again before it began.',
               }

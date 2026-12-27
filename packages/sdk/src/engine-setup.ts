@@ -7,6 +7,7 @@ import {
   type GitReadiness,
   type InstallationView,
 } from '@kontourai/station-contracts/acp';
+import type { GitHubToolView } from '@kontourai/station-contracts/github-tool';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 import { z } from 'zod';
@@ -233,6 +234,63 @@ export function useGitReadiness(scope: ApiRequestScope) {
     arrived: useCallback(() => void refreshAllFolderReads(client), [client]),
   };
 }
+
+const gitHubToolSchema: z.ZodType<GitHubToolView> = z.object({
+  found: z.enum(['person', 'station']).optional(),
+  version: z.string(),
+  bytes: z.number().optional(),
+  number: z.string(),
+  received: z.number().optional(),
+  ending: z.literal(true).optional(),
+  other: z.string().optional(),
+  // A reason this client doesn't know is still a failure.
+  failure: z
+    .enum(['unreachable', 'not-as-published', 'not-saved'])
+    .optional()
+    .catch('not-saved'),
+});
+
+/**
+ * GitHub's own tool on the computer Station runs on. A change carries the
+ * number that was read and is never sent a second time by itself; after a
+ * refusal or a lost answer the view is read again before the error is shown.
+ * Null for anyone but the Station operator, and on an older host.
+ */
+export function useGitHubTool(scope: ApiRequestScope) {
+  const client = useQueryClient();
+  const queryKey = ['github-tool', scope.apiBase, scope.authorityKey];
+  const url = `${scope.apiBase}/api/github-tool`;
+  const query = useQuery({
+    queryKey,
+    queryFn: () => read(url, scope, gitHubToolSchema),
+    retry: false,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    refetchInterval: ({ state: { data, status } }) =>
+      data?.received !== undefined
+        ? 1000
+        : data?.other || status === 'error'
+          ? 3000
+          : false,
+  });
+  const change = useMutation({
+    mutationFn: ({
+      method,
+      number,
+    }: {
+      method: 'POST' | 'DELETE';
+      number: string;
+    }) =>
+      mutateJson(url, method, { requestScope: scope }, { number }).then(
+        (response) => body(response, gitHubToolSchema),
+      ),
+    retry: false,
+    onSuccess: (view) => client.setQueryData(queryKey, view),
+    onError: () => client.invalidateQueries({ queryKey }),
+  });
+  return { query, change };
+}
+
 export function useEngineStationTools(id: string, scope: ApiRequestScope) {
   const client = useQueryClient();
   const queryKey = key(scope, id, 'station-tools');

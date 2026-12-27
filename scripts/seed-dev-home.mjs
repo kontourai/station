@@ -164,6 +164,7 @@ export const ROOT_DECISIONS = Object.freeze({
   // media-tools, so the dev instance installs its own rather than copying them.
   engines: 'bulk-or-derived',
   'media-tools': 'bulk-or-derived',
+  tools: 'bulk-or-derived',
   'pull-request-guides': 'bulk-or-derived',
   scratch: 'bulk-or-derived',
   'checkpoint-retention.json': 'bulk-or-derived',

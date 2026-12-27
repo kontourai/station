@@ -125,7 +125,9 @@ export interface InstallationRecord {
   terminalId?: string;
   /** While `ending`: Station can't tell whether the process is gone. */
   unclear?: true;
-  /** Station's own download: it can't be interrupted. */
+  /** Station's own download, without a process. */
+  download?: true;
+  /** Of those, one that can't be interrupted. */
   cannotStop?: true;
   result?: InstallationResult;
   /** Which of the operator's devices started it. Never sent to a client. */

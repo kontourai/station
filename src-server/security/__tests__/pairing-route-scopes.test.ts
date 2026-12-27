@@ -220,6 +220,9 @@ test.each([
   ['DELETE', '/acp/installation', 'orchestration:operate'],
   ['POST', '/acp/installation/check', 'orchestration:operate'],
   ['POST', '/acp/installation/clear', 'orchestration:operate'],
+  ['GET', '/api/github-tool', 'orchestration:read'],
+  ['POST', '/api/github-tool', 'orchestration:operate'],
+  ['DELETE', '/api/github-tool', 'orchestration:operate'],
   ['GET', '/acp/connections/antigravity/station-tools', 'orchestration:read'],
   [
     'POST',

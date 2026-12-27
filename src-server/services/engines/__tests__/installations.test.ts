@@ -382,6 +382,23 @@ test('“can’t tell” stays over a restart of Station, and ends with one of t
   expect(record).not.toHaveProperty('unclear');
 });
 
+test('a download of Station’s own ends when it is stopped', async () => {
+  const one = station(computer());
+  await one.download((await one.read()).number, {
+    tool: GOOSE,
+    allowed: () => true,
+    run: (signal) =>
+      new Promise((resolve) => {
+        signal.addEventListener('abort', () => resolve({ exitCode: null }));
+      }),
+  });
+  await one.until('running', { download: true });
+  expect(await one.stop((await one.read()).number)).toBe(true);
+  await one.until('ended', { result: { exitCode: null, stopped: true } });
+  expect(await one.read()).not.toHaveProperty('download');
+  expect(await one.press()).toBe(true);
+});
+
 test('Station’s own download has the same place, can’t be stopped, and gives it back', async () => {
   const pc = computer();
   const home = temp('station-home-');
@@ -390,6 +407,7 @@ test('Station’s own download has the same place, can’t be stopped, and gives
   const download = async (number: string) =>
     one.download(number, {
       tool: GOOSE,
+      cannotStop: true,
       allowed: () => true,
       run: () =>
         new Promise((resolve) => {

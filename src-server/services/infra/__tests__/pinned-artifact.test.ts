@@ -51,6 +51,86 @@ describe('downloadPinnedArtifact', () => {
     expect(readFileSync(dest).equals(body)).toBe(true);
   });
 
+  describe('forwarding', () => {
+    const body = Buffer.alloc(64, 3);
+    const FILES = 'files.test';
+    /** Forwards the first address to `to`; `asked` is what was requested how. */
+    function forwarding(to: string) {
+      const asked: [string, string | undefined][] = [];
+      const fetch = (async (url: string, init?: RequestInit) => {
+        asked.push([String(url), init?.redirect]);
+        return asked.length === 1
+          ? new Response(null, { status: 302, headers: { location: to } })
+          : new Response(body);
+      }) as unknown as typeof globalThis.fetch;
+      return { asked, fetch };
+    }
+
+    test('to the one host the pin names, once', async () => {
+      const dest = join(makeTempDir('pinned-artifact-'), 'a');
+      const { asked, fetch } = forwarding(`https://${FILES}/x?sig=1`);
+      await downloadPinnedArtifact({
+        ...pinned(body, dest),
+        fetch,
+        forwardsTo: FILES,
+      });
+      expect(readFileSync(dest).equals(body)).toBe(true);
+      expect(asked).toEqual([
+        ['https://artifacts.test/a.tar.gz', 'manual'],
+        // Whoever answers there may not forward it once more.
+        [`https://${FILES}/x?sig=1`, 'error'],
+      ]);
+    });
+
+    test.each([
+      'https://elsewhere.test/x',
+      `https://${FILES}.elsewhere.test/x`,
+      `http://${FILES}/x`,
+      `https://someone@${FILES}/x`,
+      `https://${FILES}:444/x`,
+    ])('to %s: refused, and never asked', async (to) => {
+      const dest = join(makeTempDir('pinned-artifact-'), 'a');
+      const { asked, fetch } = forwarding(to);
+      const error = await failure(
+        downloadPinnedArtifact({
+          ...pinned(body, dest),
+          fetch,
+          forwardsTo: FILES,
+        }),
+      );
+      expect(error.reason).toBe('download-failed');
+      expect(asked).toHaveLength(1);
+      expect(existsSync(dest)).toBe(false);
+    });
+
+    test('nowhere, when the pin names no host', async () => {
+      const dest = join(makeTempDir('pinned-artifact-'), 'a');
+      const { asked, fetch } = forwarding(`https://${FILES}/x`);
+      await failure(downloadPinnedArtifact({ ...pinned(body, dest), fetch }));
+      expect(asked).toEqual([['https://artifacts.test/a.tar.gz', 'error']]);
+    });
+  });
+
+  test('ends when it is stopped, in the middle of the body too', async () => {
+    const dest = join(makeTempDir('pinned-artifact-'), 'a');
+    const stopped = new AbortController();
+    const slow = (async () =>
+      new Response(
+        new ReadableStream({
+          start: (stream) => stream.enqueue(new Uint8Array(8)),
+        }),
+      )) as unknown as typeof fetch;
+    const download = failure(
+      downloadPinnedArtifact({
+        ...pinned(Buffer.alloc(64), dest),
+        fetch: slow,
+        signal: stopped.signal,
+        onProgress: () => stopped.abort(),
+      }),
+    );
+    expect((await download).reason).toBe('download-failed');
+  });
+
   // A write failure used to be an unhandled 'error' on the write stream,
   // which crashed the process (or left the backpressure wait pending).
   test('a destination that cannot be opened rejects with download-failed', async () => {

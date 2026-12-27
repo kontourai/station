@@ -20,6 +20,7 @@ export type InstallationEvent =
       number: string;
       tool: { id: string; name: string };
       startedFrom?: string;
+      download?: true;
       cannotStop?: true;
     }
   /** Somebody who may presses Stop, or Station's own limits do. */
@@ -51,12 +52,13 @@ export function move(
   switch (event.kind) {
     case 'start': {
       if (!idle) return null;
-      const { tool, startedFrom, cannotStop } = event;
+      const { tool, startedFrom, download, cannotStop } = event;
       return {
         state: 'preparing',
         number: nextNumber(record.number),
         tool,
         ...(startedFrom ? { startedFrom } : {}),
+        ...(download ? { download } : {}),
         ...(cannotStop ? { cannotStop } : {}),
       };
     }
@@ -88,7 +90,7 @@ export function move(
     case 'gone':
       return record.state === 'running'
         ? ended(record, event.result)
-        : record.state === 'ending' && record.terminalId
+        : record.state === 'ending' && (record.terminalId || record.download)
           ? ended(record, { ...event.result, exitCode: null, stopped: true })
           : null;
     case 'unclear':
@@ -105,7 +107,12 @@ export function move(
 }
 
 function ended(
-  { unclear: _known, cannotStop: _over, ...record }: InstallationRecord,
+  {
+    unclear: _known,
+    download: _done,
+    cannotStop: _over,
+    ...record
+  }: InstallationRecord,
   result: InstallationResult,
 ): InstallationRecord {
   return { ...record, state: 'ended', result };
