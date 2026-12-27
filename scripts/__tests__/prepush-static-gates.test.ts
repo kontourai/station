@@ -11,6 +11,7 @@ import {
   STATIC_GATE_INPUT_PREFIXES,
   staticGateInputs,
 } from '../check-prepush-static-gates.mjs';
+import { INDEPENDENT_GATES } from '../independent-gates.mjs';
 
 const makeTempDir = trackTempDirs();
 
@@ -271,21 +272,16 @@ describe('the gate list', () => {
     const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as {
       scripts: Record<string, string>;
     };
-    const chain = manifest.scripts['gate:ui-contracts'];
-    expect(chain, 'gate:ui-contracts is the chain CI runs').toBeTruthy();
-
-    // Resolve each `npm run X` through package.json to the script file it
-    // actually executes, rather than transforming the name — a task whose
-    // name and file diverge would otherwise read as covered.
-    const scriptFile = (command: string): string | undefined =>
-      /node scripts\/([a-z0-9-]+)\.mjs/.exec(command)?.[1];
+    expect(manifest.scripts['gate:ui-contracts']).toBe(
+      'node scripts/independent-gates.mjs gate:ui-contracts',
+    );
     const ciGates = new Set<string>();
-    for (const [, task] of chain.matchAll(/npm run ([a-z0-9:-]+)/g)) {
-      const resolved = scriptFile(manifest.scripts[task!] ?? '');
+    for (const task of INDEPENDENT_GATES['gate:ui-contracts']) {
+      const resolved = /node scripts\/([a-z0-9-]+)\.mjs/.exec(
+        manifest.scripts[task] ?? '',
+      )?.[1];
+      expect(resolved, task).toBeTruthy();
       if (resolved) ciGates.add(resolved);
-    }
-    for (const direct of chain.matchAll(/node scripts\/([a-z0-9-]+)\.mjs/g)) {
-      ciGates.add(direct[1]!);
     }
 
     // The chain has to have been read: an empty set would satisfy the

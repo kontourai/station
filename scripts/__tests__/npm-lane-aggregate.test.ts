@@ -4,6 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
+  INDEPENDENT_GATES,
+  runIndependentGates,
+} from '../independent-gates.mjs';
+import {
   firstLaneDiagnostic,
   mapWithConcurrency,
   planConcurrency,
@@ -19,6 +23,46 @@ function mockChild(): MockChild {
   child.stderr = new EventEmitter();
   return child;
 }
+
+describe('independent verification gates', () => {
+  test.each(Object.entries(INDEPENDENT_GATES))(
+    '%s reports the first and last failures after every gate runs once in order',
+    async (group, members) => {
+      const started: string[] = [];
+      const summary: string[] = [];
+      const failed = [members[0], members.at(-1)];
+      let active = 0;
+      let peak = 0;
+      const spawnFn = (_bin: string, args: string[]) => {
+        const script = args[2]!;
+        started.push(script);
+        peak = Math.max(peak, ++active);
+        const child = mockChild();
+        queueMicrotask(() => {
+          active--;
+          child.emit('close', failed.includes(script) ? 1 : 0);
+        });
+        return child;
+      };
+      const ok = await runIndependentGates(group, {
+        spawnFn,
+        log: () => {},
+        logError: (line: string) => summary.push(line),
+      });
+      expect(started).toEqual(members);
+      expect(new Set(started).size).toBe(members.length);
+      expect(peak).toBe(1);
+      expect(ok).toBe(false);
+      expect(summary).toEqual([
+        `FAIL: ${group} -- 2 lane(s) failed: ${failed.join(', ')}`,
+      ]);
+    },
+  );
+
+  test('a missing group cannot report success', () => {
+    expect(() => runIndependentGates('missing')).toThrow('Unknown gate group');
+  });
+});
 
 describe('planConcurrency', () => {
   test('never exceeds the requested concurrency, the CPU count, or the lane count', () => {
