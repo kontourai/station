@@ -5917,13 +5917,15 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   text-overflow: ellipsis;
 }
 
-/* In a narrow window the page's name, or the word that says Station isn't
-   connected, needs the bar's room: search is its glyph there, and a trail of
-   three starts at the list the page belongs to. */
+/* In a narrow window the page's name needs the bar's room: search is its glyph
+   there, and a trail of three starts at the list the page belongs to. */
 @media (min-width: 769px) and (max-width: 1000px) {
+  .app-toolbar {
+    gap: var(--k-space-2);
+  }
+
   .app-toolbar:has(
-      .app-toolbar__breadcrumb:not(.app-toolbar__breadcrumb--project),
-      .app-toolbar__conn-state
+      .app-toolbar__breadcrumb:not(.app-toolbar__breadcrumb--project)
     )
     .app-toolbar__palette-entry:not(.app-toolbar__palette-entry--compact) {
     flex: none;
@@ -5934,14 +5936,42 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   }
 
   .app-toolbar:has(
-      .app-toolbar__breadcrumb:not(.app-toolbar__breadcrumb--project),
-      .app-toolbar__conn-state
+      .app-toolbar__breadcrumb:not(.app-toolbar__breadcrumb--project)
     )
     :is(.app-toolbar__palette-entry-label, .app-toolbar__palette-entry-chord),
   .app-toolbar__breadcrumb-link:has(~ .app-toolbar__breadcrumb-link),
   .app-toolbar__breadcrumb-link:has(~ .app-toolbar__breadcrumb-link)
     + .app-toolbar__breadcrumb-sep {
     display: none;
+  }
+
+  /* While the Station isn't connected, the word for it stands in the place of
+     the Station's name, which keeps its width: a short drop moves nothing. The
+     name is still in the button's hint, its spoken name and its menu. */
+  .app-toolbar__conn-label {
+    min-inline-size: 5.75rem;
+  }
+
+  .app-toolbar__conn:has(> .app-toolbar__conn-state) {
+    display: inline-grid;
+    grid-auto-flow: column;
+  }
+
+  .app-toolbar__conn > :is(.app-toolbar__conn-label, .app-toolbar__conn-state) {
+    grid-area: 1 / 2;
+    text-align: start;
+  }
+
+  .app-toolbar__conn-label:has(~ .app-toolbar__conn-state) {
+    visibility: hidden;
+  }
+
+  /* Also beside the Windows buttons, where a narrow bar drops the word. */
+  :root
+    .app-toolbar
+    .app-toolbar__conn.app-toolbar__conn
+    > .app-toolbar__conn-state {
+    display: block;
   }
 }
 
