@@ -1241,6 +1241,44 @@ for (const width of [390, 1440]) {
   });
 }
 
+for (const width of [390, 1440])
+  test(`a chat that failed needs you, and does not stand under Finished as well, at ${width}px`, async ({
+    page,
+  }) => {
+    const failed = 'Check links in the docs';
+    await openHome(page, {
+      width,
+      sessions: calmWork.sessions.map((one) =>
+        one.threadId === 's6' ? { ...one, lifecycleState: 'failed' } : one,
+      ),
+      asks: [
+        {
+          id: 'session-failed:s6',
+          kind: 'session-failed',
+          title: failed,
+          body: 'HTTP 500',
+          engine: 'codex',
+          sessionId: 's6',
+          source: { threadId: 's6' },
+          openHref: '/chats/s6',
+          createdAt: at,
+          updatedAt: at,
+        },
+      ],
+    });
+    const needs = part(page, 'Needs you 1');
+    await expect(needs.getByText(failed)).toBeVisible();
+    await expect(needs.getByRole('button', { name: /^See why/ })).toBeVisible();
+    // The chats have answered, so Finished knows what it holds.
+    const finished = part(page, 'Finished');
+    await expect(finished.getByText('Nothing new')).toBeVisible();
+    await expect(finished.getByText(failed)).toHaveCount(0);
+    // The bell says the same number.
+    await expect(
+      page.getByRole('button', { name: /, 1 needs you$/ }),
+    ).toBeVisible();
+  });
+
 for (const width of [390, 1440]) {
   test(`an engine that must be signed in again is asked for once, right there, at ${width}px`, async ({
     page,
