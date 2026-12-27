@@ -5716,7 +5716,11 @@ describe('useCancelMessage', () => {
     });
   });
 
-  afterEach(() => activeChatsStore.removeChat(sessionId));
+  afterEach(() => {
+    activeChatsStore.removeChat(sessionId);
+    // Server activity survives closing a chat and is reused when it reopens.
+    activeChatsStore.clearAllConversationActivity();
+  });
 
   it('interrupts the server turn before aborting the local stream', async () => {
     const { result } = renderHook(() => useCancelMessage('http://api.test'));
