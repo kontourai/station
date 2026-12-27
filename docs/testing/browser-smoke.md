@@ -74,13 +74,12 @@ own assertions before treating the lane as general browser-health coverage.
 health policy for every admitted journey, including expected connection refusals.
 
 The runner uses one worker and zero Playwright retries. The
-[required CI step](../../.github/workflows/ci.yml) has a twelve-minute timeout:
-with the Inbox spec it takes about 8 minutes on GitHub's slowest recent runs;
-the local command does not impose that aggregate deadline. Test-specific
-timeouts and bounded retries through product controls still apply. A failure
-blocks the lane; rerunning until green is not the flake policy. CI attempts to
-retain reports, traces, and failure screenshots for 14 days, but artifact
-upload is allowed to fail without changing the test verdict.
+[required CI step](../../.github/workflows/ci.yml) allows 18 minutes for the
+browser journeys within the 61-minute statics job. The local command has no
+aggregate deadline. Test-specific timeouts and bounded retries through product
+controls still apply. A failure blocks the lane. Diagnose the cause before
+rerunning it. CI attempts to retain reports, traces, and failure screenshots
+for 14 days, but artifact upload can fail without changing the test verdict.
 
 ## Verification and flake checks
 
