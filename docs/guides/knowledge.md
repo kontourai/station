@@ -1659,6 +1659,8 @@ Those require their own configured service or device observation.
 
 ## Reviewed learning lifecycle
 
+Lessons need a Station on Mac or Linux. On Windows, Station doesn't offer them.
+
 With **Learning lifecycle review** enabled, open a done Task and find
 **Lessons for the Project**. Choose **Review as learning** on a standing
 decision or dead end. **Promote** writes a separate raw knowledge record.

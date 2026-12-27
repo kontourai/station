@@ -1,0 +1,7 @@
+{
+  "revision": "922215c034d1b12f7b7ea92a6e3fbc981768a20d",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Added that lessons need a Station on Mac or Linux; read the lifecycle section against learning-review-runtime.ts, which binds no preview on Windows.","inputs":["docs/guides/knowledge.md"]}
+  ]
+}
