@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { StationConnection } from '../connections/station-connection';
 import { chatBelongsToStation } from '../connections/station-state';
 import {
@@ -53,7 +54,7 @@ export function reportReloadSendsWaiting(
   notice: string,
   connection?: StationConnection,
 ): void {
-  const content = `${notice} Your message waits in this browser and goes out then.`;
+  const content = `${notice} Your message waits ${currentDeviceNoun().location} and goes out then.`;
   for (const [sessionId, chat] of Object.entries(
     activeChatsStore.getSnapshot(),
   )) {
