@@ -132,7 +132,11 @@ export const DocumentGlyph = /* @__PURE__ */ glyph(
 export const EditGlyph = /* @__PURE__ */ glyph(
   'm3 11-.5 2.5L5 13l7.5-7.5-2-2L3 11Zm6.5-6.5 2 2',
 );
+/** A processor for a generic engine. The bolt identifies Full access only. */
 export const EngineGlyph = /* @__PURE__ */ glyph(
+  'M4 3.5h8a.5.5 0 0 1 .5.5v8a.5.5 0 0 1-.5.5H4a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5ZM6 1.5v2m4-2v2m-4 9v2m4-2v2M1.5 6h2m-2 4h2m9-4h2m-2 4h2M7 7h2v2H7Z',
+);
+export const FullAccessGlyph = /* @__PURE__ */ glyph(
   'm9 1.8-6 7h4l-1 5.4 7-8H9l0-4.4Z',
 );
 /** An arrow leaving a box: opens on the forge, in the browser. */

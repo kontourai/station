@@ -5643,8 +5643,7 @@ test('mobile model provider filters keep a non-overlapping horizontal rail (#226
   expect(modelHit).toBe(true);
   await modelButton.click();
 
-  // #2266: the filters (now the Agent rail) never overlap the models they
-  // filter, even in a short phone sheet.
+  // #2266: the named agent stays above its models even in a short sheet.
   const picker = modelPicker(page);
   const agentRail = picker.getByRole('navigation', { name: 'Agents' });
   const models = picker.getByRole('region', { name: 'Models', exact: true });
@@ -5654,12 +5653,14 @@ test('mobile model provider filters keep a non-overlapping horizontal rail (#226
   });
   await expect(agentRail).toBeVisible();
   await expect(sonnet).toBeVisible();
+  await settleModelPicker(picker);
   const railBox = (await agentRail.boundingBox())!;
   const modelsBox = (await models.boundingBox())!;
-  expect(railBox.x + railBox.width).toBeLessThanOrEqual(modelsBox.x + 0.5);
+  await expect(agentRail.getByText('Station', { exact: true })).toBeVisible();
+  expect(railBox.y + railBox.height).toBeLessThanOrEqual(modelsBox.y + 0.5);
   for (const button of await agentRail.getByRole('button').all()) {
     const box = (await button.boundingBox())!;
-    expect(box.x + box.width).toBeLessThanOrEqual(modelsBox.x + 0.5);
+    expect(box.y + box.height).toBeLessThanOrEqual(modelsBox.y + 0.5);
   }
   const remembered = page.waitForResponse(
     (response) =>
