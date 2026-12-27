@@ -1,4 +1,4 @@
-import { isCodingApp } from '@kontourai/station-contracts/agent-identity';
+import { isDetectedEngineApp } from '@kontourai/station-contracts/agent-identity';
 import {
   type ConnectionConfig,
   EXECUTION_MODE,
@@ -176,7 +176,7 @@ export function useAgentModelCatalog({
         }));
       };
       const defaults = describe(profile, false);
-      if (isCodingApp(profile)) return defaults;
+      if (isDetectedEngineApp(profile)) return defaults;
       const boundConnection = profile.execution?.agentConnectionId;
       const alternatives = agents.filter(
         (binding) =>

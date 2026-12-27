@@ -1921,7 +1921,9 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   states it on its own line. The model list shows the connection and any change of engine
   ("Agent default: …" or "Next turn on …") for the active agent. The routine
   engine name remains available to screen readers. Browsing another agent
-  hides the active session's note. When a coding app has no matching model,
+  hides the active session's note and its **Default for new chats** line.
+  Returning to the chat's agent restores its default in that agent's own
+  model names. When a coding app has no matching model,
   the picker can open a matching app’s list without choosing a model. Saving a
   model choice says "Model selected" while the engine has yet to serve a turn.
   Once the Session's

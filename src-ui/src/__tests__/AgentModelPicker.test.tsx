@@ -199,11 +199,13 @@ test('an engine without its own mark keeps its name without a substitute badge',
   });
   const notes = screen.getByRole('button', { name: 'Release notes' });
   expect(notes.getAttribute('aria-description')).toBe('Local engine');
-  expect(notes.querySelector('.agent-model-picker__badge')).toBeNull();
+  expect(notes.querySelector('.agent-model-picker__engine-mark')).toBeNull();
   expect(
     screen
       .getByRole('button', { name: 'Release writer' })
-      .querySelector('.agent-model-picker__badge[data-brand-key="codex"]'),
+      .querySelector(
+        '.agent-model-picker__engine-mark[data-brand-key="codex"]',
+      ),
   ).toBeTruthy();
 });
 
@@ -419,6 +421,24 @@ test('a search can open the matching app without selecting its model or changing
   expect(screen.queryByRole('button', { name: 'Opus' })).toBeNull();
   expect(screen.queryByText('Current engine: Codex')).toBeNull();
   expect(document.activeElement).toBe(search);
+  expect(onSelect).not.toHaveBeenCalled();
+});
+
+test('the new-chat default stays with its agent while browsing another list', () => {
+  // Both agents have a model with id "main", but give it different names.
+  const { onSelect } = mount({
+    defaultAgentSlug: 'station',
+    defaultForNewChats: 'main',
+  });
+  const options = screen.getByRole('complementary', { name: 'Model options' });
+  const note = () =>
+    within(options).getByText('Default for new chats · Main model');
+  expect(note().hasAttribute('aria-hidden')).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Station Assistant' }));
+  expect(screen.getByRole('button', { name: 'Remote model' })).toBeTruthy();
+  expect(note().getAttribute('aria-hidden')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: 'Codex' }));
+  expect(note().hasAttribute('aria-hidden')).toBe(false);
   expect(onSelect).not.toHaveBeenCalled();
 });
 

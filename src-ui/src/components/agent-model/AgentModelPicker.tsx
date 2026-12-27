@@ -1,5 +1,5 @@
 import {
-  isCodingApp,
+  isDetectedEngineApp,
   isStationAgentIdentity,
 } from '@kontourai/station-contracts/agent-identity';
 import { curatedModelIdentityByCanonicalId } from '@kontourai/station-contracts/model-inventory';
@@ -105,7 +105,7 @@ function moveFocus(event: KeyboardEvent<HTMLElement>, selector: string) {
 }
 
 function AgentPicture({ entry }: { entry: AgentModelEntry }) {
-  const app = isCodingApp(entry);
+  const app = isDetectedEngineApp(entry);
   const station = isStationAgentIdentity(entry.slug);
   const engine =
     !entry.engineId || entry.engineId === 'acp'
@@ -131,7 +131,7 @@ function AgentPicture({ entry }: { entry: AgentModelEntry }) {
         hasBundledEngineMark(engine) &&
         !sameEngineMark(explicit, engine) && (
           <BrandIcon
-            className="agent-model-picker__badge"
+            className="agent-model-picker__engine-mark"
             name={entry.engineDisplayName ?? engine}
             engineId={engine}
             size={18}
@@ -307,7 +307,7 @@ export function AgentModelPicker({
   const viewedReason = viewed && agentUnavailableReason(viewed);
   const candidates = !profile
     ? []
-    : collections && !isCodingApp(profile)
+    : collections && !isDetectedEngineApp(profile)
       ? entries.flatMap((entry) => entry.models)
       : profile.models;
   const hiddenCount = candidates.filter((model) =>
@@ -321,11 +321,11 @@ export function AgentModelPicker({
     !stale &&
     !visible.length &&
     profile &&
-    isCodingApp(profile)
+    isDetectedEngineApp(profile)
       ? agents.find(
           (entry) =>
             entry.slug !== profile.slug &&
-            isCodingApp(entry) &&
+            isDetectedEngineApp(entry) &&
             entry.available !== false &&
             visibleModelChoices(entry.models, filters, query).some(
               (model) => model.available !== false,
@@ -631,7 +631,7 @@ export function AgentModelPicker({
             const divider =
               !paired &&
               previous &&
-              isCodingApp(previous) !== isCodingApp(entry);
+              isDetectedEngineApp(previous) !== isDetectedEngineApp(entry);
             const canExpand = collapsed && !collections;
             return (
               <div key={entry.slug}>
@@ -644,7 +644,9 @@ export function AgentModelPicker({
                   aria-current={entry.slug === agentSlug}
                   aria-label={entry.name}
                   aria-description={
-                    isCodingApp(entry) ? undefined : entry.engineDisplayName
+                    isDetectedEngineApp(entry)
+                      ? undefined
+                      : entry.engineDisplayName
                   }
                   aria-expanded={
                     compact &&
@@ -815,7 +817,7 @@ export function AgentModelPicker({
               label={
                 !query.trim()
                   ? 'No models available'
-                  : profile && isCodingApp(profile)
+                  : profile && isDetectedEngineApp(profile)
                     ? `No model called “${query.trim()}” in ${profile.name}.`
                     : 'No matching models'
               }
@@ -826,7 +828,8 @@ export function AgentModelPicker({
               action={
                 elsewhere ? (
                   <Button
-                    variant="link"
+                    variant="ghost"
+                    tone="link"
                     onClick={() => {
                       setViewedSlug(elsewhere.slug);
                       setRailFocus(elsewhere.slug);
@@ -878,13 +881,12 @@ export function AgentModelPicker({
             aria-label="Model options"
           >
             {defaultForNewChats && (
-              <small className="agent-model-picker__meta-note">
+              <small
+                className="agent-model-picker__meta-note"
+                aria-hidden={viewed?.slug !== agentSlug || undefined}
+              >
                 Default for new chats ·{' '}
-                {modelIdentityLabel(
-                  defaultForNewChats,
-                  entries.find((entry) => entry.slug === defaultAgentSlug)
-                    ?.models ?? selectedAgent?.models,
-                )}
+                {modelIdentityLabel(defaultForNewChats, selectedAgent?.models)}
               </small>
             )}
             {optionFields('options')}

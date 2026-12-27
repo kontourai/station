@@ -17,7 +17,7 @@ An absent Codex tier leaves the session's speed unchanged on continuation;
 `serviceTier: null` explicitly clears it. Legacy `fastMode: false` supplies no
 override. Catalog defaults describe the model, not local CLI configuration.
 
-`isCodingApp` in [agent-identity.ts](../../packages/contracts/src/agent-identity.ts)
+`isDetectedEngineApp` in [agent-identity.ts](../../packages/contracts/src/agent-identity.ts)
 identifies detected coding apps before and after Station writes an agent
 file. An authored agent can share an app’s name or serve as the default
 for an engine. Neither makes it a coding app. Station’s own agent is

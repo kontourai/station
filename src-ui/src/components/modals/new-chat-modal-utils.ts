@@ -7,7 +7,7 @@ function repositoryLabel(remote: string): string {
 
 import type { AgentId } from '@kontourai/station-contracts/agent-identity';
 import {
-  isCodingApp,
+  isDetectedEngineApp,
   isEngineProvenanceAgent,
   isStationAgentIdentity,
 } from '@kontourai/station-contracts/agent-identity';
@@ -532,7 +532,7 @@ export function aliasFoldedAway(
     if (agent.engineDefault || !connectionId) continue;
     anyBound.add(connectionId);
     // Station's own Agent may run on an engine; it doesn't stand for it.
-    if (isCodingApp(agent)) engineOwned.add(connectionId);
+    if (isDetectedEngineApp(agent)) engineOwned.add(connectionId);
   }
   return (agent) => {
     const connectionId = agent.execution?.agentConnectionId;
@@ -887,7 +887,7 @@ export function buildNewChatModalViewModel({
       note: 'Work on code in a folder',
       // Not Station's lightning mark: two groups under one icon read as one.
       glyph: 'code',
-      agents: ordered.filter(isCodingApp),
+      agents: ordered.filter(isDetectedEngineApp),
     },
     {
       label: 'My agents',
