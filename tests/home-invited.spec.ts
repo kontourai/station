@@ -97,6 +97,8 @@ async function openHome(
     tasks?: () => typeof TASKS;
     /** The channels with something unread, by Project. */
     unread?: () => readonly string[];
+    /** Holds every read of Home back until it settles. */
+    wait?: () => Promise<void> | undefined;
     /** Every read of Home is answered with this instead. */
     refusal?: () => number | undefined;
     /** Holds the shared Tasks back until it settles. */
@@ -174,7 +176,8 @@ async function openHome(
   await page.route('**/api/me/notifications**', (route) =>
     route.fulfill(json(options.mentions?.() ?? [MENTION])),
   );
-  await page.route(THEIRS_ANYWHERE, (route) => {
+  await page.route(THEIRS_ANYWHERE, async (route) => {
+    await options.wait?.();
     const status = options.refusal?.();
     return status
       ? route.fulfill({
@@ -384,7 +387,7 @@ for (const width of [390, 1440])
     await expect(forYou.getByRole('heading')).toHaveText('For you 2');
     expect(await places()).toEqual(before);
 
-    await forYou.getByRole('button', { name: 'Show all 2' }).click();
+    await forYou.getByRole('button', { name: '1 new: show all 2' }).click();
     await expect(
       forYou.getByText('Noor mentioned you in #general'),
     ).toBeVisible();
@@ -395,6 +398,65 @@ for (const width of [390, 1440])
       mine.getByRole('list', { name: 'Shared Tasks in Acme Web' }),
     ).toHaveText(/^Translate the menu.*Ship the new cart.*Audit the images/s);
   });
+
+test('all of it is read together, and none twice while an answer is on its way', async ({
+  page,
+}) => {
+  let slow: Promise<void> | undefined;
+  let answer = () => {};
+  const open = new Map<string, number>();
+  const twice = new Set<string>();
+  const count = (url: string, by: number) => {
+    const { pathname } = new URL(url);
+    if (!THEIRS.test(pathname)) return;
+    const running = (open.get(pathname) ?? 0) + by;
+    open.set(pathname, running);
+    if (running > 1) twice.add(pathname);
+  };
+  await page.clock.install();
+  const asked = await openHome(page, { width: 1440, wait: () => slow });
+  await expect(home(page).getByText('New in #general')).toBeVisible();
+  await page.waitForLoadState('networkidle').catch(() => {});
+  page.on('request', (request) => count(request.url(), 1));
+  page.on('requestfinished', (request) => count(request.url(), -1));
+  page.on('requestfailed', (request) => count(request.url(), -1));
+
+  slow = new Promise((resolve) => {
+    answer = resolve;
+  });
+  asked.length = 0;
+  await page.clock.runFor(30_000);
+  const together = [
+    '/api/me/notifications',
+    '/api/projects',
+    '/api/projects/docs/channels',
+    '/api/projects/docs/shared-work',
+    '/api/projects/station/channels',
+    '/api/projects/station/shared-work',
+    '/api/read-markers/summary',
+  ];
+  await expect
+    .poll(() => together.filter((path) => !asked.includes(path)))
+    .toEqual([]);
+  await page.clock.runFor(60_000);
+  expect([...twice]).toEqual([]);
+
+  // Nothing at all while nobody can see the page.
+  slow = undefined;
+  answer();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => 'hidden',
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  asked.length = 0;
+  await page.clock.runFor(90_000);
+  expect(
+    asked.filter((path) => /\/(channels|shared-work)$/.test(path)),
+  ).toEqual([]);
+});
 
 test('a sign-in that ran out empties nothing', async ({ page }) => {
   let status: number | undefined;

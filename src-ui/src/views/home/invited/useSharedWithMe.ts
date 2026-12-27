@@ -122,6 +122,7 @@ export function useSharedWithMe(limit: number, also: () => void) {
   // The page says that what is shared appears by itself.
   const { since, lookNow } = useLookAgain(() => {
     if (!scope?.isCurrent()) return;
+    // A read that has not answered yet is not sent a second time.
     for (const read of [list, ...channels, ...tasks])
       void read.refetch({ cancelRefetch: false });
     if (targets.length > 0) void summary.refetch({ cancelRefetch: false });
@@ -139,7 +140,7 @@ export function useSharedWithMe(limit: number, also: () => void) {
   const goneKey = gone.join();
   const { refetch } = list;
   useEffect(() => {
-    if (goneKey) void refetch();
+    if (goneKey) void refetch({ cancelRefetch: false });
   }, [goneKey, refetch]);
 
   const known = projects !== undefined;
@@ -229,6 +230,6 @@ export function useSharedWithMe(limit: number, also: () => void) {
     nameOf: (slug: unknown) =>
       projects?.find((project) => project.slug === slug)?.name,
     failed: list.isError && !known,
-    retry: () => void refetch(),
+    retry: () => void refetch({ cancelRefetch: false }),
   };
 }
