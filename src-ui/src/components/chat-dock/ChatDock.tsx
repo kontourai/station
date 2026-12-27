@@ -3309,24 +3309,25 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           contextBoundaryStatus: contextBoundaryLabel,
         }
       : undefined;
+  const commandLauncherModelId =
+    chatInput.currentModel ?? activeSession?.model ?? agentDefaultModelId;
   const commandLauncherContext = useMemo(
     () => ({
       project: sessionProjectName,
       agent:
         activeSession?.agentName ||
         agents.find((agent) => agent.slug === activeSession?.agentSlug)?.name,
-      model:
-        chatInput.currentModel ?? activeSession?.model ?? agentDefaultModelId,
+      model: commandLauncherModelId && modelName(commandLauncherModelId),
       mode: effectiveDockSlotPlacement,
       attachments: chatInput.attachments.map((attachment) => attachment.name),
     }),
     [
       activeSession,
-      agentDefaultModelId,
       agents,
       chatInput.attachments,
-      chatInput.currentModel,
+      commandLauncherModelId,
       effectiveDockSlotPlacement,
+      modelName,
       sessionProjectName,
     ],
   );
