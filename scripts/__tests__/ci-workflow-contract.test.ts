@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { posix, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { load } from 'js-yaml';
+import ts from 'typescript-api';
 import { describe, expect, it, vi } from 'vitest';
 // The gate declares the reviewed capacity-action commit; this test reads it
 // rather than restating it. When those were two literals they drifted (#3443
@@ -47,6 +48,25 @@ import {
 } from '../verification-lanes.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
+
+// The status publishers run before dependency installation. Follow their
+// imports so adding a helper also requires updating the sparse checkout.
+function policyCheckoutPaths(policy: string) {
+  const paths = new Set(['/.nvmrc']);
+  function visit(file: string) {
+    if (paths.has(file)) return;
+    paths.add(file);
+    const source = readFileSync(resolve(root, file.slice(1)), 'utf8');
+    for (const { fileName } of ts.preProcessFile(source, true, true)
+      .importedFiles) {
+      if (fileName.startsWith('node:')) continue;
+      expect(fileName, file).toMatch(/^\.\.?\//);
+      visit(posix.join(posix.dirname(file), fileName));
+    }
+  }
+  visit(`/scripts/${policy}.mjs`);
+  return [...paths].sort();
+}
 
 function workflow(name: string) {
   return resolveReviewedRunners(
@@ -361,6 +381,81 @@ describe('CI verification workflow contracts', () => {
         ).toContain(name);
       }
     }
+  });
+
+  it('bounds stalled Git transfers on each required workflow checkout', () => {
+    type Step = {
+      uses?: string;
+      env?: Record<string, string>;
+      'timeout-minutes'?: number;
+      'continue-on-error'?: boolean;
+      with?: Record<string, unknown>;
+    };
+    type Job = Step & { steps?: Step[] };
+    const workflows = new Set([
+      'ci.yml',
+      'source-verification-policy.yml',
+      'build-ios.yml',
+      'windows-pr-verification.yml',
+      'security-analysis.yml',
+    ]);
+    const policies = new Map([
+      ['ci.yml#pr-title', 'pr-title-check'],
+      ['ci.yml#merge-queue-regression', 'source-verification-policy'],
+      [
+        'source-verification-policy.yml#reconcile',
+        'source-verification-policy',
+      ],
+    ]);
+    for (const { file, document } of readWorkflowDocuments({
+      asWritten: true,
+    })) {
+      const name = posix.basename(file);
+      if (!workflows.has(name)) continue;
+      const workflow = document as Step & { jobs: Record<string, Job> };
+      const checkScope = (scope: Step) => {
+        expect(scope.env ?? {}, file).not.toHaveProperty(
+          'GIT_HTTP_LOW_SPEED_LIMIT',
+        );
+        expect(scope.env ?? {}, file).not.toHaveProperty(
+          'GIT_HTTP_LOW_SPEED_TIME',
+        );
+      };
+      checkScope(workflow);
+      for (const [id, job] of Object.entries(workflow.jobs)) {
+        checkScope(job);
+        const label = `${name}#${id}`;
+        for (const step of job.steps ?? []) {
+          if (!step.uses?.includes('/checkout@')) {
+            checkScope(step);
+            continue;
+          }
+          workflows.delete(name);
+          const tail = id === 'merge-queue-regression';
+          expect(step.env, label).toMatchObject({
+            GIT_HTTP_LOW_SPEED_LIMIT: '1',
+            GIT_HTTP_LOW_SPEED_TIME: '60',
+          });
+          expect(step['timeout-minutes'], label).toBe(tail ? 4 : 5);
+          expect(job['timeout-minutes'], label).toBeGreaterThanOrEqual(
+            tail ? 6 : 8,
+          );
+          expect(step['continue-on-error'], label).toBeUndefined();
+          expect(step.with?.['persist-credentials'], label).toBe(false);
+          const policy = policies.get(label);
+          if (!policy) continue;
+          policies.delete(label);
+          expect(step.with?.['fetch-depth'], label).toBe(1);
+          expect(step.with?.['sparse-checkout-cone-mode'], label).toBe(false);
+          const paths = String(step.with?.['sparse-checkout'])
+            .trim()
+            .split('\n');
+          expect(paths.sort(), label).toEqual(policyCheckoutPaths(policy));
+        }
+      }
+    }
+    expect([...workflows]).toEqual([]);
+    expect([...policies.keys()]).toEqual([]);
   });
 
   it('keeps always-on secret scanning independent from heavy CI concurrency', () => {
@@ -2308,7 +2403,7 @@ describe('CI verification workflow contracts', () => {
     // the lane alone lets a job be killed before the coordinator's own
     // deadline fires and writes its receipt, so each fence must contain the
     // lane's budget, every other step's own bound, and the unbounded
-    // setup/post steps (checkout, dependencies:ci, build:ui, ...; ~2 minutes
+    // setup/post steps (dependencies:ci, build:ui, ...; ~2 minutes
     // observed across 88 hosted fast-checks runs, budgeted at three). Jobs
     // are found by what they run, not by name, so a new caller (fork-smoke
     // was the one first missed) is covered without editing this test.

@@ -3655,6 +3655,15 @@ already on the base cannot fail it. The separately required
 `fast-checks` owns affected tests, fixed invariants, all typecheck lanes and
 critical browser smoke; security and relevant platform checks remain required.
 
+Required Station workflows give checkout five minutes. Git stops a transfer
+that averages less than one byte per second for a minute so the checkout
+action can retry. These settings apply only to the checkout step. The title
+publisher and source reconciler have eight minutes each. They fetch one
+revision and use sparse checkout for `.nvmrc`, the policy script and its
+imports. The final merge queue job uses the same sparse source policy with
+a four-minute checkout limit, leaving two of its six minutes for setup and
+publication. Jobs that compare revisions still fetch full history.
+
 On each merge-queue candidate, `fast-checks-plan` computes one affected-test
 plan against the queue base. The decision consumes those same local bytes;
 test shards consume that run's uploaded plan. There is no second planner or
@@ -4416,8 +4425,8 @@ and publishes source status. Charging those fences gives about 106 minutes
 with measured setup and 119 with five minutes of setup, assuming the other prerequisites
 finish in time. Runner queueing is excluded from every figure, and the
 eight-minute actionlint producer, which runs alongside the planner, can become
-the longer prerequisite. The twenty-minute shard budget, not the 70-minute job
-fence, bounds the test run of a wave, but a shard job's setup can exceed five
+the longer prerequisite. Shard jobs have a 75-minute limit. The test run of
+each wave has a twenty-minute budget, but setup can exceed five
 minutes under the existing install and Chromium step limits, and waiting for a
 hosted runner is the one term the arithmetic cannot bound. The 2,758-file plan
 takes two waves. Hosted runs must establish the actual timing and savings; an
