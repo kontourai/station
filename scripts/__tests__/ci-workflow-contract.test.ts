@@ -399,6 +399,10 @@ describe('CI verification workflow contracts', () => {
       'windows-pr-verification.yml',
       'security-analysis.yml',
     ]);
+    const limits = new Map<string, [number, number]>([
+      ['ci.yml#merge-queue-regression', [4, 6]],
+      ['windows-pr-verification.yml#windows-pr-portable', [30, 75]],
+    ]);
     const policies = new Map([
       ['ci.yml#pr-title', 'pr-title-check'],
       ['ci.yml#merge-queue-regression', 'source-verification-policy'],
@@ -431,14 +435,14 @@ describe('CI verification workflow contracts', () => {
             continue;
           }
           workflows.delete(name);
-          const tail = id === 'merge-queue-regression';
+          const [checkoutMinutes, jobMinutes] = limits.get(label) ?? [5, 8];
           expect(step.env, label).toMatchObject({
             GIT_HTTP_LOW_SPEED_LIMIT: '1',
             GIT_HTTP_LOW_SPEED_TIME: '60',
           });
-          expect(step['timeout-minutes'], label).toBe(tail ? 4 : 5);
+          expect(step['timeout-minutes'], label).toBe(checkoutMinutes);
           expect(job['timeout-minutes'], label).toBeGreaterThanOrEqual(
-            tail ? 6 : 8,
+            jobMinutes,
           );
           expect(step['continue-on-error'], label).toBeUndefined();
           expect(step.with?.['persist-credentials'], label).toBe(false);

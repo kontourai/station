@@ -3655,7 +3655,10 @@ already on the base cannot fail it. The separately required
 `fast-checks` owns affected tests, fixed invariants, all typecheck lanes and
 critical browser smoke; security and relevant platform checks remain required.
 
-Required Station workflows give checkout five minutes. Git stops a transfer
+Most required Station checkout steps have a five-minute limit. The Windows
+portable floor allows 30 minutes for full history within a 75-minute job.
+[One successful Windows checkout](https://github.com/kontourai/station/actions/runs/52041594201/job/160911332236)
+took 24 minutes and 30 seconds. On all these runners Git stops a transfer
 that averages less than one byte per second for a minute so the checkout
 action can retry. These settings apply only to the checkout step. The title
 publisher and source reconciler have eight minutes each. They fetch one
