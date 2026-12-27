@@ -1,0 +1,9 @@
+{
+  "revision": "edbdb944a32b00e53caa336b5be4acee7dc79103",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"The decision points to the Session API page for the send receipt. The page's changed sentence only adds a field of the confinement record on Linux.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The page cites the Session API for how stored content is read back. The changed sentence is about the confinement record of a start and touches none of it.","inputs":["docs/design/event-content-spill.md","docs/reference/session-api.md"]}
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "revision": "af323f5bb7e4a00a4a0eabd7c04f780d17b72fb0",
+
+  "notes": [
+    {"path":"README.md","note":"The optional companion declaration leaves plugin setup, installation and recovery entry points in the plugin guide unchanged.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"The native app uses the existing plugin renderer declaration for an opt-in external service. It adds no SDK operations, provider grants or required slots.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"PluginFrameHost still uses the frame adapter for bundle components. The new private app frame has only a readiness message and receives no pane host.","inputs":["docs/design/pane-host-contract.md","src-ui/src/components/plugins/PluginFrameHost.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked parsing of the optional port on plugin components. Placement, modes and saved instances retain the same selection and layout rules.","inputs":["docs/design/placement.md","packages/contracts/src/workspace-pane.ts"]},
+
+    {"path":"docs/design/plugin-authority-model.md","note":"The native branch runs after remote extension consent and uses the parsed manifest and current registration. The shell does not forward a bearer or grant to the app. Bundle execution and digest grants are unchanged.","inputs":["docs/design/plugin-authority-model.md","src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Verified that the new framed destination receives no nonce or Station credential. Existing extension consent, source checks and distribution decisions remain in effect.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/glossary.md","note":"The contract table adds a pointer to a field on the existing pane descriptor. The meanings of pane, renderer, connection and extension consent stay the same.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/android-build.md","note":"The companion path requires the tauri scheme on localhost. Android transport, build, plugin bridge and media intake are unchanged.","inputs":["docs/guides/android-build.md","src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked pinned and injected delivery against registry selection. The private service path is limited to isolated paired profiles and does not change local bundle URLs or build inputs.","inputs":["docs/guides/desktop-build.md","src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"No change to supervised Station processes, tray controls or log delivery. Companion panes open from an admitted remote plugin declaration in the UI.","inputs":["docs/guides/desktop-tray.md","src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The integration links still route to the plugin guide and the contract index. The new app owns its own sign-in and exposes no additional Station API.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Traced the optional port through parsing, the installed plugin inventory and the consented native registry. Exercised the lazy host, readiness checks, seller approval, and closing in an isolated simulator WebView. This did not exercise a packaged Station installation.","inputs":["docs/guides/plugins.md","src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The declared port belongs to the separately hosted application on the selected HTTPS host. It allocates no Station listener and cannot use the selected Station port.","inputs":["docs/guides/release-channel-ports.md","src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/workspace-pane-authoring.md","note":"The contract retains the plugin-component renderer, exact contribution binding and placement. The optional port only affects delivery on eligible paired hosts and does not extend the related-pane capability.","inputs":["docs/guides/workspace-pane-authoring.md","packages/contracts/src/workspace-pane.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the workspace-pane subpath and the parser restriction to plugin provenance, component renderers and integer ports from 1024 through 65535. The linked guide describes the paired host checks.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Confirmed the companion path supplies no SDK bridge. Ordinary bundle and skill-experience frames retain their existing SDK and authorization paths.","inputs":["docs/reference/sdk.md","src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The branch is confined to isolated layout registration and does not change shared dependencies, in-process activation or registration readiness.","inputs":["docs/reference/shared.md","src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The existing manifest examples need no port field. Confirmed the shipped manual still compiles with all 150 topics.","inputs":["docs/reference/station-docs.md","packages/contracts/src/workspace-pane.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The guide now covers an optional plugin sign-in after installation. Getting started, connecting and first-run choices are unchanged.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]},
+
+    {"path":"examples/elevenlabs-voice/README.md","note":"No companion pane is declared by the voice provider. Installation and provider grants retain the existing path.","inputs":["examples/elevenlabs-voice/README.md","src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Provider-only entries have no client pane. Registry selection for a declared component has no effect on these providers.","inputs":["examples/shared-providers/README.md","src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The new reference entry documents the existing workspace-pane subpath and retains the domain-specific import and compatibility guidance.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

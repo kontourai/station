@@ -14,6 +14,7 @@ import {
 } from '@kontourai/station-supervisor/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  bootProgress,
   closeStableListener,
   DIRECT_LISTENER_LINK,
   type DrainRequest,
@@ -494,6 +495,47 @@ describe('drain', () => {
     expect(upgraded.destroyed).toBe(false);
   });
 
+  it('lets a last word leave before the event streams end, whatever another one does', async () => {
+    const channel = new FakeChannel();
+    const link = await promoted(channel, [], {}, { drainIdleGraceMs: 100 });
+    let events: http.ServerResponse | undefined;
+    const server = track(
+      http.createServer((_req, res) => {
+        res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+        res.write('data: hello\n\n');
+        events = res;
+      }),
+    );
+    const { port } = await link.listen('api', server, { port: 0, host: HOST });
+    link.beforeEventStreamsEnd(() => {
+      throw new Error('no word');
+    });
+    const forgotten = vi.fn(() => true);
+    link.beforeEventStreamsEnd(forgotten)();
+    link.beforeEventStreamsEnd(() => {
+      // As an event stream writes: not before the next turn of the loop.
+      setImmediate(() => events?.write('data: updating\n\n'));
+      return true;
+    });
+    const body = new Promise<string>((resolve) => {
+      http.get({ host: HOST, port, agent: false }, (res) => {
+        let text = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk) => {
+          text += chunk;
+        });
+        res.on('end', () => resolve(text));
+      });
+    });
+    await vi.waitFor(() => expect(events).toBeDefined());
+    const drains = vi.fn();
+    link.onDrain(drains);
+    channel.deliver({ type: 'drain', deadlineMs: 10_000 });
+    expect(drains).toHaveBeenCalledOnce();
+    await expect(body).resolves.toBe('data: hello\n\ndata: updating\n\n');
+    expect(forgotten).not.toHaveBeenCalled();
+  });
+
   it('answers a Connection: Upgrade request on a server with no upgrade handler', async () => {
     const channel = new FakeChannel();
     const link = await promoted(channel);
@@ -728,6 +770,23 @@ describe('handoff requests', () => {
     flushed?.(null);
     await pending;
     expect(done).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('progress of a start (protocol 1.5)', () => {
+  afterEach(() => installListenerLink(null));
+
+  it('names each step to the supervisor, and says nothing without one', async () => {
+    bootProgress('apps');
+    const channel = new FakeChannel();
+    installListenerLink(await promoted(channel));
+    const before = channel.sent.length;
+    bootProgress('opening-data', { limitMs: 60_000 });
+    bootProgress('tasks', { done: 40, total: 125 });
+    expect(channel.sent.slice(before).map((entry) => entry.message)).toEqual([
+      { type: 'boot.progress', step: 'opening-data', limitMs: 60_000 },
+      { type: 'boot.progress', step: 'tasks', done: 40, total: 125 },
+    ]);
   });
 });
 

@@ -157,9 +157,11 @@ describe.skipIf(process.platform === 'win32')('a missing shell', () => {
     vi.stubEnv('SHELL', '/no/such/env-shell');
     const directory = makeTempDir('station-missing-shell-');
     // In a home without start files, zsh shows its menu for new users first,
-    // and that takes the command below for an answer.
+    // and that takes the command below for an answer. So does the question a
+    // computer's own zsh files can ask, so zsh skips those.
     const home = makeTempDir('station-shell-home-');
     writeFileSync(join(home, '.zshrc'), '');
+    writeFileSync(join(home, '.zshenv'), 'unsetopt GLOBAL_RCS\n');
     vi.stubEnv('HOME', home);
     vi.stubEnv('ZDOTDIR', home);
     const terminal = await new InProcessShellHost(

@@ -1,3 +1,4 @@
+import { normalize } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   mergeRuntimeACPConnections,
@@ -266,7 +267,9 @@ describe('scheduleRuntimePluginUpdateCheck', () => {
     expect(timers).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(5000);
 
-    expect(checkForUpdates).toHaveBeenCalledWith('/fake/home/plugins');
+    expect(checkForUpdates).toHaveBeenCalledWith(
+      normalize('/fake/home/plugins'),
+    );
     expect(eventBus.emit).toHaveBeenCalledWith('plugins:updates-available', {
       count: 1,
       updates: [{ name: 'plugin-1' }],

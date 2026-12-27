@@ -303,19 +303,18 @@ export const REVIEWED_CAPACITY_REUSABLE_WORKFLOW_REF = `kontourai/.github/.githu
  * this value was restated in two test files, so the gate and the suite
  * asserting it could disagree while both stayed green.
  *
- * Bumped to 28deabbf2 to pick up kontourai/.github#43, which adds
- * `--retry-all-errors` to the gitleaks download. A single TLS reset from the
- * release-asset CDN was failing the job before the fixture ran, turning a
- * caller's `main` red from a network blip with nothing to attribute it to
- * (#1337). `--retry` alone does not cover curl exit 35.
+ * Station run 52011528781 spent the job budget fetching history before
+ * Gitleaks ran. kontourai/.github#82 lets checkout retry a stalled HTTP
+ * fetch. Its follow-up in kontourai/.github#83 limits checkout to five
+ * minutes within the 20-minute job. Both require complete history.
  *
- * Note this is deliberately NOT the same value as
- * `REVIEWED_REUSABLE_CAPACITY_WORKFLOW_SHA` any more. They pin different files
- * in the same repository and shared a commit only because that was its HEAD
- * when both were last reviewed; the capacity workflow is unchanged by #43 and
- * stays at its own reviewed revision. */
+ * Keep the download retries from kontourai/.github#43 too. A TLS reset
+ * from the release CDN can cause curl exit 35, which needs
+ * `--retry-all-errors` (#1337).
+ *
+ * The capacity workflow has its own reviewed revision. */
 export const REVIEWED_SECRET_SCAN_REUSABLE_WORKFLOW_SHA =
-  '28deabbf24f0ab55911d311df5372d30bea0dba4';
+  'd5518fde59f5db68a988703927b2c1a8cff5d013';
 const SECRET_SCAN_WORKFLOW = '.github/workflows/secret-scan.yml';
 const AGENT_CONTEXT_BUDGET_WORKFLOW =
   '.github/workflows/agent-context-budget.yml';
@@ -366,9 +365,9 @@ const MAX_PHYSICAL_HOST_CAPACITY_JOB_TIMEOUT_MINUTES = Math.floor(
 );
 const DESKTOP_WIN_HOST_ID = 'desktop-win';
 const FAST_FEEDBACK_LEASE_WEIGHT = 1;
-// Matches ci.yml's fast-checks fence; raised 45 -> 55 with the fifteen-minute
-// ci:fast budget (#2577).
-export const FAST_CHECKS_JOB_TIMEOUT_MINUTES = 55;
+// The statics job covers checkout, ci:fast, its bounded steps and
+// setup/cleanup: 5 + 5 + 20 + 15 + 18 + 3 minutes.
+export const FAST_CHECKS_JOB_TIMEOUT_MINUTES = 66;
 const MAX_NON_FAST_DESKTOP_WIN_LEASE_WEIGHT = 9;
 const REQUIRED_CAPACITY_INPUTS = [
   'coordination-root',
@@ -405,7 +404,7 @@ const CI_ROUTER_PR_TARGET_TYPES = [
   'auto_merge_enabled',
 ];
 const UI_FIRST_PAINT_JOB_SHA256 =
-  'fe25f97c90baa89d614a7030dd75b32fd452707af694ee0fc05f2e6ec214970d';
+  'c763d764b18c0eb3b2a673fd17d0a623a0e09c17394fb3ecc38e4b162f7d56bf';
 const FIRST_PAINT_AA_WORKFLOW = '.github/workflows/first-paint-aa.yml';
 const FIRST_PAINT_AA_SHA256 =
   '4db96fe3e11eb8a52b7e4b606ed51845105b08e94ddb01910f5cd040e118f70e';
@@ -864,7 +863,7 @@ const UNTRUSTED_ACTION_CACHE_POLICY = Object.freeze({
 /**
  * Remote reusable workflows a pull-request or merge-queue job may call. The
  * gate cannot read them offline, so each is reviewed at its pinned SHA:
- * kontourai/.github secret-scan.yml@28deabb uses only actions/checkout, the
+ * The reviewed secret scan uses only actions/checkout, the
  * physical-host-capacity action and run steps (no cache). docs-gate.yml@246be34
  * uses checkout and setup-node with package-manager-cache: false and no
  * `cache` (reviewed above REVIEWED_DOCS_GATE_REUSABLE_WORKFLOW_SHA).
@@ -973,7 +972,7 @@ function isExactMergeQueueRegressionAggregate(file, jobId, job) {
     jobId === MERGE_QUEUE_REGRESSION_AGGREGATE_JOB &&
     matchesPolicyDigest(
       job,
-      'c7a01b02a5fbf8505d1bdaf3d30673d4234f4acd4bdbbaa37e020aaf3a8663a6',
+      '8db15e21332faa29fa42836e104889220c0d8717e717b249877ad41608d63e7b',
     )
   );
 }
@@ -1779,7 +1778,7 @@ function isExactDeliveryPlanner(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-      '16a42508d82f3ff81335cdece22f4bbabd7f609016e31d344024d1985a38f803'
+      '87751358c6f1e5382439af5c483cf2c161350b9266a2f744f731807feddc63db'
   );
 }
 
@@ -1961,6 +1960,19 @@ function hasExactKeys(value, expected) {
   );
 }
 
+function isBoundedSecurityCheckout(step) {
+  return (
+    hasExactKeys(step, ['name', 'uses', 'timeout-minutes', 'env', 'with']) &&
+    step['timeout-minutes'] === 5 &&
+    hasExactKeys(step.env, [
+      'GIT_HTTP_LOW_SPEED_LIMIT',
+      'GIT_HTTP_LOW_SPEED_TIME',
+    ]) &&
+    step.env.GIT_HTTP_LOW_SPEED_LIMIT === '1' &&
+    step.env.GIT_HTTP_LOW_SPEED_TIME === '60'
+  );
+}
+
 function hasExactSecurityAnalysisSteps(job) {
   const [base, setupNode, isolateBasePolicy, candidate, init, analyze, policy] =
     job?.steps ?? [];
@@ -1971,7 +1983,7 @@ function hasExactSecurityAnalysisSteps(job) {
     job?.['runs-on'] === 'ubuntu-22.04' &&
     job?.['timeout-minutes'] === SECURITY_ANALYSIS_TIMEOUT_MINUTES &&
     (job?.steps?.length ?? 0) === 7 &&
-    hasExactKeys(base, ['name', 'uses', 'with']) &&
+    isBoundedSecurityCheckout(base) &&
     base?.name === 'Check out base policy' &&
     base?.uses === CHECKOUT_ACTION &&
     hasExactKeys(base?.with, [
@@ -2000,7 +2012,7 @@ function hasExactSecurityAnalysisSteps(job) {
     isolateBasePolicy.env?.BASE_POLICY_DIRECTORY ===
       SECURITY_BASE_POLICY_DIRECTORY &&
     isolateBasePolicy.run === SECURITY_ISOLATE_BASE_POLICY_RUN &&
-    hasExactKeys(candidate, ['name', 'uses', 'with']) &&
+    isBoundedSecurityCheckout(candidate) &&
     candidate?.name === 'Check out candidate' &&
     candidate?.uses === CHECKOUT_ACTION &&
     hasExactKeys(candidate?.with, [
@@ -2828,7 +2840,7 @@ function isExactPrAdmission(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-    'd6c81b813d562dd4ff7ab6b6063721aa472641df1226fb71f006e5921409bd41'
+    '70be2f7338b478cf0e6db5e96e42df22d5e7c549ec1cd01f9535fff68d9cab5d'
   );
 }
 
@@ -3033,7 +3045,7 @@ function primaryCiRouterFindings(file, document) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(deliveryJobs)))
       .digest('hex') !==
-    'ac82f66df95db04f7f25cb6dc5a69f030e28d6425ecf3382cdc6cc1628b8d74f'
+    '892d1cf9fef56a44894775cacd7ba347431fc90348751d1957c9999544b96ea1'
   )
     findings.push({
       file,
@@ -3102,7 +3114,7 @@ function primaryCiRouterFindings(file, document) {
       'cancel-in-progress': false,
     },
     'runs-on': 'ubuntu-24.04',
-    'timeout-minutes': 3,
+    'timeout-minutes': 8,
     steps: [
       {
         name: 'Mark title policy pending before setup',
@@ -3116,9 +3128,14 @@ function primaryCiRouterFindings(file, document) {
       {
         name: 'Check out workflow policy for pull-request title',
         uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+        'timeout-minutes': 5,
+        env: { GIT_HTTP_LOW_SPEED_LIMIT: '1', GIT_HTTP_LOW_SPEED_TIME: '60' },
         with: {
           'fetch-depth': 1,
           'persist-credentials': false,
+          'sparse-checkout-cone-mode': false,
+          'sparse-checkout':
+            '/.nvmrc\n/scripts/pr-title-check.mjs\n/scripts/commit-message-gate.mjs\n/scripts/lib/bounded-capture.mjs\n/scripts/lib/module-entry.mjs\n',
           repository: '${{ github.repository }}',
           ref: "${{ github.event_name == 'pull_request_target' && github.workflow_sha || github.event.merge_group.base_sha }}",
         },
@@ -3408,7 +3425,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
       .update(JSON.stringify(canonicalValue(document)))
       .digest('hex');
     return digest ===
-      '3bdb4403f62b150b1394a1d6a5b30f636a14520e176d1cf678687efcd892d74d'
+      'ce83e066e8c96612718d213dde1da1fdbe8220c62a109b35987b693f065591b5'
       ? []
       : [
           {
@@ -3898,6 +3915,7 @@ const PR_SOURCE_FIFO_GROUPS = {
 };
 export function legacyActionlintSources(workflows) {
   const expected = {
+    '.github/workflows/browser-specs.yml': 'browser-specs-by-hand',
     '.github/workflows/delivery-validation.yml': 'station-background-compute',
     '.github/workflows/full-regression.yml': BACKGROUND_QUALIFICATION_GROUP,
     '.github/workflows/main-guardian.yml': 'main-guardian-main',

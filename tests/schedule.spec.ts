@@ -7,7 +7,7 @@ import {
   schedulerJobSlugCandidates,
 } from '@kontourai/station-contracts/scheduler';
 import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { mockChatShell } from './helpers/chat-shell-fixture';
 import { modelConnectionFixture } from './helpers/connection-fixtures';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -930,6 +930,75 @@ test.describe('Schedule Page', () => {
     await expect(page.getByTestId('job-row-weekly-brief-copy')).toHaveCount(0);
   });
 });
+
+for (const width of [360, 390]) {
+  test(`the new form holds still while Station answers, at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    await seedScheduleCrudApi(page);
+    await page.goto('/automations');
+    await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
+    // What the form asks is answered only when the places were read once.
+    let answer!: () => void;
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    let held = 0;
+    for (const asked of [
+      '**/.well-known/station/v1',
+      '**/scheduler/jobs/preview-schedule*',
+    ])
+      await page.route(asked, async (route) => {
+        held += 1;
+        await answered;
+        await route.fallback();
+      });
+    await page
+      .getByRole('button', { name: 'New automation', exact: true })
+      .click();
+    const form = page.getByRole('dialog', { name: 'New automation' });
+    const waiting = form.getByRole('status', {
+      name: 'Loading where results go',
+    });
+    const places = async () => {
+      const top = async (target: Locator) =>
+        Math.round((await target.boundingBox())?.y ?? Number.NaN);
+      return {
+        results: await top(
+          form.getByRole('heading', { name: 'Where results go' }),
+        ),
+        when: await top(form.getByRole('heading', { name: 'When' })),
+        time: await top(form.getByText('Time', { exact: true })),
+        name: await top(form.getByLabel('Name', { exact: true })),
+        cancel: await top(form.getByRole('button', { name: 'Cancel' })),
+        create: await top(
+          form.getByRole('button', { name: 'Create automation' }),
+        ),
+      };
+    };
+    // Once the sheet has come up, and before anything is answered.
+    await expect(waiting).toBeVisible();
+    let before = await places();
+    await expect
+      .poll(async () => {
+        const last = before;
+        before = await places();
+        return JSON.stringify(last) === JSON.stringify(before);
+      })
+      .toBe(true);
+    await expect(waiting).toBeVisible();
+    expect(held).toBeGreaterThan(0);
+    await captureSchedule(testInfo, 'automation-form-waiting', form);
+    answer();
+    await expect(form.getByText('Its own chat')).toBeVisible();
+    await expect(waiting).toHaveCount(0);
+    await expect(form.getByText('Add instructions')).toBeVisible();
+    await expect(form.getByText(/^Next:/)).toBeVisible();
+    await captureSchedule(testInfo, 'automation-form-answered', form);
+    expect(await places()).toEqual(before);
+  });
+}
 
 for (const viewport of [
   { width: 1440, height: 900 },

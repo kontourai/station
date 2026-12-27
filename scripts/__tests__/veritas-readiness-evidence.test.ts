@@ -1,12 +1,20 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { spawnSyncBounded } from '../lib/bounded-capture.mjs';
 import { npmInvocation } from '../lib/npm-cli.mjs';
-import { persistVerificationOutput } from '../lib/verification-reporter.mjs';
-import { FAST_STATIC_COMMANDS } from '../run-ci-fast.mjs';
+import {
+  persistVerificationOutput,
+  summarizeVerificationOutput,
+} from '../lib/verification-reporter.mjs';
+import {
+  classifyCiFastCommandResult,
+  FAST_STATIC_COMMANDS,
+  runCiFast,
+} from '../run-ci-fast.mjs';
 import {
   classifyReadinessEvidence,
   explicitOnlyEvidenceCheckId,
@@ -135,6 +143,53 @@ function buildReadinessFixture(root: string) {
   git(['commit', '--quiet', '-m', 'fixture']);
 }
 
+// Use Station's npm commands without putting absolute paths through the shell.
+// Imports resolve the installed tools while the working tree stays in the fixture.
+function installFixtureWrapper(root: string, entry: string) {
+  const url = pathToFileURL(resolve(entry)).href.replaceAll("'", '%27');
+  mkdirSync(dirname(join(root, entry)), { recursive: true });
+  writeFileSync(join(root, entry), `import '${url}';\n`);
+}
+
+function configureStyleFixture(root: string) {
+  buildReadinessFixture(root);
+  const mapPath = join(root, '.veritas/repo-map.json');
+  const map = JSON.parse(readFileSync(mapPath, 'utf8'));
+  const { evidence } = JSON.parse(
+    readFileSync('.veritas/repo-map.json', 'utf8'),
+  );
+  const id = 'style-standard';
+  map.evidence.evidenceChecks = evidence.evidenceChecks.filter(
+    (check: { id: string }) => check.id === id,
+  );
+  for (const key of ['defaultEvidenceCheckIds', 'requiredEvidenceCheckIds']) {
+    map.evidence[key] = evidence[key].filter((name: string) => name === id);
+    expect(map.evidence[key]).toEqual([id]);
+  }
+  writeJson(mapPath, map);
+  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
+  writeJson(join(root, 'package.json'), {
+    name: 'lint-fixture',
+    version: '1.0.0',
+    scripts: {
+      'veritas:readiness': scripts['veritas:readiness'],
+      'lint:check': scripts['lint:check'],
+    },
+  });
+  copyFileSync('biome.json', join(root, 'biome.json'));
+  for (const dir of [
+    'src-server',
+    'src-ui',
+    'packages',
+    'tests',
+    'examples',
+    'src-shared',
+  ])
+    mkdirSync(join(root, dir));
+  installFixtureWrapper(root, 'scripts/run-biome.mjs');
+  installFixtureWrapper(root, 'scripts/run-veritas-readiness.mjs');
+}
+
 const makeTempDir = trackTempDirs({ lifetime: 'file' });
 let fixtureRoot = '';
 let runCount = 0;
@@ -191,14 +246,13 @@ describe('Station Veritas readiness evidence boundary', () => {
       );
       const mapPath = join(root, '.veritas/repo-map.json');
       const map = JSON.parse(readFileSync(mapPath, 'utf8'));
-      map.evidence.evidenceChecks[0].command = `${JSON.stringify(process.execPath)} nested-check.mjs`;
+      map.evidence.evidenceChecks[0].command = 'node nested-check.mjs';
       writeJson(mapPath, map);
-      const cli = resolve('node_modules/@kontourai/veritas/bin/veritas.mjs');
+      const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
       writeJson(join(root, 'package.json'), {
-        scripts: {
-          'veritas:readiness': `${JSON.stringify(process.execPath)} ${JSON.stringify(cli)} readiness --working-tree`,
-        },
+        scripts: { 'veritas:readiness': scripts['veritas:readiness'] },
       });
+      installFixtureWrapper(root, 'scripts/run-veritas-readiness.mjs');
       const readiness = FAST_STATIC_COMMANDS.find(
         ([, args]) => args[1] === 'veritas:readiness',
       );
@@ -231,6 +285,75 @@ describe('Station Veritas readiness evidence boundary', () => {
       expect(retained).not.toContain('fixture-readiness-secret');
     },
     WRAPPER_TIMEOUT_MS,
+  );
+
+  test(
+    'PR statics fail through Veritas and name the file with an unused import',
+    () => {
+      const root = makeTempDir('station-lint-readiness-');
+      configureStyleFixture(root);
+      function check(source: string) {
+        writeFileSync(join(root, 'src-server/lint-fixture.ts'), source);
+        let stdout = '';
+        let stderr = '';
+        let runs = 0;
+        const exitCode = runCiFast({
+          cwd: root,
+          env: { ...fixtureEnv(), STATION_CI_FAST_SCOPE: 'statics' },
+          report: (message: string) => {
+            stdout += message;
+            return true;
+          },
+          execute(command: string, args: string[]) {
+            // Only the readiness step runs real programs in this fixture.
+            if (command !== 'npm' || args[1] !== 'veritas:readiness') return 0;
+            runs++;
+            const invocation = npmInvocation(args);
+            const child = spawnSyncBounded(
+              invocation.command,
+              invocation.args,
+              {
+                cwd: root,
+                env: {
+                  ...fixtureEnv(),
+                  GITHUB_STEP_SUMMARY: join(root, 'summary.md'),
+                },
+                encoding: 'utf8',
+                timeout: WRAPPER_TIMEOUT_MS,
+              },
+            );
+            stdout += child.stdout;
+            stderr += child.stderr;
+            return classifyCiFastCommandResult(child);
+          },
+        });
+        expect(runs).toBe(1);
+        return { exitCode, stdout, stderr };
+      }
+      const clean = "export const example = 'a';\n";
+      const baseline = check(clean);
+      expect(baseline.exitCode, baseline.stderr).toBe(0);
+      const failed = check(`import { join } from 'node:path';\n\n${clean}`);
+      expect(failed.exitCode, failed.stderr).toBe(1);
+      expect(failed.stdout).toMatch(
+        /"evidenceCheckFailure":\s*\{[^}]*"id":\s*"style-standard"/,
+      );
+      const summary = summarizeVerificationOutput({
+        stdout: failed.stdout,
+        stderr: failed.stderr,
+        terminal: { status: 'failed', exitCode: failed.exitCode },
+        counts: { executed: 1, failed: 1, passed: 0 },
+        cleanup: { status: 'passed' },
+      });
+      expect(summary).toMatchObject({
+        firstCausalExcerpt: expect.stringMatching(
+          /^src-server[\\/]lint-fixture\.ts:\d+:\d+\s+lint\/correctness\/noUnusedImports/,
+        ),
+      });
+      const restored = check(clean);
+      expect(restored.exitCode, restored.stderr).toBe(0);
+    },
+    WRAPPER_TIMEOUT_MS * 3,
   );
 
   test('keeps a required report failure red ahead of NOT_VERIFIED evidence', () => {

@@ -1,0 +1,9 @@
+{
+  "revision": "5b4bf82d69016a38a6555a2b9a06294b7f7b2c42",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"The cited page test now expects a model without a name of its own to read as Large instead of large, as on every other screen. This guide names no model, and what it says about who runs an automation is unchanged.","inputs":["docs/user/automations.md","src-ui/src/__tests__/AutomationPage.test.tsx"]},
+
+    {"path":"packages/supervisor/README.md","note":"Read Progress of a start against the cited crash-restart test. The test now also expects how far the start is, with its step and its counts, as this page describes for boot.progress. The page's text needs no change.","inputs":["packages/supervisor/README.md","packages/supervisor/src/__tests__/crash-restart.test.ts"]}
+  ]
+}

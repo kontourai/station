@@ -43,11 +43,14 @@ export function useMessageDeliveryState(
  */
 export function useRecheckMessageDelivery(
   chatKey: string,
-): (clientTurnId: string) => Promise<TurnDeliveryOutcome | undefined> {
+): (
+  clientTurnId: string,
+  byItself?: boolean,
+) => Promise<TurnDeliveryOutcome | undefined> {
   const connection = useOptionalConversationConnection()?.station;
   return useCallback(
-    (clientTurnId: string) =>
-      recheckChatMessageDelivery(chatKey, clientTurnId, connection),
+    (clientTurnId: string, byItself?: boolean) =>
+      recheckChatMessageDelivery(chatKey, clientTurnId, connection, byItself),
     [chatKey, connection],
   );
 }
@@ -56,11 +59,12 @@ export async function recheckChatMessageDelivery(
   chatKey: string,
   clientTurnId: string,
   connection?: StationConnection,
+  byItself?: boolean,
 ): Promise<TurnDeliveryOutcome | undefined> {
   const { recheckChatMessageDelivery: recheck } = await import(
     '../lib/chatDeliveryRecheck'
   );
-  return recheck(chatKey, clientTurnId, connection);
+  return recheck(chatKey, clientTurnId, connection, byItself);
 }
 
 /**

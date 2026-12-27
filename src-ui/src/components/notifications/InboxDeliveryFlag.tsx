@@ -76,11 +76,16 @@ export function InboxDeliveryFlag({
       turns={matching}
       checkTurn={(turn) =>
         authority.isCurrent()
-          ? recheckOutboundTurn(turn.clientTurnId, {
-              station,
-              requestScope: authority,
-              conversationId: thread,
-            })
+          ? recheckOutboundTurn(
+              turn.clientTurnId,
+              {
+                station,
+                requestScope: authority,
+                conversationId: thread,
+              },
+              // Nobody pressed anything.
+              true,
+            )
           : Promise.resolve(undefined)
       }
     />

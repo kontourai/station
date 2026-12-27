@@ -1,0 +1,7 @@
+{
+  "revision": "8e292dd46ecef2f1d556ec447b75c4db76726d4e",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"The shipped topics were regenerated from the changed jj and separate copy pages. This page describes how topics are chosen and served, which did not change.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

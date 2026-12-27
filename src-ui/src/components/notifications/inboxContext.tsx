@@ -24,6 +24,7 @@ import {
 import { useProjects } from '../../contexts/ProjectsContext';
 import { sessionsByThreadId } from '../../utils/answerability';
 import { computerName } from '../../utils/computerName';
+import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import { notificationSessionTitle } from '../../utils/notifications';
 import { sessionProjectLabel, sessionTitle } from '../../utils/sessionDisplay';
 import { AgentIcon } from '../icons/AgentIcon';
@@ -158,7 +159,12 @@ export function inboxContextParts(facts: ContextFacts): InboxContextPart[] {
   }
   if (engine) {
     const label = engineDisplayLabel(engine) ?? engine;
-    push('engine', session?.model ? `${label} · ${session.model}` : label);
+    push(
+      'engine',
+      session?.model
+        ? `${label} · ${modelIdentityLabel(session.model)}`
+        : label,
+    );
   }
   return parts;
 }

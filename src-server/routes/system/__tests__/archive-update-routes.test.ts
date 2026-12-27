@@ -887,6 +887,7 @@ describe('GET /core-update/service-update', () => {
       fromVersion: RUNNING,
       targetVersion: NEWER,
       attempts: 2,
+      startedAt: '2026-09-27T12:00:00.000Z',
     });
 
     writeState(install, {

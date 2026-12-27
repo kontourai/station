@@ -23,6 +23,9 @@ on:
 permissions:
   contents: read
 
+# A minute without one byte per second lets Git return control to the
+# checkout action for a retry. Bound the whole step as well, so short
+# publishers still have time to report a failure.
 jobs:
   classify:
     name: Exact full-diff classification
@@ -54,6 +57,10 @@ jobs:
       classification: ${{ steps.classify.outputs.classification }}
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -98,7 +105,7 @@ jobs:
     name: PR source admission
     if: ${{ github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
-    timeout-minutes: 5
+    timeout-minutes: 8
     permissions:
       contents: read
       pull-requests: read
@@ -114,6 +121,10 @@ jobs:
       heavy: ${{ steps.heavy.outputs.heavy }}
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ github.workflow_sha }}
           persist-credentials: false
@@ -240,9 +251,9 @@ jobs:
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     # The legacy path below runs the whole ci:fast lane here, so the fence
     # covers its fifteen-minute budget + actionlint (5) + install (15) +
-    # Chromium (20) + planning (5) + ~3 minutes of unbounded setup = 63;
+    # Chromium (20) + planning (5) + checkout (5) + other setup (3) = 68;
     # ci-workflow-contract.test.ts pins the sum.
-    timeout-minutes: 65
+    timeout-minutes: 70
     outputs:
       # Exact-plan validation is separate from full-corpus completion.
       legacy: ${{ steps.mode.outputs.legacy }}
@@ -253,6 +264,10 @@ jobs:
       empty: ${{ steps.plan.outputs.empty }}
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           # The selection is the diff against the base, which a depth-1
           # checkout cannot resolve.
@@ -487,9 +502,9 @@ jobs:
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     # The twenty-minute shard budget (FAST_CHECKS_SHARD_BUDGET_MS, enforced
     # by the shard runner) + actionlint (5) + install (15) + zsh (5) +
-    # Chromium (20) + ~3 minutes of unbounded setup = 68;
+    # Chromium (20) + checkout (5) + other setup (3) = 73;
     # ci-workflow-contract.test.ts pins the sum.
-    timeout-minutes: 70
+    timeout-minutes: 75
     strategy:
       fail-fast: ${{ github.event_name == 'merge_group' }}
       # One run keeps at most four shard legs in flight on every event, the
@@ -508,6 +523,10 @@ jobs:
       # lifecycle variables match `npm run ci:fast`. ci-workflow-contract.test.ts
       # pins this parity against fast-checks-statics.
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -726,16 +745,16 @@ jobs:
       queue: max
       cancel-in-progress: false
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
-    # The declared bounds sum to 55 minutes: actionlint install (5), a
-    # bounded 20-minute Chromium installation, the fifteen-minute raw
-    # ci:fast budget (#2577, statics only here since #2709), the 12-minute
-    # browser smoke, and ~3 minutes for unbounded setup/post steps (~2
-    # observed). Fifty-five minutes is a job-level containment fence for those
-    # declared stages, not a broader raw-test budget or completion claim;
-    # ci-workflow-contract.test.ts pins that it covers their sum.
-    timeout-minutes: 55
+    # Allow 5 minutes each for checkout and actionlint, 20 for Chromium,
+    # 15 for ci:fast, 18 for browser journeys and 3 for setup and cleanup.
+    # The workflow contract test checks the job covers all six allowances.
+    timeout-minutes: 66
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           # Veritas binds evidence to the PR base/head diff; a depth-1 merge
           # checkout cannot resolve those exact revisions.
@@ -880,10 +899,10 @@ jobs:
           # Journeys that run only when their own files change, here and in
           # the merge queue (`whenChanged` in tests/e2e-manifest.mjs).
           STATION_PR_SMOKE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-        # On GitHub's runners the step took 256 to 339 seconds in nine runs on
-        # 2026-12-22 and 23. The Inbox journeys add about 2 to 2.5 minutes when
-        # their files change: about 8 minutes at the slowest.
-        timeout-minutes: 12
+        # With the first-start journeys, the 93 tests took 9m28s on one
+        # runner and reached the old 12-minute limit during the last test
+        # on a slower runner. Leave room for runner variation.
+        timeout-minutes: 18
         run: npm run test:e2e:pr-smoke
 
       - name: Upload bounded fast-feedback diagnostics
@@ -984,6 +1003,10 @@ jobs:
           esac
 
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -1053,7 +1076,7 @@ jobs:
     needs: [pr-admission, fast-checks, fork-smoke, source-policy, repo-scans, ui-bundle-delta, pr-title]
     if: ${{ always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false' && (needs.fast-checks.result == 'success' || needs.fork-smoke.result == 'success') && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') }}
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
-    timeout-minutes: 5
+    timeout-minutes: 8
     permissions: { contents: read, pull-requests: read }
     outputs:
       install: ${{ steps.plan.outputs.install }}
@@ -1063,6 +1086,10 @@ jobs:
       ecosystem: ${{ steps.plan.outputs.ecosystem }}
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ github.workflow_sha }}
           fetch-depth: 0
@@ -1108,7 +1135,7 @@ jobs:
       group: ci-pr-title-${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
       cancel-in-progress: false
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
-    timeout-minutes: 3
+    timeout-minutes: 8
     steps:
       - name: Mark title policy pending before setup
         env:
@@ -1127,9 +1154,20 @@ jobs:
 
       - name: Check out workflow policy for pull-request title
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 1
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.nvmrc
+            /scripts/pr-title-check.mjs
+            /scripts/commit-message-gate.mjs
+            /scripts/lib/bounded-capture.mjs
+            /scripts/lib/module-entry.mjs
           repository: ${{ github.repository }}
           ref: ${{ github.event_name == 'pull_request_target' && github.workflow_sha || github.event.merge_group.base_sha }}
 
@@ -1182,6 +1220,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           # The merge base must be reachable from the PR head.
           fetch-depth: 0
@@ -1215,12 +1257,15 @@ jobs:
       contents: read
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     # Contains the fifteen-minute raw ci:fast budget (#2577) plus setup
-    # (checkout, actionlint, dependencies:ci; ~2 minutes observed on
-    # fast-checks). ci-workflow-contract.test.ts requires at least lane +
-    # bounded steps + 3 minutes = 18; twenty leaves room for a slow install.
-    timeout-minutes: 20
+    # (5 minutes for checkout, 3 for other setup and cleanup, plus
+    # 2 minutes of headroom for a slow install).
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -1303,6 +1348,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -1391,6 +1440,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -1420,6 +1473,10 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -1495,9 +1552,13 @@ jobs:
   diff:
     if: github.event_name == 'merge_group'
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -1535,11 +1596,23 @@ jobs:
       # Only trusted base code runs with status-write access. Publish even on
       # a failed aggregate. The workflow_run reconciler remains the fallback.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # Leave two minutes of the queue tail for setup and publication.
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         id: policy
         if: ${{ !cancelled() }}
         with:
           ref: ${{ github.event.merge_group.base_sha }}
+          fetch-depth: 1
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.nvmrc
+            /scripts/source-verification-policy.mjs
+            /scripts/lib/github-evidence-fetch.mjs
+            /scripts/lib/module-entry.mjs
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         id: runtime
         if: ${{ !cancelled() && steps.policy.outcome == 'success' }}

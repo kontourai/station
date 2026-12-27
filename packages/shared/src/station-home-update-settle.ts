@@ -310,6 +310,10 @@ function closeLauncherRecord(
       status: choice === 'earlier' ? 'rolled-back' : 'failed',
       reason:
         choice === 'earlier' ? 'earlier-data-chosen' : 'current-data-chosen',
+      startedAt: update.startedAt,
+      backedUpAt: update.backedUpAt,
+      trialStartedAt: update.trialStartedAt,
+      restored: choice === 'earlier' ? 'yes' : 'no',
       attempts: Number.isInteger(update.attempts) ? update.attempts : 0,
       finishedAt: new Date().toISOString(),
     },

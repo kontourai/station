@@ -117,6 +117,7 @@ import {
   BRANDING_THEME_STORAGE_KEY,
   resolveCachedBrandingTheme,
 } from './lib/branding-theme';
+import { finishTidyingUp } from './lib/clearAfterRefusal';
 import {
   bindColorThemeToSettings,
   renderWhenColorThemeSettled,
@@ -381,6 +382,9 @@ function renderApp(): void {
     holdColdNotificationLink(window.location, (params) =>
       navigationStore.updateParams(params),
     );
+  } else {
+    // The workspace's own access screen does this for every other page.
+    finishTidyingUp();
   }
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>

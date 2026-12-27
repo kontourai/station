@@ -13,6 +13,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { subscribeChatTabRequests } from '../app-shell/chat-placement';
 import {
   DIALOG_HISTORY_KEY,
   registerDialogHistory,
@@ -1285,6 +1286,20 @@ export function RegionModelProvider({ children }: { children: ReactNode }) {
       setSurfaceIntents((current) => withoutSurfaceIntent(current, surfaceId));
     },
     [openSurfaceInRegion],
+  );
+
+  useEffect(
+    () =>
+      subscribeChatTabRequests(() => {
+        const chatAt = chatRegion(regionsRef.current);
+        if (
+          chatAt &&
+          regionsRef.current[chatAt].visible &&
+          regionsRef.current[chatAt].occupant !== 'chat'
+        )
+          showSurface('chat');
+      }),
+    [showSurface],
   );
 
   const toggleSurface = useCallback(

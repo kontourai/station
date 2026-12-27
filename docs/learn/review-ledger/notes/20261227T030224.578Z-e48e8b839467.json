@@ -1,0 +1,7 @@
+{
+  "revision": "d70111985d8a3c3c4c0c1d4068de46a6ddbdb258",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"The list of workflows with a pinned browser image names one more, browser-specs.yml. What the guide says about that contract is unchanged.","inputs":["scripts/__tests__/ci-workflow-contract.test.ts"]}
+  ]
+}

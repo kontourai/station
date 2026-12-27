@@ -18605,8 +18605,12 @@ describe('OrchestrationService', () => {
     const first = send();
     await vi.waitFor(() => expect(whenSessionReady).toHaveBeenCalledTimes(1));
     // The retry finds the key held by the first attempt and waits on it.
+    const { turnDeduplicator } = service as unknown as {
+      turnDeduplicator: ReturnType<EventStore['createTurnDeduplicator']>;
+    };
+    const waitsOnKey = vi.spyOn(turnDeduplicator, 'awaitResolution');
     const second = send();
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await vi.waitFor(() => expect(waitsOnKey).toHaveBeenCalledTimes(1));
     rejectFirst(new ProviderSessionStartingError());
     expect(await first).toMatchObject({ code: 'provider_session_starting' });
 
@@ -27905,9 +27909,16 @@ describe('OrchestrationService', () => {
     });
     vi.useFakeTimers();
     try {
+      // The deadline runs from here. The turn reads the disk first (`usesJj`),
+      // which the fake clock does not wait for.
+      let asked = () => {};
+      const wasAsked = new Promise<void>((resolve) => {
+        asked = resolve;
+      });
       claude.listModels.mockImplementation(
         (options) =>
           new Promise((_, reject) => {
+            asked();
             options?.signal?.addEventListener(
               'abort',
               () => reject(options.signal?.reason),
@@ -27923,6 +27934,7 @@ describe('OrchestrationService', () => {
           modelId: 'claude-sonnet-4-6',
         },
       });
+      await wasAsked;
       await vi.advanceTimersByTimeAsync(5_000);
 
       await expect(pending).resolves.toBeDefined();

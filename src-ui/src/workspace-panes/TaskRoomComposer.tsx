@@ -528,10 +528,16 @@ export function TaskRoomComposer({
     }
   };
   const sending = preparing;
+  const recoveryHeld =
+    !!recovery.saved || recovery.error || recovery.owner !== recoveryOwner;
   const writing = useWritingOn<typeof recipient>({
     writer: recoveryOwner,
     sending,
-    held: !!unconfirmed || !!unconfirmedMessage || connectionChanged,
+    held:
+      !!unconfirmed ||
+      !!unconfirmedMessage ||
+      connectionChanged ||
+      recoveryHeld,
     draft,
     fill: (text, to) => {
       setDraftOwner(owner);
@@ -597,20 +603,20 @@ export function TaskRoomComposer({
     // when they open another page, and found again when they come back.
     () => !!sendingNow.current && !writing.since,
   );
-  // What was typed while a message is on its way is in the box as well.
-  const empty =
+  const noMessage =
     !draft &&
-    !writing.since &&
     !recipient &&
     !unconfirmed &&
     !unconfirmedMessage &&
     !keptFiles?.length;
+  // What was typed while a message is on its way is in the box as well.
+  const empty = noMessage && !writing.since;
   useLayoutEffect(() => {
     if (recovery.owner !== recoveryOwner) {
       // Confirming who is here moves what they typed under their own key, so
       // it opens again from there. Any other change keeps the words in place.
       const typedHere = draftAwaitsPerson(recovery.owner);
-      if (!empty && !typedHere) return;
+      if (!noMessage && !typedHere) return;
       const next = recoveryAt(recoveryOwner);
       open(next);
       // Typed by someone else than the person now confirmed.
@@ -681,6 +687,7 @@ export function TaskRoomComposer({
     draftOwner,
     owner,
     empty,
+    noMessage,
     fillFrom,
     open,
   ]);
@@ -695,8 +702,6 @@ export function TaskRoomComposer({
     );
     return () => window.clearTimeout(timer);
   }, [sending, inDoubt, number?.going]);
-  const recoveryHeld =
-    !!recovery.saved || recovery.error || recovery.owner !== recoveryOwner;
   const recoveryLocked =
     !!unconfirmed || !!unconfirmedMessage || connectionChanged || recoveryHeld;
   const locked = pending || checkingBrief || recoveryLocked;

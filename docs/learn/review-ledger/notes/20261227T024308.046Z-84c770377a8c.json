@@ -1,0 +1,11 @@
+{
+  "revision": "1d42736f35c4d273784ae43e48cca0f06c042786",
+
+  "notes": [
+    {"path":"docs/design/station-routes.md","note":"Added the rule for a choice made while a check is running and checked it against connectionSuccess.ts, the coordinator and their tests; the ranking it describes is unchanged.","inputs":["docs/design/station-routes.md","packages/connect/src/core/ConnectionHealthCoordinator.ts","packages/connect/src/react/useConnectionStatus.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Added when a check may select another address; read the rest of the health and routes section against the coordinator, whose results and timing are unchanged.","inputs":["docs/reference/connect.md","packages/connect/src/__tests__/ConnectionStore.test.ts","packages/connect/src/core/ConnectionHealthCoordinator.ts","packages/connect/src/core/ConnectionStore.ts","packages/connect/src/react/ConnectionsContext.tsx","packages/connect/src/react/useConnectionStatus.ts"]},
+
+    {"path":"packages/connect/README.md","note":"It describes the manager, discovery and pairing checks, not how an address is selected; nothing in it changed.","inputs":["packages/connect/README.md","packages/connect/src/core/ConnectionStore.ts"]}
+  ]
+}

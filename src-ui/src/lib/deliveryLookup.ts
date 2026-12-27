@@ -1,5 +1,9 @@
 import type { TurnDeliveryOutcome } from '@kontourai/station-contracts/orchestration';
-import type { ApiRequestScope } from '@kontourai/station-sdk/client';
+import {
+  type ApiRequestScope,
+  getTurnDelivery,
+  listConversationInbox,
+} from '@kontourai/station-sdk/client';
 import { deliveryCheckResult } from '../components/chat/deliveryLabels';
 import type {
   OutboundDeliveryLookup,
@@ -23,9 +27,6 @@ export function lookupTurnDelivery(
   requestScope?: ApiRequestScope,
 ): OutboundDeliveryLookup {
   return async (turn) => {
-    const { getTurnDelivery, listConversationInbox } = await import(
-      '@kontourai/station-sdk/client'
-    );
     if (turn.inboxSteerHead) {
       if (!turn.conversationId)
         throw new Error('The steer has no conversation identity.');
@@ -141,6 +142,7 @@ export async function recheckOutboundTurn(
     requestScope: ApiRequestScope;
     conversationId?: string;
   },
+  byItself?: boolean,
 ): Promise<TurnDeliveryOutcome | undefined> {
   const { outboundDispatch, currentOutboundStation } = await import(
     './outboundQueue'
@@ -152,6 +154,7 @@ export async function recheckOutboundTurn(
     lookupTurnDelivery(station.apiBase, owner?.requestScope),
     station,
     owner?.conversationId,
+    byItself,
   );
 }
 

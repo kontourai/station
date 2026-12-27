@@ -669,6 +669,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/conversation-pull-request-links` | Linked pull request observations, identity and title matching shared by Chats and Station search, and status descriptions for each observed link |
 | `@kontourai/station-contracts/unified-search` | Owner-qualified typed search results, provider pages, source states, open intents, and fresh owner-resolved open targets |
 | `@kontourai/station-contracts/workspace-terminal-pane` | Canonical terminal session Pane descriptor (`pane:builtin:workspace-terminal`), `terminal-pane:` plus 32 lowercase hexadecimal occurrence identity bound to one Project, instance constructor and pure canonical-instance check. The session it shows is the occurrence's stored record; nothing here grants terminal access. |
+| `@kontourai/station-contracts/workspace-pane` | Pane descriptors and instances. Plugin components can declare an optional [private companion port](../guides/plugins.md#open-a-private-companion-on-iphone) for a separately authenticated app. |
 | `@kontourai/station-contracts/workspace-pane-host-contract` | The transport-independent Pane-host capability interface: navigation, notices, confirmation, device facts, the optional Skill experience and the optional, occurrence-bound related-pane capability (`PaneRelatedPanesHost`, see [Related panes](sdk.md#related-panes)) |
 | `@kontourai/station-contracts/workspace-pane-host-contribution` | Package-level Pane-host actions and explicit owner-relative/default Agent selection |
 
@@ -1524,7 +1525,10 @@ non-retryable.
 | `tool_not_allowed` | `permission_denied` | `false` |
 | `acp-approval-takeover-failed` | `warning` | `false` |
 | `acp_approval_governance_refused` | `permission_denied` | `false` |
+| `acp_resume_configuration_changed` | `conflict` | `false` |
+| `acp-transport-closed` | `unavailable` | `true` |
 | `adoption_continuation_in_progress` | `busy` | `true` |
+| `agents_refreshing` | `busy` | `true` |
 | `approval-escalation-requires-restart` | `warning` | `false` |
 | `approval-full-access-not-granted` | `permission_denied` | `false` |
 | `attachment_disk_low` | `conflict` | `false` |
@@ -1539,6 +1543,7 @@ non-retryable.
 | `client_turn_input_unsupported` | `input_unsupported` | `false` |
 | `client_turn_settled` | `conflict` | `false` |
 | `confined_full_access_unavailable` | `permission_denied` | `false` |
+| `confined_network_denied` | `permission_denied` | `false` |
 | `confinement_mechanism_unavailable` | `permission_denied` | `false` |
 | `confinement_not_observed` | `permission_denied` | `false` |
 | `confinement_workspace_incompatible` | `permission_denied` | `false` |
@@ -1566,12 +1571,14 @@ non-retryable.
 | `conversation_handoff_idempotency_conflict` | `conflict` | `false` |
 | `conversation_handoff_predecessor_busy` | `busy` | `true` |
 | `conversation_handoff_session_changed` | `conflict` | `false` |
+| `conversation_import_deleted` | `session_gone` | `false` |
 | `conversation_predecessor_engine_live` | `busy` | `true` |
 | `conversation-context-unavailable` | `conflict` | `false` |
 | `engine-credential-profile-unsupported` | `input_unsupported` | `false` |
 | `engine-decision-not-sent` | `warning` | `false` |
 | `engine-decision-unacknowledged` | `warning` | `false` |
 | `engine-memory-exhausted` | `engine_crashed` | `true` |
+| `engine_proxy_unavailable` | `provider_error` | `false` |
 | `engine-session-binding-dead` | `session_gone` | `false` |
 | `engine-sign-in-required` | `auth` | `false` |
 | `engine-turn-failed` | `provider_error` | `false` |
@@ -1579,6 +1586,7 @@ non-retryable.
 | `execution_engine_changed` | `conflict` | `false` |
 | `feature_preview_disabled` | `unavailable` | `true` |
 | `foreground_message_indeterminate` | `indeterminate` | `false` |
+| `invalid_client_observation` | `input_unsupported` | `false` |
 | `managed-policy-capability-disabled` | `permission_denied` | `false` |
 | `managed-policy-remote-clients` | `permission_denied` | `false` |
 | `managed-policy-updates-refused` | `permission_denied` | `false` |
@@ -1586,6 +1594,7 @@ non-retryable.
 | `mcp_sign_in_required` | `auth` | `false` |
 | `model_not_advertised` | `model_unavailable` | `false` |
 | `model-override-unsupported` | `input_unsupported` | `false` |
+| `model_provider_ambiguous` | `model_unavailable` | `false` |
 | `muse_turn_slot_releasing` | `busy` | `true` |
 | `muse-approval-decide-failed` | `warning` | `false` |
 | `muse-approval-expired` | `warning` | `false` |
@@ -1605,8 +1614,19 @@ non-retryable.
 | `muse-turn-idle-timeout` | `timeout` | `true` |
 | `muse-turn-timeout` | `timeout` | `true` |
 | `opencode_serve_denied_path` | `permission_denied` | `false` |
+| `paired_station_required` | `permission_denied` | `false` |
+| `peer_conversation_handoff_access_refused` | `permission_denied` | `false` |
+| `peer_conversation_handoff_pairing_required` | `permission_denied` | `false` |
+| `peer_conversation_handoff_refused` | `conflict` | `false` |
+| `person-authored-turn-required` | `permission_denied` | `false` |
 | `principal_unresolved` | `auth` | `false` |
+| `project_held` | `conflict` | `false` |
 | `project_identity_not_prepared` | `input_unsupported` | `false` |
+| `project_memory_full` | `conflict` | `false` |
+| `project_room_disk_low` | `conflict` | `false` |
+| `project_room_files_unavailable` | `unavailable` | `true` |
+| `project_room_forbidden` | `permission_denied` | `false` |
+| `project_room_project_not_found` | `input_unsupported` | `false` |
 | `project_setup_unfinished` | `conflict` | `false` |
 | `managed-policy-approval-ceiling` | `permission_denied` | `false` |
 | `managed_setting_locked` | `permission_denied` | `false` |
@@ -1616,6 +1636,7 @@ non-retryable.
 | `provider-plan-quota-exhausted` | `quota_exhausted` | `false` |
 | `resource_engine_start_capacity` | `busy` | `true` |
 | `resource_engine_start_cancelled` | `cancelled` | `false` |
+| `session_configuration_replaced` | `busy` | `true` |
 | `session_ended` | `session_gone` | `false` |
 | `session_recovery_failed` | `unavailable` | `true` |
 | `session_start_in_flight` | `busy` | `true` |
@@ -1653,6 +1674,8 @@ meanwhile. Class-field exclusions separately name application
 configuration, storage, policy, and non-provider lifecycle failures. The guard refuses
 a new unclassified constant or class-field code. Object-literal API/validation codes
 are outside this inventory; strict `runtime.error` construction is checked separately.
+It also compares the table above with the mapping: every code has one row, with its
+kind and retryable value.
 Existing server import paths forward the relocated contract constants.
 
 The inventory also reads the delegation-file refusal union in `attachment-staging.ts`
@@ -3076,7 +3099,11 @@ service launcher's update state for a prebuilt-archive install, as
 runtime files. Since #3851 it also carries:
 - the `staged` state;
 - an optional request `intent` (`stage`, `apply` or `update`);
-- the staging phase (`ServiceStagePhase`) and its byte counts.
+- the staging phase (`ServiceStagePhase`) and its byte counts;
+- `ServiceUpdateAttempt`, what every state from `updating` on shares: the
+  versions, the times of its steps, and `lastStart`, what the last failed start
+  of the new version came to, in one sentence;
+- `ServiceUpdateRestored`, whether a way back put the earlier data in place.
 
 The module also owns the server's own view of its update:
 `ServerUpdateState` and `ServerUpdateRunningTurns`. Its shared

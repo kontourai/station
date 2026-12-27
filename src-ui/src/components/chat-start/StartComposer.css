@@ -78,6 +78,11 @@
      a picker's on the line above. */
   padding-inline: calc(var(--k-space-2) + var(--k-border-thin));
 }
+/* Why a choice is not there keeps its words. */
+.start-composer__location > .start-composer__reason {
+  flex: 0 1 auto;
+  white-space: normal;
+}
 /* The workspace choice is the picker's words and caret under a select that
    fills it. The select is the control (its name, its keys, a phone's own
    list) and keeps the phone field size, so focusing it does not zoom the

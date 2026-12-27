@@ -1498,3 +1498,48 @@ async function realValidationRefusal(
     globalThis.fetch = previous;
   }
 }
+
+test('a default that arrives after the first words still decides what a new agent runs on', () => {
+  state.selectedId = 'new';
+  state.agents = [];
+  const { result, rerender } = render();
+  act(() =>
+    result.current.setForm((form) => ({
+      ...form,
+      name: 'Support Agent',
+      slug: 'support-agent',
+    })),
+  );
+  state.agents = [
+    agent({
+      slug: 'claude',
+      name: 'Claude Code',
+      available: true,
+      execution: { agentConnectionId: 'claude' },
+    }),
+  ];
+  act(() => rerender());
+  expect(result.current.form).toMatchObject({
+    name: 'Support Agent',
+    execution: { agentConnectionId: 'claude' },
+  });
+
+  // What the person chose stays, whatever arrives later.
+  act(() =>
+    result.current.setForm((form) => ({
+      ...form,
+      execution: { ...form.execution, agentConnectionId: 'codex' },
+    })),
+  );
+  state.agents = [
+    agent({
+      slug: 'kiro',
+      name: 'Kiro',
+      available: true,
+      execution: { agentConnectionId: 'kiro' },
+    }),
+  ];
+  act(() => rerender());
+  expect(result.current.form.execution.agentConnectionId).toBe('codex');
+  expect(result.current.form.name).toBe('Support Agent');
+});

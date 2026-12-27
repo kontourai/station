@@ -1,5 +1,134 @@
 [
   {
+    "timestampUtc": "2026-12-27T20:22:21Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261227.3",
+    "sha": "0d9cd00210ec0e9544bea8c8506fa8acaaeff882",
+    "artifactBuiltAt": "2026-12-27T19:17:18.476Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/52157518571",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 52157518571)"
+    ],
+    "changelog": {
+      "previousSha": "dcc0da7708729b441e5e19bf2d3483d22c8ce93b",
+      "groups": {
+        "feat": [
+          "[#7107](https://github.com/kontourai/station/pull/7107) feat: a Station that starts by itself again, keeps your messages, and shows the Browser sharp",
+          "[#7105](https://github.com/kontourai/station/pull/7105) feat(plugins): open private companion apps in paired iOS panes"
+        ],
+        "fix": [],
+        "ci": [
+          "[#7104](https://github.com/kontourai/station/pull/7104) ci: run browser specs of a branch by hand on free machines"
+        ],
+        "docs": [],
+        "other": [
+          "Merge commit from fork"
+        ]
+      },
+      "note": null,
+      "commitCount": 4
+    }
+  },
+  {
+    "timestampUtc": "2026-12-27T20:22:21Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261227.3",
+    "sha": "0d9cd00210ec0e9544bea8c8506fa8acaaeff882",
+    "artifactBuiltAt": "2026-12-27T19:16:54.512Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/52157518571",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 52157518571)"
+    ],
+    "changelog": {
+      "previousSha": "dcc0da7708729b441e5e19bf2d3483d22c8ce93b",
+      "groups": {
+        "feat": [
+          "[#7107](https://github.com/kontourai/station/pull/7107) feat: a Station that starts by itself again, keeps your messages, and shows the Browser sharp",
+          "[#7105](https://github.com/kontourai/station/pull/7105) feat(plugins): open private companion apps in paired iOS panes"
+        ],
+        "fix": [],
+        "ci": [
+          "[#7104](https://github.com/kontourai/station/pull/7104) ci: run browser specs of a branch by hand on free machines"
+        ],
+        "docs": [],
+        "other": [
+          "Merge commit from fork"
+        ]
+      },
+      "note": null,
+      "commitCount": 4
+    }
+  },
+  {
+    "timestampUtc": "2026-12-27T19:23:16Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261227.52157518571",
+    "sha": "0d9cd00210ec0e9544bea8c8506fa8acaaeff882",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/52157518571",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261227.52157518571 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "18f8ae3ca0eac90d01ee57566e4ea8c30f3a11f3",
+      "groups": {
+        "feat": [
+          "[#7107](https://github.com/kontourai/station/pull/7107) feat: a Station that starts by itself again, keeps your messages, and shows the Browser sharp",
+          "[#7105](https://github.com/kontourai/station/pull/7105) feat(plugins): open private companion apps in paired iOS panes"
+        ],
+        "fix": [],
+        "ci": [
+          "[#7104](https://github.com/kontourai/station/pull/7104) ci: run browser specs of a branch by hand on free machines"
+        ],
+        "docs": [],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 3
+    }
+  },
+  {
+    "timestampUtc": "2026-12-27T14:21:49Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261227.52119258840",
+    "sha": "18f8ae3ca0eac90d01ee57566e4ea8c30f3a11f3",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/52119258840",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261227.52119258840 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "dcc0da7708729b441e5e19bf2d3483d22c8ce93b",
+      "groups": {
+        "feat": [],
+        "fix": [],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "Merge commit from fork"
+        ]
+      },
+      "note": null,
+      "commitCount": 1
+    }
+  },
+  {
     "timestampUtc": "2026-12-27T07:40:47Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261227.1",

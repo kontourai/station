@@ -1,4 +1,8 @@
-import { JoinDevicePairingPanel } from '@kontourai/station-connect';
+import {
+  hasExpiredRequest,
+  JoinDevicePairingPanel,
+  loadPendingExchange,
+} from '@kontourai/station-connect';
 import type { MemberProjectView } from '@kontourai/station-contracts/project';
 import {
   getProjectView,
@@ -87,8 +91,18 @@ export function GuestDeviceOnboarding({
   const client = useQueryClient();
   const framed = useIsPageFramed();
   const [request, setRequest] = useState<{ clientInstanceId: string }>();
+  // What this account asked for before a reload is still waiting.
+  const [waiting] = useState(() => {
+    const kept = loadPendingExchange(window.location.origin, 'direct');
+    return kept?.accountId === principalId ? kept : null;
+  });
+  // Or it ran out meanwhile, which the page says. Read after the line above,
+  // which is what notices it.
+  const [ranOut] = useState(() =>
+    hasExpiredRequest(window.location.origin, principalId),
+  );
   const [invitedBrowserRequest] = useState(() => ({
-    clientInstanceId: randomCorrelationId(),
+    clientInstanceId: waiting?.clientInstanceId ?? randomCorrelationId(),
   }));
   const [pairingDismissed, setPairingDismissed] = useState(false);
   const projectRows = useRef(new Map<string, HTMLLIElement>());
@@ -208,7 +222,9 @@ export function GuestDeviceOnboarding({
 
   const pairingRequest =
     request ??
-    (approvalRequired && destination?.projectId && !pairingDismissed
+    (approvalRequired &&
+    (waiting || ranOut || destination?.projectId) &&
+    !pairingDismissed
       ? invitedBrowserRequest
       : undefined);
   if (pairingRequest && !accountRequired)
@@ -217,7 +233,10 @@ export function GuestDeviceOnboarding({
         <JoinDevicePairingPanel
           initialMode="direct"
           originIsStation
-          accountBoundDeviceRequest={pairingRequest}
+          accountBoundDeviceRequest={{
+            ...pairingRequest,
+            accountId: principalId,
+          }}
           onCancel={() => {
             setRequest(undefined);
             setPairingDismissed(true);

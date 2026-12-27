@@ -6,8 +6,8 @@ import {
 export const workspaceModeCopy = {
   shared: { label: 'Work in the folder', short: 'the folder' },
   worktree: {
-    label: 'A Git worktree per chat',
-    short: 'a Git worktree per chat',
+    label: 'A separate copy per chat',
+    short: 'a separate copy per chat',
   },
 };
 

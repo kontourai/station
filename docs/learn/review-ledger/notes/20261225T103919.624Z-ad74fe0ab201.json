@@ -1,0 +1,19 @@
+{
+  "revision": "ddffa1ef61f44490e4d0137e12cc86ad67363e2a",
+
+  "notes": [
+    {"path":"docs/README.md","note":"The line that names design/station-connection.md still says what that page is; the page gained one sentence about when the relay feed loads.","inputs":["docs/README.md","docs/design/station-connection.md"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Read the connection budget again: the feed of paired chats now loads with the first paired Station. One stream for each such chat on screen and brief questions about the others are unchanged, and so is resume.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Read the entries on chat streams and connections: no module moved. The stream owner loads relayedChatFeed.ts when a relay needs it; the partition test only waits for that load.","inputs":["docs/architecture/module-map.md","src-ui/src/connections/__tests__/station-state-partitions.test.ts","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the passages on reconnecting, held approvals and queued messages. The relay feed reports the same phases once it is there; for chats on this Station the code path is the same as before.","inputs":["docs/design/chat-composer.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Added that the feed loads with the first relay. Read the registry paragraph against loadPairedFeed: it opens only streams still requested when it arrives, tries again after ten seconds, and last-reader release still stops the stream. The partition test waits for the load and is otherwise unchanged.","inputs":["docs/design/station-connection.md","src-ui/src/connections/__tests__/station-state-partitions.test.ts","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Read the runtime-events entry and the paragraph on stream epochs: no payload changed; only the moment the relay feed is loaded did.","inputs":["docs/reference/contracts.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Searched for live updates, reconnecting and paired Stations: the page does not describe how events arrive, so when the feed loads changes nothing in it.","inputs":["docs/user/concepts.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]}
+  ]
+}

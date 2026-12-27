@@ -12,16 +12,21 @@ export async function recheckChatMessageDelivery(
   chatKey: string,
   clientTurnId: string,
   connection?: StationConnection,
+  byItself?: boolean,
 ): Promise<TurnDeliveryOutcome | undefined> {
   const chatOwner = activeChatsStore.getSnapshot()[chatKey];
   if (connection && !connection.isCurrent()) return;
   const outcome = connection
-    ? await recheckOutboundTurn(clientTurnId, {
-        station: outboundStationIdentity(connection),
-        requestScope: connection.requestScope,
-        conversationId: chatOwner?.conversationId,
-      })
-    : await recheckOutboundTurn(clientTurnId);
+    ? await recheckOutboundTurn(
+        clientTurnId,
+        {
+          station: outboundStationIdentity(connection),
+          requestScope: connection.requestScope,
+          conversationId: chatOwner?.conversationId,
+        },
+        byItself,
+      )
+    : await recheckOutboundTurn(clientTurnId, undefined, byItself);
   if (connection && !connection.isCurrent()) return;
   if (outcome) {
     const chat = activeChatsStore.getSnapshot()[chatKey];

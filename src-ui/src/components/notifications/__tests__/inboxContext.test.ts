@@ -47,7 +47,7 @@ describe('inboxContextParts', () => {
       project: 'station',
       chat: 'Notification inbox redesign',
       agent: 'reviewer',
-      engine: 'Claude Code · opus-5.5',
+      engine: 'Claude Code · Opus 5.5',
     });
   });
 

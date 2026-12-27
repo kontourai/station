@@ -235,6 +235,29 @@ describe('verification reporter', () => {
     expect(summary.firstCausalExcerpt).not.toContain('suppressions/unused');
   });
 
+  test('matches only the echoed error when Veritas repeats stderr in JSON', () => {
+    const warning = 'old.ts:1:1 lint/style/foo ━━━';
+    const error =
+      'src\\new.ts:2:8 lint/correctness/noUnusedImports FIXABLE ━━━';
+    const stderr = [warning, '  ! warning', error, '  × unused'].join('\r\n');
+    const stdout = JSON.stringify({ stderr }, null, 2);
+    const summarize = (output: string) =>
+      summarizeVerificationOutput({
+        stdout,
+        stderr: output,
+        terminal: { status: 'failed', exitCode: 1 },
+        ...measured,
+      });
+    expect(summarize(`other.ts:1:1 error unrelated\n${stderr}`)).toMatchObject({
+      firstCausalExcerpt: error,
+      causalExcerpts: [error],
+      causeStream: 'stderr',
+    });
+    expect(summarize('')).toMatchObject({
+      firstCausalExcerpt: expect.stringContaining('"stderr"'),
+    });
+  });
+
   test('keeps a passing-step warning as context when the failing step is silent', () => {
     const summary = summarizeVerificationOutput({
       stdout: [

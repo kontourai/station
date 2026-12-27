@@ -1370,7 +1370,10 @@ command palette share action records and retire their scope when focus leaves.
 
 **State and ordering.** `surface-hub.ts` fans one producer out to viewers with
 one pending frame per viewer, latest-frame replacement, acknowledgments and
-adaptive delivery. Those rules are for images. An `h264` viewer (#4418) takes
+adaptive delivery. Those rules are for images. A producer may follow a picture
+with one sharp still of it: same header, more pixels. The hub offers it only to
+viewers that take stills (screens, not recorders), ask for more pixels, aren't
+saving data and aren't behind; the next picture replaces it. An `h264` viewer (#4418) takes
 access units in order from a bounded queue (32 units or 4 MiB), starts at a
 keyframe, and on overflow drops the queue and waits for the next one. It never
 receives a delta before a keyframe. The hub asks the producer for a keyframe

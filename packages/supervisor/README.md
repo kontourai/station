@@ -53,6 +53,13 @@ npm run typecheck:supervisor
 npm run test:focused -- packages/supervisor/src/__tests__/handoff.test.ts
 ```
 
+### Progress of a start (protocol 1.5)
+
+A core names its steps with `boot.progress`; a new step or a higher count
+begins the readiness deadline again. Failed starts are kept in
+[`start-<instance>.json`](src/start-record.ts), which the next good start
+removes. See the [design](../../docs/design/process-supervisor.md#progress-of-a-start-protocol-15).
+
 ### Bounded setup commands (protocol 1.4)
 
 A workload host can advertise `maxRuntimeMs` through the read-only `capabilities`

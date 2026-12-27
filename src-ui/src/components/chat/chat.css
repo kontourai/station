@@ -211,7 +211,7 @@
   height: var(--st-icon);
 }
 
-/* The notice's one action: the shared small button, under the words, at a
+/* A notice's actions: the shared small button, under the words, at a
    finger's height where the pointer is one. Two classes, so the shared
    button's own height cannot undo the floor in either stylesheet order. */
 .ephemeral-message .ephemeral-message__action {

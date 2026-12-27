@@ -352,10 +352,15 @@ describe('several tabs in one real Chromium', () => {
   test('an agent works in one tab nobody watches while a person uses another', async (ctx) => {
     if (!executablePath) return ctx.skip(SKIP_REASON);
     const theirs = await open('/agent', true);
+    // A position counts only on a page the agent has seen.
+    worked(await automation.snapshot(agent, theirs));
     const mine = await open('/person');
     const seen = watch(mine, 'desk');
     await drawsOn(seen);
-    expect(await paused(theirs)).toBe(true);
+    await vi.waitFor(
+      async () => expect(await paused(theirs)).toBe(true),
+      5_000,
+    );
     const [clicked, ...own] = await Promise.all([
       automation.click(agent, theirs, { x: 120, y: 70 }),
       click(mine, 'desk'),
@@ -456,6 +461,7 @@ describe('several tabs in one real Chromium', () => {
     for (const who of ['person', 'agent']) {
       const id = await open(`/${who}`, who === 'agent');
       watch(id, 'desk');
+      if (who === 'agent') worked(await automation.snapshot(agent, id));
       const pull = async ([from, to]: (typeof at)[keyof typeof at]) =>
         worked(
           who === 'person'

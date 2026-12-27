@@ -3,6 +3,7 @@ import type { AgentData } from '../../contexts/AgentsContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { modelChoiceKey } from '../../settings/modelPickerSelection';
 import {
+  modelOptionLabel,
   type SelectableModel,
   sanitizeRuntimeOptionsForModel,
   updateModelRuntimeOption,
@@ -103,6 +104,7 @@ export function ConversationForkDialog({
   const model: SelectableModel | undefined = models.find(
     (entry) => entry.id === modelId,
   );
+  const modelName = model ? modelOptionLabel(model) : 'Choose a model';
   const targetName = target?.name ?? 'this agent';
 
   return (
@@ -130,10 +132,10 @@ export function ConversationForkDialog({
           <AgentModelChip
             buttonRef={pickerAnchor}
             agentMark={target && <AgentIcon agent={target} size="small" />}
-            model={model?.name ?? 'Choose a model'}
+            model={modelName}
             label={
               target
-                ? `Agent & model: ${target.name}, ${model?.name ?? 'Choose a model'}`
+                ? `Agent & model: ${target.name}, ${modelName}`
                 : 'Agent & model'
             }
             open={pickerOpen}

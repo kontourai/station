@@ -1,0 +1,19 @@
+{
+  "revision": "d12c2a1c194090c3f32801307df77ba5f749222e",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"The sentence on a held follow-up read against the queue and its new test.","inputs":["docs/reference/session-api.md","src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A start refused because Station reads its Agents again counts as not now: the follow-up goes back to its place and is tried again. States, order, cancelling and what is never sent twice are unchanged.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"A start refused because Station reads its Agents again counts as not now: the follow-up goes back to its place and is tried again. States, order, cancelling and what is never sent twice are unchanged.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"A start refused because Station reads its Agents again counts as not now: the follow-up goes back to its place and is tried again. States, order, cancelling and what is never sent twice are unchanged.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"A start refused because Station reads its Agents again counts as not now: the follow-up goes back to its place and is tried again. States, order, cancelling and what is never sent twice are unchanged.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"packages/monument/README.md","note":"A start refused because Station reads its Agents again counts as not now: the follow-up goes back to its place and is tried again. States, order, cancelling and what is never sent twice are unchanged.","inputs":["src-server/services/orchestration/thread-inbox.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Only the place of the new code in the file changed.","inputs":["packages/contracts/src/execution-target.ts"]}
+  ]
+}

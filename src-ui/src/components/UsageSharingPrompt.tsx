@@ -221,10 +221,12 @@ export function UsageSharingPrompt({
   const internalChoiceRef = useRef<HTMLInputElement>(null);
   const choiceRef = initialChoiceRef ?? internalChoiceRef;
   useLayoutEffect(() => {
+    // Home's card asks beside the message box; it never takes the focus itself.
+    if (card) return;
     // The native startup dialog makes body portals inert until handoff.
     if (initialStartupIsActive())
       return afterInitialStartup(() => choiceRef.current?.focus());
-  }, [choiceRef]);
+  }, [card, choiceRef]);
   const save = useMutation({
     mutationFn: async (action: {
       next: TelemetryTier;

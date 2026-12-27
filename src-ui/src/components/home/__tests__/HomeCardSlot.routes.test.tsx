@@ -16,6 +16,20 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 const mobile = vi.hoisted(() => vi.fn());
 vi.mock('../../../hooks/useIsMobile', () => ({ useIsMobile: mobile }));
 
+/** The start picture, still showing until a test ends it. */
+const startup = vi.hoisted(() => ({
+  active: false,
+  ended: new Set<() => void>(),
+}));
+vi.mock('../../../lib/startup-presentation', async (load) => ({
+  ...(await load<typeof import('../../../lib/startup-presentation')>()),
+  initialStartupIsActive: () => startup.active,
+  afterInitialStartup: (run: () => void) => {
+    startup.ended.add(run);
+    return () => startup.ended.delete(run);
+  },
+}));
+
 const build = vi.hoisted(() => ({ endpoint: '' }));
 vi.mock(
   '../../../../../src-server/domain/telemetry-build-constants.js',
@@ -365,6 +379,27 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+test('the usage card leaves the focus where it is when the start picture ends', async () => {
+  startup.active = true;
+  const box = document.createElement('textarea');
+  document.body.append(box);
+  const host = await hostFixture();
+  const { view } = mount(host);
+  try {
+    await screen.findByTestId('usage-sharing-card');
+    await screen.findAllByRole('radio');
+    box.focus();
+    startup.active = false;
+    for (const run of [...startup.ended]) run();
+    expect(document.activeElement).toBe(box);
+  } finally {
+    startup.active = false;
+    startup.ended.clear();
+    box.remove();
+    await finish(host, view);
+  }
 });
 
 test('only one card shows, and closing each one reveals the next, once', async () => {

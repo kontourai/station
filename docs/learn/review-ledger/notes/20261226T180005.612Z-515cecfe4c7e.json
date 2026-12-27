@@ -1,0 +1,15 @@
+{
+  "revision": "369e5c07c13e44895af219592e7ad254e1e0a8f2",
+
+  "notes": [
+    {"path":"docs/decisions/browser-viewport-is-shared-fit-is-per-viewer.md","note":"Read against the fit, the registry and a walk on a phone and a desktop: taking control fits the page to that pane, watching changes nothing, Fit to my screen goes once it fits.","inputs":["docs/decisions/browser-viewport-is-shared-fit-is-per-viewer.md","src-ui/src/workspace-panes/browser-pane/__tests__/BrowserPane.test.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Walked on a phone and a desktop: Fit to my screen, who is in control, the chat's title in the line below, and Open browser left out while the tab is shown.","inputs":["docs/guides/browser-workspace.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.css"]},
+
+    {"path":"docs/decisions/browser-agent-actions-and-bound-channel.md","note":"One sentence added: a phone's chat doesn't offer Open browser while that tab is on the screen. The parts the citing pages point at are unchanged.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"One sentence added: a phone's chat doesn't offer Open browser while that tab is on the screen. The parts the citing pages point at are unchanged.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"One sentence added: a phone's chat doesn't offer Open browser while that tab is on the screen. The parts the citing pages point at are unchanged.","inputs":["docs/guides/browser-workspace.md"]}
+  ]
+}

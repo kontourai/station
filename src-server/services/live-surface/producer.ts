@@ -98,7 +98,16 @@ export interface LiveSurfaceProducer {
   };
   start(
     params: LiveSurfaceStreamParams,
-    onFrame: (header: LiveSurfaceFrameHeader, body: Uint8Array) => void,
+    /**
+     * `still`: the picture last sent, once more and finer, because nothing
+     * moves. The hub hands it only to viewers who can use it, and it needs no
+     * ack.
+     */
+    onFrame: (
+      header: LiveSurfaceFrameHeader,
+      body: Uint8Array,
+      still?: true,
+    ) => void,
   ): Promise<void>;
   ack(seq: number): void;
   /** The shown-pixel coordinate space used by input, without starting a stream. */

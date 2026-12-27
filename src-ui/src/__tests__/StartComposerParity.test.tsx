@@ -42,6 +42,7 @@ import { projectAccents } from '../components/project-sidebar/projectAccent';
 import type { AgentData } from '../contexts/AgentsContext';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
+import * as regionModel from '../contexts/RegionModelContext';
 import {
   buildLastChosenModelBindingKey,
   trackLastChosenModel,
@@ -55,6 +56,7 @@ import {
 } from '../hooks/useStartSelection';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { NewChatIntent } from '../lib/newChatIntent';
+import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';
 import { MODEL_NOT_REPORTED } from '../utils/modelCapabilities';
 
 /** jsdom runs `history.back()` as chained 0ms tasks; let queued ones land. */
@@ -657,6 +659,37 @@ test('words dictated on Home join what was typed there, even once a chat covers 
   }
 });
 
+test.each([
+  ['terminal', true],
+  ['chat', false],
+] as const)(
+  'with %s in front of an open chat, Home offers its own box: %s',
+  (occupant, offered) => {
+    state.dockOpen = true;
+    state.activeChat = 'chat-1';
+    const regions = structuredClone(DEFAULT_DEVICE_REGION_ARRANGEMENT);
+    regions.bottom = {
+      ...regions.bottom,
+      visible: true,
+      panes: ['chat', 'terminal'],
+      occupant,
+    };
+    const model = vi
+      .spyOn(regionModel, 'useRegionModelOptional')
+      .mockReturnValue({ regions } as unknown as ReturnType<
+        typeof regionModel.useRegionModelOptional
+      >);
+    try {
+      render(<HomeWithDockToggle />);
+      expect(screen.queryByRole('form', { name: 'Start work' }) !== null).toBe(
+        offered,
+      );
+    } finally {
+      model.mockRestore();
+    }
+  },
+);
+
 test('Home yields its start surface to an open dock showing a chat and restores the held draft', () => {
   state.activeChat = 'chat-1';
   render(<HomeWithDockToggle />);
@@ -1066,7 +1099,7 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
   });
 
   const worktreeReason =
-    'This Project’s current branch has no commit yet. Make a first commit to start in a separate folder.';
+    'This Project’s current branch has no commit yet. Make a first commit to start in a separate copy.';
 
   test.each([
     ['home', 'window focus'],
@@ -1207,41 +1240,50 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
     expect(ui.dockSelect).not.toHaveBeenCalled();
   });
 
-  test('an empty worktree Project disables Start in Home and the dock and blocks Enter', async () => {
-    rememberProject('station');
-    state.agentConnections = [claudeConnection()];
-    state.chatDefaults = {
-      station: {
-        ...lastUsed('fixed', 'fixture-model'),
-        worktreeBase: 'no-commits',
-      },
-    };
-    const ui = renderBoth();
-    for (const composer of [ui.home(), within(ui.dock())]) {
-      const field = await composer.findByRole('textbox', {
-        name: 'What would you like done?',
-      });
-      fireEvent.change(field, { target: { value: 'Read the project' } });
-      const button = composer.getByRole<HTMLButtonElement>('button', {
-        name: 'Start',
-      });
-      expect(button.disabled).toBe(true);
-      expect(composer.getByText(worktreeReason).getAttribute('role')).toBe(
-        'status',
-      );
-      expect(
-        composer.getByRole('button', {
+  test.each([
+    ['no-commits', worktreeReason],
+    [
+      'jj',
+      'Separate copies don’t work with jj yet. Choose “Work in the folder” in the Project’s settings.',
+    ],
+  ])(
+    'a worktree Project with %s disables Start in Home and the dock and blocks Enter',
+    async (worktreeBase, reason) => {
+      rememberProject('station');
+      state.agentConnections = [claudeConnection()];
+      state.chatDefaults = {
+        station: {
+          ...lastUsed('fixed', 'fixture-model'),
+          worktreeBase,
+        },
+      };
+      const ui = renderBoth();
+      for (const composer of [ui.home(), within(ui.dock())]) {
+        const field = await composer.findByRole('textbox', {
+          name: 'What would you like done?',
+        });
+        fireEvent.change(field, { target: { value: 'Read the project' } });
+        const button = composer.getByRole<HTMLButtonElement>('button', {
           name: 'Start',
-          description: worktreeReason,
-        }),
-      ).toBe(button);
-      expect(composer.getByRole('group', { name: 'Chat setup' })).toBeTruthy();
-      fireEvent.click(button);
-      expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false);
-    }
-    expect(ui.starts).toHaveLength(0);
-    expect(ui.dockSelect).not.toHaveBeenCalled();
-  });
+        });
+        expect(button.disabled).toBe(true);
+        expect(composer.getByText(reason).getAttribute('role')).toBe('status');
+        expect(
+          composer.getByRole('button', {
+            name: 'Start',
+            description: reason,
+          }),
+        ).toBe(button);
+        expect(
+          composer.getByRole('group', { name: 'Chat setup' }),
+        ).toBeTruthy();
+        fireEvent.click(button);
+        expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false);
+      }
+      expect(ui.starts).toHaveLength(0);
+      expect(ui.dockSelect).not.toHaveBeenCalled();
+    },
+  );
 
   test.each(['commit', 'unchecked', undefined])(
     'a worktree base of %s keeps the existing Start behavior',
@@ -2654,10 +2696,13 @@ describe('Home and the dock start the same way', () => {
       renderHome();
       fireEvent.change(field(), { target: { value: 'Keep this' } });
       await handOffSkills();
+      const refusal = await screen.findByText(
+        /No chat dock is open/,
+        undefined,
+        { timeout: 3_000 },
+      );
+      expect(refusal.closest('[role=status]')).toBeTruthy();
       expect(field().value).toBe('Keep this');
-      expect(
-        screen.getByText(/No chat dock is open/).closest('[role=status]'),
-      ).toBeTruthy();
     });
 
     test('a hand-off dismissed in the dock brings the message back', async () => {

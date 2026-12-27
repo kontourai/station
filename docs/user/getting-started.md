@@ -196,6 +196,12 @@ staged or not. A new file that may hold a secret starts unticked. A file you
 untick stays unticked until you reload the page. If the folder changed after the
 list was shown, nothing is committed and the new list appears.
 
+In a repository that uses [jj](https://github.com/jj-vcs/jj), Station shows **jj**
+where it otherwise names the branch, and **Changes** still lists what you changed.
+Commit, switch and push with jj, or ask an agent: Station tells each agent that
+starts there to use jj. Chats work in the folder itself, because a separate copy
+would not be a jj repository.
+
 If Terminal loses its connection, it keeps its output visible and offers
 **Reconnect terminal**. Commands typed while disconnected are not sent or
 replayed. Reconnecting can reattach a retained shell; restarting Station may
@@ -758,7 +764,9 @@ show what **Start** will use:
 
 - **Run settings** shows the Agent’s icon, the model it will use, and any
   effort you chose, such as **Opus · High**. A model reached through a
-  provider shows its own name (**GLM-5.4** for `zai-coding-plan/GLM-5.4`). On
+  provider shows its own name (**GLM-5.4** for `zai-coding-plan/GLM-5.4`). A
+  model without a name of its own shows its ID in readable words, the same on
+  every screen. On
   a narrow screen the control shows the icon alone and the line under the
   box says **Uses** and the model. Choose an Agent first, then select
   the displayed model to open **Agent & model**. The picker shows that Agent’s
@@ -1017,7 +1025,7 @@ Clearing **Workspace → Folder** and saving disconnects the folder from the
 Project. Its files stay on disk. A Project that requires worktree isolation
 still needs a valid Git directory.
 If the current branch has no commit, make a first commit and Start comes
-back on its own so you can start the chat in a separate folder.
+back on its own so you can start the chat in a separate copy.
 
 Set how a Project's new chats start in Project settings → **Chat defaults**.
 **Model** applies wherever the chat's Agent offers it, ahead of your last pick
@@ -1888,6 +1896,11 @@ settles that row. If a later delivery lookup finds it queued, the local row
 remains for inspection. A message with attachments or a visual skill keeps its draft
 until Station answers instead.
 
+You can go on writing while Station restarts for an update. A text message waits in the
+chat and goes out once, by itself, when Station is back. A message that needs a part this
+page never loaded, such as one with a quote, returns to the box and says so. If the update
+replaced the page itself, the words stay in the box and the notice offers **Reload**.
+
 If Station cannot confirm delivery after three automatic checks, the row shows
 **May have reached the agent** and pauses those checks. **Check** asks what
 happened and shows the result without resending. If Station confirms it never
@@ -2267,8 +2280,9 @@ Activity. **Plan** holds the one text that says what to do. If a Task was made
 with a description only, that stands there until somebody changes it; the first
 change makes it the plan. An agent that starts on the Task reads the same text. Choose **Chat** to open the Task room. Press Enter to send, or
 Shift+Enter for a new line. On a phone, Return adds a line and the round send
-button sends. You can write the next message while one is being sent. If Station
-doesn't take a message, its text comes back into the box with the reason.
+button sends. You can write the next message while one is being sent; a reload
+keeps it. If Station doesn't take a message, its text comes back into the box
+with the reason.
 If Station doesn't answer, it keeps trying for ten minutes, and never posts a
 message twice.
 An unsent draft is kept for each room and thread in this tab. Losing the
@@ -2427,8 +2441,8 @@ Project label. The label provides folder context and leaves Project membership
 unchanged. A reopened delegated chat can show **CLI (reported)**
 when Station's accepted start receipt records a CLI caller.
 
-When a Project gives each chat its own worktree, Station keeps that worktree
-and its branch until you discard them. Open the chat's details and choose
+When a Project gives each chat a separate copy (a Git worktree), Station keeps
+that worktree and its branch until you discard them. Open the chat's details and choose
 **Discard** on the **Worktree** row. Station first lists what you would lose:
 changes that are not committed, commits that are not on the branch the
 worktree started from, and files Git ignores, such as build output and local

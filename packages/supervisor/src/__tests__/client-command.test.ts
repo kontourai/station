@@ -80,6 +80,42 @@ describe('station-supervisor --request (child processes)', () => {
     expect(await supervisor.exited).toEqual({ code: 0, signal: null });
   }, 120_000);
 
+  it('gives one that finishes its work all the time it needs', async () => {
+    const home = makeShortHome();
+    const supervisor = await startSupervisor({
+      home,
+      // A call goes on, so the drain lasts until its cap.
+      env: { FAKE_CORE_VOICE_SESSIONS: '1' },
+      args: ['--stop-drain-cap-ms', '7000'],
+    });
+    const began = Date.now();
+    // Its first word may take a second. That says nothing about its work.
+    const stop = request(home, ['stop', '--answer-within-ms', '1000']);
+    expect(stop.status, stop.stderr).toBe(0);
+    expect(stop.lines.at(-1)).toEqual({ type: 'stopped' });
+    expect(Date.now() - began).toBeGreaterThan(5_000);
+    expect(await supervisor.exited).toEqual({ code: 0, signal: null });
+  }, 120_000);
+
+  // SIGSTOP has no Windows equivalent to freeze the supervisor with.
+  it.skipIf(process.platform === 'win32')(
+    'exits 4 for one that is there and says nothing, and stops it once it answers again',
+    async () => {
+      const home = makeShortHome();
+      const supervisor = await startSupervisor({ home });
+      supervisor.child.kill('SIGSTOP');
+      const silent = request(home, ['stop', '--answer-within-ms', '500']);
+      expect(silent.status, silent.stderr).toBe(4);
+      expect(silent.stderr).toContain("it doesn't answer");
+      expect(silent.lines).toEqual([]);
+      supervisor.child.kill('SIGCONT');
+      const stop = request(home, ['stop', '--answer-within-ms', '10000']);
+      expect(stop.status, stop.stderr).toBe(0);
+      expect(await supervisor.exited).toEqual({ code: 0, signal: null });
+    },
+    120_000,
+  );
+
   it('refuses an unknown request and --entry outside a handoff, exit 2', () => {
     const home = makeTempDir('sup-client-usage-');
     const unknown = request(home, ['restart']);

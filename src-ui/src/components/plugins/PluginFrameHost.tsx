@@ -1,11 +1,20 @@
 import type { SkillExperienceIdentityV1 } from '@kontourai/station-contracts/skill-experience';
 import type { PaneSkillExperienceHost } from '@kontourai/station-contracts/workspace-pane-host-contract';
 import { authenticatedFetch, SDKContext } from '@kontourai/station-sdk';
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { useNavigationOptional } from '../../contexts/NavigationContext';
+import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { isDistinctFrameOrigin } from '../mcp-ui/frameOrigin';
+import { CompanionPane } from './CompanionPane';
 import {
   type FramePaneHostOutboundMessage,
   useFramePaneHost,
@@ -18,6 +27,7 @@ const RESOURCE = 'plugin-resource-ready';
 const DEFAULT_AUTHORIZE = () => true;
 
 export interface PluginFrameHostProps {
+  companion?: { port: number; apiBase: string };
   skillExperience?: PaneSkillExperienceHost;
   skillExperienceIdentity?: SkillExperienceIdentityV1;
   plugin: { name: string; declaredSlug: string; granted?: readonly string[] };
@@ -32,16 +42,37 @@ export interface PluginFrameHostProps {
  * then delivered to the separate frame origin. No credential or shell nonce is
  * ever included in the frame message.
  */
-export function PluginFrameHost({
+export function PluginFrameHost(props: PluginFrameHostProps) {
+  const { apiBase } = useApiBase();
+  const { target } = usePlatformProfile();
+  if (
+    target === 'ios' &&
+    props.companion &&
+    props.authorize &&
+    !props.skillExperience
+  )
+    return (
+      <CompanionPane
+        key={apiBase}
+        apiBase={apiBase === props.companion.apiBase ? apiBase : ''}
+        name={props.plugin.name}
+        port={props.companion.port}
+        authorize={props.authorize}
+      />
+    );
+  return <BundleFrame {...props} apiBase={apiBase} />;
+}
+
+function BundleFrame({
+  apiBase,
   plugin,
   authorize = DEFAULT_AUTHORIZE,
   onObservation,
   onFailure,
   skillExperience,
   skillExperienceIdentity,
-}: PluginFrameHostProps) {
+}: PluginFrameHostProps & { apiBase: string }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const { apiBase } = useApiBase();
   const config = useConfig();
   const [ready, setReady] = useState(false);
   const configuredOrigin = config?.pluginFrameOrigin;
@@ -125,8 +156,16 @@ export function PluginFrameHost({
     navigate: navigation?.navigate ?? null,
     post,
   });
+  // Every message is judged by what the app may do at that moment. A change
+  // counts at once and doesn't end the app, which would lose what is typed.
+  const receivePaneHostMessageRef = useRef(receivePaneHostMessage);
+  useLayoutEffect(() => {
+    receivePaneHostMessageRef.current = receivePaneHostMessage;
+  }, [receivePaneHostMessage]);
 
-  useEffect(() => {
+  // Listens before the frame can load. An ordinary effect may come after the
+  // frame's only `ready`, and the app would stay empty.
+  useLayoutEffect(() => {
     const iframe = iframeRef.current;
     if (!iframe || !enabled || !origin) return;
     const source = iframe.contentWindow;
@@ -181,7 +220,7 @@ export function PluginFrameHost({
       // method the contract does not define. A plugin needing a Station
       // operation gets a declared pane-host contract member, decided on its
       // own merits.
-      receivePaneHostMessage(message);
+      receivePaneHostMessageRef.current(message);
     };
     window.addEventListener('message', receive);
     return () => {
@@ -191,7 +230,7 @@ export function PluginFrameHost({
       // waiting on it belongs to that document, not to its replacement.
       setFrameGeneration((generation) => generation + 1);
     };
-  }, [enabled, onFailure, onObservation, origin, receivePaneHostMessage]);
+  }, [enabled, onFailure, onObservation, origin]);
 
   useEffect(() => {
     const iframe = iframeRef.current;

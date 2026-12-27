@@ -348,6 +348,6 @@ An unreadable startup claim still fails closed.
 Desktop publishes the child PID/birth immediately after spawn, before Listening,
 retaining the fence while an orphan is shutting down. This does not make spawn
 and publication one atomic OS operation. The Dockerfile's existing supervisor
-command needs no policy registration. Direct `command-station.js` launches
-remain unfenced, including containers invoking that entry point; a `0.0.0.0`
-listener is reachable through their exposed/published ports.
+command needs no policy registration. Direct `command-station.js` launches make
+no claim, but take the home's one lock, also in a container on this computer; a
+`0.0.0.0` listener is reachable through their exposed/published ports.

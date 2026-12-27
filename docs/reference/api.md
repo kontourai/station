@@ -632,10 +632,11 @@ approval even without a cached answer.
 
 For Projects that resolve to worktree mode, `worktreeBase` is `commit` when
 HEAD resolves to a commit and `no-commits` when it does not, as with a new
-repository or an orphan branch. `unchecked` covers a folder without a
+repository or an orphan branch. `jj` means the repository is worked with jj,
+where a Git worktree would have no `.jj`. `unchecked` covers a folder without a
 repository, a read that is refused or fails, a busy repository, and a read
 that reaches its deadline. Shared workspace mode and shared member reads
-omit the field. The composer blocks Start on `no-commits` when the draft runs
+omit the field. The composer blocks Start on `no-commits` and `jj` when the draft runs
 on this Station and rechecks while the blocked composer is visible.
 
 When **Chat workspace choice** is enabled, an eligible local Project read
@@ -1764,8 +1765,8 @@ refusal. `task-worktree-locked`, `task-worktree-has-submodules`,
 `task-worktree-project-dirty` carries up to three filenames in
 `details.changedPaths` and a `details.remainingChangedPathCount`.
 Station can also report `task-worktree-path-occupied`,
-`task-worktree-branch-in-use`, `task-worktree-base-unavailable`, or
-`task-worktree-repository-config` when preparing the checkout.
+`task-worktree-branch-in-use`, `task-worktree-base-unavailable`,
+`task-worktree-uses-jj`, or `task-worktree-repository-config` when preparing the checkout.
 
 `GET /api/tasks?projectId=` carries the same `taskWorktree` (or
 `taskWorktreeUnknown: true` when the worktree record cannot be read and a
@@ -5403,7 +5404,9 @@ terminal-operate authority, and the read reports `allowed` and `canStop` only
 for what the pairing tier of the start and stop routes would admit. The read
 accepts `failureKinds=<comma-separated kinds>`: a failure of a kind the caller
 does not name (other than the five every released client knows) is returned as
-`stopped` with its exit code. Guided engine setup was a Feature Preview; the
+`stopped` with its exit code. `installed: true` in place of a failure means the
+installer ended badly, but its program was missing before, is there now and
+starts. Guided engine setup was a Feature Preview; the
 feature-preview list still carries a `transitional` entry for it, marked on, so
 a client released before it graduated keeps its installer and Station-tool
 controls. The station-tools
@@ -12165,6 +12168,23 @@ reachability or that the review was addressed. Tags and blobs remain claims.
 `gateVerified` requires every supplied reference to be linked to this Task and
 resolve to the exact current passing evaluation. A passing gate linked only
 to another Task stays claimed. Receipt references remain claims.
+
+`PUT /api/browser/sessions/:browserSessionId/pane` takes
+`{pane, viewport, intent?}`: how big the caller's pane is, and the id the pane
+gave itself (8 to 64 letters, digits, `-` or `_`). The page takes the size of the
+pane control was taken in while its person holds it, unless somebody chose one
+(`fixedSize` on the session: `person` or `agent`). `intent` is one of:
+
+- `fit` takes control and fits the page at once, also over a chosen size.
+- `using` says that this pane is where its person is taking control. It may arrive
+  before or after the claim, and gives no control by itself.
+- `opened` fits a page this pane has just opened, without taking control. It does
+  nothing while somebody has control.
+
+`{pane, closed: true}` says that a pane is gone. A session names the pane it follows
+as `followedPane`. `POST /api/browser/sessions/:browserSessionId/viewport` chooses a
+size, and takes control first. Both need drive authority, refuse any request that
+may come from an Agent, and answer the session.
 
 `PUT /api/browser/sessions/:browserSessionId/chat` takes `{conversationId}` and
 lets that chat's Agents use the session; `null` takes it back. When the session

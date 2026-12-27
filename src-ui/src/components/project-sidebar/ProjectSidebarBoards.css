@@ -14,6 +14,7 @@
   display: var(--row-display, grid);
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  --row-buttons: 32px;
 }
 
 /* The row's menu, whether its trigger stands alone or in the shared menu's
@@ -97,8 +98,8 @@
     --row-fade,
     linear-gradient(
       to left,
-      transparent var(--k-space-5),
-      #000 calc(var(--k-space-5) + var(--k-space-4))
+      transparent calc(var(--row-buttons) - 4px),
+      #000 calc(var(--row-buttons) + 12px)
     )
   );
 }

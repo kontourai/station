@@ -1057,6 +1057,8 @@ test('a finished row says its last message is being checked, only for the matchi
           requestScope: scope,
           conversationId: 'build',
         }),
+        // Nobody pressed anything.
+        true,
       ),
     { timeout: 4_000 },
   );

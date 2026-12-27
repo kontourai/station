@@ -6,6 +6,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { PluginFrameHost } from '../components/plugins/PluginFrameHost';
 import {
@@ -14,6 +15,7 @@ import {
   pluginToastBudget,
 } from '../components/plugins/plugin-frame-budget';
 import { toastStore } from '../contexts/ToastContext';
+import { PluginRegistry } from '../core/PluginRegistry';
 
 const FRAME_ORIGIN = 'https://plugins.example.test';
 const fetchMock = vi.fn();
@@ -650,5 +652,144 @@ describe('the api-request bridge is gone (station#4300)', () => {
     await settle();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(navigation.navigate).toHaveBeenCalledWith('/agents', {});
+  });
+});
+
+const demoPanel = {
+  id: 'demo-panel',
+  version: '1.0.0',
+  sourceIdentity: {
+    id: 'demo',
+    kind: 'remote' as const,
+    source: 'plugins/demo',
+  },
+  provenance: { origin: 'plugin' as const, pluginId: 'demo' },
+};
+/** An open panel: the app as the registry has it now. */
+function Panel({ registry }: { registry: PluginRegistry }) {
+  useSyncExternalStore(registry.subscribe, registry.getLoadStatus);
+  const App = registry.getTrustedLayout('demo-panel', demoPanel);
+  return App ? <App /> : null;
+}
+
+/** A frame that answers as soon as it stands in the page. */
+function Quick() {
+  useLayoutEffect(() => ready(), []);
+  return null;
+}
+
+describe('an app whose frame is as quick as it can be', () => {
+  /** The frame as it behaves: empty until it gets the code, and after a teardown. */
+  function frame() {
+    const app = { shown: false, started: 0 };
+    vi.spyOn(window, 'postMessage').mockImplementation(((message: {
+      method: string;
+    }) => {
+      if (message.method === 'plugin-resource-ready') {
+        app.shown = true;
+        app.started += 1;
+      }
+      if (message.method === 'teardown') app.shown = false;
+    }) as never);
+    fetchMock.mockImplementation(async () => new Response('/* app */'));
+    return app;
+  }
+  const plugin = (granted: string[]) => ({
+    name: 'demo',
+    declaredSlug: 'demo-panel',
+    granted,
+  });
+  const observe = vi.fn();
+  const fail = vi.fn();
+
+  test('it gets its code when it is ready before the page has settled', async () => {
+    const app = frame();
+    render(
+      <>
+        <PluginFrameHost
+          plugin={plugin([])}
+          onObservation={observe}
+          onFailure={fail}
+        />
+        <Quick />
+      </>,
+    );
+    await waitFor(() => expect(app.shown).toBe(true));
+  });
+
+  test('a permission taken away counts at once, and the app and the person learn of it', async () => {
+    const app = frame();
+    const send = vi.mocked(window.postMessage);
+    let granted = ['navigation.dock'];
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) =>
+      String(input).endsWith('/api/plugins')
+        ? Response.json({
+            plugins: [
+              {
+                name: 'demo',
+                version: '1.0.0',
+                hasBundle: true,
+                layout: { slug: 'demo-panel' },
+                permissions: { granted },
+              },
+            ],
+          })
+        : new Response('/* app */'),
+    );
+    const registry = new PluginRegistry(
+      Promise.resolve({ platform: 'tauri' as const }),
+    );
+    registry.setApiBase('https://station.example.test', 'paired', {
+      allowRemoteBundles: true,
+      remoteProfile: true,
+    });
+    await registry.reload();
+    render(<Panel registry={registry} />);
+    await screen.findByTitle('Plugin: demo-panel');
+    act(() => ready());
+    await waitFor(() => expect(app.shown).toBe(true));
+    postNavigate('/agents');
+    expect(navigateMock).toHaveBeenCalledOnce();
+
+    // What `plugins:grants-changed` does in every open window.
+    granted = [];
+    await act(async () => {
+      await registry.reload();
+    });
+    await screen.findByTitle('Plugin: demo-panel');
+    act(() => ready());
+    await waitFor(() => expect(app).toEqual({ shown: true, started: 2 }));
+    postNavigate('/agents');
+    postNavigate('/agents');
+    expect(navigateMock).toHaveBeenCalledOnce();
+    expect(refusalsFor(send)).toHaveLength(2);
+    expect(toastStore.getSnapshot().map(({ message }) => message)).toEqual([
+      "demo tried to open another page, which it isn't allowed to do. Its permissions are in Apps › Library.",
+    ]);
+  });
+
+  test('a permission that changes while it is open leaves it as it is', async () => {
+    const app = frame();
+    const host = (granted: string[]) => (
+      <PluginFrameHost
+        plugin={plugin(granted)}
+        onObservation={observe}
+        onFailure={fail}
+      />
+    );
+    const view = render(host([]));
+    act(() => ready());
+    await waitFor(() => expect(app.shown).toBe(true));
+    view.rerender(host(['navigation.dock']));
+    await settle();
+    expect(app).toEqual({ shown: true, started: 1 });
+    // And the new permission counts at once.
+    postNavigate('/agents');
+    expect(navigateMock).toHaveBeenCalledOnce();
+    // So does one that is taken away.
+    view.rerender(host([]));
+    postNavigate('/agents');
+    expect(navigateMock).toHaveBeenCalledOnce();
+    expect(app).toEqual({ shown: true, started: 1 });
   });
 });
