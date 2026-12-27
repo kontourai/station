@@ -231,7 +231,13 @@ test('a row that offers the same Undo holds the window open too, and lets go whe
   advance(UNDO_WINDOW_MS * 3);
   await flush();
   expect(commit).not.toHaveBeenCalled();
-  // The panel closes with the pointer still on the row.
+  // The keyboard alone holds it too, also when the mouse goes.
+  act(() => within(item).getByRole('button', { name: 'Undo' }).focus());
+  fireEvent.mouseLeave(item);
+  advance(UNDO_WINDOW_MS * 3);
+  await flush();
+  expect(commit).not.toHaveBeenCalled();
+  // The panel closes with the keyboard still on the row.
   row.unmount();
   advance(1);
   await flush();

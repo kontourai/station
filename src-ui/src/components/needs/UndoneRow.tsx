@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { Button } from '../Button';
 import {
   COMPLETION_WORDS,
@@ -25,21 +25,24 @@ export function UndoneRow({
   /** Several where one row stood for several entries. */
   undoKeys: readonly string[];
 }) {
-  const held = useRef<readonly string[]>([]);
-  const hold = (on: boolean) => {
-    if (held.current.length > 0) holdPendingActions(held.current, false);
-    held.current = on ? undoKeys : [];
-    if (on) holdPendingActions(undoKeys, true);
+  const by = useId();
+  // Either of them alone holds it: the mouse may leave while the keyboard stays.
+  const at = useRef({ pointer: false, focus: false });
+  const hold = (change: Partial<typeof at.current>) => {
+    Object.assign(at.current, change);
+    holdPendingActions(undoKeys, by, at.current.pointer || at.current.focus);
   };
   // A row that goes away no longer has anybody at it.
-  useEffect(() => () => holdPendingActions(held.current, false), []);
+  const keys = useRef(undoKeys);
+  keys.current = undoKeys;
+  useEffect(() => () => holdPendingActions(keys.current, by, false), [by]);
   return (
     <li
       className={`${of} ${of}__undone`}
-      onMouseEnter={() => hold(true)}
-      onMouseLeave={() => hold(false)}
-      onFocus={() => hold(true)}
-      onBlur={() => hold(false)}
+      onMouseEnter={() => hold({ pointer: true })}
+      onMouseLeave={() => hold({ pointer: false })}
+      onFocus={() => hold({ focus: true })}
+      onBlur={() => hold({ focus: false })}
     >
       <span role="status">{COMPLETION_WORDS[phase]}</span>
       {phase === 'pending' && (

@@ -319,3 +319,11 @@
   display: inline-flex;
   flex: none;
 }
+
+/* A phone's notices stand at the page's end, above the chat bar. The last row
+   scrolls clear of one, and nothing moves when it goes. */
+@media (max-width: 640px) {
+  .inbox-page[data-columns="1"] {
+    padding-block-end: calc(var(--k-space-6) + 4.5rem);
+  }
+}
