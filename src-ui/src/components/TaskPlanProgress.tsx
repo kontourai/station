@@ -99,7 +99,7 @@ export function TaskPlanProgressLine({
       {...(announce === 'img'
         ? { role: 'img', 'aria-label': taskPlanProgressLabel(progress) }
         : {})}
-      title="Reported by the agent. Not evidence; it never completes the work."
+      title={`${taskPlanProgressLabel(progress)}. Not evidence; it never completes the work.`}
     >
       {announce === 'text' && (
         <span className="sr-only">{`, ${taskPlanProgressLabel(progress)}`}</span>

@@ -87,6 +87,8 @@ describe('how far a running agent is with its plan', () => {
       name: 'Agent-reported plan: 2 of 4 steps done',
     });
     expect(line.textContent).toBe('2/4');
+    // The tooltip says what the two numbers are, so 2 is not taken for a step.
+    expect(line.title).toMatch(/2 of 4 steps done/);
     expect(
       line.querySelector<HTMLElement>('.task-plan-progress__fill')?.style.width,
     ).toBe('50%');
