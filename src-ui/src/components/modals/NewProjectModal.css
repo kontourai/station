@@ -249,11 +249,16 @@
   }
   .new-project-modal.responsive-surface-panel {
     width: 100%;
-    /* As tall for every source: a sheet grows upwards, away from the finger. */
-    block-size: 45rem;
     border-bottom-width: 0;
     border-end-start-radius: 0;
     border-end-end-radius: 0;
+  }
+
+  /* As tall for every source: a sheet grows upwards, away from the finger. */
+  .new-project-modal.responsive-surface-panel:has(
+    .new-project-modal__draft-scroll
+  ) {
+    block-size: 45rem;
   }
 
   .new-project-modal__header {
