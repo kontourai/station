@@ -2564,8 +2564,9 @@ where to pick up, and how it has been going. Each thing is listed once.
 - **Finished** appears when a chat finished something you have not opened yet.
   It names the newest three, with how many files changed where the engine
   reports that. A chat that failed has a warning mark and says why; if an
-  engine needs a new sign-in, **Sign in** leads there. Open a chat on any of
-  your devices and its line leaves. Chats you stopped, and chats an
+  engine needs a new sign-in, **Sign in** opens it right there. An engine whose
+  sign-in Station can't run opens on its own page, which says how. Open a chat
+  on any of your devices and its line leaves. Chats you stopped, and chats an
   automation started, are not listed here.
 - **Your projects** shows, for each Project, the turns recorded on each of the
   last 14 days, its open Tasks and what you last worked on. A Task that is
@@ -2587,6 +2588,10 @@ Station says when it has no answer: **No usage recorded**, **No tokens
 reported** or **not loaded**, never zero. If only some turns reported usage, the
 chart says how many. When something could not be read, Home says so beside its
 name and reads it again until it answers; you don't need to press anything.
+
+If you were invited to a Project, Home shows what you can do there. **For you**
+lists messages that mention you. **Shared with you** lists each Project, whether
+its channels have something new, and the first three of its open Tasks.
 
 ## Run A Scheduled Readiness Check
 

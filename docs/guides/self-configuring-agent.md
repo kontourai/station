@@ -921,7 +921,8 @@ inputs: nothing names a Project, an owner, or a host.
   or move kind and a path argument, and a path is never guessed from a tool's
   name), `filesReported: false` on a turn that called tools none of which carried
   an engine-reported tool kind (a missing `files` there means unknown, not none;
-  Claude Code and Codex report no tool kinds today; a turn still running may
+  Claude Code and Codex have a kind only for the calls that edit files, so a
+  turn of commands alone is marked; a turn still running may
   show it briefly, before its first tool completes, and a turn where only some
   calls carried a kind shows no marker, so its `files` may be partial), `pullRequests` declared
   in the turn (`declare_pull_request` or `declare_output`), and

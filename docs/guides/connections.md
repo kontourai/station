@@ -828,8 +828,8 @@ The ordinary native transport obtains fresh ICE and verifies Station proof for
 each encrypted application peer. Its current resource surface is health,
 authority and member Project reads; operator Workspace features and writes
 remain unsupported. The member Project view is available only when Station
-returns its member-safe Project shape. It lists published shared work; opening
-an item reads its current publication, bounded human-message history and
+returns its member-safe Project shape. It lists published shared work, as Home
+does for a person who isn't the owner; opening an item reads its current publication, bounded human-message history and
 published document through the member-read SDK. History and document content
 stay hidden while publication is being rechecked, after it is unshared, or when
 the current request scope is unavailable. The member detail view does not load

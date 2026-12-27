@@ -111,7 +111,8 @@ import { useChatRowDetails } from '../inbox-row/ChatRowDetails';
  *
  * Row and group anatomy is defined here once and consumed by every inbox
  * surface: the desktop dock panel (`ChatDockInboxPanel`), the mobile
- * embedded Inbox (`MobileInboxPanel`) and the chat list of a Project. Scroll, header and responsive layout
+ * embedded Inbox (`MobileInboxPanel`) and the chat list of a Project. Scroll,
+ * header and responsive layout
  * stay host-owned; work grouping and status remain shared.
  *
  * THE ROW (#3043) has a fixed line budget: a metadata line (project, then agent), the title, ONE status line chosen by the status ladder

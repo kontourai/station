@@ -208,7 +208,8 @@ search Settings for **password** and open **Accounts and sign-in**.
 4. Open **Project settings → People and access** and invite someone. They
    choose a username and password, sign in and accept the invitation. Approve
    their browser separately. A Project invitation covers that Project's
-   published work, including future publications.
+   published work, including future publications. They find it on their Home,
+   under **Shared with you**.
 
 If the deployment controls sign-in, open **Configuration** to see which settings
 the operator manages on the server.
