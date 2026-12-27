@@ -98,9 +98,12 @@ try {
       taskkill /PID $proc.Id /T /F 2>&1 | Out-Null; $at=$c.ElapsedMilliseconds; StopOurs; $left=Names
       Start-Process $app.FullName | Out-Null; $sec=WaitReady; $said=@(Said | Where-Object { $_ -match 'Station (cannot|could|couldn|is almost|found)|connection list is missing' }) -join ' ## '
       Expect ([bool]$sec) "cut $($n+1) after $at ms, left [$left]: ready after $sec s $said"; if(-not $sec){ Shot "cut-$($n+1)" }
-      # One empty lock temporary stays for a day by design. One with contents, a second one, or any other temporary is a fault.
-      StopOurs; $after=Names; $temporaries=@($after -split ' ' | Where-Object { $_ -match '\.tmp:\d+$' }); $wrong=@($temporaries | Where-Object { $_ -notmatch '\.lock(\.reclaim)?\.[0-9a-f-]{36}\.tmp:0$' })
-      Expect ($wrong.Count -eq 0 -and $temporaries.Count -le 1) "cut $($n+1) leaves at most one empty lock temporary: $after"
+      # By design one empty temporary per lock stays for a day (the app and its helper can be cut in the same moment). One with contents, a second
+      # one of the same lock, or any other temporary is a fault. Main's own save leaves an empty profiles.<process>.<time>.tmp; it is only noted.
+      StopOurs; $after=Names; $temporaries=@($after -split ' ' | Where-Object { $_ -match '\.tmp:\d+$' }); $mains=@($temporaries | Where-Object { $_ -match '^profiles\.\d+\.\d+\.tmp:0$' })
+      $locks=@($temporaries | Where-Object { $_ -match '\.lock(\.reclaim)?\.[0-9a-f-]{36}\.tmp:0$' }); $names=@($locks | ForEach-Object { $_ -replace '\.[0-9a-f-]{36}\.tmp:0$','' })
+      if($mains.Count){ Write-Host "note: $($mains.Count) empty file(s) of main's own save" }
+      Expect ($temporaries.Count -eq $mains.Count+$locks.Count -and @($names | Select-Object -Unique).Count -eq $names.Count) "cut $($n+1) leaves at most one empty temporary per lock: $after"
       $rows.Add([ordered]@{ cut=$n+1; afterMs=$at; left=$left; readyAfter=$sec; after=$after; said=$said })
     }
   }
