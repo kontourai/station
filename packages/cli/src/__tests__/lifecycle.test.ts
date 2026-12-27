@@ -3657,7 +3657,7 @@ describe('lifecycle instance state', () => {
       );
       expect(lines[1]).toMatch(/^Open it: .*station open/);
       expect(lines[2]).toMatch(
-        /^Start another one: {2}(STATION_HOME=~\/station-\d+ .*station start|.*station start --home=".+")$/,
+        /^Start another one: {2}(STATION_HOME=~\/station-\d+ .*station start|.*station start --home=.+)$/,
       );
       expect(spawnChild).not.toHaveBeenCalled();
       expect(readdirSync(TEST_ALT_HOME).sort()).toEqual(before);
@@ -9559,6 +9559,8 @@ describe('buildUiServerScript output runs as a real standalone node process (cod
             await expect(response.json()).resolves.toEqual({
               ready: false,
               status: 'unavailable',
+              // A web server of its own, which no Station has answered yet.
+              starting: true,
             });
             expect(observedCredentials).toHaveLength(4);
           } finally {

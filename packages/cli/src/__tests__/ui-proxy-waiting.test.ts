@@ -74,6 +74,7 @@ async function setUp(
     sent: () => sent,
     probes: () => probes,
     elapsed: () => Date.now() - started,
+    port: page.port,
     install: (signal?: AbortSignal) =>
       fetch(`http://127.0.0.1:${page.port}/api/plugins/install`, {
         method: 'POST',
@@ -114,6 +115,8 @@ describe('work that takes longer than the web server used to wait', () => {
     await expect(response.json()).resolves.toEqual({
       ready: false,
       status: 'unavailable',
+      // It has not answered once since this web server began.
+      starting: true,
     });
     expect(elapsed()).toBeLessThan(LIMITS.totalMs);
     expect(sent()).toBe(1);
@@ -146,11 +149,57 @@ describe('work that takes longer than the web server used to wait', () => {
   });
 
   it('keeps the plain limit for a download that stops halfway', async () => {
-    const { install } = await setUp((res) => {
+    const { install, elapsed } = await setUp((res) => {
       setTimeout(() => res.write('half'), 450);
     });
     const response = await install();
     expect(response.status).toBe(200);
     await expect(response.text()).rejects.toThrow();
+    expect(elapsed()).toBeGreaterThanOrEqual(450 + LIMITS.idleMs - 50);
+  });
+
+  it('does not end a download because the browser is slow to take it', async () => {
+    // Far more than what lies ready between the three of them.
+    const size = 64 * 1024 * 1024;
+    const { port } = await setUp((res) => {
+      setTimeout(() => res.end(Buffer.alloc(size)), 450);
+    });
+    const received = await new Promise<number>((resolve, reject) => {
+      http
+        .request(
+          { host: '127.0.0.1', port, path: '/api/export', method: 'POST' },
+          (response) => {
+            let bytes = 0;
+            response.on('data', (part: Buffer) => {
+              bytes += part.length;
+            });
+            response.on('end', () => resolve(bytes));
+            response.on('error', reject);
+            // Nothing is taken for longer than the limit.
+            response.pause();
+            setTimeout(() => response.resume(), LIMITS.idleMs * 3);
+          },
+        )
+        .on('error', reject)
+        .end('{}');
+    });
+    expect(received).toBe(size);
+  });
+
+  it('lets a slow download go on for as long as something arrives', async () => {
+    const { install } = await setUp((res) => {
+      let parts = 0;
+      const send = () => {
+        res.write('.');
+        parts += 1;
+        if (parts < 6) setTimeout(send, 200);
+        else res.end();
+      };
+      setTimeout(send, 450);
+    });
+    const response = await install();
+    expect(response.status).toBe(200);
+    // Together far longer than the limit, and never silent for as long.
+    await expect(response.text()).resolves.toBe('......');
   });
 });
