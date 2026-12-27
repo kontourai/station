@@ -357,6 +357,24 @@ describe('verification policy gate', () => {
     );
   });
 
+  test('fast statics run full lint once through required Veritas readiness', () => {
+    const scripts = FAST_STATIC_COMMANDS.filter(
+      ([command]) => command === 'npm',
+    ).map(([, args]) => args[1]);
+    expect(scripts.filter((name) => name === 'veritas:readiness')).toHaveLength(
+      1,
+    );
+    expect(scripts).not.toContain('lint:check');
+    expect(verificationPolicyErrors()).toEqual([]);
+
+    const narrowed = structuredClone(packageJson);
+    narrowed.scripts['lint:check'] =
+      'node scripts/run-biome.mjs check scripts/';
+    expect(verificationPolicyErrors({ manifest: narrowed })).toContain(
+      'ci:fast requires lint:check to check all seven source roots with Biome',
+    );
+  });
+
   test('pins the early state-primitives ratchet and rejects its removal (#3372)', () => {
     const refusal =
       'ci:fast must run its early ratchets before the selector and typecheck';
