@@ -7,6 +7,7 @@ export {
 } from '@kontourai/station-contracts/product-telemetry';
 
 import {
+  DETAILED_EVENT_WORDS,
   FULL_DISCLOSURE_WORDING_REVISION,
   isTelemetryPublisherId,
   LITE_DISCLOSURE_WORDING_REVISION,
@@ -66,10 +67,11 @@ export const PRODUCT_TELEMETRY_DATA_INVENTORY_REVISION = createHash('sha256')
   )
   .digest('hex');
 
-/** Consent covers the disclosed data and the wording the person reviewed. */
+/** Consent covers the disclosed data and the words the person reviewed. */
 export const FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION = createHash('sha256')
   .update(
     `full-disclosure-wording:${FULL_DISCLOSURE_WORDING_REVISION}\n\n` +
+      `${JSON.stringify(DETAILED_EVENT_WORDS)}\n\n` +
       renderUsageTelemetryEnvelopeInventory() +
       '\n\n' +
       renderUsageTelemetryInventory(),

@@ -24,7 +24,7 @@ The choice stays in **Settings → Privacy & sharing**:
 | --- | --- | --- | --- |
 | Send nothing | `off` | `off` | No usage numbers go to that receiver. |
 | Daily report | `lite` | `daily` | One small report for each day Station was used, with no code that links one day to the next. |
-| Detailed | `full` | `full` | The daily report and single events with their time. One code links them for a month. It has to be confirmed first. |
+| Detailed | `full` | `full` | The daily report and single events with their time. One code links them; it changes every month. It has to be confirmed first. |
 
 ### Asked once more
 
@@ -211,6 +211,31 @@ translated into tier changes under the same authorization rules.
 
 Open **Settings → Privacy & sharing → Usage numbers → Everything a report can
 hold** to read the fields. That does not change the choice.
+
+### What Detailed adds
+
+Before somebody confirms Detailed, the page says of each event what is sent and
+what is not:
+
+| What the page says | Event | Sent of it |
+| --- | --- | --- |
+| Station started. | `station_started` | version, system, processor |
+| An engine finished an answer, was stopped or failed. The kind of engine and which of the three are sent. The model, the chat and what was written aren’t. | `engine_turn` | kind of engine; finished, stopped or failed |
+| An engine failed in a chat, for example at a usage limit, and Station dealt with it. The kind of failure, what Station decided and how each step went are sent. The engine, the chat and the error text aren’t. | `session_recovery` | kind of failure; decision; how the step went |
+| The desktop app, a browser or the command line connected to Station. Which of the three is sent. Which device and who aren’t. | `client_connected` | app, browser or command line; the same as a kind of device; Station's version |
+| A setting of this Station was changed. Whether it was about usage numbers or something else is sent. Which setting and its value aren’t. | `setting_category_changed` | `privacy` or `other` |
+| An app was installed, new or once more. Which one isn’t sent. | `plugin_installed` | always `custom` |
+| An app was removed. Which one isn’t sent. | `plugin_removed` | always `custom` |
+
+Each event also carries the minute it happened, Station's version and build, and
+the system and processor of the computer Station runs on. One code links the
+events; it changes with the UTC month in which they are sent.
+
+Station sends no event that has no sentence here, although the inventory below
+has five more: opened panes, setup that was left, engines that could not be
+reached, safe mode, and apps turned off after a crash. The sentences are part of
+the consent, so a new or changed one asks everybody who chose Detailed again.
+They are not part of the revision receivers check.
 
 ## Disclosure and activation
 

@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { TelemetryPublisherId } from '@kontourai/station-contracts/product-telemetry';
 import {
+  DETAILED_EVENT_WORDS,
   PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_PROTOCOL,
   PRODUCT_TELEMETRY_ENVELOPE,
   type ProductTelemetryBatch,
@@ -1077,7 +1078,16 @@ export class UsageTelemetryService {
       ...(additionalHost ? { additionalHost } : {}),
       acknowledged: this.hasCurrentDisclosureReceipt,
       inventoryRevision: FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION,
-      events: USAGE_TELEMETRY_EVENTS,
+      // The person reads the words; the wire keeps its own descriptions.
+      events: Object.fromEntries(
+        Object.entries(DETAILED_EVENT_WORDS).map(([event, description]) => [
+          event,
+          {
+            ...USAGE_TELEMETRY_EVENTS[event as UsageTelemetryEvent],
+            description,
+          },
+        ]),
+      ),
       acknowledgementProtocol: PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_PROTOCOL,
       envelope: Object.entries(PRODUCT_TELEMETRY_ENVELOPE)
         .map(
@@ -1455,6 +1465,8 @@ export class UsageTelemetryService {
     // Lite projects validated activity and maps its own build version at send time.
     if (this.publisher === 'operator')
       await this.publishers.observe(event, properties);
+    // Detailed holds only what the person read about (DETAILED_EVENT_WORDS).
+    if (!Object.hasOwn(DETAILED_EVENT_WORDS, event)) return;
     try {
       assertUsageTelemetryInventoryContract('station_started', {
         version: this.build.version,

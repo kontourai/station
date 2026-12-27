@@ -741,7 +741,7 @@ vi.mock('../hooks/useUsageSharing', async (importOriginal) => {
                 : {}),
               events: {
                 station_started: {
-                  description: 'Station completed startup.',
+                  description: 'Station started.',
                   properties: { platform: { domain: ['linux'] } },
                 },
               },

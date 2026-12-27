@@ -238,8 +238,9 @@ export function DetailedContents({ data }: { data: SharingDisclosure }) {
   return (
     <section aria-label="What detailed adds" className="usage-sharing-contents">
       <p>
-        Detailed adds these events, each with its time to the minute, and
-        Station’s build.
+        Detailed adds the events below. Each comes with the minute it happened,
+        Station’s version and build, and the kind of computer Station runs on.
+        One code links them; it changes every month.
       </p>
       <ul>
         {Object.entries(data.events).map(([event, definition]) => (
@@ -296,7 +297,7 @@ export function KontourAddressNote() {
 
 const CHOICE_WORDS: Partial<Record<TelemetryTier, string>> = {
   lite: 'Version, kind of computer, engines used and roughly how much',
-  full: 'Also single events, linked by a code for a month',
+  full: 'Also single events, linked by a code that changes every month',
 };
 
 /** What is sent to one receiver. Nothing is marked while nobody has chosen. */

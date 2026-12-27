@@ -9,7 +9,8 @@ export const PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_CAPABILITY =
   'productTelemetryAcknowledgement';
 
 // Revision 2 corrects the disclosure's earlier overstatement of anonymity.
-// Revision 3 calls the daily part of it a report, no longer "anonymous".
+// Revision 3 calls the daily part of it a report, no longer "anonymous", and
+// says of each event what is sent and what is not (DETAILED_EVENT_WORDS).
 export const FULL_DISCLOSURE_WORDING_REVISION = 3;
 
 /**
@@ -515,6 +516,30 @@ export const USAGE_TELEMETRY_EVENTS = {
 } as const;
 
 export type ProductTelemetryEventName = keyof typeof USAGE_TELEMETRY_EVENTS;
+
+/**
+ * What a person reads before they choose Detailed: each event Station sends,
+ * what is sent of it and what is not. Part of the consent, never of the wire:
+ * the descriptions above belong to the revision receivers check, so they stay.
+ *
+ * An event without words here is not sent, whatever else records it. To start
+ * sending one, or more of one, write the words first; that asks everybody who
+ * chose Detailed once more.
+ */
+export const DETAILED_EVENT_WORDS = {
+  station_started: 'Station started.',
+  engine_turn:
+    'An engine finished an answer, was stopped or failed. The kind of engine and which of the three are sent. The model, the chat and what was written aren’t.',
+  session_recovery:
+    'An engine failed in a chat, for example at a usage limit, and Station dealt with it. The kind of failure, what Station decided and how each step went are sent. The engine, the chat and the error text aren’t.',
+  client_connected:
+    'The desktop app, a browser or the command line connected to Station. Which of the three is sent. Which device and who aren’t.',
+  setting_category_changed:
+    'A setting of this Station was changed. Whether it was about usage numbers or something else is sent. Which setting and its value aren’t.',
+  plugin_installed:
+    'An app was installed, new or once more. Which one isn’t sent.',
+  plugin_removed: 'An app was removed. Which one isn’t sent.',
+} as const satisfies Partial<Record<ProductTelemetryEventName, string>>;
 export type UsageTelemetryEvent = ProductTelemetryEventName;
 type UsageTelemetrySemVer =
   | `${number}.${number}.${number}`

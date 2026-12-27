@@ -423,7 +423,9 @@ Clients older than this could save a choice and its receipts in one request. The
 still takes it under one per-home lock and a journal, and undoes an interrupted one on
 the next start.
 
-Detailed begins with a readable summary. The complete field definitions remain
+Detailed begins with one sentence for each event: what is sent of it and what is not
+(`DETAILED_EVENT_WORDS`). An event without a sentence is not sent, and the sentences
+are part of the acknowledged revision, not of the one receivers check. The complete field definitions remain
 under collapsed Technical details and acknowledgement binds the same server
 revision. Saving Detailed acknowledges the current destination and revision before
 saving the preference. The config route admits a new Kontour Full preference only

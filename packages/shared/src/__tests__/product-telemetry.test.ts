@@ -411,6 +411,38 @@ test('Full feature fields require public catalog membership rather than private 
   ).not.toThrow();
 });
 
+test('new words for an event change consent, never what receivers accept', async () => {
+  vi.resetModules();
+  vi.doMock(
+    '@kontourai/station-contracts/product-telemetry',
+    async (importOriginal) => {
+      const original =
+        await importOriginal<
+          typeof import('@kontourai/station-contracts/product-telemetry')
+        >();
+      return {
+        ...original,
+        DETAILED_EVENT_WORDS: {
+          ...original.DETAILED_EVENT_WORDS,
+          engine_turn: 'Other words.',
+        },
+      };
+    },
+  );
+  try {
+    const revised = await import('../product-telemetry.js');
+    expect(revised.PRODUCT_TELEMETRY_DATA_INVENTORY_REVISION).toBe(
+      PRODUCT_TELEMETRY_DATA_INVENTORY_REVISION,
+    );
+    expect(revised.FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION).not.toBe(
+      FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION,
+    );
+  } finally {
+    vi.doUnmock('@kontourai/station-contracts/product-telemetry');
+    vi.resetModules();
+  }
+});
+
 test('a wording-only bump changes consent without changing batch or probe compatibility', async () => {
   vi.resetModules();
   vi.doMock(

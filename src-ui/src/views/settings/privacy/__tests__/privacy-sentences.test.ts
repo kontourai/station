@@ -1,4 +1,5 @@
 import {
+  DETAILED_EVENT_WORDS,
   PRODUCT_TELEMETRY_ENVELOPE,
   STATION_DAILY_FIELDS,
   type TelemetryPublisherStatus,
@@ -85,6 +86,7 @@ test('Detailed adds exactly the events its sentence was written for', () => {
     ),
     READ_AGAIN,
   ).toMatchSnapshot('events');
+  expect(DETAILED_EVENT_WORDS, READ_AGAIN).toMatchSnapshot('words');
   expect(PRODUCT_TELEMETRY_ENVELOPE, READ_AGAIN).toMatchSnapshot('envelope');
 });
 
