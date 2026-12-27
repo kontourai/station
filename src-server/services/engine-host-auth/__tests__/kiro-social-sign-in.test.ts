@@ -6,9 +6,9 @@
  */
 import { rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { connect } from 'node:net';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { freeTestPort } from '../../../__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { REVIEWED_ENGINE_CREDENTIAL_BINDINGS } from '../../acp/acp-inbound-extension-policy.js';
 import { KIRO_CREDENTIAL_KIND } from '../kiro-oidc/kiro-sign-in.js';
@@ -39,16 +39,9 @@ afterEach(async () => {
 
 /** Ports nothing listens on right now. */
 async function freePorts(count: number): Promise<number[]> {
-  const ports: number[] = [];
-  for (let i = 0; i < count; i++) {
-    const server = createServer();
-    await new Promise<void>((resolve) =>
-      server.listen(0, '127.0.0.1', resolve),
-    );
-    ports.push((server.address() as AddressInfo).port);
-    await new Promise((resolve) => server.close(resolve));
-  }
-  return ports;
+  const ports = new Set<number>();
+  while (ports.size < count) ports.add(await freeTestPort());
+  return [...ports];
 }
 
 async function occupy(port: number, host = '127.0.0.1'): Promise<Server> {

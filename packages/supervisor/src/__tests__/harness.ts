@@ -5,7 +5,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -29,20 +28,6 @@ export const FAKE_CORE = fileURLToPath(
 export const HOME_HOLDER = fileURLToPath(
   new URL('./__fixtures__/home-holder.mjs', import.meta.url),
 );
-
-/** Ports owned by the user's own Station instances. Tests must never touch them. */
-const RESERVED_PORTS = new Set([3000, 3141, 3142, 3143, 3144]);
-
-export async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const address = server.address();
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  if (typeof address !== 'object' || !address) throw new Error('no port');
-  if (RESERVED_PORTS.has(address.port) || address.port < 10_000)
-    return freePort();
-  return address.port;
-}
 
 /** Writes an entry that sets fixture flags and then runs the fixture core. */
 export function writeCoreVariant(
@@ -159,7 +144,7 @@ export async function startSupervisor(options: {
 }): Promise<RunningSupervisor> {
   trackHome(options.home);
   const instance = options.instance ?? 'test';
-  const port = options.port ?? (await freePort());
+  const port = options.port ?? (await freeTestPort());
   const derived = resolveControlEndpoint({ home: options.home, instance });
   const endpoint = options.control
     ? { ...derived, path: options.control, fallbackDir: null }
