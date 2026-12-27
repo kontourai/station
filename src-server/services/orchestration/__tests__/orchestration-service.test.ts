@@ -18600,8 +18600,12 @@ describe('OrchestrationService', () => {
     const first = send();
     await vi.waitFor(() => expect(whenSessionReady).toHaveBeenCalledTimes(1));
     // The retry finds the key held by the first attempt and waits on it.
+    const { turnDeduplicator } = service as unknown as {
+      turnDeduplicator: ReturnType<EventStore['createTurnDeduplicator']>;
+    };
+    const waitsOnKey = vi.spyOn(turnDeduplicator, 'awaitResolution');
     const second = send();
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await vi.waitFor(() => expect(waitsOnKey).toHaveBeenCalledTimes(1));
     rejectFirst(new ProviderSessionStartingError());
     expect(await first).toMatchObject({ code: 'provider_session_starting' });
 
