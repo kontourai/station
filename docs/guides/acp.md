@@ -72,14 +72,16 @@ installer starts with a clean environment, so it doesn’t see Station’s
 keys or the tokens in your shell, and npm reads empty user and global config
 with the public registry; only your npm `prefix` carries over. An installer
 still runs as the account Station runs as, with that account’s access to your
-files. Installer requests are serialized per engine (npm installs run one at a
-time across engines, until the installing process and its children are gone), carry a durable
-operation id in the terminal record, and reuse that record after a lost
-response. Stop names the exact attempt, and checks who is asking again just
-before it ends the process; it succeeds only once the process is gone. Station
-hands out the number of each start with the installer’s state. A number starts at
-most one installer, and none after it was stopped or after Station has started
-again, so nothing a page repeats can install a second time.
+files. Station installs one thing at a time, whatever it is. While something is
+being installed, another **Install** says what is, and can be pressed again as
+soon as that is over. Every device of the operator shows the same installation
+and can stop it, also when it was started on another one. Stop ends the process
+and everything it started. When Station can’t tell whether that has worked, it
+says so and offers **Check again**; you can also say yourself that the installer
+has ended. An installer goes on while Station restarts where its terminal host
+does, and Station doesn’t restart for its own update while one runs. After a lost
+connection the page looks how it stands and starts nothing by itself. Signing in
+to an engine waits only while that engine is being installed.
 Station’s own recipes tell an installer not to ask where it has a way to.
 One whose last line is a question, and that prints nothing for 20 seconds, is
 stopped, since the terminal is read only. On Windows the installer doesn’t get

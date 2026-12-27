@@ -8251,18 +8251,22 @@ the picker catalog and the connection reads), as the engine status event does.
 `@kontourai/station-sdk/engine-setup` also exposes `useGitReadiness(scope)`,
 whether Git works on the computer Station runs on and, when it is missing, a
 `GitInstallPlan` with how to get it, and `readGitReady(scope)`, the short read to
-repeat while it is being installed. Git itself is installed through
-`useEngineInstallTerminal('git', scope)`. A start sends the view's `operation`,
-the number the host hands out for it; `stop` takes that `operationId`, and
-without a `terminalId` it also ends a start that hasn't been answered. With
-`{ follow: true }` the hook keeps asking while nothing runs yet.
+repeat while it is being installed. Git itself is installed like an engine, with
+the id `git`.
+
+`useInstallation(scope)` returns `{ query, change }` for the Station's one
+installation. The query holds the record as the host says it, and is read every
+second while something is being installed (`isInstalling(record)`), and again
+after a failed read. `change` sends one request with the `number` that was read:
+`{ number, id, command }` starts, `method: 'DELETE'` stops, `path: '/check'`
+looks again and `path: '/clear'` says that it has ended. Nothing is ever sent a
+second time by itself: after a refusal or a lost answer the record is read
+again, before the error is shown.
 
 `@kontourai/station-sdk/engine-setup` exposes `useEngineInstallTerminal` and
 `useEngineStationTools`. Both take an engine id and captured
 `ApiRequestScope`; cache keys partition host and credential authority. Both
-read at once; neither waits on a preview. The installer hook finds and stops a
-retained installation after a reload, and keeps reading one that runs when a
-read fails. An older host's 404 reads as unsupported,
+read at once; neither waits on a preview. An older host's 404 reads as unsupported,
 and the `operator_only` refusal reads as nothing to show, since the setup
 belongs to the Station operator. A failure kind this client does not know reads
 as the installer stopping, with its exit code and output. The installer read
@@ -8270,12 +8274,11 @@ names the kinds this client knows (`failureKinds`). `installed` says that an
 installer which ended badly installed its program all the same. The preview list drops
 a `transitional` entry, which a host keeps only for older clients.
 
-The installer hook reads the reviewed command and existing terminal, starts
-with `{ command, operationId }` only after the person confirms, and stops with
-that terminal's id and operation id. Writes are never automatically retried;
-settlement re-reads status to reconcile a lost response. Polling runs only
-while a terminal starts or runs. Terminal attachment uses the server's target
-and id with `attachOnly`; it never opens a second shell.
+The installer hook reads the reviewed command, its last terminal and what that
+one printed. Given the installation's record as its third argument it reads
+again while that is about this engine, and once more when it is over. Terminal
+attachment uses the server's target and id with `attachOnly`; it never opens a
+second shell.
 
 The tool-selection hook reads the canonical Agent's selection, explicitly adds
 Station Control/Knowledge/Docs, and offers a reviewed launch repair where one

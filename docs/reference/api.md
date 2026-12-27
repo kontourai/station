@@ -814,8 +814,7 @@ else, an Agent included, is refused.
 
 `GET /api/coding/repos` says `gitMissing: true` for a Project folder with
 repositories in it, or inside one, on a computer without Git. It never names
-the folder above. Git is installed through the engines'
-installer, as `/acp/registry/git/install-terminal`.
+the folder above. Git is installed as `POST /acp/installation` with the id `git`.
 
 ## Project Open Factory
 
@@ -5373,17 +5372,34 @@ cannot perform them, and launch repair requires command authority.
 
 | Route | Request and result |
 | --- | --- |
-| `GET /acp/registry/:id/install-terminal` | Read the reviewed installer command and retained attempt. `operation` is the number for the next start, a new one with every read, and `preparing` the number of a start that has no terminal yet. An attempt whose process is still there reads as `running`, whatever its record says. |
-| `POST /acp/registry/:id/install-terminal` | Confirm `{ command, operationId }`; return the server-owned terminal. `operationId` is the `operation` of a read. One number starts at most one installer: sent again it returns the retained attempt, 409 `engine-install-stopped` after a stop, and 409 `engine-install-look-again` when the attempt is no longer retained or the server has started again since. 503 `engine-installer-unavailable`: PowerShell or App Installer isn't on this computer, and nothing was started. |
-| `DELETE /acp/registry/:id/install-terminal` | Stop the attempt `{ operationId, terminalId? }`. One that arrives before its start keeps it from running. It succeeds only when the process has ended; otherwise 409 `engine-install-still-running`. |
+| `GET /acp/registry/:id/install-terminal` | Read the reviewed installer command, its last terminal, and why that one ended badly. A terminal whose process is still there reads as `running`, whatever its record says. |
+| `GET /acp/installation` | The Station's one installation: `state` (`none`, `preparing`, `running`, `ending`, `ended`), `number`, and where they apply `tool`, `terminalId`, `unclear`, `startedElsewhere` and `result`. |
+| `POST /acp/installation` | Confirm `{ number, id, command }`. Accepted only in `none` or `ended` and with the present number; the answer comes at once, and what takes time follows. |
+| `DELETE /acp/installation` | Stop, with `{ number }`. In `none` or `ended` nothing is running; the number goes up, so a start that was sent before matches no more. |
+| `POST /acp/installation/check` | `unclear`: look again, with `{ number }`. |
+| `POST /acp/installation/clear` | `unclear`: a person says that it has ended, with `{ number }`. |
 | `GET /acp/connections/:id/station-tools` | Read the canonical Agent's selection, observed HTTP support and any unambiguous recommended launch. |
 | `POST /acp/connections/:id/station-tools` | Explicitly add Station Control, Knowledge and Docs while preserving existing authored fields and restrictions. |
 | `POST /acp/connections/:id/recommended-setup` | Confirm `{ id, command, args }` from the reviewed recommendation; preserve the saved connection identity and check it again. |
 
+A Station installs one thing at a time, whatever it is. A request that doesn't
+fit how the installation stands is answered with 409 and the present `record`,
+and changes nothing: `installation-changed` for an older number,
+`installation-running` while something is being installed (the message names it),
+and `engine-installer-changed` when the command is another one by now. After a
+lost answer read the record; never send the change again by itself. `unclear`
+means that the installer was being ended and Station can't tell whether it has.
+A `result` holds the `exitCode` and, where they apply, `failure`, `installed`,
+`stopped`, `cleared`, and `reason` when nothing was started, for example because
+App Installer isn't on this computer. The record is kept through a restart of
+Station: an installer that still runs is found again, under a new number. While
+something is being installed, Station doesn't restart for its own update, and
+signing in to the same engine waits (409 `installation-running`).
+
 Installation uses only Station’s own reviewed recipes (built-in engines, Claude
-Code and Codex) and a 15-minute lifetime enforced by the terminal host. A host
-without that capability refuses before launch. Every installer starts with a clean
-environment, and npm installs run one at a time across engines. These routes have their own owner/permission refusals; they do not
+Code, Codex and Git) and a 30-minute lifetime enforced by the terminal host. A
+host without that capability refuses before launch. Every installer starts with a
+clean environment. These routes have their own owner/permission refusals; they do not
 extend the earlier `command-not-granted` response contract. See the
 [setup guide](../guides/acp.md#set-up-an-engine-from-chat) and
 [SDK hooks](sdk.md#engine-setup-queries) for the person-driven sequence,
