@@ -20,9 +20,9 @@ choice is unconfirmed, the card comes back once, on the first Home visit at leas
 seven days later; closed again, it stays closed until the wording changes. The card is shown
 once on a new Station's Home, even when the notice was already printed to the
 log (the card is still shown), and on any other Home only while a choice is
-outstanding for the current wording. Where nothing has an address to send to
-(no product endpoint and no author's endpoint), the card isn't shown: the choice
-would change nothing. No screen opens the two-action sharing
+outstanding for the current wording. Where nothing can be sent (no destination
+has an address, Do Not Track is on, or a managed policy forbids it), the card
+isn't shown: the choice would change nothing. Settings has it. No screen opens the two-action sharing
 dialog on this tree (Home's card replaced it); the component remains until it is
 removed, and a direct action in it applies its named choice to both
 destinations, with initial keyboard focus on the selected radio, or the first
@@ -205,7 +205,7 @@ presentation. A confirmed choice means the card is not shown on a Home with
 work; a changed notice revision shows it again. Off remains available in
 Settings. Resetting Station settings preserves sharing choices.
 
-When Do Not Track is on, the shared callout says: “Do Not Track is on, so nothing
+When Do Not Track is on, the callout in Settings says: “Do Not Track is on, so nothing
 is shared. The choice below applies if you turn it off.” Saving records the
 chosen setting for both built-in destinations without creating an acknowledgement.
 A Detailed choice without a current acknowledgement remains pending after Do
