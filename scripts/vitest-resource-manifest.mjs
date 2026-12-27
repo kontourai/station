@@ -509,6 +509,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #4521: boots the source Station with every capability switch off and
   // drives its routes over HTTP; private homes, ephemeral ports.
   'src-server/__tests__/managed-capability-switches.process.test.ts',
+  // Boots the source Station with a stand-in for the address of Amazon's
+  // machines and notes who asks it; private home, ephemeral ports.
+  'src-server/__tests__/no-unasked-aws-lookup.process.test.ts',
   // #4519: boots the source Station under a local-only managed policy with a
   // stand-in Tailscale CLI in a private temp dir; private homes.
   'src-server/__tests__/managed-remote-clients.process.test.ts',

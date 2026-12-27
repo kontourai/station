@@ -52,6 +52,22 @@ describe('the Bedrock credential check', () => {
     expect(chains.started).toBe(2);
   });
 
+  test('the adapter looks for no credentials where Bedrock is not set up', async () => {
+    const adapter = new BedrockAdapter();
+    let setUp = false;
+    adapter.configureLaunchability({
+      llm: {} as never,
+      modelCatalog: {} as never,
+      isSetUp: () => setUp,
+    });
+    expect((await adapter.getPrerequisites())[0]?.status).toBe('missing');
+    expect(chains.started).toBe(0);
+
+    setUp = true;
+    expect((await adapter.getPrerequisites())[0]?.status).toBe('installed');
+    expect(chains.started).toBe(1);
+  });
+
   test('a lookup with no credentials still gives up at its own two-second ceiling', async () => {
     chains.behaviours = ['stall'];
     const check = checkBedrockCredentials();
