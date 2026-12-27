@@ -256,6 +256,7 @@ import { createSshDeviceHostActions } from '../../services/devices/hosts/ssh-dev
 import { setConfiguredJavaHomeReader } from '../../services/devices/toolchain/device-java-runtime.js';
 import { setConfiguredAndroidSdkReader } from '../../services/devices/toolchain/device-platform-readiness.js';
 import { DeviceToolchainService } from '../../services/devices/toolchain/device-toolchain-service.js';
+import { withoutInstallation } from '../../services/engines/installations.js';
 import { HtmlReplyPreview } from '../../services/html-reply-preview.js';
 import { AccountPreferencesStore } from '../../services/identity/account-preferences.js';
 import { accountSharingOriginOptions } from '../../services/identity/account-sharing-origins.js';
@@ -607,7 +608,10 @@ import { createACPSignInRoutes } from '../../routes/connections/acp-sign-in.js';
 import { createAppHomeRoutes } from '../../routes/connections/app-home.js';
 import { createBedrockRoutes } from '../../routes/connections/bedrock.js';
 import { createConnectionRoutes } from '../../routes/connections/connections.js';
-import { createEngineSetupActionsRoutes } from '../../routes/connections/engine-setup-actions.js';
+import {
+  createEngineSetupActionsRoutes,
+  createInstalling,
+} from '../../routes/connections/engine-setup-actions.js';
 import { createModelsRoutes } from '../../routes/connections/models.js';
 import { createProviderRoutes } from '../../routes/connections/providers.js';
 import { createConsentNativeRoutes } from '../../routes/consent/consent-native-routes.js';
@@ -4536,6 +4540,10 @@ export function configureRuntimeRoutes(
   // #3851: the server's own update lifecycle, one per runtime. It checks
   // once after boot and when a newer client connects (below), never on a
   // schedule; see the coordinator's header.
+  const installing = createInstalling({
+    home: context.configLoader.getProjectHomeDir(),
+    terminals: () => context.scopedTerminals.sessions,
+  });
   const serverUpdate = new ServerUpdateCoordinator({
     provenance: resolveThisServerProvenance,
     // #4522: the managed policy's update limit, loaded once at startup.
@@ -4544,10 +4552,15 @@ export function configureRuntimeRoutes(
     },
     readDownloadPolicy: async () =>
       (await context.configLoader.loadAppConfig()).serverUpdateDownloadPolicy,
+    // An installation is running work as well: a restart would cut it off.
     reserveIdleRestart: async () =>
-      context.orchestrationService.reserveIdleRestart(),
+      withoutInstallation(installing.installations, () =>
+        context.orchestrationService.reserveIdleRestart(),
+      ),
     reserveRestartReview: async () =>
-      context.orchestrationService.reserveRestartReview(),
+      withoutInstallation(installing.installations, () =>
+        context.orchestrationService.reserveRestartReview(),
+      ),
     subscribe: (listener) => context.eventBus.subscribe(listener),
     publish: (state) =>
       context.eventBus.emit(SERVER_EVENTS.SERVER_UPDATE_CHANGED, state),
@@ -10967,6 +10980,7 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/acp',
     createEngineSetupActionsRoutes({
+      installing,
       configLoader: context.configLoader,
       personalHost: isPersonalHost,
       terminals: () => scopedTerminals.sessions,

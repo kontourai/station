@@ -98,7 +98,7 @@ export class Installations {
   private operation = '';
   private restarting = false;
   private readonly file: string;
-  private readonly ready: Promise<void>;
+  private rebuilt: Promise<void> | undefined;
   private readonly bootedAt: () => number;
 
   constructor(private readonly deps: InstallationsDeps) {
@@ -108,7 +108,12 @@ export class Installations {
       state: 'none',
       number: `${deps.serverStart ?? randomUUID().slice(0, 8)}.1`,
     };
-    this.ready = this.rebuild();
+  }
+
+  /** At the first question, when the terminal service is there to be asked. */
+  private get ready(): Promise<void> {
+    this.rebuilt ??= this.rebuild();
+    return this.rebuilt;
   }
 
   async read(): Promise<InstallationRecord> {
@@ -116,13 +121,14 @@ export class Installations {
     return this.record;
   }
 
-  /** Whether something is being installed; an update of Station waits for it. */
+  /** Whether something is being installed, once the record has been read. */
   isActive(): boolean {
     return this.record.state !== 'none' && this.record.state !== 'ended';
   }
 
   /** Nothing begins until it is released, or null while something runs. */
-  reserveRestart(): { release: () => void } | null {
+  async reserveRestart(): Promise<{ release: () => void } | null> {
+    await this.ready;
     if (this.isActive() || this.restarting) return null;
     this.restarting = true;
     return {
@@ -333,6 +339,11 @@ export class Installations {
       .terminals()
       ?.listInternal(this.deps.projectId)
       .catch(() => undefined);
+    if (!all && record.terminalId) {
+      // Nobody to ask, so nobody can tell.
+      this.set({ ...record, state: 'ending', unclear: true });
+      return;
+    }
     const found = all?.find(
       (one) =>
         one.terminalId === record.terminalId ||
@@ -359,4 +370,30 @@ export class Installations {
           : { exitCode: null },
     );
   }
+}
+
+/**
+ * A restart's own reservation, held together with one here: while something is
+ * installed there is none, and while there is one nothing begins.
+ */
+export async function withoutInstallation<
+  T extends { turns: number } | { release: () => void },
+>(
+  installations: Pick<Installations, 'reserveRestart'>,
+  reserve: () => T,
+): Promise<T | { turns: number }> {
+  const ours = await installations.reserveRestart();
+  if (!ours) return { turns: 0 };
+  const theirs = reserve();
+  if (!('release' in theirs)) {
+    ours.release();
+    return theirs;
+  }
+  return {
+    ...theirs,
+    release: () => {
+      ours.release();
+      theirs.release();
+    },
+  };
 }

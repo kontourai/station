@@ -2136,6 +2136,7 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     [
       '/acp/setup',
       '/acp/registry/:id/install-terminal',
+      '/acp/installation',
       '/acp/connections/:id/station-tools',
     ] as const
   ).map(
@@ -2149,12 +2150,19 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     }),
   ),
   // Preserve the ACP operate tier. Handlers additionally require terminal and
-  // host-command authority, a current personal-owner device, and the attempt id.
-  ...(['POST', 'DELETE'] as const).map(
-    (method): PairingScopeRouteRule => ({
-      id: `/acp/registry/:id/install-terminal:${method.toLowerCase()}`,
+  // host-command authority, and a current personal-owner device.
+  ...(
+    [
+      ['POST', '/acp/installation'],
+      ['DELETE', '/acp/installation'],
+      ['POST', '/acp/installation/check'],
+      ['POST', '/acp/installation/clear'],
+    ] as const
+  ).map(
+    ([method, prefix]): PairingScopeRouteRule => ({
+      id: `${prefix}:${method.toLowerCase()}`,
       method,
-      prefix: '/acp/registry/:id/install-terminal',
+      prefix,
       exact: true,
       scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
       origin: 'explicit',

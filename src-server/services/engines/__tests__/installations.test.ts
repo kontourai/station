@@ -276,11 +276,11 @@ test('an update of Station waits for it, and nothing begins while that is on its
   const one = station(pc);
   const slow = heldSearch(pc);
   await one.press(GOOSE, slow.launch);
-  expect(one.reserveRestart()).toBeNull();
+  expect(await one.reserveRestart()).toBeNull();
   await one.stop((await one.read()).number);
   slow.found();
   await one.until('ended');
-  const reserved = one.reserveRestart();
+  const reserved = await one.reserveRestart();
   expect(reserved).not.toBeNull();
   expect(await one.press()).toBe(false);
   reserved?.release();

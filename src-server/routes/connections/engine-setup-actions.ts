@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -31,19 +31,25 @@ import {
 } from '../../security/coding-authority.js';
 import {
   assertEngineAllowedByManagedPolicy,
-  isManagedEngineRefusal,
   managedEngineRefusalBody,
 } from '../../security/managed-engine-limits.js';
 import { grantedPairingScope } from '../../security/pairing-route-scopes.js';
+import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import {
   listValidatedACPRegistryEntries,
   namesSameExecutable,
 } from '../../services/acp/acp-engine-descriptors.js';
+import { engineInstallerFor } from '../../services/acp/engine-setup.js';
 import {
   classifyInstallFailure,
   downloadFailure,
 } from '../../services/engines/install-failure.js';
+import {
+  Installations,
+  type InstallationsDeps,
+  type Launch,
+} from '../../services/engines/installations.js';
 import {
   createInstallerAttempts,
   type InstallerAttempts,
@@ -73,12 +79,15 @@ import {
   configurationMutationResponse,
 } from '../system/configuration-activation.js';
 
+const NUMBER = z.string().min(1).max(64);
 const installRequest = z
   .object({
+    number: NUMBER,
+    id: z.string().min(1).max(200),
     command: z.string().min(1).max(8192),
-    operationId: z.string().min(1).max(128),
   })
   .strict();
+const numberRequest = z.object({ number: NUMBER }).strict();
 const installScope = (id: string) => ({
   projectId: ENGINE_INSTALL_PROJECT_ID,
   bindingKey: `install:${id}`,
@@ -122,7 +131,6 @@ function forClient<
 /** How much of an installer's end is read to say why it stopped. */
 const INSTALLER_TAIL_RECORDS = 256;
 const INSTALLER_TAIL_BYTES = 512 * 1024;
-const NPM_GLOBAL_INSTALL = /(?:^|[\s;&|(])npm(?:\.cmd)?\s+(?:i|install)\s+-g\b/;
 
 type InstallerRecord = Awaited<
   ReturnType<TerminalSessions<Request>['list']>
@@ -246,8 +254,6 @@ interface InstallRecipe {
   policyEngine?: string;
   /** Only this search path, for a command that may run as root. */
   path?: string;
-  /** Recipes in one group write to the same place, so they run one at a time. */
-  group?: string;
 }
 
 /** Every engine install this Station can run on this platform. */
@@ -260,9 +266,6 @@ function installRecipes(platform = process.platform): InstallRecipe[] {
         entry: { id: native.id, name: native.name, command: native.id },
         install,
         policyEngine: native.policyEngine,
-        ...(install.command && NPM_GLOBAL_INSTALL.test(install.command)
-          ? { group: 'npm-global' }
-          : {}),
       });
   }
   for (const item of listValidatedACPRegistryEntries({ detect: false })) {
@@ -273,12 +276,78 @@ function installRecipes(platform = process.platform): InstallRecipe[] {
         entry: item.entry,
         install,
         policyEngine: 'acp',
-        ...(install.command && NPM_GLOBAL_INSTALL.test(install.command)
-          ? { group: 'npm-global' }
-          : {}),
       });
   }
   return recipes;
+}
+
+/** The installations of a Station, and what tells how each one ended. */
+export function createInstalling({
+  home,
+  terminals,
+  attempts = createInstallerAttempts(),
+  starts = programStarts,
+  ...seams
+}: {
+  home: string;
+  terminals: () => TerminalSessions<Request> | undefined;
+  /** Watches installers and knows which began without their program. */
+  attempts?: InstallerAttempts;
+  /** Whether an engine's program is there and starts. */
+  starts?: (command: string) => Promise<boolean>;
+} & Pick<
+  InstallationsDeps,
+  'serverStart' | 'bootedAt' | 'followMs' | 'settleMs'
+>) {
+  const installations = new Installations({
+    home,
+    projectId: ENGINE_INSTALL_PROJECT_ID,
+    terminals,
+    describe: async (terminalId) => {
+      const sessions = terminals();
+      const record = (
+        await sessions?.listInternal(ENGINE_INSTALL_PROJECT_ID)
+      )?.find((one) => one.terminalId === terminalId);
+      if (!sessions || !record) return { exitCode: null };
+      const ended = asEnded(attempts, record);
+      const { failure } = await readInstallerOutput(sessions, ended);
+      const installed =
+        failure !== undefined &&
+        (await attempts.installedAnyway(terminalId, () =>
+          starts(record.bindingKey.replace(/^install:/, '')),
+        ));
+      return {
+        exitCode: ended.exitCode ?? null,
+        ...(installed ? { installed } : failure ? { failure } : {}),
+      };
+    },
+    ...seams,
+  });
+  return { installations, attempts, starts };
+}
+export type Installing = ReturnType<typeof createInstalling>;
+
+/** Which of the operator's devices asks; it never leaves the server. */
+function deviceOf(c: Context): string | undefined {
+  const principal = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
+  return (
+    principal &&
+    createHash('sha256').update(principal.credential).digest('hex').slice(0, 16)
+  );
+}
+
+/**
+ * A stopped installer has no exit code of its own: a terminal records one
+ * ended by a signal with code 0 beside the signal, and Windows has no signals.
+ * Read as it stands, that would be a good install.
+ */
+function asEnded<T extends InstallerRecord>(
+  attempts: InstallerAttempts,
+  record: T,
+): T {
+  return record.exitSignal || attempts.wasStopped(record.terminalId)
+    ? { ...record, exitCode: null }
+    : record;
 }
 
 export function createEngineSetupActionsRoutes(deps: {
@@ -307,47 +376,21 @@ export function createEngineSetupActionsRoutes(deps: {
   ) => Promise<boolean>;
   /** Where the installer's empty npm config lives. Default: under the home. */
   installerConfigDirectory?: string;
-  /** Watches installers and knows which began without their program. */
-  attempts?: InstallerAttempts;
-  /** Whether an engine's program is there and starts. */
-  programStarts?: (command: string) => Promise<boolean>;
+  installing: Installing;
   /** How Git is installed on this computer. Default: read from the computer. */
   gitInstall?: () => Promise<GitInstallPlan>;
-  /** Test seam: what the numbers of this server start begin with. */
-  serverStart?: string;
   /** App Installer's own winget. Default: where Windows says it is. */
   winget?: () => Promise<string | null>;
 }) {
   const app = new Hono();
-  const attempts = deps.attempts ?? createInstallerAttempts();
-  /**
-   * Every installation has a number that Station hands out with its state, and
-   * that names this start of the server. One number starts at most one
-   * installer: a number that was stopped, used, or comes from an earlier start
-   * of the server starts nothing. So what is known of them may end with it.
-   */
-  const thisStart = deps.serverStart ?? randomUUID().slice(0, 8);
-  const newNumber = () => `${thisStart}.${randomUUID()}`;
-  const isOfThisStart = (operationId: string) =>
-    operationId.startsWith(`${thisStart}.`);
-  const stoppedEarly = new Set<string>();
-  const used = new Set<string>();
-  /** The start that is on its way to a terminal, by its installer. */
-  const preparing = new Map<string, string>();
-  const numbered = (bindingKey: string, operationId: string) =>
-    `${bindingKey}:${operationId}`;
-  const starts = deps.programStarts ?? programStarts;
+  const { installations, attempts, starts } = deps.installing;
+  const queue = createKeyedSerialQueue();
   /** Stops this installer if it comes to wait for an answer. */
   function watchInstaller(
     terminals: TerminalSessions<Request>,
     record: InstallerRecord,
   ) {
-    const { terminalId, operationId } = record;
-    if (!operationId) return;
-    const scope = {
-      projectId: record.projectId,
-      bindingKey: record.bindingKey,
-    };
+    const { terminalId } = record;
     attempts.watch({
       terminalId,
       progress: async () => {
@@ -362,11 +405,12 @@ export function createEngineSetupActionsRoutes(deps: {
           tail: tail.records.map((entry) => entry.data).join(''),
         };
       },
-      stop: () =>
-        terminals.closeInternal(scope, terminalId, undefined, { operationId }),
+      stop: async () => {
+        const now = await installations.read();
+        if (now.terminalId === terminalId) await installations.stop(now.number);
+      },
     });
   }
-  const queue = createKeyedSerialQueue();
   /** The Station operator: their own credential or one of their own devices. */
   function isOperator(c: Context) {
     return (
@@ -440,17 +484,6 @@ export function createEngineSetupActionsRoutes(deps: {
     }
   }
   /**
-   * A stopped installer has no exit code of its own: a terminal records one
-   * ended by a signal with code 0 beside the signal, and Windows has no
-   * signals. Read as it stands, that would be a good install.
-   */
-  function asEnded<T extends InstallerRecord | undefined>(record: T): T {
-    return record &&
-      (record.exitSignal || attempts.wasStopped(record.terminalId))
-      ? { ...record, exitCode: null }
-      : record;
-  }
-  /**
    * Whether its process, or something it started, is still there. A record can
    * say `failed` or even `exited` while that is being ended.
    */
@@ -468,7 +501,7 @@ export function createEngineSetupActionsRoutes(deps: {
       : record;
   }
   function terminalView(retained: InstallerRecord | undefined) {
-    const record = asEnded(retained);
+    const record = retained && asEnded(attempts, retained);
     return record
       ? {
           projectSlug: ENGINE_INSTALL_PROJECT_ID,
@@ -480,12 +513,6 @@ export function createEngineSetupActionsRoutes(deps: {
           exitCode: record.exitCode ?? null,
         }
       : null;
-  }
-  /** The group an installer's binding belongs to, if it has one. */
-  function groupOf(bindingKey: string): string | undefined {
-    return installRecipes().find(
-      (item) => installScope(item.entry.command).bindingKey === bindingKey,
-    )?.group;
   }
   const path = '/registry/:id/install-terminal';
   app.get(path, async (c) => {
@@ -505,7 +532,8 @@ export function createEngineSetupActionsRoutes(deps: {
     const records = watching
       ? await terminals!.list(c.req.raw, installScope(found.entry.command))
       : [];
-    const latest = asEnded(await asAlive(records.at(-1)));
+    const last = await asAlive(records.at(-1));
+    const latest = last && asEnded(attempts, last);
     let read: InstallerEnd = {};
     if (watching && latest) {
       read = await readInstallerOutput(terminals!, latest);
@@ -538,194 +566,52 @@ export function createEngineSetupActionsRoutes(deps: {
         canStop:
           mayStop(c) && deps.operateAllows(c.req.raw, 'DELETE') && !!terminals,
         terminal: terminalView(latest),
-        ...(watching
-          ? {
-              preparing:
-                preparing.get(installScope(found.entry.command).bindingKey) ??
-                null,
-            }
-          : {}),
-        ...(mayStart(c) ? { operation: newNumber() } : {}),
         ...forClient(read, c.req.query('failureKinds')),
       },
     });
   });
-  app.post(path, async (c) => {
+  /** What a page shows of the record: nobody learns which device it was. */
+  async function shown(c: Context) {
+    const { startedFrom, ...record } = await installations.read();
+    return {
+      ...record,
+      ...(startedFrom && startedFrom !== deviceOf(c)
+        ? { startedElsewhere: true as const }
+        : {}),
+    };
+  }
+  const answer = async (c: Context) =>
+    c.json({ success: true, data: await shown(c) });
+  /** Refused: the page gets the present record with it, and shows that. */
+  const refuse = async (c: Context, code: string, error: string) =>
+    c.json({ success: false, code, error, record: await shown(c) }, 409);
+  const outOfDate = (c: Context) =>
+    refuse(c, 'installation-changed', 'This is how it stands by now.');
+  const record = '/installation';
+  app.get(record, async (c) => {
     const refused = guard(c);
     if (refused) return refused;
-    if (!mayStart(c))
-      return c.json(
-        {
-          success: false,
-          code: 'terminal_scope',
-          error:
-            'Allow this device to run and view terminals before installing engines here.',
-        },
-        403,
-      );
-    const body = await setupBody(c.req.raw);
-    const parsed = installRequest.safeParse(body);
-    if (!parsed.success)
-      return c.json(
-        {
-          success: false,
-          error: 'Review the installer command before starting.',
-        },
-        400,
-      );
-    const initial = await recipe(c.req.param('id'));
-    if (!initial)
-      return c.json(
-        {
-          success: false,
-          error: 'No supported installer is available for this engine.',
-        },
-        404,
-      );
-    const { operationId } = parsed.data;
-    const { bindingKey } = installScope(initial.entry.command);
-    // Asked meanwhile, Station says that it is on its way.
-    if (!preparing.has(bindingKey)) preparing.set(bindingKey, operationId);
-    const begin = async () => {
-      const refused = guard(c);
-      if (refused) return refused;
-      // Re-read after the wait: the credential, its scope and the policy may
-      // all have changed while this request queued.
-      if (!mayStart(c))
-        return c.json(
-          {
-            success: false,
-            code: 'terminal_scope',
-            error:
-              'Allow this device to run and view terminals before installing engines here.',
-          },
-          403,
-        );
-      const found = await recipe(c.req.param('id'));
-      if (!found)
-        return c.json(
-          {
-            success: false,
-            error: 'No supported installer is available for this engine.',
-          },
-          404,
-        );
-      try {
-        assertPolicyAllows(found);
-      } catch (error) {
-        return c.json(managedEngineRefusalBody(error), 403);
-      }
-      if (parsed.data.command !== found.install.command)
-        return c.json(
-          {
-            success: false,
-            code: 'engine-installer-changed',
-            error: 'The installer changed. Review its command again.',
-          },
-          409,
-        );
+    if (!mayWatch(c)) return c.json({ success: true, data: null });
+    return answer(c);
+  });
+  /** Begins what the record has accepted; everything that takes time is here. */
+  const launch =
+    (c: Context, found: InstallRecipe): Launch =>
+    async ({ number, assertWanted }) => {
       const terminals = deps.terminals();
       if (!terminals)
-        return c.json(
-          {
-            success: false,
-            error: 'Terminals are unavailable on this Station.',
-          },
-          503,
-        );
-      const scope = installScope(found.entry.command);
-      const stopped = () =>
-        stoppedEarly.has(numbered(scope.bindingKey, operationId));
-      const wasStopped = () =>
-        c.json(
-          {
-            success: false,
-            code: 'engine-install-stopped',
-            error: 'This installation was stopped before it started.',
-          },
-          409,
-        );
-      const records = await terminals.list(c.req.raw, scope);
-      // The workloads that are alive, by id: a record can say `failed` while
-      // its process is still running or still ending.
-      const allInstallers = await terminals.listInternal(
-        ENGINE_INSTALL_PROJECT_ID,
-      );
-      const busy = (record: { status: string; active?: boolean }) =>
-        record.status === 'running' ||
-        record.status === 'starting' ||
-        record.active === true;
-      const previous = records.find(
-        (record) => record.operationId === operationId,
-      );
-      if (previous)
-        return c.json({
-          success: true,
-          data: { terminal: terminalView(previous) },
-        });
-      if (stopped()) return wasStopped();
-      // Its terminal is gone, or it is another server's: nobody knows any more
-      // what became of it, so it isn't started a second time.
-      if (
-        !isOfThisStart(operationId) ||
-        used.has(numbered(scope.bindingKey, operationId))
-      )
-        return c.json(
-          {
-            success: false,
-            code: 'engine-install-look-again',
-            error: 'Station has news of this installation. Look again.',
-          },
-          409,
-        );
-      if (
-        allInstallers.some(
-          (record) => record.bindingKey === scope.bindingKey && busy(record),
-        )
-      )
-        return c.json(
-          {
-            success: false,
-            code: 'engine-install-running',
-            error: 'An installer is already running. Follow it in this pane.',
-          },
-          409,
-        );
-      // One at a time across the whole group, for the whole run: two npm
-      // installs into one global folder must not overlap, and the check reads
-      // every installer terminal, not only this engine's.
-      if (
-        found.group &&
-        allInstallers.some(
-          (record) =>
-            busy(record) && groupOf(record.bindingKey) === found.group,
-        )
-      )
-        return c.json(
-          {
-            success: false,
-            code: 'engine-install-busy',
-            error:
-              'Another engine is installing. Wait for it to finish, then try again.',
-          },
-          409,
-        );
+        return { reason: 'Terminals are unavailable on this Station.' };
       const file = installerShell();
       const run =
         file &&
         (await runnableCommand(
-          found.install.command,
+          found.install.command as string,
           deps.winget ?? findWinget,
         ));
       if (!file || !run)
-        return c.json(
-          {
-            success: false,
-            code: 'engine-installer-unavailable',
-            error: `Station couldn’t find ${file ? 'Microsoft’s App Installer' : 'Windows PowerShell'} on this computer, so nothing was started. Follow the install guide instead.`,
-          },
-          503,
-        );
+        return {
+          reason: `Station couldn’t find ${file ? 'Microsoft’s App Installer' : 'Windows PowerShell'} on this computer, so nothing was started. Follow the install guide instead.`,
+        };
       const environment = buildInstallerEnvironment({
         platform: process.platform,
         source: process.env,
@@ -741,230 +627,152 @@ export function createEngineSetupActionsRoutes(deps: {
         }),
       });
       const absent = !(await findProgram(found.entry.command));
-      used.add(numbered(scope.bindingKey, operationId));
-      let opened: Awaited<ReturnType<typeof terminals.openInternal>>;
-      try {
-        opened = await terminals.openInternal(
-          scope,
-          {
-            cwd: homedir(),
-            cols: 100,
-            rows: 30,
-            operationId,
-            maxRuntimeMs: INSTALLER_MAX_RUNTIME_MS,
-            launch: {
-              file,
-              args:
-                process.platform === 'win32'
-                  ? ['-NoProfile', '-Command', run]
-                  : ['-c', run],
-              env: environment,
-              environment: 'replace',
-            },
+      const opened = await terminals.openInternal(
+        installScope(found.entry.command),
+        {
+          cwd: homedir(),
+          cols: 100,
+          rows: 30,
+          operationId: number,
+          maxRuntimeMs: INSTALLER_MAX_RUNTIME_MS,
+          launch: {
+            file,
+            args:
+              process.platform === 'win32'
+                ? ['-NoProfile', '-Command', run]
+                : ['-c', run],
+            env: environment,
+            environment: 'replace',
           },
-          async () => {
-            // The last look before the spawn: who is asking, what they may do,
-            // what the policy says now and whether they still want it.
-            if (stopped())
-              throw Object.assign(new Error('Stopped before launch.'), {
-                installerRefusal: 'stopped' as const,
-              });
-            if (guard(c) || !mayStart(c))
-              throw Object.assign(
-                new Error('Installation permission changed before launch.'),
-                { installerRefusal: 'permission' as const },
-              );
-            assertPolicyAllows(found);
-          },
-        );
-      } catch (error) {
-        if (isManagedEngineRefusal(error))
-          return c.json(managedEngineRefusalBody(error), 403);
-        if (stopped()) return wasStopped();
-        if (
-          error instanceof Error &&
-          'installerRefusal' in error &&
-          error.installerRefusal === 'permission'
-        )
-          return c.json(
-            {
-              success: false,
-              code: OPERATOR_ONLY_CODE,
-              error: 'Complete this step from the Station operator’s device.',
-            },
-            403,
-          );
-        if (
-          error instanceof Error &&
-          'code' in error &&
-          error.code === 'terminal-lifetime-unsupported'
-        )
-          return c.json(
-            {
-              success: false,
-              code: 'engine-install-host-update-required',
-              error:
-                'Update and restart the Station service to install engines here.',
-            },
-            409,
-          );
-        return c.json(
-          {
-            success: false,
-            error:
-              'The installer terminal could not start. Check terminal access and try again.',
-          },
-          503,
-        );
-      }
-      const current = (await terminals.list(c.req.raw, scope)).find(
-        (record) => record.terminalId === opened.terminalId,
+        },
+        async () => {
+          // The last look before the process: whether it is still wanted, who
+          // asked, what they may do and what the policy says now.
+          assertWanted();
+          if (guard(c) || !mayStart(c))
+            throw new Error('Your access changed before it began.');
+          assertPolicyAllows(found);
+        },
       );
       if (absent) attempts.startedWithoutProgram(opened.terminalId);
+      const [current] = (
+        await terminals.listInternal(ENGINE_INSTALL_PROJECT_ID)
+      ).filter((one) => one.terminalId === opened.terminalId);
       if (current) watchInstaller(terminals, current);
-      return c.json({
-        success: true,
-        data: { terminal: terminalView(current) },
-      });
+      return { terminalId: opened.terminalId };
     };
-    try {
-      return await queue.run(initial.group ?? initial.entry.command, begin);
-    } finally {
-      if (preparing.get(bindingKey) === operationId)
-        preparing.delete(bindingKey);
-    }
-  });
-  app.delete(path, async (c) => {
+  const terminalScope = (c: Context) =>
+    c.json(
+      {
+        success: false,
+        code: 'terminal_scope',
+        error:
+          'Allow this device to run and view terminals before installing engines here.',
+      },
+      403,
+    );
+  app.post(record, async (c) => {
     const refused = guard(c);
     if (refused) return refused;
-    if (!mayStop(c))
+    if (!mayStart(c)) return terminalScope(c);
+    const parsed = installRequest.safeParse(await setupBody(c.req.raw));
+    if (!parsed.success)
       return c.json(
         {
           success: false,
-          code: 'terminal_scope',
-          error: 'This device cannot stop installers.',
-        },
-        403,
-      );
-    const id = c.req.param('id');
-    const target = z
-      .object({
-        // Absent when a person stops what they started before the answer to
-        // the start has reached them: the operation alone names it.
-        terminalId: z.string().uuid().optional(),
-        operationId: z.string().min(1).max(128),
-      })
-      .strict()
-      .safeParse(await setupBody(c.req.raw));
-    if (!target.success)
-      return c.json(
-        {
-          success: false,
-          error: 'Read the installer status before stopping it.',
+          error: 'Review the installer command before starting.',
         },
         400,
       );
-    const terminals = deps.terminals();
-    // What runs may be stopped, also when Git would be installed another way by
-    // now, or not at all.
-    const installer =
-      id === GIT_TOOL.id
-        ? { entry: GIT_TOOL, group: undefined }
-        : await recipe(id);
-    if (!terminals || !installer)
-      return c.json({ success: false, error: 'Installer not found.' }, 404);
-    const { terminalId, operationId } = target.data;
-    const scope = installScope(installer.entry.command);
-    // Its start may still be on the way, or wait inside the queue: noted at
-    // once, it starts nothing. One that runs already is closed below.
-    if (isOfThisStart(operationId))
-      stoppedEarly.add(numbered(scope.bindingKey, operationId));
-    return queue.run(installer.group ?? installer.entry.command, async () => {
+    const { number, id, command } = parsed.data;
+    const found = await recipe(id);
+    if (!found)
+      return c.json(
+        {
+          success: false,
+          error: 'No supported installer is available for this engine.',
+        },
+        404,
+      );
+    try {
+      assertPolicyAllows(found);
+    } catch (error) {
+      return c.json(managedEngineRefusalBody(error), 403);
+    }
+    if (command !== found.install.command)
+      return refuse(
+        c,
+        'engine-installer-changed',
+        'The installer changed. Review its command again.',
+      );
+    const now = await installations.read();
+    if (installations.isActive() && now.tool)
+      return refuse(
+        c,
+        'installation-running',
+        `${now.tool.name} is being installed. Wait for it to finish.`,
+      );
+    const { name } = found.entry;
+    const accepted = await installations.start(number, {
+      tool: { id, name },
+      startedFrom: deviceOf(c),
+      launch: launch(c, found),
+      allowed: () => !guard(c) && mayStart(c),
+    });
+    return accepted ? answer(c) : outOfDate(c);
+  });
+  /** What a request with nothing but a number does to the record. */
+  const change =
+    (what: (number: string, allowed: () => boolean) => Promise<boolean>) =>
+    async (c: Context) => {
       const refused = guard(c);
       if (refused) return refused;
-      // Re-read after the wait, as Start does. Stop never asks the managed
-      // policy: ending a running install must stay possible when the policy
-      // no longer lets a new one start.
-      if (!mayStop(c))
+      if (!mayStop(c)) return terminalScope(c);
+      const parsed = numberRequest.safeParse(await setupBody(c.req.raw));
+      if (!parsed.success)
         return c.json(
-          {
-            success: false,
-            code: 'terminal_scope',
-            error: 'This device cannot stop installers.',
-          },
-          403,
+          { success: false, error: 'Read how the installation stands first.' },
+          400,
         );
-      // The ids must name the one attempt, in this engine's own binding.
-      const selected = (await terminals.list(c.req.raw, scope)).find(
-        (record) =>
-          record.operationId === operationId &&
-          (terminalId === undefined || record.terminalId === terminalId),
+      return (await what(parsed.data.number, () => !guard(c) && mayStop(c)))
+        ? answer(c)
+        : outOfDate(c);
+    };
+  // Stopping never asks the managed policy: ending what runs must stay
+  // possible when the policy no longer lets a new one start.
+  app.delete(
+    record,
+    change((number, allowed) => installations.stop(number, allowed)),
+  );
+  app.post(
+    `${record}/check`,
+    change((number) => installations.checkAgain(number)),
+  );
+  app.post(
+    `${record}/clear`,
+    change((number, allowed) => installations.clear(number, allowed)),
+  );
+  // Signing in is no installation and waits for none, except for the one of
+  // the same engine: its program may be half there.
+  app.post('/connections/:id/sign-in/start', async (c, next) => {
+    const now = await installations.read();
+    if (installations.isActive() && now.tool) {
+      const id = c.req.param('id');
+      const saved = (await deps.configLoader.loadACPConfig()).connections.find(
+        (one) => one.id === id,
       );
-      if (!selected && !isOfThisStart(operationId))
+      const installer = saved ? engineInstallerFor(saved).installerId : id;
+      if (installer === now.tool.id)
         return c.json(
           {
             success: false,
-            code: 'engine-install-look-again',
-            error: 'Station has news of this installation. Look again.',
+            code: 'installation-running',
+            error: `${now.tool.name} is being installed. Wait for it to finish.`,
           },
           409,
         );
-      const stillThere = () =>
-        c.json(
-          {
-            success: false,
-            code: 'engine-install-still-running',
-            error:
-              'Station couldn’t end the installer. It may still be running.',
-          },
-          409,
-        );
-      if (
-        selected &&
-        (selected.status === 'running' ||
-          selected.status === 'starting' ||
-          (await isAlive(selected.terminalId)))
-      ) {
-        // And once more inside the service's own queue, after it has
-        // selected this attempt and before the process is stopped: the close
-        // can wait behind other terminal work, and the credential may change
-        // in that time.
-        try {
-          await terminals.closeInternal(
-            scope,
-            selected.terminalId,
-            () => {
-              if (guard(c) || !mayStop(c))
-                throw Object.assign(
-                  new Error('Stop permission changed before the close.'),
-                  { installerRefusal: 'permission' as const },
-                );
-            },
-            { operationId },
-          );
-        } catch (error) {
-          if (
-            error instanceof Error &&
-            'installerRefusal' in error &&
-            error.installerRefusal === 'permission'
-          )
-            return c.json(
-              {
-                success: false,
-                code: OPERATOR_ONLY_CODE,
-                error: 'Complete this step from the Station operator’s device.',
-              },
-              403,
-            );
-          if (await isAlive(selected.terminalId)) return stillThere();
-          throw error;
-        }
-        // Said only once it is true.
-        if (await isAlive(selected.terminalId)) return stillThere();
-        attempts.noteStopped(selected.terminalId);
-      }
-      return c.json({ success: true, data: null });
-    });
+    }
+    await next();
   });
   app.get('/connections/:id/station-tools', async (c) => {
     const refused = guard(c);
