@@ -877,7 +877,8 @@ the build pinned in `github-tool.ts` from GitHub's release page, follows no
 forwarding except the one to GitHub's file host, and checks length and SHA-256
 before it unpacks. The one program goes to `tools/gh/bin` in Station's home, which
 is searched last, so a `gh` of the person's own always comes first. Station writes
-nothing outside its home for it. After an update that pins a newer version,
+nothing outside its home for it; the sign-in is the tool's own and stays where
+the tool keeps it on that computer. After an update that pins a newer version,
 Station replaces a copy it fetched earlier.
 
 ## Project Open Factory
