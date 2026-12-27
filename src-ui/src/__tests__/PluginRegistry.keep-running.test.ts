@@ -102,7 +102,11 @@ function newRegistry(kind: 'isolated' | 'in-process') {
         },
         provenance: { origin: 'plugin', pluginId: name },
       });
-    return registry.getTrustedLayout(`${name}-panel`, contributions.get(name));
+    // The page reads its catalog again with every reload: equal, never the same.
+    return registry.getTrustedLayout(
+      `${name}-panel`,
+      structuredClone(contributions.get(name)),
+    );
   };
   return { registry, panel, connect };
 }

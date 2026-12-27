@@ -164,7 +164,7 @@ interface RegisteredPluginLayout {
   readonly component: LayoutComponent;
   readonly owner: PluginLayoutOwner;
   readonly isolated?: boolean;
-  isolatedLayouts?: WeakMap<LayoutCatalogContribution, LayoutComponent>;
+  isolatedLayout?: LayoutComponent;
   experienceLayouts?: WeakMap<
     NonNullable<PluginFrameHostProps['skillExperience']>,
     LayoutComponent
@@ -1307,13 +1307,10 @@ export class PluginRegistry {
       return component;
     }
     if (registration.isolated && registration.plugin) {
-      // Preserve React component and callback identity across host renders.
-      // Weak keys retain the exact authority binding without keeping retired
-      // catalog contributions alive. A registry reload drops the entire map.
-      registration.isolatedLayouts ??= new WeakMap();
-      const layouts = registration.isolatedLayouts;
-      const existing = layouts.get(contribution);
-      if (existing) return existing;
+      // One component for as long as the app runs: a new one restarts its
+      // frame. Not one per contribution, which is a new object each time the
+      // catalog is read; the check above admits only this owner's.
+      if (registration.isolatedLayout) return registration.isolatedLayout;
       const plugin = registration.plugin;
       const props = {
         plugin,
@@ -1334,9 +1331,8 @@ export class PluginRegistry {
         onFailure: () => this.markIsolatedPluginFailed(plugin.name),
       };
       // The frame remains behind the existing lazy boundary.
-      const component: LayoutComponent = () => isolatedPluginLayout(props);
-      layouts.set(contribution, component);
-      return component;
+      registration.isolatedLayout = () => isolatedPluginLayout(props);
+      return registration.isolatedLayout;
     }
     return registration.component;
   }
