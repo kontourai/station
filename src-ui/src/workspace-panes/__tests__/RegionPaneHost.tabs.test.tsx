@@ -328,6 +328,22 @@ test('a tab click writes the selection through the model and it persists across 
   ]);
 });
 
+test('an address typed in a Browser stays when its panel moves, and is gone when it is closed', async () => {
+  await renderJoined();
+  const browser = `browser-preview:${'b'.repeat(32)}`;
+  const typed = renderHook(() => useKeptAddress(browser, ['here']));
+  act(() => currentModel().placeSurface(browser, 'right'));
+  act(() => typed.result.current.keep('example.com/ord'));
+  act(() => currentModel().placeSurface(browser, 'bottom'));
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+  expect(typed.result.current.kept?.text).toBe('example.com/ord');
+
+  fireEvent.click(await within(shell()).findByLabelText(/^Close Browser/));
+  await waitFor(() => expect(typed.result.current.kept).toBeUndefined());
+});
+
 /**
  * Close unplaces (`removePane`): Agents leaves `bottom` and is in NO
  * region — not hidden in place — so the strip goes with the second tab, the
@@ -337,15 +353,8 @@ test('a tab click writes the selection through the model and it persists across 
  */
 test('closing a tab unplaces its surface; the region keeps its other pane', async () => {
   await renderJoined();
-  // Text typed in a Browser panel's address stays while the panel is open.
-  const typed = renderHook(() => useKeptAddress('workspace-agents', ['here']));
-  act(() => typed.result.current.keep('example.com/ord'));
-  act(() => currentModel().placeSurface('workspace-agents', 'right'));
-  act(() => currentModel().placeSurface('workspace-agents', 'bottom'));
-  expect(typed.result.current.kept?.text).toBe('example.com/ord');
 
-  fireEvent.click(await within(shell()).findByLabelText('Close Agents'));
-  expect(typed.result.current.kept).toBeUndefined();
+  fireEvent.click(within(shell()).getByLabelText('Close Agents'));
 
   await waitFor(() =>
     expect(currentModel().regions.bottom).toMatchObject({

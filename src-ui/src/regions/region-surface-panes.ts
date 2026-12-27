@@ -99,7 +99,6 @@ import {
   isCanonicalWorkspaceTerminalPaneInstance,
   WORKSPACE_TERMINAL_PANE_DESCRIPTOR_ID,
 } from '@kontourai/station-contracts/workspace-terminal-pane';
-import { forgetKeptAddresses } from '../workspace-panes/browser-pane/keptAddress';
 import {
   createBrowserPreviewPaneInstance,
   isCanonicalBrowserPreviewPaneInstance,
@@ -611,6 +610,15 @@ export function regionSurfacePane(
   return undefined;
 }
 
+/** A closed Browser keeps no typed address. Only closing one loads this. */
+export function forgetTypedAddress(surfaceId: string): void {
+  if (!BROWSER_PREVIEW_PANE_ID.test(surfaceId)) return;
+  void import('../workspace-panes/browser-pane/keptAddress').then(
+    ({ forgetKeptAddresses }) => forgetKeptAddresses(surfaceId),
+    () => undefined,
+  );
+}
+
 /**
  * Forget the per-device state an instance-keyed pane rendered from, when the
  * user removes it (#90 D9: a pane that cannot render here, removed with
@@ -623,7 +631,7 @@ export function forgetRegionPaneState(surfaceId: string): void {
     forgetVisualReplyPlacement(surfaceId);
     return;
   }
-  forgetKeptAddresses(surfaceId);
+  forgetTypedAddress(surfaceId);
   const storage = filePreviewStorage();
   if (!storage) return;
   try {
