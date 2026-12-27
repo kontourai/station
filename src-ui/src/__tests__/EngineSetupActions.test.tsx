@@ -1242,7 +1242,7 @@ test('an old number starts nothing: the page shows how it stands, and only anoth
   await installIn(dialog);
   expect(
     await within(dialog).findByText(
-      'Something changed meanwhile. Choose Install again.',
+      'Something changed meanwhile. Try again.',
     ),
   ).toBeTruthy();
   expect(installation.requested('POST')).toHaveLength(1);
