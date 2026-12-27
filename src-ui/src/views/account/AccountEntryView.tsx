@@ -1,6 +1,5 @@
 import {
   getAccountAuthentication,
-  getAccountSession,
   getProjectInvitationPreview,
   runAccountOperation,
 } from '@kontourai/station-sdk/account-authentication';
@@ -22,7 +21,8 @@ import { ROLE_NAMES } from '../../components/people/projectRoles';
 import { ErrorState, SkeletonList } from '../../components/state';
 import { navigationStore } from '../../contexts/navigation-store';
 import { clearTranscriptWindowCache } from '../../hooks/orchestration/transcriptWindowCache';
-import { clearOfflineReading } from '../../lib/offlineReading';
+import { announceAccountChange } from '../../lib/accountChange';
+import { clearOfflineReading } from '../../lib/offlineReadingShelf';
 import { errorText, userFacingErrorMessage } from '../../utils/errorText';
 import { formatDateTime } from '../../utils/relativeTime';
 import { StationUiError } from '../../utils/StationUiError';
@@ -33,6 +33,10 @@ import {
   type SharedWorkDestination,
   sharedWorkDestination,
 } from './account-entry-continuation';
+import {
+  checkAccountSession,
+  useAccountCheckWaiting,
+} from './account-session-check';
 import './account-entry.css';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { MemberPasskeys } from './MemberPasskeys';
@@ -165,12 +169,19 @@ export function AccountEntryView({
   });
   const session = useQuery({
     queryKey: ['account', apiBase, 'session'],
-    queryFn: () => getAccountSession(apiBase),
+    queryFn: ({ signal }) => checkAccountSession(apiBase, signal),
     enabled: descriptor.isSuccess,
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: true,
   });
+  const checkWaiting = useAccountCheckWaiting();
+  // A workspace waiting for this sign-in on another tab can return at once,
+  // and one opened for somebody else must not stay on screen.
+  const signedInAs = session.data?.principal.id;
+  useEffect(() => {
+    if (signedInAs) announceAccountChange();
+  }, [signedInAs]);
   const preview = useQuery({
     queryKey: ['account', apiBase, 'invitation', entryId],
     queryFn: () => getProjectInvitationPreview(apiBase, invitation!),
@@ -446,7 +457,12 @@ export function AccountEntryView({
     try {
       await clearOfflineReading();
       clearTranscriptWindowCache();
-      await mutation.mutateAsync({ path, body: {} });
+      try {
+        await mutation.mutateAsync({ path, body: {} });
+      } finally {
+        // Even without an answer it may have happened. Other tabs ask.
+        announceAccountChange();
+      }
       // Signed out: a definite "no person", so this device's own appearance
       // replaces the account's cached one (lib/appearance-cache.ts).
       deviceSettingsStore.releaseBootAppearance();
@@ -923,6 +939,11 @@ export function AccountEntryView({
             <p>
               This provider uses its own sign-in interface. Contact the Station
               operator for its login link.
+            </p>
+          )}
+          {checkWaiting && (
+            <p role="status">
+              Station is busy checking sign-ins. Trying again in a moment.
             </p>
           )}
           {notice && <p role="status">{notice}</p>}

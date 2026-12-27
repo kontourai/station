@@ -1,4 +1,9 @@
 import {
+  ACCOUNT_AUTHENTICATION_FAILURE_HEADER,
+  WRITTEN_FOR_HEADER,
+  WRITTEN_FOR_SOMEBODY_ELSE_CODE,
+} from '@kontourai/station-contracts/application-session';
+import {
   STATION_ENVELOPE_HEADER,
   STATION_ENVELOPE_HEADER_VALUE,
 } from '@kontourai/station-contracts/http';
@@ -231,6 +236,118 @@ describe('authenticated client transport', () => {
     await getJson('https://station.example.test/api/sessions');
 
     expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+
+  it('reports a limited account session as the account’s, not as unsettled', async () => {
+    const reports = {
+      onAccessUnsettled: vi.fn(),
+      onUnauthorized: vi.fn(),
+      onAccountUnauthorized: vi.fn(),
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json(
+          { error: { code: 'authentication_rate_limited' } },
+          {
+            status: 429,
+            headers: { [ACCOUNT_AUTHENTICATION_FAILURE_HEADER]: 'account' },
+          },
+        ),
+      ),
+    );
+    setClientCredentialResolver(() => ({
+      origin: 'https://station.example.test',
+      ...reports,
+    }));
+    await authenticatedFetch('https://station.example.test/api/projects');
+    expect(reports.onAccountUnauthorized).toHaveBeenCalledTimes(1);
+    expect(reports.onAccessUnsettled).not.toHaveBeenCalled();
+    expect(reports.onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['authentication_rate_limited', 429, 1],
+    ['rate_limited', 429, 0],
+    ['authentication_rate_limited', 503, 0],
+  ])(
+    'reports access as unsettled only for a refused credential: %s %i',
+    async (code, status, times) => {
+      const onAccessUnsettled = vi.fn();
+      const onUnauthorized = vi.fn();
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => Response.json({ error: { code } }, { status })),
+      );
+      setClientCredentialResolver(() => ({
+        origin: 'https://station.example.test',
+        credential: CREDENTIAL,
+        onAccessUnsettled,
+        onUnauthorized,
+      }));
+      const response = await authenticatedFetch(
+        'https://station.example.test/api/projects',
+      );
+      expect(onAccessUnsettled).toHaveBeenCalledTimes(times);
+      expect(onUnauthorized).not.toHaveBeenCalled();
+      // The caller still owns the whole body.
+      expect(await response.json()).toEqual({ error: { code } });
+    },
+  );
+
+  it('names the confirmed person on every write, and on nothing else', async () => {
+    const fetched = vi.fn(async () => stationJson());
+    vi.stubGlobal('fetch', fetched);
+    const resolver = (writtenFor?: string) =>
+      setClientCredentialResolver(() => ({
+        origin: 'https://station.example.test',
+        writtenFor,
+      }));
+    const named = () =>
+      fetched.mock.calls.map((call) => {
+        const init = (call as unknown[])[1] as RequestInit | undefined;
+        return new Headers(init?.headers).get(WRITTEN_FOR_HEADER);
+      });
+    const url = 'https://station.example.test/api/words';
+    resolver('human:deployment:älice');
+    await mutateJson(url, 'POST', {}, {});
+    await authenticatedFetch(url, { method: 'patch' });
+    await getJson(url);
+    await authenticatedFetch(url);
+    await mutateJson('https://elsewhere.example.test/api/words', 'POST');
+    // Nobody confirmed: no name, never the last one.
+    resolver();
+    await mutateJson(url, 'POST', {}, {});
+    const alice = encodeURIComponent('human:deployment:älice');
+    expect(named()).toEqual([alice, alice, null, null, null, null]);
+  });
+
+  it.each([
+    [WRITTEN_FOR_SOMEBODY_ELSE_CODE, 1],
+    ['revision_conflict', 0],
+  ])('a write refused with %s asks who is here: %i', async (code, times) => {
+    const reports = {
+      onAccessUnsettled: vi.fn(),
+      onUnauthorized: vi.fn(),
+      onAccountUnauthorized: vi.fn(),
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ code }, { status: 409 })),
+    );
+    setClientCredentialResolver(() => ({
+      origin: 'https://station.example.test',
+      writtenFor: 'alice',
+      ...reports,
+    }));
+    const response = await mutateJson(
+      'https://station.example.test/api/words',
+      'POST',
+    );
+    expect(reports.onAccessUnsettled).toHaveBeenCalledTimes(times);
+    expect(reports.onUnauthorized).not.toHaveBeenCalled();
+    expect(reports.onAccountUnauthorized).not.toHaveBeenCalled();
+    expect(await response.json()).toEqual({ code });
   });
 
   it('reports a Station-owned authenticated success so stale connection evidence can clear', async () => {

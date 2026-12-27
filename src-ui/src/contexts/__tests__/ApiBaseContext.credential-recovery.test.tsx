@@ -118,6 +118,11 @@ import {
 } from '@kontourai/station-sdk';
 import { WorkspaceStationState } from '../../components/notifications/StationConditions';
 import { OnboardingGate } from '../../components/OnboardingGate';
+import {
+  accessDoubt,
+  confirmPerson,
+  settleAccessDoubt,
+} from '../../lib/accessDoubt';
 import { ApiBaseProvider } from '../ApiBaseContext';
 
 const BANNER = /Request access to reconnect/i;
@@ -217,6 +222,106 @@ describe('the reconnect banner is retired by an authenticated 2xx — and only b
     });
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByText(BANNER)).toBeNull();
+  });
+
+  it('puts access to this Station in doubt when it stops accepting attempts, without asking for access', async () => {
+    const origin = window.location.origin;
+    await renderShell();
+    const active = connections!.activeConnection!.id;
+    const limited = (code: string) => ({
+      '/api/': async () => Response.json({ error: { code } }, { status: 429 }),
+    });
+    try {
+      fetchByPath(limited('rate_limited'));
+      await act(async () => {
+        await authenticatedFetch(`${origin}/api/boot`);
+      });
+      expect(accessDoubt(active) !== undefined).toBe(false);
+
+      fetchByPath(limited('authentication_rate_limited'));
+      await act(async () => {
+        await authenticatedFetch(`${origin}/api/boot`);
+      });
+      expect(accessDoubt(active) !== undefined).toBe(true);
+      expect(accessDoubt('another-station') !== undefined).toBe(false);
+      // Nothing was refused, so the credential and its banner are untouched.
+      expect(connections!.activeConnection!.credentialState).not.toBe(
+        'required',
+      );
+      expect(screen.queryByText(BANNER)).toBeNull();
+    } finally {
+      settleAccessDoubt(active);
+    }
+  });
+
+  it('a write names whom the Station confirmed, and asks again when it is somebody else', async () => {
+    const origin = window.location.origin;
+    await renderShell();
+    const active = connections!.activeConnection!.id;
+    const named: (string | null)[] = [];
+    fetchByPath({
+      '/api/': async () => Response.json({ success: true }),
+    });
+    const answer = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return answer(input, init);
+      named.push(new Headers(init.headers).get('x-station-written-for'));
+      return Response.json(
+        { success: false, code: 'written_for_somebody_else' },
+        { status: 409 },
+      );
+    });
+    const send = () =>
+      act(async () => {
+        await authenticatedFetch(`${origin}/api/words`, { method: 'POST' });
+      });
+    try {
+      await send();
+      expect(accessDoubt(active)).toBeUndefined();
+      const gone = confirmPerson(active, 'human:deployment:alice');
+      await send();
+      expect(accessDoubt(active)).toBe('unknown');
+      gone();
+      await send();
+      expect(named).toEqual([null, 'human%3Adeployment%3Aalice', null]);
+      expect(connections!.activeConnection!.credentialState).not.toBe(
+        'required',
+      );
+    } finally {
+      settleAccessDoubt(active);
+    }
+  });
+
+  it('checks access when the account session ended, and keeps this browser approved', async () => {
+    const origin = window.location.origin;
+    await renderShell();
+    const active = connections!.activeConnection!.id;
+    const authority = connections!.credentialAuthorityGeneration(active);
+    fetchByPath({
+      '/api/': async () =>
+        Response.json(
+          { error: { code: 'account_authentication_invalid' } },
+          {
+            status: 401,
+            headers: { 'X-Station-Authentication-Failure': 'account' },
+          },
+        ),
+    });
+    try {
+      await act(async () => {
+        await authenticatedFetch(`${origin}/api/boot`);
+      });
+      expect(accessDoubt(active)).toBe('account');
+      expect(connections!.activeConnection!.credentialState).not.toBe(
+        'required',
+      );
+      expect(connections!.credentialAuthorityGeneration(active)).toBe(
+        authority,
+      );
+      expect(screen.queryByText(BANNER)).toBeNull();
+    } finally {
+      settleAccessDoubt(active);
+    }
   });
 
   it('keeps the access banner and authority generation across unverified successes', async () => {

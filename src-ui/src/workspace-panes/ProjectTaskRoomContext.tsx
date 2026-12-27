@@ -1,4 +1,5 @@
 import { PROJECT_TASK_ROOM_LIVE_HEARTBEAT_INTERVAL_MS } from '@kontourai/station-contracts/project-task-room-browser';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   type ProjectTaskRoomBrowserLiveSnapshot,
   type ProjectTaskRoomDocument,
@@ -19,6 +20,8 @@ import {
   useState,
 } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { raiseAccessDoubt } from '../lib/accessDoubt';
+import { announceAccountChange } from '../lib/accountChange';
 import {
   browserEpochMs,
   emitReconnectCheckpointPerformanceMark,
@@ -50,6 +53,7 @@ type AuthoritativeRoomDocument = Extract<
 const ProjectTaskRoomContext = createContext<
   ReadonlyMap<string, RoomContextValue>
 >(new Map());
+const UNANSWERED_RECHECK_MS = 3_000;
 const WORKING_REVISION = /^swsr-v1:[0-9a-f]{64}$/;
 
 function reconnectDocument(
@@ -102,12 +106,31 @@ export function ProjectTaskRoomProvider({
 }) {
   const parent = useContext(ProjectTaskRoomContext);
   const discovery = useProjectTaskRoomDiscoveryQuery(taskId);
+  const refetchDiscovery = discovery.refetch;
+  const answerDeadline = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(answerDeadline.current), []);
+  // The Station ends this stream the same way whether the Task or the whole
+  // browser lost access. Ask for the room once: a revoked browser is refused
+  // there, which replaces the workspace. With no answer, cover it meanwhile.
+  // A dropped network or a restart never gets here; the stream reconnects.
+  const recheckAccess = () => {
+    clearTimeout(answerDeadline.current);
+    answerDeadline.current = setTimeout(
+      () => raiseAccessDoubt(),
+      UNANSWERED_RECHECK_MS,
+    );
+    void refetchDiscovery().then(({ error }) => {
+      if (!error || error instanceof StationHttpError)
+        clearTimeout(answerDeadline.current);
+    });
+  };
   const requestScope = useHostRequestAuthorityScope();
   const mutation = useCommandProjectTaskRoomLiveMutation(taskId);
   const [stream, setStream] =
     useState<RoomContextValue['stream']>('connecting');
   const [live, setLive] = useState<ProjectTaskRoomBrowserLiveSnapshot>();
   const [ownActorId, setOwnActorId] = useState<string>();
+  const viewerRef = useRef<string | undefined>(undefined);
   const [presenceError, setPresenceError] = useState<string>();
   const streamRef = useRef(stream);
   const liveGenerationRef = useRef<string | undefined>(undefined);
@@ -163,6 +186,10 @@ export function ProjectTaskRoomProvider({
         setLive(snapshot);
         liveGenerationRef.current = snapshot.generation;
         terminalGenerationRef.current = undefined;
+        // The stream came back for somebody else: this page asks, as others do.
+        if (viewerRef.current && viewerRef.current !== snapshot.viewerActorId)
+          announceAccountChange();
+        viewerRef.current = snapshot.viewerActorId;
         setOwnActorId(snapshot.viewerActorId);
         recoverPresence.current?.(snapshot);
       },
@@ -198,6 +225,7 @@ export function ProjectTaskRoomProvider({
         streamRef.current = 'terminal';
         setStream('terminal');
         setLive(undefined);
+        recheckAccess();
       },
     },
     0,

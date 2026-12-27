@@ -480,11 +480,15 @@ export function installAccountBoundDeviceGate(
       );
     }
     if (account && account.kind !== 'absent') {
-      if (account.kind !== 'authenticated')
+      if (account.kind !== 'authenticated') {
+        // The account session ended mid-request. Flag it as the account's so
+        // the browser keeps its saved data and is led to sign in again.
+        c.header(ACCOUNT_AUTHENTICATION_FAILURE_HEADER, 'account');
         return c.json(
           { error: { code: 'account_authentication_invalid' } },
           401,
         );
+      }
       let accountOwnsPerson = false;
       try {
         accountOwnsPerson = deps.accountSessionOwnsPerson?.(c.req.raw) === true;

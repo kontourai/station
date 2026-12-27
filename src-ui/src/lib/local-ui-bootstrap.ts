@@ -1,3 +1,4 @@
+import { ACCOUNT_AUTHENTICATION_FAILURE_HEADER } from '@kontourai/station-contracts/application-session';
 import { PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH } from '@kontourai/station-contracts/environment-security';
 import { describeStationFailure } from '../utils/stationFailure';
 import {
@@ -35,7 +36,12 @@ type LocalUiSessionResolution =
   | { kind: 'authenticated' }
   /** `starting`: the Station has not answered anybody since it was started. */
   | { kind: 'host-unavailable'; starting?: true; failedStarts?: string }
-  | { kind: 'access-required'; notice?: LocalUiAccessNotice };
+  | {
+      kind: 'access-required';
+      notice?: LocalUiAccessNotice;
+      /** The Station said it does not know this browser, not merely no. */
+      refused?: true;
+    };
 
 function hostUnavailable(
   state: Exclude<
@@ -141,6 +147,14 @@ async function exchangeLauncherToken(
   }
 }
 
+/** The Station was too busy to check a sign-in. It refused nobody. */
+async function couldNotCheckSignIn(response: Response): Promise<boolean> {
+  return (
+    response.status === 503 &&
+    (await response.clone().text()).includes('"authentication_unavailable"')
+  );
+}
+
 /**
  * One identity read, bounded by this attempt's own deadline (#1661).
  *
@@ -205,9 +219,20 @@ async function readLocalUiIdentity(
       // demoting the browser to first-run pairing.
       return hostUnavailable(unavailable);
     }
-    return response.ok
+    if (await couldNotCheckSignIn(response)) {
+      return { kind: 'host-unavailable' };
+    }
+    // Only the account session ended. Pairing again would not help, so open the
+    // workspace, which stays covered (`AccessDoubtGate`) and leads to sign-in.
+    // Its own reads are refused the same way, so it has nothing to show.
+    const accountEnded =
+      !target &&
+      response.headers.get(ACCOUNT_AUTHENTICATION_FAILURE_HEADER) === 'account';
+    return response.ok || accountEnded
       ? { kind: 'authenticated' }
-      : { kind: 'access-required' };
+      : response.status === 401
+        ? { kind: 'access-required', refused: true }
+        : { kind: 'access-required' };
   } catch {
     // #1654: a thrown fetch used to share one outcome — and one message — with a
     // REFUSED launcher token, so being offline, or having no route to the host,
@@ -303,6 +328,7 @@ export function endLocalUiSession(): LocalUiSessionResolution {
   const ended = {
     kind: 'access-required',
     notice: { kind: 'removed' },
+    refused: true,
   } as const;
   resolutionGeneration += 1;
   sessionResolution = Promise.resolve(ended);

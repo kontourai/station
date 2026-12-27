@@ -1,4 +1,5 @@
 import { ADDITIONAL_INTERACTIVE_APPROVAL_ENGINES } from '@kontourai/station-contracts/account-preferences';
+import { WRITTEN_FOR_SOMEBODY_ELSE_CODE } from '@kontourai/station-contracts/application-session';
 import {
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
@@ -1998,6 +1999,27 @@ export function useSendMessage(
             await live.unanswered();
             liveAwaitsLookup = true;
           }
+        }
+        // Refused because somebody else is signed in: nothing reached the
+        // chat, so the kept message waits for its writer as before.
+        if (
+          options?.dispatch &&
+          errorCodeOf(error) === WRITTEN_FOR_SOMEBODY_ELSE_CODE
+        ) {
+          updateChat(sessionId, {
+            ...rejectedSendRollback(
+              transaction,
+              activeChatsStore.getSnapshot()[sessionId],
+            ),
+            status: 'idle',
+            abortController: undefined,
+            pendingClientTurnId: undefined,
+            sendAwaitingTurnStart: undefined,
+          });
+          clearStreamingMessage(sessionId);
+          return {
+            kind: 'deferred',
+          } satisfies OutboundDispatchTransportResult;
         }
         if (sourceStart) {
           options?.takenText?.giveBack();
