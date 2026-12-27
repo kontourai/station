@@ -845,7 +845,12 @@ for (const [width, scale] of [
     const { shown } = await look();
     expect(shown.every((days) => [0, 7, 14].includes(days))).toBe(true);
     if (width === 320) expect(shown).toContain(7);
-    else expect(shown).toEqual([14, 14, 14]);
+    else {
+      // A system that draws wider letters may have no room beside the longest.
+      const [short, longest, middle] = shown;
+      expect([short, middle]).toEqual([14, 14]);
+      expect(longest).toBeGreaterThanOrEqual(width === 375 ? 7 : 14);
+    }
   });
 
 for (const [width, scale] of [
