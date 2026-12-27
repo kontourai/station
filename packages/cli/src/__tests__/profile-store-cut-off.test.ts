@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -53,6 +54,37 @@ ensureProfileStoreGenesis(root);
 withProfileStoreLock(() => {}, root);
 process.stdout.write('stations:' + readProfileStore(root).profiles.length);
 `;
+
+/** The names a function's source calls harmless: files first, then folders. */
+function harmlessNames(path: string, start: string): string[][] {
+  const source = readFileSync(join(import.meta.dirname, path), 'utf8');
+  const from = source.indexOf(start);
+  expect(from, `${start} in ${path}`).toBeGreaterThan(-1);
+  const body = source.slice(from, source.indexOf('\n}\n', from));
+  // The files' branch ends where the folders are asked for.
+  const branches = body.split(/isDirectory\(\)|is_dir\(\)/);
+  expect(branches).toHaveLength(2);
+  return branches.map((branch) =>
+    [...branch.matchAll(/['"]([^'"]+)['"]/g)].map((match) => match[1]).sort(),
+  );
+}
+
+test('the command and the desktop app call the same entries harmless', () => {
+  const command = harmlessNames(
+    '../commands/profile-store.ts',
+    'function isBookkeeping(',
+  );
+  expect(command).toEqual([
+    ['.DS_Store', 'Thumbs.db', 'desktop.ini'],
+    ['installs', 'state'],
+  ]);
+  expect(
+    harmlessNames(
+      '../../../../src-desktop/src/lib.rs',
+      'fn is_root_bookkeeping(',
+    ),
+  ).toEqual(command);
+});
 
 describe.skipIf(process.platform === 'win32')(
   'the saved Stations after a process was ended at any moment',
@@ -205,6 +237,41 @@ describe.skipIf(process.platform === 'win32')(
         expect(readFileSync(join(root, name), 'utf8')).toBe('mine');
       },
     );
+
+    const INSTALLED = {
+      '.station-profile-store-v1': MARKER,
+      'installs/1.0.0/station': 'mine',
+      'state/lock.json': 'mine',
+    };
+
+    test('an installation heals without its folders being opened', () => {
+      lay(INSTALLED);
+      const folders = ['installs', 'state'].map((name) => join(root, name));
+      for (const folder of folders) chmodSync(folder, 0o000);
+      const healed = use();
+      for (const folder of folders) chmodSync(folder, 0o700);
+      expect(healed.stdout, healed.stderr).toBe('stations:0');
+      expect(healed.stderr).toContain('had been cut off');
+      expect(list()).toEqual(
+        [
+          ...FIRST_START,
+          'installs',
+          'installs/1.0.0',
+          'installs/1.0.0/station',
+          'state',
+          'state/lock.json',
+        ].sort(),
+      );
+    });
+
+    test('an installation with one thing of the person keeps the refusal', () => {
+      lay({ ...INSTALLED, 'config/app.json': '{}' });
+      const before = list();
+      const refused = use();
+      expect(refused.status).toBe(1);
+      expect(refused.stderr).not.toContain('had been cut off');
+      expect(list()).toEqual(before);
+    });
 
     test('a link under such a name keeps the refusal', () => {
       lay({ '.station-profile-store-v1': MARKER });
