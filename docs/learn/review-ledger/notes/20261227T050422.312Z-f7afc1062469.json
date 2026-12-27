@@ -1,0 +1,7 @@
+{
+  "revision": "0d374694a7aa6bb9e9c5eda4c448bf3c0e617ce1",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"After a reconnect that could not read the history, the live row now steps back when the rows already show the open turn. Read the page's passages on reconnecting, held requests and failed history: they describe the notices and what a retry does, not which row draws the open turn, and still hold.","inputs":["src-ui/src/hooks/orchestration/useActiveChatTranscript.ts"]}
+  ]
+}
