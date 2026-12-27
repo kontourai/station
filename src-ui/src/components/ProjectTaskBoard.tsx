@@ -118,22 +118,44 @@ export function ProjectTaskBoard({
   }, [list, revealLane, selectedLane, swipe]);
 
   useEffect(() => {
-    if (!swipe || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.find(
-          (entry) => entry.isIntersecting && entry.intersectionRatio >= 0.6,
-        );
-        if (!visible) return;
-        for (const [id, element] of laneElements.current) {
-          if (element === visible.target) setActiveLane(id);
+    const strip = laneStrip.current;
+    if (!swipe || !strip) return;
+    let frame: number | undefined;
+    const measure = () => {
+      frame = undefined;
+      const bounds = strip.getBoundingClientRect();
+      let widest = 0;
+      let visible: TaskBoardLane | undefined;
+      for (const [id, lane] of laneElements.current) {
+        const box = lane.getBoundingClientRect();
+        const width =
+          Math.min(bounds.right, box.right) - Math.max(bounds.left, box.left);
+        // Keep the selected lane at the midpoint of a swipe.
+        if (
+          width > widest ||
+          (width === widest && width > 0 && !lane.hasAttribute('inert'))
+        ) {
+          widest = width;
+          visible = id;
         }
-      },
-      { root: laneStrip.current, threshold: 0.6 },
-    );
-    for (const section of laneElements.current.values())
-      observer.observe(section);
-    return () => observer.disconnect();
+      }
+      if (visible) setActiveLane(visible);
+    };
+    function schedule() {
+      frame ??= requestAnimationFrame(measure);
+    }
+    strip.addEventListener('scroll', schedule);
+    const resize =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(schedule);
+    resize?.observe(strip);
+    schedule();
+    return () => {
+      strip.removeEventListener('scroll', schedule);
+      resize?.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
   }, [swipe]);
 
   const boardRef = useRef<HTMLDivElement>(null);
