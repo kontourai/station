@@ -1587,8 +1587,8 @@ Without `specs` it runs every spec that may run there, in parts of about ten
 minutes, three at a time. The branch must be in this repository. The result is one
 line for each file: passed, failed with the first failure, skipped or not finished.
 A part with a red file is red too, and the run's page names the red files; pictures
-and traces are its artifacts. The run's title shows the branch and the names you
-typed, and everybody can read it. It waits while pull requests
+and traces are its artifacts. The run's title shows the branch and whether you
+selected specs; the names appear once the plan has left out the private ones. It waits while pull requests
 or the merge queue wait for a Linux machine, or for any once all 20 places are
 taken. If they still do after 20 minutes, the
 result begins with **Not run, others needed the machines**, and is red so that it

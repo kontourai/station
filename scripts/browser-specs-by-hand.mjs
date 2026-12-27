@@ -152,12 +152,15 @@ const cell = (text) =>
 const NOT_RUN =
   '**Not run, others needed the machines.** This says nothing about the specs. Use "Re-run failed jobs" later.';
 
-/** `2 of 3 files failed: a.spec.ts, b.spec.ts`, for the note on the run's page. */
-const named = (rows, total, state) => {
-  const names = rows.map(({ path }) => cell(path.replace(/^tests\//, '')));
+/** Names for a note on the run's page: the first five, and how many more. */
+const listed = (paths) => {
+  const names = paths.map((path) => cell(path.replace(/^tests\//, '')));
   const more = names.length > 5 ? ` and ${names.length - 5} more` : '';
-  return `${names.length} of ${total} files ${state}: ${names.slice(0, 5).join(', ')}${more}.`;
+  return `${names.slice(0, 5).join(', ')}${more}`;
 };
+/** `2 of 3 files failed: a.spec.ts, b.spec.ts.` */
+const named = (rows, total, state) =>
+  `${rows.length} of ${total} files ${state}: ${listed(rows.map(({ path }) => path))}.`;
 
 /** Red first. Only a run in which every file ran is ever green. */
 export function renderReport(results, left, sha) {
@@ -312,6 +315,11 @@ async function main([command, ...args]) {
       console.log(`Part ${part}, ${suite}: ${specs}`);
     console.log(`${plan.left} spec(s) are not run here.`);
     if (plan.parts.length === 0) throw new Error('No spec is left to run.');
+    // The first place that names files: only those the plan runs.
+    const runs = plan.parts.flatMap(({ specs }) => specs.split(' '));
+    console.log(
+      `::notice title=Browser specs::${runs.length} to run: ${listed(runs)}. ${plan.left} left out.`,
+    );
     if (GITHUB_OUTPUT)
       appendFileSync(
         GITHUB_OUTPUT,
@@ -330,7 +338,12 @@ async function main([command, ...args]) {
     const results = specResults(names, lines);
     writeFileSync(join(options.out, 'results.json'), JSON.stringify(results));
     const { red, note } = renderReport(results, 0, '');
-    if (red) console.log(`::error title=Red in this part::${note}`);
+    // Also when the runner ended well: "Re-run failed jobs" must repeat a part
+    // whose results are red or missing, not only the report about it.
+    if (red) {
+      console.log(`::error title=Red in this part::${note}`);
+      process.exitCode = 1;
+    }
   } else if (command === 'report' && process.env.GAVE_WAY === 'true') {
     console.log(NOT_RUN);
     if (GITHUB_STEP_SUMMARY)
@@ -364,6 +377,13 @@ async function main([command, ...args]) {
     if (GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY, `${text}\n`);
     if (red) {
       console.log(`::error title=Browser specs::${note}`);
+      process.exitCode = 1;
+    } else if ((process.env.RUN || 'success') !== 'success') {
+      const ended =
+        'Every file passed, but a part ended with an error. Its log says why; this run does not count as a pass.';
+      console.log(`::error title=Browser specs::${ended}`);
+      if (GITHUB_STEP_SUMMARY)
+        appendFileSync(GITHUB_STEP_SUMMARY, `**${ended}**\n`);
       process.exitCode = 1;
     }
   } else

@@ -1,5 +1,6 @@
 name: "Tool: Browser specs"
-run-name: "Browser specs of ${{ inputs.branch }}: ${{ inputs.specs || 'all' }}"
+# Never the typed names: this line is public before the plan has read them.
+run-name: "Browser specs of ${{ inputs.branch }}, ${{ inputs.specs && 'selected' || 'all' }} (${{ github.run_number }})"
 
 # Browser specs of a branch, started by hand:
 #
@@ -19,7 +20,7 @@ on:
         required: true
         type: string
       specs:
-        description: Spec names, separated by spaces; empty means all. Those about access, sign-in or devices are left out. Everybody can read what you type.
+        description: Spec names, separated by spaces; empty means all. Those about access, sign-in or devices are left out. The log shows what you type.
         type: string
         default: ''
 
@@ -185,4 +186,5 @@ jobs:
           LEFT: ${{ needs.choose.outputs.left }}
           SHA: ${{ needs.choose.outputs.sha }}
           GAVE_WAY: ${{ needs.choose.outputs.gave-way }}
+          RUN: ${{ needs.run.result }}
         run: node .main/scripts/browser-specs-by-hand.mjs report --from=parts
