@@ -253,16 +253,13 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
         }),
       );
     const place = /\/api\/projects\/creation-requests(\?.*)$/.exec(url);
-    if (place && placeFixture.answer)
+    if (place && placeFixture.answer) {
+      const folder = await placeFixture.answer(new URLSearchParams(place[1]));
+      if (folder instanceof Response) return folder;
       return new Response(
-        JSON.stringify({
-          success: true,
-          data: {
-            available: false,
-            folder: await placeFixture.answer(new URLSearchParams(place[1])),
-          },
-        }),
+        JSON.stringify({ success: true, data: { available: false, folder } }),
       );
+    }
     const acquisition =
       /^http:\/\/localhost:3000\/api\/projects\/repository-acquisitions\/([^/?]+)$/.exec(
         url,
@@ -2439,12 +2436,17 @@ describe('NewProjectModal: one question, three sources', () => {
       },
     );
 
-    test.each(['never comes', 'fails'])(
+    test.each(['never comes', 'fails', 'is 429', 'is 408'])(
       'Create says so when the answer about where %s, keeps what was typed, and works later',
       async (what) => {
         const answer = deferred<{ parent: string; folder: string }>();
         placeFixture.answer = () => {
           if (what === 'fails') throw new TypeError('Failed to fetch');
+          if (what.startsWith('is '))
+            return Response.json(
+              { success: false, error: 'Not now' },
+              { status: Number(what.slice(3)) },
+            );
           return answer.promise;
         };
         stationClones({ kind: 'ready', checkout: '/home/me/work/harbor-map' });

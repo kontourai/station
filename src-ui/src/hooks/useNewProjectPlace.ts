@@ -10,6 +10,8 @@ const FOLLOW_MS = 200;
 /** A question that got lost ends, and is asked again until there is an answer. */
 const DEADLINE_MS = 10_000;
 const ASK_AGAIN_MS = 2_000;
+/** A timeout, and too many requests. */
+const NOT_NOW = new Set([408, 429]);
 
 /** What the Station said, and whether it is about the name that stands there. */
 export type NewProjectPlace = NewProjectFolder & { current: boolean };
@@ -72,8 +74,10 @@ export function useNewProjectPlace({
         `${scope!.apiBase}/api/projects/creation-requests?${settled}`,
         { requestScope: scope!, timeoutMs: DEADLINE_MS },
       );
-      // A refusal is an answer too; creating says why itself.
-      if (response.status >= 400 && response.status < 500) return null;
+      // An older Station doesn't know the question, and a refusal is an answer
+      // too: creating says why itself. "Not now" is neither, so it's asked again.
+      const { status } = response;
+      if (status >= 400 && status < 500 && !NOT_NOW.has(status)) return null;
       return (
         (await readEnvelopeOrThrow<{ folder?: NewProjectFolder }>(response))
           ?.folder ?? null
