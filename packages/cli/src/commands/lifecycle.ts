@@ -2456,11 +2456,18 @@ function processCheckCommand(pid: number): string {
 }
 
 /**
- * The whole budget for stopping a supervisor, request and fallback signal
- * included. `station service run` force-exits 60 seconds into its own
- * shutdown (SERVICE_SHUTDOWN_DEADLINE_MS), and after this the stop still
- * spends up to about 5 seconds each on `killProcessTree` of the supervisor
- * and of the UI process, so this leaves it room.
+ * The budget for stopping a supervisor that answers: the request and the
+ * signal after it. `station service run` force-exits 60 seconds into its own
+ * shutdown (SERVICE_SHUTDOWN_DEADLINE_MS). At worst, a stop takes of that:
+ *
+ *    5 s  the first question, unanswered (SUPERVISOR_SILENCE_MS)
+ *   40 s  this budget, for one that answers the second and then hangs
+ *    5 s  `killProcessTree` of the supervisor
+ *    5 s  `killProcessTree` of the UI process
+ *    1 s  the last look whether all of it is gone
+ *
+ * 56 seconds, and a moment to read the processes' identities. So none of
+ * these can be raised without lowering another.
  */
 const SUPERVISOR_STOP_BUDGET_MS = 40_000;
 /**
@@ -2470,9 +2477,8 @@ const SUPERVISOR_STOP_BUDGET_MS = 40_000;
  */
 const SUPERVISOR_STOP_REQUEST_MS = 36_000;
 /**
- * The bound on a whole supervised `stopRecord`: the supervisor's budget,
- * about 5 seconds of `killProcessTree` fallback for it and for the UI
- * listener each, and the final liveness check, which never runs past this.
+ * When the last look at a supervised `stopRecord` ends, unless the steps
+ * before it (SUPERVISOR_STOP_BUDGET_MS) took longer: then it has a second.
  */
 const SUPERVISED_STOP_TOTAL_MS = 55_000;
 
@@ -2495,6 +2501,8 @@ function supervisorTarget(record: InstanceStateRecord) {
 
 /** How long it may take to say its first word when it is asked once more. */
 const SUPERVISOR_SECOND_ANSWER_MS = 10_000;
+/** What the first question may cost one that answers only the second. */
+const SUPERVISOR_SILENCE_MS = 5_000;
 
 function waitForProcessExit(pid: number, timeoutMs: number): boolean {
   const deadline = Date.now() + timeoutMs;
@@ -2518,17 +2526,20 @@ function waitForProcessExit(pid: number, timeoutMs: number): boolean {
  * and nobody waits for a drain that doesn't happen.
  */
 function stopSupervisor(record: InstanceStateRecord, pid: number): void {
-  let deadline = Date.now() + SUPERVISOR_STOP_BUDGET_MS;
+  const began = Date.now();
+  let deadline = began + SUPERVISOR_STOP_BUDGET_MS;
   const remaining = () => Math.max(0, deadline - Date.now());
   const target = supervisorTarget(record);
   let asked = requestSupervisorSync(target, 'stop', SUPERVISOR_STOP_REQUEST_MS);
   if (asked.status === 'silent') {
     console.error("Station doesn't answer yet. Asking once more.");
-    deadline = Date.now() + SUPERVISOR_STOP_BUDGET_MS;
+    // From the beginning, not from now: however long it takes a busy computer
+    // to ask, the whole stop stays inside the sum above.
+    deadline = began + SUPERVISOR_SILENCE_MS + SUPERVISOR_STOP_BUDGET_MS;
     asked = requestSupervisorSync(
       target,
       'stop',
-      SUPERVISOR_STOP_REQUEST_MS,
+      Math.max(1_000, Math.min(SUPERVISOR_STOP_REQUEST_MS, remaining())),
       SUPERVISOR_SECOND_ANSWER_MS,
     );
     if (asked.status === 'silent') {
