@@ -847,6 +847,11 @@
   display: none;
 }
 
+/* Only the drawer below has a backdrop. */
+.sidebar-backdrop {
+  display: none;
+}
+
 /* Mobile: sidebar is an overlay drawer */
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   :root.is-desktop-mac .sidebar--collapsed ~ .app__main .app-toolbar {
@@ -920,13 +925,6 @@
     min-height: 44px;
     min-width: 44px;
     padding: 3px 12px;
-  }
-}
-
-/* Desktop: hide mobile-only elements */
-@media (min-width: 769px) and (not ((max-height: 540px) and (pointer: coarse))) {
-  .sidebar-backdrop {
-    display: none;
   }
 }
 
