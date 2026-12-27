@@ -177,12 +177,25 @@ export function TaskHistorySection({
       <ConfirmModal
         isOpen={removing !== null}
         title="Remove this text?"
-        message={`The old and the new text go for good, also wherever exactly the same text stands in this history. If it is part of a longer text, remove that one, too. The line stays and says who removed it. The Task itself does not change. ${
+        message={`The old and the new text go for good. ${
           data?.planKeptForReview &&
           removing?.texts.some(({ field }) => field === 'plan')
-            ? 'Backups made before now, and a version kept for a review, still have the text.'
-            : 'Backups made before now still have the text.'
+            ? 'Backups made before now, and a version kept for a review, still have them.'
+            : 'Backups made before now still have them.'
         }`}
+        details={
+          <details className="task-history__more">
+            <summary>Details</summary>
+            <ul>
+              <li>
+                The same text goes wherever else it stands in this history.
+              </li>
+              <li>If it’s part of a longer text, remove that one, too.</li>
+              <li>The line stays and says who removed the text.</li>
+              <li>The Task itself doesn’t change.</li>
+            </ul>
+          </details>
+        }
         confirmLabel="Remove text"
         variant="danger"
         pending={remove.isPending}
