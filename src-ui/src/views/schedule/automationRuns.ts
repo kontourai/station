@@ -47,7 +47,7 @@ function idsOf(run: RunSummary): string[] {
 }
 
 function outcomeOf(run: RunSummary): PageRunOutcome {
-  if (run.metadata?.skipped === 'late') return 'skipped';
+  if (run.metadata?.skipped) return 'skipped';
   if (run.status === 'completed') return 'worked';
   if (run.metadata?.schedulerState === 'indeterminate') return 'unknown';
   if (run.status === 'failed' || run.status === 'cancelled') return 'failed';
@@ -188,10 +188,13 @@ export function runsSummary(finished: readonly AutomationRun[]): string {
 }
 
 /**
- * What a skipped run says. Station records that the occurrence was more than
- * the cutoff late, not why, so this does not claim Station was off.
+ * What a skipped run says. Of a late one Station records that it was more
+ * than the cutoff late, not why, so this does not claim Station was off.
  */
-export function skippedReason(): string {
+export function skippedReason(run: RunSummary): string {
+  if (run.metadata?.skipped === 'chat-waiting')
+    return 'Its chat was still waiting for an answer.';
+  if (run.metadata?.skipped === 'chat-busy') return 'Its chat was still busy.';
   const hours = AUTOMATION_RUN_POLICY.latenessCutoffMs / 3_600_000;
   return `It was more than ${hours} hours late.`;
 }
