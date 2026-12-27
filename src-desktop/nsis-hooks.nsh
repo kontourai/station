@@ -22,6 +22,69 @@
 
 !include "${__FILEDIR__}\..\dist-desktop-wix-resources\installer-path-budget.nsh"
 
+; Opens the app again when this installer was started by its updater, which ends
+; the app first and passes /R to have it back.
+!ifmacrondef StationStartAgain
+!macro StationStartAgain
+  ClearErrors
+  ${GetOptions} $InstallerArgs "/R" $0
+  ${IfNot} ${Errors}
+    nsis_tauri_utils::RunAsUser "$INSTDIR\${MAINBINARYNAME}.exe" ""
+  ${EndIf}
+!macroend
+!endif
+
+; Jumps to `busy` while Windows would refuse to replace this program because it
+; is running. Append mode asks for write access and changes nothing.
+!macro StationJumpIfRunning program busy
+  ${If} ${FileExists} "$INSTDIR\${program}"
+    ClearErrors
+    FileOpen $0 "$INSTDIR\${program}" a
+    IfErrors ${busy}
+    FileClose $0
+  ${EndIf}
+!macroend
+
+; Station's own server runs from station-node.exe and can outlive the app by up
+; to 35 seconds. Windows does not let a running program be replaced, so wait
+; for it here, while the installation is still whole. The app is looked at as
+; well: somebody may open it again while the message below stands. Neither is
+; ended here, because it may be finishing work.
+!macro StationWaitForServer
+  Push $0
+  Push $1
+  station_server_wait:
+  StrCpy $1 0
+  station_server_look:
+  ; The app first: its server runs along with it.
+  !insertmacro StationJumpIfRunning "${MAINBINARYNAME}.exe" station_app_runs
+  !insertmacro StationJumpIfRunning "station-node.exe" station_server_runs
+  Goto station_server_gone
+  station_app_runs:
+  ; It may just be closing, so give it 5 seconds. An open app never goes away
+  ; by waiting.
+  IntCmp $1 10 station_app_open 0 station_app_open
+  station_server_runs:
+  StrCmp $1 0 0 +2
+  DetailPrint "Waiting for Station to close..."
+  IntCmp $1 80 station_server_stays
+  Sleep 500
+  IntOp $1 $1 + 1
+  Goto station_server_look
+  station_server_stays:
+  MessageBox MB_ICONEXCLAMATION|MB_RETRYCANCEL "Station is still finishing its work. Wait a moment, then press Retry. Nothing was changed." /SD IDCANCEL IDRETRY station_server_wait
+  Goto station_server_cancelled
+  station_app_open:
+  MessageBox MB_ICONEXCLAMATION|MB_RETRYCANCEL "Station is open again. Close it, then press Retry. Nothing was changed." /SD IDCANCEL IDRETRY station_server_wait
+  station_server_cancelled:
+  !insertmacro StationStartAgain
+  SetErrorLevel 5
+  Quit
+  station_server_gone:
+  Pop $1
+  Pop $0
+!macroend
+
 !macro NSIS_HOOK_PREINSTALL
   !ifdef STATION_RUNTIME_KIB
     !define /redef /math ESTIMATEDSIZE ${ESTIMATEDSIZE} + ${STATION_RUNTIME_KIB}
@@ -67,6 +130,7 @@
   ; sidecar (node-pty, esbuild) also fail to delete, so the copy that follows
   ; would overwrite an inconsistent tree.
   !insertmacro CheckIfAppIsRunning "${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+  !insertmacro StationWaitForServer
 
   ; Clear the directory resources so this install replaces the previous build
   ; instead of merging with it. Each is fully re-created by the copy that
