@@ -4,7 +4,7 @@ Status: agreed design; delivery in progress under [#5386](https://github.com/kon
 
 Part of the [first-release design](first-release.md). The numbered changes on each screen are the acceptance criteria for the slices that deliver them. Slice numbers refer to [the execution plan](../plans/first-release-ui.md).
 
-A project becomes one page with Overview, Tasks and Files tabs, and its chats are listed under it in the sidebar and in Chats. Creating one no longer starts with picking a layout, and apps can be added as project views.
+A project becomes one page with Overview, Tasks and Files tabs, and its chats are listed in Chats. Creating one no longer starts with picking a layout, and apps can be added as project views.
 
 ## What is wrong today
 
@@ -21,7 +21,7 @@ These observations describe the fresh install reviewed on 2026-11-21. See the [e
 
 ## Agreed structure
 
-- The sidebar lists Projects (icon, name, attention count, and a menu on hover or right-click). Apps sit below Projects, and project rows never expand into them. Only the project you are in expands, and it shows its views, then its channels and chats.
+- The sidebar lists Projects (icon, name, attention count, and a menu on hover or right-click). Apps sit below Projects, and project rows never expand into them. Only the project you are in expands, and it shows its views, then its channels. Amended while building: chats are listed on the Chats page and in the dock, not under a project.
 - A project is one page with a bar of tabs: Overview, Tasks, app views, Files, a plus, and Settings.
 - Overview has a composer scoped to the project (Chat or Task), Waiting on you, In progress, and Recent chats. The aside shows the folder, "New chats start on", and Views.
 - A project's chats open in the chat workspace, which keeps the pane rail.
@@ -132,7 +132,7 @@ signed-out message.
 
 On a phone: The project bar becomes a scrolling tab strip with Settings as a tab. The Add view control is desktop-only. The aside cards stack under the main column.
 
-1. **A project bar: identity and branch, then view tabs Overview, Tasks, app views, Files, a plus, and Settings. Chats lives under the project in the sidebar and at `/chats` (owner ruling #5954).** One home instead of the project page versus layouts. The toolbar's "Acme Web / Coding ▾" switcher becomes visible tabs. _(layout; slice 3.3)_
+1. **A project bar: identity and branch, then view tabs Overview, Tasks, app views, Files, a plus, and Settings. Chats lives at `/chats` (owner ruling #5954, amended: the sidebar lists no chats).** One home instead of the project page versus layouts. The toolbar's "Acme Web / Coding ▾" switcher becomes visible tabs. _(layout; slice 3.3)_
 2. **The composer is scoped to the project and focused ("What should we do in Docs Site?"), with a Chat or Task switch.** Fixes today's composer asking about another project. Task routes to the existing task-shaping flow. UI only. _(new screen state; slice 3.4)_
 3. **"Docs Site is ready": three real next steps. The list goes away after the first chat or task.** Replaces "Add repository" (already added), the unopened Room and the "Open workspace" disclosure. _(layout; slice 3.4)_
 4. **The Folder card shows where, the branch, changes, and how chats use the folder.** _(layout; slice 3.4)_
@@ -228,7 +228,7 @@ On a phone: Navigation pushes: a list of sections, then a detail page with "‹ 
 
 1. **Folder: path, Browse, and a git line (branch, remote).** _(layout; slice 3.10)_
 2. **"Runs on" is the old "Default environment".** The same thing is called a computer elsewhere in Station. This setting chooses which computer runs the work. _(copy; slice 3.10)_
-3. **"How chats use the folder" has three plain options: Station default, the folder directly, or a Git worktree per chat.** The Station default option names what that is today. It replaces "Execution environment: Use the Station default (currently: the current checkout)". _(copy; slice 3.10)_
+3. **"How chats use the folder" has three plain options: Station default, the folder directly, or a separate copy per chat.** The Station default option names what that is today. It replaces "Execution environment: Use the Station default (currently: the current checkout)". _(copy; slice 3.10)_
 4. **The Files tab holds Folder and repositories, Library, and Knowledge.** Browse files opens the Files pane in Chats. Today the same panel appears twice. _(layout; slice 3.12)_
 
 ### `projects-15` Project settings: General

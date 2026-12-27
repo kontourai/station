@@ -1,0 +1,13 @@
+{
+  "revision": "53d04ec733072e8c5ea33b0ef52e0874cd1ef50b",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/hooks/useSectionNavigation.ts"]}
+  ]
+}

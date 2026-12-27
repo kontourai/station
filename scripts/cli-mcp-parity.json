@@ -2006,9 +2006,17 @@
     "wait_session": {
       "cli": ["sessions wait"]
     },
+    "watch_pull_request": {
+      "exempt": "agent-self",
+      "reason": "Registers a durable event-driven pull request watch bound to the verified calling Session's own conversation so the agent sleeps at 0 tokens and wakes on matching Telltale webhook events."
+    },
     "watch_pull_request_status": {
       "exempt": "agent-self",
       "reason": "The verified calling Session receives status wakes for a pull request linked in its Project."
+    },
+    "watch_workflow_run": {
+      "exempt": "agent-self",
+      "reason": "Registers a durable event-driven workflow run watch bound to the verified calling Session's own conversation so the agent sleeps at 0 tokens and wakes on matching Telltale webhook events."
     },
     "workload_status": {
       "exempt": "agent-self",

@@ -253,6 +253,16 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: DEFAULT_UPDATE_DOWNLOAD_POLICY,
   }),
   defineSetting({
+    key: 'keepAwakeWhileAgentsWork',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Keep this computer awake while agents work',
+    help: 'Counts chats that are replying, their background tasks and automations, but not a chat that waits for you.',
+    description:
+      'Your screen can still turn off. Closing the lid still puts it to sleep. On battery, only above 20%.',
+    defaultValue: true,
+  }),
+  defineSetting({
     key: 'lanDiscoveryEnabled',
     scope: 'station',
     descriptor: { kind: 'boolean' },
@@ -348,6 +358,7 @@ export const APP_SETTINGS_REGISTRY = [
       maxLength: 2048,
       pattern: '^https?://[^\\s?#@]+$',
     },
+    placeholder: 'https://counts.example.com/v1/product/events',
     label: 'Product receiver address',
     help: 'Station sends disclosed product observations to this full POST address.',
     description:
@@ -376,6 +387,7 @@ export const APP_SETTINGS_REGISTRY = [
       maxLength: 2048,
       pattern: '^https?://[^\\s?#@]+$',
     },
+    placeholder: 'https://otel.example.com',
     label: 'Collector address',
     help: 'Station uses this collector for metrics and traces after restart.',
     description:

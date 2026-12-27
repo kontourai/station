@@ -1,7 +1,11 @@
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
-import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
+import {
+  ArrowRightGlyph,
+  CheckGlyph,
+  WarningGlyph,
+} from '../../components/icons/Glyph';
 import { HideableHeldReadNote } from '../../components/notifications/HideableHeldReadNote';
 import { PageSection } from '../../components/PageSection';
 import { jobLabel } from '../../components/scheduler/jobName';
@@ -123,7 +127,9 @@ function RunRow({
     <li
       ref={focused ? focusRef : undefined}
       tabIndex={focused ? -1 : undefined}
-      className={`automation-page__run automation-page__run--${row.outcome}`}
+      // A run with somewhere to go is a link row: on a phone the whole row
+      // is its link, with a trailing chevron (page-layout.css).
+      className={`automation-page__run automation-page__run--${row.outcome}${destination ? ' page-link-row' : ''}`}
       data-run-id={row.id}
     >
       <span className="automation-page__run-glyph">
@@ -131,11 +137,20 @@ function RunRow({
       </span>
       <span className="automation-page__run-when">{when}</span>
       <span className="automation-page__run-what">
-        <strong>{outcome}</strong>
-        {row.manual && row.outcome !== 'skipped' ? ' · run now' : ''}
-        {row.run.attempt > 1 ? ` · on try ${row.run.attempt}` : ''}
+        <span className="automation-page__run-outcome">
+          <strong>{outcome}</strong>
+          {row.manual && row.outcome !== 'skipped' ? ' · run now' : ''}
+          {row.run.attempt > 1 ? ` · on try ${row.run.attempt}` : ''}
+        </span>
+        {row.dueAt && (
+          <span className="automation-page__muted">
+            Was due {runMoment(Date.parse(row.dueAt))}.
+          </span>
+        )}
         {row.outcome === 'skipped' && (
-          <span className="automation-page__muted">{skippedReason()}</span>
+          <span className="automation-page__muted">
+            {skippedReason(row.run)}
+          </span>
         )}
         {row.reason && (
           <span className="automation-page__muted automation-page__run-reason">
@@ -144,13 +159,16 @@ function RunRow({
         )}
       </span>
       <span className="automation-page__run-end">
-        <span className="automation-page__run-length">
-          {row.outcome === 'skipped' ? '—' : durationText(row.durationSecs)}
-        </span>
+        {row.outcome !== 'skipped' && row.durationSecs !== undefined && (
+          <span className="automation-page__run-length">
+            {durationText(row.durationSecs)}
+          </span>
+        )}
         {destination ? (
           <Button
             variant="ghost"
             tone="link"
+            className="page-link-row__target"
             aria-label={`${when}, ${outcome.toLowerCase()}, ${step?.toLowerCase()}`}
             onClick={() =>
               destination.kind === 'chat'
@@ -160,7 +178,10 @@ function RunRow({
                   : void destinations.openTask(row)
             }
           >
-            {step}
+            <span className="page-link-row__label">{step}</span>
+            <span className="page-link-row__chevron" aria-hidden="true">
+              <ArrowRightGlyph />
+            </span>
           </Button>
         ) : null}
       </span>
@@ -257,14 +278,16 @@ export function AutomationRunsSection({
     body = (
       <>
         {heldNote}
-        <div className="automation-page__strip">
-          <OutcomeCells
-            outcomes={outcomes}
-            label={summary}
-            className="automation-strip--page"
-          />
-          <span className="automation-page__muted">{summary}</span>
-        </div>
+        {finished.length > 0 && (
+          <div className="automation-page__strip">
+            <OutcomeCells
+              outcomes={outcomes}
+              label={summary}
+              className="automation-strip--page"
+            />
+            <span className="automation-page__muted">{summary}</span>
+          </div>
+        )}
         <ul className="automation-page__runs" aria-label="Runs">
           {visible.map((row) => (
             <RunRow
@@ -297,9 +320,11 @@ export function AutomationRunsSection({
       title="Runs"
       className="automation-page__card"
       actions={
-        <OutcomeLegend
-          jobs={[{ ...job, recentOutcomes: { outcomes, more: false } }]}
-        />
+        finished.length > 0 && (
+          <OutcomeLegend
+            jobs={[{ ...job, recentOutcomes: { outcomes, more: false } }]}
+          />
+        )
       }
     >
       {runMissing && (

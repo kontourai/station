@@ -5,7 +5,7 @@ import {
   useCreateProjectMutation,
   useFileSystemBrowseQuery,
 } from '@kontourai/station-sdk';
-import { type FormEvent, useEffect, useRef } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { toastStore } from '../contexts/ToastContext';
 import {
@@ -13,6 +13,10 @@ import {
   PROJECT_CONTINUATION_PARAM,
   readProjectContinuationDraft,
 } from '../lib/continue-in-project';
+import {
+  suggestedProjectName,
+  takenNameRefusal,
+} from '../lib/project-name-conflict';
 import { userFacingErrorMessage } from '../utils/errorText';
 import { describeStationFailure } from '../utils/stationFailure';
 import { useIsMobile } from './useIsMobile';
@@ -22,9 +26,13 @@ import { useProjectDraftState } from './useProjectDraftState';
 interface ProjectDraft {
   name: string;
   slug: string;
+  /** `slug` was only made from the name: Station may choose another. */
+  slugFromName?: boolean;
   icon?: string;
   description?: string;
   workingDirectory?: string;
+  /** Where Station makes the folder, when it makes one. */
+  parentDirectory?: string;
   repositoryAcquisitionId?: string;
   defaultEnvironment?: EnvironmentRef;
 }
@@ -103,21 +111,6 @@ function wasCreating(creating: boolean, error: unknown): boolean {
   return creating && error instanceof StationHttpError && error.status === 409;
 }
 
-/**
- * The server's typed refusal for a taken name: its 409 carries the contract's
- * one sentence for this draft's name. Any other 409 (a retained operation that
- * conflicts, a lost storage race) is not a statement about the name.
- */
-function isTakenNameRefusal(error: unknown): boolean {
-  // The creation route answers a taken name with the slug it found taken as
-  // data. The words of the refusal are never read.
-  const data =
-    error instanceof StationHttpError && error.status === 409
-      ? (error.data as { takenSlug?: unknown } | undefined)
-      : undefined;
-  return typeof data?.takenSlug === 'string' && data.takenSlug.length > 0;
-}
-
 /** Creates once and retains the exact request until the Project can be opened. */
 export function useNewProjectSubmit({
   isOpen,
@@ -149,6 +142,9 @@ export function useNewProjectSubmit({
     false,
     livePartition,
   );
+  // Whether what is being sent began in this window just now, and isn't an
+  // earlier setup that is being finished.
+  const [startedHere, setStartedHere] = useState(false);
   const activeSubmission = useRef<{ partition: string | undefined } | null>(
     null,
   );
@@ -246,6 +242,7 @@ export function useNewProjectSubmit({
     const run = { partition: livePartition };
     activeSubmission.current = run;
     setSubmitting(true);
+    setStartedHere(!recovery.pending && !resumable);
     setError(null);
     // True only while the creation POST itself is in flight: a 409 from there
     // is a possible name collision, a 409 from a later step is not.
@@ -283,7 +280,13 @@ export function useNewProjectSubmit({
         project = fromRecovery(confirmedOutcome);
       }
       if (!project) {
-        if (!retained && normalizedDirectory) {
+        // Station checks a clone itself when it makes the Project. The check
+        // here would still ask about the folder from before the clone.
+        if (
+          !retained &&
+          normalizedDirectory &&
+          !draft.repositoryAcquisitionId
+        ) {
           const directoryProblem = await checkDirectory();
           if (directoryProblem) {
             setRejectedDirectory({
@@ -370,10 +373,16 @@ export function useNewProjectSubmit({
       // was created, so the saved request must not keep the form disabled
       // under the suggestion. Ambiguous failures keep their saved setup.
       if (wasCreating(creating, err) && !recovery.pending) {
+        const taken = takenNameRefusal(err);
         const nameConflict =
-          verifySlugAvailability && (await verifySlugAvailability(draft));
+          (await verifySlugAvailability?.(draft)) ??
+          // The list has no Project with this short name, and the Station
+          // still says that the name is taken: it knows a numbered one.
+          (taken && {
+            suggestedName: suggestedProjectName(draft.name, taken),
+          });
         if (nameConflict) {
-          if (attemptedRequestId && isTakenNameRefusal(err)) {
+          if (attemptedRequestId && taken) {
             try {
               recovery.clear(attemptedRequestId);
             } catch (settleError) {
@@ -465,5 +474,7 @@ export function useNewProjectSubmit({
         : null,
     submit,
     submitting: sending,
+    /** A new Project is on its way: nothing about it is unfinished yet. */
+    creating: sending && startedHere,
   };
 }

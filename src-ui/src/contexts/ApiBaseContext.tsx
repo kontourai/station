@@ -36,6 +36,7 @@ import {
 } from 'react';
 import { installStationConnectionAuthorityCapture } from '../connections/station-connection-authority';
 import { enterStationScope, useStationScope } from '../hooks/useStationScope';
+import { confirmedPerson, raiseAccessDoubt } from '../lib/accessDoubt';
 import {
   browserRelayAccountScopeKey,
   getBrowserRelayAccountScope,
@@ -637,6 +638,23 @@ function StationCredentialBridge({ children }: { children: ReactNode }) {
                   evidence.generation,
                 )
             : undefined,
+        onAccessUnsettled: () => {
+          if (evidence) raiseAccessDoubt(evidence.connectionId);
+        },
+        // A browser's own account session ended. Its approval still stands, so
+        // the cover asks the Station and leads to sign-in. Relay routes bring
+        // their own handler above.
+        ...(!profile.isTauri && evidence && !evidence.brokerRoute
+          ? {
+              onAccountUnauthorized: () =>
+                raiseAccessDoubt(evidence.connectionId, 'account'),
+              // Only here does the browser add the account by itself, whoever
+              // it is by then.
+              ...(new URL(evidence.origin).origin === window.location.origin
+                ? { writtenFor: confirmedPerson(evidence.connectionId) }
+                : {}),
+            }
+          : {}),
         // A previous request's failure is evidence, not a local authority to
         // reject a new write. Let the Station answer the attempt; an accepted
         // authenticated response then retires that stale evidence — BOTH

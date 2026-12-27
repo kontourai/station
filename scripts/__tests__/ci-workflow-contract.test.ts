@@ -1,9 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { posix, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { load } from 'js-yaml';
+import ts from 'typescript-api';
 import { describe, expect, it, vi } from 'vitest';
+import { PR_BROWSER_SMOKE_CONTRACT } from '../../tests/e2e-manifest.mjs';
 // The gate declares the reviewed capacity-action commit; this test reads it
 // rather than restating it. When those were two literals they drifted (#3443
 // moved this one and left the gate's behind, taking `main` red).
@@ -47,6 +49,25 @@ import {
 } from '../verification-lanes.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
+
+// The status publishers run before dependency installation. Follow their
+// imports so adding a helper also requires updating the sparse checkout.
+function policyCheckoutPaths(policy: string) {
+  const paths = new Set(['/.nvmrc']);
+  function visit(file: string) {
+    if (paths.has(file)) return;
+    paths.add(file);
+    const source = readFileSync(resolve(root, file.slice(1)), 'utf8');
+    for (const { fileName } of ts.preProcessFile(source, true, true)
+      .importedFiles) {
+      if (fileName.startsWith('node:')) continue;
+      expect(fileName, file).toMatch(/^\.\.?\//);
+      visit(posix.join(posix.dirname(file), fileName));
+    }
+  }
+  visit(`/scripts/${policy}.mjs`);
+  return [...paths].sort();
+}
 
 function workflow(name: string) {
   return resolveReviewedRunners(
@@ -361,6 +382,85 @@ describe('CI verification workflow contracts', () => {
         ).toContain(name);
       }
     }
+  });
+
+  it('bounds stalled Git transfers on each required workflow checkout', () => {
+    type Step = {
+      uses?: string;
+      env?: Record<string, string>;
+      'timeout-minutes'?: number;
+      'continue-on-error'?: boolean;
+      with?: Record<string, unknown>;
+    };
+    type Job = Step & { steps?: Step[] };
+    const workflows = new Set([
+      'ci.yml',
+      'source-verification-policy.yml',
+      'build-ios.yml',
+      'windows-pr-verification.yml',
+      'security-analysis.yml',
+    ]);
+    const limits = new Map<string, [number, number]>([
+      ['ci.yml#merge-queue-regression', [4, 6]],
+      ['windows-pr-verification.yml#windows-pr-portable', [30, 75]],
+    ]);
+    const policies = new Map([
+      ['ci.yml#pr-title', 'pr-title-check'],
+      ['ci.yml#merge-queue-regression', 'source-verification-policy'],
+      [
+        'source-verification-policy.yml#reconcile',
+        'source-verification-policy',
+      ],
+    ]);
+    for (const { file, document } of readWorkflowDocuments({
+      asWritten: true,
+    })) {
+      const name = posix.basename(file);
+      if (!workflows.has(name)) continue;
+      const workflow = document as Step & { jobs: Record<string, Job> };
+      const checkScope = (scope: Step) => {
+        expect(scope.env ?? {}, file).not.toHaveProperty(
+          'GIT_HTTP_LOW_SPEED_LIMIT',
+        );
+        expect(scope.env ?? {}, file).not.toHaveProperty(
+          'GIT_HTTP_LOW_SPEED_TIME',
+        );
+      };
+      checkScope(workflow);
+      for (const [id, job] of Object.entries(workflow.jobs)) {
+        checkScope(job);
+        const label = `${name}#${id}`;
+        for (const step of job.steps ?? []) {
+          if (!step.uses?.includes('/checkout@')) {
+            checkScope(step);
+            continue;
+          }
+          workflows.delete(name);
+          const [checkoutMinutes, jobMinutes] = limits.get(label) ?? [5, 8];
+          expect(step.env, label).toMatchObject({
+            GIT_HTTP_LOW_SPEED_LIMIT: '1',
+            GIT_HTTP_LOW_SPEED_TIME: '60',
+          });
+          expect(step['timeout-minutes'], label).toBe(checkoutMinutes);
+          expect(job['timeout-minutes'], label).toBeGreaterThanOrEqual(
+            jobMinutes,
+          );
+          expect(step['continue-on-error'], label).toBeUndefined();
+          expect(step.with?.['persist-credentials'], label).toBe(false);
+          const policy = policies.get(label);
+          if (!policy) continue;
+          policies.delete(label);
+          expect(step.with?.['fetch-depth'], label).toBe(1);
+          expect(step.with?.['sparse-checkout-cone-mode'], label).toBe(false);
+          const paths = String(step.with?.['sparse-checkout'])
+            .trim()
+            .split('\n');
+          expect(paths.sort(), label).toEqual(policyCheckoutPaths(policy));
+        }
+      }
+    }
+    expect([...workflows]).toEqual([]);
+    expect([...policies.keys()]).toEqual([]);
   });
 
   it('keeps always-on secret scanning independent from heavy CI concurrency', () => {
@@ -1112,8 +1212,6 @@ describe('CI verification workflow contracts', () => {
     // Reason strings are the contract. "Publishes" means there is nothing to
     // verify before merge; "reduced PR lane" names where the PR signal lives.
     const declared: Record<string, string> = {
-      '.github/workflows/main-qualification.yml':
-        'coalesced exhaustive qualification of merged main; bounded affected tests and browser/static integration run in PR CI',
       '.github/workflows/pages.yml':
         'publishes GitHub Pages from merged main; nothing to pre-verify',
       '.github/workflows/publish-packages.yml':
@@ -1621,7 +1719,7 @@ describe('CI verification workflow contracts', () => {
             >;
           }
         | undefined
-    )?.jobs?.['screenshot-diff'];
+    )?.jobs?.['gallery-capture'];
     const containerImage = galleryJob?.container?.image;
     expect(containerImage).toEqual(expect.any(String));
 
@@ -1688,11 +1786,135 @@ describe('CI verification workflow contracts', () => {
 
     // Capture and comparison integrity failures must still fail the job. A
     // file-level `toContain('continue-on-error')` would stay green if that
-    // key migrated onto the capture/diff step, so pin it to the upload step:
+    // key migrated onto another step, so pin it to the upload step:
     // everything before the upload must be able to fail the job.
-    const uploadIndex = gallery.indexOf('name: Upload gallery and pixel diffs');
-    expect(uploadIndex).toBeGreaterThan(-1);
-    expect(gallery.slice(0, uploadIndex)).not.toContain('continue-on-error');
+    type Step = Record<string, unknown> & { name?: string; run?: string };
+    const jobs = (
+      load(gallery) as {
+        jobs: Record<string, Record<string, unknown> & { steps: Step[] }>;
+      }
+    ).jobs;
+    expect(Object.keys(jobs)).toEqual([
+      'gallery-plan',
+      'gallery-capture',
+      'screenshot-diff',
+      'image-review',
+    ]);
+    const { steps } = jobs['screenshot-diff'];
+    for (const step of steps)
+      expect(step['continue-on-error'], step.name).toBe(
+        step.name === 'Upload gallery and pixel diffs' ? true : undefined,
+      );
+
+    // Every screen: the script has no way to select fewer.
+    expect(runBodies).toContain(
+      'node scripts/gallery-shards.mjs plan --map=tests/gallery-screen-sources.json >>',
+    );
+    expect(runBodies).not.toContain('gallery-pr-selection');
+    // Each shard: capture, record the outcome, deliver. A failing screen is
+    // evidence, so the capture does not end the job; undelivered evidence does.
+    const shard = jobs['gallery-capture'];
+    expect(shard.strategy).toEqual({
+      'fail-fast': false,
+      matrix: {
+        include: `\${{ fromJSON(needs.gallery-plan.outputs.shards) }}`,
+      },
+    });
+    const [capture, receipt, deliver] = shard.steps.slice(-3);
+    expect(capture).toMatchObject({
+      'continue-on-error': true,
+      env: { SCREENS: `\${{ matrix.screens }}` },
+      run: 'npm run test:e2e:screenshot -- --screens="$SCREENS"',
+    });
+    // It must end before the job does, or nothing is delivered.
+    expect(Number(capture['timeout-minutes'])).toBeLessThanOrEqual(
+      Number(shard['timeout-minutes']) - 10,
+    );
+    expect(receipt.env).toEqual({
+      CAPTURE: `\${{ steps.capture.outcome }}`,
+      SHARD: `\${{ matrix.shard }}`,
+    });
+    expect(deliver['continue-on-error']).toBeUndefined();
+    expect(deliver.with).toMatchObject({
+      name: `gallery-shard-\${{ needs.gallery-plan.outputs.attempt }}-\${{ matrix.shard }}`,
+      'if-no-files-found': 'error',
+      overwrite: true,
+    });
+    expect(
+      steps.find((step) => step.name === 'Download the shard evidence')?.with,
+    ).toEqual({
+      pattern: `gallery-shard-\${{ needs.gallery-plan.outputs.attempt }}-*`,
+      path: 'test-results/gallery-shards',
+    });
+    // The comparing job runs, and fails, whatever its parts did. It keeps
+    // the name main-health.yml closes the tracker on.
+    expect(jobs['screenshot-diff']).toMatchObject({
+      name: 'Capture and diff screenshot gallery',
+      needs: ['gallery-plan', 'gallery-capture'],
+      if: "!cancelled() && github.event_name != 'pull_request'",
+      outputs: { combined: `\${{ steps.merge.outcome }}` },
+    });
+    expect(steps[0]).toMatchObject({
+      id: 'admit',
+      env: {
+        PLAN_RESULT: `\${{ needs.gallery-plan.result }}`,
+        CAPTURE_RESULT: `\${{ needs.gallery-capture.result }}`,
+      },
+    });
+    const at = (name: string) =>
+      steps.findIndex((step) => step.name === name || step.id === name);
+    expect(at('Report exact pixel differences')).toBe(
+      at('Refuse a capture with failing screens') + 1,
+    );
+    expect(at('Refuse a capture with failing screens')).toBe(at('merge') + 1);
+    expect(steps[at('Refuse a capture with failing screens')].if).toBe(
+      "steps.merge.outputs.capture != 'success'",
+    );
+    expect(steps[at('Report exact pixel differences')].if).toBeUndefined();
+    // Every combined gallery is checked for product problems, whatever the
+    // comparison did. The report never fails on a problem, only when the
+    // checks did not run, so nothing may hide its exit status.
+    expect(jobs['screenshot-diff'].permissions).toEqual({
+      contents: 'read',
+      actions: 'read',
+    });
+    const combined = "always() && steps.merge.outcome == 'success'";
+    const report = steps[at('Report product problems')];
+    expect(steps[at('previous')].if).toBe(combined);
+    expect(at('previous')).toBeLessThan(at('Report product problems'));
+    expect(report.if).toBe(combined);
+    expect(report.env).toEqual({
+      PREVIOUS_RUN: `\${{ steps.previous.outputs.run }}`,
+    });
+    expect(report.run).toMatch(
+      /^node scripts\/gallery-ui-findings\.mjs report --summary="\$GITHUB_STEP_SUMMARY" \\\n/,
+    );
+    expect(report.run).not.toMatch(/\|\||;|\| /);
+    // "No verdict" is said exactly when no complete gallery was compared.
+    expect(steps[at('Report that there is no verdict')].if).toBe(
+      "always() && steps.merge.outcome != 'success'",
+    );
+
+    // The image review reads PNGs and capture.json at the artifact's root,
+    // and only a gallery this attempt combined.
+    const upload = steps[at('Upload gallery and pixel diffs')];
+    const download = jobs['image-review'].steps.find((step) =>
+      String(step.uses).startsWith('actions/download-artifact@'),
+    );
+    expect(upload.with).toEqual({
+      name: `nightly-gallery-\${{ github.run_id }}`,
+      path: 'gallery/\ngallery/diffs/\n',
+      'if-no-files-found': 'ignore',
+      overwrite: true,
+      'retention-days': 14,
+    });
+    expect(download).toMatchObject({
+      if: "needs.screenshot-diff.outputs.combined == 'success'",
+      with: {
+        name: `nightly-gallery-\${{ github.run_id }}`,
+        path: 'test-results/gallery',
+      },
+    });
   });
 
   it('runs the nightly gallery gate on gallery-relevant PRs in the same pinned renderer (#2428)', () => {
@@ -1827,7 +2049,9 @@ describe('CI verification workflow contracts', () => {
     // one renderer; a PR check in any other container would contradict the
     // nightly on pixels nobody changed. Compare parsed values, so a digest
     // bump in one file alone fails here.
-    const nightlyJob = nightly.jobs['screenshot-diff'];
+    // The nightly photographs in shards and compares in another job.
+    const nightlyJob = nightly.jobs['gallery-capture'];
+    const nightlyCompare = nightly.jobs['screenshot-diff'];
     for (const key of [
       'runs-on',
       'container',
@@ -1917,7 +2141,11 @@ describe('CI verification workflow contracts', () => {
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal bash expansion.
       'npm run screenshot:diff -- --report-only --summary="$GITHUB_STEP_SUMMARY" ${SCREENS:+--screens="$SCREENS"}',
     );
-    expect(nightlyJob.steps[nightlyCaptureIndex]?.run).toContain(
+    expect(
+      nightlyCompare.steps.find(
+        (step) => step.name === 'Report exact pixel differences',
+      )?.run,
+    ).toBe(
       'npm run screenshot:diff -- --report-only --summary="$GITHUB_STEP_SUMMARY"',
     );
     expect(diffIndex).toBe(captureIndex + 1);
@@ -1998,7 +2226,7 @@ describe('CI verification workflow contracts', () => {
     // plus PNGs), which is what `screenshot-diff.mjs baseline --gallery=`
     // reads. run_attempt keeps a re-run from colliding on the name.
     const upload = job.steps[uploadIndex];
-    const nightlyUpload = nightlyJob.steps.find((step) =>
+    const nightlyUpload = nightlyCompare.steps.find((step) =>
       step.uses?.startsWith('actions/upload-artifact@'),
     );
     expect(upload.uses).toBe(nightlyUpload?.uses);
@@ -2097,7 +2325,9 @@ describe('CI verification workflow contracts', () => {
       (step) => step.run === 'npm run test:e2e:pr-smoke',
     );
     expect(smoke).toBeGreaterThanOrEqual(0);
-    expect(steps[smoke]['timeout-minutes']).toBe(12);
+    expect(steps[smoke]['timeout-minutes']).toBe(
+      PR_BROWSER_SMOKE_CONTRACT.budgetMinutes,
+    );
     for (const [event, relevant, expected] of [
       ['merge_group', 'false', true],
       ['pull_request_target', undefined, true],
@@ -2180,7 +2410,7 @@ describe('CI verification workflow contracts', () => {
     // the lane alone lets a job be killed before the coordinator's own
     // deadline fires and writes its receipt, so each fence must contain the
     // lane's budget, every other step's own bound, and the unbounded
-    // setup/post steps (checkout, dependencies:ci, build:ui, ...; ~2 minutes
+    // setup/post steps (dependencies:ci, build:ui, ...; ~2 minutes
     // observed across 88 hosted fast-checks runs, budgeted at three). Jobs
     // are found by what they run, not by name, so a new caller (fork-smoke
     // was the one first missed) is covered without editing this test.
@@ -3673,7 +3903,7 @@ describe('every pinned Playwright image matches the lockfile', () => {
       matrix: { browser: ['chromium', 'webkit'] },
     });
     expect(job.steps).toContainEqual({
-      run: `npm run test:ui:journeys -- --browser=\${{ matrix.browser }}`,
+      run: `node scripts/e2e-public-log.mjs npm run test:ui:journeys -- --browser=\${{ matrix.browser }}`,
     });
     expect(
       job.steps.find((step) =>
@@ -3686,6 +3916,65 @@ describe('every pinned Playwright image matches the lockfile', () => {
         'if-no-files-found': 'error',
       },
     });
+  });
+
+  it('runs every daily-driver check after a red one, stays red, and keeps what failed', () => {
+    type Step = {
+      id?: string;
+      name?: string;
+      run?: string;
+      if?: string;
+      'continue-on-error'?: boolean;
+      with?: Record<string, unknown>;
+    };
+    const { jobs } = load(workflow('daily-driver.yml')) as {
+      jobs: Record<string, { steps: Step[] }>;
+    };
+    const { steps } = jobs.baseline;
+    const ready = steps.findIndex((step) => step.id === 'ready');
+    const checks = steps
+      .slice(ready + 1)
+      .filter(
+        (step) => step.run && !/^(Require|Collect) /.test(step.name ?? ''),
+      );
+    expect(checks.length).toBeGreaterThanOrEqual(6);
+    for (const step of checks)
+      expect(step.if, step.name).toBe(
+        "${{ !cancelled() && steps.ready.outcome == 'success' }}",
+      );
+    // Only uploads may fail without turning the job red.
+    for (const step of steps.filter((candidate) => candidate.run))
+      expect(step['continue-on-error'], step.name).toBeUndefined();
+    for (const job of ['baseline', 'ui-journeys']) {
+      const names = jobs[job].steps.map((step) => step.name);
+      const collect = names.indexOf(
+        'Collect what may be shown of failed specs',
+      );
+      expect(jobs[job].steps[collect]).toMatchObject({
+        if: '${{ failure() }}',
+        run: 'node scripts/e2e-public-failures.mjs test-results "$RUNNER_TEMP/failed-specs"',
+      });
+      expect(jobs[job].steps[collect + 1]).toMatchObject({
+        name: 'Keep screenshots and traces of what failed',
+        if: '${{ failure() }}',
+        with: { path: '${{ runner.temp }}/failed-specs/' },
+      });
+      // The job log is public as well.
+      for (const step of jobs[job].steps)
+        if (
+          /test:(e2e:(product|smoke-live|extended)|ui:journeys)/.test(
+            step.run ?? '',
+          )
+        )
+          expect(step.run, step.name).toMatch(
+            /^node scripts\/e2e-public-log\.mjs npm run /,
+          );
+      // The raw results hold every area's pictures and the Station log.
+      for (const step of jobs[job].steps)
+        expect(String(step.with?.path ?? ''), step.name).not.toContain(
+          'test-results',
+        );
+    }
   });
 
   it('checks macOS speech and Keychain weekly and limits paid voice to manual runs on main', () => {
@@ -3719,7 +4008,7 @@ describe('every pinned Playwright image matches the lockfile', () => {
         (step) =>
           step.if === "matrix.check == 'keychain'" &&
           step.run ===
-            'npm run test:tauri-shell -- --build --lane=native-relay-key-prepare',
+            'node scripts/e2e-public-log.mjs npm run test:tauri-shell -- --build --lane=native-relay-key-prepare',
       ),
     ).toBe(true);
     const live = steps.filter((step) => step.env?.OPENAI_API_KEY);
@@ -3754,6 +4043,7 @@ describe('every pinned Playwright image matches the lockfile', () => {
     // A workflow that drops its pin must fail here, not silently narrow the
     // set this loop checks.
     expect(pins.map(({ name }) => name).sort()).toEqual([
+      'browser-specs.yml',
       'daily-driver.yml',
       'gallery-pr-check.yml',
       'nightly-gallery.yml',
@@ -4843,19 +5133,14 @@ describe('hosted qualification workflow covers the full regression', () => {
       expect(text).not.toContain('--exclude-quarantined');
   });
 
-  it('qualifies UI-only main pushes and reconciles health after qualification and Nightly', () => {
+  it('runs main qualification on schedule and manual dispatch and reconciles health after qualification and Nightly', () => {
     const qualification = load(workflow('main-qualification.yml')) as {
       name: string;
-      on: { push: unknown };
+      on: { push?: unknown; schedule?: unknown; workflow_dispatch?: unknown };
     };
-    expect(qualification.on.push).toEqual({
-      branches: ['main'],
-      'paths-ignore': [
-        'docs/reference/deploy-ledger.json',
-        'docs/reference/deploy-ledger.md',
-        'docs/user/whats-new.md',
-      ],
-    });
+    expect(qualification.on.push).toBeUndefined();
+    expect(qualification.on.schedule).toEqual([{ cron: '17 */6 * * *' }]);
+    expect(qualification.on.workflow_dispatch).toBeDefined();
     expect(qualification).toMatchObject({
       jobs: {
         qualification: {

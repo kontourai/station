@@ -10,11 +10,11 @@
   "limits": "Does not claim every possible consumer uses the shared helper or erase historical stored IDs.",
 
   "sources": [
-    "docs/contexts/evidence-governance/CONTEXT.md",
-
     "packages/contracts/src/flow-presentation.ts",
 
-    "src-server/routes/projects/projects.ts"
+    "src-server/routes/projects/projects.ts",
+
+    "docs/architecture/modules/verification-and-evidence.md"
   ],
 
   "checks": [

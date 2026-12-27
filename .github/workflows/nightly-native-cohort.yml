@@ -88,6 +88,10 @@ jobs:
           test -n '${{ inputs.bundle_version }}'
           test -n '${{ inputs.reservation_tag }}'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
@@ -131,6 +135,10 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
@@ -193,6 +201,10 @@ jobs:
     steps:
       - *security-decision
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           fetch-depth: 0
@@ -208,7 +220,7 @@ jobs:
       - run: npm run dependencies:ci
       - name: Fail closed before Play promotion
         run: test -n "$GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER" && test -n "$GCP_PLAY_SERVICE_ACCOUNT"
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         id: google_auth
         with:
           workload_identity_provider: ${{ env.GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER }}
@@ -305,6 +317,10 @@ jobs:
     steps:
       - *security-decision
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           fetch-depth: 0
@@ -459,6 +475,10 @@ jobs:
       STATION_BUNDLETOOL_SHA256: a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
@@ -485,7 +505,7 @@ jobs:
         env:
           TAURI_SIGNING_PUBLIC_KEY: ${{ secrets.TAURI_SIGNING_PUBLIC_KEY }}
         run: test -n "$GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER" && test -n "$GCP_PLAY_SERVICE_ACCOUNT" && test -n "$TAURI_SIGNING_PUBLIC_KEY" && printf '%s' "$TAURI_SIGNING_PUBLIC_KEY" > "$STATION_UPDATER_PUBLIC_KEY_FILE"
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ env.GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.GCP_PLAY_SERVICE_ACCOUNT }}
@@ -569,6 +589,10 @@ jobs:
       runner_lost: ${{ steps.decide.outputs.runner_lost }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
@@ -605,6 +629,10 @@ jobs:
       STATION_BUNDLETOOL_SHA256: a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
@@ -631,7 +659,7 @@ jobs:
         env:
           TAURI_SIGNING_PUBLIC_KEY: ${{ secrets.TAURI_SIGNING_PUBLIC_KEY }}
         run: test -n "$GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER" && test -n "$GCP_PLAY_SERVICE_ACCOUNT" && test -n "$TAURI_SIGNING_PUBLIC_KEY" && printf '%s' "$TAURI_SIGNING_PUBLIC_KEY" > "$STATION_UPDATER_PUBLIC_KEY_FILE"
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ env.GCP_PLAY_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ env.GCP_PLAY_SERVICE_ACCOUNT }}
@@ -715,6 +743,10 @@ jobs:
       tag: ${{ steps.nightly_marker.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           # The ledger's changelog slice is derived from the commit range
@@ -764,7 +796,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/nightly-ledger-window.mjs || echo "::warning::Queue timing unavailable. Recording the ledger now."
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: ledger_token
         with:
           app-id: ${{ vars.RELEASE_APP_ID }}
@@ -902,6 +934,10 @@ jobs:
     permissions: { contents: write, actions: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
@@ -960,6 +996,10 @@ jobs:
     permissions: { contents: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false

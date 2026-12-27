@@ -140,7 +140,7 @@ describe('UsageStatsPanel period selector', () => {
     render(<UsageStatsPanel />);
     expect(screen.queryByText('Unrelated configured agent')).toBeNull();
     expect(screen.queryByText('Current default agent')).toBeNull();
-    expect(screen.getByRole('button', { name: /model-x/ }).title).not.toContain(
+    expect(screen.getByRole('button', { name: /Model X/ }).title).not.toContain(
       'Unrelated configured agent',
     );
   });
@@ -165,7 +165,7 @@ describe('UsageStatsPanel period selector', () => {
     };
     render(<UsageStatsPanel />);
     expect(
-      screen.getByRole('button', { name: /model-x/ }).textContent,
+      screen.getByRole('button', { name: /Model X/ }).textContent,
     ).toContain('Not reported');
     expect(
       screen.getByRole('button', { name: /agent-a/ }).textContent,

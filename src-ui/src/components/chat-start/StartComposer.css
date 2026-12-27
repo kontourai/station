@@ -78,6 +78,11 @@
      a picker's on the line above. */
   padding-inline: calc(var(--k-space-2) + var(--k-border-thin));
 }
+/* Why a choice is not there keeps its words. */
+.start-composer__location > .start-composer__reason {
+  flex: 0 1 auto;
+  white-space: normal;
+}
 /* The workspace choice is the picker's words and caret under a select that
    fills it. The select is the control (its name, its keys, a phone's own
    list) and keeps the phone field size, so focusing it does not zoom the
@@ -550,11 +555,15 @@
    button padding, meets the inset the header's close button ends on. */
 .start-menu__list .new-chat-modal__agent-side .new-chat-modal__model-trigger {
   margin-right: calc(-1 * var(--k-space-2));
-  padding-inline: var(--k-space-2);
+  padding-inline: 0 var(--k-space-2);
 }
 .start-menu__list .new-chat-modal__group-label,
 .start-menu__list .new-chat-modal__compat-warning {
   padding-inline: var(--start-menu-inset);
+}
+/* A sentence beside the heading, not part of it. */
+.new-chat-modal__group-note {
+  font-weight: 400;
 }
 .start-menu__list .new-chat-modal__dropdown-item {
   padding-inline: var(--start-menu-inset);
@@ -604,7 +613,8 @@
   color: var(--k-text-muted);
 }
 .start-menu__list .new-chat-modal__agent {
-  padding: var(--k-space-3) var(--start-menu-inset);
+  /* The Model column brings its own space, so the name line gets the rest. */
+  padding: var(--k-space-3) 0 var(--k-space-3) var(--start-menu-inset);
 }
 /* Under the name, not the avatar: a 24px avatar plus the header's 8px gap. */
 .new-chat-modal__agent-purpose {

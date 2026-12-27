@@ -1,0 +1,66 @@
+/* What is sent, and the choice of how much. Used on Home's question and on the
+   Privacy pages in Settings. */
+.usage-sharing-choices {
+  --choice-tile-accent: var(--k-brand);
+  display: grid;
+  gap: var(--k-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.usage-sharing-choices label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--k-space-3);
+  min-height: 44px;
+  padding: var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  cursor: pointer;
+}
+.usage-sharing-choices label:has(input:checked) {
+  border-color: var(--k-brand);
+  background: color-mix(in srgb, var(--k-brand) 10%, var(--k-panel));
+}
+.usage-sharing-choices input {
+  margin: var(--k-space-1) 0 0;
+  accent-color: var(--k-brand);
+}
+.usage-sharing-choices__note {
+  display: block;
+  margin-top: var(--k-space-1);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: var(--weight-regular);
+}
+/* A choice this caller cannot make must not read as selectable. */
+.usage-sharing-choices label:has(input:disabled),
+.usage-sharing-choices label:has(input:disabled) .usage-sharing-choices__note {
+  color: var(--k-text-faint);
+  cursor: not-allowed;
+}
+
+.usage-sharing-contents,
+.usage-sharing-note {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  line-height: var(--k-leading-normal);
+}
+.usage-sharing-contents ul {
+  margin: 0;
+  padding-inline-start: var(--k-space-4);
+}
+.usage-sharing-contents li {
+  margin-block: var(--k-space-1);
+  overflow-wrap: anywhere;
+}
+.usage-sharing-contents summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+.usage-sharing-contents summary:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 2px;
+}

@@ -1,0 +1,69 @@
+{
+  "revision": "aceede838024d9028184ce5de94db7bd8d2643c7",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: useChatInput names the model in its notice and its /model reply from the offered list. What this page describes is unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the Agent & model control and identity-line passages against modelOptionLabel, shortModelLabel and the chat's ModelNameContext. Added that a chat's lines read the same list, that a provider's name wins, and how a bare id and a tagged id read. The canonical grouping and picker claims are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/ModelSelector.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/useChatDockViewModel.ts","src-ui/src/components/chat/MessageBubble.tsx","src-ui/src/components/session/SessionModelPicker.tsx","src-ui/src/hooks/useChatInput.ts","src-ui/src/settings/modelPickerSelection.ts","src-ui/src/utils/modelCapabilities.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: ChatDock gives its lines one more context, for model names. What this page describes is unchanged.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Read the passages citing ChatDock and ChildWorkRow. The change gives ChatDock one more context for model names and ChildWorkRow reads a name from it; no region, height or placement changes.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/workspace-panes/agents/ChildWorkRow.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: MessageBubble takes a model's name from the chat's list. What this page describes is unchanged.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Read the passages citing ChatDock, the pane registry and useChatDockViewModel. The Agents pane loads through a small wrapper that gives it model names; its descriptor, owner and trust are unchanged.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: SessionModelPicker shows a readable name when a model only has an id. What this page describes is unchanged.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: useChatInput names the model in its notice and its /model reply from the offered list. What this page describes is unchanged.","inputs":["docs/guides/browser-workspace.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: SessionModelPicker shows a readable name when a model only has an id. What this page describes is unchanged.","inputs":["docs/guides/connections.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: the Agents entry in the pane registry loads through a wrapper that gives it model names. What this page describes is unchanged.","inputs":["docs/guides/delegation-attempt-claims.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: the Agents entry in the pane registry loads through a wrapper that gives it model names. What this page describes is unchanged.","inputs":["docs/guides/home-transfer-controller.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: ChatDock gives its lines one more context, for model names. What this page describes is unchanged.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Read the passage citing ChatDock. The change names models in the chat's own lines; nothing an app receives or renders changes.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: the Agents entry in the pane registry loads through a wrapper that gives it model names. What this page describes is unchanged.","inputs":["docs/guides/private-runner-partition.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: the Agents entry in the pane registry loads through a wrapper that gives it model names. What this page describes is unchanged.","inputs":["docs/guides/product-law-authoring.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: the Agents entry in the pane registry loads through a wrapper that gives it model names. What this page describes is unchanged.","inputs":["docs/guides/repository-layout.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: ChatDock gives its lines one more context, for model names. What this page describes is unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: SessionModelPicker shows a readable name when a model only has an id. What this page describes is unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: useChatInput names the model in its notice and its /model reply from the offered list. What this page describes is unchanged.","inputs":["docs/guides/visual-assistance.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Read the passage citing the pane registry. Only the Agents entry's lazy import changed, to a wrapper that gives it model names; the Work Board entry is untouched.","inputs":["docs/guides/work-board-security.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: the Agents entry in the pane registry loads through a wrapper that gives it model names. What this page describes is unchanged.","inputs":["docs/guides/workspace-packages.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Read the passage citing the pane registry. Only the Agents entry's lazy import changed; the inventory of panes is the same.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Read the passage citing ChatDock. The change is what a model is called on screen; no route, field or request changes.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: ChatDock gives its lines one more context, for model names. What this page describes is unchanged.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: useChatInput names the model in its notice and its /model reply from the offered list; ChildWorkInstructionPanel takes a model's name from the chat's list. What this page describes is unchanged.","inputs":["docs/reference/sdk.md","src-ui/src/components/chat/ChildWorkInstructionPanel.tsx","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: useChatInput names the model in its notice and its /model reply from the offered list. What this page describes is unchanged.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: ChatDock gives its lines one more context, for model names. What this page describes is unchanged.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read Run settings and the picker steps against ModelSelector, SessionModelPicker and AgentModelPicker. Added how a model without its own name reads. The notice for a model no longer offered keeps its words; only the name inside it now comes from the list.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: ChatDock gives its lines one more context, for model names. What this page describes is unchanged.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: MessageBubble takes a model's name from the chat's list. What this page describes is unchanged.","inputs":["docs/user/settings.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: MessageBubble takes a model's name from the chat's list. What this page describes is unchanged.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Searched the page for how a model is named or labelled; it says nothing about it. The change: SessionModelPicker shows a readable name when a model only has an id. What this page describes is unchanged.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/components/session/SessionModelPicker.tsx"]}
+  ]
+}

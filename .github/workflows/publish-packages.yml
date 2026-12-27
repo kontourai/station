@@ -531,7 +531,7 @@ jobs:
       - name: Mint version PR installation token
         if: steps.version-operation.outputs.version-pr == 'true' && steps.version-operation.outputs.skip-empty-version != 'true'
         id: version-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ vars.STATION_AUTOMATION_APP_ID }}
           private-key: ${{ secrets.STATION_AUTOMATION_APP_PRIVATE_KEY }}
@@ -599,7 +599,7 @@ jobs:
         # v2 pushes via the GitHub API BY DEFAULT (push-with-git-cli: false),
         # which is the same no-persisted-credentials model commitMode:
         # github-api gave us on v1 — the fleet checkout still persists none.
-        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           # v2 requires the token as an INPUT; the GITHUB_TOKEN env var is
           # explicitly not a substitute (v2.0.0 release notes).
@@ -610,6 +610,8 @@ jobs:
           # disappear between planning and the action's own state read.
           publish-script: ${{ env.PUBLISH_RUN == 'true' && steps.version-operation.outputs.version-pr != 'true' && 'npm run publish-packages' || '' }}
           version-script: npm run version-packages
+          # The action cannot say "not the latest release"; the step below can.
+          create-github-releases: false
           pr-title: 'chore: version packages'
           commit-message: 'chore: version packages'
         # No env vars on this step, deliberately — each absence is a decision:
@@ -635,6 +637,15 @@ jobs:
         # auto-attaches sigstore provenance, which the registry only accepts
         # from github-hosted runners. Leaving the env var unset lets npm's
         # default turn provenance on because the repository is public.
+
+      # Only a Stable release of Station may be the repository's latest
+      # release: scripts/publish-package-releases.mjs says why.
+      - name: Create the package releases, none of them the latest
+        if: env.PUBLISH_RUN == 'true' && steps.changesets.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED_PACKAGES: ${{ steps.changesets.outputs.published-packages }}
+        run: node scripts/publish-package-releases.mjs --repository "$GITHUB_REPOSITORY"
 
       # Deploy ledger (station#4572), recorded only when this run actually
       # published (`published == 'true'` — a version-only run or a
@@ -669,7 +680,7 @@ jobs:
       - name: Mint the ledger push token
         id: ledger_token
         if: env.PUBLISH_RUN == 'true' && steps.changesets.outputs.published == 'true'
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ vars.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

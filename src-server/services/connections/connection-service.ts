@@ -77,12 +77,14 @@ import {
   setCredentialRecoveryAutomaticPolicy,
   upsertCredentialProfile,
 } from '../../providers/app-home/credential-profile-registry.js';
+import { forgetCliProbes } from '../../providers/auth/shared-cli-probe.js';
 import {
   assertEngineAllowedByManagedPolicy,
   managedEngineEnvironmentLocked,
 } from '../../security/managed-engine-limits.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
+import { engineSignInAfterRefusal } from '../acp/engine-auth-status.js';
 import { builtInAcpEntries, builtInAcpEntryFor } from '../acp/engine-setup.js';
 import {
   type EngineProxyRoute,
@@ -1406,6 +1408,8 @@ export class ConnectionService {
   }
 
   private invalidateUnobservedMutation(): void {
+    // Its program, address or sign-in may be another one now.
+    forgetCliProbes();
     if (this.launchabilityRevisionSources.length === 0) {
       this.invalidateModelInventory();
     }
@@ -2035,12 +2039,14 @@ export class ConnectionService {
           ? this.signInRefusal(provider, activeAccounts.get(runtime.id))
           : null;
       const signInWorkingSince =
-        typeof provider === 'string'
-          ? this.runtimeAuthHealth?.signInWorkingSince?.(
-              provider,
-              activeAccounts.get(runtime.id),
-            )
-          : undefined;
+        provider === 'acp'
+          ? engineSignInAfterRefusal(runtime.id).workingSince
+          : typeof provider === 'string'
+            ? this.runtimeAuthHealth?.signInWorkingSince?.(
+                provider,
+                activeAccounts.get(runtime.id),
+              )
+            : undefined;
       if (signInWorkingSince)
         engineRuntime.config = { ...engineRuntime.config, signInWorkingSince };
       let proxyRoute: EngineProxyRoute | undefined;

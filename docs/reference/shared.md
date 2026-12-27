@@ -82,7 +82,7 @@ See [transcript previews](../design/mcp-ui-host.md#transcript-previews).
 `@kontourai/station-shared/product-telemetry` is a Node-only leaf. It renders and
 exports `PRODUCT_TELEMETRY_DATA_INVENTORY_REVISION` for the canonical data
 inventory and `FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION` for that inventory plus
-the Full disclosure wording revision. `USAGE_TELEMETRY_INVENTORY_REVISION`
+the Full disclosure wording revision and the sentence shown for each event. `USAGE_TELEMETRY_INVENTORY_REVISION`
 is the deprecated acknowledgement compatibility export; use the explicit
 acknowledgement name. Wording changes leave batch
 and probe compatibility unchanged. It provides
@@ -749,12 +749,15 @@ interface ProjectMetadata {
   defaultApprovalMode?: ProjectChatApprovalPosture;
   defaultApprovalModeSelection?: ProjectChatDefaultSelection;
   defaultProviderId?: string;
+  defaultAgent?: AgentId; // saved Agent new chats here start on
   position?: number;
   lifecycle?: ProjectLifecycle; // paused or archived; absent is active
 }
 ```
 
-The operator's Project list includes saved approval fields when set. Read
+The operator's Project list includes saved approval fields and the saved
+default Agent when set; an engine page's **Default for** reads that Agent to
+name the Projects that start on the engine. Read
 `GET /api/projects/:slug/chat-defaults` for the mode resolved for the caller,
 including their last-used mode when the Project uses that setting.
 
@@ -953,12 +956,12 @@ interface SchedulerLogEntry {
   output?: string;
   error?: string;
   state?: 'running' | 'completed' | 'failed' | 'indeterminate';
-  skipped?: 'late'; // a targeted occurrence recorded missed, not a failure
+  skipped?: 'late' | 'chat-waiting' | 'chat-busy'; // recorded missed, or taken out of its chat's queue; not a failure
 }
 
 interface SchedulerEvent {
   event: 'job.started' | 'job.completed' | 'job.failed' | 'job.retrying'
-    | 'job.deferred' | 'job.missed' | 'monitor.observed' | 'monitor.actionable'
+    | 'job.deferred' | 'job.missed' | 'job.skipped' | 'monitor.observed' | 'monitor.actionable'
     | 'monitor.blocked' | 'monitor.terminal' | 'monitor.restarted' | 'monitor.resolved';
   job: string;
   provider?: string;
@@ -1305,6 +1308,16 @@ through that boundary too
 const copied = copyPluginIntegrations('/path/to/plugin', '/project/.station/integrations');
 console.log('installed integrations:', copied);
 ```
+
+### `gitCommand(env?: NodeJS.ProcessEnv): string`
+
+The git program to start with `env`: `git`. On a Mac whose only git is Apple's
+stand-in for the developer tools, it is `MISSING_GIT`, a path that does not
+exist, so starting it fails with `ENOENT` as on a computer without git and
+macOS opens no "install the command line developer tools" window. The tool
+folders are looked at on each call, so tools installed later in Apple's
+standard places are used without a restart. Everything in Station that starts
+git names it through this function.
 
 ### `resolveGitInfo(hint?: string)`
 

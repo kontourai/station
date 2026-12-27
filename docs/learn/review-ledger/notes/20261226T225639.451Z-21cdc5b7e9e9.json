@@ -1,0 +1,9 @@
+{
+  "revision": "849d36efb50bf3eca6abbb0b8e912820e4e5bbbf",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only the name of a corner radius changed in the live view's stylesheet, with the same six pixels; owner and files are the same.","inputs":["docs/architecture/module-map.md","src-ui/src/live-surface/LiveSurfaceCanvas.css"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Only the name of a corner radius changed, with the same six pixels; the steps and buttons it describes are unchanged.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/live-surface/LiveSurfaceCanvas.css"]}
+  ]
+}

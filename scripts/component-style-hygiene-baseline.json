@@ -341,12 +341,6 @@
       "legacy-token:--color-accent": 1,
       "legacy-token:--space-3": 1
     },
-    "src-ui/src/components/UsageSharingPrompt.tsx": {
-      "literal-alert:PageCallout": 1
-    },
-    "src-ui/src/components/UsageTelemetryDisclosure.tsx": {
-      "literal-alert:p": 2
-    },
     "src-ui/src/components/acp-connections/ACPConnectionDetailModal.tsx": {
       "bespoke-action:\"button button--secondary\"": 1,
       "literal-alert:div": 1
@@ -811,10 +805,8 @@
       "legacy-token:--text-primary": 1,
       "legacy-token:--text-secondary": 1
     },
-    "src-ui/src/components/chat/ToolCallDisplay.tsx": {
-      "alert-with-action:div": 1,
-      "bespoke-action:\"tool-call__approve-btn tool-call__approve-btn--secondary\"": 1,
-      "literal-alert:div": 1
+    "src-ui/src/components/chat/ToolCallDetails.tsx": {
+      "bespoke-action:\"tool-call__approve-btn tool-call__approve-btn--secondary\"": 1
     },
     "src-ui/src/components/chat/TurnActionsMenu.css": {
       "legacy-token:--text-tertiary": 1
@@ -1328,8 +1320,7 @@
       "literal-alert:p": 1
     },
     "src-ui/src/components/modals/NewProjectFormFields.tsx": {
-      "literal-alert:p": 1,
-      "literal-alert:span": 1
+      "literal-alert:p": 1
     },
     "src-ui/src/components/modals/NewProjectModal.css": {
       "legacy-token:--text-primary": 1,
@@ -1586,21 +1577,8 @@
     "src-ui/src/components/session-detail/SessionDetail.tsx": {
       "literal-alert:p": 2
     },
-    "src-ui/src/components/session-detail/SessionDetailErrors.tsx": {
-      "literal-alert:p": 1
-    },
     "src-ui/src/components/session-detail/SessionDetailMoreMenu.tsx": {
       "bespoke-action:\"button button--secondary session-detail-more__trigger\"": 1
-    },
-    "src-ui/src/components/session-failure/SessionFailureAlert.css": {
-      "legacy-token:--status-error": 2,
-      "legacy-token:--border-primary": 1,
-      "legacy-token:--bg-secondary": 1,
-      "legacy-token:--text-primary": 1,
-      "legacy-token:--text-muted": 1
-    },
-    "src-ui/src/components/session-failure/SessionFailureAlert.tsx": {
-      "literal-alert:div": 1
     },
     "src-ui/src/components/session/SessionConversationItem.tsx": {
       "bespoke-action:{`session-item__action-btn${\n            copyState === 'failed' ? ' copy-affordance--failed' : ''\n          }`}": 1,
@@ -1628,6 +1606,9 @@
     "src-ui/src/components/skill-experiences/SkillExperiencePicker.tsx": {
       "alert-with-action:p": 1,
       "literal-alert:p": 3
+    },
+    "src-ui/src/components/state/NameTaken.tsx": {
+      "literal-alert:span": 1
     },
     "src-ui/src/components/status/StatusGlyph.css": {
       "legacy-token:--font-mono": 1,
@@ -2809,14 +2790,6 @@
     },
     "src-ui/src/views/settings/SystemSection.tsx": {
       "kit-select:Select": 2
-    },
-    "src-ui/src/views/settings/TelemetryDelivery.tsx": {
-      "alert-with-action:p": 1,
-      "literal-alert:p": 3
-    },
-    "src-ui/src/views/settings/TelemetryTierSettings.tsx": {
-      "raw-select:select": 1,
-      "literal-alert:PageCallout": 1
     },
     "src-ui/src/views/settings/VoiceFeaturesSection.tsx": {
       "kit-select:Select": 1

@@ -1,0 +1,21 @@
+{
+  "revision": "5e609ccee0b060fd321a97cbb8c6bd0c196a7365",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Read the naming passage against the picker's footer, the image refusal and an engine's chip: all three now follow it. No sentence needed a change.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/NewChatModalEngineChips.test.tsx","src-ui/src/components/chat-dock/useChatDockViewModel.ts","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: an Inbox entry's engine line names its model through modelIdentityLabel. What this page describes is unchanged.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/inboxContext.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: the read-only session's line names its model through modelIdentityLabel. What this page describes is unchanged.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/session-detail/AttachedSessionDetail.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: the picker's footer names the default for new chats like the rows above it. What this page describes is unchanged.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: the picker's footer names the default for new chats like the rows above it. What this page describes is unchanged.","inputs":["docs/guides/connections.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: the picker's footer names the default for new chats like the rows above it. What this page describes is unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: the read-only session's line names its model through modelIdentityLabel. What this page describes is unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/components/session-detail/AttachedSessionDetail.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: the picker's footer names the default for new chats like the rows above it. What this page describes is unchanged.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/components/session/SessionModelPicker.tsx"]}
+  ]
+}

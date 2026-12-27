@@ -1,0 +1,37 @@
+{
+  "revision": "02954cd6823a460cc4aadf1538050f466a03ad02",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Only links to the guides; where Full screen sits in the Browser is not named here.","inputs":["docs/README.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Historical decision about the host; searched for full screen and corner: neither is named.","inputs":["docs/adr/0017-browser-preview-host.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"About transports and connections; moving a button in BrowserPane.tsx changes none of it.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"About the server-side host and its stream; the pane's menu is not described here.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"BrowserPane.tsx keeps its role and place; only a menu item was added for touch.","inputs":["docs/architecture/module-map.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/decisions/browser-agent-actions-and-bound-channel.md","note":"Refers to the Browser guide for authority and control; I changed only where the guide says Full screen is.","inputs":["docs/decisions/browser-agent-actions-and-bound-channel.md","docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/decisions/browser-viewport-is-shared-fit-is-per-viewer.md","note":"The shared items in the menu keep their group, View for everyone watching; Full screen is one viewer's own and stands above it.","inputs":["docs/decisions/browser-viewport-is-shared-fit-is-per-viewer.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Refers to the guide for Browser authority and control, which is unchanged.","inputs":["docs/design/agent-interaction-capabilities.md","docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Historical research; does not describe the pane's controls.","inputs":["docs/design/browser-preview-host-spike.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Historical 1.0 design; does not name Full screen.","inputs":["docs/design/browser-preview-pane-mvp.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"Only points to the Browser guide for current behaviour; unaffected.","inputs":["docs/design/verified-action-replay.md","docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/glossary.md","note":"Defines the pane, live surface and control lease; no control's place is named.","inputs":["docs/glossary.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Rewrote the sentence: in the page's corner when you point at it, in the menu on a touch screen. Checked against BrowserPane.tsx and its test.","inputs":["docs/guides/browser-workspace.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"No shortcut was added or changed; the menu still shows no hints on touch.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The Device pane keeps its corner Full screen button; only the Browser's moved.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/reference/browser-and-devices.md","note":"Added the Browser's menu on a touch screen as a way into full screen; what happens there is unchanged.","inputs":["docs/reference/browser-and-devices.md"]}
+  ]
+}

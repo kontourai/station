@@ -19,6 +19,11 @@ interface PageRowProps {
    * before the control, and on its own line on a phone.
    */
   outcome?: ReactNode;
+  /**
+   * What the row's own button opens: under the row at its full width, so the
+   * button that was pressed stays where it is.
+   */
+  opened?: ReactNode;
   children?: ReactNode;
   className?: string;
   /** A mark before the title (an icon tile), kept on the title's line. */
@@ -28,8 +33,7 @@ interface PageRowProps {
   /**
    * Makes the whole row a link to this address. The title becomes the link and
    * is stretched over the row; the aside sits above it, so a control in it
-   * keeps its own click. A row with no `control` shows a trailing chevron on
-   * desktop (a phone taps the whole row and draws none).
+   * keeps its own click. A row with no `control` shows a trailing chevron.
    */
   to?: string;
   onNavigate?: () => void;
@@ -56,6 +60,7 @@ export function PageRow({
   statusPlacement = 'aside',
   control,
   outcome,
+  opened,
   children,
   className,
   icon,
@@ -152,6 +157,7 @@ export function PageRow({
           )}
         </div>
       )}
+      {opened && <div className="page-row__opened">{opened}</div>}
     </Row>
   );
 }

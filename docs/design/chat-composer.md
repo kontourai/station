@@ -35,7 +35,7 @@ Then it offers Attach, Saved drafts and Clear message only, because the
 conversation's own actions are not yet available. The bar sits inset from the
 screen's side edges but not its bottom, so above the keyboard the draft keeps
 its two-line floor. An empty draft shows Mic. Typing or showing a suggested prompt replaces
-it with Send. No empty Send slot remains. Hints stay to one line (**Type a message…**,
+it with Send. No empty Send slot remains. Hints stay to one line (**Write a message…**,
 **Start typing…**, **Draft a follow-up…**), so the empty bar keeps one height as
 the hint changes. The field grows as text wraps and scrolls internally once it reaches
 30% of the available height, bounded between 88px and 160px. During a turn,
@@ -48,8 +48,11 @@ out of the draft's uploads and outgoing message. Remove the chip to dismiss its
 reason.
 
 The reply trigger opens Agent & model directly. Its accessible name keeps
-the model when the phone bar only shows marks. A compact picker keeps the Agent
-rail beside search and models. Tap Effort or Run options to edit supported
+the model when the phone bar only shows marks. On phones the Agent’s name
+sits above search and models. Tap the name to see all Agents. When there are
+two and the sheet has room, both names stay visible. If the sheet shrinks,
+the pair stays in place until search needs the space. On larger screens
+the names stay beside the models. Tap Effort or Run options to edit supported
 settings. Autopilot and approvals appear when available. New chats use the
 Agent & model setup panel beside Start. Touch targets stay at least 44px.
 
@@ -218,8 +221,10 @@ characters is searched through the
 [references route](../../src-server/routes/pull-requests/pull-request-routes.ts).
 No repository, no provider, a refused read and the preview being off each
 show a sentence instead of an empty list. A choice becomes a `#123` chip
-whose token keeps the provider, host, repository, URL and title; sending
-expands it to a Markdown link. Choosing a pull request the chat does not link
+(`!123` for a GitLab merge request, through `pullRequestWording`) whose token
+keeps the provider, host, repository, URL and title; sending expands it to a
+Markdown link, or to `owner/repo#123` (`group/repo!123`) text when the forge
+reported no page. Choosing a pull request the chat does not link
 offers **Link** through the conversation link store, which the pull requests
 pane and Details read too.
 
@@ -302,9 +307,15 @@ first: a label of the form `provider-or-route/model` reads as its model
 accessible name, the hover title and the panel's Model row. The route stays
 in the label too when another model the list offers has the same name, because
 it is then what tells them apart, and a label of any other form is not
-shortened. A reply's Agent & model label and a phone chat's identity line
-under its title read the same rule
-([`shortModelLabel`](../../src-ui/src/utils/modelCapabilities.ts)). A name
+shortened. A reply's Agent & model label, a phone chat's identity line
+under its title and the lines under its answers read the same rule
+([`shortModelLabel`](../../src-ui/src/utils/modelCapabilities.ts)) from the
+same list. A provider's own name wins; an offered name that only repeats the
+id is made readable (`scripted-long` is **Scripted Long**), and an id with a
+tag, such as `harbor-helper:latest`, stays as it is (`modelOptionLabel`).
+Where a list offers two routes of one connection to one model, each also shows
+its route (**GLM 5.3 · zai**); two that differ in more than the route show their
+whole id (`modelListLabels`). A name
 that still does not fit ends in an ellipsis, never narrower than seven digit
 widths (about 52px, the width of "GLM-5.4"); a shorter name shows wherever it
 fits whole. Where less than that is left, the control is its marks
@@ -379,12 +390,20 @@ a long model name at 360px, 390px and 1440px.
 [A third](../../src-ui/src/__tests__/start-composer-phone-row.browser.test.tsx)
 holds the start composer's one row at 320px, 360px, 390px, 525px and 1440px
 for a short name, a route and model id and a 40-character name.
-Toggle between **New worktree** and **Current checkout** before starting. A new
-worktree requires a Git commit. The chip explains when a worktree is unavailable
-or the organization has locked the choice.
+Choose **The folder** or **Separate copy** before starting. A separate copy is a
+Git worktree and requires a Git commit. Where one is unavailable the menu says why
+beside the choice; the line under the box says it only when a separate copy is
+chosen or is the Project's default, or when the organization has locked the choice. A repository that
+uses jj offers none: the worktree would have no `.jj`, so jj could not work in it.
+When Station refuses the copy, because the folder has uncommitted changes, no
+commit yet, or a repository that uses jj, the card in the chat says why and offers
+**Start without a separate copy**, which sends the same message in the folder,
+with **Retry** beside it. If the
+Project's settings chose the worktree, the card names **Work in the folder** in
+those settings and offers only **Retry**.
 The **Start on several models** preview adds **Add model** in **Run settings** so
 one request can start up to four chats in order. With **Chat workspace choice**
-enabled, the draft needs **New worktree** and a confirmed Git commit. Each accepted start must return a worktree receipt before Station
+enabled, the draft needs **Separate copy** and a confirmed Git commit. Each accepted start must return a worktree receipt before Station
 sends the next. Station
 waits up to 30 seconds for a start. An unanswered start, Stop, or unmounting
 the chat pane ends the sequence. Collapsing the dock keeps the sequence running.
@@ -427,6 +446,10 @@ stand above the composer and hold the page's heading, so the composer has none
 of its own (no heading, no lede, no Agent or model choice). Its Start is disabled
 and says why beside itself ("Choose an engine above to start", tied to Start by
 `aria-describedby`); the text field stays editable and keeps what is typed.
+The dock's New chat, open beside those cards, does not ask a second time: it
+leaves out its setup card and says "Choose an engine on Home to start". Where the
+dock covers Home (a phone, full screen), or an Agent was picked in it, it keeps
+the card.
 Other drafts put the selected Project in **What would you like to do?**
 and keep **No project** available. The message box starts compact while recent
 work loads, then stays that size on established Home. While Home cannot yet
@@ -567,6 +590,13 @@ reported": a row with a model catalog but no reported model offers **Choose
 model**, and one with neither shows no model control. A row that cannot start
 keeps its Model control, so a choice made before its repair carries through it.
 The Model picker offers search, Favorites, Recent and provider collections.
+For a coding app, the picker and `/model` offer only that app’s models.
+Favorites and Recent follow the app being browsed. Choose a different app
+by name to see its models. The highlight follows the list you are viewing.
+A check stays beside the Agent in use and beside its model when visible.
+If a search matches another app, the link below the message opens its list
+and keeps the search. Browsing alone leaves the chat unchanged.
+An Agent you created can still use compatible engines.
 Filter by capability and adjust the current model's supported settings beside
 the list; on phones, **Models** and **Settings** are separate views. Effort and
 speed remain separate controls. Speed uses reported tier ids and names, so a
@@ -574,7 +604,8 @@ runtime can offer Standard, Fast, Ultrafast or another supported tier.
 Reviewed canonical model identities still own grouping across provider routes;
 similar names do not establish equivalence.
 
-Agent choices are grouped as **Station**, **Coding apps**, and **My agents**;
+Agent choices are grouped as **Station**, **Coding apps** (with “Work on code in a
+folder” once beside that heading), and **My agents**;
 recent use orders rows inside their group. Bundled engine and model marks identify
 known brands. Selecting a model closes the picker; runtime changes keep it open.
 Home and New Chat share its menu
@@ -703,7 +734,8 @@ first session; loading and failed reads retain their status and recovery.
 
 The **Runs on <Station>** control names where this start runs: the explicit
 Station choice, else the Project's saved default environment, else the
-answering Station's host projection. When the server reports another Station
+answering Station. That one is called by the name its operator gave it, else its
+computer's own (`computerName`), as on every other surface. When the server reports another Station
 this caller may run on, it opens a **Where this work runs** list with
 the current Station marked. The list offers only what the task launcher
 accepts. A failed Station-list read keeps the chooser reachable, with an
@@ -960,7 +992,7 @@ Personal Board proposal tools, and the person previews and applies the result
 in the Board. See [Personal Boards](../user/personal-boards.md).
 
 The Project page’s **New Task** action opens task shaping in the chat dock for
-that Project. **New Task from this** sends a shaping request in the source
+that Project. **Make this a Task** sends a shaping request in the source
 conversation without consuming its unsent draft or staged files. If a turn
 is running, the shaping request waits as a follow-up rather than steering that
 turn. The entry captures the selected Station before loading its controller;
@@ -1123,8 +1155,10 @@ explicit replacement. Only an Agent that can start is remembered or chosen by
 default: a remembered, recent or configured Agent that cannot start yields to
 the next one that can, then to the Station's
 [default for new chats](../reference/api.md#default-for-new-chats), then to the
-first Agent in the fixed order (Claude Code, Codex, other engines by id,
-Station's own) that can start; a default that cannot start or is not offered
+only engine that is ready; with several ready, none is chosen and **Start** opens
+the Agent menu instead, keeping the message. In a Project the remembered Agent is the
+one Station recorded for that person there, after the Project's default, so it is the
+same on every device. A default that cannot start or is not offered
 here is passed over. The menu tags that default's row **Default for new chats**.
 An engine's own row is folded away only when another of that engine's own
 Agents stands in for it, or when it cannot start beside an Agent someone wrote
@@ -1166,7 +1200,7 @@ status appearing, changing or leaving moves nothing and, at the end, covers no
 message. A phone composer's own frame reaches up around a floating status and
 draws back when it leaves, so an idle chat has nothing above its draft. The
 reply placeholder keeps to one line and never sets the draft's height; a phone
-shows **Type a message…** without the `@` and `/` hints. Anything that takes
+shows **Write a message…** without the `@` and `/` hints. Anything that takes
 room between the transcript and the composer (a
 notice card such as "Couldn't check this chat", the pending list, a banner),
 a shorter transcript, a next-turn or composer notice, scheduled notes or
@@ -1813,7 +1847,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    then Reset agent context… last, in the error tone). Open terminal is offered on a
    desktop region host only, and is disabled with its reason as visible row text when
    the chat has no working directory or the dock is bound to another Project (the
-   Terminal pane binds to the dock's Project). In a Project chat, the header also
+   Terminal pane binds to the dock's Project, and in it to the open chat when that
+   chat works in a separate copy). In a Project chat, the header also
    offers a direct **Open in Chats** button (and keeps **Open in Chats** / desktop
    **Open terminal** in the chat actions menu) so moving to Chats or Terminal stays
    one tap away without crowding the composer's `+` menu. On phones (`data-phone-compact`),
@@ -1879,10 +1914,13 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
 
 ### 3.1 Provider and model picker
 
-- In replies, the **Agent & model** chip shows the Agent and engine marks, model
+- In replies, the **Agent & model** chip shows the Agent and engine marks (one
+  mark when both are the same picture), model
   and reported effort. Its accessible description names the active binding
   and any refusal. Full access and pending or refused approval changes add a
-  warning mark to the chip. Open the picker to browse agents and provider
+  warning triangle beside the marks. An engine without its own mark keeps
+  its name in the accessible description. The bolt appears only on the
+  **Full access** option. Open the picker to browse agents and provider
   sections, adjust options, or read the approval posture. Home and dock starts
   use **Run settings**.
   Once a chat has a Session, the Agent & model
@@ -1900,9 +1938,13 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   engine's product and claims no move. When the Agent now points elsewhere,
   the chip's description names the session engine and Agent default, the closed
   chip adds "Default differs" (a dot on the one-row phone bar), and **Agent & model**
-  states it on its own line. Above its model list, Agent & model always names the
-  engine ("Current engine: …", or "Previous engine: …" before a next-turn move),
-  the connection, and any move ("Agent default: …" or "Next turn on …"). Saving a
+  states it on its own line. The model list shows the connection and any change of engine
+  ("Agent default: …" or "Next turn on …") for the active agent. The routine
+  engine name remains available to screen readers. Browsing another agent
+  hides the active session's note and its **Default for new chats** line.
+  Returning to the chat's agent restores its default in that agent's own
+  model names. When a coding app has no matching model,
+  the picker can open a matching app’s list without choosing a model. Saving a
   model choice says "Model selected" while the engine has yet to serve a turn.
   Once the Session's
   engine binding has ended (`exited`, `closed`, `dead` or `error`), the caption says
@@ -2541,23 +2583,24 @@ the original draft and asks the person to try again. Repeating the same
 request opens a single draft.
 
 A completed answer with a valid proposal and a known source Session displays
-the brief while Station loads its controls. If loading fails, the title, goal,
-checklist and first step remain readable. **Retry** loads the controls again
+the brief while Station loads its controls. If loading fails, the title, goal
+and checklist remain readable. **Retry** loads the controls again
 without creating a Task. In a paired chat or a conversation record, the brief
 is read-only. Open the original chat on its Station to create the Task.
 While an automation rule holds the original chat, the brief stays readable
 and explains why **Create Task** is unavailable.
 
-Chat actions offers **New Task from this** for a writable Station conversation,
+Chat actions offers **Make this a Task** for a writable Station conversation,
 sending shaping instructions in the same conversation after its tools and
 history are ready. Navigating away or changing Station during preparation
 cancels the request. A running turn keeps its work; the shaping request queues
 as a follow-up. Unsent text and staged files remain in the composer, where
 further focus can be typed as the next message. The
-agent shapes a proposal; only **Create Task** on its card accepts the brief
-and links the source Session without assigning an Agent or execution Session. The Goal sentence is the description; the complete accepted markdown seeds the shared Task document through its authorized human edit path. Acceptance also clears shaping mode when the conversation has moved to another Session. A mismatched proposal asks for a fresh proposal; an oversized brief asks for a shorter one, including a brief over the 12,000-character proposal limit and one the Task document cannot hold (413, about 5,400 characters of plain text). The accepted brief is a replaceable revision candidate; a full immutable revision ledger no longer prevents seeding ([freeze policy](../decisions/revision-evidence-freeze-policy.md)). When the Task was created without its brief, the card offers **Open Task**. A transient seed failure retains the Task and shows a recoverable acceptance error; retry reuses the source identity and never overwrites a populated document. Shaping instructions use model context, leaving
+agent shapes a proposal, and its card shows everything that goes into the Task; a
+long first step shows two lines and **Show all**. Only **Create Task** on the card accepts the brief
+and links the chat without assigning an Agent or execution Session. The person stays in the chat and the card becomes **Task created** with **Open Task**. **Not now** folds it to one line, remembered on that device; nothing is sent to the agent. The Goal sentence is the description; the complete accepted markdown seeds the shared Task document through its authorized human edit path. Acceptance also clears shaping mode when the conversation has moved to another Session. A mismatched proposal asks for a fresh proposal; an oversized brief asks for a shorter one, including a brief over the 12,000-character proposal limit and one the Task document cannot hold (413, about 5,400 characters of plain text). The accepted brief is a replaceable revision candidate; a full immutable revision ledger no longer prevents seeding ([freeze policy](../decisions/revision-evidence-freeze-policy.md)). When the Task was created without its brief, the card offers **Open Task**. A transient seed failure retains the Task and shows a recoverable acceptance error; retry reuses the source identity and never overwrites a populated document. Shaping instructions use model context, leaving
 the person's idea as the visible message. The answer/input **Add to Task**
-picker offers **New Task from this** even with an empty Task catalog.
+picker offers **Make this a Task** even with an empty Task catalog.
 
 In a chat, **Browse all conversations** opens the saved conversation list
 with rename and delete actions. Choose a saved chat to open its transcript
@@ -2617,15 +2660,15 @@ for actual captures and remaining Terminal and pairing work.
 ## Chat workspace preview
 
 On desktop, the Chats page shows full inbox rows in a column beside the
-reader. The sidebar keeps project navigation and **New chat** on project rows.
+reader, with the scope and status filters under its search. The sidebar has a
+**Chats** row and lists no chats; a Project's **⋯** menu starts a chat in it.
 On phones, pick a chat from the list and use Back to return to it.
 When you scroll back in the transcript, a draft that is out of focus takes
 one line. Focus the draft to expand it and resume editing at your selection.
 The editor and Send stay above the software keyboard as the visible viewport
 shrinks.
 
-Select **Search chats** in the sidebar or press Ctrl+O (Command+O on Mac) to open the chat
-palette. Type to filter chats by title, use the arrow keys to move, and press
+Press Ctrl+O (Command+O on Mac) to open the chat palette. Type to filter chats by title, use the arrow keys to move, and press
 Enter to open. Ctrl+Enter (Command+Enter on Mac) opens the selected chat in the
 dock. Choose **Search messages** to search message contents. With **Side
 chats** enabled, the palette places a side chat beneath its parent when both
@@ -2811,7 +2854,8 @@ the selected pull request beside Chat. If several are linked, it opens a chooser
 The pull request picker below search and scope filters or sorts Chats by observed state.
 Filtering includes only matching observations. Closing a PR opened from a row
 returns focus to that row. With the device Linked pull requests preview on, the
-chip shows a state glyph and `#N` (`+N` for more links) and keeps the words in
+chip shows a state glyph and `#N` (`!N` for a GitLab merge request, `+N` for
+more links) and keeps the words in
 its tooltip and accessible name, and inbox search and Search's Chats rows also
 match a linked pull request's number, `owner/repo#N`, URL or observed title
 through `matchLinkedPullRequests` in the conversation pull request links

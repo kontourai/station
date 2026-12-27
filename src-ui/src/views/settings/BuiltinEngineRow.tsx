@@ -45,6 +45,8 @@ import type { EngineConnectionId } from '@kontourai/station-contracts/agent-iden
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { useState } from 'react';
+import { Button } from '../../components/Button';
+import { InlineLink } from '../../components/InlineLink';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
 import {
@@ -82,18 +84,26 @@ export function BuiltinEngineRow({
         label={definition.label}
         description={definition.description}
         control={
-          <button
-            type="button"
-            className="settings__secondary-btn"
-            onClick={() => setPickerOpen(true)}
-          >
+          <Button variant="secondary" onClick={() => setPickerOpen(true)}>
             Change…
-          </button>
+          </Button>
         }
       >
         <span className="settings__field-hint">{display.name}</span>
         {display.note && (
-          <span className="settings__field-hint">{display.note}</span>
+          <span className="settings__field-hint">
+            {display.note}
+            {display.repair && (
+              <>
+                {' '}
+                <InlineLink
+                  to={`/customize/engines/${encodeURIComponent(display.repair.connectionId)}`}
+                >
+                  See what {display.repair.name} needs
+                </InlineLink>
+              </>
+            )}
+          </span>
         )}
       </PageRow>
       {pickerOpen && (

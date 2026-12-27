@@ -4,10 +4,15 @@ import { isAbsolute, join } from 'node:path';
 import type { Prerequisite } from '@kontourai/station-contracts/tool';
 import { execFileChildWorkload as execFile } from '@kontourai/station-shared/child-workload';
 import { ensureEngineSpawnTmpDir } from '../../services/infra/engine-spawn-tmpdir.js';
+import {
+  defaultTerminalShell,
+  terminalShellInstalled,
+} from '../../services/terminal/terminal-shells.js';
 import { throwIfAborted } from '../../utils/bounded-async.js';
 import { scrubBootInternalSecrets } from '../../utils/child-process-environment.js';
 import { expandTilde } from '../../utils/paths.js';
 import { currentNpmPrefix, npmPrefixBinDirectory } from './npm-prefix.js';
+import { shareCliProbe } from './shared-cli-probe.js';
 import { cliInvocation } from './windows-cli-invocation.js';
 
 const CLI_PROBE_TIMEOUT_MS = 10_000;
@@ -102,6 +107,7 @@ export function wellKnownInstallDirCandidates(): string[] {
     '/usr/local/bin',
     `${home}/.local/bin`,
     `${home}/.opencode/bin`,
+    `${home}/.kilo/bin`,
     `${home}/.nix-profile/bin`,
     `${home}/.local/share/mise/shims`,
     ...prefixBin,
@@ -149,7 +155,14 @@ function extractSentinelValue(output: string): string {
 // the existing PATH lookup stays untouched.
 export async function resolveLoginShellPath(): Promise<string> {
   if (isWindows()) return '';
-  const shell = process.env.SHELL || '/bin/zsh';
+  const shell = defaultTerminalShell({
+    platform: process.platform,
+    env: { SHELL: process.env.SHELL },
+    // A `SHELL` that is set is this person's choice, even a broken one.
+    installed: (candidate) =>
+      candidate === process.env.SHELL || terminalShellInstalled(candidate),
+  })?.shell;
+  if (!shell) return '';
   const script = `printf '${LOGIN_PATH_START_SENTINEL}%s${LOGIN_PATH_END_SENTINEL}' "$PATH"`;
   try {
     const { stdout } = await execFile(shell, ['-ic', script], {
@@ -583,6 +596,21 @@ function findCliBinaryWithoutLoginShell(command: string): string | null {
   return null;
 }
 
+/**
+ * What to start for an engine's program, without a shell. Windows looks a bare
+ * name up as `.exe` only, so an engine npm installed (`codex.cmd`) is "not
+ * found" by the name it is typed with: the program {@link findCliBinary} finds
+ * is started, through its launcher, as a chat starts it. Elsewhere the child's
+ * own PATH answers for a bare name, as before.
+ */
+export function cliProgramInvocation(
+  command: string,
+  args: readonly string[],
+): { command: string; args: string[] } {
+  const program = isWindows() ? (findCliBinary(command) ?? command) : command;
+  return cliInvocation(program, args);
+}
+
 // Async twin of findCliBinary. The only thing it adds is AWAITING the
 // augmented-PATH resolution (including the login-shell PATH) instead of
 // racing it -- use it from async call sites so a slow-to-resolve login shell
@@ -652,7 +680,7 @@ export async function runCliCommand(
         })
       : { ...augmented };
     for (const key of bounds?.omitEnv ?? []) delete env[key];
-    const invocation = cliInvocation(command, args);
+    const invocation = cliProgramInvocation(command, args);
     const { stdout, stderr } = await execFile(
       invocation.command,
       invocation.args,
@@ -700,6 +728,19 @@ export async function runCliCommand(
     }
     return null;
   }
+}
+
+/**
+ * {@link runCliCommand} for a readiness check, with one run shared by the
+ * readers that ask for it together.
+ */
+export function runReadinessProbe(
+  command: string,
+  args: string[],
+  signal?: AbortSignal,
+  envOverlay?: Record<string, string>,
+): Promise<CliCommandResult | null> {
+  return shareCliProbe(runCliCommand, command, args, signal, envOverlay);
 }
 
 function extractAuthBoolean(value: unknown): boolean | undefined {
@@ -877,7 +918,7 @@ export async function buildCliRuntimePrerequisites(input: {
     return prerequisites;
   }
 
-  const execute = input.runCommand ?? runCliCommand;
+  const execute = input.runCommand ?? runReadinessProbe;
   // Version and authentication are independent, read-only probes. Running
   // them concurrently keeps slow user-managed CLI launchers from doubling
   // connection inventory latency. Some runtimes use the version command as

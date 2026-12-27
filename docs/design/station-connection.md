@@ -126,8 +126,12 @@ target's query identity.
 
 Registry entries are keyed by verified `environmentId` within a source authority
 namespace. A route lease carries its own generation. Concurrent readers share
-one stream and one queue supervisor for that entry. Last-reader release stops
-the stream unless retained outbound work needs observation. Replaced entries
+one stream and one queue supervisor for that entry. Over a relay that
+[feed](../../src-ui/src/hooks/orchestration/relayedChatFeed.ts) has one stream for
+each chat on screen and asks every ten seconds about the others whose turn is
+running; it asks nothing while the page is hidden, and at once when it is seen
+again. It loads with the first relay, so the start page carries none of it.
+Last-reader release stops the stream unless retained outbound work needs observation. Replaced entries
 cancel old readers and cannot publish late results. Host authority change
 retires all leases, including direct leases composed under that host, and clears
 the old query namespace. It does not destroy durable drafts.
@@ -289,7 +293,7 @@ session, or client-turn id alone across Stations.
 | Child-work and background-task snapshot reconciliation | Forget/stale only entries owned by that stream's Station; preserve foreign reporters and tasks even with colliding ids. |
 | `WorkObservation` | Partition epochs, sequence fences, readers, failures, and open-generation tokens by runtime key, within the existing QueryClient. A B epoch cannot cancel A opens or erase A failures/watermarks. |
 | React Query | Keep root first: `[root, targetApiBase, authorityKey, ...parameters]`. Include route generation where needed to fence replacement. Fix fetch target as well as key. Scope invalidations to that prefix. |
-| Query consumers | Migrate sessions, inventory, inbox head, agents/tools, model-picker/engine catalogs, Project defaults and Projects. Fix `OfflineSessionIndex` and all `work-observation` prefix matches. Ambient SDK hooks remain for other host surfaces; conversation hooks use explicit targets. |
+| Query consumers | Migrate sessions, inventory, inbox head, agents/tools, model-picker/engine catalogs, Project defaults and Projects. Fix all `work-observation` prefix matches. Ambient SDK hooks remain for other host surfaces; conversation hooks use explicit targets. |
 | Already base-scoped stream owners | Reuse sequenced events, semantic buffers, query-client registry, child-work store, stream status/listeners, replay capture, approval toast and queue-drain owners; audit composite ids inside them. Register each peer's stream with the host authority's QueryClient. Retire route state before reusing a base under new authority. |
 | Outbound queue | Every beginLive, held-intent sync, queue drain, lookup, check and replay supplies `{station}` with the target's environment id, target base, and principal namespace. No global `currentStation` fallback on conversation paths. Legacy rows without a Station are host-only; bind them from their original host storage namespace before starting peer flushers, or hold them when that identity cannot be established. Never retain the current `!row.station => true` membership rule for peer replay. |
 | Queue supervisors | One stably keyed flushing/flushRequested pair per connection, including overlapping-pass protection and cleanup; lookup and sending use that connection's transport and stream availability. A host flusher never sends B's row. |

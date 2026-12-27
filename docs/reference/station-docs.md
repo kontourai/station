@@ -18,11 +18,10 @@ Station is an agent workspace for directing work, following execution, and
 inspecting its results and available evidence.
 
 An Agent's completion message is not proof that the requested outcome was
-achieved. A Session or turn can complete without an evidence-gated workflow.
-Flow gating is optional: the current start caller requires a Flow service, a
-working directory, and an explicit non-retired `metadata.flowDefinition` before
-attempting to attach a run. For attached work, inspect the actual gate verdicts,
-evidence, exceptions, and unresolved checks. Report unverified claims plainly.
+achieved. A chat or Task cannot be started with a Flow yet: Flow runs are started
+in a Project's folder, with the Station CLI or another tool. For such a run,
+inspect the actual gate verdicts, evidence, exceptions, and unresolved checks.
+Report unverified claims plainly.
 
 Station is local-first and does not require a cloud account for local operation. The Station-owned root defaults to `~/.station`; `STATION_HOME` selects one runtime home, such as `~/.station/instances/stable`. Persistence includes files and databases. Use the documented archive and recovery operations when moving a home; a directory copy is not automatically a consistent backup.
 
@@ -99,7 +98,7 @@ selection. A missing owner can be surfaced as an orphan finding instead of
 deleting the Agent; if the Project inventory could not be read, the catalog
 omits that finding rather than treating an unknown inventory as empty.
 
-Projects present themselves as layouts — arrangements of panels for a particular way of working. Layouts can come from Station or from plugins, so a project page can be a chat surface, a review workbench, a readiness console, or a domain-specific vertical.
+A Project opens on its Overview. Files is built in too, and named views such as Tasks sit beside them. A view comes from Station or from an installed app; its stored record is called a layout. Order and hide views under **Project settings → Views**.
 
 Open a Project's **Room** for shared discussion, notes, presence and explicit Agent requests. It is separate from a Task's **Chat** tab and private Agent chats. Reading, discussion, note editing and execution require their respective current Project permissions and transport grants; Agent execution also needs host execution permission.
 
@@ -117,8 +116,7 @@ Repositories appear as provider and owner/repository links. Used for new chats n
 
 Project resource resolution and a Task's captured workspace are different
 records. The Task topic below describes the latter. See the
-[system overview](../architecture.md) and [work board](../user/work-board.md)
-for their ownership and navigation boundaries.
+[system overview](../architecture.md) for their owners.
 
 ## Agents and engines
 
@@ -177,7 +175,7 @@ their own loops and may expose their own model catalogs. Their usable choices
 come from the engine's capabilities and inventory, not the provider
 list.
 
-A configured, reachable local model is one credential-free option. Discovery, configuration, and readiness are different facts; inspect the Connections surface before assuming a detected service is ready for a conversation.
+A configured, reachable local model is one credential-free option. Discovery, configuration, and readiness are different facts; open **Customize → Providers** or **Customize → Engines** to see what was checked before assuming a detected service is ready for a chat.
 
 Startup adopts Claude Code, Codex and Muse with their default Agents when it
 finds both the command and a local sign-in. With the `copilot-sdk-engine`
@@ -215,7 +213,7 @@ its required control tools.
 
 ## Sessions, turns, and runs
 
-A session is a bounded episode of agent work. It can be associated with a project, a layout, an agent, and an evidence-gated Flow run. Starting a direct chat creates a session; it does not silently create a durable Task.
+A session is a bounded episode of agent work. It can be associated with a project, a layout, and an agent. Starting a direct chat creates a session; it does not silently create a durable Task.
 
 A turn is one user-to-agent interaction inside a session. A turn may stream text, reasoning, tool calls, approval requests, and terminal or artifact events.
 
@@ -224,8 +222,8 @@ A run is the execution accounting: status, attempt count, retry eligibility, out
 Adapters project reported engine events into a shared canonical model.
 Capabilities and available evidence still differ: an absent event, usage value,
 or terminal result must not be invented to make engines look uniform. An idle
-turn is not necessarily a terminal Session, and optional Flow gating must not
-be inferred from ordinary execution completion.
+turn is not necessarily a terminal Session, and a finished turn says nothing
+about a Flow run's gates.
 
 ## Tasks and the task workspace
 
@@ -234,15 +232,15 @@ A Task is a durable, user-addressable work identity belonging to a Project. It s
 **New Task** on a Project, its Tasks layout, or Home starts a shaping
 chat in the normal composer, with a compact, removable **Shaping a Task** chip and the existing Project and Agent choices. Describe a rough idea or a clear one-liner. The
 Agent can ask questions or return a proposal with a title, goal, **Done when**
-checklist and suggested first step. Only **Create Task** on that card accepts
-it: Station saves the Goal sentence as the description, seeds the complete brief into the shared Task document with the accepting person's document authority, and links the shaping Session without assigning an Agent or execution Session. After Start, the conversation keeps the full chat height; **Stop shaping this Task** in More removes the mode. Shaping mode persists through clarifying questions until acceptance or mode removal. A reloaded accepted card offers **Open Task**. A failed seed shows a recovery error; retrying acceptance reuses the same Task and preserves subsequent document edits. Ordinary direct chat creates no Task.
+checklist and, more quietly, what it would start with. **Not now** folds the card to one line on this device, with **Show
+again**. Only **Create Task** on that card accepts it: Station saves the Goal sentence as the description, seeds the complete brief into the shared Task document with the accepting person's document authority, and links the chat, without assigning an Agent or execution Session. The person stays in the chat, and the card becomes **Task created** with **Open Task**. A chat of the Task's own Project also appears under **Linked chats**, where **Unlink** takes it out again. After Start, the conversation keeps the full chat height; **Stop shaping this Task** in More removes the mode. Shaping mode persists through clarifying questions until acceptance or mode removal. A reloaded accepted card offers **Open Task**. A failed seed shows a recovery error; retrying acceptance reuses the same Task and preserves subsequent document edits. Ordinary direct chat creates no Task.
 
-Choose **New Task from this** in a chat's More menu to prepare a shaping request
+Choose **Make this a Task** in a chat's More menu to prepare a shaping request
 in that conversation. Station keeps your unsent draft and staged files; if a
 turn is running, the request waits as a follow-up rather than steering it.
 Navigating away or changing Station while preparation is pending cancels the
 entry. Add any focus as your next chat message.
-**Add to Task** offers **New Task from this** even when no Tasks exist;
+**Add to Task** offers **Make this a Task** even when no Tasks exist;
 it shapes the selected answer or input in the same conversation. The chat and
 its existing answers remain available. An unavailable engine or malformed
 proposal remains a chat, without an accepted Task.
@@ -271,7 +269,7 @@ inspection paths; changed or missing bindings preserve the recorded identity
 without treating an old path as current authority. Dispatch has its own
 readiness, ownership, admission, and durable reservation checks; an uncertain
 remote start is not automatically safe to retry. See the
-[work board](../user/work-board.md) and [Session API](session-api.md).
+[Session API](session-api.md).
 
 A task can also be dispatched: assign an agent or a skill to it and send it into a session. A Session dispatched for a Task receives a Task brief with its first turn: the Task, its linked tracker item, any GitHub follow-ups recorded while the Task tracker follow-ups Feature Preview is on, the Task summary, standing decisions, open questions, recent dead ends and a line per Session of the Task that its owner may read, with what it has claimed, pinned by a digest. What agents, people or the tracker wrote is quoted, as data rather than instructions. With Task answer handoff enabled, a person answering an open question can include that answer in new Task sessions. While that preview is on, switching engines gives the successor the current Task brief on its first turn. A Session re-reads the brief with the Station Control `get_task_brief` tool. While it leads the Task, or was requested from the Task room, it rewrites the Task summary with `task_summary_update` and records a keyed decision, question or dead end with `task_record`. Every earlier revision is kept, and neither tool changes Task status or the Task document. An open question adds the Waiting on you flag until a person answers it. The Task stays in the group for its stored status. Opening a question as a non-lead Session, or answering one, also sends one message to the Task's lead Session through its conversation inbox: a new turn when it is idle, after its turn when it is busy, and nothing when the lead asked or answered it itself or has stopped. With the Task tracker follow-ups Feature Preview on, a GitHub comment or review by a repository owner, member or collaborator on the Task's followed items, or a failing check, sends the lead one such inbox message too; bots, other authors and comments made with the same GitHub account Station's `gh` uses never do (so on a single-user Station your own GitHub comments do not wake the lead; steer it in Station), with that account unknown only failing checks do, and a done or canceled Task wakes no one. A person can also start a Task from a GitHub issue on the Project's board; Station copies the issue's description and latest comments into the Task document. Task statuses follow a neutral work-item vocabulary (todo, ready, triage, in progress, blocked, review, verification, done), plus a canceled state for work abandoned before completion.
 
@@ -384,20 +382,15 @@ Third-party MCP servers are configured as integrations and can be attached to an
 
 ### Tool selection and approval
 
-Open an Agent's **Tools → Add tools** list. Each source shows where it came
+Open an Agent's **Tools** tab and choose **Add tool server**. Each source shows where it came
 from. Choose **Add**, or open a source to select individual actions. Click an
 action name for its description; approvals sit beside selected actions.
 **About this source** holds provenance and **Share with Projects**, which
 controls source availability across all Projects on this Station. External sources
 also offer **Check for new tools** and **Edit connection**; built-in sources do not. Station-classified reads
 default to Always allow; changes and unknown actions default to Ask me on
-Station and Claude. **Tool settings** holds harness options. **Browser access** is separate;
-**Workflow files** holds workflow editing. Browser delivery currently connects
-Claude Code to Station's Project browser; other engines show its unavailability. Changes apply to new chats.
-Claude and Codex can keep their configured harness MCP integrations while adding
-Station's selections. Claude also offers native on-demand tool loading. Generic
-connected engines receive whole integrations and disclose unsupported restrictions.
-The [Agent guide](../guides/agent-configuration.md#mcp-tool-configuration) owns setup and limits.
+Station and Claude: the action waits for your approval.
+Changes apply to new chats.
 
 Mutating tools remain subject to their authorization and approval rules.
 Inspect the specific tool result and the approval or execution evidence
@@ -405,6 +398,16 @@ available for that operation. A successful tool response alone does not prove
 that a Flow receipt was persisted or that a gate passed. See the
 [Session API](session-api.md) for the current request, decision, and evidence
 surfaces.
+
+### What each engine receives
+
+An engine's own tool servers have their own section, as do
+**Station's instructions** and **Browser tools**. Browser delivery currently connects
+Claude Code to Station's Project browser; other engines show its unavailability.
+Claude and Codex can keep their configured harness MCP integrations while adding
+Station's selections. Claude also offers native on-demand tool loading. Generic
+connected engines receive whole integrations and disclose unsupported restrictions.
+The [Agent guide](../guides/agent-configuration.md#mcp-tool-configuration) owns setup and limits.
 
 ## Trust, gates, evidence, and receipts
 
@@ -422,7 +425,7 @@ Flow process verdicts, Veritas readiness, and Surface trust-bundle semantics
 belong to their respective owners. Station consumes their published contracts
 alongside its own Session, Task, approval, and execution records. Keep those
 authorities distinct and report missing or stale evidence. See the
-[evidence context](../contexts/evidence-governance/CONTEXT.md).
+[evidence guide](../architecture/modules/verification-and-evidence.md#evidence-reviews-and-gates).
 
 ## Fleet inference across Stations
 
@@ -433,8 +436,8 @@ Contributing capacity is opt-in and off by default. A Station that opts in publi
 Fleet-enabled routing produces receipts describing considered candidates,
 exclusions, and observed outcomes; serving has a separate receipt owner.
 Snapshot loss or a receipt-write failure can leave a completed turn without a
-routing receipt, with a diagnostic naming the gap. The Monitoring surface
-renders retained routing and serving receipts. Their absence is not evidence
+routing receipt, with a diagnostic naming the gap. **Developer → Monitoring**
+shows retained routing and serving receipts. Their absence is not evidence
 that nothing ran. See the [Fleet API](api.md#fleet-inference) for authorization,
 request bounds, and serving limitations.
 
@@ -446,9 +449,9 @@ Station's core owns durable product and authorization behavior as well as runtim
 
 A plugin is manifest-driven and can declare layouts, Agents, MCP integrations, providers, knowledge namespaces, engine connections, branding, and settings. Declaring a contribution is not authority to activate it: validation, permissions, grants, and host admission apply. Plugin authors build on core capabilities through the public SDK and extension contracts. The default in-process host connects configuration, models, conversation lists and chat state to their core owners; host bindings do not grant extra authority. See the SDK reference for exact bindings, remaining gaps and isolated-frame limits.
 
-The registry is the unified place to browse and install agents, skills, integrations, and plugins (a plugin only with a person’s approval of its preview), with an install lifecycle that includes updates and removal. Installs can route through approval, because installing something is a platform mutation like any other.
+The registry is the catalogue behind the sources a Station uses, not a page of its own. People find apps in **Apps → Discover** and manage them in **Apps → Library**, browse skills in **Customize → Skills → Browse**, and add tool servers in **Customize → Tools**. There is no agent catalogue. Installing a plugin always needs a person who has approved its preview. Other additions can need approval too, because they change the Station.
 
-In Plugins, a partial update check lists the updates it found and offers a
+In **Apps → Library**, a partial update check lists the updates it found and offers a
 retry. An unavailable check gives no confirmation that updates are absent.
 Install previews and recovery reviews show the registry claim and pin for
 each dependency when Station has verified them. The installed view shows the

@@ -66,6 +66,8 @@ function DeletionList({
 }) {
   const id = useId();
   if (lines.length === 0) return null;
+  // Room for the numbers only where there are some.
+  const counted = lines.some(({ count }) => typeof count === 'number');
   return (
     <section aria-labelledby={id}>
       <h3 id={id} className="project-deletion__title">
@@ -73,8 +75,21 @@ function DeletionList({
       </h3>
       <ul className="project-deletion__lines">
         {lines.map(({ count, label, note }) => (
-          <li key={label} className="project-deletion__line">
-            <span className="project-deletion__count">{count ?? ''}</span>{' '}
+          <li
+            key={label}
+            className={
+              counted
+                ? 'project-deletion__line project-deletion__line--counted'
+                : 'project-deletion__line'
+            }
+          >
+            {counted && (
+              <>
+                <span className="project-deletion__count">
+                  {count ?? ''}
+                </span>{' '}
+              </>
+            )}
             <span>
               {count === null
                 ? `${label.charAt(0).toUpperCase()}${label.slice(1)}`
@@ -108,7 +123,7 @@ function ProjectDeletionSummary({
     );
   return facts ? (
     <div className="project-deletion">
-      <DeletionList title="Gone for good" lines={facts.gone} />
+      <DeletionList title={facts.goneTitle} lines={facts.gone} />
       <div className="project-deletion__side">
         <DeletionList title="Stays" lines={facts.stays} />
         <DeletionList title="Stops" lines={facts.stops} />
@@ -153,11 +168,9 @@ export function ProjectDeleteConfirm({
   const [accepted, setAccepted] = useState<string | null>(null);
   const counting = !preview.data && !preview.isError;
   const refusal = projectDeletionRefusal(preview.data ?? {});
+  const facts = preview.data && describeProjectDeletion(preview.data);
   const needsTick =
-    !counting &&
-    !refusal &&
-    (!preview.data ||
-      projectDeletionHasContent(describeProjectDeletion(preview.data)));
+    !counting && !refusal && (!facts || projectDeletionHasContent(facts));
   async function deleteProject() {
     setDeleteError(null);
     try {
@@ -187,7 +200,7 @@ export function ProjectDeleteConfirm({
                 disabled={deleteMutation.isPending}
                 onChange={(checked) => setAccepted(checked ? shown : null)}
               >
-                Delete all of this for good
+                {facts?.tick ?? 'Delete all of this for good'}
               </Checkbox>
             </div>
           )}

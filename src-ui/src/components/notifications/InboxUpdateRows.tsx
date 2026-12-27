@@ -1,5 +1,4 @@
 import type { PullRequestFeedbackAttentionItem } from '@kontourai/station-contracts/attention';
-import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
 import { useEngineSignInQuery } from '@kontourai/station-sdk/engine-sign-in';
 import { type ReactNode } from 'react';
@@ -9,6 +8,7 @@ import { explainSessionFailure, isFlowGateKind } from '../../utils/attention';
 import { navigateToAttentionTarget } from '../../utils/attentionOpen';
 import { attentionKindLabel } from '../../utils/notificationLabels';
 import { describeStationFailure } from '../../utils/stationFailure';
+import type { AnchoredMenuAction } from '../AnchoredMenuActions';
 import { GateReEvaluateAction } from '../attention/AttentionCard';
 import { SessionFailureFacts } from '../attention/SessionFailureFacts';
 import {
@@ -16,6 +16,7 @@ import {
   usePullRequestFeedbackChange,
 } from '../attention/usePullRequestFeedbackChange';
 import { Button } from '../Button';
+import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { ErrorState } from '../state';
 import { undoPendingAction } from '../undo/undoable-actions';
@@ -30,7 +31,6 @@ import { attentionKindMark, withEngineMark } from './inboxPresentation';
 import { NoticeAction } from './NoticeAction';
 import { NotificationHistoryItem, UpdateLink } from './NotificationHistoryItem';
 import { NotificationHistoryRow } from './NotificationHistoryRow';
-import type { RowMenuItem } from './RowMenu';
 import {
   isDeferredNotification,
   snoozeMenuItems,
@@ -67,7 +67,7 @@ export function InboxUpdateRows({
       return inlineUndo ? (
         <div className="notification-history__done" key={key}>
           <span className="notification-history__done-label" role="status">
-            {phase === 'pending' ? 'Marked done' : 'Saving…'}
+            {phase === 'pending' ? 'Marking done…' : 'Saving…'}
           </span>
           {phase === 'pending' && (
             <Button
@@ -85,7 +85,7 @@ export function InboxUpdateRows({
         </div>
       ) : null;
     }
-    const menuItems: RowMenuItem[] = [];
+    const menuItems: AnchoredMenuAction[] = [];
     if (completion.eligible(row)) {
       menuItems.push({
         id: 'dismiss',
@@ -216,7 +216,6 @@ export function InboxUpdateRows({
             <EngineSignInStep
               engine={failure.signInEngine}
               authority={authority}
-              onOpen={onOpen}
               fallback={next}
             />
           ) : (
@@ -264,7 +263,7 @@ function PullRequestFeedbackUpdate({
   item: PullRequestFeedbackAttentionItem;
   authority: Scope;
   context: readonly InboxContextPart[];
-  menuItems: readonly RowMenuItem[];
+  menuItems: readonly AnchoredMenuAction[];
   onOpen?: () => void;
   onManagementStart?: () => void;
 }) {
@@ -352,12 +351,10 @@ function PullRequestFeedbackUpdate({
 function EngineSignInStep({
   engine,
   authority,
-  onOpen,
   fallback,
 }: {
   engine: string;
   authority: Scope;
-  onOpen?: () => void;
   fallback: ReactNode;
 }) {
   const credential = ['codex', 'claude', 'muse'].includes(engine);
@@ -381,12 +378,7 @@ function EngineSignInStep({
       )
     : !signIn.isError && signIn.data?.allowed.signIn === true;
   return allowed && current ? (
-    <UpdateLink
-      href={`/customize/engines/${encodeURIComponent(engine)}`}
-      label={`Sign in to ${engineDisplayLabel(engine) ?? engine}`}
-      authority={authority}
-      onOpen={onOpen}
-    />
+    <EngineSignInButton engineId={engine} size="sm" fallback={fallback} />
   ) : (
     fallback
   );

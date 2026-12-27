@@ -24,7 +24,6 @@ import {
 import {
   lookupProcessBirthFingerprint,
   ownProcessBirthProbeSchedule,
-  WINDOWS_OWN_PROCESS_BIRTH_DEADLINE_MS,
 } from '../../packages/shared/src/process-identity.mjs';
 import { readServiceUpdateProgress } from '../../packages/shared/src/service-launcher-protocol.js';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
@@ -154,6 +153,7 @@ describe('the fixed service launcher (#2675 D)', { timeout: 90_000 }, () => {
     )) as LauncherModule;
     expect(launcher.DEFAULT_TIMINGS.stopGraceMs).toBe(65_000);
     expect(launcher.DEFAULT_TIMINGS.preparedTimeoutMs).toBe(240_000);
+    expect(launcher.DEFAULT_TIMINGS.trialLimitMs).toBe(4 * 60 * 60_000);
     expect(launcher.MAX_TRIAL_ATTEMPTS).toBe(2);
     expect(launcher.MAX_RESTORE_ATTEMPTS).toBe(3);
     // The unit's stop timeout covers the launcher's whole stop.
@@ -303,6 +303,78 @@ describe('the fixed service launcher (#2675 D)', { timeout: 90_000 }, () => {
     expect(readState(install)?.activeVersion).toBe('1.0.0');
   });
 
+  it('gives a trial that moves on its time, far past the limit: a large database update is no failure', async () => {
+    const { install, launcher } = await runningV1({ trial: 'slow' });
+    writeServiceUpdateRequest(install.installRoot, '1.1.0');
+    // Whoever waits can see how far it is.
+    await waitFor(
+      'a step',
+      () => {
+        const progress = readServiceUpdateProgress(install.installRoot);
+        return progress.state === 'updating' && (progress.at?.done ?? 0) > 0;
+      },
+      20_000,
+      diagnostics(install, launcher),
+    );
+    const update = await waitFor(
+      'the update to finish',
+      () => finished(install),
+      40_000,
+      diagnostics(install, launcher),
+    );
+    expect(update.status).toBe('committed');
+    expect(fixtureLog(install)).toContain('1.1.0 trial-slow');
+    // `current` moves right after the commit is recorded.
+    await waitFor(
+      'current to follow',
+      () => currentVersion(install) === '1.1.0',
+    );
+  });
+
+  it('goes back from a trial that moves on for too long in all, and says so', async () => {
+    const { install, launcher } = await runningV1(
+      { trial: 'slow' },
+      {},
+      {
+        STATION_LAUNCHER_TEST_TIMINGS: JSON.stringify({
+          ...TEST_TIMINGS,
+          trialLimitMs: 6_500,
+        }),
+      },
+    );
+    writeServiceUpdateRequest(install.installRoot, '1.1.0');
+    const update = await waitFor(
+      'the update to finish',
+      () => finished(install),
+      40_000,
+      diagnostics(install, launcher),
+    );
+    expect(update).toMatchObject({
+      status: 'rolled-back',
+      reason: 'prepared-timeout',
+      lastStart: expect.stringContaining('still starting after'),
+    });
+    expect(currentVersion(install)).toBe('1.0.0');
+  });
+
+  it('goes back from a trial that moved and then stands still', async () => {
+    const { install, launcher } = await runningV1({
+      trial: 'moves-then-hangs',
+    });
+    writeServiceUpdateRequest(install.installRoot, '1.1.0');
+    const update = await waitFor(
+      'the update to finish',
+      () => finished(install),
+      40_000,
+      diagnostics(install, launcher),
+    );
+    expect(update).toMatchObject({
+      status: 'rolled-back',
+      reason: 'prepared-timeout',
+    });
+    expect(currentVersion(install)).toBe('1.0.0');
+  });
+
   it("kills an old child that ignores TERM and runs its version's own stop before the backup", async () => {
     const { install, launcher } = await runningV1(
       { trial: 'prepare' },
@@ -324,6 +396,36 @@ describe('the fixed service launcher (#2675 D)', { timeout: 90_000 }, () => {
     expect(stop).toBeGreaterThan(ignored);
     expect(backup).toBeGreaterThan(stop);
     expect(launcher.output()).toContain('did not stop within');
+  });
+
+  it('says so while the earlier version does not answer, and forgets it afterwards', async () => {
+    const { install, launcher } = await runningV1(
+      { trial: 'prepare' },
+      { silentStop: true },
+    );
+    writeServiceUpdateRequest(install.installRoot, '1.1.0');
+    const silent = await waitFor(
+      'the silent stop in the record',
+      () => {
+        const update = readState(install)?.update;
+        return update?.at ? update : undefined;
+      },
+      30_000,
+      diagnostics(install, launcher),
+    );
+    expect(silent).toMatchObject({
+      status: 'pending',
+      phase: 'stopping',
+      at: { step: 'silent' },
+    });
+    const update = await waitFor(
+      'the update to finish',
+      () => finished(install),
+      30_000,
+      diagnostics(install, launcher),
+    );
+    expect(update.status).toBe('committed');
+    expect(update.at).toBeUndefined();
   });
 
   it('keeps the home owned by a live service for the whole window, so a desktop app would not start a sidecar', async () => {
@@ -472,6 +574,7 @@ describe('the fixed service launcher (#2675 D)', { timeout: 90_000 }, () => {
     expect(update).toMatchObject({
       status: 'failed',
       reason: 'backup-failed',
+      restored: 'not-needed',
       attempts: 0,
     });
     expect(launcher.output()).toContain('ENOSPC');
@@ -531,6 +634,40 @@ describe('a launcher killed after each durable write finishes the update (#2675 
     );
     return { install, recovered, update, crashed, schemaBefore, servingAgain };
   }
+
+  it('starts no earlier version again beside a record that says it is being stopped', async () => {
+    const { install, launcher } = await runningV1(
+      { trial: 'prepare' },
+      {},
+      { STATION_LAUNCHER_TEST_CRASH_AFTER: 'pending' },
+    );
+    writeServiceUpdateRequest(install.installRoot, '1.1.0');
+    expect((await launcher.exited).signal).toBe('SIGKILL');
+    // It died while the version it stopped didn't answer.
+    const { state: path } = serviceUpdatePaths(install.installRoot);
+    const left = readState(install)!;
+    expect(left.update).toMatchObject({ status: 'pending', phase: 'stopping' });
+    writeFileSync(
+      path,
+      JSON.stringify({
+        ...left,
+        update: { ...left.update, at: { step: 'silent' } },
+      }),
+    );
+    const before = fixtureLog(install).length;
+    const recovered = launch(install);
+    const update = await waitFor(
+      'the recovered update to finish',
+      () => finished(install),
+      60_000,
+      diagnostics(install, recovered),
+    );
+    expect(update).toMatchObject({ status: 'committed' });
+    expect(update.at).toBeUndefined();
+    const after = fixtureLog(install).slice(before);
+    expect(after).toContain('1.1.0 run trial');
+    expect(after).not.toContain('1.0.0 run active');
+  });
 
   it.each(['pending', 'backup', 'attempt', 'committed', 'current'])(
     'killed after %s: the trial is committed',
@@ -668,7 +805,12 @@ describe('the launcher lock survives reboots and pid reuse (#2675 D review F2)',
       ).toEqual(shared.attempts);
       expect(launcher.retryDelayMs).toBe(shared.retryDelayMs);
       // resolveOwnProcessIdentity's overall deadline, on every platform.
-      expect(launcher.deadlineMs).toBe(WINDOWS_OWN_PROCESS_BIRTH_DEADLINE_MS);
+      expect(launcher.deadlineMs).toBe(
+        shared.attempts.reduce(
+          (sum, { timeoutMs }) => sum + timeoutMs,
+          shared.retryDelayMs * (shared.attempts.length - 1),
+        ),
+      );
     }
     // Pinned literals beside the derived comparison.
     expect(ownBirthSchedule('win32')).toEqual({
@@ -863,6 +1005,11 @@ describe('an update keeps moving when its pieces fail (#2675 D review F1, F4-F7)
       fromVersion: '1.0.0',
       targetVersion: '1.1.0',
       reason: 'candidate-exited:3',
+      lastStart: 'The last start ended by itself.',
+      startedAt: expect.any(String),
+      backedUpAt: expect.any(String),
+      trialStartedAt: expect.any(String),
+      restored: 'no',
       restoreAttempts: 3,
       finishedAt: stuck.finishedAt,
     });
@@ -1037,6 +1184,7 @@ describe('an update keeps moving when its pieces fail (#2675 D review F1, F4-F7)
     expect(update).toMatchObject({
       status: 'failed',
       reason: 'backup-missing',
+      restored: 'no',
       attempts: 1,
     });
     await waitFor('v1 ready', () =>

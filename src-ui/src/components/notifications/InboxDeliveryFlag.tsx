@@ -80,13 +80,17 @@ export function InboxDeliveryFlag({
       }))}
       title={notificationSessionTitle(notification) ?? notification.title}
       checkable
-      checkTurn={(turn) =>
+      checkTurn={(turn, byItself) =>
         authority.isCurrent()
-          ? recheckOutboundTurn(turn.clientTurnId, {
-              station,
-              requestScope: authority,
-              conversationId: thread,
-            })
+          ? recheckOutboundTurn(
+              turn.clientTurnId,
+              {
+                station,
+                requestScope: authority,
+                conversationId: thread,
+              },
+              byItself,
+            )
           : Promise.resolve(undefined)
       }
     />

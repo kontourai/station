@@ -234,6 +234,7 @@ export interface ConversationDeliveryNotice {
   clientTurnId: string;
   text: string;
   description: string;
+  canRetry?: boolean;
   code?: string;
   environmentId?: string;
   diagnostic: string;

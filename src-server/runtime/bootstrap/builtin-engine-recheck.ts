@@ -20,22 +20,22 @@ interface CheckedEngineConnection {
 /**
  * Whether an engine that did not answer its check could still change which
  * engine runs the built-in Agent. While it could, nothing is adopted: naming
- * the engine that did answer would let a timeout choose for the person.
+ * the engine that did answer would let a timeout choose for the person. A
+ * choice already made waits for no answer; it stays, ready or not.
  */
 export function builtinEngineAwaitsCheck(
   explicitConnectionId: AppConfig['builtinAgentEngineConnectionId'],
   stationChatReady: boolean,
   connections: readonly CheckedEngineConnection[],
 ): boolean {
-  if (explicitConnectionId === null) return false;
-  const waiting = connections.filter(
-    (connection) => connection.enabled && connection.unverified,
-  );
-  if (explicitConnectionId !== undefined)
-    return waiting.some(({ id }) => id === explicitConnectionId);
-  if (stationChatReady) return false;
-  return waiting.some((connection) => {
-    if (!connection.capabilities.includes('agent-runtime')) return false;
+  if (explicitConnectionId !== undefined || stationChatReady) return false;
+  return connections.some((connection) => {
+    if (
+      !connection.enabled ||
+      !connection.unverified ||
+      !connection.capabilities.includes('agent-runtime')
+    )
+      return false;
     const matrix = resolveEngineCapabilityMatrix(connection.id, {
       type: connection.type,
       engineId: connection.engineId,

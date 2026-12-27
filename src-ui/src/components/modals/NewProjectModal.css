@@ -3,9 +3,11 @@
   inset: 0;
   z-index: var(--layer-dialog);
   display: flex;
-  align-items: center;
+  /* From one top edge: a taller source grows downwards, so the choice that was
+     pressed stays under the pointer. */
+  align-items: flex-start;
   justify-content: center;
-  padding: var(--k-space-5);
+  padding: max(var(--k-space-5), 12vh) var(--k-space-5) var(--k-space-5);
   background: var(--overlay-modal);
 }
 
@@ -199,13 +201,13 @@
   background: var(--st-overlay);
 }
 
-.new-project-modal__error {
-  padding: var(--k-space-3) var(--k-space-4);
-  border: 1px solid var(--error-border);
-  border-radius: 12px;
-  background: var(--error-bg);
-  color: var(--error-text);
-  font-size: var(--k-text-md);
+/* The line under the name. Its distance is its own, so that a notice in its
+   place keeps clear of the field's focus ring. */
+.new-project-modal__identity-row + .attached-notice {
+  margin-block-start: var(--k-space-2);
+}
+.new-project-modal__identity-row + .attached-notice .editor-field-hint {
+  margin-block-start: 0;
 }
 
 /* Field-level refusal (4-HOME-007/008): sits under the input it belongs to,
@@ -216,21 +218,9 @@
   font-size: var(--st-meta);
 }
 
-/* A refused duplicate name: the chip, then the free name to take instead. */
-.new-project-modal__name-taken {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-space-2);
-  margin: var(--k-space-1) 0 0;
-}
-
-/* The cached duplicate suspicion (4-HOME-007 review): a warning the user can
-   proceed past, not the red refusal above. */
-.new-project-modal__field-advisory {
-  margin: var(--k-space-1) 0 0;
-  color: var(--text-secondary);
-  font-size: var(--k-text-sm);
+/* Station didn't answer: said at the button that was pressed. */
+.new-project-modal__hint.new-project-modal__hint--failed {
+  color: var(--st-danger-ink);
 }
 
 @media (max-width: 780px) {
@@ -241,7 +231,6 @@
        paint form fields through the footer. Bind the panel to the
        overlay's definite content height; min-height:0 then lets the form's
        plain wrapper become the one bounded scrollport. */
-    height: auto;
     /* The shared mobile surface sets `max-height: 100% !important`; the sheet
        keeps a gap above it so the screen underneath still shows. */
     max-height: calc(100% - 2.5rem) !important;
@@ -262,19 +251,22 @@
     border-end-end-radius: 0;
   }
 
+  /* As tall for every source: a sheet grows upwards, away from the finger. */
+  .new-project-modal.responsive-surface-panel:has(
+    .new-project-modal__draft-scroll
+  ) {
+    block-size: 45rem;
+  }
+
   .new-project-modal__header {
     align-items: flex-start;
   }
+  /* Three icon tiles; what each one is stands under the choice itself. */
   .new-project-modal__intent-grid {
-    grid-template-columns: 1fr;
-  }
-
-  /* Once one is picked, the choices shrink to three icon tiles. */
-  .new-project-modal__intents--compact .new-project-modal__intent-grid {
     grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
     gap: var(--k-space-2);
   }
-  .new-project-modal__intents--compact .new-project-modal__intent {
+  .new-project-modal__intent {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "icon"
@@ -285,7 +277,7 @@
     padding-inline: var(--k-space-1);
     text-align: center;
   }
-  .new-project-modal__intents--compact .new-project-modal__intent small {
+  .new-project-modal__intent small {
     display: none;
   }
 
@@ -296,6 +288,14 @@
   .new-project-modal__hint {
     flex: 0 0 100%;
     min-inline-size: 0;
+    /* Free also when there is nothing to say. */
+    min-block-size: 1lh;
+  }
+
+  /* What can be done about the place has its own line, so a taken name moves
+     nothing. */
+  .new-project-modal__place-more {
+    flex-basis: 100%;
   }
 
   /* The footer's primary is Try again on a phone; the block keeps the rest. */
@@ -343,13 +343,43 @@
   transform: rotate(45deg);
 }
 
-.new-project-modal__name-input--derived {
-  background: var(--k-bg);
-}
-
 .new-project-modal__url-input,
 .new-project-modal__working-dir-input {
   font-family: var(--k-font-mono);
+}
+
+.new-project-modal__parent {
+  margin-block: var(--k-space-3) 0;
+}
+/* Where the folder goes: one line that stays while its words change. */
+.new-project-modal__place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--k-space-3);
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.new-project-modal__place > span {
+  min-width: 0;
+}
+.new-project-modal__place-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--k-space-2);
+}
+.new-project-modal__place .button {
+  padding-inline: 0;
+}
+.new-project-modal__place-path {
+  color: var(--k-text);
+  font-family: var(--k-font-mono);
+  overflow-wrap: anywhere;
+}
+.new-project-modal__place--problem {
+  color: var(--st-danger-ink);
 }
 
 .new-project-modal__detected {
@@ -427,6 +457,8 @@
 /* A failed clone is a block of its own beside the URL: left-aligned, with its
    icon beside the title, in the error tokens. */
 .new-project-modal__clone-failure {
+  /* It has a ground of its own, so its words keep off the edge. */
+  --empty-inset: var(--st-row-x);
   border: 1px solid var(--st-danger-ink);
   border-radius: var(--k-radius-md);
   background: var(--k-negative-soft);
@@ -452,8 +484,11 @@
 .new-project-modal__clone-failure .empty__action {
   grid-column: 2;
 }
+/* Below the words: beside them the row has no room left. */
 .new-project-modal__clone-failure .empty__action {
+  grid-row: 3;
   justify-self: stretch;
+  margin-inline-start: 0;
 }
 .new-project-modal .editor-input[aria-invalid="true"] {
   border-color: var(--st-danger-ink);

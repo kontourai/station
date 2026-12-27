@@ -30,13 +30,14 @@ import {
 } from '../../hooks/useScheduler';
 import { agentRunsOn } from '../../lib/agentRunsOn';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { AwaitedText } from '../../views/schedule/AwaitedText';
 import { automationDestination } from '../../views/schedule/automationRow';
 import { ScheduleReadBack } from '../../views/schedule/ScheduleReadBack';
 import { agentFixRoute } from '../AgentReadinessCell';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { InlineLink } from '../InlineLink';
-import { SkeletonBlock, SkeletonList } from '../state';
+import { SkeletonList } from '../state';
 import { WriteOutcome } from '../WriteOutcome';
 import { AgentPicker } from './AgentPicker';
 import { ChatName } from './ChatName';
@@ -66,6 +67,8 @@ import {
  * pointing at something that was not rendered.
  */
 const SUBMIT_BLOCKER_ID = 'schedule-submit-blocker';
+const OWN_CHAT_HINT =
+  'Each run is a message in a chat of its own, with its approvals.';
 const AGENT_CATALOG_ERROR_ID = 'schedule-agent-catalog-error';
 
 export type JobFormPrefill = Partial<{
@@ -485,7 +488,13 @@ export function JobFormModal({
   ]);
 
   const targetFromForm = (): SchedulerAutomationTarget | undefined => {
-    if (runIn === 'dedicated') return { kind: 'dedicated', agent: form.agent };
+    if (runIn === 'dedicated')
+      return {
+        // What this form doesn't show, such as its Project, stays as it is.
+        ...(job?.target?.kind === 'dedicated' ? targetOf(job) : {}),
+        kind: 'dedicated',
+        agent: form.agent,
+      };
     if (runIn === 'chat' && chatConversationId)
       return { kind: 'conversation', conversationId: chatConversationId };
     return undefined;
@@ -663,23 +672,27 @@ export function JobFormModal({
       initialFocusPolicy={!isEdit ? 'desktop' : 'panel'}
       footer={
         <>
-          <WriteOutcome
-            lead
-            id="schedule-create-outcome"
-            state={create.state}
-            onCheck={
-              interactionDisabled ? undefined : () => void create.check()
-            }
-            onRetry={
-              interactionDisabled ? undefined : () => void create.retry()
-            }
-            onFix={fillSuggestedName}
-          />
-          {submitBlocker && (
-            <span id={SUBMIT_BLOCKER_ID} className="schedule__submit-hint">
-              {submitBlocker}
-            </span>
-          )}
+          {/* Always there: on a phone it is a row above the buttons, and they
+              must not move when it has something to say. */}
+          <span className="schedule__submit-lead">
+            <WriteOutcome
+              lead
+              id="schedule-create-outcome"
+              state={create.state}
+              onCheck={
+                interactionDisabled ? undefined : () => void create.check()
+              }
+              onRetry={
+                interactionDisabled ? undefined : () => void create.retry()
+              }
+              onFix={fillSuggestedName}
+            />
+            {submitBlocker && (
+              <span id={SUBMIT_BLOCKER_ID} className="schedule__submit-hint">
+                {submitBlocker}
+              </span>
+            )}
+          </span>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
@@ -739,8 +752,9 @@ export function JobFormModal({
               {userFacingErrorMessage(setupError)}
             </span>
           ) : null}
-          {(!agentsSettled || runInPending) && (
-            <SkeletonList count={1} label="Loading agents" />
+          {/* Until then the picker isn't here to say it itself. */}
+          {runInPending && (
+            <SkeletonList count={1} compact label="Loading agents" />
           )}
           {agentsFailed && (
             <span className="schedule__field-error" id={AGENT_CATALOG_ERROR_ID}>
@@ -763,7 +777,7 @@ export function JobFormModal({
             </span>
           )}
           {waitingForChatAgent && (
-            <SkeletonList count={1} label="Finding this chat’s agent" />
+            <SkeletonList count={1} compact label="Finding this chat’s agent" />
           )}
           {!job?.monitor &&
             !isChat &&
@@ -814,6 +828,11 @@ export function JobFormModal({
                   )}
               </div>
             )}
+          {!isChat && !runsOn && !agentsSettled && !job?.monitor && (
+            <span className="schedule__field-hint">
+              <AwaitedText likely="Runs on Station. Change in Customize › Agents" />
+            </span>
+          )}
           {!isChat && runsOn && !job?.monitor && !waitingForChatAgent && (
             <span className="schedule__field-hint">
               Runs on {runsOn}.{' '}
@@ -848,7 +867,18 @@ export function JobFormModal({
               {automationDestination(job)}
             </span>
           ) : runInPending ? (
-            <SkeletonBlock count={2} label="Loading where results go" />
+            // Almost always the answer, but not shown as one before it is.
+            <>
+              <span className="schedule__readonly-value">
+                <AwaitedText
+                  label="Loading where results go"
+                  likely="Its own chat"
+                />
+              </span>
+              <span className="schedule__field-hint">
+                <AwaitedText likely={OWN_CHAT_HINT} />
+              </span>
+            </>
           ) : runIn === 'project' ? (
             <span className="schedule__readonly-value">
               A new task in {project?.name ?? 'its project'}
@@ -880,9 +910,7 @@ export function JobFormModal({
                 <span className="schedule__readonly-value">Its own chat</span>
               )}
               <span className="schedule__field-hint">
-                {isChat
-                  ? 'Each run is a message in this chat.'
-                  : 'Each run is a message in a chat of its own, with its approvals.'}
+                {isChat ? 'Each run is a message in this chat.' : OWN_CHAT_HINT}
               </span>
             </>
           )}

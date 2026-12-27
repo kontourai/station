@@ -150,8 +150,9 @@ searching the inbox for it and choosing **Reopen** under **Marked done**.
 Mark done does not stop work or delete conversation history. Mark done on the
 inbox page, a phone bulk Mark done and Discard draft use the same one notice.
 The bell popover's per-row Undo is a button in the row and does not answer
-**⌘Z**. Changing Station
-closes the notice, so its Undo is not offered for another Station.
+**⌘Z**. Closing or reloading the page finishes a Board or Inbox change that is
+still waiting. Changing Station cancels that change. The notice for
+a conversation marked done only closes, and the conversation stays done.
 
 A key saved for the removed **Undo inbox dismissal** command no longer does
 anything; rebind **Undo last action** in Keyboard shortcuts instead.
@@ -162,7 +163,8 @@ The registry orders matching shortcuts by priority, then registry order.
 It checks the registered `when` expression and current input/modal state before
 running a handler. An active modal suppresses global registry shortcuts,
 with the exception of **Quit Station** on Windows and Linux desktop. Escape
-and chat shortcuts have additional input-ownership rules. A visible
+and chat shortcuts have additional input-ownership rules: Escape goes up a level
+from the page itself, never from inside a panel beside or below it. A visible
 row or saved binding does not bypass those conditions or a browser-reserved key.
 A handler that returns `false` declines the key: it is not prevented, the next
 matching shortcut is tried, and otherwise the browser keeps it. The Coding

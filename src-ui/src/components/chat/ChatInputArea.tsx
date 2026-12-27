@@ -1,5 +1,9 @@
 import type { ChatSendMode } from '@kontourai/station-contracts/account-preferences';
-import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import {
+  type EngineId,
+  isDetectedEngineApp,
+  parseEngineId,
+} from '@kontourai/station-contracts/agent-identity';
 import type {
   AcpApprovalControl,
   ToolPolicyDelivery,
@@ -90,6 +94,7 @@ import { PENDING_START_DRAFT_REASON } from '../chat-start/startChatSelection';
 import { ConversationManagedPolicyProvider } from '../conversation/ConversationConnectionContext';
 import { ConversationStopControl } from '../conversation/ConversationStopControl';
 import { AgentIcon } from '../icons/AgentIcon';
+import { sameEngineMark } from '../icons/BrandIcon';
 import {
   CloseGlyph,
   SendGlyph,
@@ -521,7 +526,7 @@ interface ChatInputAreaProps {
   /** The visible, context-preserving Agent handoff entry point. */
   agentLabel?: string;
   agentIcon?: React.ReactNode;
-  agentIconEngine?: string;
+  agentIconEngine?: EngineId;
   /**
    * How the Agent is reached ("via model-proxy (home-server)"), when it is
    * not direct. Kept apart from the name so a narrow composer drops it first
@@ -535,7 +540,7 @@ interface ChatInputAreaProps {
   workspaceRefused?: boolean;
   /**
    * The server refused this caller a send here: the disabled composer shows
-   * no "Type a message" placeholder (its `sendBlockedReason` says why).
+   * no "Write a message" placeholder (its `sendBlockedReason` says why).
    */
   sendRefused?: boolean;
   /** A record may continue into a new owned chat instead of replying here. */
@@ -1555,7 +1560,7 @@ function ChatInputAreaContent({
   // chat flips between hints while its first turn starts). Send's disabled
   // state still says a draft waits; `/` still opens commands.
   const placeholder =
-    (childReply ? 'Type a message…' : undefined) ??
+    (childReply ? 'Write a message…' : undefined) ??
     submitAction?.placeholder ??
     (sendRefused
       ? ''
@@ -1584,10 +1589,10 @@ function ChatInputAreaContent({
               : phoneCompact
                 ? // A phone's field is too narrow for the hints, and its +
                   // menu lists files and commands.
-                  'Type a message…'
+                  'Write a message…'
                 : mentionAutocompleteAvailable
-                  ? 'Type a message — @ to mention, / for commands…'
-                  : 'Type a message — / for commands…');
+                  ? 'Write a message — @ to mention, / for commands…'
+                  : 'Write a message — / for commands…');
   const modelPickerOpen =
     modelQuery !== null &&
     (Boolean(pendingModel) || !input.startsWith('/model '));
@@ -2305,6 +2310,11 @@ function ChatInputAreaContent({
       models: baseModels,
     },
   ];
+  const currentEntry = entries.find((entry) => entry.slug === currentAgentSlug);
+  const commandEntries =
+    currentEntry && isDetectedEngineApp(currentEntry)
+      ? [currentEntry]
+      : entries;
   const selectedModel = baseModels.find(
     (entry) =>
       entry.id === (currentModel || agentDefaultModel) &&
@@ -2887,7 +2897,7 @@ function ChatInputAreaContent({
                 listboxId={menuListboxId}
                 keyboardController={menuKeyboardController}
                 onActiveDescendantChange={setMenuActiveDescendant}
-                models={entries.flatMap((entry) =>
+                models={commandEntries.flatMap((entry) =>
                   entry.models.map((route) => ({
                     ...route,
                     agentSlug: entry.slug,
@@ -3482,7 +3492,7 @@ function ChatInputAreaContent({
                 buttonRef={modelButtonRef}
                 agentMark={agentIcon}
                 engineId={
-                  agentIcon && agentIconEngine === sessionEngineId
+                  agentIcon && sameEngineMark(agentIconEngine, sessionEngineId)
                     ? undefined
                     : sessionEngineId
                 }

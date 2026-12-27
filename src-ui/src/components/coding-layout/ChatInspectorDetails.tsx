@@ -17,6 +17,7 @@ import {
 } from '@kontourai/station-sdk/engine-accounts';
 import type { StationConnection } from '../../connections/station-connection';
 import type { ChatSession } from '../../types';
+import { branchHeading, branchLabel } from '../../utils/branchLabel';
 import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import type { SessionContextCardProps } from '../chat-dock/SessionContextCard';
@@ -59,6 +60,7 @@ export interface ChatInspectorData {
   engine?: string;
   provider?: string;
   model?: string;
+  modelId?: string;
   effort?: string;
   where?: string;
   since?: string | number;
@@ -277,7 +279,7 @@ function Running({
     },
   ].filter(({ value }) => Boolean(value));
   const project = details.workspace?.projectName;
-  const branch = git?.isRepo && git.branch;
+  const branch = git?.isRepo && branchLabel(git);
   return (
     <>
       {title && (
@@ -289,7 +291,7 @@ function Running({
             fallback={<EngineGlyph />}
           />
           <div>
-            <strong>{title}</strong>
+            <strong title={data.modelId}>{title}</strong>
             <p>
               {subtitle && <span>{subtitle}</span>}
               {subtitle && data.effort && ' · '}
@@ -341,7 +343,7 @@ function Running({
             <div>
               <dt>
                 <BranchGlyph />
-                <span className="sr-only">Branch</span>
+                <span className="sr-only">{branchHeading(git)}</span>
               </dt>
               <dd>
                 <code>{branch}</code>

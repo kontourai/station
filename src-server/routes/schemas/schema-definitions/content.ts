@@ -233,9 +233,13 @@ export const projectCreateSchema = z
   .object({
     name: z.string().min(1),
     slug: z.string().optional(),
+    /** `slug` was only made from the name: another one will do. */
+    slugFromName: z.boolean().optional(),
     icon: projectIconSchema,
     iconDisabled: z.boolean().optional(),
     workingDirectory: z.string().optional(),
+    /** Without a folder of its own: where Station makes one. */
+    parentDirectory: z.string().min(1).max(4096).optional(),
     repositoryAcquisitionId: z.string().uuid().optional(),
     creationRequestId: z.string().uuid().optional(),
     personalLayouts: z

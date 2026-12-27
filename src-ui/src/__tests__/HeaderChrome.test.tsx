@@ -16,8 +16,12 @@ vi.mock('../components/header/HeaderActions', () => ({
   HeaderActions: () => null,
 }));
 
+const listLoaded = vi.hoisted(() => ({ value: true }));
 vi.mock('../contexts/ProjectsContext', () => ({
-  useProjects: () => ({ projects: [{ slug: 'demo', name: 'Demo Project' }] }),
+  useProjects: () => ({
+    projects: listLoaded.value ? [{ slug: 'demo', name: 'Demo Project' }] : [],
+    isConfirmedLoaded: listLoaded.value,
+  }),
 }));
 
 let productName = 'Station';
@@ -55,6 +59,7 @@ vi.mock('../components/header/useHeaderViewModel', () => ({
 }));
 
 import { Header } from '../components/header/Header';
+import { getHeaderBreadcrumb } from '../components/header/utils';
 import { MOBILE_NAVIGATION_RETURN_KEY } from '../hooks/sectionFocusIntent';
 
 /**
@@ -132,18 +137,18 @@ describe('Header chrome accessibility', () => {
     },
   );
 
-  test('a section breadcrumb with a route behind it is a keyboard link', async () => {
-    breadcrumb = {
-      section: 'Agents',
-      view: { type: 'agent-edit', slug: 'a1' },
-    };
+  test('every breadcrumb with a route behind it is a keyboard link', async () => {
+    // What the app hands to the bar for an agent whose name isn't known yet.
+    breadcrumb = getHeaderBreadcrumb({ type: 'agent-edit', slug: 'a1' });
     render(<Header onNavigate={onNavigate} />);
 
-    const crumb = await screen.findByRole('link', { name: 'Agents' });
-    expect(crumb.getAttribute('role')).toBe('link');
+    const agents = await screen.findByRole('link', { name: 'Agents' });
+    fireEvent.keyDown(agents, { key: 'Enter' });
+    expect(onNavigate).toHaveBeenLastCalledWith({ type: 'agents' });
 
-    fireEvent.keyDown(crumb, { key: 'Enter' });
-    expect(onNavigate).toHaveBeenCalledWith({ type: 'agents' });
+    const section = screen.getByRole('link', { name: 'Customize' });
+    fireEvent.keyDown(section, { key: 'Enter' });
+    expect(onNavigate).toHaveBeenLastCalledWith({ type: 'customize' });
   });
 
   test('a section breadcrumb with NO route is plain text — no role, no tab stop', async () => {
@@ -166,4 +171,33 @@ test('the header names the Project and opens its Overview by slug', async () => 
     type: 'project',
     slug: 'demo',
   });
+});
+
+test('a Project that is not in the list has neither its slug nor an empty link in the bar', async () => {
+  breadcrumb = { projectSlug: 'demo' };
+  const { container, rerender } = render(<Header onNavigate={onNavigate} />);
+  await screen.findByRole('link', { name: 'Demo Project' });
+  breadcrumb = { projectSlug: 'unknown-fixture' };
+  rerender(<Header onNavigate={onNavigate} />);
+  expect(container.querySelector('.app-toolbar__breadcrumb')).toBeNull();
+  expect(container.textContent).not.toContain('unknown-fixture');
+});
+
+test('until the list answers, the bar keeps the name’s place without showing the slug', async () => {
+  listLoaded.value = false;
+  try {
+    breadcrumb = { projectSlug: 'demo' };
+    const { container, rerender } = render(<Header onNavigate={onNavigate} />);
+    const trail = container.querySelector<HTMLElement>(
+      '.app-toolbar__breadcrumb',
+    );
+    expect(trail?.style.visibility).toBe('hidden');
+    expect(screen.queryByRole('link', { name: 'demo' })).toBeNull();
+    listLoaded.value = true;
+    rerender(<Header onNavigate={onNavigate} />);
+    await screen.findByRole('link', { name: 'Demo Project' });
+    expect(trail?.style.visibility).toBe('');
+  } finally {
+    listLoaded.value = true;
+  }
 });

@@ -390,3 +390,248 @@ describe('chatDraftsStore', () => {
     }
   });
 });
+
+describe('forgetChatQuotes', () => {
+  beforeEach(() => localStorage.clear());
+
+  const terminalQuote = (origin: string, excerpt: string) => ({
+    version: 1 as const,
+    kind: 'terminal' as const,
+    origin,
+    cwd: '/private/work/secret',
+    excerpt,
+  });
+
+  test("a refusal drops the refusing Station's quotes, keeps words and other Stations'", async () => {
+    vi.resetModules();
+    const { chatDraftsStore: chat } = await import(
+      '../contexts/chat-drafts-store'
+    );
+    const { forgetChatQuotes } = await import('../lib/forgetChatQuotes');
+    const A = 'http://station-a.test';
+    const B = 'http://station-b.test';
+    // One draft with the person's words plus a quote from each Station.
+    chat.set('chat-1', 'my own words');
+    chat.addQuote('chat-1', terminalQuote(A, 'secret A output'));
+    chat.addQuote('chat-1', terminalQuote(B, 'B output'));
+    // A second draft that is only the refusing Station's quote.
+    chat.addQuote('chat-2', terminalQuote(A, 'only A'));
+
+    forgetChatQuotes(A);
+
+    // The person's words stay; A's quote is gone; B's stays.
+    expect(chat.get('chat-1')).toBe('my own words');
+    const kept = chat.getQuotes('chat-1');
+    expect(kept.map((q) => (q as { excerpt: string }).excerpt)).toEqual([
+      'B output',
+    ]);
+    // The quote-only draft is removed entirely.
+    expect(chat.hasDraft('chat-2')).toBe(false);
+
+    // It persisted: a fresh tab sees the same.
+    vi.resetModules();
+    const { chatDraftsStore: reopened } = await import(
+      '../contexts/chat-drafts-store'
+    );
+    expect(reopened.get('chat-1')).toBe('my own words');
+    expect(reopened.getQuotes('chat-1')).toHaveLength(1);
+    expect(reopened.hasDraft('chat-2')).toBe(false);
+  });
+
+  test('with storage full, words held only in memory outlast another Station’s refusal', async () => {
+    vi.resetModules();
+    const { chatDraftsStore: chat } = await import(
+      '../contexts/chat-drafts-store'
+    );
+    const { forgetChatQuotes } = await import('../lib/forgetChatQuotes');
+    const B = 'http://station-b.test';
+    chat.set('chat-1', 'saved before');
+    const full = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new DOMException('full', 'QuotaExceededError');
+      });
+    try {
+      chat.set('chat-1', 'the newer words');
+      chat.addQuote('chat-1', terminalQuote(B, 'B output'));
+      chat.addQuote('chat-1', terminalQuote('http://station-a.test', 'A'));
+      chat.set('chat-2', 'never saved');
+      forgetChatQuotes(B);
+    } finally {
+      full.mockRestore();
+    }
+    expect(chat.get('chat-1')).toBe('the newer words');
+    expect(chat.get('chat-2')).toBe('never saved');
+    expect(
+      chat.getQuotes('chat-1').map((q) => (q as { excerpt: string }).excerpt),
+    ).toEqual(['A']);
+  });
+
+  test('a quote whose origin cannot be read is removed on a refusal', async () => {
+    vi.resetModules();
+    const { chatDraftsStore: chat } = await import(
+      '../contexts/chat-drafts-store'
+    );
+    chat.set('chat-3', 'words');
+    chat.addQuote('chat-3', terminalQuote('http://a.test', 'a'));
+    // Corrupt the stored quote so its origin cannot be parsed.
+    const raw = JSON.parse(
+      localStorage.getItem('station:chat-drafts:v1') || '{}',
+    );
+    raw.sessions['chat-3'].quotes = [{ garbage: true }];
+    localStorage.setItem('station:chat-drafts:v1', JSON.stringify(raw));
+
+    vi.resetModules();
+    const { chatDraftsStore: reopened } = await import(
+      '../contexts/chat-drafts-store'
+    );
+    const { forgetChatQuotes: forget } = await import(
+      '../lib/forgetChatQuotes'
+    );
+    forget('http://other.test');
+    expect(reopened.get('chat-3')).toBe('words');
+    expect(reopened.getQuotes('chat-3')).toHaveLength(0);
+  });
+
+  test('drafts kept under "Saved drafts" lose its quotes too, and keep words and files', async () => {
+    vi.resetModules();
+    const { portableDraftsStore: saved } = await import(
+      '../contexts/portable-drafts-store'
+    );
+    const { forgetChatQuotes, hasChatQuotesFrom } = await import(
+      '../lib/forgetChatQuotes'
+    );
+    const A = 'http://station-a.test';
+    const B = 'http://station-b.test';
+    const file = {
+      id: 'file-1',
+      name: 'notes.txt',
+      type: 'text/plain',
+      size: 5,
+      data: 'data:text/plain;base64,aGVsbG8=',
+    };
+    await saved.stash('Words', 'my own words', [file], undefined, [
+      terminalQuote(A, 'secret A output'),
+      terminalQuote(B, 'B output'),
+    ]);
+    await saved.stash('Only a quote', '', [], undefined, [
+      terminalQuote(A, 'only A'),
+    ]);
+    await saved.stash('File and quote', '', [file], undefined, [
+      terminalQuote(A, 'beside a file'),
+    ]);
+    expect(hasChatQuotesFrom(A)).toBe(true);
+
+    forgetChatQuotes(A);
+
+    const left = [
+      { name: 'File and quote', text: '', attachments: [file], quotes: [] },
+      {
+        name: 'Words',
+        text: 'my own words',
+        attachments: [file],
+        quotes: [terminalQuote(B, 'B output')],
+      },
+    ];
+    expect(saved.getSnapshot()).toMatchObject(left);
+    expect(hasChatQuotesFrom(A)).toBe(false);
+    expect(hasChatQuotesFrom(B)).toBe(true);
+
+    // Nothing of that Station is left in storage, and a fresh tab agrees.
+    const stored = localStorage.getItem('station:chat-drafts:v1') ?? '';
+    expect(stored).not.toContain(A);
+    expect(stored).not.toContain('only A');
+    vi.resetModules();
+    const { portableDraftsStore: reopened } = await import(
+      '../contexts/portable-drafts-store'
+    );
+    expect(reopened.getSnapshot()).toMatchObject(left);
+  });
+
+  const excerpt = (origin: string, id: string) => ({
+    version: 2 as const,
+    kind: 'citation' as const,
+    id,
+    origin,
+    source: 'answer' as const,
+    sessionId: 'session-a',
+    turnId: 'turn-a',
+    messageId: 'answer-a',
+    revision: 'a'.repeat(64),
+    text: `answer of ${id}`,
+    prefix: 'before ',
+    suffix: ' after',
+    start: 7,
+  });
+
+  test('an answer excerpt goes with its marker in the text', async () => {
+    vi.resetModules();
+    const { chatDraftsStore: chat } = await import(
+      '../contexts/chat-drafts-store'
+    );
+    const { portableDraftsStore: saved } = await import(
+      '../contexts/portable-drafts-store'
+    );
+    const { forgetChatQuotes } = await import('../lib/forgetChatQuotes');
+    const A = 'http://station-a.test';
+    const B = 'http://station-b.test';
+    const only = '@[q:1|quotea1] ';
+    const words = 'Compare @[q:1|quotea1] with @[q:2|quoteb1] please';
+    chat.set('only', only);
+    chat.addQuote('only', excerpt(A, 'quotea1'));
+    chat.set('words', words);
+    chat.addQuote('words', excerpt(A, 'quotea1'));
+    chat.addQuote('words', excerpt(B, 'quoteb1'));
+    await saved.stash('Only', only, [], undefined, [excerpt(A, 'quotea1')]);
+    await saved.stash('Words', words, [], undefined, [
+      excerpt(A, 'quotea1'),
+      excerpt(B, 'quoteb1'),
+    ]);
+
+    forgetChatQuotes(A);
+
+    const left = {
+      text: 'Compare with @[q:2|quoteb1] please',
+      quotes: [excerpt(B, 'quoteb1')],
+    };
+    expect(Object.keys(chat.getSnapshot())).toEqual(['words']);
+    expect(chat.getSnapshot().words).toMatchObject(left);
+    expect(saved.getSnapshot()).toHaveLength(1);
+    expect(saved.getSnapshot()[0]).toMatchObject({ name: 'Words', ...left });
+    expect(localStorage.getItem('station:chat-drafts:v1')).not.toContain(
+      'quotea1',
+    );
+  });
+
+  test('with storage full, saved drafts lose its quotes on the page, and in storage at the next refusal', async () => {
+    vi.resetModules();
+    const { portableDraftsStore: saved } = await import(
+      '../contexts/portable-drafts-store'
+    );
+    const { forgetChatQuotes, hasChatQuotesFrom } = await import(
+      '../lib/forgetChatQuotes'
+    );
+    const A = 'http://station-a.test';
+    await saved.stash('Words', 'my own words', [], undefined, [
+      terminalQuote(A, 'secret A output'),
+    ]);
+    const full = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new DOMException('full', 'QuotaExceededError');
+      });
+    try {
+      forgetChatQuotes(A);
+    } finally {
+      full.mockRestore();
+    }
+    expect(saved.getSnapshot()).toMatchObject([
+      { text: 'my own words', quotes: [] },
+    ]);
+    // Storage still has it, so the next refusal finds it and tries again.
+    expect(hasChatQuotesFrom(A)).toBe(true);
+    forgetChatQuotes(A);
+    expect(hasChatQuotesFrom(A)).toBe(false);
+    expect(localStorage.getItem('station:chat-drafts:v1')).not.toContain(A);
+  });
+});

@@ -10,16 +10,25 @@ import {
   useQueryClient,
   useSessionRelationsQuery,
 } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  setTaskProposalDeclined,
+  taskProposalDeclined,
+} from '../../lib/task-proposal-answer';
+import {
+  CREATE_TASK_LABEL,
+  describeStationFailure,
+  describeTaskProposalFailure,
+} from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { TrackerBrand } from '../icons/TrackerBrand';
 import { LazyTaskMarkdown } from '../LazyTaskMarkdown';
 import { ErrorState } from '../state';
+import { LiveStatusGlyph } from '../status/LiveStatusGlyph';
 import { TaskProposalDetails } from './TaskProposalDetails';
 import './TaskShaping.css';
 
@@ -68,12 +77,24 @@ export function TaskProposalCard({
   )?.sourceId;
   const taskId = acceptedId ?? priorId;
   const [failure, setFailure] = useState<string>();
+  const [declined, setDeclined] = useState(() =>
+    taskProposalDeclined(sessionId, turnId),
+  );
+  // Its own buttons go when the card is answered, so focus follows the answer.
+  const next = useRef<HTMLButtonElement>(null);
+  const answered = useRef(false);
+  useEffect(() => {
+    if (!answered.current) return;
+    answered.current = false;
+    next.current?.focus({ preventScroll: true });
+  });
+  function decline(value: boolean) {
+    answered.current = true;
+    setTaskProposalDeclined(sessionId, turnId, value);
+    setDeclined(value);
+  }
   async function accept() {
-    if (create.isPending) return;
-    if (taskId) {
-      navigate(`/tasks/${encodeURIComponent(taskId)}`);
-      return;
-    }
+    if (create.isPending || taskId) return;
     if (!selectedProject || needsSource) return;
     setFailure(undefined);
     const brief = taskProposalBrief(proposal);
@@ -95,6 +116,7 @@ export function TaskProposalCard({
           ? { githubIssueImport: true as const, workItemRef: issueRef }
           : {}),
       });
+      answered.current = true;
       setAcceptedId(task.id);
       for (const [key, chat] of Object.entries(
         activeChatsStore.getSnapshot(),
@@ -114,7 +136,6 @@ export function TaskProposalCard({
         exact: true,
         refetchType: 'all',
       });
-      navigate(`/tasks/${encodeURIComponent(task.id)}`);
     } catch (error) {
       if (
         error instanceof StationHttpError &&
@@ -144,28 +165,56 @@ export function TaskProposalCard({
           ? (error.details as { taskId: string }).taskId
           : undefined;
       if (createdTaskId) setAcceptedId(createdTaskId);
-      setFailure(
-        error instanceof StationHttpError && error.status === 409
-          ? "This proposal no longer matches the agent's answer. Ask the agent for a fresh proposal."
-          : error instanceof StationHttpError &&
-              (error.code === 'task-document-full' ||
-                error.code === 'revision-history-full')
-            ? // The server's own words carry its capacity figure (#4007);
-              // retrying cannot help, so no retry is promised.
-              error.message
-            : 'Task creation or brief saving did not finish. Your proposal is kept. Retry Create Task to finish saving; an existing Task will be reused.',
-      );
+      setFailure(describeTaskProposalFailure(error));
     }
   }
+  if (taskId)
+    return (
+      <section
+        className="task-proposal task-proposal--created"
+        aria-label="Task proposal"
+      >
+        <p className="task-proposal__answer" role="status">
+          <LiveStatusGlyph kind="done" />
+          <span>
+            Task created: <strong>{proposal.title}</strong>
+          </span>
+        </p>
+        <Button
+          ref={next}
+          variant="secondary"
+          size="sm"
+          onClick={() => navigate(`/tasks/${encodeURIComponent(taskId)}`)}
+        >
+          Open Task
+        </Button>
+        {failure && <ErrorState variant="compact" title={failure} />}
+      </section>
+    );
+  if (declined)
+    return (
+      <section
+        className="task-proposal task-proposal--declined"
+        aria-label="Task proposal"
+      >
+        <p className="task-proposal__answer">
+          <span>Not a Task for now: {proposal.title}</span>
+        </p>
+        <Button
+          ref={next}
+          variant="ghost"
+          size="sm"
+          onClick={() => decline(false)}
+        >
+          Show again
+        </Button>
+      </section>
+    );
   return (
     <section className="task-proposal" aria-label="Task proposal">
-      <span className="task-proposal__eyebrow">
-        {taskId
-          ? 'Task proposal · Accepted'
-          : 'Task proposal · Review before creating'}
-      </span>
+      <span className="task-proposal__eyebrow">Make this a Task?</span>
       <TaskProposalDetails proposal={proposal} Text={LazyTaskMarkdown} />
-      {!taskId && issueRef && (
+      {issueRef && (
         <div>
           {mismatch && (
             <p>
@@ -200,7 +249,7 @@ export function TaskProposalCard({
           )}
         </div>
       )}
-      {!taskId && importEnabled && projectId && !!relations.error && (
+      {importEnabled && projectId && !!relations.error && (
         <ErrorState
           variant="compact"
           title="Couldn’t check the original issue"
@@ -225,20 +274,34 @@ export function TaskProposalCard({
           </select>
         </label>
       )}
-      <p className="task-proposal__note">
-        Your chat stays as it is. Creating keeps this brief and links the
-        conversation.
-      </p>
-      {failure && <p role="alert">{failure}</p>}
-      <Button
-        variant="primary"
-        disabled={(!selectedProject || needsSource) && !taskId}
-        pending={create.isPending}
-        pendingLabel="Creating Task…"
-        onClick={() => void accept()}
-      >
-        {taskId ? 'Open Task' : 'Create Task'}
-      </Button>
+      {failure && <ErrorState variant="compact" title={failure} />}
+      <div className="task-proposal__foot">
+        {!failure && (
+          <span className="task-proposal__note">
+            {projectId && projectId === selectedProject
+              ? 'This chat goes on and is linked to the Task.'
+              : 'This chat goes on.'}
+          </span>
+        )}
+        <div className="task-proposal__actions">
+          <Button
+            ref={next}
+            disabled={create.isPending}
+            onClick={() => decline(true)}
+          >
+            Not now
+          </Button>
+          <Button
+            variant="primary"
+            disabled={!selectedProject || needsSource}
+            pending={create.isPending}
+            pendingLabel="Creating Task…"
+            onClick={() => void accept()}
+          >
+            {CREATE_TASK_LABEL}
+          </Button>
+        </div>
+      </div>
     </section>
   );
 }

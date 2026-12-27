@@ -1,3 +1,4 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import { pullRequestFeedbackKey as pullKey } from '@kontourai/station-contracts/pull-request-feedback';
 import {
   pullSignal,
@@ -53,7 +54,8 @@ export type WorkGroup = {
 };
 export type WorkView = 'all' | 'attention' | 'pulls' | 'watching' | 'done';
 const repo = (p: WorkPull) => `${p.repository.owner}/${p.repository.name}`;
-export const pullLabel = (p: WorkPull) => `${repo(p)} #${p.ref}`;
+export const pullLabel = (p: WorkPull) =>
+  `${repo(p)} ${pullRequestWording(p).reference}`;
 export const trackers = (i: WorkItem) => [
   ...new Set(
     [

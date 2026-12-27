@@ -7,6 +7,7 @@ import type {
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { Button } from '../components/Button';
 import { CheckGlyph } from '../components/icons/Glyph';
+import { Keycap } from '../components/Keycap';
 import { PageCallout } from '../components/PageCallout';
 import { PageRow } from '../components/PageRow';
 import { PageSection } from '../components/PageSection';
@@ -192,7 +193,9 @@ function ModeControl({
         onChange={onChange}
       />
       {!touch && !mobile && !unbound && shortcut && (
-        <span className="appearance__hint">{shortcut} switches modes.</span>
+        <span className="appearance__hint">
+          <Keycap>{shortcut}</Keycap> switches modes.
+        </span>
       )}
     </div>
   );
@@ -406,7 +409,6 @@ export function AppearancePage() {
   return (
     <div className="appearance">
       <PageSection
-        className="appearance__section"
         title="Display"
         description={formatSettingsMessage('scopeAccount', locale)}
       >
@@ -416,11 +418,7 @@ export function AppearancePage() {
           control={<ModeControl preference={preference} onChange={setMode} />}
         />
       </PageSection>
-      <PageSection
-        className="appearance__section"
-        title="Theme"
-        description={`Previews show ${mode} mode.`}
-      >
+      <PageSection title="Theme" description={`Previews show ${mode} mode.`}>
         <div
           className="appearance-theme__grid"
           role="radiogroup"
@@ -489,7 +487,7 @@ export function AppearancePage() {
       </PageSection>
 
       {family && darkFlavors.length > 1 && (
-        <PageSection className="appearance__section">
+        <PageSection>
           <PageRow
             title="Dark flavor"
             description={`Used in dark mode. Light mode uses ${lightFlavor?.label ?? 'the light flavor'}.`}
@@ -534,7 +532,7 @@ export function AppearancePage() {
         </PageSection>
       )}
 
-      <PageSection id="appearance-accent" className="appearance__section">
+      <PageSection id="appearance-accent">
         {family ? (
           <PageRow
             title="Accent"
@@ -584,7 +582,6 @@ export function AppearancePage() {
       </PageSection>
       <CustomAppearanceSection studioEnabled={studioEnabled} />
       <PageSection
-        className="appearance__section"
         title="Layout and motion"
         description={formatSettingsMessage('scopeAccount', locale)}
       >
@@ -647,7 +644,6 @@ export function AppearancePage() {
       </PageSection>
 
       <PageSection
-        className="appearance__section"
         title="Text"
         id="appearance-text"
         description={formatSettingsMessage('scopeDevice', locale)}

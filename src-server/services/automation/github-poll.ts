@@ -233,6 +233,23 @@ export function githubNewItemsPreviewEnabled(
   );
 }
 
+export const GITHUB_AUTOMATION_OBSERVATIONS_PREVIEW_REFUSAL = {
+  success: false,
+  error:
+    'Enable GitHub automation observations in Settings → Advanced → Feature previews.',
+  code: 'feature_preview_disabled',
+  previewId: 'github-automation-observations',
+  settingsPath: '/settings?view=feature-previews&highlight=feature-previews',
+} as const;
+
+export function githubAutomationObservationsPreviewEnabled(
+  preview: FeaturePreviewSelector | undefined,
+): boolean {
+  return (
+    preview?.select({ enabled: () => true, disabled: () => false }) === true
+  );
+}
+
 export const GITHUB_NEW_ITEMS_PREVIEW_REFUSAL = {
   success: false,
   error:
@@ -303,18 +320,30 @@ export function bindGitHubNewItemsPreview(
   });
 }
 
-export function composeGitHubAutomationObservation(
+export function bindGitHubAutomationObservationsPreview(
   featurePreviews: FeaturePreviewRegistry,
   hosted: boolean,
-  options: Omit<GitHubPollAutomationPollerOptions, 'preview'>,
-) {
-  if (hosted) return { preview: undefined, poller: undefined };
-  const preview = featurePreviews.bind({
+): FeaturePreviewSelector | undefined {
+  if (hosted) return undefined;
+  return featurePreviews.bind({
     id: 'github-automation-observations',
     label: 'GitHub automation observations',
     description:
       'Observe configured GitHub workflow runs without starting agents. Uses GitHub API requests and stores bounded delivery history.',
   });
+}
+
+export function composeGitHubAutomationObservation(
+  featurePreviews: FeaturePreviewRegistry,
+  hosted: boolean,
+  options: Omit<GitHubPollAutomationPollerOptions, 'preview'> & {
+    preview?: FeaturePreviewSelector | undefined;
+  },
+) {
+  if (hosted) return { preview: undefined, poller: undefined };
+  const preview =
+    options.preview ??
+    bindGitHubAutomationObservationsPreview(featurePreviews, hosted)!;
   const poller = new GitHubPollAutomationPoller({ ...options, preview });
   return { preview, poller };
 }

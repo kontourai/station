@@ -261,7 +261,7 @@ describe('open chat approval status in the dock and mobile inbox', () => {
     );
     expect(dockRow).toBe(
       within(dock.container).getByRole('button', {
-        name: /^Mismatch demo chat Project B Demo agent Needs you just now$/,
+        name: /^Mismatch demo chat Project B Demo agent Needs you now$/,
       }),
     );
     expect(

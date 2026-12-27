@@ -366,16 +366,14 @@ feature flags (env-derived ones shown **read-only with provenance**, e.g.
 Storage: `<STATION_HOME>/config/app.json`, typed contract at the route
 boundary. One instance = one settings document; every client sees the same values.
 
-Usage sharing also uses S1. Privacy & sharing has one primary choice for both
-built-in destinations: Don't share (`off`), Anonymous usage counts (`lite`), or
-Detailed usage to help improve Station (`full`). Independent destination choices
-and delivery details remain under a collapsed Advanced section, whose mounted
-rows preserve canonical deep links. Detailed selection shows the server-owned
-included fields; Save acknowledges each configured destination's displayed
-revision before storing Full. Kontour additionally binds its acknowledgement to
-the displayed build address. Importing a setting never acknowledges unseen
-fields. Do Not Track status uses the shared callout, and resets preserve saved
-choices. Telemetry destinations and SecretBinding references also use S1. Product
+Usage numbers also use S1. Privacy & sharing has one row for each receiver, and
+the choice for it is one click further: Send nothing (`off`), Daily report (`lite`)
+or, where the receiver takes it, Detailed (`full`). The pages behind a row are
+sections of their own (`usage-numbers`, `answer-shares`, `own-monitoring`), so deep
+links and search reach them. Picking Detailed shows what it adds; Save acknowledges
+that displayed revision before storing Full. Kontour additionally binds its
+acknowledgement to the displayed build address. Importing a setting never
+acknowledges unseen fields. Resets preserve saved choices. Telemetry destinations and SecretBinding references also use S1. Product
 observations need their own disclosure; operator metrics/traces use a separate
 collector configuration. Saved references require explicit instance destination
 grants and never store key material in `app.json`. Product changes fence the
@@ -777,7 +775,9 @@ inheritance list (`SettingInheritanceLayers.tsx`, loaded through
 override first and built-in default last, with exactly one marked "in effect"
 — derived from the provenance entry the server computed, never re-derived by
 comparing raw values. Built-in defaults and stored values are visible in those
-details without adding a per-row provenance chip. A row the selected project
+details without adding a per-row provenance chip. A row whose own text already
+says all there is to know, such as **Keep this computer awake while agents
+work**, leaves the trigger out (`showSource: false`). A row the selected project
 overrides also offers **Reset
 to inherited**, which sends `null` on `PUT /api/projects/:slug` (the route's
 own spelling for dropping an override) rather than omitting the field. It is

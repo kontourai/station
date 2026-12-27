@@ -1,0 +1,13 @@
+{
+  "revision": "8c1797e11ad2dfa152fb73544c8720f780aa32f8",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Only the test data of the Privacy screens changed: the bundled first answer carries the same settings as the single request. The lanes and commands the citing pages describe are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Only the test data of the Privacy screens changed: the bundled first answer carries the same settings as the single request. The lanes and commands the citing pages describe are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Only the test data of the Privacy screens changed: the bundled first answer carries the same settings as the single request. The lanes and commands the citing pages describe are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only the test data of the Privacy screens changed: the bundled first answer carries the same settings as the single request. The lanes and commands the citing pages describe are unchanged.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

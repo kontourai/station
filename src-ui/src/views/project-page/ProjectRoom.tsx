@@ -95,18 +95,26 @@ import {
 } from '../../components/room/roomMentions';
 import { useMarkRoomRead } from '../../components/room/useMarkRoomRead';
 import {
-  roomDraftKey,
+  roomDraftIsSaved,
   useRoomDraftValue,
 } from '../../components/room/useRoomDraft';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
+import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import { useProjectRoomMessageActions } from '../../hooks/useProjectRoomMessageActions';
 import { useRoomAttachments } from '../../hooks/useRoomAttachments';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import { raiseAccessDoubt } from '../../lib/accessDoubt';
 import { messageProjectAgent } from '../../lib/messageProjectAgent';
+import {
+  draftAwaitsPerson,
+  joinDraftText,
+  usePersonalDraftKey,
+} from '../../lib/personalDraft';
 import { settledHeight, useSettledHeightRef } from '../../lib/settled-height';
+import { isUnfinishedProject } from '../../lib/unfinished-project';
 import { isStationTransportFailure } from '../../utils/stationTransportFailure';
 import {
   RoomCoordinatorBar,
@@ -124,6 +132,7 @@ import { ProjectWaitingOnYouDot } from './ProjectWaitingOnYouDot';
 import { useProjectSearch } from './project-room-navigation';
 import { RoomFollow } from './RoomFollow';
 import { RoomStandbySetup } from './RoomStandbySetup';
+import { UnfinishedProjectSetup } from './UnfinishedProjectSetup';
 import { useFillPageHeight } from './useFillPageHeight';
 
 /** No answer about the room: the server failed or could not be reached. */
@@ -135,6 +144,8 @@ const isRoomOutage = (error: unknown) =>
 export interface ProjectRoomProps {
   slug: string;
   projectId: string;
+  /** The Project's folder, for a reader who may know it. */
+  folder?: string;
   /** `draftRecoveryKey` is the shell's non-secret reload partition. */
   requestScope: ApiRequestScope & { draftRecoveryKey?: string };
   variant?: 'preview' | 'full';
@@ -199,16 +210,19 @@ export function ProjectRoom(props: ProjectRoomProps) {
   const key = scopeKey(props);
   const partition =
     props.requestScope.draftRecoveryKey ?? props.requestScope.authorityKey;
-  // Drafts follow the reload partition, not the activation epoch in `key`,
-  // which changes on every reload (#4810 review 1). `#general` keeps the
-  // room's original key; another channel adds its identity (#4792).
-  const roomKey = roomDraftKey(
-    partition,
+  const room = [
     props.requestScope.apiBase,
     props.projectId,
     props.slug,
     'project-room',
-  );
+  ];
+  // The room's own place in this tab, whoever is reading: it follows the
+  // reload partition, not the activation epoch in `key`, which changes on
+  // every reload (#4810 review 1).
+  const roomKey =
+    partition && room.every(Boolean)
+      ? JSON.stringify([partition, ...room])
+      : undefined;
   // The channel on screen, remembered per reload partition so a reload
   // returns to it; absent is the default channel.
   const [selection, setSelection] = useState(() => ({
@@ -235,20 +249,19 @@ export function ProjectRoom(props: ProjectRoomProps) {
     },
     [roomKey, onRouteChannel],
   );
-  const draftKey = channelId
-    ? roomDraftKey(
-        partition,
-        props.requestScope.apiBase,
-        props.projectId,
-        props.slug,
-        'project-room',
-        'channel',
-        channelId,
-      )
-    : roomKey;
+  // Drafts belong to their writer as well. `#general` has the room's own key;
+  // another channel adds its identity (#4792).
+  const roomDrafts = usePersonalDraftKey(partition, ...room);
+  const channelDraft = usePersonalDraftKey(
+    partition,
+    ...room,
+    'channel',
+    channelId,
+  );
+  const draftKey = channelId ? channelDraft : roomDrafts;
   // Each channel is its own session: drafts and retained sends stay per room.
   const storageKey = `station-project-room:${key}${channelId ? `:channel:${channelId}` : ''}`;
-  const previous = useRef({ key, roomKey });
+  const previous = useRef({ key, roomKey, roomDrafts });
   useLayoutEffect(() => {
     const prior = previous.current;
     if (prior.key !== key) {
@@ -262,18 +275,19 @@ export function ProjectRoom(props: ProjectRoomProps) {
         // A different partition (another credential) retires its drafts and
         // channel selection too.
         if (prior.roomKey && prior.roomKey !== roomKey) {
-          for (const stale of storageKeysWith(
-            `station-room-draft:${prior.roomKey.slice(0, -1)}`,
-          ))
-            sessionStorage.removeItem(stale);
+          if (prior.roomDrafts)
+            for (const stale of storageKeysWith(
+              `station-room-draft:${prior.roomDrafts.slice(0, -1)}`,
+            ))
+              sessionStorage.removeItem(stale);
           sessionStorage.removeItem(SELECTED_CHANNEL_PREFIX + prior.roomKey);
         }
       } catch {
         /* Sending requires successful storage separately. */
       }
     }
-    previous.current = { key, roomKey };
-  }, [key, roomKey]);
+    previous.current = { key, roomKey, roomDrafts };
+  }, [key, roomKey, roomDrafts]);
   return (
     <ProjectRoomSession
       key={storageKey}
@@ -511,6 +525,7 @@ const PROJECT_DRAFT_CODEC = {
   },
   isEmpty: (draft: ProjectRoomDraft) =>
     !draft.text && !draft.replyTo && !draft.recipient,
+  join: joinProjectDrafts,
 };
 /** A person's own message being edited in the composer (#4797). */
 interface ProjectRoomEdit {
@@ -540,6 +555,16 @@ function messageActionFailure(error: unknown, action: string) {
       ? 'The edit was not saved. Your text is still in the composer.'
       : 'The message was not deleted. Try again.';
 }
+/** Both messages stay; the later one's reply target and Agent win. */
+function joinProjectDrafts(earlier: ProjectRoomDraft, later: ProjectRoomDraft) {
+  const people = [...(earlier.people ?? []), ...(later.people ?? [])];
+  return revised({
+    ...earlier,
+    ...later,
+    text: joinDraftText(earlier.text, later.text),
+    ...(people.length ? { people } : {}),
+  });
+}
 /** An open thread's own draft key: its channel's draft key plus the root. */
 function threadDraftKey(key: string | undefined, root: string | undefined) {
   if (!key || !root) return key;
@@ -555,6 +580,7 @@ function apply<T>(update: Update<T>, current: T): T {
 function ProjectRoomSession({
   slug,
   projectId,
+  folder,
   requestScope,
   variant = 'full',
   onOpenRoom,
@@ -658,12 +684,22 @@ function ProjectRoomSession({
   const [tab, setTab] = useState<'conversation' | 'notes'>('conversation');
   const threadsOn = variant === 'full' && !!thread;
   const threadRoot = threadsOn ? thread?.rootId : undefined;
+  // The room answers for whoever is signed in now, the page for whoever it was
+  // opened for. When they differ, neither may see or change the other's words.
+  const { observation, lastConfirmed } = useAuthorityPersistence();
+  const pagePerson = (observation ?? lastConfirmed)?.principal.id;
+  const actorId = view?.actor.id;
+  const somebodyElse = !!actorId && !!pagePerson && pagePerson !== actorId;
+  useLayoutEffect(() => {
+    if (somebodyElse) raiseAccessDoubt();
+  }, [somebodyElse]);
   // Text, reply target and Agent recipient are restored together; the
   // recipient is revalidated against the live catalog before it is used. An
   // open thread keeps its own draft, so unsent text never moves between a
   // thread and its channel and never changes destination (#4855).
+  const ownDraftKey = threadDraftKey(draftKey, threadRoot);
   const [draft, setDraft] = useRoomDraftValue(
-    threadDraftKey(draftKey, threadRoot),
+    somebodyElse ? undefined : ownDraftKey,
     EMPTY_PROJECT_DRAFT,
     PROJECT_DRAFT_CODEC,
   );
@@ -854,6 +890,15 @@ function ProjectRoomSession({
     sessionStorage.removeItem(storageKey);
     setProposal(undefined);
   };
+  // Words whose writer is not confirmed are only in this page's memory, so a
+  // reload asks first. Moving around the app keeps them.
+  const onlyOnPage = !!text && draftAwaitsPerson(draftKey);
+  useEffect(() => {
+    if (!onlyOnPage) return;
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, [onlyOnPage]);
   // The message draft is kept per room (`useRoomDraft`), so leaving only
   // asks about what would be lost: an unconfirmed send or a notes draft.
   const { guard, DiscardModal } = useUnsavedGuard(
@@ -931,9 +976,10 @@ function ProjectRoomSession({
       setNotice('The retained message could not be recovered.');
     }
   }, [view, restored, storageKey, projectId]);
+  // Its content is hidden already. The draft stays under its writer, whom alone
+  // it is offered to: the refusal may be about somebody else who signed in here.
   useEffect(() => {
     if (!room.stopped) return;
-    setDraft(EMPTY_PROJECT_DRAFT);
     setProposal(undefined);
     setNoteDraft(undefined);
     setEditing(undefined);
@@ -943,7 +989,7 @@ function ProjectRoomSession({
     } catch {
       /* Content is already hidden and sending stopped. */
     }
-  }, [room.stopped, storageKey, setDraft]);
+  }, [room.stopped, storageKey]);
   useEffect(() => {
     if (view && (!view.capabilities.discuss || !view.capabilities.execute)) {
       try {
@@ -953,12 +999,10 @@ function ProjectRoomSession({
       }
     }
   }, [view, storageKey]);
-  const actorId = view?.actor.id;
   const discoveredActor = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!actorId) return;
     if (discoveredActor.current && discoveredActor.current !== actorId) {
-      setDraft(EMPTY_PROJECT_DRAFT);
       setProposal(undefined);
       setNoteDraft(undefined);
       setEditing(undefined);
@@ -968,10 +1012,9 @@ function ProjectRoomSession({
       } catch {
         /* Sending still requires storage. */
       }
-      setNotice('The person using this room changed. Start a new message.');
     }
     discoveredActor.current = actorId;
-  }, [actorId, storageKey, setDraft]);
+  }, [actorId, storageKey]);
   const shownRoomId = room.stopped ? undefined : view?.roomId;
   const liveReads = room.history.data?.pages ?? [];
   const fetchedMessages = liveReads.flatMap((page) => page.messages);
@@ -1258,7 +1301,9 @@ function ProjectRoomSession({
       <section className={roomClass} aria-label="Project room">
         {phone && channelHeader()}
         <p role="status">
-          Room access changed. Your draft was cleared. Check access to continue.
+          Room access changed. Check access to continue.
+          {roomDraftIsSaved(ownDraftKey, PROJECT_DRAFT_CODEC.encode(draft)) &&
+            ' Your draft is kept in this tab for you.'}
         </p>
         <Button onClick={room.recover}>Check access</Button>
       </section>
@@ -1343,19 +1388,28 @@ function ProjectRoomSession({
     return (
       <section className={roomClass} aria-label="Project room">
         {phone && channelHeader()}
-        <ErrorState
-          variant="compact"
-          title="Room unavailable. Check your connection and Project access."
-          action={
-            <Button
-              onClick={
-                view ? () => void room.discovery.refetch() : room.recover
-              }
-            >
-              Retry
-            </Button>
-          }
-        />
+        {isUnfinishedProject(room.discovery.error) ? (
+          <UnfinishedProjectSetup
+            scope={requestScope}
+            slug={slug}
+            folder={folder}
+            onFinished={room.recover}
+          />
+        ) : (
+          <ErrorState
+            variant="compact"
+            title="Room unavailable. Check your connection and Project access."
+            action={
+              <Button
+                onClick={
+                  view ? () => void room.discovery.refetch() : room.recover
+                }
+              >
+                Retry
+              </Button>
+            }
+          />
+        )}
         {followControl}
       </section>
     );
@@ -2650,7 +2704,10 @@ function ProjectRoomComposer({
             : undefined
         }
         inputProps={{
-          'aria-controls': mention.open ? `${id}-mentions` : undefined,
+          'aria-controls':
+            mention.open && mention.filtered.length
+              ? `${id}-mentions`
+              : undefined,
           'aria-activedescendant':
             mention.open && mention.filtered.length
               ? `${id}-mentions-option-${mention.selected}`

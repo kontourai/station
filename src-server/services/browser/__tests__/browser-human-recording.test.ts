@@ -615,6 +615,8 @@ describe('human Browser recording', () => {
           'ready',
         ),
       );
+      // Expiry starts right after it is ready.
+      await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
       const pending = h.recorder.publishTask(
         id,
         'alice',

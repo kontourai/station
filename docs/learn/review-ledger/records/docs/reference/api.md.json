@@ -882,7 +882,9 @@
 
     "src-server/routes/orchestration/__tests__/tasks.routes.test.ts",
 
-    "src-ui/src/components/scheduler/RunOutputDialog.tsx"
+    "src-ui/src/components/scheduler/RunOutputDialog.tsx",
+
+    "src-server/analytics/landing-tax.ts"
   ],
 
   "checks": [

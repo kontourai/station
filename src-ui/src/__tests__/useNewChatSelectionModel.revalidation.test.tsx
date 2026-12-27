@@ -258,10 +258,10 @@ describe('returned New Chat uses current canonical rows within caller scope', ()
     expect(view.result.current.modelFor(profile).id).toBe('configured-default');
   });
 
-  test('offered cross-engine routes refuse known profile capability loss while leaving unknown support undecided', () => {
+  test('a custom agent named Codex keeps its engine choices and capability checks while coding apps stay bound', () => {
     const profile: AgentData = {
       slug: agentId('reviewer'),
-      name: 'Reviewer',
+      name: 'Codex',
       available: true,
       profileCapabilities: ['instructions', 'toolSelection'],
       execution: { agentConnectionId: engineConnectionId('claude') },
@@ -274,6 +274,17 @@ describe('returned New Chat uses current canonical rows within caller scope', ()
       executionDefault: true,
       unsupportedProfileCapabilities: ['toolSelection'],
       execution: { agentConnectionId: engineConnectionId('codex') },
+    };
+    const detected: AgentData = {
+      ...profile,
+      slug: agentId('claude-code'),
+      name: 'Claude Code',
+      executionDefault: true,
+      provenance: {
+        origin: 'engine-detection',
+        engineId: 'claude',
+        detectedAt: '2026-11-23T00:00:00Z',
+      },
     };
     let binding = initialBinding;
     const connection = (id: string): AgentConnectionView => ({
@@ -299,11 +310,16 @@ describe('returned New Chat uses current canonical rows within caller scope', ()
     };
     const view = renderHook(() =>
       useNewChatSelectionModel({
-        agents: [profile, binding],
+        agents: [profile, binding, detected],
         projects: [],
         selectedContext: GLOBAL_CONTEXT,
       }),
     );
+    for (const app of [binding, detected]) {
+      expect(view.result.current.executionModelsForAgent(app)).toMatchObject([
+        { id: 'model', providerId: app.execution?.agentConnectionId },
+      ]);
+    }
     const blocked = view.result.current
       .executionModelsForAgent(profile)
       .find((model) => model.executionAgentId === binding.slug);
@@ -422,7 +438,8 @@ describe('the default selection stays current for a mounted surface', () => {
         }),
       { wrapper },
     );
-    expect(view.result.current.defaultSelection.agent?.slug).toBe('assistant');
+    // Two are ready and nobody chose: Station doesn't pick one.
+    expect(view.result.current.defaultSelection.agent).toBeUndefined();
     // Another surface (the dock's draft) remembers a choice for this
     // context; this mounted surface follows without remounting.
     act(() => trackContextAgent('ns-1', '__global__', 'other'));

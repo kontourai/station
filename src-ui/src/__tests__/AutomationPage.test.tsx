@@ -348,7 +348,7 @@ describe('what the page says about the automation', () => {
       screen.getByRole('heading', { name: 'Who runs it' }).closest('section')!,
     );
     expect(who.getByText('Release helper')).toBeTruthy();
-    expect(who.getByText('Example Engine · large')).toBeTruthy();
+    expect(who.getByText('Example Engine · Large')).toBeTruthy();
     expect(who.getByText('Its own chat')).toBeTruthy();
     expect(who.getByText('Asks first, like any chat')).toBeTruthy();
   });
@@ -557,6 +557,57 @@ describe('Runs', () => {
     state.runs = rows;
   }
 
+  test('a run that started late says when it was due; one on time or by hand does not', () => {
+    const due = { scheduledFor: '2026-11-20T09:00:00.000Z' };
+    state.runs = [
+      logRun('late', '2026-11-20T11:30:00.000Z', {}, due),
+      logRun('ontime', '2026-11-20T09:00:40.000Z', {}, due),
+      logRun(
+        'byhand',
+        '2026-11-20T12:00:00.000Z',
+        {},
+        {
+          ...due,
+          manual: true,
+        },
+      ),
+    ];
+    render(<AutomationPage name="digest" />);
+    const said = screen
+      .getAllByText(/^Was due /)
+      .map((line) =>
+        line.closest('[data-run-id]')?.getAttribute('data-run-id'),
+      );
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain('late');
+  });
+
+  test.each([
+    ['chat-waiting', 'Its chat was still waiting for an answer.'],
+    ['chat-busy', 'Its chat was still busy.'],
+  ])(
+    'a run taken out of the queue (%s) says so and is no failure',
+    (skipped, words) => {
+      sixteenAndFailures();
+      state.runs = [
+        logRun(
+          'r1',
+          '2026-11-20T15:00:00.000Z',
+          { status: 'failed', failureMessage: 'Skipped: a longer record.' },
+          { skipped },
+        ),
+      ];
+      render(<AutomationPage name="digest" />);
+      const [row] = within(
+        screen.getByRole('list', { name: 'Runs' }),
+      ).getAllByRole('listitem');
+      expect(
+        row!.querySelector('.automation-page__run-what')!.textContent,
+      ).toBe(`Skipped${words}`);
+      expect(row!.querySelector('svg')).toBeNull();
+    },
+  );
+
   test('shows each outcome in words, with the reason on one line, and says why a run was skipped', () => {
     sixteenAndFailures();
     render(<AutomationPage name="digest" />);
@@ -582,11 +633,16 @@ describe('Runs', () => {
     ).toBeTruthy();
     expect(items[2]!.querySelector('svg')).toBeNull();
     expect(items[3]!.querySelector('svg')).toBeTruthy();
-    // The length and the link are one group, so they never part.
-    for (const item of items) {
-      const end = item.querySelector('.automation-page__run-end')!;
-      expect(end.querySelector('.automation-page__run-length')).toBeTruthy();
-    }
+    // The length and the link are one group, so they never part. A
+    // skipped run took no time, and one without a recorded length says none.
+    expect(
+      items.map(
+        (item) =>
+          item.querySelector(
+            '.automation-page__run-end .automation-page__run-length',
+          ) !== null,
+      ),
+    ).toEqual([true, true, false, false]);
     expect(
       items[0]!.querySelector('.automation-page__run-end button'),
     ).toBeTruthy();
@@ -1552,21 +1608,16 @@ describe('when its runs stop at a tool nobody could allow', () => {
   });
   const notice = () => screen.queryByLabelText('Why it stopped');
 
-  test('offers no step until Station knows which one, and then only that', () => {
-    // Somebody who may change it, so that there is an Edit to wait with.
+  test('offers its own chat only once Station knows it can, and Edit when it can’t', () => {
+    // Somebody who may change it, so that there is an Edit.
     state.scope = { apiBase: '', authorityKey: 'a' };
     state.chats = undefined;
     state.chatsLoading = true;
     const view = render(<AutomationPage name="digest" />);
     expect(notice()!.textContent).toContain(why);
-    // Its text and its link keep their place, there for nobody.
+    // The text and the own chat keep their place, there for nobody.
     const waiting = notice()!.querySelectorAll('.automation-page__finding');
     expect(waiting).toHaveLength(2);
-    expect(
-      within(notice()!)
-        .getByRole('button')
-        .closest('.automation-page__finding'),
-    ).not.toBeNull();
     state.chatsLoading = false;
     state.chats = false;
     view.rerender(<AutomationPage name="digest" />);
@@ -1581,9 +1632,12 @@ describe('when its runs stop at a tool nobody could allow', () => {
   test('says so and offers its own chat, which changes only the place', () => {
     render(<AutomationPage name="digest" />);
     expect(notice()!.textContent).toContain(why);
-    // One step stands in the notice; it says where the other one is.
-    expect(within(notice()!).getAllByRole('button')).toHaveLength(1);
-    expect(notice()!.textContent).toContain('Or choose Edit in the ⋯ menu.');
+    // One sentence, one step.
+    expect(
+      within(notice()!)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Use its own chat']);
     fireEvent.click(screen.getByRole('button', { name: 'Use its own chat' }));
     const dialog = within(
       screen.getByRole('dialog', { name: 'Let it run in its own chat?' }),

@@ -43,6 +43,10 @@ export const ArrowDownGlyph = /* @__PURE__ */ glyph('M3 5.5l5 5 5-5');
 export const ExpandGlyph = /* @__PURE__ */ glyph(
   'M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10',
 );
+/** Arrows to both edges: make something as wide as the screen. */
+export const FitGlyph = /* @__PURE__ */ glyph(
+  'M1.5 3v10M14.5 3v10M4 8h8M6 6 4 8l2 2M10 6l2 2-2 2',
+);
 /** Corners pointing in — return a full-screen surface to its peek size. */
 export const RestoreGlyph = /* @__PURE__ */ glyph(
   'M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5',
@@ -51,6 +55,10 @@ export const ArrowLeftGlyph = /* @__PURE__ */ glyph('M10.5 3 5.5 8l5 5');
 export const ArrowRightGlyph = /* @__PURE__ */ glyph('M5.5 3l5 5-5 5');
 export const SendGlyph = /* @__PURE__ */ glyph(
   'M8 12.67V3.33M3.33 8 8 3.33 12.67 8',
+);
+/** Something leaves here for somewhere else; not "opens in a new window". */
+export const ArrowUpRightGlyph = /* @__PURE__ */ glyph(
+  'M4.5 11.5l7-7M6 4.5h5.5V10',
 );
 export const ArrowUpGlyph = /* @__PURE__ */ glyph('M3 10l5-5 5 5');
 export const AttachmentGlyph = /* @__PURE__ */ glyph(
@@ -128,7 +136,11 @@ export const DocumentGlyph = /* @__PURE__ */ glyph(
 export const EditGlyph = /* @__PURE__ */ glyph(
   'm3 11-.5 2.5L5 13l7.5-7.5-2-2L3 11Zm6.5-6.5 2 2',
 );
+/** A processor for a generic engine. The bolt identifies Full access only. */
 export const EngineGlyph = /* @__PURE__ */ glyph(
+  'M4 3.5h8a.5.5 0 0 1 .5.5v8a.5.5 0 0 1-.5.5H4a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5ZM6 1.5v2m4-2v2m-4 9v2m4-2v2M1.5 6h2m-2 4h2m9-4h2m-2 4h2M7 7h2v2H7Z',
+);
+export const FullAccessGlyph = /* @__PURE__ */ glyph(
   'm9 1.8-6 7h4l-1 5.4 7-8H9l0-4.4Z',
 );
 /** An arrow leaving a box: opens on the forge, in the browser. */

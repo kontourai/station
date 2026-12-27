@@ -39,6 +39,8 @@ export const SUPERVISOR_BUNDLE_FILENAME = 'station-supervisor.js';
 
 /** `station-supervisor --request` exits 3 when no supervisor runs there. */
 const CLIENT_EXIT_NOT_RUNNING = 3;
+/** It exits 4 when one is there and says nothing. A bundle from before exits 1. */
+const CLIENT_EXIT_SILENT = 4;
 
 type ServerLaunchPlan =
   | {
@@ -150,8 +152,11 @@ export interface SupervisorRequestTarget {
 }
 
 interface SupervisorRequestResult {
-  /** `not-running`: nothing answers there; `unavailable`: no bundle to ask with. */
-  status: 'ok' | 'not-running' | 'unavailable' | 'failed';
+  /**
+   * `not-running`: nothing is there; `silent`: it is there and doesn't answer;
+   * `unavailable`: no bundle to ask with.
+   */
+  status: 'ok' | 'not-running' | 'silent' | 'unavailable' | 'failed';
   messages: ControlServerMessage[];
   /** The client's own explanation, for a status other than `ok`. */
   detail: string;
@@ -202,17 +207,24 @@ function settle(
         ? 'ok'
         : code === CLIENT_EXIT_NOT_RUNNING
           ? 'not-running'
-          : 'failed',
+          : code === CLIENT_EXIT_SILENT
+            ? 'silent'
+            : 'failed',
     messages: parseMessages(stdout),
     detail,
   };
 }
 
-/** Sends one control request and waits for it; for synchronous lifecycle code. */
+/**
+ * Sends one control request and waits for it; for synchronous lifecycle code.
+ * `answerWithinMs` is for its first word alone and only for a bundle that has
+ * answered `silent` before: an earlier one doesn't know it.
+ */
 export function requestSupervisorSync(
   target: SupervisorRequestTarget,
   request: 'status' | 'stop',
   timeoutMs: number,
+  answerWithinMs?: number,
 ): SupervisorRequestResult {
   const bundle = firstBundle(target);
   if (!bundle) {
@@ -224,7 +236,12 @@ export function requestSupervisorSync(
   }
   const result = spawnSync(
     process.execPath,
-    requestArgs(bundle, target, request),
+    [
+      ...requestArgs(bundle, target, request),
+      ...(answerWithinMs === undefined
+        ? []
+        : ['--answer-within-ms', String(answerWithinMs)]),
+    ],
     {
       encoding: 'utf8',
       timeout: timeoutMs,

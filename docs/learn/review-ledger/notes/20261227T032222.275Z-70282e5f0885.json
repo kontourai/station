@@ -1,0 +1,9 @@
+{
+  "revision": "922215c034d1b12f7b7ea92a6e3fbc981768a20d",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Only a sentence about where lessons run was added; the page's claims don't rest on it.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Only a sentence about where lessons run was added; the page's claims don't rest on it.","inputs":["docs/guides/knowledge.md"]}
+  ]
+}

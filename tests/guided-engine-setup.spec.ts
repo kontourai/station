@@ -411,6 +411,10 @@ for (const width of [1440, 390]) {
 
     await page.goto('/customize/engines/new/antigravity');
     const grid = page.locator('.station-terminal__grid');
+    // The output is a detail: the notice comes first, this is one click away.
+    await page
+      .getByRole('button', { name: /^What the installer printed/ })
+      .click({ timeout: 30_000 });
     // The first visit loads the view and the terminal on demand.
     await expect(grid).toBeVisible({ timeout: 30_000 });
     // On a phone the terminal sits below the notice, off screen.

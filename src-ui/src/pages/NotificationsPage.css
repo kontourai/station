@@ -50,6 +50,12 @@
   min-width: 8rem;
 }
 
+/* As tall as the search field beside it. */
+.notifications-page__filter-controls .control--select {
+  min-height: var(--touch-target-min, var(--st-control-h));
+  padding-block: 0;
+}
+
 .notifications-page__search {
   position: relative;
   display: flex;
@@ -69,7 +75,7 @@
 .notifications-page__search-input {
   box-sizing: border-box;
   width: 100%;
-  min-height: var(--touch-target-min, 36px);
+  min-height: var(--touch-target-min, var(--st-control-h));
   padding: 0 var(--k-space-3) 0 calc(var(--k-space-3) * 2 + 1em);
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-control);

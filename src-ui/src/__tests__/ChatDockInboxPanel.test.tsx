@@ -202,9 +202,7 @@ describe('ChatDockInboxPanel', () => {
     const rowName = /^ready title.*ready project/;
     const idle = screen.getByRole('region', { name: 'Idle' });
     const row = within(idle).getByRole('button', { name: rowName });
-    expect(within(row).getAllByText('30m ago', { exact: true })).toHaveLength(
-      1,
-    );
+    expect(within(row).getAllByText('30m', { exact: true })).toHaveLength(1);
     expect(within(row).queryByText(/last activity/i)).toBeNull();
     const running = screen.getByRole('region', { name: 'Working' });
     expect(within(running).queryByRole('button', { name: rowName })).toBeNull();
@@ -233,6 +231,25 @@ describe('ChatDockInboxPanel', () => {
       'Just finished',
       'Earlier · 1',
     ]);
+  });
+
+  it('a search opens every section, so nothing it finds stays hidden, and closes them again after', async () => {
+    const old = item('lighthouse', 'Completed', NOW - 24 * 60 * 60_000);
+    renderPanel({ items: [...items, old], openChatSessionIds: [] });
+    const found = () =>
+      screen.queryByRole('button', { name: /^lighthouse title/ });
+    // Earlier starts folded.
+    expect(found()).toBeNull();
+    const search = screen.getByRole('searchbox', { name: 'Search chats' });
+    fireEvent.change(search, { target: { value: 'lighthouse' } });
+    await waitFor(() => expect(found()).toBeTruthy());
+    fireEvent.change(search, { target: { value: '' } });
+    await waitFor(() => expect(found()).toBeNull());
+    expect(
+      screen
+        .getByRole('button', { name: /^Earlier/ })
+        .getAttribute('aria-expanded'),
+    ).toBe('false');
   });
 
   describe('focus survives a server-driven lane move', () => {
@@ -1442,7 +1459,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
     const row = screen.getByRole('button', { name: /^idle title/ });
     expect(within(row).getByText('idle project')).toBeTruthy();
     expect(within(row).getByText('idle agent')).toBeTruthy();
-    expect(within(row).getAllByText('1m ago')).toHaveLength(1);
+    expect(within(row).getAllByText('1m')).toHaveLength(1);
   });
 });
 

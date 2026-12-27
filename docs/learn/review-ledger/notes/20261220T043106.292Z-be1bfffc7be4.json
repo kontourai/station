@@ -1,0 +1,7 @@
+{
+  "revision": "dff72474df5adf499e53f55951ec0437b8f8907e",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"#6136 combined-round refresh: the baseline records the merged branch's current sizes and stays enforced. testing.md's source-size ratchet section (advisory refresh, then enforced; --update semantics) is unchanged and still accurate. No prose change.","inputs":["scripts/source-size-baseline.json"]}
+  ]
+}

@@ -450,6 +450,28 @@ test('a refused start again stays in the dialog with the reason', async () => {
   expect(screen.getByRole('dialog')).toBeTruthy();
 });
 
+test('a rule that posts to a chat, and one that waits for checks, say so in the app’s own words', async () => {
+  world.rules = [
+    {
+      ...rule('Tell me when CI ends', 'github.check_suite.completed', {}),
+      action: { ...ACTION, kind: 'post-to-thread', threadId: 'thread-1' },
+    },
+    rule('Look at a ready draft', 'github.pull_request.ready_for_review', {}),
+  ];
+  mount();
+  const rules = await screen.findByRole('region', { name: /^Rules/ });
+  await waitFor(() =>
+    expect(within(rules).getAllByRole('listitem')).toHaveLength(2),
+  );
+  const [chat, ready] = within(rules).getAllByRole('listitem');
+  expect(chat?.textContent).toContain(
+    'Tell me when CI ends · Checks finished · Post to a chat',
+  );
+  expect(ready?.textContent).toContain(
+    'Look at a ready draft · Pull request ready for review · Start a Task',
+  );
+});
+
 test('rule rows name their trigger and action and mark one outside authors can start; delivery reasons read as words', async () => {
   world.rules = [WORKFLOW, ISSUES, OUTSIDE_PRS, REPAIR];
   world.deliveries = [

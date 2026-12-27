@@ -326,6 +326,8 @@ export type EphemeralMessage = ChatMessage & {
     /** Ask first with the shared unconfirmed-message discard. */
     confirm?: 'unconfirmed-discard';
   };
+  /** A lesser way on, drawn after `action`. */
+  secondAction?: { label: string; handler: () => void };
   terminalSession?: boolean;
   /** #1796: rendered by `FullAccessRefusalCard`, never as Markdown. */
   fullAccessRefusal?: FullAccessRefusalNotice;
@@ -571,6 +573,8 @@ export type ChatUIState = {
    * pending state with nothing pending behind it.
    */
   stopPending?: boolean;
+  /** The reply Stop belongs to, until the transcript catches up. Never persisted. */
+  stoppingTurnId?: string;
   /**
    * review: the per-turn idempotency key of a dispatch that has
    * been sent but whose `turn.started` has not arrived yet. Stop sends it with
@@ -1839,6 +1843,18 @@ export function mergeChatUpdates(
     chat.sendAwaitingTurnStart = undefined;
   }
   if (!chat.sendAwaitingTurnStart) chat.sendAwaitingPriorTurnId = undefined;
+  // Only the stopped reply may wait for its final row. A new send or a
+  // different execution takes the status line immediately.
+  if (chat.stoppingTurnId) {
+    const turnId = chat.conversationActivity ? openTurnId : chat.openTurnId;
+    if (
+      chat.conversationId !== current.conversationId ||
+      chat.currentSessionId !== current.currentSessionId ||
+      chat.sendAwaitingTurnStart ||
+      (turnId && turnId !== chat.stoppingTurnId)
+    )
+      chat.stoppingTurnId = undefined;
+  }
   // A settled Stop names one turn; once the record shows a different open
   // turn (or none), the note has done its job.
   if (
@@ -2168,6 +2184,7 @@ export function createEphemeralMessageState(
       /** Ask first with the shared unconfirmed-message discard. */
       confirm?: 'unconfirmed-discard';
     };
+    secondAction?: { label: string; handler: () => void };
     sendFailure?: boolean;
     deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
     queuedRetry?: boolean;

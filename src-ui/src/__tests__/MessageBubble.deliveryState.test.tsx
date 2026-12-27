@@ -236,6 +236,25 @@ describe('MessageBubble delivery state', () => {
     expectLine(bubble, 'Sends when connected');
   });
 
+  it('shows where to reply without offering Retry for a channel answer', () => {
+    const description = 'This answer was given in a channel. Reply there.';
+    const message = bubbleMessage({
+      deliveryNotice: {
+        clientTurnId: KEY,
+        text: TEXT,
+        state: 'not-sent',
+        description,
+        diagnostic: '',
+        canRetry: false,
+      },
+    });
+    setChat({}, message);
+    const { bubble } = renderBubble(message);
+    expectLine(bubble, 'Not sent');
+    expect(within(bubble).getByText(description)).toBeTruthy();
+    expect(within(bubble).queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
   it('not-sent: Retry resends the same key; no Check', async () => {
     setChat({
       outboundQueuedTurns: [
@@ -350,7 +369,14 @@ describe('MessageBubble delivery state', () => {
     expectLine(bubble, 'May have reached the agent');
     expect(within(bubble).queryByRole('button', { name: 'Retry' })).toBeNull();
     fireEvent.click(within(bubble).getByRole('button', { name: 'Check' }));
-    await waitFor(() => expect(recheckOutboundTurn).toHaveBeenCalledWith(KEY));
+    // A person pressed it, so it doesn't count as asked by itself.
+    await waitFor(() =>
+      expect(recheckOutboundTurn).toHaveBeenCalledWith(
+        KEY,
+        undefined,
+        undefined,
+      ),
+    );
     // An informational result is polite, never an alert.
     const result = await within(bubble).findByText(
       'Station still can’t confirm it.',

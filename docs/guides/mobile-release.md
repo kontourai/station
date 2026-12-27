@@ -186,8 +186,10 @@ supersedes stale runs for the same candidate.
 
 When GitHub drops a candidate because it could not acquire a macOS runner,
 [landing automation](development.md#landing-a-pull-request) can requeue the
-unchanged, human-enqueued PR head up to twice. The new merge group still needs
-a passing `build-ios-verification` check. A build or test failure leaves the
+unchanged, human-enqueued PR head up to twice. It also does so while a required
+summary check doesn't exist yet, because GitHub creates that only after the tests
+it waits for. The new merge group still needs every required check, a passing
+`build-ios-verification` included. A build or test failure leaves the
 PR dequeued with its diagnostic report. App-armed (`station-autoland`) PRs
 receive no automatic iOS retries. Make the PR a draft to stop a retry, also
 while one is waiting. Another candidate's classifier can delay the retry by 90
@@ -709,7 +711,7 @@ production signing, App Store processing or physical push delivery.
 The workflow pins `google-github-actions/auth` and
 `google-github-actions/get-secretmanager-secrets`, requests `id-token: write`,
 and passes the ephemeral credentials file to the pinned Play upload action.
-The [pinned auth action](https://github.com/google-github-actions/auth/blob/7c6bc770dae815cd3e89ee6cdf493a5fab2cc093/action.yml)
+The [pinned auth action](https://github.com/google-github-actions/auth/blob/9f7340860df7cdfaba9f643d21e26ff0024a5e77/action.yml)
 enables post-job credential-file cleanup by default. Secret Manager values are
 action outputs, passed to the signing step through environment variables; the
 step writes a temporary runner keystore. Its completion alone does not prove

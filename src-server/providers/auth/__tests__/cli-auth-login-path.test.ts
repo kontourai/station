@@ -283,6 +283,34 @@ describe('runCliCommand connection env overlay', () => {
     );
   });
 
+  test('asks an engine npm installed on Windows by its bare name', async () => {
+    // Windows itself looks `codex` up as `codex.exe` only: `spawn codex ENOENT`.
+    platformMock.mockReturnValue('win32');
+    vi.stubEnv('PATH', 'C:\\tools');
+    vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '1');
+    const entry = 'C:\\tools\\node_modules\\@openai\\codex\\bin\\codex.js';
+    existsSyncMock.mockImplementation(
+      (path) => path === 'C:\\tools/codex.cmd' || path === entry,
+    );
+    readFileSyncMock.mockReturnValue(
+      '"%_prog%" "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*',
+    );
+    execFileMock.mockImplementation((_file, _args, _opts, callback) => {
+      callback(null, { stdout: '', stderr: 'Logged in using ChatGPT' });
+    });
+    const { runCliCommand } = await import('../cli-auth.js');
+    expect(await runCliCommand('codex', ['login', 'status'])).toMatchObject({
+      code: 0,
+      stderr: 'Logged in using ChatGPT',
+    });
+    expect(execFileMock).toHaveBeenCalledWith(
+      process.execPath,
+      [entry, 'login', 'status'],
+      expect.anything(),
+      expect.any(Function),
+    );
+  });
+
   test.each([
     '"%_prog%" "%dp0%\\node_modules\\..\\evil.js" %*',
     '"%_prog%" "%dp0%\\node_modules\\%OTHER%\\evil.js" %*',

@@ -182,10 +182,10 @@ function createFixture(
   return root;
 }
 
-function runGate(root?: string) {
+function runGate(root?: string, options: string[] = []) {
   const result = spawnSync(
     process.execPath,
-    root ? [gatePath, '--repo-root', root] : [gatePath],
+    [...options, gatePath, ...(root ? ['--repo-root', root] : [])],
     {
       cwd: repoRoot,
       encoding: 'utf8',
@@ -203,6 +203,39 @@ describe('evidence-check execution gate', () => {
 
     expect(output).toContain('Evidence-check execution gate passed.');
     expect(status).toBe(0);
+  });
+
+  test('removing component style from the executed UI group breaks enforcement', () => {
+    // Mutate the real group in the gate child only. Keep the package script
+    // and enforcement mapping intact, as they would be after a lost member.
+    const url = new URL('../independent-gates.mjs', import.meta.url).href;
+    const remove = `
+      import { INDEPENDENT_GATES } from ${JSON.stringify(url)};
+      const group = 'gate:ui-contracts';
+      INDEPENDENT_GATES[group] = INDEPENDENT_GATES[group].filter(
+        name => name !== 'lint:component-style',
+      );
+    `;
+    const { status, output } = runGate(undefined, [
+      '--import',
+      `data:text/javascript,${encodeURIComponent(remove)}`,
+    ]);
+    expect(status).toBe(1);
+    expect(output).toContain(
+      'evidence check "component-style-hygiene" is enforced but "npm run lint:component-style" is unreachable',
+    );
+  });
+
+  test('a mention of the group runner cannot stand in for execution', () => {
+    const root = createFixture(({ packageJson }) => {
+      packageJson.scripts['verify:static:raw'] =
+        'npm run lint:check && npm run docs:truth:gate && echo node scripts/independent-gates.mjs gate:ui-contracts';
+    });
+    const { status, output } = runGate(root);
+    expect(status).toBe(1);
+    expect(output).toContain(
+      'is enforced but "npm run lint:component-style" is unreachable',
+    );
   });
 
   test('a repo-map id missing from the execution mapping fails by name', () => {

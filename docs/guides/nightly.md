@@ -165,6 +165,13 @@ or for a second attempt. A run whose source gate did not pass started no build,
 so it makes no decision either. A lost server or publishing job alone is not retried
 either; dispatch Nightly or wait for the next one.
 
+**Decide on a retry** runs after every other Nightly on `main`, and a quiet one
+reads `Not retried: no job was lost.` It decides from each job's own conclusion
+in the jobs API, not from what the jobs that call other workflows report. For a
+build GitHub never started, those can report neither a failure nor a
+cancellation, as they did on 2026-12-25, so the summary records what they
+concluded above the decision.
+
 To pause these retries together with the
 [merge queue's iOS retries](mobile-release.md#pre-release-ci-verification-unsigned-debug-only--not-this-docs-flow), set the
 repository variable `STATION_RETRY_PAUSED` to any value, and delete it to
@@ -175,6 +182,23 @@ their summaries:
 gh run list --repo kontourai/station --workflow nightly.yml --limit 200 \
   --json attempt,conclusion,createdAt,url --jq '.[] | select(.attempt > 1)'
 ```
+
+### When checkout stalls
+
+Nightly allows 35 minutes for the full-history checkouts that build Android,
+macOS, Linux and Windows. Successful checkouts have taken
+[28 minutes 50 seconds on Android](https://github.com/kontourai/station/actions/runs/52029003497/job/160895217761)
+and [24 minutes 30 seconds on Windows](https://github.com/kontourai/station/actions/runs/52041594201/job/160911332236).
+Every other checkout gets five minutes. Git aborts an HTTP transfer that
+stays below one byte per second for a minute so the action can retry within
+the step limit. A trickling download can still exceed five minutes and
+require a rerun, as the [397-second shallow fetch to read the reserved Nightly version](https://github.com/kontourai/station/actions/runs/51935722478/job/160591003860)
+would under this limit.
+
+On both the first attempt and a rerun, the native dependency scan fetches
+the full default-branch history to verify the trusted policy revision. If
+that checkout fails, the scan lacks a verified policy. Treat this as an
+unfinished scan even if the candidate checkout succeeded.
 
 ### Blocked by a security decision
 
@@ -250,7 +274,7 @@ $env:STATION_CHANNEL = 'nightly'; irm https://raw.githubusercontent.com/kontoura
 The installer is not otherwise part of the signed release. Each versioned
 release also carries the `install.sh` and `install.ps1` of its source SHA,
 which the publish job reads back byte for byte. See the
-[archive install contract](release-channel-ports.md#prebuilt-archives-and-source-releases).
+[archive install contract](release-channel-ports.md#prebuilt-archives).
 
 The `publish` job is the only one with `contents: write` and the only one that
 reads the Nightly signing secret. Planning uses the run's read-only GitHub
@@ -423,7 +447,7 @@ releases on GitHub** reaches older entries. Rolling release pointers are not
 presented as a particular historical version. Missing notes, network errors,
 and retry actions remain separate from the update controls.
 
-After an installed app version increases, **Updated to Station …** opens once
+After an installed app version increases, **Station updated to …** opens once
 on that device. The first observed installation records a baseline without a
 popup; downgrades and repeated launches do not show one. **Show changelog after
 updates** is enabled by default and can be changed in that dialog, Updates, or

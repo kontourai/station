@@ -3,6 +3,10 @@ import {
   chatStationToolsDelivery,
   stationToolsReasonMessage,
 } from '@kontourai/station-contracts/chat-station-tools';
+import {
+  pullRequestListWording,
+  pullRequestWording,
+} from '@kontourai/station-contracts/conversation-pull-request-links';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { GitStatusResult } from '@kontourai/station-sdk';
 import type { SessionWorktreeSettlementRead } from '@kontourai/station-sdk/worktree-settlement';
@@ -37,6 +41,7 @@ import { SessionScheduledSection } from './SessionScheduledSection';
 import { SESSION_CONTEXT_CARD_WIDTH } from './sessionContextCardModel';
 import { WorktreeDiscardControl } from './WorktreeDiscardControl';
 import './SessionContextCard.css';
+import { branchHeading, branchLabel } from '../../utils/branchLabel';
 
 /**
  * What the session context card shows. Every field is something the dock
@@ -195,15 +200,16 @@ function PullRequestsRow({
   // Nothing linked says nothing: a row appears over real links or a failed
   // read (a named gap), never over silence or a read in flight.
   if (!links.error && observed.length === 0) return null;
+  const list = pullRequestListWording(observed);
   return (
     <Row
-      label="Pull requests"
+      label={list.heading}
       onSelect={onOpenChatDetails}
       actionHint="Open chat details"
     >
       {links.error ? (
         <span className="session-context-card__gap">
-          Pull requests unavailable
+          {list.heading} unavailable
         </span>
       ) : (
         <ul className="session-context-card__prs">
@@ -211,7 +217,9 @@ function PullRequestsRow({
             <li
               key={`${link.source}:${link.host}/${link.repository.owner}/${link.repository.name}#${link.ref}`}
             >
-              <span className="session-context-card__pr-ref">#{link.ref}</span>
+              <span className="session-context-card__pr-ref">
+                {pullRequestWording(link).reference}
+              </span>
               <bdi className="session-context-card__pr-title">
                 {link.status.state === 'current'
                   ? link.status.title
@@ -548,15 +556,25 @@ export function SessionContextRows({
           ) : null}
         </Row>
       ) : null}
-      {gitStatus?.isRepo ? (
+      {gitStatus?.isRepo === false && gitStatus.folderMissing ? (
         <Row
           label="Branch"
+          icon={<BranchGlyph className="session-context-card__glyph" />}
+        >
+          <span className="session-context-card__primary">
+            This chat’s folder is gone
+          </span>
+        </Row>
+      ) : null}
+      {gitStatus?.isRepo ? (
+        <Row
+          label={branchHeading(gitStatus)}
           icon={<BranchGlyph className="session-context-card__glyph" />}
           onSelect={details ? undefined : run(onOpenChanges)}
           actionHint={details ? undefined : 'Open changed files'}
         >
           <span className="session-context-card__primary">
-            {gitStatus.branch}
+            {branchLabel(gitStatus)}
           </span>
           <span className="session-context-card__secondary">
             {!details &&

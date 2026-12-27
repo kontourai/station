@@ -1,0 +1,215 @@
+{
+  "revision": "35b946c70516d994dc36e06ffc7fcbda7eb25387",
+
+  "notes": [
+    {"path":"README.md","note":"Links the SDK reference, which gained one field and one callback case; what the README says about it holds.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["deploy/public-ingress/README.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"The page change names the person on a write and holds unsent words while it is open who is there. Searched this page for account sign-in, other tabs and refusals: nothing it says is affected.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/adr/0017-browser-preview-host.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","packages/sdk/src/client/http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/architecture.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/architecture/module-map.md","packages/sdk/src/client/http.ts","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-ui/src/contexts/ApiBaseContext.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useOutboundQueueFlush.ts","src-server/runtime/routes/runtime-routes.ts","src-ui/src/workspace-panes/TaskRoomComposer.tsx","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/architecture/modules/knowledge.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/decisions/mcp-app-transcript-previews.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/design/ai-sdk-engine-consolidation.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"The page change names the person on a write and holds unsent words while it is open who is there. Searched this page for account sign-in, other tabs and refusals: nothing it says is affected.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/design/answer-share-permalinks.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/design/browser-preview-host-spike.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/design/browser-preview-pane-mvp.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/design/channel-home-authority.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reread the send, queue and refusal passages: a refused message comes back or waits as described.","inputs":["docs/design/chat-composer.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/design/connection-broker.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/design/ended-task-resume.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/design/event-content-spill.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/design/local-bootstrap-token.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/design/local-host-trust.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"The page change names the person on a write and holds unsent words while it is open who is there. Searched this page for account sign-in, other tabs and refusals: nothing it says is affected.","inputs":["docs/design/native-capabilities.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Added that a message refused for somebody else waits for its writer; reread the replay and refusal passages.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/contexts/AuthorityQueryContext.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useOutboundQueueFlush.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reread the passkey-session passages: approving, denying and changing devices works as described; the write check leaves that session alone.","inputs":["docs/design/operator-device-access.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/consent/__tests__/operator-sessions.test.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r4a-evidence.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/design/outside-agent-mcp-r4a-evidence.md","src-server/runtime/bootstrap/__tests__/runtime-http.test.ts","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/design/project-task-room-history.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The page change names the person on a write and holds unsent words while it is open who is there. Searched this page for account sign-in, other tabs and refusals: nothing it says is affected.","inputs":["docs/design/settings-architecture.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reread the thread passages: who may reply and where a reply goes hold.","inputs":["docs/design/shared-task-channels.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"The page change names the person on a write and holds unsent words while it is open who is there. Searched this page for account sign-in, other tabs and refusals: nothing it says is affected.","inputs":["docs/design/station-connection.md","packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/design/survey-flow-review.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Merged main's saving and sending passages with the per-person drafts; added who a request goes out for once its page was left.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-ui/src/__tests__/ProjectTaskRoomConversation.test.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-server/runtime/routes/runtime-routes.ts","src-ui/src/__tests__/TaskRoomComposer.test.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/design/terminal.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/design/troubleshoot-in-app.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/glossary.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The page change names the person on a write and holds unsent words while it is open who is there. Searched this page for account sign-in, other tabs and refusals: nothing it says is affected.","inputs":["docs/guides/agent-configuration.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/guides/agent-development.md","note":"The page change names the person on a write and holds unsent words while it is open who is there. Searched this page for account sign-in, other tabs and refusals: nothing it says is affected.","inputs":["docs/guides/agent-development.md","packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/guides/browser-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"The page change names the person on a write and holds unsent words while it is open who is there. Searched this page for account sign-in, other tabs and refusals: nothing it says is affected.","inputs":["docs/guides/commands.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/guides/computer-access.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/guides/connections.md","src-server/runtime/bootstrap/runtime-http.ts","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Added the section on a write being for one person; reread the HTTP and account passages, which hold.","inputs":["docs/guides/deployment-authentication.md","packages/contracts/src/application-session.ts","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/guides/deployment.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/guides/distribution-profiles.md","src-server/runtime/bootstrap/__tests__/runtime-http.test.ts","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/guides/feature-previews.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/guides/home-transfer-controller.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Links the SDK reference; the integration steps do not use the new field and hold.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/guides/local-collaboration-lab.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/guides/machine-relationships.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/guides/mobile-device-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The page change names the person on a write and holds unsent words while it is open who is there. Searched this page for account sign-in, other tabs and refusals: nothing it says is affected.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reread the approval steps: they work as described; the write check leaves the passkey session alone.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/consent/__tests__/operator-sessions.test.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/guides/responsive-ui.md","packages/sdk/src/client/http.ts","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The page change names the person on a write and holds unsent words while it is open who is there. Searched this page for account sign-in, other tabs and refusals: nothing it says is affected.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"The page change names the person on a write and holds unsent words while it is open who is there. Searched this page for account sign-in, other tabs and refusals: nothing it says is affected.","inputs":["docs/guides/self-hosted-broker.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reread the launch and retry steps: they hold.","inputs":["docs/guides/starter-work.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-server/runtime/routes/runtime-routes.ts","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/guides/theming.md","packages/sdk/src/client/http.ts","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/guides/walkthroughs.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/guides/work-board-security.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The Task steps show the same screens; nothing visible changed.","inputs":["docs/learn/walkthroughs.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/patterns/backend.md","packages/sdk/src/client/http.ts","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/patterns/frontend.md","packages/sdk/src/client/http.ts","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/plans/multiplayer-access-control.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/plans/task-experience-follow-through.md","note":"The page change names the person on a write and holds unsent words while it is open who is there. Searched this page for account sign-in, other tabs and refusals: nothing it says is affected.","inputs":["docs/plans/task-experience-follow-through.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Searched for the write header and the 409 it brings: no route here changed, and the account gate answers as described. The check is in the authentication guide.","inputs":["docs/reference/api.md","packages/sdk/src/client/http.ts","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-ui/src/contexts/ApiBaseContext.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The page change names the person on a write and holds unsent words while it is open who is there. Searched this page for account sign-in, other tabs and refusals: nothing it says is affected.","inputs":["docs/reference/cli.md","packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/reference/config.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/reference/connect.md","packages/sdk/src/client/http.ts","src-server/runtime/bootstrap/runtime-http.ts","src-ui/src/__tests__/authorityQueryIsolation.test.tsx","src-ui/src/contexts/ApiBaseContext.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/reference/contracts.md","packages/contracts/src/application-session.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/reference/env-vars.md","src-server/runtime/bootstrap/runtime-http.ts","src-ui/src/contexts/ApiBaseContext.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/reference/local-v1-gateway.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reread the Task chat and document steps: what each role sees and may do holds.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added the refused write to onAccessUnsettled and the writtenFor field; reread the credential resolver table.","inputs":["docs/reference/sdk.md","packages/contracts/src/application-session.ts","packages/sdk/src/client/http.ts","src-ui/src/contexts/ApiBaseContext.tsx","src-ui/src/contexts/AuthorityQueryContext.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Searched the send and steer refusals: their own codes did not change; the new 409 comes before any of these routes.","inputs":["docs/reference/session-api.md","src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"The page change names the person on a write and holds unsent words while it is open who is there. Searched this page for account sign-in, other tabs and refusals: nothing it says is affected.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reread what a refused browser keeps and the person checks: they hold. The write check is described in the authentication guide and gives nobody access.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Took main's shorter troubleshooting table and kept the sentence on a room Station has closed.","inputs":["docs/user/concepts.md","src-ui/src/__tests__/useOutboundQueueFlush.test.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reread the Task chat, brief and offline passages: trying again for ten minutes, kept messages and saved drafts hold.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-ui/src/__tests__/TaskRoomEditorPane.test.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/user/pull-request-guides.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/user/workspace-checkpoints.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["examples/mcp-ui-demo/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The page change names the person on a write and holds unsent words while it is open who is there. Searched this page for account sign-in, other tabs and refusals: nothing it says is affected.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["examples/station-sessions-mcp/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"The page change names the person on a write and holds unsent words while it is open who is there. Searched this page for account sign-in, other tabs and refusals: nothing it says is affected.","inputs":["packages/connect/README.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"packages/monument/README.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["packages/monument/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Points at the SDK reference, which was updated in the same change; the instructions hold.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/README.md","note":"The page change names the person on a write and holds unsent words while it is open who is there. Searched this page for account sign-in, other tabs and refusals: nothing it says is affected.","inputs":["packages/sdk/README.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The change alters no screen; the picture still shows what the page describes.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"The change alters no screen; the picture still shows what the page describes.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"The change alters no screen; the picture still shows what the page describes.","inputs":["docs/learn/media/operator-s3-consent-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"The change alters no screen; the picture still shows what the page describes.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"The change alters no screen; the picture still shows what the page describes.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The change alters no screen; the picture still shows what the page describes.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The change alters no screen; the picture still shows what the page describes.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The change alters no screen; the picture still shows what the page describes.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The change alters no screen; the picture still shows what the page describes.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-cancelled.png","note":"The change alters no screen; the picture still shows what the page describes.","inputs":["docs/learn/media/operator-s4-step-up-cancelled.png","src-server/runtime/consent/__tests__/operator-sessions.test.ts"]}
+  ]
+}

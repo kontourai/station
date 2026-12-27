@@ -194,7 +194,7 @@ function expectSharedRowAnatomy(root: ParentNode) {
     'Shared project',
   );
   expect(root.querySelector('.inbox-row__word')?.textContent).toBe('Idle');
-  expect(root.querySelector('.inbox-row__time')?.textContent).toBe('1m ago');
+  expect(root.querySelector('.inbox-row__time')?.textContent).toBe('1m');
 }
 
 // Durable Tasks are worded by a derivation Home loads once Tasks arrive

@@ -1577,6 +1577,12 @@ describe('knowledge-index routes', () => {
         namespace,
       );
       mkdirSync(join(knowledgeDir, 'files'), { recursive: true });
+      // An old Station has the Project's record beside its documents. Without
+      // one the Project was deleted, and nothing of it is moved.
+      writeFileSync(
+        join(dataDir, 'projects', projectSlug, 'project.json'),
+        JSON.stringify({ id: `id-${projectSlug}`, slug: projectSlug }),
+      );
       writeFileSync(
         join(knowledgeDir, 'metadata.json'),
         JSON.stringify([
@@ -1650,6 +1656,47 @@ describe('knowledge-index routes', () => {
             'metadata.json',
           ),
         ),
+      ).toBe(true);
+    });
+
+    test('a deleted Project is not found by name, and does not stop the others', async () => {
+      for (const slug of ['acme', 'gone'])
+        seedPreIndexNamespace(slug, 'default', {
+          id: 'pre-index-doc-1',
+          filename: 'pre-index.md',
+          body: 'pre-index migrated content',
+        });
+      const left = join(dataDir, 'projects', 'gone');
+      rmSync(join(left, 'project.json'));
+      const app = routesApp();
+      const migrate = async (body: object) => {
+        const res = await app.request('/migrate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        return { status: res.status, body: await readJson<unknown>(res) };
+      };
+
+      expect(await migrate({ projectSlug: 'gone' })).toEqual({
+        status: 404,
+        body: { success: false, error: 'Project not found' },
+      });
+      expect(await migrate({})).toMatchObject({
+        status: 200,
+        body: {
+          data: {
+            documentsMigrated: 1,
+            namespaceResults: [
+              { projectSlug: 'acme', status: 'ok' },
+              { projectSlug: 'gone', status: 'error' },
+            ],
+          },
+        },
+      });
+      // What is left of it stays as it was.
+      expect(
+        existsSync(join(left, 'knowledge', 'default', 'metadata.json')),
       ).toBe(true);
     });
 

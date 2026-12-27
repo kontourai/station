@@ -56,6 +56,7 @@ import {
 import { runWithAuthorizedTurnCorrelation } from '../../../runtime/conversation/authorized-turn-correlation.js';
 import { createInboxStepPreparation } from '../../../runtime/conversation/inbox-model-step.js';
 import { VoltAgentFramework } from '../../../runtime/frameworks/voltagent-adapter.js';
+import { AgentCatalogRefreshingError } from '../../execution-target/execution-target-resolver.js';
 import { CoordinatorWakeDelivery } from '../coordinator-session.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
@@ -2770,6 +2771,52 @@ describe('thread inbox (#3568)', () => {
     await emit(world, 'turn.completed', { turnId: 'turn-engine' });
     await settle(world);
     expect(followUpSends()).toEqual([FOLLOW_UP]);
+  });
+
+  test('a follow-up keeps its place while Station reads its Agents again, and goes out once they are back', async () => {
+    let reading = true;
+    let refused = 0;
+    let turn = 0;
+    const world = boot(path(), {
+      retryDelaysMs: [5],
+      start: async ({ payload: sent, clientTurnId }) => {
+        // What a start answers when it waited for them in vain.
+        if (reading) {
+          refused += 1;
+          throw new AgentCatalogRefreshingError();
+        }
+        sends.push(`${clientTurnId}: ${sent.message}`);
+        turn += 1;
+        const turnId = `turn-of-${clientTurnId}`;
+        await emit(world, 'turn.started', { turnId });
+        return {
+          outcome: 'started',
+          conversationId: THREAD,
+          sessionId: THREAD,
+          turnId,
+        };
+      },
+    });
+    const firstTurn = await runningFirstTurn(world);
+    queueFollowUp(world, 'one');
+    queueFollowUp(world, 'two');
+    sends = [];
+    await emit(world, 'turn.completed', { turnId: 'turn-1' }, firstTurn);
+    await vi.waitFor(() => expect(refused).toBeGreaterThan(2));
+    // Between two tries it waits in the queue, in front as before.
+    await vi.waitFor(() =>
+      expect(world.inbox.list(THREAD)).toMatchObject([
+        { clientTurnId: 'one', state: 'queued' },
+        { clientTurnId: 'two', state: 'queued' },
+      ]),
+    );
+    expect(sends).toEqual([]);
+    reading = false;
+    await vi.waitFor(() => expect(sends).toEqual([`one: ${FOLLOW_UP}`]));
+    await emit(world, 'turn.completed', { turnId: 'turn-of-one' });
+    await vi.waitFor(() => expect(turn).toBe(2));
+    await settle(world);
+    expect(sends).toEqual([`one: ${FOLLOW_UP}`, `two: ${FOLLOW_UP}`]);
   });
 
   test('a follow-up refused busy during a rewind goes when the rewind ends, not at its timed re-check', async () => {

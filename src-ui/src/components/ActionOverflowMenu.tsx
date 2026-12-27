@@ -36,6 +36,7 @@ import {
 // inherit the global button chrome.
 import './header/HeaderMenu.css';
 import './ActionOverflowMenu.css';
+import { Keycap } from './Keycap';
 
 /**
  * One row of an overflow menu.
@@ -789,7 +790,7 @@ export function ActionOverflowMenu({
             )}
             {action.shortcut && !coarse && !sheet && (
               <span className="action-overflow__shortcut" aria-hidden="true">
-                {action.shortcut}
+                <Keycap>{action.shortcut}</Keycap>
               </span>
             )}
             {showIndicators && action.checked !== undefined && (

@@ -37,7 +37,8 @@ export function findRoomMention(
 /**
  * Picker state for a room composer: which `@` query is open, the filtered
  * people and agents, and the keyboard rules (arrows move, Enter or Tab picks,
- * Escape closes). The room decides what picking does.
+ * Escape closes). Whoever can answer comes first, so Enter picks somebody;
+ * on one who can't, it says why. The room decides what picking does.
  */
 export function useRoomMention({
   candidates,
@@ -50,6 +51,11 @@ export function useRoomMention({
 }) {
   const [mention, setMention] = useState<RoomMentionQuery>();
   const [active, setActive] = useState(0);
+  const [refused, setRefused] = useState(false);
+  const select = (index: number) => {
+    setActive(index);
+    setRefused(false);
+  };
   const query = mention?.query.toLocaleLowerCase() ?? '';
   const filtered = candidates
     .filter((candidate) =>
@@ -57,12 +63,18 @@ export function useRoomMention({
         .toLocaleLowerCase()
         .includes(query),
     )
+    .sort((a, b) => Number(b.ready) - Number(a.ready))
     .slice(0, MAX_CANDIDATES);
   const selected = Math.min(active, Math.max(0, filtered.length - 1));
   const open = enabled && !!mention;
   const pick = (index: number) => {
     const candidate = filtered[index];
-    if (!candidate?.ready || !mention) return;
+    if (!candidate || !mention) return;
+    if (!candidate.ready) {
+      setActive(index);
+      setRefused(true);
+      return;
+    }
     setMention(undefined);
     onPick(candidate, mention);
   };
@@ -71,13 +83,15 @@ export function useRoomMention({
     open,
     filtered,
     selected,
+    /** The selected one was chosen and can't answer. */
+    refused,
     pick,
     find(value: string, caret: number | null) {
-      setActive(0);
+      select(0);
       setMention(findRoomMention(value, caret));
     },
     openAt(position: number) {
-      setActive(0);
+      select(0);
       setMention({ start: position, end: position, query: '' });
     },
     close() {
@@ -91,7 +105,7 @@ export function useRoomMention({
         setMention(undefined);
       } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
-        setActive(
+        select(
           Math.max(
             0,
             Math.min(
@@ -112,6 +126,9 @@ export function useRoomMention({
   };
 }
 
+const reasonOf = (candidate: RoomMentionCandidate) =>
+  candidate.unavailableReason ?? 'Unavailable';
+
 /** The `@` list: people and agents together, agents marked. */
 export function RoomMentionPicker({
   id,
@@ -128,69 +145,91 @@ export function RoomMentionPicker({
 }) {
   if (!state.open || !state.mention) return null;
   const { filtered, selected, mention } = state;
+  const refused = state.refused ? filtered[selected] : undefined;
+  const none = !loading && !filtered.length;
+  const nothing = mention.query
+    ? `No people or agents match “${mention.query}”`
+    : 'Nothing available';
   return (
-    <div
-      id={id}
-      role="listbox"
-      aria-label="Mention a person or agent"
-      className="room-mention-picker"
-    >
-      {loading && <SkeletonList count={3} label="Finding people and agents" />}
+    <div className="room-mention-picker">
+      {/* One region says what the list can't: the list itself may hold only
+          its options, and is there only while it has some. */}
+      <span className="sr-only" role="status">
+        {refused
+          ? `${refused.name}: ${reasonOf(refused)}`
+          : loading
+            ? 'Finding people and agents'
+            : none
+              ? nothing
+              : ''}
+      </span>
+      {loading && <SkeletonList count={3} announce={false} />}
       {failed && (
         <p className="room-mention-picker__note" role="alert">
           Agent choices are unavailable.
         </p>
       )}
-      {!loading && !filtered.length ? (
-        mention.query ? (
+      {none &&
+        (mention.query ? (
           <FilteredEmpty
             query={mention.query}
-            noun="people or agents"
+            title={nothing}
             onClear={onClearQuery}
           />
         ) : (
-          <Empty variant="compact" label="Nothing available" />
-        )
-      ) : null}
-      {filtered.map((candidate, index) => (
-        <Button
-          key={`${candidate.agent ? 'agent' : 'person'}:${candidate.id}`}
-          id={`${id}-option-${index}`}
-          role="option"
-          tabIndex={-1}
-          variant="ghost"
-          className="room-mention-picker__option"
-          aria-selected={selected === index}
-          aria-disabled={!candidate.ready}
-          disabled={!candidate.ready}
-          // Keep focus (and the caret) in the field while picking.
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => state.pick(index)}
+          <Empty variant="compact" label={nothing} />
+        ))}
+      {filtered.length > 0 && (
+        <div
+          id={id}
+          role="listbox"
+          aria-label="Mention a person or agent"
+          className="room-mention-picker__options"
         >
-          <RoomAvatar name={candidate.name} agent={candidate.agent} />
-          <span className="room-mention-picker__text">
-            <span className="room-mention-picker__name">
-              {candidate.name}
-              {/* Whitespace keeps the accessible name readable; flex
+          {filtered.map((candidate, index) => (
+            <Button
+              key={`${candidate.agent ? 'agent' : 'person'}:${candidate.id}`}
+              id={`${id}-option-${index}`}
+              role="option"
+              tabIndex={-1}
+              variant="ghost"
+              className="room-mention-picker__option"
+              aria-selected={selected === index}
+              // Not `disabled`: choosing one that can't answer says why.
+              aria-disabled={!candidate.ready}
+              data-refused={refused === candidate || undefined}
+              // Keep focus (and the caret) in the field while picking.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => state.pick(index)}
+            >
+              <RoomAvatar name={candidate.name} agent={candidate.agent} />
+              <span className="room-mention-picker__text">
+                <span className="room-mention-picker__name">
+                  {candidate.name}
+                  {/* Whitespace keeps the accessible name readable; flex
                   layout does not draw it. */}
-              {candidate.agent && ' '}
-              {candidate.agent && (
-                <span className="room-row__badge">Agent</span>
-              )}
-            </span>{' '}
-            <span className="room-mention-picker__description">
-              {[
-                candidate.agent ? `@${candidate.handle ?? candidate.id}` : '',
-                candidate.ready
-                  ? candidate.description
-                  : (candidate.unavailableReason ?? 'Unavailable'),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
-          </span>
-        </Button>
-      ))}
+                  {candidate.agent && ' '}
+                  {candidate.agent && (
+                    <span className="room-row__badge">Agent</span>
+                  )}
+                </span>{' '}
+                <span className="room-mention-picker__description">
+                  {[
+                    candidate.agent
+                      ? `@${candidate.handle ?? candidate.id}`
+                      : '',
+                    candidate.ready
+                      ? candidate.description
+                      : reasonOf(candidate),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </span>
+            </Button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

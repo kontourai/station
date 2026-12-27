@@ -19,6 +19,8 @@ const SUMMARIES: Readonly<Record<string, string>> = {
     'Fallback model for managed turns after the agent, Project, and provider defaults.',
   distributionProfile:
     'Choose the layout sources offered to Projects. Changes apply after restarting Station.',
+  otelTelemetryEndpoint: 'Counts after Station restarts',
+  productTelemetryEndpoint: 'The full address, with its path',
   registryUrl:
     'Source for installable resources. Applies after restarting Station.',
   terminalShell: 'Choose the shell used by Station terminals on the host.',
@@ -48,6 +50,12 @@ const SUMMARIES: Readonly<Record<string, string>> = {
     'Import conversations outside projects into Activity and search. Turning off stops new imports; existing history stays.',
 };
 
+/** Said in full: the row's own "Where it comes from" has the rest. */
+const COMPLETE: ReadonlySet<string> = new Set([
+  'otelTelemetryEndpoint',
+  'productTelemetryEndpoint',
+]);
+
 /** Keep operational details available without turning each row into a paragraph. */
 export function SettingDescription({
   definition,
@@ -56,6 +64,7 @@ export function SettingDescription({
 }) {
   const summary = SUMMARIES[definition.key];
   if (!summary) return <>{definition.description}</>;
+  if (COMPLETE.has(definition.key)) return <>{summary}</>;
   return (
     <>
       {summary}

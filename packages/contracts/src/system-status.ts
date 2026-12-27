@@ -271,6 +271,30 @@ export type ServiceUpdateIntent = 'stage' | 'apply' | 'update';
  */
 export type ServiceStagePhase = 'downloading' | 'verifying' | 'installing';
 
+/** One update as the launcher records it; the optional fields are newer. */
+export interface ServiceUpdateAttempt {
+  requestId: string | null;
+  fromVersion: string;
+  targetVersion: string;
+  /** When the launcher took it over and began to stop Station. */
+  startedAt?: string;
+  /** When the copy of the data was complete that a way back puts in place. */
+  backedUpAt?: string;
+  /** When the new version was last started. */
+  trialStartedAt?: string;
+  /**
+   * What the new version's last failed start came to, in one sentence without
+   * paths; absent when none failed.
+   */
+  lastStart?: string;
+}
+
+/**
+ * Whether the data from before the update is in place again: `not-needed` when
+ * nothing had touched it. Absent from launchers before it was kept.
+ */
+export type ServiceUpdateRestored = 'yes' | 'not-needed' | 'no';
+
 /**
  * The service launcher's update progress for a prebuilt-archive install
  * (#2675 slice D), as `GET /api/system/core-update/service-update` reads it
@@ -319,38 +343,31 @@ export type ServiceUpdateProgress =
       totalBytes?: number;
     }
   | { state: 'staged'; requestId: string; version: string; stagedAt: string }
-  | {
+  | (ServiceUpdateAttempt & {
       state: 'updating';
-      requestId: string | null;
       phase: ServiceUpdatePhase;
-      fromVersion: string;
-      targetVersion: string;
       attempts: number;
-    }
-  | {
-      state: 'committed';
-      requestId: string | null;
-      fromVersion: string;
-      targetVersion: string;
-      finishedAt: string;
-    }
-  | {
+      /**
+       * Where the new version's start is, when it said so. While `stopping`:
+       * the step `silent`, when the earlier version doesn't answer and is
+       * being ended.
+       */
+      at?: { step: string; done?: number; total?: number };
+    })
+  | (ServiceUpdateAttempt & { state: 'committed'; finishedAt: string })
+  | (ServiceUpdateAttempt & {
       state: 'rolled-back' | 'failed';
-      requestId: string | null;
-      fromVersion: string;
-      targetVersion: string;
       reason: string;
+      restored?: ServiceUpdateRestored;
       finishedAt: string;
-    }
-  | {
+    })
+  | (ServiceUpdateAttempt & {
       state: 'needs-operator';
-      requestId: string | null;
-      fromVersion: string;
-      targetVersion: string;
       reason: string;
+      restored?: ServiceUpdateRestored;
       restoreAttempts: number;
       finishedAt: string;
-    }
+    })
   | {
       state: 'up-to-date';
       requestId: string;
@@ -696,4 +713,35 @@ export function parseStationMachineFacts(
     ...(logicalCpuCount ? { logicalCpuCount } : {}),
   };
   return Object.keys(facts).length > 0 ? facts : undefined;
+}
+
+/** What this Station is running that keeps its computer awake. */
+export interface KeepAwakeWork {
+  /** Chats writing a reply or with an agent's background task running. */
+  chats: number;
+  automations: number;
+  /** Station's own long jobs, such as installs and clones. */
+  jobs: number;
+}
+
+/**
+ * `GET /api/system/keep-awake`: whether Station is keeping its computer awake
+ * now, and for what. The state is one of:
+ *
+ * - `awake`: held; the screen may still turn off.
+ * - `idle`: nothing that counts is running.
+ * - `off`: the setting is off.
+ * - `battery`: work is running on battery at or below `batteryFloorPercent`.
+ * - `starting`: asked for, not confirmed yet.
+ * - `unavailable`: this computer refused or has no way to do it; Station
+ *   tries again by itself.
+ */
+export interface KeepAwakeStatus {
+  state: 'awake' | 'idle' | 'off' | 'battery' | 'starting' | 'unavailable';
+  work: KeepAwakeWork;
+  batteryFloorPercent: number;
+  /** The computer's own battery; absent when it has none or cannot say. */
+  battery?: { discharging: boolean; percent: number };
+  /** Node's name for the Station computer's system, such as `darwin`. */
+  platform: string;
 }

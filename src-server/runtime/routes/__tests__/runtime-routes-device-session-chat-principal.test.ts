@@ -52,11 +52,14 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PUBLIC_ANSWER_SHARE_VIEW_PATH } from '@kontourai/station-contracts/answer-share';
 import { ACCOUNT_AUTHENTICATION_FAILURE_HEADER } from '@kontourai/station-contracts/application-session';
@@ -311,6 +314,7 @@ async function runEveryStep(
 }
 
 describe('device-session chat principal resolution over the REAL auth path (station#4518)', () => {
+  const makeTempDir = trackTempDirs();
   const directories: string[] = [];
   const searchCleanup: Array<() => Promise<void>> = [];
   afterEach(() =>
@@ -458,7 +462,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       diskEventLog?: boolean;
       // Extra rows written before the orchestration runtime starts. Writing
       // after it starts races its own connections for the SQLite write lock.
-      seed?: (store: EventStore) => void;
+      seed?: (store: EventStore, pairing: DevicePairingService) => void;
       // The production personal-conversation sharing policy
       // (`runtime-initialize.ts` wires it through EnvironmentSecurityService,
       // which delegates 1:1 to this same DevicePairingService).
@@ -553,7 +557,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
             outputText: 'An exact public answer.',
           });
       }
-      orchestrationExtras.seed?.(store);
+      orchestrationExtras.seed?.(store, pairing);
       orchestration = new OrchestrationService({
         eventStore: store,
         ...(orchestrationExtras.personalSharing
@@ -839,6 +843,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
                       orchestration!.readSessionMessages.bind(orchestration),
                     listAgentRuns:
                       orchestration!.listAgentRuns.bind(orchestration),
+                    inspectAttentionRequest:
+                      orchestration!.inspectAttentionRequest.bind(
+                        orchestration,
+                      ),
                   }
                 : {}),
               canUserReadConversation:
@@ -1316,6 +1324,12 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       ownerDeviceStanding: true,
     });
     const id = randomUUID();
+    const place = realpathSync(makeTempDir('clone-place-'));
+    const attempt = (number: number) =>
+      join(place, `.station-clone-${id}-${number}`);
+    // Somebody's own folder that has just the name the next attempt would take.
+    mkdirSync(attempt(2));
+    writeFileSync(join(attempt(2), 'notes'), 'theirs');
     const folder = join(h.roomHomeDir, 'repository-acquisitions', id);
     const checkoutPath = join(folder, 'checkout-1');
     mkdirSync(checkoutPath, { recursive: true });
@@ -1326,6 +1340,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         request: {
           requestId: id,
           sourceUrl: join(h.roomHomeDir, 'missing-mirror'),
+          parentDirectory: place,
         },
         phase: 'failed',
         attempt: 1,
@@ -1361,18 +1376,21 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       const retried = await control('retry', operator);
       expect(retried.status, await retried.clone().text()).toBe(200);
       expect(await retried.json()).toMatchObject({
-        data: { phase: 'failed', attempt: 2 },
+        data: { phase: 'failed', attempt: 3, checkoutPath: attempt(3) },
       });
+      // A clone that failed leaves nothing where people look.
+      expect(readdirSync(place)).toEqual([basename(attempt(2))]);
 
-      const retryCheckout = join(folder, 'checkout-2');
-      mkdirSync(retryCheckout, { recursive: true });
-      writeFileSync(join(retryCheckout, 'partial'), 'fixture');
+      // One that Station couldn't remove then goes when it is canceled.
+      mkdirSync(attempt(3));
+      writeFileSync(join(attempt(3), 'partial'), 'fixture');
       const cancelled = await control('cancel', operator);
       expect(cancelled.status, await cancelled.clone().text()).toBe(200);
       expect(await cancelled.json()).toMatchObject({
-        data: { phase: 'cancelled', attempt: 2 },
+        data: { phase: 'cancelled', attempt: 3 },
       });
-      expect(existsSync(retryCheckout)).toBe(false);
+      expect(readdirSync(place)).toEqual([basename(attempt(2))]);
+      expect(readFileSync(join(attempt(2), 'notes'), 'utf8')).toBe('theirs');
     } finally {
       cancel.mockRestore();
       acquire.mockRestore();
@@ -3466,7 +3484,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
    * id must stay unreadable.
    */
   describe('formerly OS-alias session reads decide with the request principal (#2561)', () => {
-    const makeTempDir = trackTempDirs();
     // Production shares one personal conversation account across the
     // operator and approved devices (`personalConversationAccess`), so these
     // setups wire the real pairing store's membership. `stranger-owned`
@@ -4767,6 +4784,77 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       expect((await ask('/api/auth/authority', peer.credential)).status).toBe(
         200,
       );
+    });
+
+    test('another Station finds out what became of a request in its own chat, and learns nothing of any other', async () => {
+      let office!: ReturnType<typeof pairDelegationPeer>;
+      let workshop!: ReturnType<typeof pairDelegationPeer>;
+      const { app } = await principalSetup({
+        seed: (store, pairing) => {
+          office = pairDelegationPeer(pairing);
+          workshop = pairDelegationPeer(pairing);
+          seedConversations(store, [
+            ['office-chat', `human:device:${office.device.id}`],
+            ['workshop-chat', `human:device:${workshop.device.id}`],
+          ]);
+          for (const threadId of [
+            'office-chat',
+            'workshop-chat',
+            'operator-owned',
+            'stranger-owned',
+          ])
+            store.appendEvent({
+              eventId: `${threadId}:asked`,
+              threadId,
+              turnId: `${threadId}:turn`,
+              provider: 'claude',
+              createdAt: '2026-09-04T00:00:03Z',
+              method: 'request.opened',
+              requestId: 'allow',
+              requestType: 'approval',
+              title: `Run the tests of ${threadId}`,
+            });
+        },
+      });
+      stationGate.open = false;
+      const read = async (
+        credential: string,
+        threadId: string,
+        query = `?eventId=${encodeURIComponent(`${threadId}:asked`)}`,
+      ) => {
+        const answer = await app.request(
+          `/api/orchestration/sessions/${threadId}/requests/allow${query}`,
+          { headers: { Authorization: `Bearer ${credential}` } },
+          REMOTE_TAILNET_ENV,
+        );
+        return [answer.status, await answer.text()] as const;
+      };
+      const [status, own] = await read(office.credential, 'office-chat');
+      expect(status, own).toBe(200);
+      expect(JSON.parse(own)).toMatchObject({
+        success: true,
+        data: { reference: { threadId: 'office-chat', requestId: 'allow' } },
+      });
+      const nowhere = await read(office.credential, 'no-such-chat');
+      expect(nowhere[0]).toBe(404);
+      for (const threadId of [
+        'operator-owned',
+        'stranger-owned',
+        'workshop-chat',
+      ])
+        expect(await read(office.credential, threadId)).toEqual(nowhere);
+      // The other Station's chat is there: it reads its own.
+      expect((await read(workshop.credential, 'workshop-chat'))[0]).toBe(200);
+      // Nothing beside the one parameter comes along.
+      const more = await read(
+        office.credential,
+        'office-chat',
+        '?eventId=office-chat%3Aasked&other=1',
+      );
+      expect([more[0], JSON.parse(more[1]).code]).toEqual([
+        403,
+        STATION_CONNECTION_REFUSED_CODE,
+      ]);
     });
 
     // M1: the spatial board resolves pinned sessions as the requesting

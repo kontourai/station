@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, realpathSync, type Stats } from 'node:fs';
-import { mkdir, readdir } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import {
   basename,
   dirname,
@@ -53,6 +53,8 @@ import {
   RepositoryConfigRefusedError,
   requireLiveRepository,
 } from './git-read-repository.js';
+import { copiesFolderOf, makeCopiesFolder } from './project-places.js';
+import { usesJj } from './version-control.js';
 import {
   parseWorktreeList,
   type WorktreeListEntry,
@@ -521,6 +523,8 @@ const TASK_WORKTREE_REFUSALS = {
     'Git still holds submodule data for the previous Task worktree. Save it, then remove this worktree with Git before retrying.',
   'task-worktree-project-dirty':
     'The Project folder has uncommitted changes. Commit or discard them in Git, then dispatch again.',
+  'task-worktree-uses-jj':
+    'This repository uses jj, and separate copies don’t work with jj yet. Choose “Work in the folder” in the Project’s settings, then dispatch again.',
   'task-worktree-path-occupied':
     "Something already occupies the Task's worktree path. Move it or choose another worktree folder, then dispatch again.",
   'task-worktree-branch-in-use':
@@ -744,7 +748,7 @@ export function assertWorktreeMetadataSessionBinding(
  */
 export function defaultTaskWorktreePath(repoRoot: string, taskId: string) {
   return join(
-    defaultWorktreeBaseDir(repoRoot),
+    copiesFolderOf(repoRoot),
     worktreeSessionSegment(taskWorktreeOwnerKey(taskId)),
   );
 }
@@ -971,17 +975,7 @@ function resolveWorktreeBaseDir(repoRoot: string, policyBaseDir?: string) {
   // The default branch cannot carry a tilde — it is derived from `repoRoot`,
   // itself already expanded upstream — but expanding both is simpler than a
   // conditional and cannot drift if the default ever changes.
-  return resolve(
-    expandTilde(policyBaseDir ?? defaultWorktreeBaseDir(repoRoot)),
-  );
-}
-
-/**
- * Where Station puts a repository's session worktrees unless a policy says
- * otherwise: a `<repo>-worktrees` folder beside it.
- */
-function defaultWorktreeBaseDir(repoRoot: string): string {
-  return join(dirname(repoRoot), `${basename(repoRoot)}-worktrees`);
+  return resolve(expandTilde(policyBaseDir ?? copiesFolderOf(repoRoot)));
 }
 
 function assertContainedPath(
@@ -2930,6 +2924,16 @@ export class WorktreeProvisioningService {
       // A recorded commit must select its own tree, even if replace refs change.
       const env = { ...repository.env, GIT_NO_REPLACE_OBJECTS: '1' };
 
+      // Before the changes are counted: git calls nearly all work in progress
+      // in a jj repository uncommitted, and committing it is not the way out.
+      // A copy Station makes to keep two writers apart is still made: its
+      // branch reaches jj through git, and refusing would stop the writer.
+      if (!request.excludeUncommittedSource && (await usesJj(repoRoot)))
+        throw new WorktreePreparationError(
+          { code: 'task-worktree-uses-jj' },
+          'This repository uses jj, and separate copies don’t work with jj yet. Start without a separate copy.',
+        );
+
       const status = await this.git.run([...repo, 'status', '--porcelain'], {
         env,
       });
@@ -2996,7 +3000,7 @@ export class WorktreeProvisioningService {
           });
       }
 
-      await mkdir(worktreeBaseDir, { recursive: true });
+      await makeCopiesFolder(worktreeBaseDir);
       // The checks above took several git calls; what they checked must
       // still be there when the checkout starts.
       if (!(await repository.unchanged())) {

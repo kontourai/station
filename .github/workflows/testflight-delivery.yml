@@ -120,6 +120,10 @@ jobs:
       NATIVE_APP_UPDATE_ACTION_ORIGINS: ${{ inputs.update_action_origins }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           fetch-depth: 1
@@ -700,6 +704,10 @@ jobs:
           echo "::$level::Nightly security decision is $problem. Enforcement stops this publication; report mode lets it continue."
           [ "$level" = warning ]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           fetch-depth: 1

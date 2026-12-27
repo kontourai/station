@@ -98,6 +98,10 @@ import {
   type SecondCaptureRecord,
 } from './helpers/gallery-screen-attempt';
 import {
+  assertScreenTheme,
+  resetScreenMedia,
+} from './helpers/gallery-screen-theme';
+import {
   auditGalleryScreen,
   type GalleryUiAudit,
 } from './helpers/gallery-ui-audit';
@@ -121,6 +125,11 @@ import {
 } from './helpers/room-gallery-fixtures';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 import { runScreenshotCaptureSequence } from './helpers/screenshot-capture-sequence';
+import {
+  measureSpacing,
+  settleLayout,
+  spacingDirectory,
+} from './helpers/spacing-audit';
 import {
   openStationDetailsDialog,
   openStationsDialog,
@@ -2240,616 +2249,230 @@ async function applyScreenTheme(page: Page, theme: 'dark' | 'light') {
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 
-async function assertSharingRowRhythm(surface: Locator) {
-  const labels = surface.locator(
-    '.usage-telemetry-disclosure__choices > label',
-  );
-  await expect(labels).toHaveCount(3);
-  const boxes = await labels.evaluateAll((nodes) =>
-    nodes.map((node) => {
-      const { top, height, bottom } = node.getBoundingClientRect();
-      return { top, height, bottom };
-    }),
-  );
-  for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
-  expect(
-    Math.max(...boxes.map((box) => box.height)) -
-      Math.min(...boxes.map((box) => box.height)),
-  ).toBeLessThanOrEqual(1);
-  expect(
-    Math.abs(boxes[1].top - boxes[0].bottom - (boxes[2].top - boxes[1].bottom)),
-  ).toBeLessThanOrEqual(1);
-  for (const label of await labels.all())
-    await expect(label.locator('small')).toBeVisible();
-}
+/** Home's question about usage numbers and the Privacy pages in Settings. */
+const PRIVACY_SCREENS = {
+  'dialog-default': '/',
+  settings: '/settings?view=privacy',
+  'settings-dnt': '/settings?view=usage-numbers',
+} as const;
 
-/**
- * Home's card lays its three choices out by viewport: side by side on a wide
- * screen (one row, equal heights), and one per row on a phone (full width,
- * each as tall as its own text, so the short Don't share box is shorter than
- * the Anonymous one). Either way each is at least 44px and shows its
- * description.
- */
-async function assertSharingCardChoices(
-  card: Locator,
-  layout: 'row' | 'stack',
-) {
-  const labels = card.locator('.usage-telemetry-disclosure__choices > label');
-  await expect(labels).toHaveCount(3);
-  const boxes = await labels.evaluateAll((nodes) =>
-    nodes.map((node) => {
-      const { top, left, width, height, bottom } = node.getBoundingClientRect();
-      return { top, left, width, height, bottom };
-    }),
-  );
-  for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
-  if (layout === 'row') {
-    for (const box of boxes) {
-      expect(Math.abs(box.top - boxes[0].top)).toBeLessThanOrEqual(1);
-      expect(Math.abs(box.height - boxes[0].height)).toBeLessThanOrEqual(1);
-    }
-    expect(boxes[1].left).toBeGreaterThan(boxes[0].left);
-    expect(boxes[2].left).toBeGreaterThan(boxes[1].left);
-  } else {
-    for (let index = 1; index < boxes.length; index += 1) {
-      expect(boxes[index].top).toBeGreaterThanOrEqual(
-        boxes[index - 1].bottom - 1,
-      );
-      expect(Math.abs(boxes[index].left - boxes[0].left)).toBeLessThanOrEqual(
-        1,
-      );
-      expect(Math.abs(boxes[index].width - boxes[0].width)).toBeLessThanOrEqual(
-        1,
-      );
-    }
-    // Content-fit: the one-line Don't share box is shorter than Anonymous.
-    expect(boxes[1].height).toBeLessThan(boxes[0].height - 8);
-    // Equal gaps between the stacked boxes.
-    expect(
-      Math.abs(
-        boxes[1].top - boxes[0].bottom - (boxes[2].top - boxes[1].bottom),
-      ),
-    ).toBeLessThanOrEqual(1);
-  }
-  for (const label of await labels.all())
-    await expect(label.locator('small')).toBeVisible();
-}
-
-/**
- * Frames Home's inline sharing card on purpose. Its controls were scrolled
- * into view one by one, which leaves the page wherever the last one fitted:
- * the card hard against the route's bottom edge, under the collapsed dock. On
- * the desktop layout the card is the subject of the photograph, so it is
- * centred in the route scroller (or aligned to its top when it is taller than
- * half of it). The phone layout keeps the framing its controls left.
- *
- * A healthy fresh Station has no Recent work section on first-run Home (it
- * shows one only for a remote-work notice), so there is no Refresh below the
- * card to frame or to test against the dock in these scenes.
- */
-async function frameSharingCard(card: Locator, desktop: boolean) {
-  if (!desktop) return;
-  await card.evaluate((element) => {
-    const scroller = element.closest('.content-view') ?? document.body;
-    const tall =
-      element.getBoundingClientRect().height > scroller.clientHeight / 2;
-    element.scrollIntoView({ block: tall ? 'start' : 'center' });
-  });
-  await expect(card).toBeInViewport();
-}
-
-function telemetryConsentScreens(): Screen[] {
+function privacyScreens(): Screen[] {
   return [DESKTOP, MOBILE].flatMap((viewport) =>
-    (
-      [
-        'dialog-default',
-        'dialog-mixed',
-        'dialog-dnt',
-        'dialog-endpoint',
-        'dialog-detailed',
-        'dialog-light',
-        'settings',
-        'settings-dnt',
-        'outbox',
-        'feedback',
-        ...(viewport === MOBILE
-          ? (['settings-dnt-after-fix', 'settings-detailed-expanded'] as const)
-          : []),
-      ] as const
-    ).map((mode) => {
-      const dialogVisible = mode.startsWith('dialog-');
-      const dnt = mode.includes('dnt');
-      const endpoint =
-        mode === 'dialog-mixed' ||
-        mode === 'dialog-endpoint' ||
-        mode === 'dialog-detailed' ||
-        mode === 'dialog-dnt' ||
-        mode === 'settings-dnt-after-fix' ||
-        mode === 'settings-detailed-expanded';
-      // Kontour's own destination takes Lite only, as an official build's does,
-      // and the sharing choices then disable Detailed ("Available for an
-      // additional receiver in Advanced settings"). These three screens are the
-      // Detailed choice itself (selected, explained, or saved), so their
-      // Kontour destination accepts Detailed too, as a self-hosted build's does.
-      const kontourTakesDetailed =
-        mode === 'dialog-detailed' ||
-        mode === 'settings-dnt-after-fix' ||
-        mode === 'settings-detailed-expanded';
-      const additionalEndpoint = endpoint
-        ? new URL('https://counts.example.test/events')
-        : undefined;
-      const routes: Array<[RegExp, (route: Route) => Promise<void>]> = [];
-      let ownPage: Page;
-      const device = viewport === MOBILE ? 'mobile' : 'desktop';
-      return {
-        name: `telemetry-${mode}-${device}`,
-        title: `Usage sharing — ${mode} (${device})`,
-        path: dialogVisible ? '/' : '/settings?view=telemetry',
-        viewport,
-        beforeGoto: async (page) => {
-          ownPage = page;
-          const apiBase = resolveE2EApiBase();
-          const request = createAuthenticatedE2ERequest(page.request);
-          const read = async (path: string) => {
-            const response = await request.get(new URL(path, apiBase).href);
-            expect(
-              response.ok(),
-              `Telemetry gallery prerequisite ${path}`,
-            ).toBe(true);
-            const body = (await response.json()) as {
-              success: boolean;
-              data: Record<string, unknown>;
+    (Object.keys(PRIVACY_SCREENS) as (keyof typeof PRIVACY_SCREENS)[]).map(
+      (mode) => {
+        const asking = mode === 'dialog-default';
+        const dnt = mode === 'settings-dnt';
+        const own = mode === 'settings';
+        const routes: Array<[RegExp, (route: Route) => Promise<void>]> = [];
+        let ownPage: Page;
+        const device = viewport === MOBILE ? 'mobile' : 'desktop';
+        return {
+          name: `telemetry-${mode}-${device}`,
+          title: `Privacy — ${mode} (${device})`,
+          path: PRIVACY_SCREENS[mode],
+          viewport,
+          beforeGoto: async (page) => {
+            ownPage = page;
+            const apiBase = resolveE2EApiBase();
+            const request = createAuthenticatedE2ERequest(page.request);
+            const read = async (path: string) => {
+              const response = await request.get(new URL(path, apiBase).href);
+              expect(
+                response.ok(),
+                `Privacy gallery prerequisite ${path}`,
+              ).toBe(true);
+              const body = (await response.json()) as {
+                success: boolean;
+                data: Record<string, unknown>;
+              };
+              expect(body.success).toBe(true);
+              expect(body.data).toBeTruthy();
+              return body;
             };
-            expect(body.success).toBe(true);
-            expect(body.data).toBeTruthy();
-            return body;
-          };
-          const [configSnapshot, disclosureSnapshot, statusSnapshot] =
-            await Promise.all([
+            const [config, disclosure, status, delivery] = await Promise.all([
               read('/config/app'),
               read('/api/usage-telemetry/disclosure'),
               read('/api/usage-telemetry/status'),
+              read('/api/usage-telemetry/delivery-status'),
             ]);
-          expect(typeof disclosureSnapshot.data.inventoryRevision).toBe(
-            'string',
-          );
-          expect(typeof statusSnapshot.data.liteInventoryRevision).toBe(
-            'string',
-          );
-          const choices = dialogVisible
-            ? mode === 'dialog-mixed'
-              ? { kontour: 'off' as const }
-              : {}
-            : { kontour: 'lite' as const, operator: 'lite' as const };
-          const publishers = {
-            kontour: {
-              tier: dnt ? 'off' : (choices.kontour ?? 'lite'),
-              reason: dnt ? 'DNT' : choices.kontour ? 'user' : 'default',
-              userChoice: choices.kontour,
-              endpointConfigured: true,
-              confirmationTier: choices.kontour,
-              fullAvailable: kontourTakesDetailed,
-              source: choices.kontour ? 'config' : 'default',
-            },
-            operator: {
-              tier: dnt ? 'off' : 'lite',
-              reason: dnt ? 'DNT' : choices.operator ? 'user' : 'default',
-              userChoice: choices.operator,
-              confirmationTier: choices.operator,
-              // The additional destination has an address only where the scenario shows one.
-              endpointConfigured: endpoint,
-              fullAvailable: true,
-              source: choices.operator ? 'config' : 'default',
-            },
-          };
-          routes.push(
-            [
-              /\/config\/app(?:\?.*)?$/,
-              async (route) => {
-                const body = structuredClone(configSnapshot);
-                body.data.telemetryTier = choices;
-                body.data.productTelemetryEndpoint =
-                  additionalEndpoint?.href ?? '';
-                delete body.data.telemetryEnabled;
-                delete body.data.firstRun;
-                await route.fulfill({ json: body });
-              },
-            ],
-            [
-              /\/api\/usage-telemetry\/disclosure$/,
-              async (route) => {
-                const body = structuredClone(disclosureSnapshot);
-                Object.assign(body.data, {
-                  acknowledged: !dialogVisible,
-                  telemetryEnabled: false,
-                  endpointConfigured: endpoint,
-                  additionalHost: additionalEndpoint?.host,
+            const choices = asking
+              ? {}
+              : { kontour: 'lite' as const, operator: 'off' as const };
+            const receiver = (id: 'kontour' | 'operator', address: boolean) => {
+              const choice = asking ? undefined : choices[id];
+              return {
+                tier: dnt || choice === 'off' ? 'off' : 'lite',
+                reason: dnt ? 'DNT' : choice ? 'user' : 'default',
+                ...(choice
+                  ? { userChoice: choice, confirmationTier: choice }
+                  : {}),
+                endpointConfigured: address,
+                // Kontour's own receiver takes only the daily report, as in an
+                // official build.
+                fullAvailable: id === 'operator',
+                source: choice ? 'config' : 'default',
+              };
+            };
+            const publishers = {
+              kontour: receiver('kontour', true),
+              operator: receiver('operator', own),
+            };
+            const today = (hour: number, minute: number) => {
+              const at = new Date();
+              at.setHours(hour, minute, 0, 0);
+              return at.toISOString();
+            };
+            const taken = {
+              lastResult: 'accepted',
+              attempts: 41,
+              accepted: 41,
+              failed: 0,
+              lastAttemptAt: today(0, 1),
+              lastAcceptedAt: today(0, 1),
+              lastFailureAt: null,
+              failingSince: null,
+            };
+            const answer =
+              (data: unknown) =>
+              async (route: Route): Promise<void> =>
+                route.fulfill({ json: { success: true, data } });
+            const configured = structuredClone(config.data);
+            configured.telemetryTier = choices;
+            delete configured.telemetryEnabled;
+            delete configured.firstRun;
+            if (own)
+              configured.otelTelemetryEndpoint = 'https://otel.example.com';
+            routes.push(
+              [
+                /\/config\/app(?:\?.*)?$/,
+                async (route) =>
+                  route.fulfill({ json: { ...config, data: configured } }),
+              ],
+              // The page takes its settings from the bundled first answer.
+              [
+                /\/api\/boot$/,
+                async (route) => {
+                  const response = await route.fetch();
+                  const boot = await response.json();
+                  boot.sections.config = {
+                    data: { ...config, data: configured },
+                  };
+                  await route.fulfill({ response, json: boot });
+                },
+              ],
+              [
+                /\/api\/usage-telemetry\/disclosure(?:\?.*)?$/,
+                answer({ ...disclosure.data, publishers }),
+              ],
+              [
+                /\/api\/usage-telemetry\/status$/,
+                answer({
+                  ...status.data,
                   publishers,
-                });
-                await route.fulfill({ json: body });
-              },
-            ],
-            [
-              /\/api\/usage-telemetry\/status$/,
-              async (route) => {
-                const body = structuredClone(statusSnapshot);
-                body.data.publishers = publishers;
-                body.data.liteConfirmations = dialogVisible
-                  ? {}
-                  : Object.fromEntries(
-                      ['kontour', 'operator'].map((publisher) => [
-                        publisher,
-                        {
-                          publisher,
-                          inventoryRevision: body.data.liteInventoryRevision,
-                          tier: 'lite',
-                          confirmedAt: '2026-10-19T00:00:00Z',
-                          via: 'settings',
-                        },
-                      ]),
-                    );
-                await route.fulfill({ json: body });
-              },
-            ],
-            [
-              /\/api\/usage-telemetry\/outbox\?publisher=.+$/,
-              async (route) => {
-                await route.fulfill({
-                  json: {
-                    success: true,
-                    data: route.request().url().includes('publisher=kontour')
-                      ? []
-                      : [
-                          {
-                            publisher: 'operator',
-                            tier: 'lite',
-                            recordedAt: '2026-10-19T08:00:00Z',
-                            outcome: 'dropped',
-                            reason: 'notice',
-                            payload: { event: 'telemetry_dropped', count: 3 },
-                          },
-                          {
-                            publisher: 'operator',
-                            tier: 'lite',
-                            recordedAt: '2026-10-19T08:01:00Z',
-                            outcome: 'sent',
-                            reason: 'acknowledged',
-                            payload: {
-                              event: 'station_daily',
-                              platform: 'darwin',
-                            },
-                          },
-                        ],
+                  liteNotices: {},
+                }),
+              ],
+              [
+                /\/api\/usage-telemetry\/delivery-status$/,
+                answer({
+                  ...delivery.data,
+                  otel: {
+                    ...(delivery.data.otel as object),
+                    ...(own
+                      ? {
+                          phase: 'initialized',
+                          endpointConfigured: true,
+                          identity: 'ready',
+                          metrics: taken,
+                          traces: taken,
+                        }
+                      : {}),
                   },
-                });
-              },
-            ],
-          );
-          for (const [pattern, handler] of routes)
-            await page.route(pattern, handler);
-          await page.addInitScript(() => {
-            localStorage.removeItem(
-              'station.usage-telemetry-disclosure.snoozed',
-            );
-            // Home's card is closed per browser; each screen starts with none closed.
-            for (const key of Object.keys(localStorage))
-              if (key.includes('station.home-cards.dismissed'))
-                localStorage.removeItem(key);
-          });
-        },
-        afterGoto: async (page) => {
-          if (dialogVisible) {
-            // Home's usage-sharing card, in the slot under the composer.
-            const card = page.getByTestId('usage-sharing-card');
-            await expect(card).toBeVisible();
-            await card.scrollIntoViewIfNeeded();
-            if (viewport === MOBILE) {
-              // The shared touch floor, in both dimensions, for the card's own controls.
-              const dismissBox = await card
-                .getByRole('button', {
-                  name: 'Dismiss usage sharing',
-                  exact: true,
-                })
-                .boundingBox();
-              expect(dismissBox?.width).toBeGreaterThanOrEqual(44);
-              expect(dismissBox?.height).toBeGreaterThanOrEqual(44);
-            }
-            if (mode !== 'dialog-mixed') {
-              await expect(
-                card.getByRole('radio', {
-                  name: 'Anonymous usage counts',
-                  exact: true,
                 }),
-              ).toBeChecked();
-            }
-            for (const name of [
-              "Don't share",
-              'Anonymous usage counts',
-              'Detailed usage to help improve Station',
-            ])
-              await expect(
-                card.getByRole('radio', { name, exact: true }),
-              ).toBeVisible();
-            if (dnt)
-              await expect(
-                card.getByText(/Do Not Track is on, so nothing is shared/),
-              ).toBeVisible();
-            if (endpoint)
-              await expect(
-                card.getByText('Additional destination: counts.example.test'),
-              ).toBeVisible();
-            if (mode === 'dialog-detailed') {
-              await card
-                .getByRole('radio', {
-                  name: 'Detailed usage to help improve Station',
-                })
-                .check();
-              const included = card.getByRole('region', {
-                name: "What's included",
-              });
-              await expect(
-                included.getByText(
-                  /A random installation code changes monthly/,
+              ],
+              [
+                /\/api\/usage-telemetry\/outbox\?publisher=.+$/,
+                answer([
+                  {
+                    publisher: 'kontour',
+                    tier: 'lite',
+                    recordedAt: today(0, 1),
+                    outcome: 'sent',
+                    reason: 'acknowledged',
+                    payload: { event: 'station_daily', platform: 'darwin' },
+                  },
+                ]),
+              ],
+            );
+            for (const [pattern, handler] of routes)
+              await page.route(pattern, handler);
+            await page.addInitScript(() => {
+              // Closed per browser; each screen starts with none closed.
+              for (const key of Object.keys(localStorage))
+                if (key.includes('station.home-cards.dismissed'))
+                  localStorage.removeItem(key);
+            });
+          },
+          afterGoto: async (page) => {
+            const touch = async (control: Locator) => {
+              await control.scrollIntoViewIfNeeded();
+              await expect(control).toBeInViewport();
+              await control.click({ trial: true });
+              if (viewport === MOBILE)
+                expect(
+                  (await control.boundingBox())?.height,
+                ).toBeGreaterThanOrEqual(44);
+            };
+            if (asking) {
+              const card = page.getByTestId('usage-numbers-card');
+              await expect(card).toBeVisible();
+              // Quiet: it takes no focus and marks nothing.
+              expect(
+                await card.evaluate((node) =>
+                  node.contains(document.activeElement),
                 ),
-              ).toBeVisible();
-              const technical = included.locator(
-                '.usage-telemetry-disclosure__technical',
+              ).toBe(false);
+              await expect(card.getByRole('radio')).toHaveCount(0);
+              for (const name of [
+                'Close without choosing',
+                'Send nothing',
+                'Send the daily report',
+              ])
+                await touch(card.getByRole('button', { name, exact: true }));
+              await card.evaluate((node) =>
+                node.scrollIntoView({ block: 'center' }),
               );
-              await expect(technical).not.toHaveAttribute('open', '');
-              await expect(technical.locator('li').first()).not.toBeVisible();
-              await technical
-                .getByText('Technical details', { exact: true })
-                .click();
-              await expect(technical.locator('li').first()).toBeVisible();
-              await technical
-                .getByText('Technical details', { exact: true })
-                .click();
-              await expect(technical.locator('li').first()).not.toBeVisible();
-            }
-            if (mode === 'dialog-light')
-              await page.evaluate(() =>
-                document.documentElement.setAttribute('data-theme', 'light'),
-              );
-            await assertSharingCardChoices(
-              card,
-              viewport === MOBILE ? 'stack' : 'row',
-            );
-            if (mode === 'dialog-mixed') {
-              await expect(card.getByText(/choices differ/)).toBeVisible();
-              for (const radio of await card.getByRole('radio').all())
-                await expect(radio).not.toBeChecked();
-              await expect(
-                card.getByRole('button', {
-                  name: 'Save choice',
-                  exact: true,
-                }),
-              ).toBeDisabled();
-              const dismiss = card.getByRole('button', {
-                name: 'Dismiss usage sharing',
-                exact: true,
-              });
-              await dismiss.scrollIntoViewIfNeeded();
-              await expect(dismiss).toBeInViewport();
-              await frameSharingCard(card, viewport === DESKTOP);
               return;
             }
-            for (const name of ['Dismiss usage sharing', 'Save choice']) {
-              const button = card.getByRole('button', { name, exact: true });
-              // Scroll each control itself: the card can be taller than the
-              // viewport, so its box being on screen says nothing about them.
-              await button.scrollIntoViewIfNeeded();
-              await expect(button).toBeInViewport();
-              await button.click({ trial: true });
+            if (mode === 'settings') {
+              for (const name of [
+                'Usage numbers',
+                'Links to your answers',
+                'Your own monitoring',
+              ])
+                await expect(
+                  page.getByRole('link', { name, exact: true }),
+                ).toBeVisible();
+              await expect(page.getByText('To otel.example.com')).toBeVisible();
+              return;
             }
-            await frameSharingCard(card, viewport === DESKTOP);
-            return;
-          }
-          const choice = page
-            .getByRole('region', { name: 'Usage sharing choices' })
-            .getByRole('radio', {
-              name: 'Anonymous usage counts',
-              exact: true,
+            const choicesGroup = page.getByRole('group', {
+              name: 'What Kontour gets',
             });
-          await choice.scrollIntoViewIfNeeded();
-          await expect(choice).toBeChecked();
-          const main = page.getByRole('region', {
-            name: 'Usage sharing choices',
-          });
-          await expect(
-            main.getByText('Changes wait until you select Save.'),
-          ).toBeVisible();
-          await expect(
-            main.getByText(/You can change this in Privacy & sharing/),
-          ).toHaveCount(0);
-          await assertSharingRowRhythm(main);
-          if (
-            mode === 'settings-dnt-after-fix' ||
-            mode === 'settings-detailed-expanded'
-          ) {
-            await main
-              .getByRole('radio', {
-                name:
-                  mode === 'settings-dnt-after-fix'
-                    ? "Don't share"
-                    : 'Detailed usage to help improve Station',
-                exact: true,
-              })
-              .check();
-            const save = page.getByRole('button', {
-              name: 'Save',
-              exact: true,
-            });
-            await expect(save).toBeInViewport();
-            await save.click({ trial: true });
-            if (mode === 'settings-dnt-after-fix') {
-              await main
-                .getByText('Changes wait until you select Save.')
-                .hover();
-              // Check end-of-page clearance independently of the scroll
-              // position left by radio selection and hover auto-scrolling.
-              const content = page.locator('.content-view');
-              await page.mouse.wheel(
-                0,
-                await content.evaluate((element) => element.scrollHeight),
-              );
-              await expect
-                .poll(() =>
-                  content.evaluate(
-                    (element) =>
-                      element.scrollHeight -
-                      element.clientHeight -
-                      element.scrollTop,
-                  ),
-                )
-                .toBeLessThanOrEqual(1);
-              const explanation = main.getByText(
-                'Feature use. Monthly code. No account or content.',
-                { exact: true },
-              );
-              await expect(explanation).toBeInViewport({ ratio: 1 });
-              await expect
-                .poll(async () => {
-                  const [text, bar] = await Promise.all([
-                    explanation.boundingBox(),
-                    page.locator('.settings__save-pill').boundingBox(),
-                  ]);
-                  if (!text || !bar)
-                    throw new Error(
-                      'Choice description or Save bar did not render.',
-                    );
-                  return text.y + text.height <= bar.y - 4;
-                })
-                .toBe(true);
-              await save.click({ trial: true });
-            }
-            if (mode === 'settings-detailed-expanded') {
-              const included = main.getByRole('region', {
-                name: "What's included",
-              });
-              await included
-                .getByRole('heading', { name: "What's included" })
-                .hover();
-              await page.mouse.wheel(0, 600);
-              const confirmation = included.getByText(
-                /Review what's included, then select Save/,
-              );
-              await expect(confirmation).toBeVisible();
-              await expect
-                .poll(async () => {
-                  const [text, bar] = await Promise.all([
-                    confirmation.boundingBox(),
-                    page.locator('.settings__save-pill').boundingBox(),
-                  ]);
-                  if (!text || !bar)
-                    throw new Error(
-                      'Detailed confirmation or Save bar did not render.',
-                    );
-                  return text.y + text.height <= bar.y - 4;
-                })
-                .toBe(true);
-              await expect(
-                included.locator('.usage-telemetry-disclosure__technical'),
-              ).not.toHaveAttribute('open', '');
-            }
-          }
-          if (dnt)
             await expect(
-              page.getByRole('region', { name: 'Do Not Track' }),
+              choicesGroup.getByRole('radio', { name: 'Daily report' }),
+            ).toBeChecked();
+            await expect(
+              page.getByText('Do Not Track is on, so nothing is sent'),
             ).toBeVisible();
-          if (mode === 'outbox' || mode === 'feedback') {
-            await page
-              .locator(
-                '[data-catalog-id="usage-telemetry"] > details > summary',
-              )
-              .click();
-            if (mode === 'feedback') {
-              await page
-                .getByRole('combobox', { name: 'Operator telemetry' })
-                .selectOption('off');
-              await expect(
-                page.getByRole('heading', {
-                  name: /Changing sharing with Operator/,
-                }),
-              ).toBeFocused();
-              await page
-                .locator('.telemetry-feedback')
-                .scrollIntoViewIfNeeded();
-            } else {
-              await page
-                .getByText('What was sent to Operator', { exact: true })
-                .click();
-              const outbox = page.getByRole('region', {
-                name: 'What was sent to Operator',
-              });
-              await outbox.getByText('View sent payload JSON').click();
-              await outbox.scrollIntoViewIfNeeded();
-              await expect(outbox.locator('pre')).toContainText(
-                'station_daily',
-              );
-              // Rest the Operator select just below the pinned toolbar, so no
-              // control is left partly behind it (the judge credits no
-              // scroll position).
-              await page
-                .getByRole('combobox', { name: 'Operator telemetry' })
-                .evaluate((select) => {
-                  const bar = document.querySelector('.app-toolbar');
-                  const barBottom = bar?.getBoundingClientRect().bottom ?? 0;
-                  let scroller: Element | null = select.parentElement;
-                  while (
-                    scroller &&
-                    !(
-                      /(auto|scroll)/.test(
-                        getComputedStyle(scroller).overflowY,
-                      ) && scroller.scrollHeight > scroller.clientHeight
-                    )
-                  )
-                    scroller = scroller.parentElement;
-                  (scroller ?? document.scrollingElement)?.scrollBy(
-                    0,
-                    select.getBoundingClientRect().top - barBottom - 8,
-                  );
-                  // The same for the collapsed dock bar pinned at the bottom
-                  // of a phone: a control left straddling its top edge is
-                  // partly behind it. Lower the content by the smallest step
-                  // that leaves no control across either bar's edge (the
-                  // select only moves further below the toolbar).
-                  const dock = document.querySelector(
-                    '[data-testid="chat-dock-mobile-header"]',
-                  );
-                  if (!dock) return;
-                  const dockTop = dock.getBoundingClientRect().top;
-                  const boxes = [
-                    ...document.querySelectorAll<HTMLElement>(
-                      '.content-view :is(input, select, textarea, button, a[href], summary)',
-                    ),
-                  ]
-                    .map((control) => control.getBoundingClientRect())
-                    .filter((box) => box.height > 0);
-                  const across = (edge: number, shift: number) =>
-                    boxes.some(
-                      (box) =>
-                        box.top + shift < edge && box.bottom + shift > edge,
-                    );
-                  for (let lower = 0; lower <= 240; lower += 2) {
-                    if (!across(barBottom, lower) && !across(dockTop, lower)) {
-                      if (lower > 0)
-                        (scroller ?? document.scrollingElement)?.scrollBy(
-                          0,
-                          -lower,
-                        );
-                      return;
-                    }
-                  }
-                });
-            }
-          }
-        },
-        cleanup: async () => {
-          for (const [pattern, handler] of routes)
-            await ownPage.unroute(pattern, handler);
-        },
-      } satisfies Screen;
-    }),
+          },
+          cleanup: async () => {
+            for (const [pattern, handler] of routes)
+              await ownPage.unroute(pattern, handler);
+          },
+        } satisfies Screen;
+      },
+    ),
   );
 }
 
@@ -2865,7 +2488,7 @@ const galleryInventory = JSON.parse(
  * Chat inventory's item drill-down (#4169) at 390 and 1440, dark and light,
  * in two states: the authored input read back from a host that advertises
  * `sessionInventoryInputRead`, and an older host whose handshake lacks it
- * ("This Station can't show input details", since #4197). The inventory and input bodies are
+ * ("Details aren't available here", since #4197). The inventory and input bodies are
  * the real server's responses for one authored turn
  * (`fixtures/gallery-session-inventory.json`, captured from #4169's
  * chat-inventory-drilldown-mobile journey, with only the session id
@@ -3012,7 +2635,7 @@ function inventoryDrilldownScreens(): Screen[] {
               );
             else
               await expect(
-                details.getByText("This Station can't show input details"),
+                details.getByText("Details aren't available here"),
               ).toBeVisible();
             // Photograph the drill-down itself: on a phone it sits below the
             // reader's summary inside the reader's own scroller.
@@ -3021,14 +2644,14 @@ function inventoryDrilldownScreens(): Screen[] {
             );
             await expect(
               details.getByRole('button', {
-                name: 'Open session',
+                name: 'Open chat',
                 exact: true,
               }),
             ).toBeInViewport({ ratio: 1 });
             await expect(
               state === 'read'
                 ? details.locator('pre')
-                : details.getByText("This Station can't show input details"),
+                : details.getByText("Details aren't available here"),
             ).toBeInViewport({ ratio: 1 });
             // The drawer must have finished opening before the shot.
             await expect
@@ -4850,12 +4473,12 @@ function projectOverviewScreens(): Screen[] {
             );
             if (surface === 'unknown' || surface === 'unknown-settings') {
               await expect(
-                page.getByText("Couldn't load project", { exact: true }),
+                page.getByText('This Project isn’t here any more', {
+                  exact: true,
+                }),
               ).toBeVisible();
               await expect(
-                page.getByText(
-                  'This Project is unavailable or your access has changed.',
-                ),
+                page.getByText('It was deleted, or you no longer have access.'),
               ).toBeVisible();
               return;
             }
@@ -6704,8 +6327,12 @@ function channelNavigationScreens(): Screen[] {
                 const projectRow = sidebar
                   .locator('.sidebar__project-row')
                   .filter({ has: project });
+                // The narrow panel shows a dot, not the count, in the badges
+                // beside the Project's button.
                 await expect(
-                  projectRow.getByText('1', { exact: true }),
+                  projectRow.locator(
+                    '.sidebar__rail-project-badges .nav-row__dot',
+                  ),
                 ).toBeVisible();
                 await project.click();
                 const views = page.getByRole('dialog', {
@@ -10477,7 +10104,7 @@ const SCREENS: Screen[] = [
   ...appsLibraryScreens(true),
   ...projectRepositorySourceScreens(),
   ...projectOverviewScreens(),
-  ...telemetryConsentScreens(),
+  ...privacyScreens(),
   ...[DESKTOP, MOBILE].map((viewport): Screen => {
     const slug = 'gallery-project-retry-board';
     const layout = {
@@ -12196,17 +11823,18 @@ const SCREENS: Screen[] = [
             const box = await picker.boundingBox();
             expect(box!.x).toBeGreaterThanOrEqual(0);
             expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
-            // The picker owns its styles: opened from New chat (no reply chip
-            // loaded), its Agent rail is still a narrow column beside the
-            // models, not full-width rows.
+            // New chat loads the picker without the reply chip. Its named
+            // agent must still sit above the models on a phone.
             const rail = picker.getByRole('navigation', { name: 'Agents' });
             const railBox = (await rail.boundingBox())!;
             const modelsBox = (await picker
               .getByRole('region', { name: 'Models', exact: true })
               .boundingBox())!;
-            expect(railBox.width).toBeLessThan(80);
-            expect(railBox.x + railBox.width).toBeLessThanOrEqual(
-              modelsBox.x + 0.5,
+            await expect(
+              rail.getByText('Station', { exact: true }),
+            ).toBeVisible();
+            expect(railBox.y + railBox.height).toBeLessThanOrEqual(
+              modelsBox.y + 0.5,
             );
           },
           true,
@@ -12846,7 +12474,8 @@ test('build gallery — capture key screens', async ({ page }) => {
   test.setTimeout(
     Math.max(
       90_000,
-      selectedScreens.length * (7_000 + settleWindowMs) +
+      selectedScreens.length *
+        ((spacingDirectory() ? 30_000 : 7_000) + settleWindowMs) +
         MAX_SECOND_CAPTURES * (7_000 + settleWindowMs),
     ),
   );
@@ -12863,6 +12492,9 @@ test('build gallery — capture key screens', async ({ page }) => {
       `Gallery fault injection is ACTIVE for this targeted capture: ${JSON.stringify(faults)}`,
     );
 
+  // The configured default (playwright.config.ts), for screens that name none.
+  const defaultTheme =
+    test.info().project.use.colorScheme === 'light' ? 'light' : 'dark';
   mkdirSync(join(GALLERY_DIR, GALLERY_DIAGNOSTICS), { recursive: true });
   const checkoutStart = readGalleryCheckout();
   // Every declared screen gets its own bucket, even in a targeted capture.
@@ -13177,7 +12809,8 @@ test('build gallery — capture key screens', async ({ page }) => {
           capture: async (photo) => {
             if (faulted) await evictFaultedChunks();
             await page.setViewportSize(screen.viewport);
-            await page.emulateMedia({
+            await resetScreenMedia(page, {
+              colorScheme: defaultTheme,
               reducedMotion: screen.reducedMotion ? 'reduce' : 'no-preference',
             });
             if (screen.beforeGoto) {
@@ -13245,7 +12878,8 @@ test('build gallery — capture key screens', async ({ page }) => {
                   });
                 }
                 // Let async panels settle so the shot reflects loaded data.
-                await page.waitForTimeout(1200);
+                if (spacingDirectory()) await settleLayout(page);
+                else await page.waitForTimeout(1200);
               },
               assertNoLoadingSkeleton: screen.expectSkeleton
                 ? null
@@ -13325,6 +12959,7 @@ test('build gallery — capture key screens', async ({ page }) => {
                     screen.expectedTheme,
                   );
                 }
+                await assertScreenTheme(page, screen.name, defaultTheme);
                 await photo();
                 if (screen.name === 'overlay-dock-project-mismatch') {
                   const before = await statusRasterState(page);
@@ -13405,6 +13040,11 @@ test('build gallery — capture key screens', async ({ page }) => {
           readControls: () => readVisibleControls(page),
           // Audit the photographed state, before any post-shot interaction.
           audit: async () => {
+            if (spacingDirectory()) {
+              await measureSpacing(page, screen.name);
+              uiAudit = { error: 'not run: measuring spacing' };
+              return uiAudit;
+            }
             try {
               uiAudit = await auditGalleryScreen(page, screen.name);
             } catch (error) {

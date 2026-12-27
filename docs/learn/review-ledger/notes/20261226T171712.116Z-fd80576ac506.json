@@ -1,0 +1,19 @@
+{
+  "revision": "f8d69ca871d6d1bae0322e7767aff31821e74198",
+
+  "notes": [
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The paired chats' change was taken out of this train again: ensureOrchestrationEventStream.ts is byte for byte as before it, and no sentence about it is left on this page.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The paired chats' change was taken out of this train again: ensureOrchestrationEventStream.ts is byte for byte as before it, and no sentence about it is left on this page.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationConnectionContext.tsx","src-ui/src/connections/__tests__/station-state-partitions.test.ts","src-ui/src/hooks/orchestration/childWorkHandlers.ts","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The paired chats' change was taken out of this train again: ensureOrchestrationEventStream.ts is byte for byte as before it, and no sentence about it is left on this page.","inputs":["docs/design/chat-composer.md","src-ui/src/components/conversation/ConversationConnectionContext.tsx","src-ui/src/hooks/orchestration/childWorkHandlers.ts","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts","src-ui/src/hooks/orchestration/snapshotHandlers.ts","tests/helpers/peer-chat-stations.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"The paired chats' change was taken out of this train again: ensureOrchestrationEventStream.ts is byte for byte as before it, and no sentence about it is left on this page.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationConnectionContext.tsx","src-ui/src/connections/__tests__/station-state-partitions.test.ts","src-ui/src/hooks/orchestration/childWorkHandlers.ts","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The paired chats' change was taken out of this train again: ensureOrchestrationEventStream.ts is byte for byte as before it, and no sentence about it is left on this page.","inputs":["docs/reference/contracts.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts","src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"The paired chats' change was taken out of this train again: ensureOrchestrationEventStream.ts is byte for byte as before it, and no sentence about it is left on this page.","inputs":["docs/user/concepts.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The list of repository scans gains one for Projects' short names; the entry for calls to paired Stations went out with that change. The page describes the rule, not the entries.","inputs":["docs/guides/testing.md","scripts/test-impact-manifest.mjs"]}
+  ]
+}

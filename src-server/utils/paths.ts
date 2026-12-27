@@ -4,7 +4,7 @@
  */
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import { resolveAdmittedRuntimeHome } from '@kontourai/station-shared/runtime-path-resolver';
 
 export function resolveHomeDir(): string {
@@ -23,6 +23,20 @@ export function expandTilde(p: string): string {
   if (process.platform === 'win32' && p.startsWith('~\\'))
     return join(homedir(), p.slice(2));
   return p;
+}
+
+/**
+ * The other way round, for a person to read: `~/Station/harbor-map`. Compares
+ * the names alone, so it never waits for a folder that doesn't answer.
+ */
+export function shortenHome(path: string): string {
+  const home = safeHomeDirectory();
+  if (!home) return path;
+  const rest = relative(home, path);
+  if (rest === '') return '~';
+  return rest === '..' || rest.startsWith(`..${sep}`) || isAbsolute(rest)
+    ? path
+    : `~${sep}${rest}`;
 }
 
 /**

@@ -819,6 +819,9 @@ describe('GET /api/auth/authority through the production composition', () => {
     const response = await pending;
     expect(response.status).toBe(401);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(response.headers.has('X-Station-Authentication-Failure')).toBe(
+      false,
+    );
     const body = await readJson<Record<string, unknown>>(response);
     expect(body).toEqual({ error: { code: 'authentication_required' } });
     expect(JSON.stringify(body)).not.toContain(device.id);
@@ -868,9 +871,59 @@ describe('GET /api/auth/authority through the production composition', () => {
     // with `no-store`, and no observation bytes.
     expect(response.status).toBe(401);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
+    // Named as the account's, so the browser keeps what it saved.
+    expect(response.headers.get('X-Station-Authentication-Failure')).toBe(
+      'account',
+    );
     const body = await readJson<Record<string, unknown>>(response);
     expect(body).toEqual({ error: { code: 'authentication_required' } });
     expect(JSON.stringify(body)).not.toContain('human:deployment:');
+  });
+
+  test('a browser removed while its account also ends is told it was removed', async () => {
+    const h = await createHarness();
+    const { device, credential } = h.pairPersonalDevice('both-race-device');
+    // Positive first through the account tier, so the refusal below proves
+    // the race and not the fixture.
+    expect(
+      (await h.request('/api/auth/authority', h.bothCookies(credential)))
+        .status,
+    ).toBe(200);
+
+    let releaseGate!: () => void;
+    const gateWait = new Promise<void>((resolve) => {
+      releaseGate = resolve;
+    });
+    let enteredResolve!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      enteredResolve = resolve;
+    });
+    (globalThis as Record<string, unknown>).__authorityObservationAccountGate =
+      {
+        armed: true,
+        entered: enteredResolve,
+        wait: gateWait,
+        resetAuthorityCalls: true,
+      } satisfies AccountGate;
+
+    // The route's fresh revalidation parks inside its final `authenticate`;
+    // signing the session out mid-await must fail the release with the
+    // boundary refusal and no observation bytes.
+    const pending = h.request('/api/auth/authority', h.bothCookies(credential));
+    await entered;
+    const logout = await h.request('/api/account-auth/logout', {
+      method: 'POST',
+      headers: { Origin: ORIGIN, Cookie: 'fixture_account=valid' },
+    });
+    expect(logout.status).toBe(200);
+    h.security.devicePairing.revokeDevice(device.id, 'operator-credential');
+    releaseGate();
+    const response = await pending;
+    expect(response.status).toBe(401);
+    // No account header: signing in would not help, and what it saved goes.
+    expect(response.headers.has('X-Station-Authentication-Failure')).toBe(
+      false,
+    );
   });
 
   test('credential revoked after headers but before body consumption publishes nothing', async () => {

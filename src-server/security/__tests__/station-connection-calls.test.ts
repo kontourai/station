@@ -202,6 +202,11 @@ describe('what the query must say', () => {
       false,
     ],
     [
+      'which time a request was asked',
+      '/api/orchestration/sessions/a/requests/r?eventId=e',
+      true,
+    ],
+    [
       'usage of one of the owner’s Projects',
       '/api/analytics/usage-rollup?localOnly=1&projectSlug=kites',
       false,
@@ -360,6 +365,11 @@ describe('two Stations of different versions', () => {
 
   /** Learned since: the call, and what the other Station announces first. */
   const ANNOUNCED = new Map<string, string>([]);
+  /** Its routes need this parameter, so no update breaks what works there. */
+  const WORKS_SINCE = new Set([
+    'GET /api/orchestration/sessions/x1/requests/x1?eventId',
+    'GET /api/orchestration/sessions/x1/input-requests/x1?eventId',
+  ]);
 
   test('an older Station lets through what this one sends', () => {
     const sent = [
@@ -401,7 +411,7 @@ describe('two Stations of different versions', () => {
       );
     });
     expect(
-      unknown.filter((call) => !ANNOUNCED.has(call)),
+      unknown.filter((call) => !ANNOUNCED.has(call) && !WORKS_SINCE.has(call)),
       'An older Station refuses this call, so an update would break a connection that works. Send it only after the other Station has announced that it knows it, and name that announcement in ANNOUNCED.',
     ).toEqual([]);
   });

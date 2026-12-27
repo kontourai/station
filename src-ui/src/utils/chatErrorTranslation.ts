@@ -1,5 +1,6 @@
 import { CLAUDE_PROXY_VERSION_FAILURE } from '@kontourai/station-contracts/connection';
 import {
+  AGENTS_REFRESHING_CODE,
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
@@ -84,6 +85,12 @@ export interface ChatErrorTranslation {
   retryable?: boolean;
   /** The engine refused its login: signing in to it is the next step. */
   signIn?: boolean;
+  /**
+   * Set when a separate copy is what could not be made. It replaces `hint`
+   * where the caller can start the same message in the folder itself: only
+   * a person who chose the copy for this chat may choose again there.
+   */
+  checkoutHint?: string;
   /**
    * The hints a RESTRICTED caller may see, declared per kind: `noSend` when
    * the server's open read refused it a send here (`continue === false`),
@@ -204,7 +211,9 @@ export function signedInAgainTranslation(
 ): ChatErrorTranslation {
   if (movedOn)
     return {
-      title: `${engineName ?? 'The engine'} needed a sign-in`,
+      // Without the engine's name: a reloaded chat doesn't have it, and the
+      // line must not change under the reader.
+      title: 'A new sign-in was needed',
       body: 'The answer stopped here.',
       signIn: true,
       retryable: false,
@@ -522,6 +531,12 @@ export function translateChatError(
       hint: 'Send again in a moment. If this keeps happening, restart Station (quit and reopen the app), which stops that process.',
       retryable: false,
     };
+  if (code === AGENTS_REFRESHING_CODE)
+    return {
+      title: 'Your agents aren’t ready yet',
+      body: 'Station has been reading them again for longer than usual, so this message was not sent.',
+      hint: 'Retry sends it.',
+    };
   if (code === TURN_START_BUSY_CODE)
     return {
       title: 'Another start is still in progress',
@@ -755,8 +770,38 @@ export function translateChatError(
   ) {
     return {
       title: 'Chat could not start',
-      body: 'Station couldn’t set up a separate folder for this chat.',
-      hint: 'Make a commit on the current branch, then send again.',
+      body: 'Station couldn’t make a separate copy for this chat.',
+      hint: 'Make a commit on the current branch, or choose “Work in the folder” in the Project’s settings.',
+      checkoutHint:
+        'Make a commit on the current branch, or start without a separate copy.',
+      disclosureRaw: true,
+    };
+  }
+
+  // The refusal lists the files too; those stay in Details.
+  const uncommitted =
+    code === WORKTREE_UNAVAILABLE_CODE &&
+    /: the Project folder has (\d+ uncommitted changes?) \(/.exec(text)?.[1];
+  if (uncommitted) {
+    const those = uncommitted.startsWith('1 ') ? 'it' : 'them';
+    return {
+      title: 'Chat could not start',
+      body: `A separate copy starts from the last commit, and this folder has ${uncommitted}.`,
+      hint: `Commit or discard ${those}, or choose “Work in the folder” in the Project’s settings.`,
+      checkoutHint: `Commit or discard ${those}, or start without a separate copy.`,
+      disclosureRaw: true,
+    };
+  }
+
+  if (
+    code === WORKTREE_UNAVAILABLE_CODE &&
+    text.includes('This repository uses jj')
+  ) {
+    return {
+      title: 'Chat could not start',
+      body: 'This repository uses jj, and separate copies don’t work with jj yet.',
+      hint: 'Choose “Work in the folder” in the Project’s settings.',
+      checkoutHint: 'This chat can work in the folder itself.',
       disclosureRaw: true,
     };
   }

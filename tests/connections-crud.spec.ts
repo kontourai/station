@@ -237,13 +237,6 @@ async function seedConnectionsRoutes(page: Page) {
       return;
     }
 
-    if (method === 'GET' && path === '/api/outside-agent/clients') {
-      await route.fulfill(
-        json({ resource: `${url.origin}/mcp`, pending: [], grants: [] }),
-      );
-      return;
-    }
-
     if (method === 'GET' && path === '/api/plugins/visibility') {
       return route.fulfill(
         json({
@@ -1058,6 +1051,17 @@ test.describe('Connections CRUD', () => {
     await page.goBack();
     await expect(page).toHaveURL(/\/customize\/providers$/);
     await expect(row).toBeFocused();
+
+    // On a computer the way back is in the top bar, and takes the focus there.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await row.focus();
+    await row.press('Enter');
+    await expect(page).toHaveURL(/\/customize\/providers\/ollama-local$/);
+    await expect(
+      page
+        .locator('.app-toolbar__breadcrumb-link')
+        .filter({ hasText: /^Providers$/ }),
+    ).toBeFocused();
   });
 
   test('keeps the catalog behind explicit Add and checks a detected provider in one pane', async ({
@@ -1672,20 +1676,11 @@ test.describe('Connections CRUD', () => {
     await expect(
       page.getByRole('heading', { name: 'Tool servers', level: 1 }),
     ).toBeVisible();
-    // The page also reads who may reach this Station over MCP. The dialog
-    // shows the address that read returned, with nobody waiting or let in.
-    await page
-      .getByRole('region', { name: 'MCP access', exact: true })
-      .getByRole('button', { name: 'Review access', exact: true })
-      .click();
-    const access = page.getByRole('dialog', { name: 'MCP access' });
+    // Station keeps this section off until its release (CustomizeSectionFrame),
+    // and does not ask for it either: the fixtures would refuse that request.
     await expect(
-      access.getByText(new URL('/mcp', page.url()).href, { exact: true }),
-    ).toBeVisible();
-    await expect(access.getByText('No pending requests')).toBeVisible();
-    await expect(access.getByText('No authorized clients')).toBeVisible();
-    await access.getByRole('button', { name: 'Done', exact: true }).click();
-    await expect(access).toBeHidden();
+      page.getByRole('region', { name: 'MCP access', exact: true }),
+    ).toHaveCount(0);
     await page.getByRole('button', { name: 'Add tool server' }).click();
     await page.getByRole('tab', { name: 'Your own' }).click();
     const config = page.getByRole('textbox', { name: 'Config' });
@@ -1856,6 +1851,27 @@ test.describe('Connections CRUD', () => {
       }
       await route.fulfill(json({ success: true, data: [vectorDbConnection] }));
     });
+
+    // The page lists libraries of deleted Projects; there are none here.
+    await page.route('**/api/knowledge/capabilities', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({
+              success: true,
+              data: {
+                canManageSources: true,
+                canAttachLegacy: true,
+                canCheckHostPaths: true,
+              },
+            }),
+          )
+        : route.fallback(),
+    );
+    await page.route('**/api/knowledge/roots', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(json({ success: true, data: [] }))
+        : route.fallback(),
+    );
 
     await page.goto('/customize/knowledge');
     // The view renders inside `CustomizeSectionFrame`'s own

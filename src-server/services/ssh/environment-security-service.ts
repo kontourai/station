@@ -147,6 +147,12 @@ interface EnvironmentSecurityServiceOptions {
   isProcessAlive?: (pid: number) => boolean;
   hostIdentity?: string;
   /**
+   * Set by the running Station, which holds the home's one lock
+   * (`home-lock.ts`): whatever stands still here is a leftover, whoever left
+   * it. A command on the same home doesn't know that.
+   */
+  soleStation?: boolean;
+  /**
    * Deployment environment the handshake's capability flags are resolved
    * against (#4177). Read once at construction, like the hosted tenant
    * registry itself; defaults to `process.env`.
@@ -185,6 +191,13 @@ function createRecord(
     credential: randomBytes(32).toString('base64url'),
   };
 }
+
+/**
+ * The locks this process holds or asks for now. A lock that names our pid but
+ * is not among them was left by a former process with the same number, which in
+ * a container is every process before this one.
+ */
+const ownLockNonces = new Set<string>();
 
 function defaultIsProcessAlive(pid: number): boolean {
   try {
@@ -258,6 +271,7 @@ export class EnvironmentSecurityService {
   readonly #now: () => number;
   readonly #isProcessAlive: (pid: number) => boolean;
   readonly #hostIdentity: string;
+  readonly #soleStation: boolean;
   readonly #hosted: boolean;
   readonly #localClientsOnly: boolean;
   readonly #managedOrganization: string | undefined;
@@ -275,6 +289,7 @@ export class EnvironmentSecurityService {
     this.#now = options.now ?? Date.now;
     this.#isProcessAlive = options.isProcessAlive ?? defaultIsProcessAlive;
     this.#hostIdentity = options.hostIdentity ?? resolveHostname();
+    this.#soleStation = options.soleStation === true;
     this.#hosted = isHostedTenantExecutionRequired(
       options.environment ?? process.env,
     );
@@ -951,8 +966,20 @@ export class EnvironmentSecurityService {
   }
 
   async #withExclusiveLock<T>(operation: () => Promise<T>): Promise<T> {
-    const deadline = this.#now() + this.#lockTimeoutMs;
     const nonce = randomUUID();
+    ownLockNonces.add(nonce);
+    try {
+      return await this.#withLockNonce(nonce, operation);
+    } finally {
+      ownLockNonces.delete(nonce);
+    }
+  }
+
+  async #withLockNonce<T>(
+    nonce: string,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    const deadline = this.#now() + this.#lockTimeoutMs;
     const lock: EnvironmentSecurityLockRecord = {
       pid: process.pid,
       nonce,
@@ -980,6 +1007,7 @@ export class EnvironmentSecurityService {
       closeSync(candidate);
     }
     let acquired = false;
+    let seen: { file: string; since: number } | undefined;
     while (!acquired) {
       try {
         // A hard link makes the already-complete candidate visible at the
@@ -992,7 +1020,13 @@ export class EnvironmentSecurityService {
           rmSync(candidatePath, { force: true });
           throw error;
         }
-        this.#recoverStaleLockIfSafe();
+        try {
+          if (this.#soleStation) seen = this.#clearLeftoverLock(seen);
+          else this.#recoverStaleLockIfSafe();
+        } catch (unreadable) {
+          rmSync(candidatePath, { force: true });
+          throw unreadable;
+        }
         if (this.#now() >= deadline) {
           rmSync(candidatePath, { force: true });
           throw new EnvironmentSecurityRecordError(
@@ -1130,6 +1164,31 @@ export class EnvironmentSecurityService {
     }
   }
 
+  /**
+   * A command holds this lock for an instant. The same file still there after
+   * a while of watching, readable or not, belongs to nobody.
+   */
+  #clearLeftoverLock(
+    seen: { file: string; since: number } | undefined,
+  ): { file: string; since: number } | undefined {
+    let status: Stats;
+    try {
+      status = lstatSync(this.#lockPath);
+    } catch (error) {
+      if (isNodeError(error, 'ENOENT')) return undefined;
+      throw error;
+    }
+    if (!status.isFile())
+      throw new EnvironmentSecurityRecordError(
+        'Unsafe environment security lock type',
+      );
+    const file = `${status.dev}:${status.ino}:${status.mtimeMs}`;
+    if (seen?.file !== file) return { file, since: this.#now() };
+    if (this.#now() - seen.since < this.#staleLockAgeMs) return seen;
+    this.#quarantineStaleLock(status);
+    return undefined;
+  }
+
   #recoverStaleLockIfSafe(): void {
     let lock: { record: EnvironmentSecurityLockRecord; status: Stats };
     try {
@@ -1145,18 +1204,22 @@ export class EnvironmentSecurityService {
     if (recordAge < this.#staleLockAgeMs || fileAge < this.#staleLockAgeMs) {
       return;
     }
-    // Host mismatch and a live PID are both ambiguous (including PID reuse),
-    // so they are deliberately never stolen.
+    // Host mismatch and another live PID are both ambiguous (including PID
+    // reuse), so they are deliberately never stolen. Our own PID is not: this
+    // process knows its locks.
     if (
       lock.record.host !== this.#hostIdentity ||
-      this.#isProcessAlive(lock.record.pid)
+      (lock.record.pid === process.pid
+        ? ownLockNonces.has(lock.record.nonce)
+        : this.#isProcessAlive(lock.record.pid))
     ) {
       return;
     }
     this.#quarantineStaleLock(lock.status, lock.record.nonce);
   }
 
-  #quarantineStaleLock(status: Stats, expectedNonce: string): void {
+  /** Without a nonce: whatever the file says, its owner is gone. */
+  #quarantineStaleLock(status: Stats, expectedNonce?: string): void {
     let unchanged: Stats;
     try {
       unchanged = lstatSync(this.#lockPath);
@@ -1193,6 +1256,7 @@ export class EnvironmentSecurityService {
           'Environment security stale lock changed during recovery',
         );
       }
+      if (expectedNonce === undefined) return;
       const quarantinedRecord = parseLockRecord(
         JSON.parse(readFileSync(quarantinePath, 'utf8')),
       );

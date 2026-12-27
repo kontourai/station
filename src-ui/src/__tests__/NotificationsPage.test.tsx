@@ -165,6 +165,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   };
 });
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
+  EngineAccountRequestError: class extends Error {},
   useEngineAccountsQuery: () => ({
     data: {
       activeProfileRef: null,
@@ -1230,15 +1231,6 @@ const decideControls: Record<
     button: 'Dismiss',
     path: '/api/plugin-proposals/fixture-proposal/dismiss',
   },
-  'gate exception': {
-    button: 'Accept exception…',
-    path: '/api/projects/alpha/flow/runs/fixture-run/exception',
-    body: {
-      gate: gateSource.gateId,
-      reason: 'Reviewed',
-      authority: 'Operator',
-    },
-  },
 };
 
 function matrixServer(
@@ -1387,7 +1379,7 @@ test.each(invariantCases)(
                 ?.textContent,
               controls: within(row)
                 .queryAllByRole('button', {
-                  name: /^(Approve once|Allow once|Allow|Review|Approve|Deny|Decline|Send answer|Reject|Dismiss|Accept exception…)$/,
+                  name: /^(Approve once|Allow once|Allow|Review|Approve|Deny|Decline|Send answer|Reject|Dismiss)$/,
                 })
                 .map((button) => button.textContent),
             })),
@@ -1478,17 +1470,6 @@ test.each(invariantCases)(
         await waitFor(() => expect(control.matches(':disabled')).toBe(false));
         if (label === 'device pairing') approvePairing(reviewPairing(row));
         else fireEvent.click(control);
-        if (label === 'gate exception') {
-          fireEvent.change(screen.getByLabelText('Reason'), {
-            target: { value: 'Reviewed' },
-          });
-          fireEvent.change(screen.getByLabelText('Authority'), {
-            target: { value: 'Operator' },
-          });
-          fireEvent.click(
-            screen.getByRole('button', { name: 'Accept exception' }),
-          );
-        }
         await waitFor(() => {
           expect(
             writes,
@@ -1981,7 +1962,7 @@ test('Mark all done holds shown updates behind one Undo and leaves requests alon
   expect(complete).not.toHaveBeenCalled();
   const offer = toastStore
     .getSnapshot()
-    .find((toast) => toast.message === '2 updates marked done');
+    .find((toast) => toast.message === 'Marking 2 updates done…');
   expect(offer?.actions).toHaveLength(1);
   if (!offer) throw new Error('Missing undo offer');
   await act(async () => toastStore.runAction(offer.id, 0));
@@ -2058,6 +2039,7 @@ test('a changed hidden notification does not reduce the number of displayed upda
     2,
     { kind: 'notification', id: 'mirror', revision: 3 },
     expect.objectContaining({ authorityKey: 'operator' }),
+    { keepalive: true },
   );
   await waitFor(() =>
     expect(toastStore.getSnapshot()).toEqual(
@@ -2223,6 +2205,39 @@ test('an expired notification never overrides a matching live link from attentio
   ).toBeNull();
 });
 
+test.each([
+  ['a member, whose chat stopped', { engine: 'codex' }, 'Codex'],
+  [
+    'a connected engine after a restart',
+    { engine: 'cursor', engineName: 'Cursor' },
+    'Cursor',
+  ],
+])(
+  '%s: one row says the engine isn’t signed in, and the notice is not a second one',
+  (_, engine, name) => {
+    attention.items = [
+      failed('nightly', {
+        ...engine,
+        failureCode: 'engine-sign-in-required',
+        body: 'Sign-in required.',
+      }),
+    ];
+    notifications = [
+      stored({
+        title: 'Your agent needs a new sign-in',
+        category: 'turn-failed',
+        metadata: {
+          threadId: 'nightly',
+          failureCode: 'engine-sign-in-required',
+        },
+      }),
+    ];
+    mount();
+    expect(screen.getAllByText(`${name} isn't signed in.`)).toHaveLength(1);
+    expect(screen.queryByText('Your agent needs a new sign-in')).toBeNull();
+  },
+);
+
 test('the explained failure and the redacted scheduler notice offer their own steps', () => {
   allowedSignIn = true;
   attention.items = [
@@ -2242,9 +2257,7 @@ test('the explained failure and the redacted scheduler notice offer their own st
   ];
   mount();
   expect(screen.getByText("Codex isn't signed in.")).toBeTruthy();
-  expect(
-    screen.getByRole('link', { name: 'Sign in to Codex' }).getAttribute('href'),
-  ).toBe('/customize/engines/codex');
+  expect(screen.getByRole('button', { name: 'Sign in to Codex' })).toBeTruthy();
   expect(screen.getByText('An automation failed')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'View automations' }));
   expect(genericAction).toHaveBeenCalledWith(
@@ -2429,6 +2442,7 @@ test('marking one chat failure done leaves two scheduler runs and the fatigue no
   expect(complete).toHaveBeenCalledExactlyOnceWith(
     { kind: 'attention', id: 'session-failed:shared', version: time },
     expect.objectContaining({ authorityKey: 'operator' }),
+    { keepalive: true },
   );
   expect(screen.getAllByText('An automation failed')).toHaveLength(3);
 });
@@ -2441,7 +2455,7 @@ test('a session reader without sign-in authority can open the chat', () => {
     }),
   ];
   mount();
-  expect(screen.queryByRole('link', { name: 'Sign in to Codex' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Sign in to Codex' })).toBeNull();
   expect(screen.getByRole('link', { name: 'Open chat' })).toBeTruthy();
 });
 

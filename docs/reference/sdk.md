@@ -151,16 +151,16 @@ never resent, and an `open` whose acknowledgement was lost fails instead of
 starting a second shell. Errors are `TerminalSessionError` with a `code`:
 `unsupported-host` (the host lacks the ticket route; update it), `refused`,
 `credential-unavailable`, `raw-egress-unavailable` (a browser broker route),
-`pty-unavailable` (the host's PTY backend is missing; its `message` is the
-server's reason), `connection-lost` and `protocol`. A refused ticket
+`pty-unavailable` (the host's PTY backend is missing, or the host has no
+shell; its `message` is the server's reason), `connection-lost` and `protocol`. A refused ticket
 (`refused`, `credential-unavailable`) keeps the host's response as `cause`, a
 `StationHttpError` with its status, code and details, and uses its message. See the
 [socket protocol](api.md#terminal-socket-operator-transport).
 
 `list` records carry `ordinal`, a shell's stable "Shell N" within its binding,
 and `restoredAt` when the shell was reopened after its host restarted.
-`openOrAdoptProjectShell(apiBase, projectSlug, {cols, rows})` answers with the
-Project binding's running shell or opens one; concurrent callers share one
+`openOrAdoptProjectShell(apiBase, projectSlug, {cols, rows, bindingKey?})` answers
+with the running shell of a binding (the Project's by default) or opens one; concurrent callers share one
 shell, and it returns null on a host that predates it. Terminal history usage
 and clearing (#3994) are `fetchTerminalHistory`, `clearTerminalHistory(projectId?)`,
 `useTerminalHistoryQuery` and `useClearTerminalHistoryMutation`; an older or
@@ -170,9 +170,9 @@ A `list` record's `launch` also names a command session's program:
 `{kind: 'script', name}` for a package script or `{kind: 'run', command}` for an
 agent's approved command; such records carry `kind: 'command'` and, once
 ended, `exitCode`. The script runner (#3994) is
-`listProjectTerminalScripts(apiBase, projectSlug)` (`{packageManager,
+`listProjectTerminalScripts(apiBase, projectSlug, opts?, bindingKey?)` (`{packageManager,
 scripts: [{name, command}]}`, or null on a host without it) and
-`runProjectTerminalScript(apiBase, projectSlug, name)` (`{terminalId}`);
+`runProjectTerminalScript(apiBase, projectSlug, name, opts?, bindingKey?)` (`{terminalId}`);
 a script restarts through its session's `restart()`.
 `closeProjectTerminalSession(apiBase, projectSlug, terminalId, bindingKey)`
 ends a session in any binding the caller may operate.
@@ -503,6 +503,12 @@ returns the bound id as `oauthClientSecretBindingId`.
 
 ## Integration discovery
 
+`useIntegrationQuery(id)` returns the saved tool server’s `revision`.
+Pass that value as `expectedRevision` to `useSaveIntegrationMutation` when
+editing a server. Send only the fields that changed. If another edit reached
+Station first, the request fails with `tool-server-changed` (HTTP 409).
+Read the latest settings before deciding which changes to keep.
+
 `useReconnectIntegrationMutation` returns the redacted `IntegrationViewModel`
 from the connection check and invalidates the integrations query. Inspect
 `result.probe.ok`: a completed HTTP request can still report a failed discovery.
@@ -600,6 +606,10 @@ a group request. The personal Station must also have the preview enabled.
 `parseCliSessionGroupInput` validates a local plan before creation.
 Use [the group projection](api.md#personal-session-group-preview) to inspect
 the original member identities, dispatch limit, and observed completion.
+When `completionIssue` is present, use its `seatIds` to identify completed
+members whose results still need recording. A call to `getCliSessionGroup`
+can repair the record without starting a session. Call `runCliSessionGroup`
+to continue dispatch.
 `syncCliSessionGroup` submits folded context to completed retained members
 and checks the returned operation and run IDs. Request
 `includeContextSync: true` to inspect the latest receipt with
@@ -723,7 +733,7 @@ This source addition requires a published version that exports `/agent`.
 | Durable delegation | `discoverDelegationOptions`, `delegateTask`, `observeDelegatedTask`, `observeDelegatedTaskEvents`, `continueDelegatedTask`, `listDelegatedTasks`, `lookupDelegationAttempt` |
 | Decisions and interruption | `respondToDelegatedTaskRequest`, `interruptDelegatedTask`, `respondToRequest`, `interruptTurn` |
 | Session observation | `getOrchestrationSession`, `getOrchestrationSessionDetailWindow`, `getOrchestrationSessionEventPage`, `getOrchestrationSessionEventWindow`, `getOrchestrationConversationEventWindow`, `getConversationUsageTree` |
-| Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types |
+| Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types. A `SessionOutputsRequestError` with status 503 means that Station could not read the file; its `code` is `session-output-changed` when the file was changed, moved or deleted since the agent delivered it |
 | Failure handling | Canonical HTTP/authority errors, `ChatHttpError`, `ForegroundMessageIndeterminateError`, `DelegationApiError`, `SessionOutputsRequestError` |
 
 When the receiver reports the initial provider turn, `delegateTask` exposes
@@ -823,6 +833,31 @@ contracts may differ. These are configured cadences, not delivery guarantees.
 `null` explicitly disables it for a server without heartbeats. Any bytes count,
 including comments. Hidden pages defer the check until visible, focus or online
 signals; this is transport recovery, not physical-device qualification.
+
+A credential resolver (`setClientCredentialResolver`) can return callbacks that
+say what a refusal means. The SDK calls at most one per response, and none for a
+public request (`authentication: 'omit'`).
+
+| Callback | Called for | What it tells the host |
+| --- | --- | --- |
+| `onUnauthorized` | 401 | The Station rejected this credential |
+| `onAccountUnauthorized` | a 401 or `authentication_rate_limited` the Station marks as the account's (its `account_authentication_*` code, or the `X-Station-Authentication-Failure: account` header a session that ended mid-request carries) | Only the account session ended; the credential still stands |
+| `onAccessUnsettled` | 429 `authentication_rate_limited`, or 409 `written_for_somebody_else` | It is open whether this person still has access. Ask again before removing anything |
+
+The resolver can also return `writtenFor`, the person this Station last confirmed
+to the host. Every write to that Station then names them, and the Station refuses
+it once somebody else is signed in.
+
+An ordinary rate limit, an outage and a 503 call none of them. `isAccountRefusal(error)`
+answers the same question for an error already thrown. A `fetchSSE` stream stops
+at a 401 or 403 until `retry()` or `notifyCredentialChanged(url)`; when only the
+account session ended it keeps retrying, and `notifyCredentialChanged` makes it
+try at once.
+
+`isProjectRoomAccessError(error)` is `true` for a 401 or 403 that refuses a
+Project room read — except one the Station marks as the account session's alone.
+An ended account session therefore keeps the room on screen (the person signs in
+again), while a revoked browser or a lost membership replaces it.
 
 `applyACPStatusEvent(queryClient, payload, scope)` compares an ACP snapshot with
 the last applied status for `scope.apiBase` and `scope.authorityKey`. An unchanged
@@ -1159,7 +1194,10 @@ Project on one Station and authority shares one live connection
 changes. A dropped connection keeps the room and its content, and reconnects.
 A refused one (401/403) makes each room read itself again: a room that is
 refused too stops, and one that can still be read tries the connection once
-more. Instead of re-reading history on each change, `useProjectRoom` merges
+more. When that read gets no answer, the room asks again, after a second at
+first and at most every minute. A room refused for another reason (an ended
+account session, a Project that is gone) keeps that error through an outage
+until a read succeeds. Instead of re-reading history on each change, `useProjectRoom` merges
 an `append` into the newest window and an `update` into every window or kept
 row that holds the message, each merge taking the next `readSeq`. A message
 past the next sequence is first backfilled from history (`after` the last
@@ -1204,10 +1242,11 @@ tombstone once deleted), which the client accepts. The retained intent
 settles once room history shows a message with its intent ID. The unsent draft
 (text, reply target and Agent recipient) is kept per channel, and an open
 thread keeps its own, in the same tab's
-session storage, keyed by the shell's reload partition rather than its
-per-reload authority epoch; `#general` keeps the key the room used before
-channels, and the channel on screen is remembered the same way, so a reload
-returns to it. A host can own the channel through the route instead
+session storage, keyed by the confirmed person and by the shell's reload
+partition rather than its per-reload authority epoch. Until the Station confirms
+who is there, a draft stays in the page's memory and is saved once it does. The
+channel on screen is remembered per reload partition, so a reload returns to it.
+A host can own the channel through the route instead
 (`routeChannel` and `onRouteChannel`), and the open thread (`thread`): replies
 whose `replyTo` chain reaches a loaded message then sit in that message's
 thread, and every send or Agent ask from the open thread replies to its root. A
@@ -2608,6 +2647,12 @@ their conversation read scope. A missing or unreadable Project answers
 including on older Stations, still reads as `'unavailable'`. Unfiltered Task
 search and Task open also respect the caller's readable Projects.
 
+A chat result from the linked pull request search carries `provider`, the
+forge of the pull request it matched (`github` or `gitlab`), so Find can head
+the rows "Linked pull requests", "Linked merge requests" or "Linked pull and
+merge requests". Other results carry no `provider`. `searchStation` accepts
+it only as text.
+
 Import `searchStation`, `resolveSearchOpen`, and `UnifiedSearchRequestError`
 from `@kontourai/station-sdk/client`. The root `@kontourai/station-sdk` entry
 exports `useUnifiedSearchQuery` and `unifiedSearchQueries`; its hook loads the
@@ -2821,7 +2866,10 @@ values. Invalidates the list and that Board's own key.
 
 Deletes a Board. Invalidates the list and REMOVES that Board's own cache entry
 rather than invalidating it — refetching a record that no longer exists would
-park a 404 under a key nothing should read again.
+park a 404 under a key nothing should read again. Pass the slug, or
+`{ layoutSlug, requestScope, keepalive }`: `requestScope` sends the write to
+the Station it was decided on, and `keepalive` lets it finish while the page
+closes. `usePromotePersonalLayoutMutation` takes the same two fields.
 
 ### `usePromotePersonalLayoutMutation(options?)`
 
@@ -3310,6 +3358,9 @@ Project. The returned `ProjectConfig.repositorySource` is historical,
 server-owned provenance. It does not authorize execution or replace the
 workspace checks when an Agent starts. See [repository acquisition](api.md#repository-acquisition).
 
+Without a `workingDirectory`, Station makes the folder. `parentDirectory` says where;
+it is not stored on the Project. See [where a new Project goes](api.md#where-a-new-project-goes).
+
 Operator callers may additionally supply `creationRequestId` and
 `starterLayoutId` (or `null`) to retain one exact create/setup intent. Query
 `GET /api/projects/creation-requests` for caller availability, then inspect the
@@ -3445,15 +3496,17 @@ Bulk-deletes knowledge documents.
 
 Accepts `{ projectSlug, workingDir }`, not a bare path. Disabled unless both
 fields are nonempty. The request carries both to `/api/coding/git/status`;
-the server owns Project/path admission. A response with `success: false`
-currently becomes `null`, so that value is not proof of a clean repository.
+the server owns Project/path admission. A folder that is not there answers
+`{ isRepo: false, folderMissing: true }`. Any other response with `success: false`
+becomes `null`, so that value is not proof of a clean repository.
 The status endpoint accepts `compareProjectBase=1` for an optional
 `projectBase` comparison to the Project repository's locally recorded
 `origin` default branch. The response identifies the exact ref and reports
 ahead and behind separately from the upstream counts. `unpushed` is what is
 still to be pushed: the same as `ahead`, or for a branch that follows none yet,
-the commits no remote has. An unresolved comparison
-returns `projectBase: null`. The standard hook leaves this comparison off.
+the commits no remote has. `versionControl: 'jj'` marks a repository that uses
+jj, which leaves Git on no branch: `branch` then names nothing to show. An
+unresolved comparison returns `projectBase: null`. The standard hook leaves this comparison off.
 
 ### `useGitLogQuery(location, count?, config?)`
 
@@ -3477,7 +3530,7 @@ returns `ReposResult`: `{ workspace, workspaceIsRepo, repos }`, where each
 `DiscoveredRepo` carries its symlink-resolved `root`, `name`, `relativePath`
 and the current `branch` reported by Git (which can be `HEAD` when detached),
 or an empty string when the branch read fails or the repository is not owned by
-the Project. Discovery is bounded: the walk stops at 24 repositories and skips
+the Project. `versionControl: 'jj'` marks one that uses jj. Discovery is bounded: the walk stops at 24 repositories and skips
 heavy directories, so an over-broad folder is sampled, and identical
 concurrent asks share one scan. For a Project rooted inside a repository,
 the list also includes that enclosing checkout when the same confined Git
@@ -3529,7 +3582,10 @@ creates the branch from HEAD.
 A branch that another folder has open returns `409 branch-open-elsewhere`, and
 the message names the folder. Nothing is switched.
 
-### `useGitCommitMutation(location)`
+In a repository that uses jj, checkout, commit and push return `409 uses-jj` and
+change nothing: jj and Git each keep their own record of a write.
+
+### `useGitCommitMutation(location, config?)`
 
 `mutate({ message, revision, paths })` commits the chosen files as the folder
 holds them: staged or not, new, moved or deleted. Take `revision` and `paths`
@@ -3570,11 +3626,26 @@ and the SDK grants nothing of its own. A write whose
 location lacks a Project or folder rejects without sending a request. A
 server refusal rejects with a `StationHttpError` carrying the HTTP status and
 the server's `code` when supplied. Its message includes validation reasons
-when available, otherwise the server's `error` sentence. A successful write invalidates that
-folder's `useGitStatusQuery`, `useGitBranchesQuery` and `useGitLogQuery`
-reads. Checkout and commit also invalidate the folder's `useCodingDiffQuery`
-so an open pane refreshes, and a closed pane refreshes when it reopens. A refused
-commit invalidates them too, because the folder may no longer be what was shown.
+when available, otherwise the server's `error` sentence. A successful write calls
+`refreshFolderReads` for that folder. A refused commit does too, because the
+folder may no longer be what was shown.
+
+### `refreshFolderReads(client, folder, options?)`
+
+`@kontourai/station-sdk/folder-reads` is the one place that knows which cached
+reads say what a folder holds: Git status, branches and log, the changes and
+their patch, repositories, the file tree and file contents. It invalidates
+those reads for one folder, and for its parents and children, because they show
+the same files. A separate copy beside the folder is left alone. A view on
+screen reads again at once, and a closed one when it opens.
+`refreshAllFolderReads(client, options?)` does the same for every folder. Pass
+`{ refetchType: 'none' }` to only mark the answers as old.
+
+Station's window calls these by itself: when an agent's step that may write
+files ends, when a run ends, after missed events, and when the window is in
+front again. Several steps in a row are read together, at most once every two
+seconds per folder. A change made outside Station while the window stays in
+front shows after the next of these.
 
 ### `useProviderCommandsQuery(provider, config?)`
 
@@ -4091,8 +4162,11 @@ live checkout validation remain at the receiving Station.
 
 `getProjectIdentity(apiBase, slug, options)` reads an existing portable identity
 without writing. A legacy Project with no identity returns an error until
-`prepareProjectIdentity` explicitly derives one. The local Project ID remains
-unchanged. A `ProjectPortableIdentity` snapshot contains the portable ID,
+`prepareProjectIdentity` explicitly derives one. Where Station would have to
+guess, it rejects with 409 `project_setup_unfinished` and
+`details.obstacle`; `PROJECT_SETUP_OBSTACLES` from
+`@kontourai/station-contracts/project-setup` has a sentence for each. The
+local Project ID remains unchanged. A `ProjectPortableIdentity` snapshot contains the portable ID,
 repository references and timestamps; it contains no checkout path or grant.
 
 ```ts
@@ -4507,7 +4581,8 @@ authority, never authority granted by a client claim.
 account namespace with account cookies and explicitly omit ambient operator
 bearers. Use the account page's own browser origin. A session read returns
 `null` for an unauthenticated account; an unavailable or incompatible service
-remains an error. Choose operations from the provider descriptor; the optional
+remains an error. `stationName` is there only if a name was set for the Station;
+its computer's name is never sent. Choose operations from the provider descriptor; the optional
 invitation argument is registration eligibility, not authentication or membership.
 Abort the session read when its Station or expected account context changes;
 delivery after that boundary must not repopulate guest authority or query data.
@@ -6629,6 +6704,9 @@ in its options to isolate readings by authority on the same Station.
 `MachineLoad` through the open Station. It refreshes every 15 seconds while
 mounted and visible, and once a minute while the peer shares nothing. A 404
 reads as `unsupported`.
+`useKeepAwakeQuery(apiBase?, config?)` and `fetchKeepAwake(apiBase?)`, from the
+package root, read whether Station keeps its computer awake and for what. They
+return `null` for a host that answers 404. The query does not poll by default.
 The Fleet preview shows drive space only when the host includes `storage`
 for that caller. A missing reading conveys no capacity or placement decision.
 
@@ -8205,7 +8283,8 @@ retained installation after a reload. An older host's 404 reads as unsupported,
 and the `operator_only` refusal reads as nothing to show, since the setup
 belongs to the Station operator. A failure kind this client does not know reads
 as the installer stopping, with its exit code and output. The installer read
-names the kinds this client knows (`failureKinds`), and the preview list drops
+names the kinds this client knows (`failureKinds`). `installed` says that an
+installer which ended badly installed its program all the same. The preview list drops
 a `transitional` entry, which a host keeps only for older clients.
 
 The installer hook reads the reviewed command and existing terminal, starts
@@ -8311,7 +8390,7 @@ The hook polls every 30 seconds while enabled and refreshes stale data on mount/
 HTTP 401/403 stops polling; explicit retry can reauthorize the read. A consumer
 must hide cached data on an error or lost authority, as the Profile operator
 panel does. A query key is not an operator grant. The server requires the bound
-Station owner (home-possession or owner-device standing) on a personal host; hosted deployments and tenant
+Station operator (home-possession or owner-device standing) on a personal host; hosted deployments and tenant
 workers are refused. Ordinary usage/rescan responses omit the person breakdown.
 
 The [monitoring guide](../guides/monitoring.md#operator-view-of-this-instance)

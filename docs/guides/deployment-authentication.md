@@ -253,7 +253,7 @@ sign in with a passkey. Disabling an account, or signing it out everywhere, ends
 sessions that started with a passkey, including the live-session checks Station
 makes before committing a change. It also stops personal access tokens made
 before then (#3586). Removing a passkey stops it from signing in but does not
-sign out existing sessions; use **Revoke sessions** for that.
+sign out existing sessions; use **Sign out all sessions** for that.
 
 If an authentication transaction is active, account disable/enable and session
 revocation return `503 account_operation_unavailable` without applying or queuing
@@ -438,7 +438,8 @@ below.
 
 `GET /api/account-auth` returns the provider descriptor, including its version.
 `GET /api/account-auth/session` authenticates and returns the current person,
-issuer, expiry and verified contacts. It exposes neither a session token nor
+issuer, expiry, verified contacts and the Station's name, if one was set. It
+exposes neither a session token nor
 the private session record ID. With no adapter configured, these routes return
 501. A missing/invalid account returns 401; provider unavailability returns 503.
 
@@ -465,13 +466,56 @@ Unknown operations return 404. Bodies are limited to 32 KiB, responses use
 budget before adapter invocation. The adapter must also enforce its account-
 and operation-specific abuse controls.
 
-Each account request reserves one of 120 attempts per peer per minute.
-A successful session read moves its charge to a separate allowance of
-240 reads per minute for the verified person on that peer. Within that
-allowance, a teammate's successful Brief and Chat checks leave attempts
-available for others. Failed, excess and pending checks stay charged to
-the peer. Enough of those can temporarily block everyone using the same
-address. A 429 response includes `Retry-After` in seconds.
+Each address has 120 account requests a minute, and only one read is free:
+
+| Request | Charged to |
+| --- | --- |
+| `GET /api/account-auth`, the description the sign-in page loads | Nothing |
+| `GET /api/account-auth/session` that verifies | The person at that address, 240 a minute |
+| The same read when it fails, is still pending, or exceeds those 240 | The address |
+| Everything else, including any other `GET` such as a provider callback | The address |
+
+Over the limit the answer is 429, with `Retry-After` in seconds. Two things
+still work: the description, so the sign-in page loads, and a session read that
+verifies, so someone already signed in stays signed in. Signing in does not:
+enough failed attempts from one address make everyone there wait for the minute
+to end.
+
+On protected routes Station verifies an account session before it holds
+anything against the address. After ten invalid sessions in a minute, further
+invalid ones from that address get 429. A session that verifies is admitted.
+
+Station also bounds how many checks each caller has with the adapter:
+
+| Session | At once | Shared by |
+| --- | --- | --- |
+| Verified and not yet expired | 64 | That session only |
+| Any other | 8 | Its address |
+
+- A verified session is remembered until it expires (at most a day), so someone
+  returning after a break keeps their own places. Each person has their own
+  share of what is remembered, and the total is bounded too.
+- One address cannot use another's places. In every limit here, IPv6 callers
+  count by their /64. Private,
+  link-local and loopback addresses count one by one, because unrelated devices
+  share a /64 there, as on a tailnet.
+- A session read that cannot be checked because the provider is unavailable
+  answers 503 even when the address is over its limit, so the account page keeps
+  retrying rather than reading the limit as a refusal.
+- A place is held until the adapter answers, even if the caller has gone. An
+  adapter should honor the request's `signal`; one that never answers keeps the
+  place for a minute.
+- After ten invalid sessions in a minute an address is slowed: each further
+  invalid check keeps its place for four times as long as it took, up to a
+  second. A slow adapter then gets a few calls a second from that address, and a
+  fast one is hardly slowed. The address is not refused, because the next
+  session may be valid.
+- A check that cannot start within five seconds, or finds 64 already waiting,
+  returns 503. That is not counted as an invalid session.
+
+The address is the direct connection's. For people using Station's own page it
+is the one that page's server saw. Station ignores forwarding headers from any
+other proxy, so everyone behind such a proxy shares one address here.
 
 Opening a shared Task checks the account for Chat, Brief and reply access.
 Checks queued together for the same Station and person share one request.
@@ -513,6 +557,23 @@ the signed-in account and paired Device. This returns only `bootRequested`
 and `canManage`. The [account-bound Device gate](../../src-server/runtime/bootstrap/account-bound-device-gate.ts)
 does not admit personal tokens for this check, plugin inventory, or writes
 to recovery settings. The Device still needs the ordinary read scope.
+
+#### A page's write is for one person
+
+Every tab of a browser shares one account sign-in. So that nobody's words go out
+under the next person's name, a page on the Station's own address names the
+person its Station last confirmed on each write, in `X-Station-Written-For`.
+
+- If somebody else is signed in by then, Station answers 409
+  `written_for_somebody_else` before any route has done anything. The page asks
+  who is there, and the words stay with their writer. The exception is a Task's
+  document: what was typed there in the last seconds is lost if the page starts
+  over for somebody else.
+- Signing in and out, public requests and the operator's passkey session are not
+  held to it. Without the header, as from the `station` command, the app and
+  connected Stations, nothing changes.
+- The name is a guard against a mix-up. It never decides who is asking or what
+  they may do. An open terminal or voice connection stays with who opened it.
 
 ### Account-bound collaborator Devices
 
@@ -817,7 +878,7 @@ Choose the link based on who will open the Task.
 | --- | --- | --- |
 | Already has access | **Shared → Copy link** | Opens this publication after sign-in and browser approval. Creates no invitation and grants no permissions. |
 | Needs access | **Shared → Invite** | Offers a Project role. Review every published Task before sending. |
-| You, returning to your own workspace | **Task actions → Copy personal Task link** | Copies your workspace address. It cannot enroll a guest. |
+| You, returning to your own workspace | **Task actions → Copy link** | Copies your workspace address. It cannot enroll a guest. |
 
 The member link uses the configured sign-in origin. It is available when
 Station can verify that origin for the published Project. If clipboard
@@ -906,6 +967,9 @@ if the invitation is unavailable. Station clears that invitation from this tab
 and checks your current account and browser. You can also bookmark a member
 link to return directly to a shared Task.
 
+If you were invited and open the Station's plain address, choose **Were you
+invited?** and sign in. If you're already signed in, your own page opens.
+
 On a local username and password invitation, choose **Existing account** or
 **Create an account**. Choose **Create account** to sign in with the new
 username, or **Passkey** if offered. Check the signed-in account, Project and
@@ -915,7 +979,9 @@ sign-in follow the provider's own steps.
 
 If this browser needs approval, choose **Set up browser** if shown. Check
 the browser name and choose **Request access**. Share the six-digit number
-only with the Station owner. Opening the form sends no request. Once
+only with the person who runs the Station. Opening the form sends no request.
+You can reload or come back in the same browser while you wait: the page shows
+the same number until the request expires, then offers **Ask again**. Once
 approved, a Project link opens that Project. A Task link opens its Brief.
 Choose **Chat** to read the discussion. Your own replies are marked **You**.
 When replies are enabled, you can send one from either tab.

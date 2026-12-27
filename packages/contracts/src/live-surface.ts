@@ -276,6 +276,12 @@ export const LIVE_SURFACE_DEFAULT_STREAM_PARAMS: Readonly<LiveSurfaceStreamParam
   Object.freeze({ maxFps: 10, quality: 70, maxWidth: 1280, maxHeight: 1280 });
 
 /**
+ * A viewer on a metered or data-saving connection asks for this quality. One
+ * that asks for no more gets no sharp still of a page at rest either.
+ */
+export const LIVE_SURFACE_SAVING_QUALITY = 50;
+
+/**
  * One input POST must fit in a single relay chunk (16 KB) so remote input
  * never waits behind a multi-chunk stop-and-wait exchange.
  */

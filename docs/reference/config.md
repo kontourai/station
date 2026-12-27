@@ -127,7 +127,7 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 | `defaultEmbeddingProvider` | string | — | Not currently applied. Typed and settable, but no project-creation path reads it — new projects do not pick up this value. |
 | `defaultEmbeddingModel` | string | — | Not currently applied. Typed and settable, but no project-creation path reads it — new projects do not pick up this value. |
 | `defaultVectorDbProvider` | string | — | Not currently applied. Typed and settable, but no project-creation path reads it — new projects do not pick up this value. |
-| `terminalShell` | string | — | Shell to use for terminal sessions (e.g. `/bin/zsh`); a paired device needs the `coding:exec` grant to change it |
+| `terminalShell` | string | — | Shell to use for terminal sessions (e.g. `/bin/zsh`). On macOS and Linux a shell that isn't installed is passed over for `SHELL`, then `/bin/zsh`, `/bin/bash` and `/bin/sh`; a paired device needs the `coding:exec` grant to change it |
 | `terminalHistoryEnabled` | boolean | `true` | Whether terminals opened afterwards write their output to disk. Off keeps only the in-memory tail. See [Journal](../design/terminal.md#journal). |
 | `terminalHistoryDirectory` | absolute path | `<home>/terminal-journals` | Where terminal history is kept. Ended terminals' history moves there on the next open, usage read or start; a running one moves after it ends. A relative path is refused, and an agent cannot change it. On Windows, a location where Station cannot keep history private to its user (a drive without Windows permissions) is refused. |
 | `terminalHistoryMaxAgeDays` | integer 1–3650 | `30` | Days after a terminal ends before its history is deleted. |
@@ -175,10 +175,17 @@ disables standing grants and Settings shows the error.
 
 See the [delegation grants decision](../decisions/delegation-grants.md).
 
+### keep awake
+
+`keepAwakeWhileAgentsWork` is a Station boolean, default `true`, saved in
+`config/app.json`. A change applies at once. See
+[Keep this computer awake](../user/settings.md#keep-this-computer-awake) for
+what counts as work and what each system can do.
+
 ### nearby discovery
 
 `lanDiscoveryEnabled` is a Station boolean, default `false`, saved in
-`config/app.json`. Changing it requires the bound Station owner (the local
+`config/app.json`. Changing it requires the bound Station operator (the local
 operator, or one of the owner's own devices with
 [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02)); an `access:manage` grant alone does not suffice. **Let nearby
 devices find this Station**, on the Station page under Devices with access,
@@ -212,7 +219,7 @@ the private IPv4 address of the interface that carries the default route, while
 this computer is on the network the setting was turned on for. Turning it on
 requires the operator in person on this computer (home possession) and is
 refused for an agent; any other caller, a paired owner device included, gets
-`403`. Turning it off requires the bound Station owner, as for
+`403`. Turning it off requires the bound Station operator, as for
 `lanDiscoveryEnabled`. Turning it on while the preview is off is refused with
 the typed `404` `feature_preview_disabled` refusal (`previewId:
 "lan-listener"`), and under a managed policy without `remote` clients with `403`
@@ -266,7 +273,7 @@ lower defaults; user choice wins otherwise. `STATION_AUTHOR_TELEMETRY_ENDPOINT`
 is a build-time server-banner constant, empty in source, never a runtime enabling
 variable. It is exposed in resolved telemetry configuration independently of the
 operator address. An empty build value leaves the sender inactive. An author
-address under `/v1/lite/` limits Kontour to anonymous counts after notice and
+address under `/v1/lite/` limits Kontour to the daily report, once chosen, and
 fixed-choice feedback. See the [program decision](../decisions/telemetry-tiers.md).
 
 URLs cannot contain embedded credentials, a query or a fragment. Destination

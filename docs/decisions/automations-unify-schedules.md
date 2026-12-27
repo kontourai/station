@@ -76,8 +76,10 @@ that proposed it, so an approved job runs on that chat's own engine.
   if the job is later retargeted. An agent may read only its own conversation;
   a person must be able to read the recorded conversation. An unstarted
   dedicated target without a conversation is readable only by its creator.
-  Run-derived job fields are withheld when they would combine unreadable runs,
-  and statistics count only readable runs. Older runs with no recorded target
+  Run-derived job fields are withheld when they would combine unreadable runs;
+  the list of recent outcomes shows such a run as unknown among the readable
+  ones. Runs belong to one automation, never to another of the same name.
+  Statistics count only readable runs. Older runs with no recorded target
   are readable only by the job's creator who can also read its current target;
   agents cannot read those runs. For a creatorless, untargeted legacy job,
   the local operator retains access to those records.
@@ -102,13 +104,17 @@ that proposed it, so an approved job runs on that chat's own engine.
   dead owner's advanced, definitely-not-invoked manual retry to the executor
   with its original run and attempt budget. Live or unprovable owners remain
   fenced; a possibly invoked attempt is recorded indeterminate, not replayed.
-- **Settlement.** The run waits for its turn's terminal event, up to 30
-  minutes (`AUTOMATION_RUN_POLICY.turnDeadlineMs`). A completed turn is a
+- **Settlement.** The run waits for its turn's terminal event while the turn
+  may work, up to 30 minutes (`AUTOMATION_RUN_POLICY.turnDeadlineMs`). Time it
+  waits for a person's answer doesn't count, so the
+  schedule goes on saying "Waiting for you" and starts no further run of its
+  own meanwhile. A completed turn is a
   success; an aborted or cancelled one, or one that ended in an engine error
   (`runtime.error`, except a Codex error it retries within the turn), is a
   failure; still running at the deadline is indeterminate, and the turn
   continues in the conversation. An ending Station could not store
   (`turnObservationLost`), with no terminal after it, is indeterminate at once.
+  An engine that exits without ending the turn makes the run a failure.
 - **Capacity.** A targeted run takes a permit from its own pool
   (`SCHEDULER_EXECUTION_LIMITS.maxConcurrentConversationHandoffs`, 4) and
   gives it back once its turn is queued on the conversation, or its dedicated
@@ -129,6 +135,12 @@ that proposed it, so an approved job runs on that chat's own engine.
   `every` schedule shorter than 6 hours is never more than one interval
   late; the cutoff bounds cron, one-time and long-interval schedules after
   Station was off. Legacy jobs keep run-latest-once.
+- **Queued too long.** A run that is still in its chat's queue after 30
+  minutes, behind an open question or other work, is taken out and recorded
+  skipped (`skipped: 'chat-waiting'` or `'chat-busy'`), with its reason in the
+  run list. It isn't a failure and sends no notification, so runs of several
+  automations in one chat don't pile up and all start after one answer. What an
+  earlier process of Station left in a queue is held to the same limit.
 - **`notifyStart`** is accepted for compatibility and ignored. The UI does
   not offer it.
 

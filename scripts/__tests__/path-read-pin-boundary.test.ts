@@ -112,6 +112,8 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   // Walks src-server for every place that stores something of a Project (a
   // repo scan in REPO_SCAN_SUITES); no single pin could stand for it.
   'src-server/services/projects/__tests__/project-deletion-places.scan.test.ts',
+  // The same for every place that knows a Project by its short name.
+  'src-server/services/projects/__tests__/project-short-names.scan.test.ts',
   // Reads only package.json created in a trackTempDirs checkout fixture,
   // never repository source. Its real service and route imports select it.
   'src-server/services/projects/__tests__/project-working-configuration.test.ts',
@@ -272,6 +274,11 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   'src-ui/src/__tests__/package-css-fork.test.ts',
   'src-ui/src/__tests__/sessionStatusWordCallers.test.ts',
   'src-ui/src/__tests__/shell-chrome-notice-primitive.test.ts',
+  // #4834: a whole-tree scan of src-ui and contracts sources for pull request
+  // references formatted outside pullRequestWording; it reads every file it
+  // walks, so no single pin could stand for it. test-impact-manifest.mjs
+  // routes it as a repo scan.
+  'src-ui/src/__tests__/pull-request-reference-wording.test.ts',
   // A whole-tree copy scan of src-ui sources: it reads every file it walks,
   // so no single pin could stand for it. test-impact-manifest.mjs routes it
   // for any src-ui source change.
@@ -648,6 +655,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'lists src-ui/public/color-themes, its own generated output, to refuse a sheet the catalog no longer renders; the color-theme edges in scripts/test-impact-manifest.mjs select it',
   'packages/contracts/src/__tests__/channel-fixture-corpus.test.ts':
     'walks its own fixture directory',
+  'scripts/__tests__/e2e-public-failures.test.ts':
+    'lists the output folder its own trackTempDirs fixture made, reached through the fixture object',
   'src-server/providers/__tests__/opencode-serve-fixtures.test.ts':
     'lists its own fixtures/ directory for the opencode serve 2.3.0 captures, to check each is scrubbed of host paths and secrets',
   // The heavy-check slot queue lives under a makeTempDir root reached through
@@ -666,6 +675,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'lists .github/workflows; the .github/workflows/** edge selects it',
   'scripts/__tests__/ci-workflow-contract.test.ts':
     'lists .github/workflows to find every pinned Playwright image; the .github/workflows/** edge selects it',
+  'scripts/__tests__/publish-package-releases.test.ts':
+    'lists .github/workflows and the shell scripts beside it for `gh release` commands; the .github/workflows/** edge selects it',
   'scripts/__tests__/promotion-full-regression-workflow.test.ts':
     'lists .github/workflows; the .github/workflows/** edge selects it',
   'scripts/__tests__/test-impact-incidents.test.ts':
@@ -676,10 +687,16 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'lists the versions directory of the temporary install root its harness creates',
   'scripts/__tests__/service-update-recovery.test.ts':
     'lists the kept copies in the temporary home its launcher harness creates',
+  'scripts/__tests__/service-launcher-select.test.ts':
+    'lists the launcher files in the runtime directory of the temporary install root each case makes',
   'scripts/__tests__/service-launcher-e2e.test.ts':
     'lists the archive directory of the temporary install it builds, to read the signed archive size',
+  'src-server/runtime/routes/__tests__/project-deletion-requests.test.ts':
+    'lists the kept Task requests under its temporary Station home, to prove they stay after their Project is deleted',
   'src-server/routes/projects/project-room-routes.test.ts':
     'lists the attachment bindings directory under its temporary Station home to prove a deleted message and an expired unsent upload free their files (#4852)',
+  'src-server/services/projects/__tests__/project-places.test.ts':
+    'lists the projects folder and the Station home it makes under trackTempDirs, to prove a refused place leaves nothing behind and a taken name gets its own folder',
   'src-server/services/infra/__tests__/workload-budget.test.ts':
     'lists the config directory under its temporary Station home to prove a refused settings save leaves no temporary file beside workload-budgets.json',
   'src-server/security/confinement/__tests__/confinement-preflight-factory.test.ts':

@@ -1132,7 +1132,7 @@ describe('the card owns what it shows, so the More menu drops it', () => {
     expect(menuRows(true)).toEqual([
       'Open chat… (Ctrl+O)',
       'Refresh chats',
-      'New Task from this',
+      'Make this a Task',
       'Changed files (2)',
       'Task context',
       'History',
@@ -1226,6 +1226,47 @@ describe('linked pull requests', () => {
     expect(showSurfaceStub).toHaveBeenCalledWith('chat', {
       session: 'thread-1',
     });
+  });
+
+  // #4834: a GitLab link is merge request !n, and the row's name says so;
+  // a row over both kinds names both.
+  const link = (provider: 'github' | 'gitlab', ref: string, title: string) => ({
+    provider,
+    host: `${provider}.com`,
+    repository: { owner: 'acme', name: 'parser' },
+    ref,
+    source: 'explicit',
+    observedAt: new Date().toISOString(),
+    status: { state: 'current', title, pullRequestState: 'OPEN' },
+  });
+
+  test('a linked GitLab merge request reads “Merge requests” and !n', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.pullRequests = [link('gitlab', '42', 'Parser fix')];
+    renderDock();
+    const row = await screen.findByRole('button', {
+      name: /^Merge requests\s*!42\s*Parser fix/,
+    });
+    expect(row.textContent).toContain('!42');
+    expect(row.textContent).not.toContain('#42');
+    expect(row.textContent).not.toMatch(/pull request/i);
+  });
+
+  test('GitHub and GitLab links together read “Pull and merge requests”', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.pullRequests = [
+      link('github', '41', 'Lexer fix'),
+      link('gitlab', '42', 'Parser fix'),
+    ];
+    renderDock();
+    const row = await screen.findByRole('button', {
+      name: /^Pull and merge requests\s*#41\s*Lexer fix.*!42\s*Parser fix/,
+    });
+    expect(
+      [...row.querySelectorAll('.session-context-card__pr-ref')].map(
+        (node) => node.textContent,
+      ),
+    ).toEqual(['#41', '!42']);
   });
 
   test('nothing linked adds no row', async () => {

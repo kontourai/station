@@ -90,6 +90,8 @@ export type ConnectionHealthCheckResult =
 
 export interface ConnectionHealthCoordinatorOptions {
   endpoints: () => readonly AccessEndpoint[];
+  /** The one of them in use now; read when a check begins. */
+  endpointInUse?: () => string | undefined;
   compatibility: () => EndpointCompatibilityContext;
   check: (
     endpoint: AccessEndpoint,
@@ -98,6 +100,8 @@ export interface ConnectionHealthCoordinatorOptions {
   onSuccess?: (
     endpoint: AccessEndpoint,
     result: { ok: true; bootId?: string },
+    /** The address in use when this check began; it may have changed since. */
+    searchedFrom: string | undefined,
   ) => void;
   onFailure?: (reason: ConnectionFailureReason) => void;
   pollIntervalMs?: number;
@@ -197,6 +201,7 @@ export class ConnectionHealthCoordinator {
     const controller = new AbortController();
     this.abortController = controller;
     this.publish({ ...this.snapshot, checking: true });
+    const searchedFrom = this.options.endpointInUse?.();
     const selection = rankCompatibleEndpoints(
       this.options.endpoints(),
       this.options.compatibility(),
@@ -307,7 +312,7 @@ export class ConnectionHealthCoordinator {
     }
     if (connected) {
       this.failureCount = 0;
-      this.options.onSuccess?.(connected, success);
+      this.options.onSuccess?.(connected, success, searchedFrom);
       this.publish({
         status: 'connected',
         checking: false,

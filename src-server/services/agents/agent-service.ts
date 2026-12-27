@@ -109,6 +109,13 @@ export interface EnrichedAgent {
   audience?: AgentSpec['audience'];
 }
 
+/** The engines Station knows by their own program, without a saved command. */
+const NATIVE_ENGINE_IDS: ReadonlySet<string> = new Set([
+  'claude',
+  'codex',
+  'muse',
+]);
+
 /** `POST /agents/materialize-engine` was handed an id no registry identity claims. */
 export class UnknownEngineIdentityError extends Error {
   readonly code = 'UNKNOWN_ENGINE_IDENTITY';
@@ -211,7 +218,7 @@ const RUNTIME_DEFAULT_AGENT_KEY = 'default';
  *  - `resolveBuiltinAgentEngineBinding` fails safe to Station "for THIS
  *    resolution only; the persisted choice itself is untouched", so writing
  *    the resolution into `agents/station/agent.json` would let one boot with
- *    an unready engine destroy the user's choice — precisely the
+ *    the engine turned off destroy the user's choice — precisely the
  *    clobber-back that `runtime-default-agent.ts` records this in metadata to
  *    avoid;
  *  - archive#1549's payoff is that the same stored choice starts resolving
@@ -647,7 +654,17 @@ export class AgentService {
     engineId: string,
     options: { explicitAdd?: boolean } = {},
   ): Promise<{ slug: string; created: boolean; spec: AgentSpec }> {
-    const registry = await this.getAgentRegistry?.();
+    let registry = await this.getAgentRegistry?.();
+    // Found on this computer and never added: a person adding it is the add.
+    if (
+      options.explicitAdd &&
+      registry &&
+      NATIVE_ENGINE_IDS.has(engineId) &&
+      !registry.engineConnections.some(({ id }) => id === engineId)
+    )
+      registry = await registerEngineConnection(this.configLoader, engineId, {
+        kind: 'native',
+      });
     const defaults = await this.registryDefaults(registry);
     const identity = defaults.find(
       (agent) =>

@@ -44,6 +44,8 @@ export type ChatHostImageRefusal =
   | 'shared-folder'
   /** The file has more than one hard link, so it may also live elsewhere. */
   | 'hard-linked'
+  | 'windows-folder'
+  | 'other-owner'
   /** The read failed or the file changed while it was being read. */
   | 'unreadable'
   /** Read and valid, but the chat's attachment storage did not keep it. */
@@ -60,6 +62,8 @@ export const CHAT_HOST_IMAGE_REFUSALS: readonly ChatHostImageRefusal[] = [
   'limit-reached',
   'shared-folder',
   'hard-linked',
+  'windows-folder',
+  'other-owner',
   'unreadable',
   'not-stored',
 ];
@@ -190,6 +194,10 @@ export function chatHostImageRefusalText(
       return 'it is in a folder every user on the host can write to.';
     case 'hard-linked':
       return 'the file has more than one hard link.';
+    case 'windows-folder':
+      return "Station can only check pictures on this computer's own drives, in folders reached without a link.";
+    case 'other-owner':
+      return "it belongs to another Windows account, so Station doesn't show it.";
     case 'unreadable':
       return 'the host could not read the file.';
     case 'not-stored':

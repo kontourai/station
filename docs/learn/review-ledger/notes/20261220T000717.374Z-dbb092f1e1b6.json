@@ -1,0 +1,7 @@
+{
+  "revision": "9b5f4c9677108b8bd4314f4a8e336a5f44f55c3d",
+
+  "notes": [
+    {"path":"docs/plans/first-release-ui.md","note":"Checked: only the cited automations-inbox record's proposal-frame wording changed; slices 5.14 and 5.16 still read correctly.","inputs":["docs/plans/first-release-ui.md","docs/design/first-release-automations-inbox.md"]}
+  ]
+}

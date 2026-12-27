@@ -39,6 +39,7 @@ const PUBLIC_QUERY_DOMAINS = [
   'featurePreviews',
   'fileSystemBrowse',
   'fleetPlacement',
+  'keepAwake',
   'managedPolicy',
   'integrationStatus',
   'workloadBudgets',
@@ -102,6 +103,8 @@ const PUBLIC_QUERY_DOMAINS = [
  * inline reason.
  */
 const INTERNAL_QUERY_DOMAINS: Record<string, string> = {
+  folderReads:
+    'published only from the `@kontourai/station-sdk/folder-reads` subpath: which cached reads belong to a folder and how to refresh them, needed by the views that change one and kept out of the root entry.',
   gitStatus:
     'projectData re-exports the public status query and types. Its location helpers stay private to the Git queries.',
   'coding-write-response':

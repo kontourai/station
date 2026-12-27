@@ -367,7 +367,11 @@ import {
   uiSessionBoardLoadDuration,
 } from '../../telemetry/metrics.js';
 import { composeAmbientTurnText } from '../../utils/ambient-context.js';
-import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
+import {
+  awaitSettlementWithin,
+  raceWithSignal,
+  throwIfAborted,
+} from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { sessionCorrelationBindings } from '../../utils/logger-correlation.js';
@@ -446,6 +450,7 @@ import {
   TASK_BRIEF_VERSION,
   type TaskBriefSnapshot,
 } from '../projects/task-brief.js';
+import { usesJj } from '../projects/version-control.js';
 import { readWorkspaceFileCollisions } from '../projects/workspace-file-collisions.js';
 import { WorktreeUnavailableError } from '../projects/worktree-provisioning-service.js';
 import type { UsageTelemetryProperties } from '../usage-telemetry-inventory.js';
@@ -560,6 +565,7 @@ type SessionReadModelBuild = {
   };
 } & ({ sessions: OrchestrationSessionSummary[] } | { error: unknown });
 
+import { OpenPersonRequests } from '../scheduling/person-wait.js';
 import {
   type ApprovalContentBinding,
   approvalContentBinding,
@@ -1112,6 +1118,8 @@ class DraftDiscardRefusedError extends Error {
 
 /** #2312 verifier M2: cap on waiting for a discarded engine's exit. */
 const DRAFT_DISCARD_EXIT_WAIT_MS = 2_000;
+/** How long shutdown lets a recovery end before it stops the engines. */
+const RECOVERY_HEAD_START_MS = 500;
 /** #2540: a park stopped the engine a send resolved; restart and retry once. */
 class EngineParkedDuringDispatchError extends Error {
   constructor() {
@@ -3194,6 +3202,7 @@ export class OrchestrationService {
    * it).
    */
   private readonly turnProgress: TurnProgressTracker;
+  private readonly openPersonRequests = new OpenPersonRequests();
   /** Who reads the session read model and what each read costs (#4992). */
   private readonly readModelMeasurement = new SessionReadModelMeasurement();
   /** Same-authority, same-scope read model builds (#4992). */
@@ -4253,6 +4262,14 @@ export class OrchestrationService {
       workspaceForSession: (threadId) =>
         this.sessionReadModel.get(threadId)?.cwd ??
         this.options.eventStore?.readSessionByThread(threadId)?.cwd,
+      reportUnavailable: ({ action, sessionId, eventId }, error) => {
+        this.options.logger.warn('What an agent delivered could not be read', {
+          action,
+          threadId: sessionId,
+          ...(eventId ? { eventId } : {}),
+          error: errorMessage(error),
+        });
+      },
       ...(this.options.nativeDeclaredPullRequestResolver
         ? {
             pullRequestResolver: this.options.nativeDeclaredPullRequestResolver,
@@ -5839,6 +5856,14 @@ export class OrchestrationService {
   async shutdown(): Promise<void> {
     // Revoke reattachment now; existing consumers still observe the room-parking exits below.
     this.eventConsumptionStopped = true;
+    // Room parking and the adapter stops below run one after the other.
+    // A replaced adapter can still own a Session.
+    for (const adapter of new Set([
+      ...this.options.adapterRegistry.list(),
+      ...this.sessionAdapters.values(),
+      ...this.adapterRetirement.retiringAdapters(),
+    ]))
+      adapter.beginShutdown?.();
     this.revokeServerLogReads();
     this.adapterRegistryUnsubscribe?.();
     this.adapterRegistryUnsubscribe = undefined;
@@ -5908,9 +5933,10 @@ export class OrchestrationService {
     // archive#2959: never leave a watchdog timer outliving this service.
     this.turnProgress.dispose();
     this.conversationActivity?.dispose();
-    const recoveryResults = await Promise.allSettled(
-      this.recoveryCoordinator ? [this.recoveryCoordinator.dispose()] : [],
-    );
+    // A recovery under way ends before its engine is stopped. One that hangs
+    // in an engine only ends by that stop, so it is joined beside it.
+    const recovery = this.recoveryCoordinator?.dispose();
+    if (recovery) await awaitSettlementWithin(recovery, RECOVERY_HEAD_START_MS);
     const currentAdapters = this.options.adapterRegistry.list();
     const currentSessions = new Map(
       currentAdapters.map((adapter) => [
@@ -5920,6 +5946,7 @@ export class OrchestrationService {
     );
     this.stopEventConsumption();
     const cleanupResults = await Promise.allSettled([
+      ...(recovery ? [recovery] : []),
       ...(transcriptRetirement
         ? [
             transcriptRetirement.then(() => {
@@ -5949,7 +5976,6 @@ export class OrchestrationService {
       ...(await retirementResults),
       ...cascadeResults,
       ...roomParkingResults,
-      ...recoveryResults,
       ...cleanupResults,
     ].flatMap((result) =>
       result.status === 'rejected' ? [result.reason] : [],
@@ -6061,8 +6087,15 @@ export class OrchestrationService {
     );
     const sessions: ProviderSession[] = [];
     for (const entry of sessionsByAdapter) {
-      for (const session of entry.sessions) {
-        this.trackSession(session, entry.adapter);
+      for (const listed of entry.sessions) {
+        this.trackSession(listed, entry.adapter);
+        // #4112: a quarantined thread is not re-tracked from its adapter, so
+        // Station's own record (an orphaned failed start reads `error`)
+        // answers for it rather than the engine's stale `ready`.
+        const session =
+          (this.quarantinedThreads.has(listed.threadId)
+            ? this.sessionReadModel.get(listed.threadId)
+            : undefined) ?? listed;
         if (
           !this.isEphemeralSession(session.threadId) &&
           this.sessionAuthz.canReadSession(session.threadId, authority)
@@ -6906,7 +6939,6 @@ export class OrchestrationService {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
     uiSessionBoardLoadDuration.record(performance.now() - startedAt, {
-      project_scope: projectSlug,
       result_count_bucket: bucketCount(items.length),
     });
     return items;
@@ -11161,6 +11193,7 @@ export class OrchestrationService {
               threadId,
               error: errorMessage(error),
             });
+            this.refuseOrphanedFailedStart(adapter, threadId);
             // A current adapter owns unrelated sessions and its shared event stream.
             if (!this.isAdapterCurrent(adapter))
               this.adapterRetirement.retireAfterCleanupFailure(adapter);
@@ -12140,6 +12173,16 @@ export class OrchestrationService {
             this.interruptedWorkNote(
               genuineFirstTurn ? predecessorId : submittedInput.threadId,
             );
+          // Git's writes are not jj's own (see `usesJj`), and nothing in a
+          // folder with both records tells an engine which one is meant.
+          const sessionFolder =
+            current && engineContextFirstTurn && !resumedNativeConversation
+              ? this.sessionReadModel.get(submittedInput.threadId)?.cwd
+              : undefined;
+          const jjNote =
+            sessionFolder && (await usesJj(sessionFolder))
+              ? 'This repository uses jj. Use jj, not git, to commit, switch or push.'
+              : undefined;
           const stationContext = [
             internal?.personAuthored &&
             adapter.provider !== 'claude' &&
@@ -12151,6 +12194,7 @@ export class OrchestrationService {
             workloadLimits
               ? workloadBudgetEngineContext(workloadLimits)
               : undefined,
+            jjNote,
             recoveryNote,
           ].filter((part): part is string => part !== undefined);
           // The Chat images from the host line, on the same first turn.
@@ -17627,6 +17671,58 @@ export class OrchestrationService {
     }
   }
 
+  /**
+   * #4112: a failed start whose engine did not stop (its stop threw or
+   * outlived the deadline). Its proxy credentials are already revoked, so the
+   * Session must not stay `ready` and take turns its tools would refuse with
+   * 401s. It is recorded as failed and refuses every command until its
+   * engine's own exit lifts the refusal. There is no per-Session process kill;
+   * a replaced adapter is still retired by the caller.
+   */
+  private refuseOrphanedFailedStart(
+    adapter: ProviderAdapterShape,
+    threadId: string,
+  ): void {
+    const tracked = this.sessionReadModel.get(threadId);
+    if (
+      tracked &&
+      this.sessionAdapters.get(threadId) === adapter &&
+      tracked.status !== 'closed' &&
+      tracked.status !== 'dead'
+    ) {
+      try {
+        this.projectAndPublishEvent({
+          eventId: crypto.randomUUID(),
+          provider: adapter.provider,
+          threadId,
+          createdAt: new Date().toISOString(),
+          method: 'session.state-changed',
+          sessionId: threadId,
+          from: 'idle',
+          to: 'errored',
+          reason: 'Session start failed and its engine did not stop.',
+          sessionState: 'failed',
+          transitionReason: 'runtime_error',
+          transitionSource: 'runtime',
+        });
+      } catch (error) {
+        this.options.logger.warn(
+          'Failed start session state was not recorded',
+          {
+            provider: adapter.provider,
+            threadId,
+            error: errorMessage(error),
+          },
+        );
+      }
+      // In memory too, whether or not the event was stored.
+      const current = this.sessionReadModel.get(threadId);
+      if (current && current.status !== 'error')
+        this.sessionReadModel.set(threadId, { ...current, status: 'error' });
+    }
+    this.quarantinedThreads.add(threadId);
+  }
+
   private stopAdapterEventConsumer(adapter: ProviderAdapterShape): void {
     const controller = this.adapterEventControllers.get(adapter);
     if (!controller) return;
@@ -20201,6 +20297,40 @@ export class OrchestrationService {
   }
 
   /**
+   * How many Sessions are working on this computer now: a reply being written
+   * or an engine's background task or child agent running. One that has
+   * stopped for a person's answer is not working, unless more runs in the
+   * background than it has questions open (a child agent can be the one that
+   * asked). Work on another Station is that Station's.
+   *
+   * Read every few seconds, so it looks only at memory, never the store.
+   */
+  countWorkingSessions(): number {
+    const threadIds = new Set([
+      ...this.sessionExecutionCoordinator.threadIdsWithTurnState(),
+      ...this.sessionAdapters.keys(),
+    ]);
+    let working = 0;
+    for (const threadId of threadIds) {
+      if (threadId.startsWith(PEER_DELEGATION_THREAD_PREFIX)) continue;
+      const adapter = this.sessionAdapters.get(threadId);
+      const children = this.childWork.read(threadId, adapter?.provider);
+      const background = Math.max(
+        children?.observability === 'reported' ? children.running.length : 0,
+        adapter?.hasOpenEngineWork?.(threadId) ? 1 : 0,
+      );
+      const questions = this.openPersonRequests.count(threadId);
+      if (
+        background > questions ||
+        (questions === 0 &&
+          this.sessionExecutionCoordinator.hasTurnRunningHere(threadId))
+      )
+        working += 1;
+    }
+    return working;
+  }
+
+  /**
    * archive#3350: every event reaching the publish body below pays a
    * read-model projection, a SQLite append with four projections, an
    * execution-coordinator and recovery observation, a monitoring call and a
@@ -20507,8 +20637,10 @@ export class OrchestrationService {
     } finally {
       endSyncWork('events.projection', startedAt);
     }
-    if (!isCoalescableDelta(event))
+    if (!isCoalescableDelta(event)) {
       this.sessionExecutionCoordinator.observe(projectedEvent);
+      this.openPersonRequests.observe(projectedEvent);
+    }
     const turnSettled =
       (projectedEvent.method === 'turn.completed' ||
         projectedEvent.method === 'turn.aborted' ||

@@ -34,6 +34,9 @@ export class ControlRefusedError extends Error {
   }
 }
 
+/** Something accepted the connection and said nothing in time. */
+export class ControlSilentError extends Error {}
+
 export interface ControlConnection {
   welcome: WelcomeMessage;
   /** Sends a raw message. */
@@ -96,7 +99,9 @@ export function connectControl(
     let welcomed = false;
     const timer = setTimeout(() => {
       socket.destroy();
-      reject(new Error('timed out waiting for the supervisor welcome'));
+      reject(
+        new ControlSilentError('timed out waiting for the supervisor welcome'),
+      );
     }, options.timeoutMs ?? 5_000);
     const closed = new Promise<void>((resolveClosed) =>
       socket.on('close', () => resolveClosed()),

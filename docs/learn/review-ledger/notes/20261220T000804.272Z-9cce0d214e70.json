@@ -1,0 +1,7 @@
+{
+  "revision": "6daca5fbbc2c4cf16d3abf0ee7b658f1d265b7d2",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked: the Task proposal flow test asserts the visible 'Task proposal · Review before creating / Accepted' lines again and the fact order; Create Task stays provisional until accepted, as the guide says.","inputs":["src-ui/src/__tests__/TaskProposalFlow.test.tsx"]}
+  ]
+}

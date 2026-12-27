@@ -1,0 +1,19 @@
+{
+  "revision": "d2b9fa424d2846b2f07a2be975a77e0c3ba0962f",
+
+  "notes": [
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Verified all 7 docs referencing station-home-store-registry.ts remain accurate: registering automation/reactive-watches.sqlite under the existing automation state root matches documented SQLite checkpointing and backup/rollback behavior with no prose changes needed.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified all 7 docs referencing station-home-store-registry.ts remain accurate: registering automation/reactive-watches.sqlite under the existing automation state root matches documented SQLite checkpointing and backup/rollback behavior with no prose changes needed.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Verified all 7 docs referencing station-home-store-registry.ts remain accurate: registering automation/reactive-watches.sqlite under the existing automation state root matches documented SQLite checkpointing and backup/rollback behavior with no prose changes needed.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Verified all 7 docs referencing station-home-store-registry.ts remain accurate: registering automation/reactive-watches.sqlite under the existing automation state root matches documented SQLite checkpointing and backup/rollback behavior with no prose changes needed.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Verified all 7 docs referencing station-home-store-registry.ts remain accurate: registering automation/reactive-watches.sqlite under the existing automation state root matches documented SQLite checkpointing and backup/rollback behavior with no prose changes needed.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Verified all 7 docs referencing station-home-store-registry.ts remain accurate: registering automation/reactive-watches.sqlite under the existing automation state root matches documented SQLite checkpointing and backup/rollback behavior with no prose changes needed.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Verified all 7 docs referencing station-home-store-registry.ts remain accurate: registering automation/reactive-watches.sqlite under the existing automation state root matches documented SQLite checkpointing and backup/rollback behavior with no prose changes needed.","inputs":["packages/shared/src/station-home-store-registry.ts"]}
+  ]
+}

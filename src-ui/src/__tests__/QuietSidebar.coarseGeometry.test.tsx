@@ -32,6 +32,7 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
+import { strayPresses } from '../../../tests/helpers/stray-presses';
 
 vi.mock('@kontourai/station-sdk', () => ({
   useFeaturePreviewsQuery: () => ({ data: [] }),
@@ -88,6 +89,13 @@ vi.mock('../contexts/ProjectsContext', () => ({
 vi.mock('../contexts/RegionModelContext', () => ({
   useRegionModelOptional: () => null,
 }));
+// The place rows read these to say which page is current and which rows show.
+vi.mock('../contexts/useShowSurface', () => ({
+  useShowSurfacePage: () => () => {},
+}));
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set(),
+}));
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { name: 'Ada Lovelace' } }),
 }));
@@ -115,12 +123,14 @@ vi.mock('../hooks/useConnectedServerUpdateContext', async (importOriginal) => ({
 
 import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import PinnedRows from '../components/project-sidebar/PinnedRows';
+import { ProjectSidebarNav } from '../components/project-sidebar/ProjectSidebarNav';
 import QuietSidebarPart from '../components/project-sidebar/QuietSidebar';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const css = [
   '../index.css',
+  '../components/NavRow.css',
   '../components/project-sidebar/ProjectSidebar.css',
   '../components/project-sidebar/ProjectSidebarBoards.css',
   '../components/project-sidebar/PinnedRows.css',
@@ -163,7 +173,12 @@ async function drawerMarkup(): Promise<string> {
   const { container, unmount } = render(
     <QueryClientProvider client={queryClient}>
       <div className="sidebar__body">
-        <QuietSidebarPart part="places" {...props} />
+        <ProjectSidebarNav
+          {...props}
+          onOpenDockChats={() => {}}
+          dockChats="list in the dock"
+          chatsNeedYou={0}
+        />
         <AccountPreferencesContext.Provider value={PINS_ACCOUNT}>
           <PinnedRows {...props} />
         </AccountPreferencesContext.Provider>
@@ -274,5 +289,35 @@ describe.skipIf(!chromiumAvailable)(
       },
       120_000,
     );
+
+    test('a mouse press on a pinned or an app row reaches the button it points at', async () => {
+      const page = await browser.newPage({
+        viewport: { width: 1440, height: 900 },
+      });
+      try {
+        await page.setContent(
+          `<style>${css}</style><nav class="sidebar">${await drawerMarkup()}</nav>`,
+        );
+        for (const [name, selector] of TARGETS.filter(([name]) =>
+          /^(Providers|Daily brief)/.test(name),
+        ))
+          expect(
+            await strayPresses(page, page.locator(selector)),
+            name,
+          ).toEqual([]);
+        // The icon keeps its ink from the name to the row's end.
+        const icon = page.locator('[data-pinned-id="providers"] svg').first();
+        const inks: string[] = [];
+        for (const [, selector] of TARGETS.slice(1, 3)) {
+          await page.locator(selector).hover();
+          inks.push(
+            await icon.evaluate((node) => getComputedStyle(node).color),
+          );
+        }
+        expect(inks[1]).toBe(inks[0]);
+      } finally {
+        await page.close();
+      }
+    }, 120_000);
   },
 );

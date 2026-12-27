@@ -19,6 +19,7 @@ import { type ComponentType, lazy } from 'react';
 import { BuiltinEngineRow } from './BuiltinEngineRow';
 import { DistributionProfileField } from './DistributionProfileField';
 import type { RegistryRowComponentProps } from './registry-row-types';
+import { TelemetryKeyRow } from './TelemetryKeyRow';
 
 const LazyApprovalGuardianEditor = lazy(() =>
   import('./ApprovalGuardianEditor').then((m) => ({
@@ -43,9 +44,8 @@ export const COMPOSITE_EDITORS: Readonly<
  * - `agentConnections`: per-agent connection override dictionary — belongs
  *   with the entity it configures (docs/design/settings-architecture.md's
  * "Entity" scope rule), not the global Station scope section.
- * - `telemetryTier`: StationConfigSection renders TelemetryTierSettings with
- *   the live per-publisher disclosure state; a generic composite row lacks
- *   that effective DNT/disclosure context. Only the generic row is deferred.
+ * - `telemetryTier`: the Privacy pages draw one choice for each receiver, with
+ *   what is in force there; a generic composite row lacks that context.
  * - `templateVariables`: already has a working bespoke editor in
  *   `AgentDefaultsSection.tsx` (not routed through the generic registry-row
  *   path at all) — deferred here only for this completeness classification,
@@ -115,4 +115,6 @@ export const CUSTOM_ROW_RENDERERS: Readonly<
 > = {
   ...COMPOSITE_EDITORS,
   builtinAgentEngineConnectionId: BuiltinEngineRow,
+  otelTelemetryKeyRef: TelemetryKeyRow,
+  productTelemetryKeyRef: TelemetryKeyRow,
 };

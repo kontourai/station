@@ -45,13 +45,13 @@ export const DECISION_SURFACES = [
   // Sharing review
   'task-sharing', // ProjectTaskSharingControl
   'account-sharing', // AccountSharingSection: SharingControls
-  'usage-sharing-prompt', // UsageSharingPrompt
+  'usage-numbers-card', // UsageNumbersCard
   // Agent proposals
   'job-proposal', // AgentScheduleNotes: JobProposalCard
   'automation-proposal', // AgentScheduleNotes: AutomationProposalCard
   'check-back-approval', // AgentScheduleNotes: CheckBackApprovalCard
   'proposed-change', // ProposedChangeDetail, AttentionCard ProposedChangeActions, ReviewLayout
-  'gate-exception', // AttentionCard: AcceptExceptionDialog
+  'gate-exception', // AcceptException: AcceptExceptionDialog
   // Standing grants a person sets
   'approval-mode', // ComposerModeSheet: approval mode and the full-access confirm
   'device-agent-control', // DeviceSetupWizard: allow agents to control devices

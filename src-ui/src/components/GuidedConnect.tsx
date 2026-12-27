@@ -32,6 +32,7 @@ import { checkServerHealthDetailed } from '../lib/serverHealth';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { ConnectedToStation } from './ConnectedToStation';
+import { InvitedSignIn } from './InvitedSignIn';
 import { ArrowRightGlyph, CopyGlyph, ExternalLinkGlyph } from './icons/Glyph';
 import { LazyBoundary } from './LazyBoundary';
 import { SkeletonBlock } from './state';
@@ -59,6 +60,8 @@ interface GuidedConnectProps {
    * gate renders beside it is covered (#2612).
    */
   notice?: LocalUiAccessNotice;
+  /** The Station answered that this browser has no access. */
+  stationAnswered?: boolean;
 }
 
 /**
@@ -86,6 +89,7 @@ export default function GuidedConnect({
   onSessionEstablished,
   onRelayOnboardingChange,
   notice: access,
+  stationAnswered = false,
 }: GuidedConnectProps) {
   const notice = access && accessNotice(access);
   const [openPanel, setOpenPanel] = useState<GuidedConnectPanel | null>(null);
@@ -309,6 +313,16 @@ export default function GuidedConnect({
               <ExternalLinkGlyph className="guided-connect__row-mark" />
             </a>
           </li>
+          {stationAnswered && !profile.isTauri && !codeOnly && (
+            <InvitedSignIn
+              // A refused link is explained here. After a removal, a guest's
+              // own page is their way back.
+              stay={
+                access !== undefined &&
+                (typeof access === 'string' || access.kind !== 'removed')
+              }
+            />
+          )}
         </ul>
         {showRelay && (
           <div className="guided-connect__relay">

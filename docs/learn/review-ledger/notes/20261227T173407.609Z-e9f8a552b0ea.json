@@ -1,0 +1,9 @@
+{
+  "revision": "7805208a91f77b8d68995afaa7053f9db6f46880",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Joined train 9: row menus open in AnchoredMenu instead of SidebarPopover (#6215); same actions and placement.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Joined train 9: row menus open in AnchoredMenu instead of SidebarPopover (#6215); same actions and placement.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]}
+  ]
+}

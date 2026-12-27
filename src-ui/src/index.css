@@ -135,6 +135,13 @@
   outline-color: var(--k-focus) !important;
 }
 
+/* A heading takes the focus after a jump so that a screen reader starts there.
+   Nobody can tab to it or press it, so it shows no ring, and neither the
+   browser's own one. */
+:is(h1, h2, h3, h4, h5, h6)[tabindex="-1"]:focus {
+  outline: none;
+}
+
 /* The browser's own placeholder grey ignores the theme and falls below 4.5:1
    on most field surfaces. A component rule can still choose its own colour. */
 ::placeholder {
@@ -1378,7 +1385,8 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
 
 /* Mobile: hide header nav — sidebar handles navigation */
 .theme-toggle {
-  padding: 0.5rem 1rem;
+  min-height: var(--st-control-h);
+  padding: 0 var(--k-space-3);
   border-radius: 0.375rem;
   border: 1px solid var(--border-primary);
   background: transparent;
@@ -1799,6 +1807,14 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
    renders `ChatDockMobileHeader` instead of this bar anyway, so the device this
    protects is the coarse tablet in between. */
 @media (hover: none) {
+  /* A finger leaves its hover behind on the row it touched, and that agent then
+     looked chosen, too. `:not()` makes this outrank the row's own hover rule
+     further down, and leaves the chosen row its mark. */
+  .new-chat-modal__agent-row:hover:not(:has(.new-chat-modal__agent--selected)) {
+    background: none;
+    box-shadow: none;
+  }
+
   .chat-dock__placement-grab,
   .chat-dock__active-identity-close {
     opacity: 1;
@@ -4220,8 +4236,8 @@ textarea.start-composer__input {
    a caller's `background` shorthand cannot clear it. It is an inline SVG, not
    two gradients: the slop ratchet refuses a new gradient, and an SVG in the
    mode's own ink (the dark default, the light mode below) follows light and
-   dark. Forced colours hand the control back to the system (the reset in
-   views/page-layout.css wins in both schemes, so only the native arrow shows).
+   dark. Forced colours hand the control back to the system, arrow and all
+   (`--st-select-control` and `--st-select-arrow` in tokens.css).
    Known limits, accepted by the design owner: the SVG keeps the default faint
    ink, so under a colour theme (Tokyo Night, Nord, ...) the caret is a few steps
    off that theme's --st-text-faint; and the light ink is keyed on
@@ -4229,13 +4245,16 @@ textarea.start-composer__input {
    the dark caret. The kit Select's caret is drawn with borders and does follow
    the theme (styles/control-recipes.css). */
 select:not([multiple]):not([size]):not(.control--select) {
-  appearance: none;
+  appearance: var(--st-select-control, none);
   padding-inline-end: calc(
     var(--k-space-3) +
     var(--st-icon-sm) +
     var(--k-space-1)
   );
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.5l4 4 4-4' fill='none' stroke='%2375889d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: var(
+    --st-select-arrow,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.5l4 4 4-4' fill='none' stroke='%2375889d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+  );
   background-position: right var(--k-space-3) center;
   background-size: var(--st-icon-sm) var(--st-icon-sm);
   background-repeat: no-repeat;
@@ -4243,7 +4262,10 @@ select:not([multiple]):not([size]):not(.control--select) {
 
 :root[data-theme="light"]
   select:not([multiple]):not([size]):not(.control--select) {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.5l4 4 4-4' fill='none' stroke='%236a707b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: var(
+    --st-select-arrow,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 5.5l4 4 4-4' fill='none' stroke='%236a707b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+  );
 }
 
 :where(select option, select optgroup) {
@@ -4396,79 +4418,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   display: flex;
   justify-content: flex-end;
   gap: 12px;
-}
-
-/* Usage telemetry disclosure */
-.usage-telemetry-disclosure__eyebrow {
-  font-size: var(--k-text-sm);
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--text-tertiary);
-  margin-bottom: 6px;
-}
-
-.usage-telemetry-disclosure__lede,
-.usage-telemetry-disclosure__summary {
-  color: var(--text-secondary);
-  line-height: 1.6;
-  margin-bottom: 20px;
-}
-
-/*
- * #1600: the standalone disclosure holds the inventory behind the same
- * collapsed summary the first-run step does, and offers the same two named
- * decisions. Its rules live here rather than in `FirstRunHomeChapter.css`
- * because this surface is mounted by `OnboardingGate` and by Settings, neither
- * of which loads the chapter's stylesheet.
- */
-.usage-telemetry-disclosure__inventory {
-  margin-bottom: 16px;
-}
-
-.usage-telemetry-disclosure__inventory > summary {
-  min-block-size: var(--touch-target-min, 0px);
-  align-content: center;
-  cursor: pointer;
-  padding: 8px 0;
-  color: var(--text-secondary);
-}
-
-.usage-telemetry-disclosure__actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 16px;
-}
-
-.usage-telemetry-disclosure__event + .usage-telemetry-disclosure__event {
-  margin-top: 18px;
-  padding-top: 18px;
-  border-top: 1px solid var(--border-primary);
-}
-
-.usage-telemetry-disclosure__event > p {
-  color: var(--text-secondary);
-  margin: 4px 0 8px;
-}
-
-.usage-telemetry-disclosure__event ul {
-  list-style: disc;
-  padding-left: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.usage-telemetry-disclosure__event li {
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-
-.usage-telemetry-disclosure__error {
-  color: var(--error-text);
-  margin-right: auto;
 }
 
 /* Agent Editor */
@@ -5312,7 +5261,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     flex: 1 1 auto;
     gap: var(--k-space-1);
     min-width: 0;
-    margin-right: 0;
+    /* Every pixel of a phone's row is the name's; its parts clip themselves. */
+    overflow-x: visible;
+    margin-inline: 0;
+    padding-inline: 0;
     white-space: nowrap;
   }
 
@@ -5869,9 +5821,15 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
+  min-width: 0;
   font-size: var(--k-text-sm);
   color: var(--text-muted);
-  margin-right: 8px;
+  /* Out of room, it ends at its own edge, never under the search box. The
+     padding is the room of the first link's focus ring. */
+  overflow-x: clip;
+  margin-inline: calc(-1 * var(--k-space-1)) var(--k-space-1);
+  padding-inline: var(--k-space-1);
+  white-space: nowrap;
 }
 
 .app-toolbar__breadcrumb--project {
@@ -5892,7 +5850,67 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 .app-toolbar__breadcrumb-current {
+  overflow: hidden;
   color: var(--text-primary);
+  text-overflow: ellipsis;
+}
+
+/* In a narrow window the page's name needs the bar's room: search is its glyph
+   there, and a trail of three starts at the list the page belongs to. */
+@media (min-width: 769px) and (max-width: 1000px) {
+  .app-toolbar {
+    gap: var(--k-space-2);
+  }
+
+  .app-toolbar:has(
+      .app-toolbar__breadcrumb:not(.app-toolbar__breadcrumb--project)
+    )
+    .app-toolbar__palette-entry:not(.app-toolbar__palette-entry--compact) {
+    flex: none;
+    min-width: max(var(--touch-target-min, 0px), 32px);
+    justify-content: center;
+    margin-inline-end: 0;
+    padding: 0;
+  }
+
+  .app-toolbar:has(
+      .app-toolbar__breadcrumb:not(.app-toolbar__breadcrumb--project)
+    )
+    :is(.app-toolbar__palette-entry-label, .app-toolbar__palette-entry-chord),
+  .app-toolbar__breadcrumb-link:has(~ .app-toolbar__breadcrumb-link),
+  .app-toolbar__breadcrumb-link:has(~ .app-toolbar__breadcrumb-link)
+    + .app-toolbar__breadcrumb-sep {
+    display: none;
+  }
+
+  /* While the Station isn't connected, the word for it stands in the place of
+     the Station's name, which keeps its width: a short drop moves nothing. The
+     name is still in the button's hint, its spoken name and its menu. */
+  .app-toolbar__conn-label {
+    min-inline-size: 5.75rem;
+  }
+
+  .app-toolbar__conn:has(> .app-toolbar__conn-state) {
+    display: inline-grid;
+    grid-auto-flow: column;
+  }
+
+  .app-toolbar__conn > :is(.app-toolbar__conn-label, .app-toolbar__conn-state) {
+    grid-area: 1 / 2;
+    text-align: start;
+  }
+
+  .app-toolbar__conn-label:has(~ .app-toolbar__conn-state) {
+    visibility: hidden;
+  }
+
+  /* Also beside the Windows buttons, where a narrow bar drops the word. */
+  :root
+    .app-toolbar
+    .app-toolbar__conn.app-toolbar__conn
+    > .app-toolbar__conn-state {
+    display: block;
+  }
 }
 
 /* ── Dock Modes: Left / Right Split ────────────────────────────── */
@@ -6895,9 +6913,12 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   padding: 10px 20px 4px;
   font-size: var(--k-text-sm);
   font-weight: 700;
+  color: var(--text-tertiary);
+}
+
+.new-chat-modal__group-name {
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--text-tertiary);
 }
 
 /* The hairline between groups, extending the full width of the list so it
@@ -7039,8 +7060,13 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
    — every text node in the row now carries an explicit token, so it had no
    remaining target, and --text-primary on the light hover surface (15.55:1)
    is the stronger reading it was standing in for. */
-.new-chat-modal__agent-row:hover,
 .new-chat-modal__agent-row:has(.new-chat-modal__agent--selected) {
+  background: var(--bg-secondary);
+  box-shadow: inset 3px 0 0 var(--accent-primary);
+}
+/* Only for a pointer that hovers: the `(hover: none)` block above takes it back
+   on touch. */
+.new-chat-modal__agent-row:hover {
   background: var(--bg-secondary);
   box-shadow: inset 3px 0 0 var(--accent-primary);
 }
@@ -7142,20 +7168,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      gone, so the browser must not claim the vertical pan for scrolling. */
   touch-action: none;
   user-select: none;
-}
-
-/* The region bar's bare surface is a dock drag surface too (`RegionChromeBar`
-   wears the chrome's header gesture), so on the devices whose drags the
-   browser would otherwise claim for panning, it opts out the same way the
-   mobile header above does. Scoped to the mobile breakpoint, byte-identical
-   to `MOBILE_MEDIA_QUERY`'s condition: inside it a region renders no tab
-   strip, and a touch-action on an ancestor intersects down — a `none` here
-   would also strip the strip's own `overflow-x` pan on the wide-coarse
-   tablets that DO render one. */
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .region-chrome {
-    touch-action: none;
-  }
 }
 
 /* archive#3309: at 320px the bar's non-shrinking 44px slots plus the 12px
@@ -7405,6 +7417,18 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  /* The region bar's bare surface is a dock drag surface too (`RegionChromeBar`
+     wears the chrome's header gesture), so on the devices whose drags the
+     browser would otherwise claim for panning, it opts out the same way the
+     mobile header above does. Scoped to the mobile breakpoint, byte-identical
+     to `MOBILE_MEDIA_QUERY`'s condition: inside it a region renders no tab
+     strip, and a touch-action on an ancestor intersects down — a `none` here
+     would also strip the strip's own `overflow-x` pan on the wide-coarse
+     tablets that DO render one. */
+  .region-chrome {
+    touch-action: none;
+  }
+
   .chat-messages[data-answer-width] .message.assistant {
     max-width: 100%;
   }

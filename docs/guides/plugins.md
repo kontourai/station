@@ -357,6 +357,40 @@ The portable fields sit at the root; everything Station reads sits under
 
 An Agent Plugins manifest refuses the legacy `layout` and `layouts` fields.
 
+<a id="open-a-private-companion-on-iphone"></a>
+
+### Open a private companion on iOS
+
+A plugin with a separate sign-in can add `"companionPort": 8445` to a
+`plugin-component` pane. Give that renderer a unique name. Both the Station
+server and client must support this field. Only the iOS app uses the
+companion. Desktop, Android and web clients keep the usual plugin renderer.
+
+On a paired `tauri://localhost` client, allow extensions from a trusted
+Station, open the pane and check the destination before choosing **Open app**.
+The app opens on the paired Station’s Tailscale HTTPS hostname and the
+declared port (1024–65535, different from Station's). Keep the service
+tailnet-only and require its own authentication. A hostname alone cannot
+establish who can reach the service. Run only a service you trust as much
+as Station itself on this hostname.
+
+Serve `/station?client_id=<plugin-name>-station&origin=tauri%3A%2F%2Flocalhost`
+directly and allow that parent in the response's `frame-ancestors` policy.
+On every page, listen for a message from the parent before the page finishes
+loading. After each load, Station hides the frame and sends
+`{ type: "station-companion-check", loadId }` to the expected HTTPS origin.
+Within 15 seconds, reply with `{ type: "station-companion-ready", loadId }`
+using the same number. This public number identifies the load. Station
+checks the sending window, HTTPS origin and number before showing the page.
+Answer every check. Station repeats it about once a second while the page
+is shown, with the same number. After two missed replies, Station hides the
+frame and asks again. A reply within 15 seconds restores the same frame.
+Otherwise Station removes it. Checks pause while Station is in the background.
+
+The frame allows scripts, forms and same-origin access to the app's own site. Station
+passes no credentials or SDK bridge. Plan for blocked third-party storage
+and offer a way to revoke sessions. **Close app** removes the frame.
+
 ### Let a pane be an app of its own
 
 A pane needs no new field to be an app in a person's sidebar. Station reads
@@ -680,7 +714,7 @@ and need registry access; a local catalog does not promise a network-free build.
 
 Releases using the default catalog also show **Kontour AI** in
 **Apps → Discover**. This separate source is a [local copy](../../examples/registry/kontour.json)
-of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/437fbdbede7c087ed9385c7f6f7497d0d898573f/distributions/kontour-default/manifest.json).
+of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/beca5cd566dc7ce53df61a8ec14385b8254b88cf/distributions/kontour-default/manifest.json).
 Browsing works offline. Desktop and portable server releases include the
 Project Board package for offline installation. Other listings and source
 checkouts use Git tags and may need npm access. Review each installation
@@ -728,6 +762,13 @@ A configured `registryUrl` replaces both default catalogs.
   shows Builder tasks in a read-only Project layout. After installation, add
   it to a Project. Choose a stage or **Needs attention** to find blocked work.
   The original Board and its saved placements stay available.
+- [CI Guardian](https://github.com/kontourai/station-plugins/tree/ci-guardian-v1.2.0)
+  shows checks on main and tracks recovery. Add its pane to a Project and
+  follow the plugin setup guide to connect GitHub for selected repositories.
+  Choose a check for its steps or search past incidents. **Open agent session**
+  returns to the chat you started for that incident in this tab. A passing
+  workflow can skip a failed check, so look for [verified recovery](../decisions/ci-guardian.md)
+  before treating an incident as resolved.
 - [Drops](https://github.com/kontourai/drops) helps prepare for timed product
   releases. Checkout stays manual.
 
@@ -1739,6 +1780,8 @@ Plugins declare permissions in `plugin.json`. The server enforces them at instal
 
 - `network.fetch` — required to use `useServerFetch` / `POST /api/plugins/:name/fetch`
 - `ui.confirm` — required to raise the shell's confirm dialog (`host.confirm`). Without it the request is refused with `permission-required` and resolves `'cancelled'`; no dialog is shown. It is `active` rather than `passive` because the dialog is a focus-trapping, full-viewport overlay rendered in Station's own chrome with body text you supply — interrupting the user is something the user agrees to.
+  When a request is refused for a missing permission, the person sees once per
+  opening what the app tried and where its permissions are.
 - `layout.primaryChat` — required for the plugin's layout to keep `primary: "chat"`: without the grant the layout read states the layout without the claim, so the dock keeps Chat. A layout claiming Chat in a plugin that does not request it is refused at install.
 - `providers.register` — required to register server-side providers
 - `system.config` — required to modify app config
@@ -1843,6 +1886,9 @@ does not grant trusted permissions.
   offering approval; approving them does not expand the supported permission set.
   The Apps › Library and Apps › Discover install flows route each installed dependency through
   that existing host approval before claiming its providers are active.
+  The install and recovery reviews describe each permission, show its identifier,
+  and name the dependency that asks for it. **Custom permission** means the
+  identifier is outside Station's built-in list.
 
 Physical cleanup depends on the installation format. The digest-bound legacy
 dependency path can remove owned trees under those conditions. Managed portable

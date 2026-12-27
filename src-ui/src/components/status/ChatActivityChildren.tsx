@@ -3,7 +3,7 @@ import {
   childWorkKey,
 } from '@kontourai/station-contracts/child-work';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import { modelIdentityLabel } from '../../utils/modelCapabilities';
+import { useModelName } from '../../contexts/ModelNameContext';
 import { parseEpochMs } from '../../utils/parseEpochMs';
 import { Button } from '../Button';
 import {
@@ -73,13 +73,14 @@ export function ChatActivityChildren({
 }) {
   const open = useChildChatNavigation();
   const connection = useOptionalConversationConnection();
+  const modelName = useModelName();
   return (
     <ul className="chat-activity-children" aria-label="Running subagents">
       {items.map((item) => {
         const engine = childEngine(item);
         const identity = [
           engine && engineDisplayLabel(engine),
-          item.model && modelIdentityLabel(item.model.id),
+          item.model && modelName(item.model.id),
         ]
           .filter(Boolean)
           .join(' · ');

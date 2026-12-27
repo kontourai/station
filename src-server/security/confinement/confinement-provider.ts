@@ -90,6 +90,8 @@ export interface PendingConfinementPosture<Evidence> {
    * provider that does not govern the network.
    */
   network?(): 'full' | 'restricted';
+  /** How many single files stayed out because there were too many. */
+  leftOutFiles?(): number;
 }
 
 export interface ConfinedSpawn<Evidence> {
@@ -430,6 +432,8 @@ export function observedConfinementRecord(
   writeGrants?: readonly ConfinementWriteGrant[],
   /** #4769: what the spawned profile let the process reach (`pending.network`). */
   network?: 'full' | 'restricted',
+  /** Single files the sandbox left out (`pending.leftOutFiles`). */
+  leftOutFiles?: number,
 ): ExecutionConfinementRecord {
   const required = plan.requiredLevel !== 'host';
   if (observed === 'no-mechanism')
@@ -449,6 +453,7 @@ export function observedConfinementRecord(
     policyBasis: plan.policyBasis,
     ...(writeGrants ? { writeGrants: [...writeGrants] } : {}),
     ...(network === 'restricted' ? { network } : {}),
+    ...(leftOutFiles ? { leftOutFiles } : {}),
   };
 }
 
@@ -515,7 +520,10 @@ export function readConfinementRecord(
     (record.fallback !== undefined &&
       (typeof record.fallback !== 'string' ||
         !FALLBACKS.has(record.fallback))) ||
-    (record.network !== undefined && record.network !== 'restricted')
+    (record.network !== undefined && record.network !== 'restricted') ||
+    (record.leftOutFiles !== undefined &&
+      (!Number.isSafeInteger(record.leftOutFiles) ||
+        (record.leftOutFiles as number) < 1))
   )
     return undefined;
   return {
@@ -534,6 +542,9 @@ export function readConfinementRecord(
       ? { fallback: record.fallback as ConfinementFallbackReason }
       : {}),
     ...(record.network === 'restricted' ? { network: 'restricted' } : {}),
+    ...(record.leftOutFiles
+      ? { leftOutFiles: record.leftOutFiles as number }
+      : {}),
   };
 }
 

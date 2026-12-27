@@ -1,0 +1,63 @@
+{
+  "revision": "553c32fd9230299696bdc6919324fa02482d09dd",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: a staged agent change names its model from the chat's list. What this page describes is unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the Agent & model naming passage again: its sentence on own names, bare ids and tagged ids now holds for the model field, Delegate a task, the command launcher and a staged agent change too.","inputs":["docs/design/chat-composer.md","src-ui/src/components/ModelSelector.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/DelegationLauncher.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: the sidebar resolves a model through modelDisplayLabel. What this page describes is unchanged.","inputs":["docs/design/developer-surface.md","src-ui/src/views/MonitoringView.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: the session page's line names its model through modelIdentityLabel; ChatDock names the model in the command launcher's preview from the chat's list. What this page describes is unchanged.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/session-detail/MutableSessionDetail.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: ChatDock names the model in the command launcher's preview from the chat's list. What this page describes is unchanged.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: a staged agent change names its model from the chat's list. What this page describes is unchanged.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: ChatDock names the model in the command launcher's preview from the chat's list. What this page describes is unchanged.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: a staged agent change names its model from the chat's list; the handover dialog names the chosen model through modelOptionLabel. What this page describes is unchanged.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/ConversationStationHandoff.tsx","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: a staged agent change names its model from the chat's list. What this page describes is unchanged.","inputs":["docs/design/troubleshoot-in-app.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: Delegate a task names the worker's model through modelDisplayLabel and lists models through modelOptionLabel; the picker's settings heading uses modelOptionLabel. What this page describes is unchanged.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/chat-dock/DelegationLauncher.tsx","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: Delegate a task names the worker's model through modelDisplayLabel and lists models through modelOptionLabel; the picker's settings heading uses modelOptionLabel. What this page describes is unchanged.","inputs":["docs/guides/connections.md","src-ui/src/components/chat-dock/DelegationLauncher.tsx","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: the provider case expects the readable name in the favorites controls; the Home cases expect the readable model name. What this page describes is unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts","tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: ChatDock names the model in the command launcher's preview from the chat's list. What this page describes is unchanged.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: the sidebar resolves a model through modelDisplayLabel; an agent's default model is named as elsewhere on the usage page; the usage cases expect the readable model name. What this page describes is unchanged.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/UsageDrillDownModal.tsx","src-ui/src/views/MonitoringView.tsx","tests/profile.spec.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: ChatDock names the model in the command launcher's preview from the chat's list. What this page describes is unchanged.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: ChatDock names the model in the command launcher's preview from the chat's list. What this page describes is unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: Delegate a task names the worker's model through modelDisplayLabel and lists models through modelOptionLabel; the picker's settings heading uses modelOptionLabel. What this page describes is unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/components/chat-dock/DelegationLauncher.tsx","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: the Home cases expect the readable model name. What this page describes is unchanged.","inputs":["docs/guides/testing.md","tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: a staged agent change names its model from the chat's list. What this page describes is unchanged.","inputs":["docs/guides/visual-assistance.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: ChatDock names the model in the command launcher's preview from the chat's list. What this page describes is unchanged.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: ChatDock names the model in the command launcher's preview from the chat's list. What this page describes is unchanged.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: the provider case expects the readable name in the favorites controls. What this page describes is unchanged.","inputs":["docs/strategy/daily-driver-qualification.md","tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: ChatDock names the model in the command launcher's preview from the chat's list. What this page describes is unchanged.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the Run settings sentence 'shows its ID in readable words, the same on every screen' against the changed dialogs and launchers. It is now true for them as well.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ConversationStationHandoff.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: a staged agent change names its model from the chat's list. What this page describes is unchanged.","inputs":["docs/user/html-replies.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: ChatDock names the model in the command launcher's preview from the chat's list. What this page describes is unchanged.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: the replay's model list uses modelOptionLabel. What this page describes is unchanged.","inputs":["docs/user/settings.md","src-ui/src/views/task-workspace/TaskBenchmarkReplay.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: Delegate a task names the worker's model through modelDisplayLabel and lists models through modelOptionLabel; the picker's settings heading uses modelOptionLabel. What this page describes is unchanged.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/components/chat-dock/DelegationLauncher.tsx","src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Searched the page for how a model is named; it makes no claim this changes. The change: a staged agent change names its model from the chat's list. What this page describes is unchanged.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

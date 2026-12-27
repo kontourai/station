@@ -1801,11 +1801,30 @@ describe('OrchestrationService', () => {
         expect(engine.stopAll).not.toHaveBeenCalled();
         expect(engine.sessions.has('concurrent-live')).toBe(true);
         expect(engine.sessions.has(threadId)).toBe(cleanup !== 'stops');
-        if (cleanup !== 'stops')
+        if (cleanup !== 'stops') {
           expect(logger.warn).toHaveBeenCalledWith(
             'Failed start session cleanup failed',
             expect.objectContaining({ threadId }),
           );
+          // #4112: the orphaned engine session accepts no turns, while the
+          // unrelated session still does, and it is listed as failed.
+          await expect(
+            runtime.dispatch({
+              type: 'sendTurn',
+              input: { threadId, input: 'after the failed start' },
+            }),
+          ).rejects.toThrow(`Session is unavailable: ${threadId}`);
+          expect(engine.sendTurn).not.toHaveBeenCalled();
+          await runtime.dispatch({
+            type: 'sendTurn',
+            input: { threadId: 'concurrent-live', input: 'still served' },
+          });
+          expect(engine.sendTurn).toHaveBeenCalledOnce();
+          const listed = await runtime.listSessions();
+          expect(
+            listed.find((session) => session.threadId === threadId)?.status,
+          ).toBe('error');
+        }
       } finally {
         persistence.mockRestore();
         hangingStop.resolve();
@@ -1815,6 +1834,118 @@ describe('OrchestrationService', () => {
       }
     },
   );
+
+  // #4112: with persistence healthy during cleanup, the orphaned Session's
+  // failure is stored, not only held in memory: the event log records the
+  // state change to errored, the persisted binding reads `error`, and the
+  // session list shows `error`.
+  test('an orphaned failed start whose stop fails is stored as failed and listed as error', async () => {
+    const threadId = 'orphan-stored-failed';
+    const engine = new FakeAdapter('claude');
+    const stop = engine.stopSession.getMockImplementation()!;
+    engine.stopSession.mockImplementation(async (id) => {
+      if (id === threadId) throw new Error('stop failed');
+      await stop(id);
+    });
+    const runtime = new OrchestrationService({
+      adapterRegistry: createRegistry([engine]),
+      eventBus,
+      eventStore,
+      adapterStopTimeoutMs: 10,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    // Only the start's own attachment write fails; every later write,
+    // including the cleanup's failure record, reaches the store.
+    const persistSession = eventStore.upsertSession.bind(eventStore);
+    let failed = false;
+    const persistence = vi
+      .spyOn(eventStore, 'upsertSession')
+      .mockImplementation((session) => {
+        if (session.threadId === threadId && !failed) {
+          failed = true;
+          throw new Error('injected late session persistence failure');
+        }
+        return persistSession(session);
+      });
+    try {
+      const outcome = await runtime.sessionCommands.execute(
+        { type: 'start-session', input: { threadId, provider: 'claude' } },
+        {},
+      );
+      expect(outcome).toMatchObject({
+        status: 'failed',
+        message: 'injected late session persistence failure',
+      });
+      expect(failed).toBe(true);
+      const recorded = eventStore
+        .listEvents(threadId)
+        .map((row) => row.payload)
+        .filter((event) => event.method === 'session.state-changed');
+      expect(recorded).toEqual([
+        expect.objectContaining({
+          to: 'errored',
+          sessionState: 'failed',
+          transitionReason: 'runtime_error',
+          reason: 'Session start failed and its engine did not stop.',
+        }),
+      ]);
+      expect(eventStore.readSessionByThread(threadId)?.status).toBe('error');
+      const listed = await runtime.listSessions();
+      expect(
+        listed.find((session) => session.threadId === threadId)?.status,
+      ).toBe('error');
+    } finally {
+      persistence.mockRestore();
+      revokeStationControlMcpToken(threadId);
+      await runtime.shutdown();
+    }
+  });
+
+  // #4112: a start whose adapter was replaced mid-start fails, and when its
+  // session's stop also fails the replaced adapter is retired. A current
+  // adapter (the late-start cases above) is never retired.
+  test('a failed start on a replaced adapter whose stop fails retires that adapter, not its replacement', async () => {
+    const threadId = 'replaced-mid-start';
+    const engine = new FakeAdapter('claude');
+    const replacement = new FakeAdapter('claude');
+    const adapters: ProviderAdapterShape[] = [engine];
+    const start = engine.startSession.getMockImplementation()!;
+    engine.startSession.mockImplementation(async (input) => {
+      const session = await start(input);
+      adapters.splice(0, 1, replacement);
+      return session;
+    });
+    engine.stopSession.mockImplementation(async () => {
+      throw new Error('stop failed');
+    });
+    const logger = { debug: vi.fn(), warn: vi.fn() };
+    const runtime = new OrchestrationService({
+      adapterRegistry: createRegistry(adapters),
+      eventBus,
+      eventStore,
+      adapterStopTimeoutMs: 10,
+      logger,
+    });
+    try {
+      const outcome = await runtime.sessionCommands.execute(
+        { type: 'start-session', input: { threadId, provider: 'claude' } },
+        {},
+      );
+      expect(outcome).toMatchObject({
+        status: 'failed',
+        message: 'claude adapter was replaced while the session was starting.',
+      });
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Failed start session cleanup failed',
+        expect.objectContaining({ threadId }),
+      );
+      await vi.waitFor(() => expect(engine.stopAll).toHaveBeenCalledOnce());
+      expect(replacement.stopAll).not.toHaveBeenCalled();
+    } finally {
+      revokeStationControlMcpToken(threadId);
+      await runtime.shutdown();
+    }
+  });
 
   test('stream routing names only the current lineage session and omits per-token routing work', () => {
     const root = 'stream-routing-root';
@@ -18600,8 +18731,12 @@ describe('OrchestrationService', () => {
     const first = send();
     await vi.waitFor(() => expect(whenSessionReady).toHaveBeenCalledTimes(1));
     // The retry finds the key held by the first attempt and waits on it.
+    const { turnDeduplicator } = service as unknown as {
+      turnDeduplicator: ReturnType<EventStore['createTurnDeduplicator']>;
+    };
+    const waitsOnKey = vi.spyOn(turnDeduplicator, 'awaitResolution');
     const second = send();
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await vi.waitFor(() => expect(waitsOnKey).toHaveBeenCalledTimes(1));
     rejectFirst(new ProviderSessionStartingError());
     expect(await first).toMatchObject({ code: 'provider_session_starting' });
 
@@ -23866,6 +24001,25 @@ describe('OrchestrationService', () => {
     await rebooted.shutdown();
   });
 
+  test('#6858 shutdown starts every adapter’s shared stop grace before it stops anything', async () => {
+    const order: string[] = [];
+    const adapter = Object.assign(new FakeAdapter('claude'), {
+      beginShutdown: () => order.push('grace'),
+    });
+    adapter.stopAll.mockImplementation(async () => {
+      order.push('stop');
+    });
+    const service = new OrchestrationService({
+      adapterRegistry: createRegistry([adapter]),
+      eventBus,
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    service.initialize();
+    await service.shutdown();
+    expect(order).toEqual(['grace', 'stop']);
+  });
+
   test('bounds shutdown when an adapter cleanup never settles', async () => {
     claude.stopAll.mockReturnValueOnce(new Promise(() => {}));
     const boundedService = new OrchestrationService({
@@ -27881,9 +28035,16 @@ describe('OrchestrationService', () => {
     });
     vi.useFakeTimers();
     try {
+      // The deadline runs from here. The turn reads the disk first (`usesJj`),
+      // which the fake clock does not wait for.
+      let asked = () => {};
+      const wasAsked = new Promise<void>((resolve) => {
+        asked = resolve;
+      });
       claude.listModels.mockImplementation(
         (options) =>
           new Promise((_, reject) => {
+            asked();
             options?.signal?.addEventListener(
               'abort',
               () => reject(options.signal?.reason),
@@ -27899,6 +28060,7 @@ describe('OrchestrationService', () => {
           modelId: 'claude-sonnet-4-6',
         },
       });
+      await wasAsked;
       await vi.advanceTimersByTimeAsync(5_000);
 
       await expect(pending).resolves.toBeDefined();
@@ -32102,6 +32264,11 @@ describe('OrchestrationService', () => {
       expect(
         verdicts.map((event) => (event as { verdict: string }).verdict),
       ).toEqual(['block', 'pass']);
+      // The pass names its gate, so what is exported settles the blocked one.
+      expect(verdicts.at(-1)).toMatchObject({
+        gateId: 'build-gate',
+        runId: 'session-flow-exception',
+      });
     });
 
     test('non-Flow workspace sessions behave exactly as before', async () => {

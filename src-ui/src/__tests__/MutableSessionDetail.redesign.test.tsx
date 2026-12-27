@@ -265,14 +265,14 @@ describe('a Task an automation rule started (#5869)', () => {
     station.hold = { held: true };
     await openRecord();
     expect(moreMenuLabels()).toEqual([
-      `New Task from this${AUTOMATION_CHAT_HELD_REASON}`,
+      `Make this a Task${AUTOMATION_CHAT_HELD_REASON}`,
       'Copy session ID',
     ]);
   });
 
   test('any other chat still offers it', async () => {
     await openRecord();
-    expect(moreMenuLabels()).toEqual(['New Task from this', 'Copy session ID']);
+    expect(moreMenuLabels()).toEqual(['Make this a Task', 'Copy session ID']);
   });
 });
 
@@ -309,7 +309,7 @@ describe('composer', () => {
       screen
         .getByRole('textbox', { name: 'Message' })
         .getAttribute('placeholder'),
-    ).toContain('Type a message');
+    ).toContain('Write a message');
   });
 });
 
@@ -322,11 +322,11 @@ describe('header meta line', () => {
           .querySelector('.sessions-detail__meta-line') as HTMLElement
       ).textContent;
     const configured = await renderDetail(baseSession());
-    expect(metaText()).toContain('fixture-model');
+    expect(metaText()).toContain('Fixture Model');
     configured.unmount();
     await renderDetail(baseSession({ reportedModel: 'reported-model' }));
-    expect(metaText()).toContain('reported-model');
-    expect(metaText()).not.toContain('fixture-model');
+    expect(metaText()).toContain('Reported Model');
+    expect(metaText()).not.toContain('Fixture Model');
   });
 });
 
@@ -414,7 +414,7 @@ describe('header', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['New Task from this', 'Copy session ID']);
+    ).toEqual(['Make this a Task', 'Copy session ID']);
     expect(menu.textContent).not.toContain(THREAD);
     const details = screen.getByTestId('session-details-disclosure');
     expect(details.textContent).toContain(THREAD);

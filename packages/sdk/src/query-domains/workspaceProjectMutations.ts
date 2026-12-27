@@ -127,9 +127,13 @@ export function useCreateProjectMutation(requestScope?: ApiRequestScope) {
     async (data: {
       name: string;
       slug: string;
+      /** `slug` was only made from the name: Station may choose another. */
+      slugFromName?: boolean;
       description?: string;
       icon?: string;
       workingDirectory?: string;
+      /** Without a folder of its own: where Station makes one. */
+      parentDirectory?: string;
       /** Retained acquisition reverified by Station before Project creation. */
       repositoryAcquisitionId?: string;
       /** Operator-only durable creation identity; reuse after uncertain responses. */

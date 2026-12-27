@@ -71,10 +71,12 @@ type DiffCommentSide = DiffComment['side'];
  * draws the file's counts in that slot itself (`renderHeaderMetadata`,
  * additions first like the pane's total, and a kind for a hunkless file), so
  * the library's pair is hidden through its own stylesheet hook, which reaches
- * into the diff's shadow root where a page rule cannot.
+ * into the diff's shadow root where a page rule cannot. The library also
+ * fades the missing newline note to 60%, too faint over the change tints.
  */
-export const LIBRARY_FILE_COUNTS_HIDDEN =
-  '[data-metadata] > [data-additions-count], [data-metadata] > [data-deletions-count] { display: none; }';
+export const STATION_DIFF_CSS =
+  '\n  [data-metadata] > [data-additions-count], [data-metadata] > [data-deletions-count] { display: none; }' +
+  '\n  [data-no-newline] > span { opacity: 1; color: var(--text-secondary); }\n';
 
 /** Metadata carried on each annotated diff line: its comments + composer flag. */
 interface DiffCommentAnnotation {
@@ -814,8 +816,8 @@ export function ObservedDiffPanel({
         enableGutterUtility: Boolean(turnReview),
         overflow: wrap ? 'wrap' : 'scroll',
         unsafeCSS: turnReview
-          ? LIBRARY_FILE_COUNTS_HIDDEN + turnCommentGutter
-          : LIBRARY_FILE_COUNTS_HIDDEN,
+          ? STATION_DIFF_CSS + turnCommentGutter
+          : STATION_DIFF_CSS,
         onLineNumberClick: turnReview
           ? (line, context) => {
               if (line.type !== 'diff-line') return;

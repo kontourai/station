@@ -196,6 +196,7 @@ import {
   type StationHttpServer,
   stationHttpServer,
 } from './station-http-server.js';
+import { bootProgress } from './supervisor-link.js';
 import { installManagedVoltAgentObservability } from './voltagent-observability.js';
 
 type RuntimeFramework = VoltAgentFramework | StrandsFramework;
@@ -1191,6 +1192,7 @@ export async function initializeRuntime(
   });
   logger.debug('Bedrock model catalog initialized');
 
+  bootProgress('apps');
   await loadRuntimePluginAssets({
     packageMcpJournal:
       orchestrationEventStore.createPackageMcpAdmissionJournal(),
@@ -1207,6 +1209,7 @@ export async function initializeRuntime(
   // construction time, well before initializeRuntime() itself returns.
   onCoreConfigReady({ appConfig, framework, modelCatalog });
 
+  bootProgress('projects', { limitMs: 5 * 60_000 });
   const nextUsageAggregator = await prepareRuntimeStartup({
     projectHomeDir: configLoader.getProjectHomeDir(),
     appConfig,
@@ -1263,6 +1266,7 @@ export async function initializeRuntime(
   // #4521: before the first agent exists, which would otherwise build
   // VoltAgent's remote-exporting default for itself.
   const managedVoltAgentObservability = installManagedVoltAgentObservability();
+  bootProgress('agents');
   await deps.beginToolServers?.(appConfig);
   // The start waits only briefly for a provider that does not answer. The
   // request goes on, and Agents left out are built when it is answered.
@@ -1417,6 +1421,7 @@ export async function initializeRuntime(
   await voltAgent.ready;
   if (voltAgent.initError) throw voltAgent.initError;
   onHttpServerCreated?.(httpServer);
+  bootProgress('opening-the-page');
   await httpServer.start();
 
   registerObservableGauges({

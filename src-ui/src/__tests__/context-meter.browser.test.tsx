@@ -240,7 +240,11 @@ test('large text keeps a full ring and long model usage readable in a narrow pan
     expect.soft(await fits()).toBe(true);
     const model = page.locator('summary').filter({ hasText: 'Model' });
     const id = 'local-model-' + 'abcdef1234567890'.repeat(8);
-    const name = model.getByText(id);
+    // Its readable name; the exact ID is in the field below it.
+    const name = model.getByText(
+      `Local Model Abcdef1234567890${'abcdef1234567890'.repeat(7)}`,
+      { exact: true },
+    );
     expect(
       await name.evaluate((el) => {
         const style = getComputedStyle(el);

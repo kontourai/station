@@ -18,11 +18,6 @@ import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
  * reader who follows `?view=` lands somewhere the row is not.
  */
 
-import type {
-  TelemetryFeedbackReason,
-  TelemetryPublisherId,
-  TelemetryPublisherStatus,
-} from '@kontourai/station-contracts/product-telemetry';
 import {
   PROJECT_OVERRIDABLE_APP_SETTING_KEYS,
   type ProjectOverridableAppSettingKey,
@@ -33,21 +28,12 @@ import type {
 } from '@kontourai/station-contracts/settings-registry';
 import { USER_FACING_APP_SETTINGS_REGISTRY } from '@kontourai/station-contracts/settings-registry';
 import type { ReactNode } from 'react';
-import {
-  type SharingCounts,
-  type SharingDisclosure,
-  type TelemetryChoiceAuthority,
-} from '../../components/UsageSharingChoices';
 import type { AppConfig } from '../../types';
+import { KeepAwakeNow } from './KeepAwakeNow';
 import { renderSettingRow } from './registry-row';
 import type { PendingOverrideChange } from './SettingInheritanceLayers';
 import { SettingsSection } from './SettingsSection';
 import type { SettingsSectionId } from './settings-catalog';
-import {
-  type TelemetryStatusError,
-  TelemetryTierSettings,
-} from './TelemetryTierSettings';
-import { UsageDisclosureRow } from './UsageDisclosureRow';
 
 /**
  * The Station-document keys each section renders, in render order.
@@ -82,12 +68,13 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'disableDefaultSkillRegistries',
     'distributionProfile',
   ],
-  telemetry: [
-    'telemetryTier',
-    'productTelemetryEndpoint',
-    'productTelemetryKeyRef',
+  // Receivers a team runs itself. `telemetryTier` is a choice for each
+  // receiver, drawn on the Privacy pages.
+  'own-monitoring': [
     'otelTelemetryEndpoint',
     'otelTelemetryKeyRef',
+    'productTelemetryEndpoint',
+    'productTelemetryKeyRef',
   ],
   // What agents may do without asking.
   permissions: [
@@ -97,6 +84,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
   ],
   // What a run starts with and what bounds it.
   'agent-runs': [
+    'keepAwakeWhileAgentsWork',
     'builtinAgentEngineConnectionId',
     'defaultMaxTurns',
     'defaultMaxOutputTokens',
@@ -116,6 +104,14 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
   // Embedded in the Your knowledge card, after the personal store row.
   knowledge: ['knowledgeStores'],
 } as const satisfies Partial<Record<SettingsSectionId, readonly string[]>>;
+
+/** Agent runs opens with this one; the rest follow the card's own editors. */
+const [AGENT_RUNS_FIRST, ...AGENT_RUNS_REST] =
+  STATION_SETTING_KEYS_BY_SECTION['agent-runs'];
+export const AGENT_RUNS_KEYS = {
+  first: [AGENT_RUNS_FIRST],
+  rest: AGENT_RUNS_REST,
+} as const;
 
 export type StationSettingsSectionId =
   keyof typeof STATION_SETTING_KEYS_BY_SECTION;
@@ -192,17 +188,6 @@ export function StationConfigSection({
   readOnly = false,
   containerScope,
   projectOverride,
-  telemetryPublishers,
-  telemetryDisclosure,
-  telemetryChoiceAuthority,
-  onTelemetryChoiceRetry,
-  savedTelemetryChoices,
-  telemetryStatusError,
-  onTelemetryFeedback,
-  showTelemetryOutbox,
-  telemetryAdvanced,
-  telemetryCounts,
-  onTelemetryDetailedIntent,
 }: {
   /** Which section's keys to render; see `STATION_SETTING_KEYS_BY_SECTION`. */
   section: StationSettingsSectionId;
@@ -228,31 +213,12 @@ export function StationConfigSection({
    */
   containerScope: 'station' | 'device';
   projectOverride?: StationConfigProjectOverride;
-  savedTelemetryChoices?: AppConfig['telemetryTier'];
-  telemetryStatusError?: TelemetryStatusError;
-  telemetryDisclosure?: SharingDisclosure;
-  /** See `TelemetryTierSettings`'s `choiceAuthority`. */
-  telemetryChoiceAuthority?: TelemetryChoiceAuthority;
-  /** Re-reads the disclosure after `telemetryChoiceAuthority` is `'error'`. */
-  onTelemetryChoiceRetry?: () => void;
-  telemetryPublishers?: Partial<
-    Record<TelemetryPublisherId, TelemetryPublisherStatus>
-  >;
-  onTelemetryFeedback?: (
-    publisher: TelemetryPublisherId,
-    reason: TelemetryFeedbackReason,
-  ) => void;
-  showTelemetryOutbox?: boolean;
-  telemetryAdvanced?: ReactNode;
-  telemetryCounts?: SharingCounts;
-  onTelemetryDetailedIntent?: (publisher?: 'kontour' | 'operator') => void;
 }) {
   const developerFeatures = useDeveloperFeatures();
   const { developerToolsEnabled: developerTools } = useDeviceSettings();
   const rows = (settingKeys as readonly (keyof AppConfig)[]).map((key) => {
     if (key === 'surfaceTrustFromVeritasEvidence' && !developerFeatures.trust)
       return null;
-    if (key === 'telemetryTier') return null;
     // Hidden for the first release: the phone-under-test helper is shown only
     // with Developer tools on.
     if (key === 'mobileDeviceHubUrl' && !developerTools) return null;
@@ -286,6 +252,7 @@ export function StationConfigSection({
       provenance: provenance?.[key as string],
       runtimeDefault: hostDerivedDefault(config, key),
       containerScope,
+      ...(key === 'keepAwakeWhileAgentsWork' ? { now: <KeepAwakeNow /> } : {}),
       ...(overridable
         ? {
             projectName: projectOverride.name,
@@ -320,45 +287,14 @@ export function StationConfigSection({
     });
   });
 
-  const content =
-    section === 'telemetry' ? (
-      <>
-        <UsageDisclosureRow
-          counts={telemetryCounts}
-          disclosure={telemetryDisclosure}
-        />
-        <TelemetryTierSettings
-          config={config}
-          onChange={onChange}
-          publishers={telemetryPublishers}
-          disclosure={telemetryDisclosure}
-          choiceAuthority={telemetryChoiceAuthority}
-          onChoiceRetry={onTelemetryChoiceRetry}
-          counts={telemetryCounts}
-          onDetailedIntent={onTelemetryDetailedIntent}
-          savedChoices={savedTelemetryChoices}
-          statusError={telemetryStatusError}
-          onFeedback={onTelemetryFeedback}
-          showOutbox={showTelemetryOutbox}
-          advancedContent={
-            <>
-              {rows}
-              {telemetryAdvanced}
-            </>
-          }
-        />
-      </>
-    ) : (
-      rows
-    );
-  if (embedded) return <>{content}</>;
+  if (embedded) return <>{rows}</>;
   // The empty `title` is not a missing title: `SettingsSection` resolves the
   // heading from `SETTINGS_SECTIONS` by matching `section-<id>`, and the prop
   // is only its fallback for a card with no catalog section. Repeating the
   // title here would be a second place for it to drift.
   return (
     <SettingsSection icon={icon} title="" id={`section-${section}`}>
-      {content}
+      {rows}
     </SettingsSection>
   );
 }

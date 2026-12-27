@@ -48,6 +48,22 @@ can dispatch explicitly granted matching rules into bounded Tasks. Sources and r
 remain operator-managed private configuration; enabling the preview alone does
 not configure a source or grant an action.
 
+For an enabled `github-webhook` source, Station also receives
+[signed GitHub events](../guides/inbound-webhooks.md). A verified Session can
+use `watch_workflow_run` or `watch_pull_request` under the actions preview.
+The observation preview alone cannot wake a Session. A check watch needs
+a matching head and observed required checks. An unavailable forge read
+cannot establish success. The inbox deduplicates pending wakes by delivery
+key across a restart. Offline Station instances need a subsequent delivery
+or redelivery to observe an event they missed.
+
+A granted `post-to-thread` rule targets an existing conversation and can
+record a recovery notice through `closeOn`. It waits until the chat has no
+other turn. Its time, turn and token limits start with its own turn, so
+neither they nor turning the rule off stops anybody else's work there. A rule
+whose event grows too old first ends as `no_turn`. An untrusted trigger
+retains the automation hold.
+
 The runtime reads its own Station home's `security/automations.json`, validates
 both source grants and every rule that is not `off`, and polls on the existing
 scheduler tick.
@@ -903,6 +919,7 @@ stepped run", which would hand the turn to an adapter's own default client.
 | `step_mandate_damaged` | `failed` | The steps stored with the run are not the steps its rule states. | Check the Station's automation data; retry the episode. |
 | `step_budget_exhausted` | `failed` | The run reached a turn, token or wall limit before the next step, including a limit lowered while waiting. | Review the Task and adjust the rule before retrying an eligible episode. |
 | `step_approval_mode_stated` | `refused` | A stored stepped rule states an approval mode. | Remove `approvalMode` from the rule. |
+| `turn_end_not_found` | `failed` | A run in a chat reached its time limit, nothing of it runs there, and the end of its turn isn't recorded. | Look at the chat; the rule can start again. |
 | `turn_start_unconfirmed`, `dispatch_response_unknown` | `indeterminate` | A start or a step's turn was handed over and nothing confirmed it. Never sent again. | Look at the Task's chat; resolve the episode in Settings. |
 
 Restart behaviour. Every write involved is idempotent:
@@ -1052,7 +1069,7 @@ A held claim writes its reason to the delivery row as `suppressed(reason)`:
 `rate-limited`, `rule-active-limit`, `concurrency-limit` or `episode-active`
 while the action waits (the row moves on when it starts), and
 `episode-exhausted` or `episode-indeterminate` when it never will. A refused
-intent keeps its own reason on the row (`policy_changed`, `stale_event`,
+intent keeps its own reason on the row (`policy_changed`, `stale_event`, `no_turn`,
 `admission_refused`), never a generic `policy_unavailable`. A pending intent
 whose rule names a Project that no longer exists is refused as
 `project_unavailable` (the row's decision keeps the Project value), and the

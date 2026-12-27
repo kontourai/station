@@ -1,5 +1,6 @@
+import { WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
 import { expect, test } from '@playwright/test';
-import { selectCodingPane } from './helpers/coding-stack';
+import { seedDeclaredDevStack, selectCodingPane } from './helpers/coding-stack';
 import {
   seedActiveChats,
   seedOrchestrationRoutes,
@@ -51,6 +52,10 @@ const CHAT = {
 async function seedRenderStormRoutes(
   page: import('@playwright/test').Page,
 ): Promise<void> {
+  // Built-in Coding links open Chat; a declared stack still renders the host.
+  await seedDeclaredDevStack(page, [
+    WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
+  ]);
   await page.route('**/api/coding/files?**', (route) =>
     route.fulfill({
       json: {

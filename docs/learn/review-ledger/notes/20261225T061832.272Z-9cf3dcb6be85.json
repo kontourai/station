@@ -1,0 +1,19 @@
+{
+  "revision": "66bf2ba79cae3506250494657211685267d44f9c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Beside the workspace choice the folder is named alone, and nothing repeats Separate copy. No page quotes those words; the captures that cite it show no workspace choice.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Beside the workspace choice the folder is named alone, and nothing repeats Separate copy. No page quotes those words; the captures that cite it show no workspace choice.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Beside the workspace choice the folder is named alone, and nothing repeats Separate copy. No page quotes those words; the captures that cite it show no workspace choice.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Beside the workspace choice the folder is named alone, and nothing repeats Separate copy. No page quotes those words; the captures that cite it show no workspace choice.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Beside the workspace choice the folder is named alone, and nothing repeats Separate copy. No page quotes those words; the captures that cite it show no workspace choice.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Beside the workspace choice the folder is named alone, and nothing repeats Separate copy. No page quotes those words; the captures that cite it show no workspace choice.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Beside the workspace choice the folder is named alone, and nothing repeats Separate copy. No page quotes those words; the captures that cite it show no workspace choice.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]}
+  ]
+}

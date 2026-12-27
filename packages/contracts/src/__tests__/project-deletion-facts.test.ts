@@ -77,7 +77,7 @@ test('the most precious goes first, and an unknown count stays an unknown count'
       label: 'Library “Pier library”',
       note: 'Disconnect it under Customize > Knowledge',
     },
-    { label: 'Checkout, branches and pull requests' },
+    { label: 'Repository, branches and pull requests' },
   ]);
   expect(facts.stops.map(({ count, label }) => [count, label])).toEqual([
     [1, 'running chat'],
@@ -169,14 +169,70 @@ test('says why Delete is refused, and only then', () => {
   expect(refused('unconfirmed')).toContain('haven’t reached the copy');
 });
 
-test('names a checkout only when there is one', () => {
-  const stays = (checkout?: boolean) =>
+test('names schedules that work in the Project without belonging to it', () => {
+  const { stops } = describeProjectDeletion({
+    ...empty,
+    keeps: { ...empty.keeps, schedules: 2 },
+  });
+  expect(stops).toEqual([
+    { count: 2, label: 'schedules', note: 'Can’t start work here' },
+  ]);
+});
+
+test('names a repository only when there is one', () => {
+  const stays = (checkout?: 'repository' | 'folder' | false) =>
     describeProjectDeletion({ ...empty, keeps: { ...empty.keeps, checkout } })
       .stays;
-  const line = [{ label: 'Checkout, branches and pull requests' }];
-  expect(stays(true)).toEqual(line);
+  const line = [{ label: 'Repository, branches and pull requests' }];
+  expect(stays('repository')).toEqual(line);
+  expect(stays('folder')).toEqual([{ label: 'The folder and its files' }]);
   expect(stays(false)).toEqual([]);
   expect(stays()).toEqual(line);
+});
+
+test('says where what stays is', () => {
+  const stays = (checkout: 'repository' | 'folder') =>
+    describeProjectDeletion({
+      ...empty,
+      keeps: { ...empty.keeps, checkout, folder: '~/Station/harbor-map' },
+    }).stays;
+  expect(stays('folder')).toEqual([
+    { label: '~/Station/harbor-map and its files' },
+  ]);
+  expect(stays('repository')).toEqual([
+    {
+      label: 'Repository, branches and pull requests',
+      note: 'In ~/Station/harbor-map',
+    },
+  ]);
+});
+
+test('says that an older copy can still contain it, and then promises nothing for good', () => {
+  const facts = (olderCopies?: 'in-updates' | 'somewhere' | false) =>
+    describeProjectDeletion({
+      ...empty,
+      keeps: { ...empty.keeps, checkout: false, olderCopies },
+    });
+  const label = 'Copies of older data from a failed update';
+  expect(facts('in-updates')).toMatchObject({
+    goneTitle: 'Gone from Station',
+    tick: 'Delete all of this from Station',
+    stays: [
+      {
+        label,
+        note: 'They can still contain this Project (see Updates)',
+      },
+    ],
+  });
+  // Somebody else learns no place.
+  expect(facts('somewhere').stays).toEqual([
+    { label, note: 'They can still contain this Project' },
+  ]);
+  for (const none of [undefined, false] as const)
+    expect(facts(none)).toMatchObject({
+      goneTitle: 'Gone for good',
+      stays: [],
+    });
 });
 
 test('is refused while a folder of something else would go too', () => {

@@ -193,7 +193,7 @@
     },
     {
       "path": "src-ui/src/views/page-layout.css",
-      "selector": ".page-section:focus",
+      "selector": ".page-section:focus, .section-nav-rail__body:focus",
       "reason": "Programmatic section focus is not a visible control."
     },
     {
@@ -203,8 +203,18 @@
     },
     {
       "path": "src-ui/src/views/page-layout.css",
+      "selector": ".page-link-row .page-link-row__target:focus-visible",
+      "reason": "The ring moves, it is not removed: on a phone a link row's link is stretched over the whole row, so the ring is drawn around the row on the link's ::after (.page-link-row .page-link-row__target:focus-visible::after) and not on the hidden link words. Pinned by src-ui/src/__tests__/automation-runs-phone.chromium.test.tsx, which measures the ring on the ::after at the row's width and none on the link."
+    },
+    {
+      "path": "src-ui/src/views/page-layout.css",
       "selector": ".page__search-input",
       "reason": "Legacy suppression covered by the global keyboard-focus floor."
+    },
+    {
+      "path": "src-ui/src/index.css",
+      "selector": ":is(h1, h2, h3, h4, h5, h6)[tabindex=\"-1\"]:focus",
+      "reason": "Deliberate: a heading takes programmatic focus after a jump so a screen reader starts there. It is no control and no Tab stop, so a ring would mark something nobody can use. Every control keeps the global ring. Pinned by src-ui/src/__tests__/heading-focus.chromium.test.tsx."
     },
     {
       "path": "src-ui/src/index.css",
@@ -215,6 +225,11 @@
       "path": "src-ui/src/components/room/RoomReactions.css",
       "selector": ".room-emoji-picker__search input:focus, .room-emoji-picker__search input:focus-visible",
       "reason": "The emoji picker's search frame (.room-emoji-picker__search) is the visible field and draws the focus border and ring while its input has focus (:focus-within), as the room composer frame does; the room-reaction-picker gallery scenes show the focused search at 1440 in both themes."
+    },
+    {
+      "path": "src-ui/src/components/project-sidebar/ProjectSidebar.css",
+      "selector": ".sidebar:not(.sidebar--collapsed) :is(.sidebar__project-row-main, .sidebar__board-row-main) > .sidebar__project-btn",
+      "reason": "The row draws the ring while its button has keyboard focus, as it draws the fill: the button ends before the row's small buttons, and a ring at its edge would cut the fill in two. The small buttons keep the global ring."
     }
   ]
 }

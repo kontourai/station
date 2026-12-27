@@ -1,4 +1,8 @@
 {
+  "components/AccessDoubtGate.tsx": {
+    "portals": 1,
+    "escape": 0
+  },
   "components/chat/ChatInputArea.tsx": {
     "portals": 0,
     "escape": 1
@@ -131,10 +135,6 @@
     "portals": 0,
     "escape": 1
   },
-  "components/notifications/NotificationHistory.tsx": {
-    "portals": 1,
-    "escape": 0
-  },
   "components/page-frame/PageFrame.tsx": {
     "portals": 1,
     "escape": 0
@@ -194,10 +194,6 @@
   "components/status/ChatStatusPill.tsx": {
     "portals": 1,
     "escape": 0
-  },
-  "components/TelemetryFeedbackPrompt.tsx": {
-    "portals": 0,
-    "escape": 1
   },
   "components/voice/VoicePill.tsx": {
     "portals": 0,

@@ -466,6 +466,8 @@ export const GOVERNED_REPO_DATA_EDGES = Object.freeze([
       'scripts/__tests__/backlog-priority-policy.test.ts',
       // Derives the event-scoped env scrub list from the workflows (#2922).
       'scripts/__tests__/ci-event-environment.test.ts',
+      // Runs ci.yml's own shell on GNU tools, so it can only pass on Linux.
+      'scripts/__tests__/ci-fast-checks-job-graph.test.ts',
       'scripts/__tests__/ci-workflow-contract.test.ts',
       'scripts/__tests__/ci-workflow-governance.test.ts',
       'scripts/__tests__/container-release.test.ts',
@@ -476,6 +478,8 @@ export const GOVERNED_REPO_DATA_EDGES = Object.freeze([
       // Lists the workflows to find every full-regression.yml caller.
       'scripts/__tests__/promotion-full-regression-workflow.test.ts',
       'scripts/__tests__/publish-oidc-exchange-status.test.ts',
+      // Reads every workflow for a release that could become the latest one.
+      'scripts/__tests__/publish-package-releases.test.ts',
       'scripts/__tests__/release-cargo-producer.test.ts',
       'scripts/__tests__/release-ring-workflow.test.ts',
       'scripts/__tests__/release-workflow.test.ts',
@@ -533,6 +537,11 @@ export const GOVERNED_REPO_DATA_EDGES = Object.freeze([
     pattern: 'veritas.claims.json',
     tests: Object.freeze(['scripts/__tests__/veritas-repo-map.test.ts']),
     reason: 'Veritas claims are governed as repository data',
+  }),
+  Object.freeze({
+    pattern: 'biome.json',
+    tests: Object.freeze(['scripts/__tests__/veritas-repo-map.test.ts']),
+    reason: 'the attested Veritas files must stay out of the formatter',
   }),
   Object.freeze({
     pattern: 'scripts/dependency-advisory-exceptions.json',
@@ -1006,6 +1015,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'scripts/__tests__/docs-index-reachability.test.ts',
   'scripts/__tests__/docs-reference-gate.test.ts',
   'scripts/__tests__/docs-snippets.test.ts',
+  // Reads every workflow for the browser specs it starts: a call the runner
+  // would refuse, or a spec no workflow runs, can come with any of them.
+  'scripts/__tests__/e2e-runner-callers.scan.test.ts',
   'scripts/__tests__/first-release-design.test.ts',
   'scripts/__tests__/dogfood-evidence-retention.test.ts',
   // Reads the Gallery's scenes and every helper they import for a cleanup that
@@ -1066,6 +1078,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   // Walks src-server for a place that stores something of a Project and that
   // Delete doesn't know; a new store has no import edge to this suite.
   'src-server/services/projects/__tests__/project-deletion-places.scan.test.ts',
+  // Walks src-server for a place that keeps a Project's short name and that a
+  // new Project's name isn't checked against; it has no import edge either.
+  'src-server/services/projects/__tests__/project-short-names.scan.test.ts',
   'src-ui/src/__tests__/board-surface-single-mounter.test.ts',
   'src-ui/src/__tests__/connection-host-copy.test.ts',
   'src-ui/src/__tests__/copy-affordance-cascade.test.ts',
@@ -1086,6 +1101,10 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-ui/src/__tests__/package-css-fork.test.ts',
   'src-ui/src/__tests__/placement-vocabulary.test.ts',
   'src-ui/src/__tests__/plain-language-policy.test.ts',
+  // #4834: walks src-ui/src and packages/contracts/src for a pull request
+  // reference formatted outside pullRequestWording; a new surface has no
+  // import edge to this suite.
+  'src-ui/src/__tests__/pull-request-reference-wording.test.ts',
   'src-ui/src/__tests__/project-query-scope-tripwire.test.ts',
   'src-ui/src/__tests__/raw-local-storage-policy.test.ts',
   'src-ui/src/__tests__/region-surface-boundary.test.ts',
@@ -1099,6 +1118,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   // #5899: walks src-ui/src for raw <kbd> elements and keycap height overrides;
   // a new keyboard hint has no import edge to this suite.
   'src-ui/src/components/__tests__/Keycap.test.tsx',
+  // Walks src-ui/src for every place that can call a paired Station; a new one
+  // has no import edge to this suite.
+  'src-ui/src/connections/__tests__/relayed-calls.test.ts',
 ]);
 
 export const SPAWNED_SCRIPT_EDGES = Object.freeze([
@@ -1656,6 +1678,25 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     tests: ['src-ui/src/__tests__/session-state-word-consistency.test.ts'],
     reason: 'status vocabulary scan reads the work-surface sources by path',
   })),
+  // Bundled registration opens default.json and loads its Kontour sibling by
+  // path. Neither file reaches the registry route through the import graph.
+  ...['examples/registry/default.json', 'examples/registry/kontour.json'].map(
+    (pattern) => ({
+      pattern,
+      supplemental: true,
+      tests: [
+        'src-server/providers/registries/__tests__/register-manifest-registry.test.ts',
+        'src-server/routes/plugins/__tests__/registry-app-facts.routes.test.ts',
+      ],
+      reason: 'bundled registry and plugin route read both shipped catalogs',
+    }),
+  ),
+  {
+    pattern: 'examples/registry/kontour.json',
+    supplemental: true,
+    tests: ['src-ui/src/views/apps/__tests__/DiscoverView.test.tsx'],
+    reason: 'Discover renders the shipped Kontour catalog',
+  },
   {
     // #2401: the example-manifest field check reads every examples/*/plugin.json
     // by path, so no import edge reaches it. Supplemental: it ADDS the check to

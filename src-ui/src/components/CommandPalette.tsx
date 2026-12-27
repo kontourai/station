@@ -107,6 +107,7 @@ import {
 } from './icons/Glyph';
 import { LayoutIcon } from './icons/LayoutIcon';
 import { ProjectIcon } from './icons/ProjectIcon';
+import { Keycap } from './Keycap';
 import { LazyBoundary } from './LazyBoundary';
 import {
   type InstalledPluginCommandSource,
@@ -1367,9 +1368,7 @@ export default function CommandPalette({
                 setActiveIndex(0);
               }}
             />
-            {showKeyboardHints && (
-              <kbd className="command-palette__key">esc</kbd>
-            )}
+            {showKeyboardHints && <Keycap>esc</Keycap>}
           </div>
         </div>
 
@@ -1529,9 +1528,7 @@ export default function CommandPalette({
                           )}
                         </span>
                         {cmd.shortcut && showKeyboardHints ? (
-                          <kbd className="command-palette__key">
-                            {cmd.shortcut}
-                          </kbd>
+                          <Keycap>{cmd.shortcut}</Keycap>
                         ) : cmd.kind ? (
                           <span className="command-palette__option-group">
                             {cmd.kind}

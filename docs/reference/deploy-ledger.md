@@ -28,6 +28,24 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-27T20:22:21Z | nightly-desktop | 0.2.0-nightly.20261227.3 | `0d9cd00` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52157518571) |
+| 2026-12-27T20:22:21Z | nightly-android | 0.2.0-nightly.20261227.3 | `0d9cd00` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52157518571) |
+| 2026-12-27T19:23:16Z | nightly-npm | 0.13.0-nightly.20261227.52157518571 | `0d9cd00` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52157518571) |
+| 2026-12-27T14:21:49Z | nightly-npm | 0.13.0-nightly.20261227.52119258840 | `18f8ae3` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52119258840) |
+| 2026-12-27T07:40:47Z | nightly-desktop | 0.2.0-nightly.20261227.1 | `dcc0da7` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52069701499) |
+| 2026-12-27T07:40:47Z | nightly-android | 0.2.0-nightly.20261227.1 | `dcc0da7` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52069701499) |
+| 2026-12-27T06:51:37Z | nightly-npm | 0.13.0-nightly.20261227.52069701499 | `dcc0da7` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52069701499) |
+| 2026-12-27T00:18:34Z | nightly-npm | 0.13.0-nightly.20261227.52029003497 | `88eaa43` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52029003497) |
+| 2026-12-26T17:51:03Z | nightly-desktop | 0.2.0-nightly.20261226.1 | `0fe1ac1` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/51976729463) |
+| 2026-12-26T17:51:03Z | nightly-android | 0.2.0-nightly.20261226.1 | `0fe1ac1` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/51976729463) |
+| 2026-12-26T16:51:08Z | nightly-npm | 0.13.0-nightly.20261226.51976729463 | `0fe1ac1` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51976729463) |
+| 2026-12-26T10:51:02Z | nightly-npm | 0.13.0-nightly.20261226.51935722478 | `89c59ed` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51935722478) |
+| 2026-12-26T00:44:52Z | nightly-desktop | 0.2.0-nightly.20261225.3 | `45c7914` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/51862472238) |
+| 2026-12-26T00:44:52Z | nightly-android | 0.2.0-nightly.20261225.3 | `45c7914` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/51862472238) |
+| 2026-12-25T23:46:40Z | nightly-npm | 0.13.0-nightly.20261225.51862472238 | `45c7914` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51862472238) |
+| 2026-12-25T18:16:33Z | nightly-npm | 0.13.0-nightly.20261225.51825335235 | `e07e2f7` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51825335235) |
+| 2026-12-25T14:12:06Z | nightly-npm | 0.13.0-nightly.20261225.51794216854 | `43011ab` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51794216854) |
+| 2026-12-25T11:20:54Z | nightly-npm | 0.13.0-nightly.20261225.51775184807 | `c1acc8c` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51775184807) |
 | 2026-12-25T00:22:49Z | nightly-desktop | 0.2.0-nightly.20261224.2 | `6b1e2de` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/51684638884) |
 | 2026-12-25T00:22:49Z | nightly-android | 0.2.0-nightly.20261224.2 | `6b1e2de` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/51684638884) |
 | 2026-12-24T23:27:32Z | nightly-npm | 0.13.0-nightly.20261224.51684638884 | `6b1e2de` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51684638884) |
@@ -712,6 +730,462 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-27T20:22:21Z · nightly-desktop · 0.2.0-nightly.20261227.3
+
+- Ship SHA: `0d9cd00210ec0e9544bea8c8506fa8acaaeff882`
+- Artifact built at: `2026-12-27T19:17:18.476Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 52157518571)
+
+### Changelog
+
+Commits since `dcc0da7` ([full sha](https://github.com/kontourai/station/commit/dcc0da7708729b441e5e19bf2d3483d22c8ce93b)):
+
+**Features**
+
+- [#7107](https://github.com/kontourai/station/pull/7107) feat: a Station that starts by itself again, keeps your messages, and shows the Browser sharp
+- [#7105](https://github.com/kontourai/station/pull/7105) feat(plugins): open private companion apps in paired iOS panes
+
+**CI / workflow**
+
+- [#7104](https://github.com/kontourai/station/pull/7104) ci: run browser specs of a branch by hand on free machines
+
+**Other**
+
+- Merge commit from fork
+
+## 2026-12-27T20:22:21Z · nightly-android · 0.2.0-nightly.20261227.3
+
+- Ship SHA: `0d9cd00210ec0e9544bea8c8506fa8acaaeff882`
+- Artifact built at: `2026-12-27T19:16:54.512Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 52157518571)
+
+### Changelog
+
+Commits since `dcc0da7` ([full sha](https://github.com/kontourai/station/commit/dcc0da7708729b441e5e19bf2d3483d22c8ce93b)):
+
+**Features**
+
+- [#7107](https://github.com/kontourai/station/pull/7107) feat: a Station that starts by itself again, keeps your messages, and shows the Browser sharp
+- [#7105](https://github.com/kontourai/station/pull/7105) feat(plugins): open private companion apps in paired iOS panes
+
+**CI / workflow**
+
+- [#7104](https://github.com/kontourai/station/pull/7104) ci: run browser specs of a branch by hand on free machines
+
+**Other**
+
+- Merge commit from fork
+
+## 2026-12-27T19:23:16Z · nightly-npm · 0.13.0-nightly.20261227.52157518571
+
+- Ship SHA: `0d9cd00210ec0e9544bea8c8506fa8acaaeff882`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261227.52157518571 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `18f8ae3` ([full sha](https://github.com/kontourai/station/commit/18f8ae3ca0eac90d01ee57566e4ea8c30f3a11f3)):
+
+**Features**
+
+- [#7107](https://github.com/kontourai/station/pull/7107) feat: a Station that starts by itself again, keeps your messages, and shows the Browser sharp
+- [#7105](https://github.com/kontourai/station/pull/7105) feat(plugins): open private companion apps in paired iOS panes
+
+**CI / workflow**
+
+- [#7104](https://github.com/kontourai/station/pull/7104) ci: run browser specs of a branch by hand on free machines
+
+## 2026-12-27T14:21:49Z · nightly-npm · 0.13.0-nightly.20261227.52119258840
+
+- Ship SHA: `18f8ae3ca0eac90d01ee57566e4ea8c30f3a11f3`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261227.52119258840 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `dcc0da7` ([full sha](https://github.com/kontourai/station/commit/dcc0da7708729b441e5e19bf2d3483d22c8ce93b)):
+
+**Other**
+
+- Merge commit from fork
+
+## 2026-12-27T07:40:47Z · nightly-desktop · 0.2.0-nightly.20261227.1
+
+- Ship SHA: `dcc0da7708729b441e5e19bf2d3483d22c8ce93b`
+- Artifact built at: `2026-12-27T06:48:33.104Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 52069701499)
+
+### Changelog
+
+Commits since `0fe1ac1` ([full sha](https://github.com/kontourai/station/commit/0fe1ac14c16573c6fdfbe79046f04bf5e90a9d48)):
+
+**Features**
+
+- [#7101](https://github.com/kontourai/station/pull/7101) feat: from the first message to the first answer, a Task card in the chat, and even spacing everywhere
+- [#7079](https://github.com/kontourai/station/pull/7079) feat: a left panel of places and Projects, tools in the chat's own folder, and Projects that are always complete
+
+**Fixes**
+
+- [#6926](https://github.com/kontourai/station/pull/6926) fix(ci): photograph the full Gallery in two parallel parts
+- [#7098](https://github.com/kontourai/station/pull/7098) fix(ci): select plugin route and Discover tests for bundled catalog changes
+- [#7099](https://github.com/kontourai/station/pull/7099) fix(ci): space heavy check starts across Mac queues
+- [#7097](https://github.com/kontourai/station/pull/7097) fix(ci): keep heavy checks queued under Mac load or memory pressure
+
+**CI / workflow**
+
+- [#7080](https://github.com/kontourai/station/pull/7080) ci: let the Nightly decide on a retry without trusting the jobs that call lost builds
+
+**Other**
+
+- [#7070](https://github.com/kontourai/station/pull/7070) build(deps): update the pinned GitHub Actions
+
+## 2026-12-27T07:40:47Z · nightly-android · 0.2.0-nightly.20261227.1
+
+- Ship SHA: `dcc0da7708729b441e5e19bf2d3483d22c8ce93b`
+- Artifact built at: `2026-12-27T06:43:02.120Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 52069701499)
+
+### Changelog
+
+Commits since `0fe1ac1` ([full sha](https://github.com/kontourai/station/commit/0fe1ac14c16573c6fdfbe79046f04bf5e90a9d48)):
+
+**Features**
+
+- [#7101](https://github.com/kontourai/station/pull/7101) feat: from the first message to the first answer, a Task card in the chat, and even spacing everywhere
+- [#7079](https://github.com/kontourai/station/pull/7079) feat: a left panel of places and Projects, tools in the chat's own folder, and Projects that are always complete
+
+**Fixes**
+
+- [#6926](https://github.com/kontourai/station/pull/6926) fix(ci): photograph the full Gallery in two parallel parts
+- [#7098](https://github.com/kontourai/station/pull/7098) fix(ci): select plugin route and Discover tests for bundled catalog changes
+- [#7099](https://github.com/kontourai/station/pull/7099) fix(ci): space heavy check starts across Mac queues
+- [#7097](https://github.com/kontourai/station/pull/7097) fix(ci): keep heavy checks queued under Mac load or memory pressure
+
+**CI / workflow**
+
+- [#7080](https://github.com/kontourai/station/pull/7080) ci: let the Nightly decide on a retry without trusting the jobs that call lost builds
+
+**Other**
+
+- [#7070](https://github.com/kontourai/station/pull/7070) build(deps): update the pinned GitHub Actions
+
+## 2026-12-27T06:51:37Z · nightly-npm · 0.13.0-nightly.20261227.52069701499
+
+- Ship SHA: `dcc0da7708729b441e5e19bf2d3483d22c8ce93b`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261227.52069701499 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `88eaa43` ([full sha](https://github.com/kontourai/station/commit/88eaa4313789c6a89cb30d806b8481aedd641c0f)):
+
+**Features**
+
+- [#7101](https://github.com/kontourai/station/pull/7101) feat: from the first message to the first answer, a Task card in the chat, and even spacing everywhere
+
+## 2026-12-27T00:18:34Z · nightly-npm · 0.13.0-nightly.20261227.52029003497
+
+- Ship SHA: `88eaa4313789c6a89cb30d806b8481aedd641c0f`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261227.52029003497 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `0fe1ac1` ([full sha](https://github.com/kontourai/station/commit/0fe1ac14c16573c6fdfbe79046f04bf5e90a9d48)):
+
+**Features**
+
+- [#7079](https://github.com/kontourai/station/pull/7079) feat: a left panel of places and Projects, tools in the chat's own folder, and Projects that are always complete
+
+**Fixes**
+
+- [#6926](https://github.com/kontourai/station/pull/6926) fix(ci): photograph the full Gallery in two parallel parts
+- [#7098](https://github.com/kontourai/station/pull/7098) fix(ci): select plugin route and Discover tests for bundled catalog changes
+- [#7099](https://github.com/kontourai/station/pull/7099) fix(ci): space heavy check starts across Mac queues
+- [#7097](https://github.com/kontourai/station/pull/7097) fix(ci): keep heavy checks queued under Mac load or memory pressure
+
+**CI / workflow**
+
+- [#7080](https://github.com/kontourai/station/pull/7080) ci: let the Nightly decide on a retry without trusting the jobs that call lost builds
+
+**Other**
+
+- [#7070](https://github.com/kontourai/station/pull/7070) build(deps): update the pinned GitHub Actions
+
+## 2026-12-26T17:51:03Z · nightly-desktop · 0.2.0-nightly.20261226.1
+
+- Ship SHA: `0fe1ac14c16573c6fdfbe79046f04bf5e90a9d48`
+- Artifact built at: `2026-12-26T16:47:22.165Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 51976729463)
+
+### Changelog
+
+Commits since `45c7914` ([full sha](https://github.com/kontourai/station/commit/45c7914a65b9efc11cc3be6c6c4af2d07b99df10)):
+
+**Features**
+
+- [#7078](https://github.com/kontourai/station/pull/7078) feat(flow): show stopped runs in the Inbox and decide on the run's page
+- [#7088](https://github.com/kontourai/station/pull/7088) feat(apps): offer CI Guardian 1.2.0 in Discover
+- [#7082](https://github.com/kontourai/station/pull/7082) feat(automation): add signed GitHub watches and bounded thread delivery
+- [#7071](https://github.com/kontourai/station/pull/7071) feat(install): install Stable with one command, as easily as Nightly
+- [#7085](https://github.com/kontourai/station/pull/7085) feat(analytics): report local usage before and after PR creation
+
+**Fixes**
+
+- [#7087](https://github.com/kontourai/station/pull/7087) fix(ci): skip title status publication for edits after PR closure
+- [#7086](https://github.com/kontourai/station/pull/7086) fix(cli): show structured plugin preview errors
+
+**CI / workflow**
+
+- [#7084](https://github.com/kontourai/station/pull/7084) ci(nightly): match the Gallery capture's time budget and record the walkthrough's known request errors
+- [#7083](https://github.com/kontourai/station/pull/7083) ci: track main CI failures via Main: Guardian and @kontourai/plumb leases
+- [#7081](https://github.com/kontourai/station/pull/7081) ci: stop qualification push storms and move CodeQL off merge_group
+
+## 2026-12-26T17:51:03Z · nightly-android · 0.2.0-nightly.20261226.1
+
+- Ship SHA: `0fe1ac14c16573c6fdfbe79046f04bf5e90a9d48`
+- Artifact built at: `2026-12-26T16:46:52.628Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 51976729463)
+
+### Changelog
+
+Commits since `45c7914` ([full sha](https://github.com/kontourai/station/commit/45c7914a65b9efc11cc3be6c6c4af2d07b99df10)):
+
+**Features**
+
+- [#7078](https://github.com/kontourai/station/pull/7078) feat(flow): show stopped runs in the Inbox and decide on the run's page
+- [#7088](https://github.com/kontourai/station/pull/7088) feat(apps): offer CI Guardian 1.2.0 in Discover
+- [#7082](https://github.com/kontourai/station/pull/7082) feat(automation): add signed GitHub watches and bounded thread delivery
+- [#7071](https://github.com/kontourai/station/pull/7071) feat(install): install Stable with one command, as easily as Nightly
+- [#7085](https://github.com/kontourai/station/pull/7085) feat(analytics): report local usage before and after PR creation
+
+**Fixes**
+
+- [#7087](https://github.com/kontourai/station/pull/7087) fix(ci): skip title status publication for edits after PR closure
+- [#7086](https://github.com/kontourai/station/pull/7086) fix(cli): show structured plugin preview errors
+
+**CI / workflow**
+
+- [#7084](https://github.com/kontourai/station/pull/7084) ci(nightly): match the Gallery capture's time budget and record the walkthrough's known request errors
+- [#7083](https://github.com/kontourai/station/pull/7083) ci: track main CI failures via Main: Guardian and @kontourai/plumb leases
+- [#7081](https://github.com/kontourai/station/pull/7081) ci: stop qualification push storms and move CodeQL off merge_group
+
+## 2026-12-26T16:51:08Z · nightly-npm · 0.13.0-nightly.20261226.51976729463
+
+- Ship SHA: `0fe1ac14c16573c6fdfbe79046f04bf5e90a9d48`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261226.51976729463 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `89c59ed` ([full sha](https://github.com/kontourai/station/commit/89c59ed29f6a8d57c19a06a049bcf339c83cff36)):
+
+**Features**
+
+- [#7078](https://github.com/kontourai/station/pull/7078) feat(flow): show stopped runs in the Inbox and decide on the run's page
+
+**CI / workflow**
+
+- [#7084](https://github.com/kontourai/station/pull/7084) ci(nightly): match the Gallery capture's time budget and record the walkthrough's known request errors
+
+## 2026-12-26T10:51:02Z · nightly-npm · 0.13.0-nightly.20261226.51935722478
+
+- Ship SHA: `89c59ed29f6a8d57c19a06a049bcf339c83cff36`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261226.51935722478 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `45c7914` ([full sha](https://github.com/kontourai/station/commit/45c7914a65b9efc11cc3be6c6c4af2d07b99df10)):
+
+**Features**
+
+- [#7088](https://github.com/kontourai/station/pull/7088) feat(apps): offer CI Guardian 1.2.0 in Discover
+- [#7082](https://github.com/kontourai/station/pull/7082) feat(automation): add signed GitHub watches and bounded thread delivery
+- [#7071](https://github.com/kontourai/station/pull/7071) feat(install): install Stable with one command, as easily as Nightly
+- [#7085](https://github.com/kontourai/station/pull/7085) feat(analytics): report local usage before and after PR creation
+
+**Fixes**
+
+- [#7087](https://github.com/kontourai/station/pull/7087) fix(ci): skip title status publication for edits after PR closure
+- [#7086](https://github.com/kontourai/station/pull/7086) fix(cli): show structured plugin preview errors
+
+**CI / workflow**
+
+- [#7083](https://github.com/kontourai/station/pull/7083) ci: track main CI failures via Main: Guardian and @kontourai/plumb leases
+- [#7081](https://github.com/kontourai/station/pull/7081) ci: stop qualification push storms and move CodeQL off merge_group
+
+## 2026-12-26T00:44:52Z · nightly-desktop · 0.2.0-nightly.20261225.3
+
+- Ship SHA: `45c7914a65b9efc11cc3be6c6c4af2d07b99df10`
+- Artifact built at: `2026-12-25T23:47:53.455Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 51862472238)
+
+### Changelog
+
+Commits since `6b1e2de` ([full sha](https://github.com/kontourai/station/commit/6b1e2de72b4390d07dd4e423e3960857cfda899a)):
+
+**Features**
+
+- [#7076](https://github.com/kontourai/station/pull/7076) feat: sign in again right in the chat, ask agents after a lock, and search whole answers
+- [#7048](https://github.com/kontourai/station/pull/7048) feat(projects): delete everything a Project left in Station, and say so first
+- [#7016](https://github.com/kontourai/station/pull/7016) feat(ui): give times, dates and long lists Station's own fields
+
+**Fixes**
+
+- [#7075](https://github.com/kontourai/station/pull/7075) fix: start after a hard stop, stop cleanly, and name wrong command options
+- [#6984](https://github.com/kontourai/station/pull/6984) fix(ui): say an outage once, keep the message and load fewer styles at the start
+- [#7060](https://github.com/kontourai/station/pull/7060) fix(chat): send messages also when git is missing or failing
+- [#7049](https://github.com/kontourai/station/pull/7049) fix(chat): open the chat itself from a docked Project chat, not an empty one
+- [#7046](https://github.com/kontourai/station/pull/7046) fix(automations): say what an automation needs from you, and let you fix it there
+- [#7059](https://github.com/kontourai/station/pull/7059) fix(chat): keep the dock's New chat when you go to another page
+- [#7054](https://github.com/kontourai/station/pull/7054) fix(typecheck): check from scratch, so that no stored result can hide an error
+- [#7001](https://github.com/kontourai/station/pull/7001) fix(update): protect your data after a failed update
+
+**CI / workflow**
+
+- [#7047](https://github.com/kontourai/station/pull/7047) ci: run the small helper jobs on ubuntu-24.04
+
+**Docs**
+
+- [#7050](https://github.com/kontourai/station/pull/7050) docs(strategy): say what Station is for and who directs which agent
+
+**Other**
+
+- [#7052](https://github.com/kontourai/station/pull/7052) test: make main's full test run green again, and say when tests did not run
+
+## 2026-12-26T00:44:52Z · nightly-android · 0.2.0-nightly.20261225.3
+
+- Ship SHA: `45c7914a65b9efc11cc3be6c6c4af2d07b99df10`
+- Artifact built at: `2026-12-25T23:41:33.812Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 51862472238)
+
+### Changelog
+
+Commits since `6b1e2de` ([full sha](https://github.com/kontourai/station/commit/6b1e2de72b4390d07dd4e423e3960857cfda899a)):
+
+**Features**
+
+- [#7076](https://github.com/kontourai/station/pull/7076) feat: sign in again right in the chat, ask agents after a lock, and search whole answers
+- [#7048](https://github.com/kontourai/station/pull/7048) feat(projects): delete everything a Project left in Station, and say so first
+- [#7016](https://github.com/kontourai/station/pull/7016) feat(ui): give times, dates and long lists Station's own fields
+
+**Fixes**
+
+- [#7075](https://github.com/kontourai/station/pull/7075) fix: start after a hard stop, stop cleanly, and name wrong command options
+- [#6984](https://github.com/kontourai/station/pull/6984) fix(ui): say an outage once, keep the message and load fewer styles at the start
+- [#7060](https://github.com/kontourai/station/pull/7060) fix(chat): send messages also when git is missing or failing
+- [#7049](https://github.com/kontourai/station/pull/7049) fix(chat): open the chat itself from a docked Project chat, not an empty one
+- [#7046](https://github.com/kontourai/station/pull/7046) fix(automations): say what an automation needs from you, and let you fix it there
+- [#7059](https://github.com/kontourai/station/pull/7059) fix(chat): keep the dock's New chat when you go to another page
+- [#7054](https://github.com/kontourai/station/pull/7054) fix(typecheck): check from scratch, so that no stored result can hide an error
+- [#7001](https://github.com/kontourai/station/pull/7001) fix(update): protect your data after a failed update
+
+**CI / workflow**
+
+- [#7047](https://github.com/kontourai/station/pull/7047) ci: run the small helper jobs on ubuntu-24.04
+
+**Docs**
+
+- [#7050](https://github.com/kontourai/station/pull/7050) docs(strategy): say what Station is for and who directs which agent
+
+**Other**
+
+- [#7052](https://github.com/kontourai/station/pull/7052) test: make main's full test run green again, and say when tests did not run
+
+## 2026-12-25T23:46:40Z · nightly-npm · 0.13.0-nightly.20261225.51862472238
+
+- Ship SHA: `45c7914a65b9efc11cc3be6c6c4af2d07b99df10`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261225.51862472238 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `e07e2f7` ([full sha](https://github.com/kontourai/station/commit/e07e2f7aa93033080666ee033dac4d92188d316a)):
+
+_No user-visible changes recorded for this slice._
+
+## 2026-12-25T18:16:33Z · nightly-npm · 0.13.0-nightly.20261225.51825335235
+
+- Ship SHA: `e07e2f7aa93033080666ee033dac4d92188d316a`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261225.51825335235 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `43011ab` ([full sha](https://github.com/kontourai/station/commit/43011ab6411959fbc61b7677fa07f269c6f9d46d)):
+
+_No user-visible changes recorded for this slice._
+
+## 2026-12-25T14:12:06Z · nightly-npm · 0.13.0-nightly.20261225.51794216854
+
+- Ship SHA: `43011ab6411959fbc61b7677fa07f269c6f9d46d`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261225.51794216854 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `c1acc8c` ([full sha](https://github.com/kontourai/station/commit/c1acc8cf7969611899cb15feb0e91078cb046567)):
+
+_No user-visible changes recorded for this slice._
+
+## 2026-12-25T11:20:54Z · nightly-npm · 0.13.0-nightly.20261225.51775184807
+
+- Ship SHA: `c1acc8cf7969611899cb15feb0e91078cb046567`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261225.51775184807 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `6b1e2de` ([full sha](https://github.com/kontourai/station/commit/6b1e2de72b4390d07dd4e423e3960857cfda899a)):
+
+**Features**
+
+- [#7076](https://github.com/kontourai/station/pull/7076) feat: sign in again right in the chat, ask agents after a lock, and search whole answers
+- [#7048](https://github.com/kontourai/station/pull/7048) feat(projects): delete everything a Project left in Station, and say so first
+- [#7016](https://github.com/kontourai/station/pull/7016) feat(ui): give times, dates and long lists Station's own fields
+
+**Fixes**
+
+- [#7075](https://github.com/kontourai/station/pull/7075) fix: start after a hard stop, stop cleanly, and name wrong command options
+- [#6984](https://github.com/kontourai/station/pull/6984) fix(ui): say an outage once, keep the message and load fewer styles at the start
+- [#7060](https://github.com/kontourai/station/pull/7060) fix(chat): send messages also when git is missing or failing
+- [#7049](https://github.com/kontourai/station/pull/7049) fix(chat): open the chat itself from a docked Project chat, not an empty one
+- [#7046](https://github.com/kontourai/station/pull/7046) fix(automations): say what an automation needs from you, and let you fix it there
+- [#7059](https://github.com/kontourai/station/pull/7059) fix(chat): keep the dock's New chat when you go to another page
+- [#7054](https://github.com/kontourai/station/pull/7054) fix(typecheck): check from scratch, so that no stored result can hide an error
+- [#7001](https://github.com/kontourai/station/pull/7001) fix(update): protect your data after a failed update
+
+**CI / workflow**
+
+- [#7047](https://github.com/kontourai/station/pull/7047) ci: run the small helper jobs on ubuntu-24.04
+
+**Docs**
+
+- [#7050](https://github.com/kontourai/station/pull/7050) docs(strategy): say what Station is for and who directs which agent
+
+**Other**
+
+- [#7052](https://github.com/kontourai/station/pull/7052) test: make main's full test run green again, and say when tests did not run
 
 ## 2026-12-25T00:22:49Z · nightly-desktop · 0.2.0-nightly.20261224.2
 

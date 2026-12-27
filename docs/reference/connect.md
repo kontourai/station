@@ -315,7 +315,10 @@ This health coordinator does not queue mutations.
 Each run also records `routes` on the snapshot: one `ConnectionRouteResult`
 per route with `in-use`, `failed` (with its reason), `blocked` (the page cannot
 use it, with its reason) or `not-checked` (ranked after the route that
-answered, so never probed). `connectionRoutes.ts` classifies a route by its
+answered, so never probed). When the route in use fails and another one answers,
+the connection goes over to it, unless someone chose a different address after
+the run began: a success on its own is evidence for its address and selects
+nothing. `connectionRoutes.ts` classifies a route by its
 address (`connectionRouteKind`, `CONNECTION_ROUTE_LABELS`) and backs three
 `ConnectionStore` operations: `applyAdvertisedRoutes` merges a Station's own
 report only when its `environmentId` matches the saved one, marking learned
@@ -558,6 +561,9 @@ Connect's root exports `savePendingExchange` alongside `loadPendingExchange`
 and `clearPendingExchange`. A host can retain the verified destination, target
 connection and activation policy before transferring the request into persistent
 approval chrome. These are Device-flow records, not the server-held peer journal.
+When a request for access runs out, the panel says so and offers **Ask again**,
+also when it is opened again within a day. `hasExpiredRequest` answers that from
+the time and the account alone; the proof, the request and its number are gone.
 
 Pairing offers and pending requests can disclose `kind: 'device' | 'delegation'`;
 absence in an older response means Device. A server's requested delegation kind
@@ -882,7 +888,8 @@ device's name, granted scope, address and that `access` receipt, and
 `describeConnectedAccess` says what the device may do from them: only what the
 known scope proves, so a device with just its grant is told no more than the
 grant bounds. The compatibility handshake that follows carries the device's own
-bearer, because a Station answers a page on an added address only with it.
+bearer, so a Station that isn't updated yet answers a page on an added address
+too.
 
 With a code or scanned invitation, the dialog's action is **Connect**; only an
 address-only request reads **Request access**. When the code still needs
@@ -898,7 +905,9 @@ or the saved Station is renamed, and stops only on approval, decline, expiry,
 or **Stop waiting**. Stopping clears that request's number from the toolbar,
 even during a check. A newer request for the same Station keeps its number.
 If a check was already sent and its outcome is unknown, the device keeps
-the attempt for review. A hidden or offline page waits until it is visible
+the attempt for review. A signed-in guest's own request is asked again
+instead, after a second: the Station spends a request once and refuses it
+afterwards. A hidden or offline page waits until it is visible
 and online to start the next check. Once the Station refuses cookie delivery
 for an added address, subsequent checks for this request use bearer delivery
 directly. On approval during a normal wait, the device connects

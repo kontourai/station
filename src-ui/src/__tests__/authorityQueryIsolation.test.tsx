@@ -73,6 +73,7 @@ import {
   transcriptWindowCacheKey,
   writeTranscriptWindow,
 } from '../hooks/orchestration/transcriptWindowCache';
+import { confirmedPerson } from '../lib/accessDoubt';
 import {
   AUTHORITY_CACHE_KEY_PREFIX,
   authorityPersistenceKey,
@@ -86,6 +87,14 @@ import {
 } from '../lib/queryPersistence';
 import { recordStationUse } from '../lib/recentStations';
 
+// What it removes is proved over real storage in forgetStation.test.ts. Here:
+// which Station it is told to forget, and that nothing short of a refusal does.
+const forgetStation = vi.hoisted(() =>
+  vi.fn(async (_refusal: { apiBase: string; proven?: string }) => true),
+);
+vi.mock('../lib/forgetStation', () => ({
+  forgetRefusingStation: forgetStation,
+}));
 vi.mock('../lib/local-ui-bootstrap', () => ({
   resolveLocalUiSession: vi.fn(async () => ({ kind: 'host-unavailable' })),
 }));
@@ -486,6 +495,7 @@ afterEach(async () => {
     }
   });
   connections = undefined;
+  forgetStation.mockClear();
   vi.unstubAllGlobals();
   vi.mocked(resolveLocalUiSession).mockReset();
   vi.mocked(resolveLocalUiSession).mockResolvedValue({
@@ -1049,6 +1059,7 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     await waitFor(() =>
       expect(probe().getAttribute('data-namespace')).toBe(NS_A),
     );
+    expect(confirmedPerson(idA)).toBe(OBS_A.principal.id);
     // Establish the persistence prerequisite before rotating. Verification
     // renders before the async persister writes; rotating immediately can
     // legitimately retire A before any shelf was created, which reads as a
@@ -1073,6 +1084,9 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
       expect(harness.observationCalls.length).toBeGreaterThan(callsBefore),
     );
     expect(screen.queryByTestId('probe')).toBeNull();
+    // Nobody confirmed: the page is gone, so nothing on it can send, and
+    // writes name no one, not the last one known.
+    expect(confirmedPerson(idA)).toBeUndefined();
     await act(async () => {
       rotatedObservation.resolve(OBS_A_ROTATED);
     });
@@ -1407,7 +1421,7 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     ["the observation fetcher's 401", UNAUTHORIZED],
     ['a 401 worded differently', new StationHttpError(401, 'Sign in again.')],
   ])(
-    'revocation (%s) re-observes, quarantines persistence, and retains the blob (no silent loss)',
+    'revocation (%s) re-observes, serves nothing, and forgets only the Station that refused',
     async (_name, refusal) => {
       // The production revocation loop, end to end: a live scoped read gets
       // a 401 → the SDK reports it through the installed resolver → the
@@ -1477,10 +1491,14 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
       await waitFor(() =>
         expect(reloadProbe().getAttribute('data-reload')).toBe('error'),
       );
-      // …and the authorized blob is retained verbatim — quarantine, not deletion.
-      expect(harness.asyncStorage.data.has(authorityPersistenceKey(NS_A))).toBe(
-        true,
-      );
+      // …and what was saved from this Station, and only this one, is removed:
+      // it is asked who it is, against the identity this page proved.
+      await waitFor(() => expect(forgetStation).toHaveBeenCalled());
+      for (const [refusal] of forgetStation.mock.calls)
+        expect(refusal).toMatchObject({
+          apiBase: urlA,
+          proven: OBS_A.environmentId,
+        });
       unmount();
     },
   );
@@ -1576,6 +1594,39 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     }
   });
 
+  it.each([
+    // The protected-route form carries the account code.
+    new StationHttpError(401, 'refused', {
+      code: 'account_authentication_invalid',
+    }),
+    // The authority route's form: a plain code, flagged by the account header
+    // (a session that ended mid-request or at shutdown — finding 10).
+    new StationHttpError(401, 'refused', {
+      code: 'authentication_required',
+      accountFailure: true,
+    }),
+  ])(
+    'an ended account session is no refusal of this browser, and forgets nothing',
+    async (refusal) => {
+      const harness = createHarness();
+      harness.observationPlan.set('default', async () => {
+        throw refusal;
+      });
+      renderTree(harness);
+      await waitFor(() =>
+        expect(probe().getAttribute('data-status')).toBe('unverified'),
+      );
+      expect(probe().getAttribute('data-refused')).toBe('false');
+      expect(forgetStation).not.toHaveBeenCalled();
+      // Signing in again is enough to start.
+      harness.observationPlan.set('default', async () => OBS_DEFAULT);
+      act(() => (Probe as unknown as { reobserve?: () => void }).reobserve?.());
+      await waitFor(() =>
+        expect(probe().getAttribute('data-status')).toBe('verified'),
+      );
+    },
+  );
+
   it('keeps a rejected browser session refused through a throttled observation, but a 429 alone is transient', async () => {
     const harness = createHarness();
     const throttled = async () => {
@@ -1586,6 +1637,7 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     await waitFor(() =>
       expect(probe().getAttribute('data-status')).toBe('unverified'),
     );
+    expect(forgetStation).not.toHaveBeenCalled();
     const { id } = await addHome('throttled');
     harness.observationPlan.set('default', async () => OBS_DEFAULT);
     await act(async () => connections?.markDeviceSession(id));
@@ -1663,6 +1715,7 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     expect(harness.asyncStorage.data.get(authorityPersistenceKey(NS_A))).toBe(
       retainedBlob,
     );
+    expect(forgetStation).not.toHaveBeenCalled();
   });
 
   it('a black-holed observation read fails bounded onto the repair path with nothing restored', async () => {

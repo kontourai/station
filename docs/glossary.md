@@ -8,6 +8,8 @@ definitions below link to their implementation or canonical guide.
 > the `./station` CLI. `~/.station` is the default app-owned `STATION_ROOT`;
 > `STATION_HOME` selects one runtime leaf such as
 > `~/.station/instances/stable`. Do not call the shared root a runtime home.
+> A Project's folder is separate from both, and a shared Project's room or
+> authority is not a folder at all.
 
 ## Station, device, client
 
@@ -173,7 +175,7 @@ default. The distinction is which engine owns the loop, not whether its UI has
 a model picker. The [engine capability matrix](../packages/contracts/src/engine-capability-matrix.ts)
 records delivery differences.
 
-**Capabilities** describe what a connection can do (`llm`, `tool-calls`, `approvals`, …) — orthogonal to the Model/engine-connection split.
+**Connection capabilities** describe what a connection can do (`llm`, `tool-calls`, `approvals`, …) — orthogonal to the Model/engine-connection split.
 
 ## Work identities
 
@@ -206,12 +208,12 @@ records delivery differences.
 - **Live lanes** — the unfinished work every inbox surface lists (Home, the project live-work badge, the chat dock's **Chats** list and the phone picker; the dock's list reads Chats, not Inbox, which is the attention page's word), split by what is happening. One derivation decides it: the status ladder, [`workStatus`](../src-ui/src/views/home/work-status.ts), whose words are the shared `SESSION_STATUS_WORDS` in [`session-attention`](../packages/contracts/src/session-attention.ts), the table Station Control's `list_project_activity` also words a Session from.
   - **The three live lanes.** **Needs you** (an approval, question, review or block you can answer, or a send of yours queued while offline that waits on the connection), **Working** (a turn or reported child work is in flight, or an armed check-back is waiting to resume) and **Idle** (not finished, nothing in flight, nothing asked of you — including a request nothing here can answer, which reads *Read only* with its basis in the hover card). Idle is not "your turn": an idle session may already be done from your point of view, and it is not counted as active.
   - **One status line.** The same call that files a row under a lane also writes the row's one **status line**, and it is the ONLY source of status words on these surfaces (the session detail header, the Plan panel's strip and the chat status pill read it too; `session-state-word-consistency.test.ts` fails on a synonym). The lane follows the recorded work state. An owed decision outranks running because the shared attention fold files an awaiting Session ahead of an active one. The server's read state also determines the shelf for a finished result from a resumable delegation.
-  - **Status words.** *Needs you* (an open approval, permission, confirmation or question, or an owed decision whose kind was not recorded), *Interrupted* (a turn cut short by a restart), *Blocked*, *Queued to send*; *Working* (with the current tool in words, then how long the turn has run, e.g. `Working · Updating the plan · 1m 12s`), *N sub-agents*, *Waiting* (an armed check-back after a settled turn), *No progress · 4m 10s*; *Idle* (work at rest, including an ordinary finished turn), *Archived* (work explicitly archived), *Cut off* (the turn completed but the engine stopped its reply at its output limit, so the reply is incomplete; the transcript says so under the reply), *Canceled* (an intentional stop or cancellation), *Failed* (with its cause); *Draft*; *Read only* (an attached conversation Station cannot reply to, or a request nothing here can answer — the reason is the hover card's and the Details sheet's, never the row's). Engine identity alone does not identify the originating app.
+  - **Status words.** *Needs you* (an open approval, permission, confirmation or question, or an owed decision whose kind was not recorded), *Interrupted* (a turn cut short by a restart), *Blocked*, *Queued to send*; *Working* (with the current tool in words, then how long the turn has run, e.g. `Working · Updating the plan · 12m`), *N sub-agents*, *Waiting* (an armed check-back after a settled turn), *No progress · 34m · quiet 5m*; *Idle* (work at rest, including an ordinary finished turn), *Archived* (work explicitly archived), *Cut off* (the turn completed but the engine stopped its reply at its output limit, so the reply is incomplete; the transcript says so under the reply), *Canceled* (an intentional stop or cancellation), *Failed* (with its cause); *Draft*; *Read only* (an attached conversation Station cannot reply to, or a request nothing here can answer — the reason is the hover card's and the Details sheet's, never the row's). Engine identity alone does not identify the originating app.
   - **Flags.** A flag sits beside a row's status and never replaces it or moves the row to another lane. *Last message may not have arrived*, with **Check**, marks a conversation holding a message this device sent whose delivery nothing can confirm (#5398). It comes from this device's outbox, so another device does not show it, and like device-local dismissal it is kept apart from the conversation's synced status and personal settlement: it never settles or reopens the conversation.
-  - **No progress.** *No progress · 4m 10s* is the turn-stall watchdog's own marker: its duration is how long the run has been quiet. The watchdog does not count time while a tool call is open (a long build or a blocking wait is known work, and some engines report nothing until the call completes), so the marker means the engine went quiet between steps. It stays in the Working lane because the turn is open, is drawn in the caution tone with a clock icon, and is never called stalled, since a quiet run can be expected. The chat's banner says the same in one sentence, "No progress for 4m 10s".
+  - **No progress.** *No progress* is the turn-stall watchdog's own marker: the row's time reads how long the turn has run, then how long it has been quiet (`34m · quiet 5m`, or `quiet 5m` when only the start of the silence is known). The watchdog does not count time while a tool call is open (a long build or a blocking wait is known work, and some engines report nothing until the call completes), so the marker means the engine went quiet between steps. It stays in the Working lane because the turn is open, is drawn in the caution tone with a clock icon, and is never called stalled, since a quiet run can be expected. The chat's banner says the same in one sentence, "No progress for 4m 10s".
   - **Default headings.** Without the Open and Settled inbox preview, the lanes are named: Needs you · Working · Idle · Just finished · Snoozed · Earlier · Drafts. A heading that shows a count reads `Needs you · 2` everywhere, as visible text in the UI face ([`WorkGroupLabel`](../src-ui/src/components/inbox-row/WorkGroupLabel.tsx)); Earlier shows none, and is one flat list, newest first, with no dated sub-headings on any surface — each row's time says when.
   - **Just finished.** Finished work is listed under Just finished while it finished in the last 15 minutes, or finished after you last viewed it, until you view it ([`partitionHomeWorkItems`](../src-ui/src/views/home/home-lane-model.ts), #4266). The finish time is the server's record of when the session entered its finished state (`lifecycleChangedAt`), not its last activity. "Last viewed" belongs to the person, not the device: on a personal Station the owner's local sign-in and their paired devices tied to no person share one record, so opening a thread on the desktop clears it on the phone. Anyone else (a person with a tied device or token, another tailnet login) keeps their own, and so does the owner's own tailnet login, since nothing yet records that it is the owner's ([`conversationAcknowledgementKey`](../src-server/services/orchestration/conversation-acknowledgement-store.ts)). A hosted Station keeps one record per tenant; a hosted request with no tenant has no one to record for, and its acknowledgement is refused. The chat on screen counts as viewed. An unread result of a completed local delegation with a resumable idle Session stays in Just finished on the default shelves. This uses the caller’s current read marker. A scoped Device can have its own marker even when it sees the owner’s last-viewed acknowledgement. Reading the result returns the resumable conversation to open work. Other work with no view on record follows the 15-minute rule alone.
-  - **Times and durations.** Times on these surfaces take one compact relative form (`now`, `2m`, `1h`, `2d`, then a short date past a week; the absolute instant is a tooltip, and no row says "ago" or "last activity"). A duration keeps seconds under an hour — `12s` under a minute, then `4m 10s`, then `1h 4m` ([`formatDuration`](../src-ui/src/utils/relativeTime.ts)) — and a live one counts off one shared clock (`useElapsedClock`), so one item reads the same duration on Home, in the dock and in Chat at the same instant.
+  - **Times and durations.** Times on these surfaces take one compact relative form (`now`, `2m`, `1h`, `2d`, then a short date past a week; the absolute instant is a tooltip, and no row says "ago" or "last activity"). A running or quiet row's duration is compact and drops seconds past the first minute — `12s`, then `12m`, then `1h 34m` ([`formatDuration`](../src-ui/src/utils/relativeTime.ts)'s compact form, in [`WorkRunDuration`](../src-ui/src/components/inbox-row/WorkRunDuration.tsx)) — on Chats, Inbox and Home rows and their hover cards. A live duration counts off one shared clock (`useElapsedClock`), so one row reads the same duration on Home, in the dock and in Chats at the same instant. The one exception is the open chat's live surfaces: its status pill and its no-progress banner keep seconds under an hour (`Working 1m 53s`, "No progress for 4m 10s"), so they can read finer than the row beside them; everything else on these surfaces uses the compact form. A running row with no recorded start leaves its time blank, while sub-agent work with no open turn shows its last activity (`3m`) on phones and desktop alike.
   - **Limit.** Nothing reports whether a sub-agent itself needs approval, so the ladder has no such rung.
 - **Agent run** — one agent working through a request from start to stop: the thing a step limit counts steps of, an output-token ceiling bounds, and a workspace is chosen for. It is the vocabulary the product already uses in its own settings help ("Station stops an agent run once it has taken this many steps",
   `defaultMaxTurns` in `packages/contracts/src/settings-registry.ts`), and #2182 makes the Settings card that holds those controls say it too — **Agent runs**, not "Defaults". A run is carried by a **Session**, and where the two could both be said, Session names the execution episode Station records and Agent run names what the agent is doing inside it. **"Profile" never names this** (see Saved Stations, above), and neither does **"Agents"** — that word is the entity list at `/agents`, and a Settings strip cannot carry two rows reading "Agents" that go to different places.
@@ -580,14 +582,83 @@ release delivery.
 | What runs an agent, in UI copy | **engine** (Claude Code, Codex, OpenCode, **Station's engine**); never "AI app", "agent app", "built-in assistant", "default assistant" or "harness" |
 | When to say **Session** | only where the execution record is the subject (Activity, session detail); a chat in general copy is a **chat** |
 | Casing in running text | **Task** and **Project**, capital first letter; **Station** with an article ("a Station", "this Station"); **Station Assistant**, **Station Control** and **Orbit** keep their names |
-| The person who runs a Station | **Station operator** on first use, then "operator"; never "Station owner" or "administrator". Project roles keep their names: Viewer, Contributor, Admin, Owner |
+| The person who runs a Station | In what people read, "you" or "whoever runs the Station". **Station operator**, then "operator", is for references and code. Never "Station owner" or "administrator". Project roles keep their names: Viewer, Contributor, Admin, Owner |
 | The computer running Station | **Station**, or "computer" when the physical machine is meant; not "host", "server" or "machine" where Station or the computer is meant |
 | The phone and device control helper | **device helper**; never "device hub" |
 | An engine's sign-in credentials | **account**; never "credential entry" or "credential profile" |
-| Usage-sharing choices | the `SHARING_LABELS` names in `src-ui/src/components/UsageSharingChoices.tsx` ("Don't share", "Anonymous usage counts", "Detailed usage to help improve Station") and **Do Not Track**; never "Off / Lite / Full" or "DO_NOT_TRACK" |
+| Usage number choices | the `SHARING_LABELS` names in `src-ui/src/components/UsageSharingChoices.tsx` ("Send nothing", "Daily report", "Detailed") and **Do Not Track**. Together they are **usage numbers**, never "anonymous"; never "Off / Lite / Full" or "DO_NOT_TRACK" |
 
 The wording rules that sit beside this vocabulary, and the gates that keep
 retired terms out of UI copy, are in the [UI copy guide](guides/ui-copy.md).
+
+## Evidence, reviews and gates
+
+The words for what was checked and by whom. The
+[evidence guide](architecture/modules/verification-and-evidence.md#evidence-reviews-and-gates)
+links the code that owns each one.
+
+- **Approval, review, gate** — three different things. An **approval** authorizes an action. A **review** assesses output and names who assessed it. A **gate** evaluates evidence under a policy. A review receipt has no gate verdict, and deciding on a proposed change is a review, not an approval.
+- **Receipt** — a record that binds an operation or evidence to its identity and observed outcome. Some support an authorization or a gate decision; invocation, revision and independent-review receipts need not contain a verdict. Read its type and scope first. Not a summary.
+- **Evidence** — an artifact used to support or refute a claim: command output, readiness records, files, human attestations, tool calls from hosted panels, trust artifacts. A **log** records observations and a **report** presents them; neither shows that they are complete or correct.
+- **Flow run** — the evidence-gated process record for work. It owns gates, verdicts, route-backs, exceptions and reports. Not a Task's status.
+- **Gate verdict** — the outcome of evaluating a gate or Flow run: pass, wait, route-back, block, or exception path.
+- **Route-back** — a verdict that sends work back to an earlier step and keeps the process path. Not a failure when a retry is expected.
+- **Exception** — an accepted deviation recorded for a gate, with a reason and a declared authority. It keeps the missing or failing evidence instead of turning it into a pass. The authority is a label; it does not prove that a person approved it. Not a skip.
+- **NOT_VERIFIED** — a claim nobody has checked, written together with what remains to be checked.
+- **Done** — for gated work, name the pass verdict, the exception or the NOT_VERIFIED state, with its receipt. A finished review can contain failed reviewers, and a finished run does not prove that a gate passed.
+- **Merge readiness** — what Veritas derives: whether a repository change satisfies the configured standards and evidence requirements. Not the same as green CI.
+- **Readiness evidence** — a Veritas readiness record attached to Flow as the Station-asserted claim `governance.merge-readiness`. A ready result is attached as `assumed`; Station's own assertion is never relabelled as independently verified.
+- **Repo standard** — an expectation about a repository that Veritas governs. Changing a protected one needs an attestation.
+- **Governance surface** — the Veritas artifacts, standards, evidence and checks Station uses to govern itself.
+- **Policy class** — a Flow Agents enforcement category, such as workflow steering, quality gate, stop-goal-fit or config protection.
+- **Trust bundle** — an artifact of the Kontour product Surface with claims, evidence, policies and events. A **trust report** is its readable form, with each claim's status. A **transparency gap** is missing, stale, conflicting or insufficient evidence shown there.
+- **Readiness panel, Trust panel, Flow run console** — the Station panes for merge readiness, for trust bundles and reports, and for live Flow run and gate state. State across Kontour products is a **Console projection**; avoid "dashboard" for either.
+- **Commit chooser** — the list above the diff of every file a commit would record, each ticked or not. Not Git's staging area.
+- **Proposed change** — a file or content change suggested by an agent or the system and waiting for a decision. The **decision** approves, rejects or supersedes it.
+
+## Extension packages and catalogues
+
+People see **App**, **Skill** and **Tool server**. These are the developer
+words behind them; the [plugin guide](architecture/modules/plugins.md#follow-an-extension-through-station)
+follows a package through the code.
+
+- **Plugin manifest** — `plugin.json`. In Agent Plugins `1.0` the root is portable and closed, and Station's declarations live in `extensions["io.kontourai.station"]`; the older format is still read. See the [format reference](reference/agent-plugins.md).
+- **Plugin provider** — a server-side contribution from a plugin to one of Station's provider registries, such as embeddings or notification polling. Always write "plugin provider": a bare **Provider** is what agents run on.
+- **Consent tier** — how a requested permission is reviewed: passive, active or trusted. An unknown permission counts as trusted. A declaration or a tier is not a grant; a grant binds the installed content and the host's current decision.
+- **Registry** — the catalogue infrastructure behind sources, not a place people go. Its **items** are plugins, skills, integrations and layouts; the API also lists agents, which have no catalogue in the app. An item can be a draft, installable, installed, disabled, updatable or removed; that state does not say whether an installed plugin is ready to run.
+- **Capability** — always qualify it. **Connection capabilities** are defined under [Connections](#connections). An **Agent capability** is an instruction, tool source or feature an Agent can use; whether it reaches the engine depends on the [capability matrix](../packages/contracts/src/engine-capability-matrix.ts), the permissions and the transport.
+- **Platform mutation** — an operation an agent can see that changes Station, a Project, a plugin or an Agent.
+- **MCP-UI server** — an MCP server that also serves panels for a host to show.
+- **MCP-UI host** — what shows them in a contained frame and mediates their resource and tool access. Interactive Apps need the configured proxy on a different origin; the static fallback is not the same bridge.
+- **Host bridge** — the message channel between such a panel and Station, for start, size, resource reads, tool calls and display mode.
+
+## Knowledge, automations, alerts and checks
+
+- **Knowledge namespace** — a named knowledge collection with a scope and a behavior. A **RAG namespace** is searched by meaning and returned as context; an **injected namespace** is added as rules. Project and personal knowledge have different owners.
+- **Knowledge document** — a stored item with its source, namespace, path, chunk count and metadata.
+- **Scheduled run** — a run an automation produced. A targeted run ends with its turn's final event; an occurrence that came too late is recorded missed instead of run.
+- **Job log** — the scheduler's record of a run: state, and any attempt, output or error. Missing output or an unknown outcome is not success.
+- **Notification** — a stored item for the user, with its own status and optional actions. It informs; an **approval request** asks for a decision. Storing it, delivering it and seeing it are separate events.
+- **Notification provider** — a built-in or plugin source of notifications. It can supply them when polled and handle status and actions for its own items. Not a delivery channel such as Web Push.
+- **Voice session** — a speech-to-speech interaction with a voice service. Not a chat's Session.
+- **Terminal process** — a terminal Station manages, with its Project, folder, status, exit code and history. Not just a shell.
+- **Telemetry** — OpenTelemetry counters, histograms and traces about observed operations. Defining an instrument does not prove that anything records or delivers it.
+- **Verification lane** — a named command or test group. Its result covers only what its checks exercised. A **static gate** checks source, types, formatting, contracts and generated output; `npm run full:regression` is the **full verification gate**. The [testing guide](guides/testing.md) defines both.
+- **Generated artifact** — a file or report a tool produced. Some are tracked and regenerated, others are kept as runtime evidence. Change its source, not the file.
+
+## Words of the Workspace Pane contract
+
+For developers. The [workspace guide](architecture/modules/workspace-surfaces.md#regions-panes-and-hosts)
+defines the Pane descriptor, renderer reference, host adapter, host document,
+runtime, instance and provenance, with the rules between them.
+
+- **Working directory** — the folder a Project uses for file-backed work. Not another word for the Project.
+- **Task workspace binding** — the server's snapshot of a Project's working directory and its Git top level, worktree and branch. Reopening checks it again and reports it `available`, `ambiguous` or `unavailable`.
+- **Project agent scope** — the Agents available in a Project. Without a saved scope, all Agents stay available.
+- **Layout tab** — the older `layout.json` shape: a named area hosting one Pane. It maps onto a pane host with one tab group and is migration input only.
+- **Layout component reference** — says whether a tab hosts a plugin component, a built-in pane or an MCP-UI panel.
+- **Layout action** — an action attached to a layout or tab. Not a slash command.
+- **Navigation restore** — returning to the last Project and layout, remembered per saved Station together with the route a Station switch left.
 
 ## Persisted identity records
 

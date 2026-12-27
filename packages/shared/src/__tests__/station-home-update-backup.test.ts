@@ -16,6 +16,8 @@ import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../../src-server/domain/file-storage-adapter.js';
 import { ProjectCreationService } from '../../../../src-server/services/projects/project-creation-service.js';
+import { ProjectManifestStore } from '../../../../src-server/services/projects/project-manifest-store.js';
+import { ProjectService } from '../../../../src-server/services/projects/project-service.js';
 import { RepositoryAcquisitionService } from '../../../../src-server/services/projects/repository-acquisition-service.js';
 import { execGitSync } from '../../../../src-server/utils/git-exec.js';
 import {
@@ -263,8 +265,14 @@ describe('update backup and in-place restore (#2675 D)', () => {
       await storage().createProject(project);
       return project;
     };
-    await restarted.finishInterrupted(publish);
-    await restarted.finishInterrupted(publish);
+    const manifests = new ProjectManifestStore(fixture.home, storage());
+    const projects = new ProjectService(storage(), manifests);
+    const complete = (slug: string) => projects.completeProject(slug);
+    await restarted.finishInterrupted(publish, complete);
+    const identity = manifests.readRecord('research')?.id;
+    expect(identity).toMatch(/^prj_/);
+    await restarted.finishInterrupted(publish, complete);
+    expect(manifests.readRecord('research')?.id).toBe(identity);
     expect(publications).toBe(1);
     expect(restarted.get(id)).toMatchObject({
       phase: 'created',
@@ -301,21 +309,25 @@ describe('update backup and in-place restore (#2675 D)', () => {
     );
     const receiptBefore = readFileSync(receipt);
     const userFile = join(acquired.checkoutPath, 'README.md');
+    // A clone an earlier Station made lies in the home, and so in a backup of
+    // it. One made now lies where people find it, outside of both.
+    const earlier = [
+      'repository-acquisitions',
+      randomUUID(),
+      'checkout-1',
+      'README.md',
+    ];
+    mkdirSync(join(fixture.home, ...earlier.slice(0, -1)), { recursive: true });
+    writeFileSync(join(fixture.home, ...earlier), 'earlier clone');
     const human = createStationHomeBackup({
       homeDir: fixture.home,
       outputDir: join(fixture.root, 'human-backup'),
     });
-    const userPath = [
-      'repository-acquisitions',
-      request.requestId,
-      'checkout-1',
-      'README.md',
-    ];
     expect(
-      human.manifest.files.some(
-        (file) => file.path.join('/') === userPath.join('/'),
-      ),
-    ).toBe(true);
+      human.manifest.files
+        .map((file) => file.path.join('/'))
+        .filter((path) => path.endsWith('README.md')),
+    ).toEqual([earlier.join('/')]);
     const { manifest } = createStationHomeUpdateBackup({
       homeDir: fixture.home,
       backupDir: fixture.backupDir,
@@ -337,11 +349,9 @@ describe('update backup and in-place restore (#2675 D)', () => {
     expect(
       readFileSync(join(acquired.checkoutPath, 'untracked.txt'), 'utf8'),
     ).toBe('new user work\n');
-    expect(existsSync(join(fixture.backupDir, 'home', ...userPath))).toBe(
-      false,
-    );
+    expect(existsSync(join(fixture.backupDir, 'home', ...earlier))).toBe(false);
     expect(
-      manifest.files.some((file) => file.path.join('/') === userPath.join('/')),
+      manifest.files.some((file) => file.path.join('/') === earlier.join('/')),
     ).toBe(false);
     expect(readFileSync(receipt)).toEqual(receiptBefore);
     expect(
@@ -357,12 +367,10 @@ describe('update backup and in-place restore (#2675 D)', () => {
     const fixture = acquisitionHome();
     const service = new RepositoryAcquisitionService(fixture.home);
     const request = { requestId: randomUUID(), sourceUrl: fixture.source };
-    const directory = join(
-      fixture.home,
-      'repository-acquisitions',
-      request.requestId,
+    const checkout = join(
+      `${fixture.home}-projects`,
+      `.station-clone-${request.requestId}-1`,
     );
-    const checkout = join(directory, 'checkout-1');
     await expect(
       service.acquire(request, false, () => {
         if (existsSync(join(checkout, '.git')))
