@@ -1,5 +1,5 @@
 import { invokedDirectly } from './lib/module-entry.mjs';
-import { runLanesToCompletion } from './lib/npm-lane-aggregate.mjs';
+import { runLanesWithExitCode } from './lib/npm-lane-aggregate.mjs';
 
 // These checks share no prerequisites within a group. Keep their original
 // order and resource use, but report every failure in one invocation.
@@ -58,7 +58,7 @@ export function runIndependentGates(group, options = {}) {
   if (!Object.hasOwn(INDEPENDENT_GATES, group)) {
     throw new Error(`Unknown gate group: ${group}`);
   }
-  return runLanesToCompletion({
+  return runLanesWithExitCode({
     ...options,
     label: group,
     concurrency: 1,
@@ -67,5 +67,5 @@ export function runIndependentGates(group, options = {}) {
 }
 
 if (invokedDirectly(import.meta.url)) {
-  if (!(await runIndependentGates(process.argv[2]))) process.exitCode = 1;
+  process.exitCode = await runIndependentGates(process.argv[2]);
 }

@@ -44,7 +44,7 @@ describe('independent verification gates', () => {
         });
         return child;
       };
-      const ok = await runIndependentGates(group, {
+      const exitCode = await runIndependentGates(group, {
         spawnFn,
         log: () => {},
         logError: (line: string) => summary.push(line),
@@ -52,10 +52,35 @@ describe('independent verification gates', () => {
       expect(started).toEqual(members);
       expect(new Set(started).size).toBe(members.length);
       expect(peak).toBe(1);
-      expect(ok).toBe(false);
+      expect(exitCode).toBe(1);
       expect(summary).toEqual([
         `FAIL: ${group} -- 2 lane(s) failed: ${failed.join(', ')}`,
       ]);
+    },
+  );
+
+  test.each([2, 80])(
+    'keeps product-law exit %i even when a later check fails',
+    async (code) => {
+      const group = 'verification:policy:gate';
+      const started: string[] = [];
+      const status = await runIndependentGates(group, {
+        spawnFn(_bin: string, args: string[]) {
+          const script = args[2]!;
+          started.push(script);
+          const child = mockChild();
+          const exit =
+            script === 'product-law:gate'
+              ? code
+              : Number(script === 'test:fixtures:guard');
+          queueMicrotask(() => child.emit('close', exit));
+          return child;
+        },
+        log: () => {},
+        logError: () => {},
+      });
+      expect(started).toEqual(INDEPENDENT_GATES[group]);
+      expect(status).toBe(code);
     },
   );
 
