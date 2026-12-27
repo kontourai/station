@@ -879,8 +879,11 @@ function createUiRequestHandler(
           ) {
             proxyReq.setTimeout(0);
           } else if (waitingSince !== undefined) {
-            // `waitWhileStationAnswers` had switched it off.
-            proxyReq.setTimeout(PROXY_UPSTREAM_TIMEOUT_MS);
+            // A request tells of its idle time only once, and that was when
+            // `waitWhileStationAnswers` began. So the body has its own.
+            const idle = setTimeout(giveUp, PROXY_UPSTREAM_TIMEOUT_MS);
+            proxyRes.on('data', () => idle.refresh());
+            proxyRes.once('close', () => clearTimeout(idle));
           }
           res.writeHead(proxyRes.statusCode || 502, {
             ...proxyRes.headers,
@@ -916,7 +919,6 @@ function createUiRequestHandler(
     const waitWhileStationAnswers = () => {
       const started = Date.now();
       waitingSince = started;
-      proxyReq.setTimeout(0);
       let lastAnswer = started;
       let next: ReturnType<typeof setTimeout> | undefined;
       const over = () => upstreamResponded || proxyReq.destroyed;

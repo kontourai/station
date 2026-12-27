@@ -114,6 +114,8 @@ describe('work that takes longer than the web server used to wait', () => {
     await expect(response.json()).resolves.toEqual({
       ready: false,
       status: 'unavailable',
+      // It has not answered once since this web server began.
+      starting: true,
     });
     expect(elapsed()).toBeLessThan(LIMITS.totalMs);
     expect(sent()).toBe(1);
@@ -146,11 +148,29 @@ describe('work that takes longer than the web server used to wait', () => {
   });
 
   it('keeps the plain limit for a download that stops halfway', async () => {
-    const { install } = await setUp((res) => {
+    const { install, elapsed } = await setUp((res) => {
       setTimeout(() => res.write('half'), 450);
     });
     const response = await install();
     expect(response.status).toBe(200);
     await expect(response.text()).rejects.toThrow();
+    expect(elapsed()).toBeGreaterThanOrEqual(450 + LIMITS.idleMs - 50);
+  });
+
+  it('lets a slow download go on for as long as something arrives', async () => {
+    const { install } = await setUp((res) => {
+      let parts = 0;
+      const send = () => {
+        res.write('.');
+        parts += 1;
+        if (parts < 6) setTimeout(send, 200);
+        else res.end();
+      };
+      setTimeout(send, 450);
+    });
+    const response = await install();
+    expect(response.status).toBe(200);
+    // Together far longer than the limit, and never silent for as long.
+    await expect(response.text()).resolves.toBe('......');
   });
 });
