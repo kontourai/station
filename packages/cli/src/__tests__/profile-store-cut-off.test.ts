@@ -3,7 +3,6 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -12,10 +11,10 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { buildSync } from 'esbuild';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
+import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 
 /**
  * A process can be ended at any moment: an update, a shutdown, a crash. This
@@ -89,13 +88,12 @@ test('the command and the desktop app call the same entries harmless', () => {
 describe.skipIf(process.platform === 'win32')(
   'the saved Stations after a process was ended at any moment',
   () => {
+    const makeTempDir = trackTempDirs({ lifetime: 'file' });
     let directory: string;
     let place: string;
     let root: string;
     beforeAll(() => {
-      directory = realpathSync(
-        mkdtempSync(join(tmpdir(), 'station-profile-cut-off-')),
-      );
+      directory = realpathSync(makeTempDir('station-profile-cut-off-'));
       place = join(directory, 'place');
       root = join(place, 'root');
       writeFileSync(join(directory, 'cut-off.mjs'), CUT_OFF);
@@ -116,7 +114,6 @@ describe.skipIf(process.platform === 'win32')(
         logLevel: 'error',
       });
     });
-    afterAll(() => rmSync(directory, { recursive: true, force: true }));
 
     const reset = () => {
       rmSync(place, { recursive: true, force: true });
@@ -140,6 +137,7 @@ describe.skipIf(process.platform === 'win32')(
         ],
         {
           encoding: 'utf8',
+          windowsHide: true,
           env: {
             PATH: process.env.PATH,
             HOME: place,
@@ -196,11 +194,15 @@ describe.skipIf(process.platform === 'win32')(
     );
 
     const MARKER = 'station-profile-store-v1\n';
-    /** What a version before this one left at each point of its first start. */
+    /** Certainly a first start that did not finish. */
+    const CUT_OFF_START = {
+      '.station-profile-store-v1': MARKER,
+      'config/profiles.json': '',
+    };
+    /** What a version before this one left, where that is certain. */
     const stuck: Array<[string, Record<string, string>]> = [
       ['an empty marker', { '.station-profile-store-v1': '' }],
       ['half a marker', { '.station-profile-store-v1': MARKER.slice(0, 9) }],
-      ['a marker and no list', { '.station-profile-store-v1': MARKER }],
       [
         'a marker and an empty list',
         { '.station-profile-store-v1': MARKER, 'config/profiles.json': '' },
@@ -252,7 +254,7 @@ describe.skipIf(process.platform === 'win32')(
     test.each(['installs/1.0.0/station', 'state/lock.json', '.DS_Store'])(
       '%s, which was there before, neither prevents healing nor goes away',
       (name) => {
-        lay({ '.station-profile-store-v1': MARKER, [name]: 'mine' });
+        lay({ ...CUT_OFF_START, [name]: 'mine' });
         const healed = use();
         expect(healed.stdout, healed.stderr).toBe('stations:0');
         expect(healed.stderr).toContain('had been cut off');
@@ -261,7 +263,7 @@ describe.skipIf(process.platform === 'win32')(
     );
 
     const INSTALLED = {
-      '.station-profile-store-v1': MARKER,
+      ...CUT_OFF_START,
       'installs/1.0.0/station': 'mine',
       'state/lock.json': 'mine',
     };
@@ -296,11 +298,20 @@ describe.skipIf(process.platform === 'win32')(
     });
 
     test('a link under such a name keeps the refusal', () => {
-      lay({ '.station-profile-store-v1': MARKER });
+      lay(CUT_OFF_START);
       mkdirSync(join(place, 'elsewhere'));
       symlinkSync(join(place, 'elsewhere'), join(root, 'installs'));
       expect(use().status).toBe(1);
       expect(list()).toContain('installs');
+    });
+
+    test('a whole marker alone is refused, because a lost list leaves the same', () => {
+      lay({ '.station-profile-store-v1': MARKER });
+      const before = list();
+      const refused = use();
+      expect(refused.status).toBe(1);
+      expect(refused.stderr).not.toContain('had been cut off');
+      expect(list()).toEqual(before);
     });
 
     // Each of these may mean a list was lost, so nothing is touched.
@@ -322,7 +333,7 @@ describe.skipIf(process.platform === 'win32')(
     ] as Array<[string, Record<string, string>]>)(
       '%s keeps the refusal, and everything in place',
       (_name, extra) => {
-        lay({ '.station-profile-store-v1': MARKER, ...extra });
+        lay({ ...CUT_OFF_START, ...extra });
         const before = list();
         const refused = use();
         expect(refused.stdout).toBe('');
@@ -332,16 +343,19 @@ describe.skipIf(process.platform === 'win32')(
       },
     );
 
-    test('a repair that is cut off itself is finished by the next start', () => {
-      const files = stuck[3][1];
-      lay(files);
-      const changes = Number(/changes:(\d+)/.exec(use().stderr)?.[1]);
-      for (let cut = 1; cut <= changes; cut += 1) {
+    test.each(stuck.filter(([name]) => /an empty list|desktop app/.test(name)))(
+      'a repair of %s that is cut off itself is finished by the next start',
+      (_name, files) => {
         lay(files);
-        expect(use(cut).signal).toBe('SIGKILL');
-        expect(use().stdout, `cut ${cut}`).toBe('stations:0');
-      }
-    }, 60_000);
+        const changes = Number(/changes:(\d+)/.exec(use().stderr)?.[1]);
+        for (let cut = 1; cut <= changes; cut += 1) {
+          lay(files);
+          expect(use(cut).signal).toBe('SIGKILL');
+          expect(use().stdout, `cut ${cut}`).toBe('stations:0');
+        }
+      },
+      60_000,
+    );
 
     test('old leftovers are removed, and nothing else', () => {
       reset();

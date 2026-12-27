@@ -18,6 +18,7 @@ import {
   rmSync,
   type Stats,
   statSync,
+  truncateSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -430,6 +431,10 @@ const DESKTOP_GENESIS_TEMPORARY =
 function removeGenesisTemporaries(home: string): void {
   removeLeftTemporaries(profilesPath(home), 0);
   removeLeftTemporaries(profileStoreGenesisMarkerPath(home), 0);
+}
+
+/** After the repair, for which they are evidence. */
+function removeDesktopGenesisTemporaries(home: string): void {
   const config = dirname(profilesPath(home));
   if (!existsSync(config)) return;
   for (const name of readdirSync(config)) {
@@ -441,10 +446,11 @@ function removeGenesisTemporaries(home: string): void {
 
 /**
  * What a first start of an earlier version left when it was ended before its
- * list was there: the marker, `config/`, and in it an unfinished empty list
- * (its temporaries are already gone).
- * Undefined when anything but bookkeeping exists beside it, because then a list
- * may have been lost and only a person can tell.
+ * list was there, if that is certain: the marker or the empty list is
+ * unfinished, or the desktop app's temporary is still there.
+ * Undefined for a whole marker alone, which a lost list leaves just the same,
+ * and when anything but bookkeeping exists beside it. Only a person can tell
+ * then.
  */
 function cutOffGenesisLeftovers(home: string): string[] | undefined {
   const marker = profileStoreGenesisMarkerPath(home);
@@ -458,12 +464,14 @@ function cutOffGenesisLeftovers(home: string): string[] | undefined {
   };
   const leftovers: string[] = [];
   let markerFound = false;
+  let markerUnfinished = false;
   for (const entry of readdirSync(home)) {
     const path = join(home, entry);
     if (path === marker) {
-      if (beginningOf(PROFILE_STORE_GENESIS_SIGNATURE, path) === undefined)
-        return undefined;
+      const contents = beginningOf(PROFILE_STORE_GENESIS_SIGNATURE, path);
+      if (contents === undefined) return undefined;
       markerFound = true;
+      markerUnfinished = contents !== PROFILE_STORE_GENESIS_SIGNATURE;
       continue;
     }
     const info = lstatSync(path);
@@ -472,6 +480,10 @@ function cutOffGenesisLeftovers(home: string): string[] | undefined {
     if (path !== config || !info.isDirectory()) return undefined;
     for (const name of readdirSync(config)) {
       const file = join(config, name);
+      if (DESKTOP_GENESIS_TEMPORARY.test(name) && lstatSync(file).isFile()) {
+        leftovers.push(file);
+        continue;
+      }
       if (file !== profilesPath(home)) return undefined;
       const contents = beginningOf(empty, file);
       // A whole empty list is a healthy one, not a leftover.
@@ -479,15 +491,21 @@ function cutOffGenesisLeftovers(home: string): string[] | undefined {
       leftovers.push(file);
     }
   }
-  // The marker goes last, so a repair that is itself cut off is found again.
-  return markerFound ? [...leftovers, marker] : undefined;
+  return markerFound && (markerUnfinished || leftovers.length > 0)
+    ? leftovers
+    : undefined;
 }
 
 /** Runs under the genesis lock. */
 function clearCutOffGenesis(home: string): void {
   const leftovers = cutOffGenesisLeftovers(home);
   if (!leftovers) return;
+  // An unfinished marker is evidence of its own. It comes first and goes last,
+  // so a repair that is itself cut off is found again.
+  const marker = profileStoreGenesisMarkerPath(home);
+  truncateSync(marker);
   for (const path of leftovers) rmSync(path);
+  rmSync(marker);
   console.warn(
     `Station finished a first start that had been cut off in ${home}. No saved Station existed yet.`,
   );
@@ -516,6 +534,7 @@ export function ensureProfileStoreGenesis(
     const path = profilesPath(home);
     removeGenesisTemporaries(home);
     clearCutOffGenesis(home);
+    removeDesktopGenesisTemporaries(home);
     if (existsSync(path)) {
       profileStoreGenesisMarkerExists(home) ||
         writeProfileStoreGenesisMarker(home);

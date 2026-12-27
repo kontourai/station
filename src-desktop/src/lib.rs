@@ -2856,6 +2856,12 @@ fn remove_genesis_temporaries(root: &std::path::Path) {
     let config = root.join("config");
     remove_left_temporaries(&config.join("profiles.json"), Duration::ZERO);
     remove_left_temporaries(&profile_store_genesis_marker_path(root), Duration::ZERO);
+}
+
+/// After the repair, for which they are evidence.
+#[cfg(not(mobile))]
+fn remove_former_genesis_temporaries(root: &std::path::Path) {
+    let config = root.join("config");
     for entry in std::fs::read_dir(&config).into_iter().flatten().flatten() {
         if entry
             .file_name()
@@ -2870,9 +2876,11 @@ fn remove_genesis_temporaries(root: &std::path::Path) {
 }
 
 /// What a first start of an earlier version left when it was ended before its
-/// list was there: the marker, `config/`, and in it an unfinished empty list.
-/// None when anything but bookkeeping exists beside it, because then a list may
-/// have been lost and only a person can tell. The same rule as
+/// list was there, if that is certain: the marker or the empty list is
+/// unfinished, or this app's former temporary is still there.
+/// None for a whole marker alone, which a lost list leaves just the same, and
+/// when anything but bookkeeping exists beside it. Only a person can tell
+/// then. The same rule as
 /// `cutOffGenesisLeftovers` in the CLI's profile-store.ts, except that only
 /// here a home may be its own root, with its schema file written before the list.
 #[cfg(not(mobile))]
@@ -2890,15 +2898,29 @@ fn cut_off_genesis_leftovers(root: &std::path::Path) -> Option<Vec<std::path::Pa
     let config = root.join("config");
     let mut leftovers = Vec::new();
     let mut marker_found = false;
+    let mut marker_unfinished = false;
     for entry in std::fs::read_dir(root).ok()? {
         let path = entry.ok()?.path();
         let kind = std::fs::symlink_metadata(&path).ok()?.file_type();
         if path == marker {
-            beginning_of(STATION_PROFILE_STORE_GENESIS_SIGNATURE, &path)?;
+            let contents = beginning_of(STATION_PROFILE_STORE_GENESIS_SIGNATURE, &path)?;
             marker_found = true;
+            marker_unfinished = contents != STATION_PROFILE_STORE_GENESIS_SIGNATURE;
         } else if path == config && kind.is_dir() {
             for child in std::fs::read_dir(&config).ok()? {
                 let child = child.ok()?.path();
+                if child
+                    .file_name()?
+                    .to_str()
+                    .is_some_and(is_former_genesis_temporary)
+                    && std::fs::symlink_metadata(&child)
+                        .ok()?
+                        .file_type()
+                        .is_file()
+                {
+                    leftovers.push(child);
+                    continue;
+                }
                 if child != config.join("profiles.json") {
                     return None;
                 }
@@ -2915,11 +2937,7 @@ fn cut_off_genesis_leftovers(root: &std::path::Path) -> Option<Vec<std::path::Pa
             return None;
         }
     }
-    // The marker goes last, so a repair that is itself cut off is found again.
-    marker_found.then(|| {
-        leftovers.push(marker);
-        leftovers
-    })
+    (marker_found && (marker_unfinished || !leftovers.is_empty())).then_some(leftovers)
 }
 
 /// Runs under the genesis lock. True when it cleared such a start.
@@ -2928,9 +2946,18 @@ fn clear_cut_off_genesis(root: &std::path::Path) -> Result<bool, String> {
     let Some(leftovers) = cut_off_genesis_leftovers(root) else {
         return Ok(false);
     };
-    for path in leftovers {
-        std::fs::remove_file(&path)
-            .map_err(|error| format!("clear a first start that was cut off: {error}"))?;
+    let failed = |error| format!("clear a first start that was cut off: {error}");
+    // An unfinished marker is evidence of its own. It comes first and goes
+    // last, so a repair that is itself cut off is found again.
+    let marker = profile_store_genesis_marker_path(root);
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&marker)
+        .and_then(|file| file.set_len(0))
+        .map_err(failed)?;
+    profile_store_cut_point();
+    for path in leftovers.into_iter().chain([marker]) {
+        std::fs::remove_file(&path).map_err(failed)?;
         profile_store_cut_point();
     }
     log::warn!(
@@ -3093,6 +3120,7 @@ fn establish_station_profile_store(
     let path = root.join("config").join("profiles.json");
     remove_genesis_temporaries(root);
     let cleared = clear_cut_off_genesis(root)?;
+    remove_former_genesis_temporaries(root);
     let marker_exists = validate_profile_store_genesis_marker(root)?;
     match read_station_profile_store(&path) {
         Ok(_) => {
@@ -26459,6 +26487,7 @@ mod tests {
             ".station-profile-store-v1",
             STATION_PROFILE_STORE_GENESIS_SIGNATURE,
         );
+        let unfinished = ("config/profiles.json", "");
         let old_temporary = format!("config/.profiles-genesis-{id}.tmp");
         let shared_temporary = format!("config/profiles.json.{id}.tmp");
         let marker_temporary = format!(".station-profile-store-v1.{id}.tmp");
@@ -26492,7 +26521,6 @@ mod tests {
         for files in [
             vec![(marker.0, "")],
             vec![(marker.0, "station-pro")],
-            vec![marker],
             vec![marker, ("config/profiles.json", "")],
             vec![marker, ("config/profiles.json", "{\"schemaVersion\"")],
             vec![marker, (old_temporary.as_str(), "")],
@@ -26516,7 +26544,7 @@ mod tests {
             ".DS_Store",
             ".station-home-schema.json",
         ] {
-            let (_temp, root) = lay(&[marker, (beside, "mine")]);
+            let (_temp, root) = lay(&[marker, unfinished, (beside, "mine")]);
             establish_station_profile_store(&root, false)
                 .unwrap_or_else(|error| panic!("{beside}: {error}"));
             assert_eq!(std::fs::read_to_string(root.join(beside)).unwrap(), "mine");
@@ -26525,15 +26553,21 @@ mod tests {
         // person's beside them keeps the refusal.
         let installed = [
             marker,
+            unfinished,
             ("installs/1/station", "mine"),
             ("state/lock.json", "mine"),
         ];
         let (_temp, root) = lay(&installed);
         establish_station_profile_store(&root, false).unwrap();
-        for (name, contents) in &installed[1..] {
+        for (name, contents) in &installed[2..] {
             assert_eq!(std::fs::read_to_string(root.join(name)).unwrap(), *contents);
         }
         let (_temp, root) = lay(&[&installed[..], &[("config/app.json", "{}")]].concat());
+        let before = names_below(&root);
+        assert!(establish_station_profile_store(&root, false).is_err());
+        assert_eq!(names_below(&root), before);
+        // A whole marker alone is also what a lost list leaves.
+        let (_temp, root) = lay(&[marker]);
         let before = names_below(&root);
         assert!(establish_station_profile_store(&root, false).is_err());
         assert_eq!(names_below(&root), before);
@@ -26554,7 +26588,7 @@ mod tests {
             ("notes.txt", ""),
             ("mine/notes.txt", ""),
         ] {
-            let (_temp, root) = lay(&[marker, extra]);
+            let (_temp, root) = lay(&[marker, unfinished, extra]);
             let before = names_below(&root);
             assert!(
                 establish_station_profile_store(&root, false).is_err(),
