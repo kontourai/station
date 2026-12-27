@@ -85,6 +85,7 @@ const PROFILE_STORE_LOCK_WAIT_MS = 10_000;
 // more before giving up. A holder that dies mid-wait is reclaimed within it.
 const PROFILE_STORE_RECLAIM_PROBE_INTERVAL_MS = 250;
 const PROFILE_STORE_LOCK_NAP_MS = 10;
+const PROFILE_STORE_WRITE_TRIES = 3;
 
 interface ProfileStoreLockTiming {
   genesisWaitMs: number;
@@ -420,12 +421,11 @@ function withProfileStoreGenesisLock<T>(home: string, callback: () => T): T {
   // A live sibling Desktop or CLI initializer may not yet have published its
   // marker/document. Wait boundedly for that winner rather than turning a
   // healthy three-channel cold start into a spurious failure.
-  if (
-    !acquireExclusiveProfileStoreLockWithin(
-      path,
-      profileStoreLockTiming.genesisWaitMs,
-    )
-  ) {
+  const lock = acquireExclusiveProfileStoreLockWithin(
+    path,
+    profileStoreLockTiming.genesisWaitMs,
+  );
+  if (!lock) {
     throw Object.assign(
       new Error(
         lockThatStays(path) ??
@@ -438,7 +438,7 @@ function withProfileStoreGenesisLock<T>(home: string, callback: () => T): T {
     return callback();
   } finally {
     try {
-      unlinkSync(path);
+      releaseProfileStoreLock(lock);
     } catch {
       // A retained lock is a safe retryable fence.
     }
@@ -871,27 +871,51 @@ function resolveProfileLockOwnerBirth(): string {
 /** Far beyond any acquisition, so no live process can still need the file. */
 const LOCK_TEMPORARY_MIN_AGE_MS = 24 * 60 * 60 * 1_000;
 
+/** A lock this process took: where it is, and the exact words it wrote there. */
+interface HeldProfileStoreLock {
+  path: string;
+  record: string;
+}
+
 /**
- * Puts this process's lock at `path`, or returns false when one is already
+ * False only when the lock is certainly gone or another's. An earlier version
+ * that was slow or asleep between making its lock and naming itself in it can
+ * remove ours when it ends.
+ */
+function stillHoldsLock({ path, record }: HeldProfileStoreLock): boolean {
+  try {
+    return readFileSync(path, 'utf-8') === record;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ENOENT';
+  }
+}
+
+/** Removes the lock this process took, never one that took its place. */
+function releaseProfileStoreLock(lock: HeldProfileStoreLock): void {
+  if (stillHoldsLock(lock)) unlinkSync(lock.path);
+}
+
+/**
+ * Puts this process's lock at `path`, or returns undefined when one is already
  * there. A lock made here always names its owner. An empty one was left by an
  * earlier version or by the desktop app.
  */
-function createExclusiveProfileStoreLock(path: string): boolean {
+function createExclusiveProfileStoreLock(
+  path: string,
+): HeldProfileStoreLock | undefined {
   // Contention is the common failure, and answering it must stay cheap. The
   // link still decides.
-  if (lstatSync(path, { throwIfNoEntry: false })) return false;
+  if (lstatSync(path, { throwIfNoEntry: false })) return undefined;
   // Resolve the identity before creating anything, so a slow or failed probe
   // never holds a lock.
   const birth = resolveProfileLockOwnerBirth();
-  return createWholeOwnerOnlyFile(
-    path,
-    `${JSON.stringify({
-      schemaVersion: 2,
-      pid: process.pid,
-      birth,
-      createdAt: Date.now(),
-    } satisfies ProfileStoreLock)}\n`,
-  );
+  const record = `${JSON.stringify({
+    schemaVersion: 2,
+    pid: process.pid,
+    birth,
+    createdAt: Date.now(),
+  } satisfies ProfileStoreLock)}\n`;
+  return createWholeOwnerOnlyFile(path, record) ? { path, record } : undefined;
 }
 
 /**
@@ -926,7 +950,7 @@ function reclaimStaleProfileStoreLockAt(path: string): boolean {
     throw error;
   } finally {
     try {
-      unlinkSync(guardPath);
+      releaseProfileStoreLock(guarded);
     } catch {
       // A retained reclaim guard is safer than allowing competing reclaimers.
     }
@@ -943,13 +967,14 @@ function reclaimStaleProfileStoreLockAt(path: string): boolean {
 function acquireExclusiveProfileStoreLockWithin(
   path: string,
   waitMs: number,
-): boolean {
+): HeldProfileStoreLock | undefined {
   const { reclaimProbeIntervalMs } = profileStoreLockTiming;
   const deadline = performance.now() + waitMs;
   let reclaimed = false;
   let nextProbeAt = Number.NEGATIVE_INFINITY;
   while (true) {
-    if (createExclusiveProfileStoreLock(path)) {
+    const lock = createExclusiveProfileStoreLock(path);
+    if (lock) {
       try {
         removeLeftTemporaries(path, LOCK_TEMPORARY_MIN_AGE_MS);
         removeLeftTemporaries(
@@ -959,7 +984,7 @@ function acquireExclusiveProfileStoreLockWithin(
       } catch {
         // Housekeeping must never cost the lock that was just taken.
       }
-      return true;
+      return lock;
     }
     const now = performance.now();
     const expired = now >= deadline;
@@ -972,7 +997,7 @@ function acquireExclusiveProfileStoreLockWithin(
         continue;
       }
     }
-    if (expired || performance.now() >= deadline) return false;
+    if (expired || performance.now() >= deadline) return undefined;
     napSync(
       Math.max(
         1,
@@ -982,12 +1007,16 @@ function acquireExclusiveProfileStoreLockWithin(
   }
 }
 
-function acquireProfileStoreLock(home: string, waitMs: number): string {
+function acquireProfileStoreLock(
+  home: string,
+  waitMs: number,
+): HeldProfileStoreLock {
   const path = lockPath(home);
   ensureWindowsProfileDirectories(home);
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   assertTrustedProfileStoreParent(profilesPath(home));
-  if (!acquireExclusiveProfileStoreLockWithin(path, waitMs)) {
+  const lock = acquireExclusiveProfileStoreLockWithin(path, waitMs);
+  if (!lock) {
     throw Object.assign(
       new Error(
         lockThatStays(path) ??
@@ -998,10 +1027,10 @@ function acquireProfileStoreLock(home: string, waitMs: number): string {
   }
   try {
     assertWindowsPathsTrusted(windowsTrustRun, [{ kind: 'file', path }]);
-    return path;
+    return lock;
   } catch (error) {
     try {
-      unlinkSync(path);
+      releaseProfileStoreLock(lock);
     } catch {
       // Retaining an untrusted lock is safer than deleting an object that changed.
     }
@@ -1017,7 +1046,7 @@ function acquireProfileStoreLock(home: string, waitMs: number): string {
  * lock-file protocol.
  */
 export function withProfileStoreLock<T>(
-  callback: () => T,
+  callback: (stillOurs: () => boolean) => T,
   home: string = resolveStationRoot(),
   /**
    * Waiting is opt-in. Without it a live holder refuses at once, which is what
@@ -1032,10 +1061,10 @@ export function withProfileStoreLock<T>(
     options.waitForLiveHolder ? profileStoreLockTiming.storeWaitMs : 0,
   );
   try {
-    return callback();
+    return callback(() => stillHoldsLock(lock));
   } finally {
     try {
-      unlinkSync(lock);
+      releaseProfileStoreLock(lock);
     } catch {
       // A retained lock is safer than silently proceeding through a concurrent write.
     }
@@ -1052,7 +1081,10 @@ export function writeProfileStore(
   home: string = resolveStationRoot(),
   expectedRevision: number = store.revision,
   /** Test-only interleaving seam; production callers omit it. */
-  hooks: { afterGenesisAdmission?: () => void } = {},
+  hooks: {
+    afterGenesisAdmission?: () => void;
+    beforePublish?: () => void;
+  } = {},
 ): StationProfileStore {
   if (!isStationProfileStore(store)) {
     throw new Error('Refusing to write invalid saved Station metadata.');
@@ -1062,59 +1094,75 @@ export function writeProfileStore(
   const path = profilesPath(home);
   const temporary = `${path}.${process.pid}.tmp`;
   let fd: number | undefined;
-  return withProfileStoreLock(
-    () => {
-      try {
-        const actual = readPersistedProfileStore(
-          home,
-          'saved Station metadata disappeared during a write; refusing to recreate it.',
-        );
-        if (actual.revision !== expectedRevision) {
-          throw new Error(
-            `saved Station store changed concurrently (expected revision ${expectedRevision}, found ${actual.revision}). Re-read and retry.`,
+  /** Undefined when the lock was lost before the list was published. */
+  const attempt = () =>
+    withProfileStoreLock(
+      (stillOurs) => {
+        try {
+          const actual = readPersistedProfileStore(
+            home,
+            'saved Station metadata disappeared during a write; refusing to recreate it.',
           );
-        }
-        const next: StationProfileStore = {
-          ...store,
-          revision: actual.revision + 1,
-        };
-        if (existsSync(temporary)) unlinkSync(temporary);
-        fd = openSync(
-          temporary,
-          fsConstants.O_WRONLY |
-            fsConstants.O_CREAT |
-            fsConstants.O_EXCL |
-            (fsConstants.O_NOFOLLOW ?? 0),
-          0o600,
-        );
-        fchmodSync(fd, 0o600);
-        hardenWindowsPathsTrusted(windowsTrustRun, [
-          { kind: 'file', path: temporary },
-        ]);
-        writeFileSync(fd, `${JSON.stringify(next, null, 2)}\n`, 'utf-8');
-        fsyncSync(fd);
-        closeSync(fd);
-        fd = undefined;
-        // The open app reads the list without this lock. On Windows a file
-        // that is being read cannot be replaced at that moment.
-        renamePathSyncRetrying(temporary, path, {
-          rename: renameSync,
-          delayMs: 20,
-        });
-        return next;
-      } finally {
-        if (fd !== undefined) closeSync(fd);
-        if (existsSync(temporary)) {
-          try {
-            unlinkSync(temporary);
-          } catch {
-            // best-effort cleanup only; never hide the primary write error
+          if (actual.revision !== expectedRevision) {
+            throw new Error(
+              `saved Station store changed concurrently (expected revision ${expectedRevision}, found ${actual.revision}). Re-read and retry.`,
+            );
+          }
+          const next: StationProfileStore = {
+            ...store,
+            revision: actual.revision + 1,
+          };
+          if (existsSync(temporary)) unlinkSync(temporary);
+          fd = openSync(
+            temporary,
+            fsConstants.O_WRONLY |
+              fsConstants.O_CREAT |
+              fsConstants.O_EXCL |
+              (fsConstants.O_NOFOLLOW ?? 0),
+            0o600,
+          );
+          fchmodSync(fd, 0o600);
+          hardenWindowsPathsTrusted(windowsTrustRun, [
+            { kind: 'file', path: temporary },
+          ]);
+          writeFileSync(fd, `${JSON.stringify(next, null, 2)}\n`, 'utf-8');
+          fsyncSync(fd);
+          closeSync(fd);
+          fd = undefined;
+          hooks.beforePublish?.();
+          if (!stillOurs()) return undefined;
+          // The open app reads the list without this lock. On Windows a file
+          // that is being read cannot be replaced at that moment.
+          renamePathSyncRetrying(temporary, path, {
+            rename: renameSync,
+            delayMs: 20,
+          });
+          return next;
+        } finally {
+          if (fd !== undefined) closeSync(fd);
+          if (existsSync(temporary)) {
+            try {
+              unlinkSync(temporary);
+            } catch {
+              // best-effort cleanup only; never hide the primary write error
+            }
           }
         }
-      }
-    },
-    home,
-    { waitForLiveHolder: true },
+      },
+      home,
+      { waitForLiveHolder: true },
+    );
+  // Whoever took the lock may have saved something. Begin again: the revision
+  // then says whether this list may still be written.
+  for (let tries = 0; tries < PROFILE_STORE_WRITE_TRIES; tries += 1) {
+    const written = attempt();
+    if (written) return written;
+  }
+  throw Object.assign(
+    new Error(
+      `saved Station store is busy: ${lockPath(home)}. Retry after the other client finishes.`,
+    ),
+    { code: PROFILE_STORE_BUSY_CODE },
   );
 }
 
