@@ -1264,17 +1264,6 @@
     display: none;
   }
 
-  /* A Station chip that says its state needs the place of the logo and of
-     the page's name, which would be cut to a letter or two. Home stays in
-     the menu beside them. */
-  .app-toolbar:has(.app-toolbar__conn-state--said)
-    :is(
-      .app-toolbar__lockup,
-      .app-toolbar__breadcrumb.app-toolbar__breadcrumb
-    ) {
-    display: none;
-  }
-
   .app-toolbar
     .app-toolbar__breadcrumb--pane
     > .app-toolbar__breadcrumb-current {
@@ -2087,22 +2076,36 @@
   .app-toolbar__conn .app-toolbar__conn-label {
     display: none;
   }
-  /* With no word beside it, the triangle stands on the dot's 7px and reaches
-     into the space around it, so the row keeps its width. */
-  .app-toolbar__conn-notice--alone {
+  /* The triangle stands on the dot's 7px and reaches into the space around it,
+     so the row keeps its width. */
+  .app-toolbar__conn-notice {
     flex: 0 0 7px;
     min-width: 0;
   }
-  /* index.css hides a state's word on a phone; these states are said. The row
-     keeps its height: the wordmark gives up its place, then the words shorten,
-     and no button leaves the screen. */
-  .app-toolbar__actions:has(.app-toolbar__conn-state--said) {
-    flex-shrink: 1;
+  /* index.css hides a state's word on a phone; these states are said, always
+     whole. The chip keeps the word's room free while it has nothing to say, and
+     gives up its chevron when it does, so no button moves under a finger. */
+  .app-toolbar__conn:not(:has(.app-toolbar__conn-state--said)) {
+    margin-inline-start: 1.625rem;
+  }
+  .app-toolbar__conn:has(.app-toolbar__conn-state--said) {
+    min-inline-size: 4.375rem;
   }
   .app-toolbar__conn .app-toolbar__conn-state--said {
     display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  }
+  .app-toolbar__conn-state--said ~ .choice-caret {
+    display: none;
+  }
+  /* The page's name takes the room that is left. About eight letters, or none
+     of it: the maximum turns from "no limit" to 0 where the room gets smaller. */
+  .app-toolbar .app-toolbar__breadcrumb.app-toolbar__breadcrumb--pane {
+    flex-basis: 0;
+  }
+  .app-toolbar
+    :is(.app-toolbar__breadcrumb--pane, .app-toolbar__breadcrumb--project)
+    > :is(.app-toolbar__breadcrumb-link, .app-toolbar__breadcrumb-current) {
+    max-width: max(0px, calc((100% - 4em) * 999));
   }
 
   .composer-popover-overlay {
