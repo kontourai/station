@@ -11,8 +11,9 @@
 // `plan` judges the composed capture and prints `screens=<a,b>`: the failing
 // screens to capture again on the bare base. It prints
 // `unattributable=<reason>` when that cannot settle it: no screen-level
-// failure (a test-level assertion), a failing screen main does not have, or
-// more than --max failing screens (default 40, about four minutes of capture).
+// failure (a test-level assertion), or a failing screen main does not have.
+// Of more than --max failing screens (default 40, about four minutes of
+// capture) it names a sample; the plan file lists the others as `uncompared`.
 // A capture that is missing any of the requested screens or has unexpected
 // ones is an input error (below), said before anything in it is judged:
 // nothing tells whose fault the screens it never reached are. The plan file
@@ -24,7 +25,9 @@
 // base the same way. When the failures main does not have are all lazy chunk
 // downloads (chunkLoadFailure), it prints `verdict=infrastructure`: the job
 // stays red, but names chunk delivery rather than the pull request's layout.
-// Anything else is `verdict=pr`. "The same way" is the
+// With screens left uncompared neither of the two can be said: a sample that
+// main also fails is `verdict=sample`, lost chunks are `verdict=unattributed`,
+// and both stay red. Anything else is `verdict=pr`. "The same way" is the
 // screen plus the finding identity, and for a screen that did not render or
 // whose audit threw (identities `capture-failed`, `audit-error`,
 // `audit-missing`, which are constants) also its normalised error text; see
@@ -262,6 +265,29 @@ function incompleteFullCapture(capture) {
 }
 
 /**
+ * `max` of the failing screens. One for each different failure comes first, so
+ * that a failure only the pull request has is likely to be among them; the rest
+ * is spread evenly. The same failures always give the same sample.
+ */
+function sampleScreens(failures, screens, max) {
+  const byFailure = new Map();
+  for (const { screen, identity, signature } of failures) {
+    const kind = `${identity}\u0000${signature ?? ''}`;
+    byFailure.set(kind, [...(byFailure.get(kind) ?? []), screen]);
+  }
+  const sample = new Set();
+  for (const [first] of [...byFailure.values()].sort(
+    (a, b) => a.length - b.length,
+  ))
+    if (sample.size < max) sample.add(first);
+  const rest = screens.filter((name) => !sample.has(name));
+  const free = max - sample.size;
+  for (let index = 0; index < free; index++)
+    sample.add(rest[Math.floor((index * rest.length) / free)]);
+  return [...sample].sort();
+}
+
+/**
  * What to capture again on the base, from the composed capture's verdict.
  * Pure: `baseScreens` is the base's declared screen list.
  */
@@ -276,11 +302,12 @@ export function planAttribution(failures, baseScreens, max) {
   const absent = screens.filter((name) => !known.has(name));
   if (absent.length > 0)
     return { reason: `main has no screen named ${absent.join(', ')}` };
-  if (screens.length > max)
-    return {
-      reason: `${screens.length} failing screens exceed the attribution bound of ${max}`,
-    };
-  return { screens };
+  if (screens.length <= max) return { screens, uncompared: [] };
+  const sample = sampleScreens(failures, screens, max);
+  return {
+    screens: sample,
+    uncompared: screens.filter((name) => !sample.includes(name)),
+  };
 }
 
 /**
@@ -388,13 +415,36 @@ function runPlan(options) {
     .sort();
   writeFileSync(
     options.out,
-    `${JSON.stringify({ failures, screens: plan.screens ?? null, passing }, null, 2)}\n`,
+    `${JSON.stringify({ failures, screens: plan.screens ?? null, uncompared: plan.uncompared ?? [], passing }, null, 2)}\n`,
   );
   console.log(
     plan.screens
       ? `screens=${plan.screens.join(',')}`
       : `unattributable=${plan.reason}`,
   );
+  return 0;
+}
+
+/** A sample never excuses anything: it says what was compared, and stays red. */
+function reportSample(options, { verdict, alsoOnMain }, screens, uncompared) {
+  const others = `the other ${uncompared.length} failing screen(s) were not compared`;
+  const said =
+    verdict === 'main'
+      ? `Main at ${options['base-sha']} has this too on all ${screens.length} screens compared; ${others}.`
+      : `Main at ${options['base-sha']} does not have the lazy chunks that failed to download here, and ${others}, so nothing says whether this pull request caused the failures.`;
+  const lines = [
+    said,
+    ...listFailures(alsoOnMain).map((line) => `ALSO ON MAIN ${line}`),
+    ...uncompared.map((name) => `NOT COMPARED ${name}`),
+  ];
+  console.log(`::error title=Gallery compared a sample with main::${said}`);
+  for (const line of lines) console.log(line);
+  if (options.summary)
+    appendFileSync(
+      options.summary,
+      `\n### Gallery failure attribution\n\n${said}\n\n\`\`\`\n${lines.slice(1).join('\n')}\n\`\`\`\n`,
+    );
+  console.log(`verdict=${verdict === 'main' ? 'sample' : 'unattributed'}`);
   return 0;
 }
 
@@ -418,8 +468,15 @@ function runCompare(options) {
   const baseFailures = baseVerdict.failures.map((failure) =>
     failureKey(failure, root),
   );
-  const result = compareAttribution(plan.failures, baseFailures);
+  const uncompared = plan.uncompared ?? [];
+  const compared = new Set(plan.screens);
+  const result = compareAttribution(
+    plan.failures.filter(({ screen }) => compared.has(screen)),
+    baseFailures,
+  );
   const sha = options['base-sha'];
+  if (uncompared.length > 0 && result.verdict !== 'pr')
+    return reportSample(options, result, plan.screens, uncompared);
   const lines =
     result.verdict === 'infrastructure'
       ? [

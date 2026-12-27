@@ -2438,10 +2438,14 @@ request's layout (#5028). It is not excused, because a pull request that breaks
 a chunk's delivery fails the same way.
 So a break already on `main` does not turn unrelated
 PRs red, while breaking the same screen another way stays red. A crash or
-test-level assertion with no failing screen, a failing screen `main` lacks,
-more than 40 failing screens, an incomplete capture, or an attribution that
-cannot run also stays red; when a tool failed or the capture is incomplete, the
-verdict says the failure was not compared with `main` instead of naming the PR. A PR failure hidden behind an earlier failing
+test-level assertion with no failing screen, a failing screen `main` lacks, an
+incomplete capture, or an attribution that cannot run also stays red; when a
+tool failed or the capture is incomplete, the verdict says the failure was not
+compared with `main` instead of naming the PR. Of more than 40 failing screens
+the job compares 40, one for each different failure first. If `main` fails on
+all of them too, it stays red and says **Main has this too on all 40 screens
+compared**, with the number that was not compared; if `main` lacks one of the
+failures, that is the PR's. A PR failure hidden behind an earlier failing
 assertion in the same test is not seen until `main` is fixed, a different
 console error on an otherwise identical failure is not distinguished, and the
 excused screens get no pixel report. The base judge is authoritative for honest

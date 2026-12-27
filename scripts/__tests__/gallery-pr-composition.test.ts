@@ -18,6 +18,7 @@ import {
   normaliseFailureDetail,
   planAttribution,
 } from '../gallery-main-attribution.mjs';
+import { judge } from '../gallery-ui-findings.mjs';
 
 // Runs the PR Gallery job's own composition, attribution and verdict step
 // text under bash against disposable Git repositories, the way the hosted
@@ -491,6 +492,21 @@ describe('PR Gallery verdict', () => {
     expect(result.out).not.toContain('attribution: pr');
   });
 
+  it('stays red on a sample that main fails too, without blaming anybody', () => {
+    const result = verdict({
+      COMPOSE: 'success',
+      CAPTURE: 'success',
+      DIFF: 'success',
+      ASSERTIONS: 'failure',
+      ATTRIBUTION: 'sample',
+    });
+    expect(result.status, result.out).toBe(1);
+    expect(result.out).toContain(
+      `Main at ${sha} fails too on every screen compared with it, but not all failing screens were compared`,
+    );
+    expect(result.out).not.toContain('attribution: ');
+  });
+
   it('says when it excuses a failure, and which main', () => {
     const result = verdict({
       COMPOSE: 'success',
@@ -743,6 +759,66 @@ describe('PR Gallery attributes a failure main already has', () => {
     expect(result.summary).toContain(
       `ALSO ON MAIN child-chat-dark-390: capture-failed`,
     );
+  });
+
+  describe('with more failing screens than it compares', () => {
+    const names = Array.from({ length: 45 }, (_, index) => `s${index}`);
+    const overlap = 'hit-target:overlap:left-panel';
+    const sampled = (
+      composed: unknown[],
+      onMain: (name: string) => unknown = (name) => withFinding(name, overlap),
+    ) => {
+      const fixture = attributionFixture({
+        composed,
+        baseScreens: names,
+        baseCapture: '',
+        capture: 'success',
+      });
+      // Ask the real plan which screens it takes, as the step does.
+      const { screens } = planAttribution(
+        judge(
+          JSON.parse(
+            readFileSync(join(fixture.root, 'gallery/capture.json'), 'utf8'),
+          ),
+          { schemaVersion: 1, screens: {} },
+        ).failures,
+        names,
+        DEFAULT_MAX_SCREENS,
+      );
+      fixture.setBaseCapture(
+        manifest(screens?.map(onMain) ?? [], screens ?? []),
+      );
+      return fixture.run();
+    };
+
+    it('says that main has it too, how many it compared, and stays red', () => {
+      const result = sampled(names.map((name) => withFinding(name, overlap)));
+      expect(result.output, result.out).toBe('verdict=sample\n');
+      const said =
+        'has this too on all 40 screens compared; the other 5 failing screen(s) were not compared.';
+      expect(result.out).toContain(said);
+      expect(result.summary).toContain(said);
+      expect(result.summary.match(/NOT COMPARED s\d+/g)).toHaveLength(5);
+      expect(result.out).not.toContain('already on main');
+    });
+
+    it('still answers pr for a failure that only one screen has', () => {
+      const result = sampled(
+        names.map((name) =>
+          withFinding(name, name === 's33' ? 'overflow:document' : overlap),
+        ),
+      );
+      expect(result.output, result.out).toBe('verdict=pr\n');
+      expect(result.summary).toContain('INTRODUCED s33: overflow:document');
+    });
+
+    it('says nothing is known when main could not be captured', () => {
+      const result = sampled(
+        names.map((name) => withFinding(name, overlap)),
+        () => screen('home'),
+      );
+      expect(result.output, result.out).toBe('verdict=unattributed\n');
+    });
   });
 
   it('answers pr when the base renders the screen', () => {
@@ -1524,16 +1600,32 @@ describe('gallery-main-attribution decisions', () => {
     screen,
     identity,
   });
-  it('bounds the base capture and refuses one screen past it', () => {
+  it('bounds the base capture and compares a sample past the bound', () => {
     expect(DEFAULT_MAX_SCREENS).toBe(40);
     const names = Array.from({ length: 41 }, (_, index) => `s${index}`);
     const failures = names.map((name) => failure(name));
     expect(
       planAttribution(failures.slice(0, 40), names, DEFAULT_MAX_SCREENS),
-    ).toEqual({ screens: names.slice(0, 40).sort() });
-    expect(planAttribution(failures, names, DEFAULT_MAX_SCREENS)).toEqual({
-      reason: '41 failing screens exceed the attribution bound of 40',
-    });
+    ).toEqual({ screens: names.slice(0, 40).sort(), uncompared: [] });
+    const plan = planAttribution(failures, names, DEFAULT_MAX_SCREENS);
+    expect(plan.screens).toHaveLength(40);
+    expect(plan.uncompared).toHaveLength(1);
+    expect([...plan.screens, ...plan.uncompared].sort()).toEqual(
+      [...names].sort(),
+    );
+    expect(planAttribution(failures, names, DEFAULT_MAX_SCREENS)).toEqual(plan);
+  });
+
+  it('puts every different failure into the sample, the rarest first', () => {
+    const names = Array.from({ length: 90 }, (_, index) => `s${index}`);
+    const common = names.map((name) => failure(name, 'hit-target:left-panel'));
+    const rare = [failure('s57', 'overflow:document')];
+    const { screens } = planAttribution([...common, ...rare], names, 3);
+    expect(screens).toHaveLength(3);
+    expect(screens).toContain('s57');
+    expect(planAttribution([...common, ...rare], names, 1).screens).toEqual([
+      's57',
+    ]);
   });
 
   it('needs every failure on the base, and at least one failure', () => {

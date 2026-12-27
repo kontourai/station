@@ -506,6 +506,8 @@ jobs:
           case "${result##*$'\n'}" in
             verdict=main) ;;
             verdict=infrastructure) decide infrastructure ;;
+            verdict=sample) decide sample ;;
+            verdict=unattributed) decide unattributed ;;
             *) decide pr ;;
           esac
           # The diff step is skipped after a failed capture, so an excuse
@@ -603,6 +605,10 @@ jobs:
           fi
           if [[ "$ATTRIBUTION" == unattributed ]]; then
             echo "::error title=Gallery verdict::The Gallery failed, and the check could not compare it with main at ${BASE_SHA}, so nothing says whether this pull request caused it. The attribution step gives the reason."
+            exit 1
+          fi
+          if [[ "$ATTRIBUTION" == sample ]]; then
+            echo "::error title=Gallery verdict::Main at ${BASE_SHA} fails too on every screen compared with it, but not all failing screens were compared, so nothing says whether this pull request adds a failure. The attribution step lists both."
             exit 1
           fi
           echo "::error title=Gallery verdict::This pull request, merged into main at ${BASE_SHA}, fails the Gallery (attribution: ${ATTRIBUTION:-not run})."
