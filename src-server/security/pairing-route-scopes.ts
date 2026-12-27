@@ -6117,6 +6117,14 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
       method: 'DELETE',
       path: '/api/projects/repository-providers/github/sign-in',
     },
+    {
+      method: 'POST',
+      path: '/api/projects/repository-providers/github/sign-out',
+    },
+    {
+      method: 'GET',
+      path: '/api/projects/repository-providers/github/account',
+    },
     { method: 'GET', path: '/api/projects/repository-acquisitions/:id' },
     { method: 'POST', path: '/api/projects/repository-acquisitions/:id/retry' },
     {

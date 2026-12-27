@@ -45,7 +45,7 @@ else {
 `,
   );
   manager = new GitHubSignInManager({
-    signedIn: async () => has('signed-in'),
+    account: async () => (has('signed-in') ? 'maya' : null),
     gitReady: async () => true,
     gitKeepsOwn: async () => false,
     onlyForStation: async () => false,

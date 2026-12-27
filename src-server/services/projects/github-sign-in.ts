@@ -43,6 +43,8 @@ export const GITHUB_SIGN_IN_CODE_TIMEOUT_MS = 60_000;
 /** How often the right to sign in is asked again while the code waits. */
 export const GITHUB_SIGN_IN_ACCESS_CHECK_MS = 5_000;
 const GIT_SETUP_TIMEOUT_MS = 10_000;
+/** The tool also withdraws the sign-in at GitHub, over the network. */
+const SIGN_OUT_TIMEOUT_MS = 30_000;
 const OUTPUT_MAX_CHARS = 16 * 1024;
 
 // "! First copy your one-time code: 4F2A-91CD", or, with gh's clipboard
@@ -82,16 +84,24 @@ export async function gitKeepsOwnGitHubSignIn(): Promise<boolean | undefined> {
   });
 }
 
+interface Program {
+  file: string;
+  env: NodeJS.ProcessEnv;
+}
+
 export interface GitHubSignInDeps {
-  /** Asked afresh every time. `undefined`: GitHub could not be asked. */
-  signedIn: () => Promise<boolean | undefined>;
+  /**
+   * The active account, asked afresh every time. `null`: nobody is signed in.
+   * `undefined`: GitHub could not be asked.
+   */
+  account: () => Promise<string | null | undefined>;
   /** Git must be there: `gh` starts it, and a Mac without it opens a window. */
   gitReady: () => Promise<boolean>;
   /** `undefined`: the settings can't be read, so nothing is written there. */
   gitKeepsOwn: () => Promise<boolean | undefined>;
   /** Whether the tool is Station's own copy, which only Station uses. */
   onlyForStation: () => Promise<boolean>;
-  program: () => Promise<{ file: string; env: NodeJS.ProcessEnv } | undefined>;
+  program: () => Promise<Program | undefined>;
   spawn: typeof spawnSignInProgram;
   /** The remembered sign-in state elsewhere in Station is out of date. */
   changed: () => void;
@@ -103,7 +113,7 @@ export interface GitHubSignInDeps {
 function hostDeps(): GitHubSignInDeps {
   const catalog = new RepositoryProviderCatalog();
   return {
-    signedIn: () => catalog.signedInToGitHub(),
+    account: () => catalog.gitHubAccount(),
     gitReady: async () => (await readGitPresence()) === 'ready',
     gitKeepsOwn: gitKeepsOwnGitHubSignIn,
     onlyForStation: async () => {
@@ -141,6 +151,13 @@ interface Attempt {
   child?: DeviceCodeChildProcess;
   readonly timers: Set<() => void>;
 }
+
+export type GitHubSignOutResult =
+  | 'signed-out'
+  /** Another account is active than the one the person was asked about. */
+  | 'account-changed'
+  | 'not-allowed'
+  | 'failed';
 
 const live = ({ phase }: GitHubSignIn) =>
   phase === 'starting' || phase === 'awaiting-approval' || phase === 'checking';
@@ -212,6 +229,41 @@ export class GitHubSignInManager {
     return attempt?.record;
   }
 
+  /**
+   * Signs this account out in GitHub's tool, for everything on this computer
+   * that uses the tool. Newer versions withdraw it at GitHub first and keep it
+   * when that fails, so only the account's absence afterwards counts.
+   */
+  async signOut(
+    account: string,
+    isCurrent: () => boolean,
+  ): Promise<GitHubSignOutResult> {
+    this.cancel();
+    await this.#stopping;
+    // The tool asks Git to forget saved passwords, too; see `gitReady`.
+    if (!(await this.#deps.gitReady())) return 'failed';
+    const program = await this.#deps.program();
+    if (!program) return 'failed';
+    if ((await this.#deps.account()) !== account) return 'account-changed';
+    // Everything above waited, so who may is asked once more, here.
+    if (this.#closed || !isCurrent()) return 'not-allowed';
+    const args = ['auth', 'logout', '--hostname', 'github.com'];
+    const named = await this.#runTool(
+      program,
+      [...args, '--user', account],
+      SIGN_OUT_TIMEOUT_MS,
+    );
+    // Versions before 2.40 know one account only, and no such flag.
+    if (named.code !== 0 && /unknown flag: --user/.test(named.output)) {
+      if (!isCurrent()) return 'not-allowed';
+      await this.#runTool(program, args, SIGN_OUT_TIMEOUT_MS);
+    }
+    this.#deps.changed();
+    if ((await this.#deps.account()) === account) return 'failed';
+    this.#attempt = undefined;
+    return 'signed-out';
+  }
+
   /** For Station's shutdown: ends a live sign-in and starts no other. */
   close(): void {
     this.#closed = true;
@@ -222,7 +274,7 @@ export class GitHubSignInManager {
     // The tool of a cancelled sign-in may still be on its way out.
     await this.#stopping;
     if (this.#over(attempt)) return;
-    const signedIn = await this.#deps.signedIn();
+    const signedIn = Boolean(await this.#deps.account());
     if (this.#over(attempt)) return;
     if (!(await this.#deps.gitReady()))
       return this.#fail(attempt, 'git-missing');
@@ -261,7 +313,7 @@ export class GitHubSignInManager {
       phase: 'checking',
       expiresAt: attempt.record.expiresAt,
     };
-    if (!(await this.#deps.signedIn()))
+    if (!(await this.#deps.account()))
       return this.#fail(attempt, 'not-confirmed');
     if (this.#over(attempt)) return;
     await this.#letGitUseIt(program);
@@ -292,38 +344,47 @@ export class GitHubSignInManager {
    * never named there: Station lends it to its own clone and push instead. Failing here doesn't undo the sign-in: a clone
    * says itself when Git is refused.
    */
-  async #letGitUseIt(program: {
-    file: string;
-    env: NodeJS.ProcessEnv;
-  }): Promise<void> {
+  async #letGitUseIt(program: Program): Promise<void> {
     try {
       await this.#look();
       if (this.#gitKeepsOwn !== false || this.#onlyForStation) return;
-      const child = this.#deps.spawn(
-        program.file,
+      const { code } = await this.#runTool(
+        program,
         ['auth', 'setup-git', '--hostname', 'github.com'],
-        { env: program.env },
+        GIT_SETUP_TIMEOUT_MS,
       );
-      child.stdout?.resume();
-      child.stderr?.resume();
-      const code = await new Promise<number | null>((resolve, reject) => {
-        const stop = this.#deps.schedule(() => {
-          void child.stop().catch(() => undefined);
-          resolve(null);
-        }, GIT_SETUP_TIMEOUT_MS);
-        child.on('exit', (exitCode) => {
-          stop();
-          resolve(exitCode);
-        });
-        child.on('error', (error) => {
-          stop();
-          reject(error);
-        });
-      });
       if (code !== 0) throw new Error('ended without success');
     } catch {
       logger.warn('Git was not set up to use the GitHub sign-in');
     }
+  }
+
+  /** One short command of the tool. Its output is for this class only. */
+  #runTool(
+    program: Program,
+    args: readonly string[],
+    timeoutMs: number,
+  ): Promise<{ code: number | null; output: string }> {
+    const child = this.#deps.spawn(program.file, args, { env: program.env });
+    let output = '';
+    child.stdout?.on('data', () => {});
+    child.stderr?.on('data', (chunk: Buffer | string) => {
+      output = (output + chunk.toString()).slice(0, OUTPUT_MAX_CHARS);
+    });
+    return new Promise((resolve, reject) => {
+      const stop = this.#deps.schedule(() => {
+        void child.stop().catch(() => undefined);
+        resolve({ code: null, output });
+      }, timeoutMs);
+      child.on('exit', (code) => {
+        stop();
+        resolve({ code, output });
+      });
+      child.on('error', (error) => {
+        stop();
+        reject(error);
+      });
+    });
   }
 
   #complete(attempt: Attempt): void {

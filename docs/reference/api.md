@@ -1189,6 +1189,15 @@ account, not that the tool ended without an error. All three are for the operato
 in person, and a sign-in ends when its starter may no longer operate the Station.
 No answer carries a token.
 
+`GET /api/projects/repository-providers/github/account` answers `{"login": …}`: the
+account signed in on the Station's computer, or `null`; 503 when GitHub can't be asked.
+`POST /api/projects/repository-providers/github/sign-out` with `{"account": "<login>"}`
+signs that account out in the Station computer's `gh`, for everything there that uses
+the tool; newer versions also withdraw the sign-in at GitHub. It is for the operator in
+person. When another account is active, nothing is signed out and the answer is 409
+`github_account_changed`; when the account is still there afterwards, 503
+`github_sign_out_failed`.
+
 `POST /api/projects/repository-acquisitions` accepts
 `{requestId, sourceUrl, sourceRef?, subdirectory?, projectName?, parentDirectory?}`. Retain the UUID `requestId` across uncertain
 responses. The clone lies in `parentDirectory`, or in

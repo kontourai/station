@@ -128,17 +128,26 @@ function checkedRepository(
 export class RepositoryProviderCatalog {
   constructor(private readonly transport: Transport = hostTransport) {}
 
-  /** Whether the list would work. `undefined`: GitHub could not be asked. */
-  async signedInToGitHub(): Promise<boolean | undefined> {
+  /**
+   * The account the GitHub list is read with. `null`: nobody is signed in.
+   * `undefined`: GitHub could not be asked.
+   */
+  async gitHubAccount(): Promise<string | null | undefined> {
     try {
-      await this.transport('gh', ['api', 'user', '--hostname', 'github.com']);
-      return true;
+      const { stdout } = await this.transport('gh', [
+        'api',
+        'user',
+        '--hostname',
+        'github.com',
+      ]);
+      return userSchema.parse(JSON.parse(stdout)).login;
     } catch (error) {
-      return catalogFailure(error).code === 'repository_sign_in_required'
-        ? false
-        : undefined;
+      return catalogFailure(error).code === 'repository_catalog_unavailable'
+        ? undefined
+        : null;
     }
   }
+
   async list(
     provider: RepositoryProvider,
     page: number,
