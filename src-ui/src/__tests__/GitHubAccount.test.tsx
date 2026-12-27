@@ -80,7 +80,7 @@ const confirm = async (words: string) => {
   fireEvent.click(button);
 };
 const EVERYWHERE =
-  "This signs maya out of GitHub's tool everywhere on Kontour Station, in your terminals too.";
+  "This signs GitHub's tool out everywhere on Kontour Station.";
 
 test("with the person's own tool it says before the press that this reaches everywhere", async () => {
   const onSignedOut = open();
