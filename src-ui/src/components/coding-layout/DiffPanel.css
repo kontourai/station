@@ -52,11 +52,11 @@
 
 .diff-panel__reasons {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--k-space-2);
 }
 
 .diff-panel__reasons dt {
-  color: var(--text-primary);
+  color: var(--k-text);
 }
 
 .diff-panel__note--error {
