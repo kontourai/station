@@ -25,27 +25,58 @@ const tasksPath = (slug: string) => `${projectPath(slug)}/layouts/tasks`;
 export function InvitedHome() {
   const { navigate } = useNavigationActions();
   const [all, setAll] = useState(false);
-  const { ready, shared, more, total, nameOf, failed, retry } = useSharedWithMe(
-    all ? Number.POSITIVE_INFINITY : HOME_LIST_ROWS,
-  );
   const { feed, mentions, open } = usePersonMentions();
-  const waiting = mentions
-    .filter((item) => !readNotificationEnvelope(item)?.readAt)
-    .slice(0, HOME_LIST_ROWS);
+  const { ready, stands, lookNow, shared, more, total, nameOf, failed, retry } =
+    useSharedWithMe(
+      all ? Number.POSITIVE_INFINITY : HOME_LIST_ROWS,
+      () => void feed.refetch({ cancelRefetch: false }),
+    );
+  const waiting = mentions.filter(
+    (item) => !readNotificationEnvelope(item)?.readAt,
+  );
   useKeepTrying(failed, retry);
   useKeepTrying(feed.isError, () => void feed.refetch());
   const ownFailure = useOwnFailure(failed);
-  // Mentions that come after the Projects could be read stand below them.
-  const [above, setAbove] = useState<boolean>();
-  if (ready && above === undefined) setAbove(waiting.length > 0);
+  // The mentions that were there when the Projects could be read stand above
+  // them, and keep their rows until the next look. Those that come later wait
+  // behind the heading's button or, where none was there, below the Projects.
+  const [first, setFirst] = useState<{
+    look: number;
+    ids: readonly string[];
+  }>();
+  if (stands !== undefined && first?.look !== stands)
+    setFirst({
+      look: stands,
+      ids: waiting.slice(0, HOME_LIST_ROWS).map(({ id }) => id),
+    });
+  const [opened, setOpened] = useState<number>();
+  const standing = waiting.filter(({ id }) => first?.ids.includes(id));
+  const above = standing.length > 0;
+  const rows =
+    opened !== undefined && opened === first?.look
+      ? waiting
+      : above
+        ? standing
+        : waiting.slice(0, HOME_LIST_ROWS);
 
   const forYou = waiting.length > 0 && (
     <section aria-labelledby="home-for-you">
-      <h2 id="home-for-you">
-        For you <span className="invited-home__count">{waiting.length}</span>
-      </h2>
+      <div className="invited-home__heading">
+        <h2 id="home-for-you">
+          For you <span className="invited-home__count">{waiting.length}</span>
+        </h2>
+        {rows.length < waiting.length && (
+          <Button
+            variant="ghost"
+            tone="link"
+            onClick={() => setOpened(first?.look)}
+          >
+            Show all {waiting.length}
+          </Button>
+        )}
+      </div>
       <ul className="invited-home__card">
-        {waiting.map((item) => {
+        {rows.map((item) => {
           const project = nameOf(item.metadata?.projectSlug);
           return (
             <li key={item.id} className="invited-home__mention">
@@ -114,7 +145,10 @@ export function InvitedHome() {
                 <Button
                   variant="ghost"
                   tone="link"
-                  onClick={() => setAll(true)}
+                  onClick={() => {
+                    setAll(true);
+                    lookNow();
+                  }}
                 >
                   Show all {total}
                 </Button>

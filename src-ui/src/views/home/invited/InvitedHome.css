@@ -16,6 +16,17 @@
   font-weight: var(--st-w-strong);
   line-height: var(--st-leading-tight);
 }
+/* As high as a control, so a button that comes in moves nothing. */
+.invited-home__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-3);
+  margin-block-end: var(--k-space-2);
+}
+.invited-home__heading > h2 {
+  margin: 0;
+}
 .invited-home__count {
   color: var(--k-text-muted);
   font-weight: var(--st-w-medium);

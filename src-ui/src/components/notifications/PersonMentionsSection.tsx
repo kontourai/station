@@ -1,5 +1,6 @@
 import type { Notification } from '@kontourai/station-contracts/notification';
 import {
+  StationHttpError,
   useMarkPersonNotificationReadMutation,
   usePersonNotificationsQuery,
 } from '@kontourai/station-sdk';
@@ -33,7 +34,12 @@ export function usePersonMentions() {
   };
   const feed = usePersonNotificationsQuery(scope);
   const markRead = useMarkPersonNotificationReadMutation(scope);
-  const mentions = (base && !feed.isError ? (feed.data ?? []) : []).filter(
+  // A try that failed takes back nothing that was read, a refusal does.
+  const refused =
+    feed.isError &&
+    feed.error instanceof StationHttpError &&
+    [403, 404].includes(feed.error.status);
+  const mentions = (base && !refused ? (feed.data ?? []) : []).filter(
     (item) =>
       item.category === ROOM_MENTION_CATEGORY &&
       item.status === 'delivered' &&

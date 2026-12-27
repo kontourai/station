@@ -31,6 +31,44 @@ export function firstSharedTasks(tasks: readonly ProjectSharedTaskSummary[]) {
   };
 }
 
+/** What stands under a Project until the next look, by the share ids. */
+export interface StandingTasks {
+  shown: readonly string[];
+  known: readonly string[];
+  /** The way to all of them has a row. */
+  all: boolean;
+}
+
+export function standNow(
+  tasks: readonly ProjectSharedTaskSummary[],
+): StandingTasks {
+  const { shown, all } = firstSharedTasks(tasks);
+  return {
+    shown: shown.map(({ shareId }) => shareId),
+    known: tasks.map(({ shareId }) => shareId),
+    all: all !== undefined,
+  };
+}
+
+/**
+ * The newest answer in the places of the first one: a Task keeps its row
+ * whatever its state becomes, one that is no longer shared leaves, and one
+ * that was added is only counted.
+ */
+export function tasksInPlace(
+  tasks: readonly ProjectSharedTaskSummary[],
+  standing: StandingTasks,
+) {
+  const byId = new Map(tasks.map((task) => [task.shareId, task]));
+  return {
+    shown: standing.shown.flatMap((id) => byId.get(id) ?? []),
+    all: standing.all ? tasks.length : undefined,
+    added: tasks.filter(
+      (task) => isOpen(task) && !standing.known.includes(task.shareId),
+    ).length,
+  };
+}
+
 /** "New in #general", or in how many channels. */
 export function newIn(channels: readonly string[]): string | undefined {
   if (channels.length === 0) return undefined;
