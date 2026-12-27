@@ -2266,7 +2266,7 @@ test('the explained failure and the redacted scheduler notice offer their own st
   );
 });
 
-test('an automation that needs a decision is under Needs you, with its reason and its page', () => {
+test('an automation that needs a decision is under Needs attention, with its reason and its page', () => {
   attention.items = [
     {
       id: 'automation-stopped:job-1',
@@ -2280,15 +2280,22 @@ test('an automation that needs a decision is under Needs you, with its reason an
     },
   ];
   mount();
-  const needsYou = within(screen.getByRole('region', { name: /^Needs you/ }));
-  expect(needsYou.getByText('Opening hours note')).toBeTruthy();
-  expect(needsYou.getByText(/wanted to run a command/)).toBeTruthy();
   expect(
-    needsYou
-      .getByRole('link', { name: 'View automation' })
-      .getAttribute('href'),
+    screen
+      .getByRole('tab', { name: /^Needs attention/ })
+      .getAttribute('aria-selected'),
+  ).toBe('true');
+  expect(
+    screen.getByRole('button', { name: 'Opening hours note', exact: true }),
+  ).toBeTruthy();
+  const detail = within(
+    screen.getByRole('region', { name: 'Notification details' }),
+  );
+  expect(detail.getByText(/wanted to run a command/)).toBeTruthy();
+  expect(
+    detail.getByRole('link', { name: 'View automation' }).getAttribute('href'),
   ).toBe('/automations?job=opening-hours&run=run-1');
-  expect(needsYou.queryByRole('button', { name: /Mark done/ })).toBeNull();
+  expect(detail.queryByRole('button', { name: /Mark done/ })).toBeNull();
 });
 
 test('a failure Station names for this reader opens its own automation', () => {
@@ -2304,10 +2311,17 @@ test('a failure Station names for this reader opens its own automation', () => {
     }),
   ];
   mount();
-  expect(screen.getByText('Opening hours note')).toBeTruthy();
-  expect(screen.getByText('The model is overloaded.')).toBeTruthy();
+  // A settled failure is an update: under Activity, opened from its row.
+  fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Opening hours note', exact: true }),
+  );
+  const detail = within(
+    screen.getByRole('region', { name: 'Notification details' }),
+  );
+  expect(detail.getByText('The model is overloaded.')).toBeTruthy();
   expect(
-    screen.getByRole('link', { name: 'View automation' }).getAttribute('href'),
+    detail.getByRole('link', { name: 'View automation' }).getAttribute('href'),
   ).toBe('/automations?job=opening-hours&run=run-1');
 });
 
