@@ -84,6 +84,12 @@ async function setup(
   return { stub, service, ports };
 }
 
+/**
+ * A sign-in is over once its credential is on disk. On Windows that write alone
+ * can take most of a second, and how long it takes is not what is tested.
+ */
+const STORED = { timeout: 15_000 };
+
 /** What the portal hands back: the redirect target, from the sign-in link. */
 function portalTarget(authorizationUrl: string) {
   const url = new URL(authorizationUrl);
@@ -135,8 +141,9 @@ describe('Kiro social sign-in against a stub portal and service', () => {
     );
     expect(page.status).toBe(200);
     expect(page.text).toContain('Signed in');
-    await vi.waitFor(() =>
-      expect(service.login(SCOPE)?.phase).toBe('completed'),
+    await vi.waitFor(
+      () => expect(service.login(SCOPE)?.phase).toBe('completed'),
+      STORED,
     );
 
     const exchange = stub.requests.find((r) => r.path === '/oauth/token');
@@ -175,11 +182,13 @@ describe('Kiro social sign-in against a stub portal and service', () => {
       port,
       `/signin/callback?login_option=github&code=c&state=${state}`,
     );
-    await vi.waitFor(() =>
-      expect(service.status(SCOPE).identity).toEqual({
-        kind: 'social',
-        provider: 'github',
-      }),
+    await vi.waitFor(
+      () =>
+        expect(service.status(SCOPE).identity).toEqual({
+          kind: 'social',
+          provider: 'github',
+        }),
+      STORED,
     );
     expect(
       stub.requests.find((r) => r.path === '/oauth/token')?.body.redirect_uri,
@@ -210,10 +219,14 @@ describe('Kiro social sign-in against a stub portal and service', () => {
       port,
       `/oauth/callback?login_option=google&code=c&state=${state}`,
     );
-    await vi.waitFor(() =>
-      expect(service.login(SCOPE)?.phase).toBe('completed'),
+    await vi.waitFor(
+      () => expect(service.login(SCOPE)?.phase).toBe('completed'),
+      STORED,
     );
-    await vi.waitFor(async () => expect(await accepting(port)).toBe(false));
+    await vi.waitFor(
+      async () => expect(await accepting(port)).toBe(false),
+      STORED,
+    );
   });
 
   test('only the callback paths are answered: a stray path is ignored, this sign-in on a wrong path fails it', async () => {
@@ -229,15 +242,20 @@ describe('Kiro social sign-in against a stub portal and service', () => {
         )
       ).status,
     ).toBe(404);
-    await vi.waitFor(() =>
-      expect(service.login(SCOPE)).toMatchObject({
-        phase: 'failed',
-        failure: 'refused',
-      }),
+    await vi.waitFor(
+      () =>
+        expect(service.login(SCOPE)).toMatchObject({
+          phase: 'failed',
+          failure: 'refused',
+        }),
+      STORED,
     );
     expect(service.login(SCOPE)?.reason).toContain('does not listen on');
     expect(stub.requests).toEqual([]);
-    await vi.waitFor(async () => expect(await accepting(port)).toBe(false));
+    await vi.waitFor(
+      async () => expect(await accepting(port)).toBe(false),
+      STORED,
+    );
   });
 
   test('the portal reporting an error ends the sign-in as refused', async () => {
@@ -247,12 +265,14 @@ describe('Kiro social sign-in against a stub portal and service', () => {
       port,
       `/oauth/callback?error=access_denied&state=${state}`,
     );
-    await vi.waitFor(() =>
-      expect(service.login(SCOPE)).toMatchObject({
-        phase: 'failed',
-        failure: 'refused',
-        reason: "Kiro's sign-in page refused the sign-in: access_denied",
-      }),
+    await vi.waitFor(
+      () =>
+        expect(service.login(SCOPE)).toMatchObject({
+          phase: 'failed',
+          failure: 'refused',
+          reason: "Kiro's sign-in page refused the sign-in: access_denied",
+        }),
+      STORED,
     );
     expect(stub.requests).toEqual([]);
   });
@@ -291,21 +311,29 @@ describe('Kiro social sign-in against a stub portal and service', () => {
     const { stub, service } = await setup({ timeoutMs: 150 });
     const { port } = await startSocial(service);
     expect(await accepting(port)).toBe(true);
-    await vi.waitFor(() =>
-      expect(service.login(SCOPE)).toMatchObject({
-        phase: 'failed',
-        failure: 'expired',
-      }),
+    await vi.waitFor(
+      () =>
+        expect(service.login(SCOPE)).toMatchObject({
+          phase: 'failed',
+          failure: 'expired',
+        }),
+      STORED,
     );
     expect(stub.requests).toEqual([]);
-    await vi.waitFor(async () => expect(await accepting(port)).toBe(false));
+    await vi.waitFor(
+      async () => expect(await accepting(port)).toBe(false),
+      STORED,
+    );
   });
 
   test('cancelling closes the listener and keeps nothing', async () => {
     const { service } = await setup();
     const { port } = await startSocial(service);
     expect(service.cancelLogin(SCOPE)?.phase).toBe('cancelled');
-    await vi.waitFor(async () => expect(await accepting(port)).toBe(false));
+    await vi.waitFor(
+      async () => expect(await accepting(port)).toBe(false),
+      STORED,
+    );
     expect(service.login(SCOPE)?.phase).toBe('cancelled');
   });
 
@@ -318,12 +346,14 @@ describe('Kiro social sign-in against a stub portal and service', () => {
       port,
       `/oauth/callback?login_option=google&code=c&state=${state}`,
     );
-    await vi.waitFor(() =>
-      expect(service.login(SCOPE)).toMatchObject({
-        phase: 'failed',
-        failure: 'refused',
-        reason: 'Kiro did not accept the sign-in: HTTP 401 invalid_grant',
-      }),
+    await vi.waitFor(
+      () =>
+        expect(service.login(SCOPE)).toMatchObject({
+          phase: 'failed',
+          failure: 'refused',
+          reason: 'Kiro did not accept the sign-in: HTTP 401 invalid_grant',
+        }),
+      STORED,
     );
     expect(service.status(SCOPE).state).toBe('signed-out');
   });
@@ -337,7 +367,10 @@ describe('Kiro social sign-in against a stub portal and service', () => {
       port,
       `/oauth/callback?login_option=google&code=c&state=${state}`,
     );
-    await vi.waitFor(() => expect(service.login(SCOPE)?.phase).toBe('failed'));
+    await vi.waitFor(
+      () => expect(service.login(SCOPE)?.phase).toBe('failed'),
+      STORED,
+    );
     expect(service.status(SCOPE).state).toBe('signed-out');
   });
 
@@ -356,8 +389,9 @@ describe('Kiro social sign-in against a stub portal and service', () => {
       port,
       `/oauth/callback?login_option=google&code=c&state=${state}`,
     );
-    await vi.waitFor(() =>
-      expect(service.login(SCOPE)?.phase).toBe('completed'),
+    await vi.waitFor(
+      () => expect(service.login(SCOPE)?.phase).toBe('completed'),
+      STORED,
     );
 
     now += 9 * 60 * 1000;
@@ -552,8 +586,10 @@ describe('Kiro social sign-in against a stub portal and service', () => {
       port,
       `/oauth/callback?login_option=google&code=c&state=${state}`,
     );
-    await vi.waitFor(() =>
-      expect(stub.requests.some((r) => r.path === '/oauth/token')).toBe(true),
+    await vi.waitFor(
+      () =>
+        expect(stub.requests.some((r) => r.path === '/oauth/token')).toBe(true),
+      STORED,
     );
     await service.removeConnection(SCOPE.connectionId);
     await new Promise((resolve) => setTimeout(resolve, 700));
