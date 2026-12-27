@@ -502,8 +502,7 @@ function NewProjectFrame({
     !recovering &&
     (clone?.cloning || clone?.interrupted || creatingCloneProject);
   // A retained creation record can appear while the live clone is publishing its project.
-  const showLiveSteps =
-    liveSteps || (creatingCloneProject && !submission.hasCreatedProject);
+  const showLiveSteps = liveSteps || creatingCloneProject;
   const showRecovery = recovering && !showLiveSteps;
   const title = showRecovery
     ? recoveredName
