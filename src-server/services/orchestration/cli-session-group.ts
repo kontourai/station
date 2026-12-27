@@ -17,6 +17,7 @@ import {
   readJsonFile,
 } from '@kontourai/station-shared/json-file-storage';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
+import { verifyWindowsPrivateTree } from '@kontourai/station-shared/windows-file-security';
 import { z } from 'zod/v3';
 import { buildSyntheticTrustBundle } from '../evidence/trust-bundle.js';
 
@@ -148,7 +149,10 @@ const digest = (value: unknown) =>
 const MAX_BYTES = 1024 * 1024;
 
 export class CliSessionGroupUnavailable extends Error {
-  constructor(readonly code: string) {
+  constructor(
+    readonly code: string,
+    readonly reason?: 'windows-folder-permissions',
+  ) {
     super(code);
     this.name = 'CliSessionGroupUnavailable';
   }
@@ -198,6 +202,20 @@ export class CliSessionGroups<T> {
       warn?(message: string, meta?: Record<string, unknown>): void;
     },
   ) {
+    if (process.platform === 'win32') {
+      try {
+        const runtime = join(home, 'runtime');
+        mkdirSync(runtime, { recursive: true });
+        this.root = join(runtime, 'cli-session-groups');
+        verifyWindowsPrivateTree(this.root, 'replace-empty');
+        return;
+      } catch {
+        throw new CliSessionGroupUnavailable(
+          'group_storage_unavailable',
+          'windows-folder-permissions',
+        );
+      }
+    }
     this.root = join(realpathSync(home), 'runtime', 'cli-session-groups');
     mkdirSync(this.root, { recursive: true, mode: 0o700 });
     const stat = lstatSync(this.root);

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { closeSync, existsSync } from 'node:fs';
+import { closeSync, existsSync, readdirSync, rmdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, parse, resolve } from 'node:path';
 import { fsyncDirectorySync } from './fs-windows-compat.js';
@@ -472,13 +472,19 @@ export function isWindowsFixedDrive(root: string): boolean {
 /** Create with the final DACL, never repair or take ownership of a pre-existing directory. */
 export function verifyWindowsPrivateTree(
   directory: string,
-  create = false,
+  create: boolean | 'replace-empty' = false,
 ): void {
   if (create) {
     const parents = retainAncestors(directory);
     try {
       const { functions } = api();
       const descriptor = privateAttributes(true);
+      if (create === 'replace-empty' && existsSync(directory)) {
+        // A previous setup attempt may have left an empty folder. Only
+        // remove an empty, plain directory while its parents are held.
+        assertNoReparse(directory);
+        if (readdirSync(directory).length === 0) rmdirSync(directory);
+      }
       if (!functions.CreateDirectoryW(directory, descriptor.attributes)) {
         const error = functions.GetLastError();
         if (error !== 183)
