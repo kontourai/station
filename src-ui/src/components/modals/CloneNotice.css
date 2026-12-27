@@ -5,8 +5,6 @@
 .clone-notice {
   /* It has a ground of its own, so its words keep off the edge. */
   --empty-inset: var(--st-row-x);
-  /* It has a ground of its own, so its words keep off the edge. */
-  --empty-inset: var(--st-row-x);
   border: 1px solid var(--st-danger-ink);
   border-radius: var(--k-radius-md);
   background: var(--k-negative-soft);
