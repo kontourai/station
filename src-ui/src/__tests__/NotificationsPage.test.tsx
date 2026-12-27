@@ -2453,7 +2453,7 @@ test('a session reader without sign-in authority can open the chat', () => {
     }),
   ];
   mount();
-  expect(screen.queryByRole('link', { name: 'Sign in to Codex' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Sign in to Codex' })).toBeNull();
   expect(screen.getByRole('link', { name: 'Open chat' })).toBeTruthy();
 });
 
