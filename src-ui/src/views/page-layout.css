@@ -107,14 +107,30 @@
   outline: none;
 }
 
+/* The title stands at the same height whatever is beside it: no button, one or
+   several, with or without a sentence under it. Its line is as high as a
+   button, and the header gives that extra back at its own edges. */
 .page-section__header {
+  --head-control: max(var(--touch-target-min, 0px), var(--st-control-h));
+  --head-slack: calc(
+    (var(--head-control) - var(--st-heading) * var(--st-leading-tight)) /
+    2
+  );
+  /* A button keeps 8px to the card's edge. */
+  --head-edge: max(var(--st-card-pad) - var(--head-slack), var(--k-space-2));
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--k-space-1) var(--k-space-3);
-  padding: var(--st-card-pad) var(--page-section-inset);
+  padding: var(--head-edge) var(--page-section-inset);
   border-bottom: 1px solid var(--border-primary);
+}
+.page-section__header:has(.page-section__description) {
+  padding-block-end: var(--st-card-pad);
+}
+.page-section__header:has(.page-section__eyebrow) {
+  padding-block-start: var(--st-card-pad);
 }
 
 .page-section__heading {
@@ -134,7 +150,8 @@
   & > .page-section__heading > .page-section__description {
     order: 1;
     flex-basis: 100%;
-    margin-block-start: 0;
+    /* The row gap above it is this header's, and the button's edge is there. */
+    margin-block-start: calc(-1 * var(--k-space-1));
     max-width: none;
     padding-inline-end: max(0px, 100% - 68ch);
     box-sizing: border-box;
@@ -145,7 +162,6 @@
 }
 
 .page-section__eyebrow {
-  margin-bottom: 0.35rem;
   color: var(--accent-primary);
   font-family: var(--font-mono);
   font-size: var(--k-text-sm);
@@ -158,6 +174,7 @@
    (Settings, a Project's settings, the account pages) does not restate it. */
 .page-section__title {
   margin: 0;
+  padding-block: var(--head-slack, 0px);
   color: var(--text-primary);
   font-size: var(--st-heading);
   font-weight: var(--st-w-strong);
@@ -166,14 +183,20 @@
 
 .page-section__description {
   max-width: 68ch;
-  margin: 0.35rem 0 0;
+  margin: 0;
   color: var(--text-muted);
   font-size: var(--st-body);
   line-height: 1.5;
 }
 
+/* Under a title without a button beside it, the sentence comes closer. */
+.page-section__heading > .page-section__title + .page-section__description {
+  margin-block-start: calc(0.35rem - var(--head-slack, 0px));
+}
+
 .page-section__actions {
   display: flex;
+  min-height: var(--head-control);
   align-items: center;
   flex-wrap: wrap;
   gap: var(--k-space-2);
@@ -217,6 +240,20 @@
 .page-section--embedded > .page-section__body {
   padding: 0;
   border: 0;
+}
+/* Without a padding of its own the title starts at the frame's edge, and a
+   button beside it reaches a little over that. */
+:is(.page-section--embedded, .settings__section)
+  > .page-section__header:has(.page-section__title):not(
+    :has(.page-section__eyebrow)
+  ) {
+  margin-block-start: calc(-1 * var(--head-slack));
+}
+:is(.page-section--embedded, .settings__section)
+  > .page-section__header:not(
+    :has(.page-section__actions, .page-section__description)
+  ) {
+  margin-block-end: calc(-1 * var(--head-slack));
 }
 .page-section--embedded > .page-section__body:not(:empty) {
   padding-block-start: var(--k-space-3);

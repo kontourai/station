@@ -11,10 +11,18 @@
   flex: 1 1 5rem;
   max-width: max-content;
 }
-/* A trailing action (Open room) sits on the name's row, not centered
-   against the name and topic together. */
+/* Who is here, the views and a trailing action (Open room) share the middle
+   line of the name's row, not of the name and topic together. */
 .project-room__header:has(> .project-room__title .room-channel) {
+  --room-name-row: max(var(--touch-target-min, 0px), var(--st-control-h));
   align-items: flex-start;
+
+  & > :not(.project-room__title, .button) {
+    min-height: var(--room-name-row);
+  }
+  & > .button {
+    margin-block: calc((var(--room-name-row) - var(--st-control-h-sm)) / 2);
+  }
 }
 .room-channel {
   display: flex;
@@ -51,8 +59,11 @@
   letter-spacing: inherit;
   color: var(--k-text);
 }
+.room-channel__static {
+  min-height: var(--room-name-row, 0px);
+}
 .room-channel__trigger {
-  min-height: 44px;
+  min-height: var(--room-name-row, 44px);
   /* The hover wash extends past the text; the text stays on the content edge. */
   margin-inline-start: calc(-1 * var(--k-space-2));
   padding: 0 var(--k-space-2);

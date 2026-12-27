@@ -213,6 +213,87 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
     },
   );
 
+  test.each([390, 1440])(
+    'every card’s title stands at one height, whatever its header holds, at %ipx',
+    async (width) => {
+      const button = (label: string, small = false) => (
+        <button
+          type="button"
+          className={`button button--secondary button--${small ? 'small' : 'md'}`}
+        >
+          {label}
+        </button>
+      );
+      const text = 'Checked today';
+      const { container, unmount } = render(
+        <>
+          <PageSection title="Alone">Text</PageSection>
+          <PageSection title="Text" description={text}>
+            Text
+          </PageSection>
+          <PageSection title="Small button" actions={button('Add', true)}>
+            Text
+          </PageSection>
+          <PageSection title="Button" actions={button('Check again')}>
+            Text
+          </PageSection>
+          <PageSection
+            title="Two"
+            description={text}
+            actions={
+              <>
+                {button('Check again')}
+                {button('Fix with an agent')}
+              </>
+            }
+          >
+            Text
+          </PageSection>
+          <PageSection title={LONG} actions={button('Change')}>
+            Text
+          </PageSection>
+        </>,
+      );
+      const html = container.innerHTML;
+      unmount();
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      try {
+        await page.setContent(
+          `<!doctype html><style>${css}</style><body style="margin:0;padding:16px">${html}</body>`,
+        );
+        const cards = await page.$$eval('.page-section', (all) =>
+          all.map((card) => {
+            const title = card.querySelector('.page-section__title') as Element;
+            const range = document.createRange();
+            range.selectNodeContents(title);
+            const line = range.getClientRects()[0];
+            const button = card
+              .querySelector('.page-section__actions button')
+              ?.getBoundingClientRect();
+            return {
+              title: line.top - card.getBoundingClientRect().top,
+              // A button that found no room beside the title stands under it.
+              off:
+                button && button.top < line.bottom
+                  ? Math.abs(
+                      (button.top + button.bottom) / 2 -
+                        (line.top + line.bottom) / 2,
+                    )
+                  : 0,
+            };
+          }),
+        );
+        expect(cards).toHaveLength(6);
+        for (const card of cards) {
+          expect(card.title).toBeCloseTo(cards[0].title, 0);
+          expect(card.off).toBeLessThanOrEqual(1);
+        }
+      } finally {
+        await page.close();
+      }
+    },
+  );
+
   test('an error’s mark stands on the danger tint, whichever stylesheet comes last', async () => {
     const { container, unmount } = render(
       <>
