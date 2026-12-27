@@ -228,6 +228,13 @@ test.describe('delivery recovery in the dock', () => {
     await composer.fill(sent);
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect.poll(() => streams.length).toBe(2);
+    // The chat list says that the turn is open, and no event will say that it
+    // ended: the page has to ask again by itself until the list does.
+    await page.waitForResponse(
+      async (response) =>
+        response.url().includes('/api/orchestration/sessions/read-model') &&
+        (await response.text()).includes('"openTurn"'),
+    );
     streams[1]!.stream.text('The follow-up ran once.');
     streams[1]!.stream.finish();
     const trigger = page.getByRole('button', {
