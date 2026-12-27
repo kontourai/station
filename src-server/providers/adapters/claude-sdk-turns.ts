@@ -97,6 +97,12 @@ export interface ClaudeSdkTurnLedger {
   followUpFactPending?: boolean;
   /** Steer uuid → the turn it was steered into. */
   steers: Map<string, string>;
+  /**
+   * #6859: steers Claude has not taken yet. One leaves when its `started`
+   * arrives, when its turn ends, or, for a CLI without lifecycle messages,
+   * at the next tool-round boundary, where Claude takes queued input.
+   */
+  unreadSteers: Set<string>;
 }
 
 export interface ClaudeSdkTurnState {
@@ -190,6 +196,7 @@ function claudeSdkTurns(record: ClaudeSdkTurnState): ClaudeSdkTurnLedger {
     startedAwaitingInit: false,
     providerTurnPending: false,
     steers: new Map(),
+    unreadSteers: new Set(),
   };
   return record.sdkTurns;
 }
@@ -376,7 +383,43 @@ export function recordClaudeSteer(
   steerUuid: string,
   turnId: string,
 ): void {
-  claudeSdkTurns(record).steers.set(steerUuid, turnId);
+  const ledger = claudeSdkTurns(record);
+  ledger.steers.set(steerUuid, turnId);
+  ledger.unreadSteers.add(steerUuid);
+}
+
+/** The newest steer into the running turn that is still waiting to be read. */
+export function unreadClaudeSteer(
+  record: ClaudeSdkTurnState,
+): { uuid: string; turnId: string } | undefined {
+  const ledger = record.sdkTurns;
+  const running = ledger?.running;
+  if (!ledger?.unreadSteers.size || !running || running.stopRequested)
+    return undefined;
+  const uuid = [...ledger.unreadSteers]
+    .filter((steer) => ledger.steers.get(steer) === running.turnId)
+    .at(-1);
+  return uuid === undefined ? undefined : { uuid, turnId: running.turnId };
+}
+
+/** Whether a Stop named this turn, also after its entry closed. */
+export function claudeTurnStopRequested(
+  record: ClaudeSdkTurnState,
+  turnId: string,
+): boolean {
+  return record.sdkTurns?.stoppedTurnIds?.has(turnId) === true;
+}
+
+/** Every call of a tool round ended: an older CLI takes queued input here. */
+export function observeClaudeToolRoundBoundary(
+  record: ClaudeSdkTurnState,
+  turnId: string | undefined,
+): void {
+  const ledger = record.sdkTurns;
+  if (!ledger || ledger.lifecycleMessages) return;
+  // A call can report after its own turn ended; that ends no later round.
+  for (const steer of ledger.unreadSteers)
+    if (ledger.steers.get(steer) === turnId) ledger.unreadSteers.delete(steer);
 }
 
 /**
@@ -516,6 +559,7 @@ function startCommand(context: ClaudeSdkTurnContext, uuid: string): true {
   const { record } = context;
   const ledger = claudeSdkTurns(record);
   ledger.providerTurnPending = false;
+  ledger.unreadSteers.delete(uuid);
   const steeredInto = ledger.steers.get(uuid);
   if (steeredInto !== undefined) {
     // Kept until its turn settles: the steer's uuid also names the frames
@@ -581,6 +625,7 @@ export function observeClaudeCommandLifecycle(
   if (lifecycle.state === 'cancelled') {
     withdrawQueuedClaudeTurn(context, lifecycle.command_uuid, 'cancelled');
     ledger.steers.delete(lifecycle.command_uuid);
+    ledger.unreadSteers.delete(lifecycle.command_uuid);
   }
 }
 
@@ -711,6 +756,7 @@ export function settleClaudeResultTarget(
   for (const [steerUuid, turnId] of ledger.steers) {
     if ([...ended].some((turn) => turn.turnId === turnId)) {
       ledger.steers.delete(steerUuid);
+      ledger.unreadSteers.delete(steerUuid);
     }
   }
   if (ledger.running && ended.has(ledger.running)) {
@@ -791,6 +837,7 @@ export function clearClaudeSdkTurns(
   endQueuedClaudeTurns(context);
   const ledger = claudeSdkTurns(context.record);
   ledger.steers.clear();
+  ledger.unreadSteers.clear();
   ledger.startedAwaitingInit = false;
   ledger.providerTurnPending = false;
   setRunning(context.record, undefined);

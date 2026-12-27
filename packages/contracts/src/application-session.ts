@@ -5,6 +5,11 @@ export const APPLICATION_SESSION_VERSION =
   'station.application-session/v1' as const;
 export const ACCOUNT_AUTHENTICATION_FAILURE_HEADER =
   'X-Station-Authentication-Failure' as const;
+/** On a page's write: the person its Station last confirmed. A guard against mix-ups, never proof. */
+export const WRITTEN_FOR_HEADER = 'X-Station-Written-For' as const;
+/** 409: somebody else is here now, and nothing was done. */
+export const WRITTEN_FOR_SOMEBODY_ELSE_CODE =
+  'written_for_somebody_else' as const;
 export const APPLICATION_SESSION_BASE_PATH =
   '/api/account-auth/continuations' as const;
 export const APPLICATION_SESSION_HEADER =

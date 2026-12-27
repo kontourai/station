@@ -1,0 +1,153 @@
+{
+  "revision": "95095240a2c39f11d10cc435e45a0869e6c840be",
+
+  "notes": [
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Corrected: a credential profile's own environment cannot hold a credential, so only the connection's counts. Checked against validateCredentialProfileEnv in connection-env.ts.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"shutdown() now also tells adapters that were replaced but still own a session that a shutdown has begun. As before, none of the citing pages describes the order inside shutdown().","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The saved account rule also covers other spellings of a variable on Windows, and the shutdown grace passes a shorter kill confirmation. The passages in connections.md and approval-posture-server-ordered.md hold; no other citing page describes either.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The saved account rule also covers other spellings of a variable on Windows, and the shutdown grace passes a shorter kill confirmation. The passages in connections.md and approval-posture-server-ordered.md hold; no other citing page describes either.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The saved account rule also covers other spellings of a variable on Windows, and the shutdown grace passes a shorter kill confirmation. The passages in connections.md and approval-posture-server-ordered.md hold; no other citing page describes either.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"The saved account rule also covers other spellings of a variable on Windows, and the shutdown grace passes a shorter kill confirmation. The passages in connections.md and approval-posture-server-ordered.md hold; no other citing page describes either.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"The saved account rule also covers other spellings of a variable on Windows, and the shutdown grace passes a shorter kill confirmation. The passages in connections.md and approval-posture-server-ordered.md hold; no other citing page describes either.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The saved account rule also covers other spellings of a variable on Windows, and the shutdown grace passes a shorter kill confirmation. The passages in connections.md and approval-posture-server-ordered.md hold; no other citing page describes either.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The saved account rule also covers other spellings of a variable on Windows, and the shutdown grace passes a shorter kill confirmation. The passages in connections.md and approval-posture-server-ordered.md hold; no other citing page describes either.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"The saved account rule also covers other spellings of a variable on Windows, and the shutdown grace passes a shorter kill confirmation. The passages in connections.md and approval-posture-server-ordered.md hold; no other citing page describes either.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The saved account rule also covers other spellings of a variable on Windows, and the shutdown grace passes a shorter kill confirmation. The passages in connections.md and approval-posture-server-ordered.md hold; no other citing page describes either.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The saved account rule also covers other spellings of a variable on Windows, and the shutdown grace passes a shorter kill confirmation. The passages in connections.md and approval-posture-server-ordered.md hold; no other citing page describes either.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"The saved account rule also covers other spellings of a variable on Windows, and the shutdown grace passes a shorter kill confirmation. The passages in connections.md and approval-posture-server-ordered.md hold; no other citing page describes either.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The saved account rule also covers other spellings of a variable on Windows, and the shutdown grace passes a shorter kill confirmation. The passages in connections.md and approval-posture-server-ordered.md hold; no other citing page describes either.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The saved account rule also covers other spellings of a variable on Windows, and the shutdown grace passes a shorter kill confirmation. The passages in connections.md and approval-posture-server-ordered.md hold; no other citing page describes either.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The saved account rule also covers other spellings of a variable on Windows, and the shutdown grace passes a shorter kill confirmation. The passages in connections.md and approval-posture-server-ordered.md hold; no other citing page describes either.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The saved account rule also covers other spellings of a variable on Windows, and the shutdown grace passes a shorter kill confirmation. The passages in connections.md and approval-posture-server-ordered.md hold; no other citing page describes either.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The short-lived Codex process that tidies up an adopted session in a saved account's home no longer sees an inherited CODEX_ACCESS_TOKEN either. connections.md already says that a saved account does not use it; no citing page describes that process's environment.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The short-lived Codex process that tidies up an adopted session in a saved account's home no longer sees an inherited CODEX_ACCESS_TOKEN either. connections.md already says that a saved account does not use it; no citing page describes that process's environment.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The short-lived Codex process that tidies up an adopted session in a saved account's home no longer sees an inherited CODEX_ACCESS_TOKEN either. connections.md already says that a saved account does not use it; no citing page describes that process's environment.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"The short-lived Codex process that tidies up an adopted session in a saved account's home no longer sees an inherited CODEX_ACCESS_TOKEN either. connections.md already says that a saved account does not use it; no citing page describes that process's environment.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The short-lived Codex process that tidies up an adopted session in a saved account's home no longer sees an inherited CODEX_ACCESS_TOKEN either. connections.md already says that a saved account does not use it; no citing page describes that process's environment.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The short-lived Codex process that tidies up an adopted session in a saved account's home no longer sees an inherited CODEX_ACCESS_TOKEN either. connections.md already says that a saved account does not use it; no citing page describes that process's environment.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"The short-lived Codex process that tidies up an adopted session in a saved account's home no longer sees an inherited CODEX_ACCESS_TOKEN either. connections.md already says that a saved account does not use it; no citing page describes that process's environment.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The short-lived Codex process that tidies up an adopted session in a saved account's home no longer sees an inherited CODEX_ACCESS_TOKEN either. connections.md already says that a saved account does not use it; no citing page describes that process's environment.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The short-lived Codex process that tidies up an adopted session in a saved account's home no longer sees an inherited CODEX_ACCESS_TOKEN either. connections.md already says that a saved account does not use it; no citing page describes that process's environment.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The short-lived Codex process that tidies up an adopted session in a saved account's home no longer sees an inherited CODEX_ACCESS_TOKEN either. connections.md already says that a saved account does not use it; no citing page describes that process's environment.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The short-lived Codex process that tidies up an adopted session in a saved account's home no longer sees an inherited CODEX_ACCESS_TOKEN either. connections.md already says that a saved account does not use it; no citing page describes that process's environment.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"The shutdown shares are 2 s, 1 s and half a second for the kill. The citing pages give no numbers for one engine; process-supervisor.md's 5 second drain holds.","inputs":["src-server/providers/adapters/claude-code-spawn.ts"]},
+
+    {"path":"docs/guides/development.md","note":"The shutdown shares are 2 s, 1 s and half a second for the kill. The citing pages give no numbers for one engine; process-supervisor.md's 5 second drain holds.","inputs":["src-server/providers/adapters/claude-code-spawn.ts"]},
+
+    {"path":"docs/guides/managed-policy.md","note":"The shutdown shares are 2 s, 1 s and half a second for the kill. The citing pages give no numbers for one engine; process-supervisor.md's 5 second drain holds.","inputs":["src-server/providers/adapters/claude-code-spawn.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Only how the saved account rule is called changed; the status check behaves as the pages say.","inputs":["src-server/services/connections/credential-enrolment.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Only how the saved account rule is called changed; the status check behaves as the pages say.","inputs":["src-server/services/connections/credential-enrolment.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Only how the saved account rule is called changed; the status check behaves as the pages say.","inputs":["src-server/services/connections/credential-enrolment.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Only how the saved account rule is called changed; the status check behaves as the pages say.","inputs":["src-server/services/connections/credential-enrolment.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"With an engine turned off, a saved account's sign-in state is read from its own files without a login Station inherited. The pages say the state comes from the engine's files, which is now true of an inherited key as well.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"With an engine turned off, a saved account's sign-in state is read from its own files without a login Station inherited. The pages say the state comes from the engine's files, which is now true of an inherited key as well.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"With an engine turned off, a saved account's sign-in state is read from its own files without a login Station inherited. The pages say the state comes from the engine's files, which is now true of an inherited key as well.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"With an engine turned off, a saved account's sign-in state is read from its own files without a login Station inherited. The pages say the state comes from the engine's files, which is now true of an inherited key as well.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"With an engine turned off, a saved account's sign-in state is read from its own files without a login Station inherited. The pages say the state comes from the engine's files, which is now true of an inherited key as well.","inputs":["src-server/routes/connections/app-home.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The new case for the shutdown grace now goes through stopSession. The existing cases these pages rest on are unchanged.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The new case for the shutdown grace now goes through stopSession. The existing cases these pages rest on are unchanged.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]},
+
+    {"path":"docs/design/automations.md","note":"One clause was corrected. Pages that cite this one do not describe where a confined credential comes from.","inputs":["docs/design/approval-posture-server-ordered.md"]}
+  ]
+}

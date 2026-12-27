@@ -1,10 +1,12 @@
 import {
   flowRunDisplayIdentity,
   isRetiredFlowDefinition,
+  stationChecksException,
 } from '@kontourai/station-contracts';
 import type {
   FlowConsoleGateVM,
   FlowDefinitionSummaryVM,
+  FlowRunConsoleVM,
   FlowRunSummaryVM,
 } from '@kontourai/station-sdk';
 import { parseEpochMs } from '../../utils/parseEpochMs';
@@ -125,5 +127,59 @@ export function gateStandingWords(
         : 'Failed';
     default:
       return asWords(gate.status);
+  }
+}
+
+type ExceptionOutcome =
+  | { kind: 'checking' | 'waiting' | 'finished' }
+  | { kind: 'goes-on'; step: string; missing: boolean };
+
+/**
+ * What came of the exception accepted last. Null once the run has moved on
+ * since: then its state speaks for itself.
+ */
+export function exceptionOutcome(
+  data: Pick<
+    FlowRunConsoleVM,
+    'run' | 'current_step' | 'exceptions' | 'transitions' | 'gates'
+  >,
+): ExceptionOutcome | null {
+  const accepted = data.exceptions.at(-1);
+  if (data.run.status === 'accepted_by_exception')
+    return {
+      kind:
+        accepted && stationChecksException(accepted, Date.now())
+          ? 'checking'
+          : 'waiting',
+    };
+  const last = data.transitions?.at(-1)?.gate_id;
+  if (!last || !data.exceptions.some(({ gate_id }) => gate_id === last))
+    return null;
+  if (data.run.status === 'completed') return { kind: 'finished' };
+  if (data.run.status !== 'active' || !data.current_step) return null;
+  return {
+    kind: 'goes-on',
+    step: data.current_step,
+    missing: data.gates.some(
+      (gate) => gate.step_id === data.current_step && gate.missing.length > 0,
+    ),
+  };
+}
+
+export function exceptionOutcomeWords(
+  outcome: ExceptionOutcome,
+  names: Pick<ReturnType<typeof flowNames>, 'step'>,
+): string {
+  switch (outcome.kind) {
+    case 'checking':
+      return 'An exception was accepted. Station is checking the run.';
+    case 'waiting':
+      return 'An exception was accepted. The run goes on the next time it is checked.';
+    case 'finished':
+      return 'An exception was accepted, and the run is finished.';
+    case 'goes-on':
+      return `An exception was accepted. The run goes on with “${names.step(outcome.step)}”${
+        outcome.missing ? ', which still needs what is listed below.' : '.'
+      }`;
   }
 }

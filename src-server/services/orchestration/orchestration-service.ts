@@ -564,6 +564,7 @@ type SessionReadModelBuild = {
   };
 } & ({ sessions: OrchestrationSessionSummary[] } | { error: unknown });
 
+import { OpenPersonRequests } from '../scheduling/person-wait.js';
 import {
   type ApprovalContentBinding,
   approvalContentBinding,
@@ -3200,6 +3201,7 @@ export class OrchestrationService {
    * it).
    */
   private readonly turnProgress: TurnProgressTracker;
+  private readonly openPersonRequests = new OpenPersonRequests();
   /** Who reads the session read model and what each read costs (#4992). */
   private readonly readModelMeasurement = new SessionReadModelMeasurement();
   /** Same-authority, same-scope read model builds (#4992). */
@@ -5845,6 +5847,14 @@ export class OrchestrationService {
   async shutdown(): Promise<void> {
     // Revoke reattachment now; existing consumers still observe the room-parking exits below.
     this.eventConsumptionStopped = true;
+    // Room parking and the adapter stops below run one after the other.
+    // A replaced adapter can still own a Session.
+    for (const adapter of new Set([
+      ...this.options.adapterRegistry.list(),
+      ...this.sessionAdapters.values(),
+      ...this.adapterRetirement.retiringAdapters(),
+    ]))
+      adapter.beginShutdown?.();
     this.revokeServerLogReads();
     this.adapterRegistryUnsubscribe?.();
     this.adapterRegistryUnsubscribe = undefined;
@@ -20207,6 +20217,40 @@ export class OrchestrationService {
   }
 
   /**
+   * How many Sessions are working on this computer now: a reply being written
+   * or an engine's background task or child agent running. One that has
+   * stopped for a person's answer is not working, unless more runs in the
+   * background than it has questions open (a child agent can be the one that
+   * asked). Work on another Station is that Station's.
+   *
+   * Read every few seconds, so it looks only at memory, never the store.
+   */
+  countWorkingSessions(): number {
+    const threadIds = new Set([
+      ...this.sessionExecutionCoordinator.threadIdsWithTurnState(),
+      ...this.sessionAdapters.keys(),
+    ]);
+    let working = 0;
+    for (const threadId of threadIds) {
+      if (threadId.startsWith(PEER_DELEGATION_THREAD_PREFIX)) continue;
+      const adapter = this.sessionAdapters.get(threadId);
+      const children = this.childWork.read(threadId, adapter?.provider);
+      const background = Math.max(
+        children?.observability === 'reported' ? children.running.length : 0,
+        adapter?.hasOpenEngineWork?.(threadId) ? 1 : 0,
+      );
+      const questions = this.openPersonRequests.count(threadId);
+      if (
+        background > questions ||
+        (questions === 0 &&
+          this.sessionExecutionCoordinator.hasTurnRunningHere(threadId))
+      )
+        working += 1;
+    }
+    return working;
+  }
+
+  /**
    * archive#3350: every event reaching the publish body below pays a
    * read-model projection, a SQLite append with four projections, an
    * execution-coordinator and recovery observation, a monitoring call and a
@@ -20513,8 +20557,10 @@ export class OrchestrationService {
     } finally {
       endSyncWork('events.projection', startedAt);
     }
-    if (!isCoalescableDelta(event))
+    if (!isCoalescableDelta(event)) {
       this.sessionExecutionCoordinator.observe(projectedEvent);
+      this.openPersonRequests.observe(projectedEvent);
+    }
     const turnSettled =
       (projectedEvent.method === 'turn.completed' ||
         projectedEvent.method === 'turn.aborted' ||

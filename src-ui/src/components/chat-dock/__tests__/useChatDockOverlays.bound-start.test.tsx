@@ -91,3 +91,15 @@ test('the verdict is delivered once: a refusal after the first send was admitted
   intent.onBoundStart?.('refused');
   expect(order).toEqual(['closed:started', 'bound:verified']);
 });
+
+test('an ordinary draft hears whether its own first message is in, once the dock took it', () => {
+  const { result } = mount();
+  act(() => result.current.setShowNewChatModal(true));
+  const report = vi.fn();
+  result.current.onDraftFirstSend(report);
+  const taken = result.current.takeNewChatBoundStart();
+  act(() => result.current.setShowNewChatModal(false, undefined, 'started'));
+  expect(report).not.toHaveBeenCalled();
+  taken?.('verified');
+  expect(report).toHaveBeenCalledExactlyOnceWith('verified');
+});

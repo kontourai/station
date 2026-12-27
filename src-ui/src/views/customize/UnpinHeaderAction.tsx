@@ -34,7 +34,6 @@ export default function UnpinHeaderAction({ id }: { id: string }) {
       <span className="customize-unpin-wrap">
         <Button
           variant="secondary"
-          size="sm"
           className="customize-unpin"
           aria-disabled={unavailableReason ? true : undefined}
           aria-describedby={unavailableReason ? reasonId : undefined}

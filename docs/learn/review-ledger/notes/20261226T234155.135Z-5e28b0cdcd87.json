@@ -1,0 +1,7 @@
+{
+  "revision": "30b5e3285938b81434f28c4b6646bfbe3f5e0a5f",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"MonitoringWidgets.css: the buttons of Developer › Monitoring have 44 px for a finger and keep the common height with a mouse. Read the Monitoring rows: which journeys cover the page is unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md","src-ui/src/views/MonitoringWidgets.css"]}
+  ]
+}

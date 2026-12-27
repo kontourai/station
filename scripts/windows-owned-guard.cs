@@ -57,6 +57,7 @@ class StationWindowsOwnedGuard {
   [DllImport("kernel32.dll", SetLastError=true)] static extern bool UpdateProcThreadAttribute(IntPtr list, uint flags, IntPtr attribute, IntPtr value, IntPtr size, IntPtr previous, IntPtr returned);
   [DllImport("kernel32.dll")] static extern void DeleteProcThreadAttributeList(IntPtr list);
   [DllImport("msvcrt.dll")] static extern IntPtr _get_osfhandle(int fd);
+  [DllImport("msvcrt.dll")] static extern int _close(int fd);
   [DllImport("kernel32.dll", SetLastError=true)] static extern bool TerminateProcess(IntPtr process, uint code);
   [DllImport("kernel32.dll", SetLastError=true)] static extern bool CloseHandle(IntPtr handle);
 
@@ -207,6 +208,9 @@ class StationWindowsOwnedGuard {
             if (!created) return FailWin32("create-process");
           } finally { if (handles != IntPtr.Zero) Marshal.FreeHGlobal(handles); DeleteProcThreadAttributeList(list); Marshal.FreeHGlobal(list); CloseHandle(nul); }
           if (!AssignProcessToJobObject(job, child.hProcess)) return FailWin32("assign-job");
+          // The command has its own copies. Without the guard's, its output ends
+          // when it and what it started have ended, so the parent need not guess.
+          if (session) { _close(3); _close(4); _close(5); }
           string childCreation = CreationIsoAtMicrosecondPrecision(child.hProcess); if (String.IsNullOrEmpty(childCreation)) return FailWin32("child-identity");
           Send(writer, "BOUND " + child.dwProcessId + " " + childCreation);
           bound = true;

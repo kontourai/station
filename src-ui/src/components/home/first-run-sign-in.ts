@@ -4,6 +4,7 @@
  * page.
  */
 
+import { isStationAgentIdentity } from '@kontourai/station-contracts/agent-identity';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { isEngineProvenanceAgent } from '../agent-provenance';
 import { agentRunnability } from '../agent-runnability';
@@ -20,7 +21,10 @@ export function engineAgentFor(
   agents: readonly AgentData[],
 ): AgentData | undefined {
   const bound = agents.filter(
-    (agent) => agent.execution?.agentConnectionId === connectionId,
+    (agent) =>
+      agent.execution?.agentConnectionId === connectionId &&
+      // Station's own Agent may run on this engine; it doesn't stand for it.
+      !(isStationAgentIdentity(agent.slug) && connectionId !== agent.slug),
   );
   return (
     bound.find(

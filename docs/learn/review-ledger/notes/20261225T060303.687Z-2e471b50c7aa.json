@@ -1,0 +1,11 @@
+{
+  "revision": "b6dd8062771f3209e55ffddc7d22fd806ed462aa",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"deriveSessionTitle moved to utils/derive-session-title.ts without a change to its rule; the hook calls it with the same inputs. Chat titles, display titles and the New chat fallback on these pages stay as described.","inputs":["src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"deriveSessionTitle moved to utils/derive-session-title.ts without a change to its rule; the hook calls it with the same inputs. Chat titles, display titles and the New chat fallback on these pages stay as described.","inputs":["src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"deriveSessionTitle moved to utils/derive-session-title.ts without a change to its rule; the hook calls it with the same inputs. Chat titles, display titles and the New chat fallback on these pages stay as described.","inputs":["src-ui/src/hooks/useDerivedSessions.ts"]}
+  ]
+}

@@ -6,7 +6,7 @@
 .live-surface {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
   height: 100%;
   min-height: 0;
 }
@@ -16,7 +16,7 @@
   display: flex;
   flex: 0 0 auto;
   flex-wrap: wrap;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
   /* The height the "Take control" button needs, reserved whether or not it
      shows, so claiming control never moves the canvas under the pointer. */
   min-height: 44px;
@@ -62,7 +62,7 @@
 .live-surface__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
 }
 
 .live-surface__claim {
@@ -135,12 +135,12 @@
      readable over any image instead of inheriting a theme overlay. */
   background: rgb(0 0 0 / 0.6);
   border-radius: var(--radius-sm, 4px);
-  bottom: var(--space-2, 8px);
+  bottom: var(--k-space-2);
   color: #fff;
   font-size: var(--st-body);
-  left: var(--space-2, 8px);
+  left: var(--k-space-2);
   margin: 0;
-  padding: var(--space-1, 4px) var(--space-2, 8px);
+  padding: var(--k-space-1) var(--k-space-2);
   position: absolute;
 }
 
@@ -282,6 +282,8 @@
 }
 
 .live-surface__input-notice > .empty {
+  /* It has a ground of its own, so its words keep off the edge. */
+  --empty-inset: var(--st-row-x);
   align-items: center;
   background: var(--k-panel-raised);
   border: 1px solid var(--k-line);

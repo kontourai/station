@@ -7,6 +7,8 @@ interface HeaderBreadcrumb {
   projectSlug?: string;
   /** Set for a direct pane route — the descriptor whose name follows the project. */
   paneDescriptorId?: string;
+  /** Set for a Project's own pages: what the Project's tabs call this one. */
+  projectPage?: string;
   /** Set for standalone section views (Agents, Settings, …) — the section name. */
   section?: string;
   /**
@@ -34,10 +36,15 @@ function sectionLabel(
   accountPreview: boolean,
 ): string | null {
   const t = view.type;
-  if (t.startsWith('agent')) return 'Agents';
   if (t === 'connections-computers') return 'Computers';
   if (t === 'station') return 'This Station';
-  if (t === 'customize' || t.startsWith('connections')) return 'Customize';
+  if (
+    t === 'customize' ||
+    t === 'guidance' ||
+    t.startsWith('agent') ||
+    t.startsWith('connections')
+  )
+    return 'Customize';
   // A catalogue page's section is the place it is entered from.
   if (
     view.type === 'registry' &&
@@ -63,11 +70,14 @@ export function getHeaderBreadcrumb(
         paneDescriptorId: view.descriptorId,
       };
     case 'project':
-    case 'project-files':
-    case 'project-edit':
-    case 'project-session-board':
     case 'project-flow-console':
       return { projectSlug: view.slug };
+    case 'project-files':
+      return { projectSlug: view.slug, projectPage: 'Files' };
+    case 'project-edit':
+      return { projectSlug: view.slug, projectPage: 'Settings' };
+    case 'project-session-board':
+      return { projectSlug: view.slug, projectPage: 'Session board' };
     default: {
       const section = sectionLabel(view, accountPreview);
       return section ? { section, view } : null;

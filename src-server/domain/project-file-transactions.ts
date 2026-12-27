@@ -757,12 +757,17 @@ export class ProjectFileTransactions {
    * `KnowledgeStoreConflictError`, an untrustworthy root or journal is
    * `KnowledgeStoreCorruptionError`, and a `body` rejection passes through
    * unchanged with nothing published.
+   *
+   * Whoever waited here while the Project was deleted gets
+   * `ProjectNotFoundError`, and its folder isn't made again. So does a caller
+   * that began with another Project of the same name (`projectId`).
    */
   async mutateDocuments<T>(
     projectSlug: string,
     root: string,
     operation: string,
-    body: (files: ProjectDocumentFiles) => T | Promise<T>,
+    body: (files: ProjectDocumentFiles, projectId?: string) => T | Promise<T>,
+    projectId?: string,
   ): Promise<T> {
     let release: () => Promise<void>;
     try {
@@ -771,12 +776,15 @@ export class ProjectFileTransactions {
       throw new KnowledgeStoreUnavailableError({ cause: error });
     }
     try {
+      const current = this.#projectId(projectSlug);
+      if (projectId && current && projectId !== current)
+        throw new ProjectNotFoundError(projectSlug);
       const documents = new ProjectDocumentRoot(
         root,
         this.projectHomeDir,
         this.faults.documents,
       );
-      return await documents.run(operation, body);
+      return await documents.run(operation, (files) => body(files, current));
     } finally {
       await release().catch(() => {});
     }
@@ -786,9 +794,33 @@ export class ProjectFileTransactions {
   readDocuments<T>(
     projectSlug: string,
     root: string,
-    body: (files: ProjectDocumentFiles) => T | Promise<T>,
+    body: (files: ProjectDocumentFiles, projectId?: string) => T | Promise<T>,
+    projectId?: string,
   ): Promise<T> {
-    return this.mutateDocuments(projectSlug, root, 'read-repair', body);
+    return this.mutateDocuments(
+      projectSlug,
+      root,
+      'read-repair',
+      body,
+      projectId,
+    );
+  }
+
+  /** `undefined` for a Project whose record can't be read: it is still there. */
+  #projectId(projectSlug: string): string | undefined {
+    const path = join(
+      this.projectHomeDir,
+      'projects',
+      projectSlug,
+      'project.json',
+    );
+    if (!existsSync(path)) throw new ProjectNotFoundError(projectSlug);
+    try {
+      const { id } = JSON.parse(readFileSync(path, 'utf8'));
+      return typeof id === 'string' ? id : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   async #acquireProjectLock(projectSlug: string): Promise<() => Promise<void>> {

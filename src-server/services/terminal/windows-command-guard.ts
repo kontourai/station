@@ -31,6 +31,22 @@ const logger = createLogger({ name: 'terminal-command-guard' });
 
 const IDENTITY_TIMEOUT_MS = 30_000;
 
+/**
+ * How long the guard may take for each step. It bounds its own waits; these
+ * hold when it stands still itself. It is then ended, and with it the Job:
+ * nothing the command started stays behind.
+ */
+export const GUARD_LIMITS = {
+  /** From its start until the command is bound to the Job. */
+  startMs: 60_000,
+  /** From releasing an ended command until the guard is gone. */
+  releaseMs: 10_000,
+  /** From ending the Job until the guard is gone; its own limit is 10 s. */
+  abortMs: 30_000,
+  /** From ending a guard that stood still until its exit is given up. */
+  killMs: 5_000,
+};
+
 /** The surface `CommandProcess` uses from a spawned command. */
 export interface CommandChild {
   readonly pid?: number | undefined;
@@ -49,6 +65,8 @@ export interface CommandChild {
   endJob?(): Promise<void>;
   /** Release a naturally exited Job only after its bounded output verdict. */
   completeOutput?(): Promise<void>;
+  /** Why how the command ended is not certain, in words for its reader. */
+  failure?(): string | undefined;
 }
 
 function run(
@@ -259,8 +277,13 @@ class GuardedCommandChild implements CommandChild {
     [number | null, NodeJS.Signals | null]
   >;
   private ending: Promise<void> | undefined;
+  private stoodStill = false;
+  private giveUp!: () => void;
 
-  constructor(private readonly guard: ChildProcess) {
+  constructor(
+    private readonly guard: ChildProcess,
+    private readonly limits: typeof GUARD_LIMITS,
+  ) {
     this.stdout = stream(guard, 3);
     this.stderr = stream(guard, 4);
     this.stdin = stream(guard, 5);
@@ -288,6 +311,7 @@ class GuardedCommandChild implements CommandChild {
         settle();
       });
       guard.once('error', () => resolve(null));
+      this.giveUp = () => resolve(null);
     });
     let leaderExited!: (
       outcome: [number | null, NodeJS.Signals | null],
@@ -343,6 +367,74 @@ class GuardedCommandChild implements CommandChild {
     );
   }
 
+  /** The guard's exit code; null when it had to be ended after `ms`. */
+  private async guardGone(ms: number): Promise<number | null> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = (after: number) =>
+      new Promise<'late'>((resolve) => {
+        timer = setTimeout(() => resolve('late'), after);
+      });
+    try {
+      const code = await Promise.race([this.guardExited, limit(ms)]);
+      if (code !== 'late') return code;
+      this.stop();
+      clearTimeout(timer);
+      if (
+        (await Promise.race([this.guardExited, limit(this.limits.killMs)])) ===
+        'late'
+      ) {
+        logger.error('A Job guard that stood still could not be ended', {
+          pid: this.guard.pid,
+        });
+        this.giveUp();
+      }
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** Ends the guard; its Job ends every process in it as its last handle closes. */
+  private stop(): void {
+    this.stoodStill = true;
+    logger.warn('A Job guard stood still and was ended', {
+      pid: this.guard.pid,
+      command: this.pid,
+    });
+    this.guard.kill('SIGKILL');
+  }
+
+  /** Resolves once the command runs; a guard that stands still fails it. */
+  async whenStarted(): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Rejected when the guard below is ended; the race has answered by then.
+    this.started.catch(() => {});
+    try {
+      await Promise.race([
+        this.started,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            this.stop();
+            reject(
+              new GuardSpawnError(
+                `spawn failed: Windows did not start the command within ${Math.round(this.limits.startMs / 1000)} seconds`,
+                undefined,
+              ),
+            );
+          }, this.limits.startMs);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  failure(): string | undefined {
+    return this.stoodStill
+      ? 'Station ended this command: Windows did not report how it ended.'
+      : undefined;
+  }
+
   /** The command's exit code, or SIGKILL when its Job was ended for it. */
   private outcome(): [number | null, NodeJS.Signals | null] {
     return this.completed === null ? [null, 'SIGKILL'] : [this.completed, null];
@@ -369,7 +461,7 @@ class GuardedCommandChild implements CommandChild {
   endJob(): Promise<void> {
     this.ending ??= (async () => {
       this.guard.stdin?.write('ABORT\n');
-      const code = await this.guardExited;
+      const code = await this.guardGone(this.limits.abortMs);
       if (!(this.ended && code === 0))
         throw new Error(
           `The command or a process it started could not be confirmed ended${
@@ -383,7 +475,7 @@ class GuardedCommandChild implements CommandChild {
   async completeOutput(): Promise<void> {
     if (this.ending) return this.ending;
     this.guard.stdin?.write('RELEASE_UNCAPPED\n');
-    const code = await this.guardExited;
+    const code = await this.guardGone(this.limits.releaseMs);
     if (this.completed === null || code !== 0 || this.ending)
       throw new Error(
         'The command Job was not released after its output verdict',
@@ -409,6 +501,8 @@ export async function spawnGuardedCommand(
     args: readonly string[],
     options: SpawnOptions,
   ) => ChildProcess,
+  /** Test seam: the limits of each step. */
+  limits: typeof GUARD_LIMITS = GUARD_LIMITS,
 ): Promise<CommandChild> {
   const application = resolveWindowsExecutable(
     input.command,
@@ -453,7 +547,7 @@ export async function spawnGuardedCommand(
       (error as NodeJS.ErrnoException).code,
     );
   }
-  const child = new GuardedCommandChild(guardProcess);
-  await child.started;
+  const child = new GuardedCommandChild(guardProcess, limits);
+  await child.whenStarted();
   return child;
 }

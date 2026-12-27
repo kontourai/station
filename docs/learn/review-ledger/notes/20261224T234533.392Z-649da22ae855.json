@@ -1,0 +1,295 @@
+{
+  "revision": "7abfedad64e359ec3d3aa5f9653069614a10c205",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service.","inputs":["deploy/public-ingress/README.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the session service gains an in-memory count of working chats.","inputs":["docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/adr/0017-browser-preview-host.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Edited: the owner table now names the keep-awake service. The scheduling and startup rows still match the code.","inputs":["docs/architecture.md","src-server/services/orchestration/orchestration-service.ts","packages/sdk/src/index.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the session service gains an in-memory count of working chats; docs/reference/config.md gained keep-awake text.","inputs":["docs/architecture/abstraction-review.md","src-server/services/orchestration/orchestration-service.ts","docs/reference/config.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Edited: added the KeepAwake link and checked that it reaches its section.","inputs":["docs/architecture/module-map.md","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/session-execution-coordinator.ts","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts","src-ui/src/views/SettingsView.tsx","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Edited: wrote the KeepAwake section and compared it with the service, the hold, the battery reader and the process test.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/architecture/modules/knowledge.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service.","inputs":["docs/architecture/modules/plugins.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes; the missed-run sentence also names a sleeping computer; the runtime starts, configures and stops the keep-awake service; the session service gains an in-memory count of working chats; the scheduler gains a count of its running work.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/services/orchestration/orchestration-service.ts","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts","src-server/runtime/routes/runtime-routes.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the session service gains an in-memory count of working chats.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes; docs/guides/testing.md gained keep-awake text.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/automations-unify-schedules.md","note":"Read the lateness rule: 6 hours, recorded as missed. The ledger still does that; only the sentence a person reads now also names a sleeping computer.","inputs":["docs/decisions/automations-unify-schedules.md","src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the session service gains an in-memory count of working chats.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/decisions/mcp-app-transcript-previews.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the schema gains one optional boolean.","inputs":["docs/decisions/telemetry-tiers.md","schemas/app.schema.json"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: one read route, GET /api/system/keep-awake, joins the scope list; two test files join the Windows test script; docs/reference/config.md gained keep-awake text.","inputs":["docs/design/ai-sdk-engine-consolidation.md","src-server/security/pairing-route-scopes.ts","package.json","docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service; the contracts gain one setting and its status type; the schema gains one optional boolean; two test files join the Windows test script.","inputs":["docs/design/ai-sdk-engine.md","src-server/runtime/bootstrap/station-runtime.ts","packages/contracts/src/config.ts","packages/contracts/src/settings-registry.ts","schemas/app.schema.json","package.json"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes; one read route, GET /api/system/keep-awake, joins the scope list.","inputs":["docs/design/answer-share-permalinks.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the session service gains an in-memory count of working chats.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/design/browser-preview-host-spike.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/design/browser-preview-pane-mvp.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes; the session service gains an in-memory count of working chats.","inputs":["docs/design/channel-home-authority.md","src-server/services/orchestration/orchestration-service.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: one read route, GET /api/system/keep-awake, joins the scope list.","inputs":["docs/design/connection-broker.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service; the session service gains an in-memory count of working chats.","inputs":["docs/design/connections-onboarding.md","src-server/services/orchestration/orchestration-service.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes; one read route, GET /api/system/keep-awake, joins the scope list.","inputs":["docs/design/ended-task-resume.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the session service gains an in-memory count of working chats; the route setup passes the keep-awake status to the system routes; one read route, GET /api/system/keep-awake, joins the scope list.","inputs":["docs/design/event-content-spill.md","src-server/services/orchestration/orchestration-service.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service.","inputs":["docs/design/extensibility-audit.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the session service gains an in-memory count of working chats; two test files join the Windows test script.","inputs":["docs/design/harness-conduit-alignment.md","src-server/services/orchestration/orchestration-service.ts","package.json"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service.","inputs":["docs/design/hosted-execution-isolation.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: one read route, GET /api/system/keep-awake, joins the scope list.","inputs":["docs/design/inference-fleet.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the SDK exports one more query.","inputs":["docs/design/knowledge-recall-ui.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/design/local-bootstrap-token.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/design/local-host-trust.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service.","inputs":["docs/design/mcp-ui-host.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: one read route, GET /api/system/keep-awake, joins the scope list.","inputs":["docs/design/native-capabilities.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: one read route, GET /api/system/keep-awake, joins the scope list.","inputs":["docs/design/native-relay-enrollment.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Read the rules for what counts as running background work. They are unchanged: the new count only reads the same child-work record and engine answer.","inputs":["docs/design/notification-delivery.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes; the runtime starts, configures and stops the keep-awake service.","inputs":["docs/design/operator-device-access.md","src-server/runtime/routes/runtime-routes.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Its line ranges describe an older revision and say so. hasActiveTurn keeps its meaning; it now calls a new in-memory check first.","inputs":["docs/design/orchestration-decomposition-map.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the SDK exports one more query.","inputs":["docs/design/pane-host-contract.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the schema gains one optional boolean; the runtime starts, configures and stops the keep-awake service.","inputs":["docs/design/plugin-installation-lifecycle.md","schemas/app.schema.json","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: two test files join the Windows test script.","inputs":["docs/design/pnpm-workspace-installation.md","package.json#/scripts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Read the occupancy and contention rules. They still hold; keeping the computer awake adds nothing to a contribution projection.","inputs":["docs/design/portable-project-identity.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service.","inputs":["docs/design/principals.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service; the route setup passes the keep-awake status to the system routes.","inputs":["docs/design/project-membership.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the schema gains one optional boolean; the runtime starts, configures and stops the keep-awake service.","inputs":["docs/design/registry-trust-policy.md","schemas/app.schema.json","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Edited: the row strip can leave out its source trigger. The scope, provenance and override rules match the registry entry, which is a Station boolean that Projects cannot override.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/SettingRowStatus.tsx","src-ui/src/views/settings/settings-catalog.ts","docs/reference/config.md","packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Edited: added the keep-awake entry with its default and what is not yet proven.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/settings-catalog.ts","packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: docs/reference/api.md and docs/user/settings.md and docs/architecture/module-map.md gained keep-awake text.","inputs":["docs/design/shared-task-channels.md","docs/architecture/module-map.md","docs/user/settings.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/design/survey-flow-review.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service.","inputs":["docs/design/task-dispatcher.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service; the route setup passes the keep-awake status to the system routes.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Its count of 13 Windows test files belongs to the dated run it describes. Its statements about routes and the terminal suites are unchanged.","inputs":["docs/design/terminal.md","src-server/runtime/routes/runtime-routes.ts","docs/reference/api.md"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: one read route, GET /api/system/keep-awake, joins the scope list; the route setup passes the keep-awake status to the system routes.","inputs":["docs/design/troubleshoot-in-app.md","src-server/security/pairing-route-scopes.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked Agent run, Session and automation. The new setting uses chat, automation and Agent runs as defined here.","inputs":["docs/glossary.md","docs/reference/contracts.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service; the session service gains an in-memory count of working chats.","inputs":["docs/guides/agent-configuration.md","src-server/services/orchestration/orchestration-service.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: docs/user/settings.md gained keep-awake text.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes; the Agent runs card opens with the new switch.","inputs":["docs/guides/browser-workspace.md","src-ui/src/views/SettingsView.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: two test files join the Windows test script.","inputs":["docs/guides/code-hygiene.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: two test files join the Windows test script; docs/guides/testing.md gained keep-awake text.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/guides/computer-access.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Read the passages on devices, tasks and machine load. They describe the same controls as before.","inputs":["docs/guides/connections.md","src-server/services/orchestration/orchestration-service.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: two test files join the Windows test script.","inputs":["docs/guides/dependency-security.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes; one read route, GET /api/system/keep-awake, joins the scope list.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service; the route setup passes the keep-awake status to the system routes.","inputs":["docs/guides/deployment.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: two test files join the Windows test script.","inputs":["docs/guides/development.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service; the contracts gain one setting and its status type.","inputs":["docs/guides/discord-gateway.md","src-server/runtime/bootstrap/station-runtime.ts","packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service; docs/user/settings.md gained keep-awake text.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes; one read route, GET /api/system/keep-awake, joins the scope list.","inputs":["docs/guides/home-transfer-controller.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: docs/reference/api.md and docs/reference/contracts.md and docs/reference/sdk.md gained keep-awake text.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md","docs/reference/sdk.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/guides/local-collaboration-lab.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/guides/machine-relationships.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/guides/mobile-device-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: one read route, GET /api/system/keep-awake, joins the scope list.","inputs":["docs/guides/native-shell-verification.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service; the route setup passes the keep-awake status to the system routes.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the schema gains one optional boolean; the runtime starts, configures and stops the keep-awake service; the Agent runs card opens with the new switch.","inputs":["docs/guides/plugins.md","src-ui/src/views/SettingsView.tsx","schemas/app.schema.json","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: two test files join the Windows test script.","inputs":["docs/guides/repository-knowledge-graph.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the SDK exports one more query.","inputs":["docs/guides/responsive-ui.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service; the session service gains an in-memory count of working chats.","inputs":["docs/guides/self-configuring-agent.md","src-server/services/orchestration/orchestration-service.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: one read route, GET /api/system/keep-awake, joins the scope list.","inputs":["docs/guides/self-hosted-broker.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Read its statements about scheduled jobs. None covers late or missed runs, and starting and accounting for a run are unchanged.","inputs":["docs/guides/starter-work.md","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Edited: the Windows floor paragraph names the two new suites and what each one proves. The resource classification rules are unchanged.","inputs":["docs/guides/testing.md","scripts/vitest-resource-manifest.mjs","package.json#/scripts"]},
+
+    {"path":"docs/guides/theming.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the SDK exports one more query.","inputs":["docs/guides/theming.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: two test files join the Windows test script.","inputs":["docs/guides/ui-copy.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/guides/walkthroughs.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/guides/work-board-security.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/README.md","note":"Checked the rule that a new module section must be assigned to a branch. KeepAwake is.","inputs":["docs/learn/README.md","docs/learn/atlas.json"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the session service gains an in-memory count of working chats.","inputs":["docs/learn/walkthroughs.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the SDK exports one more query; one read route, GET /api/system/keep-awake, joins the scope list.","inputs":["docs/patterns/backend.md","packages/sdk/src/index.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the SDK exports one more query.","inputs":["docs/patterns/frontend.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the Settings search gains one entry.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the session service gains an in-memory count of working chats; the runtime starts, configures and stops the keep-awake service.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/orchestration/orchestration-service.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Edited: added the keep-awake read and compared its fields and the 404 cases with the route and its test.","inputs":["docs/reference/api.md","packages/contracts/src/system-status.ts","src-server/routes/system/system.ts","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-service.ts","src-ui/src/components/scheduler/JobDetail.tsx","packages/contracts/src/config.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Edited: added the setting and checked its default, type and file against the registry and schema.","inputs":["docs/reference/config.md","src-server/services/scheduling/builtin-scheduler.ts","packages/contracts/src/config.ts","packages/contracts/src/settings-registry.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/orchestration/orchestration-service.ts","schemas/app.schema.json"]},
+
+    {"path":"docs/reference/connect.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes; one read route, GET /api/system/keep-awake, joins the scope list.","inputs":["docs/reference/connect.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Edited: added KeepAwakeStatus and compared it with the type.","inputs":["docs/reference/contracts.md","packages/contracts/src/system-status.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/security/pairing-route-scopes.ts","src-server/services/orchestration/orchestration-service.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service; the route setup passes the keep-awake status to the system routes; the session service gains an in-memory count of working chats.","inputs":["docs/reference/env-vars.md","src-server/services/orchestration/orchestration-service.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/reference/local-v1-gateway.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: one read route, GET /api/system/keep-awake, joins the scope list.","inputs":["docs/reference/outside-agent-oauth.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Edited: added the keep-awake query and compared its arguments, null result and polling with the source.","inputs":["docs/reference/sdk.md","packages/sdk/src/index.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the session service gains an in-memory count of working chats; the route setup passes the keep-awake status to the system routes.","inputs":["docs/reference/session-api.md","src-server/services/orchestration/orchestration-service.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the address form and section names. The new row follows them under agent-runs; the page lists examples, not every row.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the contracts gain one setting and its status type.","inputs":["docs/reference/shared.md","packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked how topics are chosen and generated. The new KeepAwake topic came from the same generator and its check passes.","inputs":["docs/reference/station-docs.md","docs/learn/atlas.json","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service; the session service gains an in-memory count of working chats; the route setup passes the keep-awake status to the system routes; the Agent runs card opens with the new switch; the schema gains one optional boolean.","inputs":["docs/reference/usage-telemetry.md","src-server/services/orchestration/orchestration-service.ts","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/StationConfigSection.tsx","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts","schemas/app.schema.json"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: two test files join the Windows test script.","inputs":["docs/reference/verification-receipts.md","package.json#/scripts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes; one read route, GET /api/system/keep-awake, joins the scope list.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: docs/guides/testing.md gained keep-awake text.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"docs/user/automations.md","note":"Edited: the sleep, missed-run and late-run statements match the scheduler ledger and the run list.","inputs":["docs/user/automations.md","src-server/services/scheduling/scheduler-ledger.ts","src-ui/src/__tests__/AutomationPage.test.tsx","src-ui/src/views/schedule/AutomationRunsSection.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the session service gains an in-memory count of working chats.","inputs":["docs/user/getting-started.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["docs/user/pull-request-guides.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Edited: wrote the section on keeping the computer awake and compared the text, battery limit and each system with the code and a running Station on macOS.","inputs":["docs/user/settings.md","src-ui/src/views/settings/settings-catalog.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes; the session service gains an in-memory count of working chats.","inputs":["docs/user/workspace-checkpoints.md","src-server/services/orchestration/orchestration-service.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the runtime starts, configures and stops the keep-awake service.","inputs":["examples/fieldwork-review/README.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["examples/mcp-ui-demo/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the SDK exports one more query.","inputs":["examples/meeting-transcription/README.md","packages/sdk/src/index.ts"]},
+
+    {"path":"examples/repository-knowledge-graph/README.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the learning guide lists KeepAwake.","inputs":["examples/repository-knowledge-graph/README.md","docs/learn/atlas.json"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["examples/station-sessions-mcp/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: one read route, GET /api/system/keep-awake, joins the scope list.","inputs":["packages/connect/README.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: docs/reference/contracts.md gained keep-awake text.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/monument/README.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the route setup passes the keep-awake status to the system routes.","inputs":["packages/monument/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: docs/reference/sdk.md gained keep-awake text.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/README.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the SDK exports one more query.","inputs":["packages/sdk/README.md","packages/sdk/src/index.ts"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: the Agent runs card opens with the new switch.","inputs":["packages/shared/src/troubleshoot-playbook.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"scripts/AGENTS.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: one process test is classified; docs/guides/testing.md gained keep-awake text.","inputs":["scripts/AGENTS.md","docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: one process test is classified; docs/guides/testing.md gained keep-awake text.","inputs":["scripts/README.md","docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/evals/README.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: two test files join the Windows test script.","inputs":["scripts/evals/README.md","package.json#/scripts"]},
+
+    {"path":"src-server/AGENTS.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: docs/guides/testing.md gained keep-awake text.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: docs/guides/testing.md gained keep-awake text.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: docs/guides/testing.md gained keep-awake text.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Searched for statements about sleep, running work, late or missed runs, the system reads, and counts or full lists of settings and routes. None is affected: one read route, GET /api/system/keep-awake, joins the scope list.","inputs":["tests/tauri-shell/native-fresh-relay-fixture.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Looked at what the recording shows: inspecting one request. The session service only gained an in-memory count, which that screen does not show.","inputs":["docs/learn/media/inspect-request.png","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Looked at what the recording shows: inspecting one request. The session service only gained an in-memory count, which that screen does not show.","inputs":["docs/learn/media/inspect-request.webm","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Looked at what the picture shows: signing in and confirming it. The route setup only passes a new status to the system routes, which this screen does not show.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Looked at what the picture shows: signing in and confirming it. The route setup only passes a new status to the system routes, which this screen does not show.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Looked at what the picture shows: signing in and confirming it. The route setup only passes a new status to the system routes, which this screen does not show.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Looked at what the picture shows: signing in and confirming it. The route setup only passes a new status to the system routes, which this screen does not show.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

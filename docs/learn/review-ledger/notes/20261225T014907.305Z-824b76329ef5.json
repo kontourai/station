@@ -1,0 +1,7 @@
+{
+  "revision": "4fdc2ddca860081a50c66e020e6e658996756ded",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"The status line names Waiting for you, which the list now shows.","inputs":["docs/user/automations.md","src-ui/src/views/schedule/AutomationRunsSection.tsx","src-ui/src/views/schedule/ScheduleAutomationList.tsx"]}
+  ]
+}

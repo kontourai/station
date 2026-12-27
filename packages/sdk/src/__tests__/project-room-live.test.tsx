@@ -845,6 +845,37 @@ test.each([401, 403] as const)(
   20_000,
 );
 
+test('a refusal that nobody can explain yet is asked about until there is an answer', async () => {
+  seed(3);
+  const hook = await openRoom();
+  // The connection is refused, and the check that follows meets an outage.
+  streamRefusals = 1;
+  roomAnswer = 503;
+  connections[0]!.response.end();
+  await waitFor(() => expect(streamRefusals).toBe(0), { timeout: 5_000 });
+  await waitFor(() => expect(hook.result.current.discovery.isError).toBe(true));
+  expect(hook.result.current.stopped).toBe(false);
+  expect(seqs(hook)).toEqual([1, 2, 3]);
+  // The answer is no: the messages go, and nobody had to ask for it.
+  roomAnswer = 403;
+  await waitFor(() => expect(hook.result.current.stopped).toBe(true), {
+    timeout: 5_000,
+  });
+  expect(hook.result.current.history.data).toBeUndefined();
+  hook.unmount();
+}, 20_000);
+
+test('a refused connection comes back once the room says yes, whatever its history answers', async () => {
+  seed(3);
+  const hook = await openRoom();
+  streamRefusals = 1;
+  historyFailure = true;
+  connections[0]!.response.end();
+  await waitFor(() => expect(connections).toHaveLength(2), { timeout: 5_000 });
+  expect(hook.result.current.stopped).toBe(false);
+  hook.unmount();
+}, 20_000);
+
 test('a refused reconnection is tried once more when the room turns out to be readable', async () => {
   seed(3);
   const hook = await openRoom();

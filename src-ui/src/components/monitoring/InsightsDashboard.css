@@ -218,9 +218,9 @@
 .insights-filter-row {
   display: flex;
   align-items: center;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
   flex-wrap: wrap;
-  margin-bottom: var(--space-3, 12px);
+  margin-bottom: var(--k-space-3);
 }
 
 .insights-agent-row.is-selectable {
@@ -244,7 +244,7 @@
 }
 
 .insights-inline-action {
-  margin-left: var(--space-2, 8px);
+  margin-left: var(--k-space-2);
   background: none;
   border: none;
   padding: 0;

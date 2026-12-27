@@ -71,7 +71,7 @@ test('shows the same facts as the app and deletes only after a yes', async () =>
     'Stays',
     '  14 Tasks (Find them with Search. Only title and status can still be opened)',
     '     Library “Pier library” (Disconnect it under Customize > Knowledge)',
-    '     Checkout, branches and pull requests',
+    '     Repository, branches and pull requests',
     '',
     'Stops',
     '  1 running chat',
