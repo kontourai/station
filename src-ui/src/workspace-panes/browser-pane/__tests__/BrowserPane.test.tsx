@@ -132,6 +132,7 @@ import {
 import { isSourceShown } from '../../../float-over-chat/shownSources';
 import { registerConversationFileReceiver } from '../../../lib/conversation-file-intake';
 import BrowserPane, { type BrowserPaneTarget } from '../BrowserPane';
+import { forgetKeptAddresses } from '../keptAddress';
 import { paneViewport } from '../useBrowserFit';
 
 const SESSION = 'bs_0f8f7c1e-9a41-4f2b-9d4a-2b8b1c0e5a77';
@@ -241,6 +242,7 @@ function renderPane(
   const view = render(
     wrap(
       <BrowserPane
+        paneKey="pane-1"
         projectSlug="alpha"
         target={target}
         onAttach={onAttach}
@@ -253,6 +255,7 @@ function renderPane(
 
 afterEach(() => {
   cleanup();
+  forgetKeptAddresses('pane-1');
   canvasState.report = undefined;
   Object.assign(nativeSite, { target: 'web', enabled: false, current: true });
   nativeSite.invoke.mockReset();
@@ -594,6 +597,7 @@ describe('BrowserPane honest states', () => {
           }
         >
           <BrowserPane
+            paneKey="pane-1"
             projectSlug="alpha"
             browserSessionIds={[SESSION]}
             target={{ kind: 'session', browserSessionId: SESSION }}
@@ -789,6 +793,7 @@ describe('BrowserPane honest states', () => {
           }
         >
           <BrowserPane
+            paneKey="pane-1"
             projectSlug="alpha"
             target={{ kind: 'session', browserSessionId: SESSION }}
             browserSessionIds={[SESSION]}
@@ -833,6 +838,7 @@ describe('BrowserPane honest states', () => {
           }
         >
           <BrowserPane
+            paneKey="pane-1"
             projectSlug="alpha"
             target={{ kind: 'session', browserSessionId: SESSION }}
             browserSessionIds={[SESSION]}
@@ -891,6 +897,7 @@ describe('BrowserPane honest states', () => {
           }
         >
           <BrowserPane
+            paneKey="pane-1"
             projectSlug="alpha"
             target={{ kind: 'session', browserSessionId: SESSION }}
             browserSessionIds={[SESSION]}
@@ -1101,6 +1108,7 @@ describe('BrowserPane address bar', () => {
       currentIds = ids;
       return (
         <BrowserPane
+          paneKey="pane-1"
           projectSlug="alpha"
           browserSessionIds={ids}
           target={{ kind: 'session', browserSessionId: selected }}
@@ -1172,6 +1180,74 @@ describe('BrowserPane address bar', () => {
     expect(address.value).toBe('https://example.com/');
     expect(document.activeElement).not.toBe(address);
     expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+  });
+
+  test('a half-typed address is still there when the panel is built anew, for the same person and page only', async () => {
+    const show = async (
+      browserSessionId = SESSION,
+      principalKey = 'operator',
+    ) => {
+      const { unmount } = renderPane(
+        {
+          'GET /api/browser/projects/alpha/access': ok({
+            projectId: 'p-alpha',
+            role: 'operator',
+            operator: true,
+            browser: 'ready',
+            principalKey,
+          }),
+          [`GET /api/browser/sessions/${browserSessionId}?view=summary`]: ok(
+            sessionView({ browserSessionId }),
+          ),
+        },
+        { kind: 'session', browserSessionId },
+      );
+      const address = (await screen.findByLabelText(
+        'Address',
+      )) as HTMLInputElement;
+      await waitFor(() => expect(address.disabled).toBe(false));
+      return { address, unmount };
+    };
+    const before = await show();
+    fireEvent.change(before.address, { target: { value: 'example.com/ord' } });
+    before.unmount();
+
+    const other = await show(OTHER);
+    expect(other.address.value).toBe('https://example.com/');
+    other.unmount();
+    const somebody = await show(SESSION, 'principal:other');
+    expect(somebody.address.value).toBe('https://example.com/');
+    somebody.unmount();
+
+    const moved = await show();
+    expect(moved.address.value).toBe('example.com/ord');
+    fireEvent.keyDown(moved.address, { key: 'Escape' });
+    moved.unmount();
+    const last = await show();
+    expect(last.address.value).toBe('https://example.com/');
+  });
+
+  test('a new page keeps its half-typed address until it opens', async () => {
+    const routes = {
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      'POST /api/browser/sessions': ok(
+        sessionView({ browserSessionId: OTHER }),
+        201,
+      ),
+    };
+    const field = async () =>
+      (await screen.findByLabelText('Address')) as HTMLInputElement;
+    const before = renderPane(routes, { kind: 'new' });
+    fireEvent.change(await field(), { target: { value: 'example.com/new' } });
+    before.unmount();
+
+    const moved = renderPane(routes, { kind: 'new' });
+    expect((await field()).value).toBe('example.com/new');
+    fireEvent.submit((await field()).closest('form')!);
+    await waitFor(() => expect(moved.onAttach).toHaveBeenCalledWith(OTHER));
+    moved.unmount();
+    renderPane(routes, { kind: 'new' });
+    expect((await field()).value).toBe('');
   });
 
   test('submits the typed address to the server and shows its refusal honestly', async () => {
@@ -2618,6 +2694,7 @@ function AttachingPane({
   const [target, setTarget] = useState<BrowserPaneTarget>(initial);
   return (
     <BrowserPane
+      paneKey="pane-1"
       projectSlug="alpha"
       target={target}
       onAttach={(id) => setTarget({ kind: 'session', browserSessionId: id })}

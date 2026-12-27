@@ -41,6 +41,7 @@ import {
   tabContext,
 } from '../regions/region-surface-panes';
 import type { DockMode } from '../types';
+import { forgetKeptAddresses } from './browser-pane/keptAddress';
 import { LayoutPaneTitles } from './LayoutPaneTitles';
 import {
   setTerminalProject,
@@ -633,6 +634,7 @@ export function RegionPaneHost({
           if (!model.removePane(regionId, surfaceId)) return;
           if (surfaceId === 'device') promoteClosedDevicePane();
           if (surfaceId === TERMINAL_SURFACE) setTerminalProject(null);
+          forgetKeptAddresses(surfaceId);
           const related = relations.relationOf(surfaceId) !== undefined;
           if (forgetState || related) forgetRegionPaneState(surfaceId);
           if (related) void relations.forget(surfaceId);

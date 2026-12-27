@@ -19,6 +19,7 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -41,6 +42,7 @@ import { registerDevicePanePromotion } from '../../float-over-chat/floatStore';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
+import { useKeptAddress } from '../browser-pane/keptAddress';
 import { warmRegionTabs } from './warmRegionTabs';
 
 vi.mock('../../workspace-panes/AgentsWorkspacePane', () => ({
@@ -335,8 +337,15 @@ test('a tab click writes the selection through the model and it persists across 
  */
 test('closing a tab unplaces its surface; the region keeps its other pane', async () => {
   await renderJoined();
+  // Text typed in a Browser panel's address stays while the panel is open.
+  const typed = renderHook(() => useKeptAddress('workspace-agents', ['here']));
+  act(() => typed.result.current.keep('example.com/ord'));
+  act(() => currentModel().placeSurface('workspace-agents', 'right'));
+  act(() => currentModel().placeSurface('workspace-agents', 'bottom'));
+  expect(typed.result.current.kept?.text).toBe('example.com/ord');
 
-  fireEvent.click(within(shell()).getByLabelText('Close Agents'));
+  fireEvent.click(await within(shell()).findByLabelText('Close Agents'));
+  expect(typed.result.current.kept).toBeUndefined();
 
   await waitFor(() =>
     expect(currentModel().regions.bottom).toMatchObject({

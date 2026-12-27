@@ -99,6 +99,7 @@ import {
   isCanonicalWorkspaceTerminalPaneInstance,
   WORKSPACE_TERMINAL_PANE_DESCRIPTOR_ID,
 } from '@kontourai/station-contracts/workspace-terminal-pane';
+import { forgetKeptAddresses } from '../workspace-panes/browser-pane/keptAddress';
 import {
   createBrowserPreviewPaneInstance,
   isCanonicalBrowserPreviewPaneInstance,
@@ -622,6 +623,7 @@ export function forgetRegionPaneState(surfaceId: string): void {
     forgetVisualReplyPlacement(surfaceId);
     return;
   }
+  forgetKeptAddresses(surfaceId);
   const storage = filePreviewStorage();
   if (!storage) return;
   try {

@@ -1026,6 +1026,10 @@ touch tablets and windows with a single panel keep those pages to themselves.
   the Project it belongs to, and a line in it offers to open one in the open
   chat's Project, as the chat's own **Open terminal** does. Nothing is pointed at another folder until somebody asks. The
   tab is free again once its last shell is closed.
+- **A typed address stays.** What someone typed into the Browser's address field
+  and hasn't opened is still there after the tab moves or comes back from behind
+  another one. It is kept in memory only, for that person and page, and gone when
+  the tab is closed ([`keptAddress.ts`](../../src-ui/src/workspace-panes/browser-pane/keptAddress.ts)).
 - **No Project.** The tab says so and lets the person choose one there
   ([`PanelProject.tsx`](../../src-ui/src/workspace-panes/PanelProject.tsx)), for
   that chat only and for this window. A chat that runs on another Station offers
