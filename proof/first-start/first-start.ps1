@@ -5,7 +5,7 @@ $ErrorActionPreference='Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Only for a disposable GitHub machine' }
 New-Item -ItemType Directory -Force $Out | Out-Null
 [Environment]::SetEnvironmentVariable('DO_NOT_TRACK','1','User')
-Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+Add-Type -AssemblyName System.Windows.Forms,System.Drawing,UIAutomationClient,UIAutomationTypes
 Add-Type @'
 using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
 public static class Win {
@@ -32,12 +32,18 @@ function StopOurs { for($i=0;$i -lt 5;$i++){ $all=Ours; if(-not $all.Count){ bre
 function Fresh { StopOurs; foreach($d in $places){ for($i=0;$i -lt 10 -and (Test-Path $d);$i++){ Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue; if(Test-Path $d){ Start-Sleep 1 } } }; Get-ChildItem $env:USERPROFILE -Force -Filter '..station.*' | Remove-Item -Force -ErrorAction SilentlyContinue; if(Test-Path $root){ throw 'the old folder could not be removed' } }
 function Shot([string]$name) { try { $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g=[System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0,0,0,0,$i.Size); $i.Save((Join-Path $Out "$name.png")); $g.Dispose(); $i.Dispose() } catch { Write-Host "no picture: $_" } }
 function Names { $all=@(Get-ChildItem $env:USERPROFILE -Force -Filter '..station.*' -ErrorAction SilentlyContinue)+@(Get-ChildItem $root -Force -File -ErrorAction SilentlyContinue)+@(Get-ChildItem (Join-Path $root 'config') -Force -File -ErrorAction SilentlyContinue); @($all | ForEach-Object { "$($_.Name):$($_.Length)" }) -join ' ' }
-function Said { $ids=[uint32[]]@(Apps | ForEach-Object Id); if($ids.Count){ @([Win]::Texts($ids)) } else { @() } }
+# Windows draws these messages itself; only its accessibility interface can read their text.
+function Said { $all=@(); foreach($a in Apps){ try {
+    $c=New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ProcessIdProperty,$a.Id)
+    foreach($w in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children',$c)){ if($w.Current.ClassName -ne '#32770'){ continue }
+      $all+=(@($w.Current.Name)+@($w.FindAll('Descendants',[Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ })) -join ' | ' } } catch {} }; @($all) }
 # Ready: the server listens and has written its own grant.
 function Ready { $s=Servers; $s.Count -and @(Get-NetTCPConnection -State Listen -OwningProcess $s[0].ProcessId -ErrorAction SilentlyContinue).Count -and [bool](Get-ChildItem $root -Recurse -Filter local-grant.secret -ErrorAction SilentlyContinue | Select-Object -First 1) }
 function WaitReady([int]$seconds=300) { $c=[Diagnostics.Stopwatch]::StartNew(); while($c.Elapsed.TotalSeconds -lt $seconds){ if(Ready){ return [math]::Round($c.Elapsed.TotalSeconds,1) }; if(-not (Apps).Count -and $c.Elapsed.TotalSeconds -gt 20){ return $null }; Start-Sleep -Milliseconds 300 }; return $null }
 $problems=[Collections.Generic.List[string]]::new(); $rows=[Collections.Generic.List[object]]::new()
 function Expect([bool]$ok,[string]$what) { Write-Host "$(if($ok){'ok  '}else{'FAIL'}) $what"; if(-not $ok){ $script:problems.Add($what) } }
+# What stands in the way when a start does not get ready.
+function Why { "files [$(Names)] said [$((Said) -join ' ## ')]" }
 function Marker { Test-Path (Join-Path $root '.station-profile-store-v1') }
 
 $p=Start-Process $Installer -ArgumentList '/S' -PassThru; if(-not $p.WaitForExit(600000)){ throw 'the installer did not end' }; Expect ($p.ExitCode -eq 0) 'it installs'
@@ -77,7 +83,7 @@ try {
     # 2. Not old enough yet: the app says so, waits, and comes back by itself, once.
     Fresh; & $old $genesisLock 4; Start-Process $app.FullName | Out-Null; $said=$null; $c=[Diagnostics.Stopwatch]::StartNew()
     while($c.Elapsed.TotalSeconds -lt 100 -and -not $said){ $said=@(Said | Where-Object { $_ -match 'still locked' })[0]; Start-Sleep -Milliseconds 300 }
-    Shot 'young-lock'; Expect ([bool]$said) "it says that it waits: $said"; $sec=WaitReady; Expect ([bool]$sec) "and goes on by itself after $sec s"; Start-Sleep 8; Expect ((Apps).Count -eq 1) "the app is there once: $((Apps).Count)"; Shot 'young-lock-after'
+    Shot 'young-lock'; Expect ([bool]$said) "it says that it waits: $said"; $sec=WaitReady; Expect ([bool]$sec) "and goes on by itself after $sec s$(if(-not $sec){' '+(Why)})"; Start-Sleep 8; Expect ((Apps).Count -eq 1) "the app is there once: $((Apps).Count)"; Shot 'young-lock-after'
     $rows.Add([ordered]@{ lock='four minutes old'; said=$said; readyAfter=$sec })
     # 3. Somebody else's: it stays, is named, and nothing restarts for ever.
     Fresh; & $old $genesisLock 6; icacls $genesisLock /setowner 'NT AUTHORITY\SYSTEM' | Out-Null; (Get-Item $genesisLock -Force).LastWriteTime=(Get-Date).AddMinutes(-6); $owner=(Get-Acl $genesisLock).Owner
@@ -85,7 +91,7 @@ try {
     while($c.Elapsed.TotalSeconds -lt 100 -and -not $said){ $said=@(Said | Where-Object { $_ -match 'may not clear' })[0]; Start-Sleep -Milliseconds 300 }
     Shot 'foreign-lock'; Expect ([bool]$said) "a lock of ${owner}: $said"; Expect ($said -and $said.Contains($genesisLock)) 'the sentence names the file'; Start-Sleep 30
     Expect (Test-Path $genesisLock) 'the lock is still there'; $now=Apps; Expect ($now.Count -eq 1 -and $now[0].Id -eq $first) 'the app waits and did not start again by itself'
-    Remove-Item $genesisLock -Force; StopOurs; Start-Process $app.FullName | Out-Null; $sec=WaitReady; Expect ([bool]$sec) "after deleting that one file it starts: $sec s"
+    Remove-Item $genesisLock -Force; StopOurs; Start-Process $app.FullName | Out-Null; $sec=WaitReady; Expect ([bool]$sec) "after deleting that one file it starts: $sec s$(if(-not $sec){' '+(Why)})"
     $rows.Add([ordered]@{ lock='another owner'; owner=$owner; said=$said })
   }
   else {
