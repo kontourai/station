@@ -54,6 +54,7 @@ import {
   explainSessionFailure,
   isAcknowledgeableAttentionItem,
   isApprovalLivePending,
+  signInNeededName,
 } from '../../utils/attention';
 import {
   isPlainLeftClick,
