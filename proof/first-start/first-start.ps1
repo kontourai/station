@@ -70,10 +70,10 @@ try {
           $why=$d.CommandLine; if($why -match '-EncodedCommand\s+"?([A-Za-z0-9+/=]+)'){ try { $why=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Matches[1])) } catch {} }
           $task=''; if($why -match "FromBase64String\('([^']+)'\)"){ try { $task=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Matches[1])) } catch {} }
           [pscustomobject]@{ at=[math]::Round(($_.TimeCreated-$from).TotalSeconds,1); parent=(Split-Path $d.ParentProcessName -Leaf); task=$(if($task){$task}else{($why -replace '\s+',' ')}) } } })
-      $before=@($list | Where-Object { $_.at -le $sec }).Count; Write-Host "PowerShell starts in the $what start: $before until ready, $($list.Count) with the 20 s after it"
+      $untilReady=@($list | Where-Object { $_.at -le $sec }).Count; Write-Host "PowerShell starts in the $what start: $untilReady until ready, $($list.Count) with the 20 s after it"
       foreach($l in $list){ Write-Host ("{0,6}  {1,-22} {2}" -f $l.at,$l.parent,$l.task.Substring(0,[math]::Min(260,$l.task.Length))) }
       Expect ($list.Count -gt 0) 'the count sees something'
-      $rows.Add([ordered]@{ start=$what; readyAfter=$sec; untilReady=$before; all=$list })
+      $rows.Add([ordered]@{ start=$what; readyAfter=$sec; untilReady=$untilReady; all=$list })
     }
   }
   elseif ($Part -eq 'both') {
