@@ -61,6 +61,7 @@ import {
   publishActiveLocalStation,
   removeOwnedActiveLocalStation,
 } from '@kontourai/station-shared/active-local-station';
+import { rmDirSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
 import { readGitHeadSha, resolveGitInfo } from '@kontourai/station-shared/git';
 import {
   configureHttpKeepAlive,
@@ -3282,15 +3283,10 @@ export function resolveBuildPaths(instanceId: string): BuildPaths {
  */
 function removeOwnedBuildOutputs(buildPaths: BuildPaths): void {
   if (buildPaths.shared) return;
-  // Finder can create .DS_Store during removal. Let Node retry transient
+  // Finder can create .DS_Store during removal. Retry transient
   // ENOTEMPTY/EBUSY for these owned outputs; a persistent failure still fails.
   for (const output of [buildPaths.server, buildPaths.ui]) {
-    rmSync(join(CWD, output), {
-      recursive: true,
-      force: true,
-      maxRetries: 3,
-      retryDelay: 100,
-    });
+    rmDirSyncRetrying(join(CWD, output), { maxRetries: 3, retryDelay: 100 });
   }
 }
 
@@ -3749,12 +3745,7 @@ export async function buildApplication(
   } finally {
     if (!preserveCandidateRoot) {
       try {
-        rmSync(candidate.root, {
-          recursive: true,
-          force: true,
-          maxRetries: 3,
-          retryDelay: 100,
-        });
+        rmDirSyncRetrying(candidate.root, { maxRetries: 3, retryDelay: 100 });
       } catch {
         // Cleanup must neither hide the original build failure nor turn an
         // already promoted build into a failed start. Keep the directory for
