@@ -2,7 +2,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
 import ts from 'typescript-api';
 import { describe, expect, it } from 'vitest';
-import { PROVIDER_FAILURE_KINDS } from '../../packages/contracts/src/provider-failure.js';
+import {
+  PROVIDER_FAILURE_KINDS,
+  PROVIDER_FAILURE_RETRYABLE,
+} from '../../packages/contracts/src/provider-failure.js';
 
 const root = resolve(import.meta.dirname, '../..');
 const exclusions = {
@@ -575,6 +578,25 @@ describe('provider failure source boundaries', () => {
     expect(writers).toBeGreaterThan(0);
     expect([...seenReaders].sort()).toEqual(
       [...readerObjects].sort().map((id) => [id, 1]),
+    );
+  });
+
+  it('lists every code once in the contracts reference, with its kind and retryability', () => {
+    const page = readFileSync(
+      resolve(root, 'docs/reference/contracts.md'),
+      'utf8',
+    );
+    const [, table] = page.split(
+      '| Diagnostic code | Kind | Retryable |\n| --- | --- | --- |\n',
+    );
+    const rows = table?.split('\n\n', 1)[0].split('\n') ?? [];
+    expect(rows.sort()).toEqual(
+      Object.entries(PROVIDER_FAILURE_KINDS)
+        .map(
+          ([code, kind]) =>
+            `| \`${code}\` | \`${kind}\` | \`${PROVIDER_FAILURE_RETRYABLE[kind]}\` |`,
+        )
+        .sort(),
     );
   });
 
