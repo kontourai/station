@@ -211,10 +211,10 @@
 
 /* A refused duplicate name: the chip, then the free name to take instead. */
 /* A Project has this name: in the footer's one line, so nothing moves. */
-.new-project-modal__namesake {
-  display: flex;
+.new-project-modal__hint.new-project-modal__namesake {
   min-inline-size: 0;
-  gap: 0.35ch;
+  /* One space: the name can be cut, the words before it can't. */
+  gap: 0.6ch;
   color: var(--k-text);
   white-space: nowrap;
 }
