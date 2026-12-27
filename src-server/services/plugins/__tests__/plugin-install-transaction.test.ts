@@ -4350,6 +4350,44 @@ describe('installPluginFromSource', () => {
     expect(readFileSync(installed, 'utf8')).toBe(retained);
   });
 
+  test('an update leaves a tool server on that a person turned on', async () => {
+    const root = trackedTempDir('station-plugin-turned-on-');
+    const sourceDir = join(root, 'turned-on-plugin');
+    const release = (version: string) => {
+      writePlugin(sourceDir, { name: 'turned-on-plugin', version });
+      const tool = join(sourceDir, 'integrations', 'tool');
+      mkdirSync(tool, { recursive: true });
+      writeFileSync(
+        join(tool, 'integration.json'),
+        JSON.stringify({
+          id: 'tool',
+          kind: 'mcp',
+          transport: 'stdio',
+          command: 'node',
+          args: [version],
+          enabled: false,
+        }),
+      );
+    };
+    const stored = join(root, 'integrations', 'tool', 'integration.json');
+    release('1.0.0');
+    await installPluginFromSource(sourceDir, [], deps(root));
+    writeFileSync(
+      stored,
+      JSON.stringify({
+        ...JSON.parse(readFileSync(stored, 'utf8')),
+        enabled: true,
+      }),
+    );
+    // Only the version it replaces tells whose choice that was.
+    release('2.0.0');
+    await installPluginFromSource(sourceDir, [], deps(root));
+    expect(JSON.parse(readFileSync(stored, 'utf8'))).toMatchObject({
+      args: ['2.0.0'],
+      enabled: true,
+    });
+  });
+
   test('rejects symlinked plugin agent definitions during install', async () => {
     const root = mkdtempSync(join(tmpdir(), 'station-plugin-install-'));
     cleanupDirs.push(root);

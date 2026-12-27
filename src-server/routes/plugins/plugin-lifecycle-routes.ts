@@ -1034,6 +1034,8 @@ export function registerPluginLifecycleRoutes(
                       ? {
                           stage: (stagingDir: string) =>
                             copyPluginIntegrations(pluginDir, stagingDir),
+                          stagePrevious: (stagingDir: string) =>
+                            copyPluginIntegrations(backupDir, stagingDir),
                         }
                       : {}),
                   });

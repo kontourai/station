@@ -4573,6 +4573,15 @@ async function installPluginFromSourceUnderContext(
             : {
                 stage: (stagingDir: string) =>
                   copyPluginIntegrations(pluginDir, stagingDir),
+                ...(hadExistingPlugin && backupRoot
+                  ? {
+                      stagePrevious: (stagingDir: string) =>
+                        copyPluginIntegrations(
+                          join(backupRoot!, 'plugin'),
+                          stagingDir,
+                        ),
+                    }
+                  : {}),
               }),
         });
         integrationsPublished = true;
