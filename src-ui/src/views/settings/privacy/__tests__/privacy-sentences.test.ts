@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   DETAILED_EVENT_WORDS,
   PRODUCT_TELEMETRY_ENVELOPE,
@@ -21,6 +23,23 @@ const today = (hour: number, minute: number) =>
 
 const READ_AGAIN =
   'What is sent has changed. Read the sentences in privacy-sentences.ts, UsageSharingChoices.tsx and the notice in packages/shared/src/product-telemetry.ts: are they still true to the letter? If the answer to "may this be sent?" could change, raise LITE_DISCLOSURE_WORDING_REVISION or FULL_DISCLOSURE_WORDING_REVISION.';
+
+test('the privacy policy lists what Settings lists, line by line', () => {
+  const policy = readFileSync(
+    resolve(import.meta.dirname, '../../../../../../docs/privacy-policy.md'),
+    'utf8',
+  );
+  const listed = policy
+    .split('## What usage numbers hold')[1]
+    ?.split('\n## ')[0]
+    .split('\n')
+    .filter((line) => line.startsWith('- '))
+    .map((line) => line.slice(2));
+  expect(listed).toEqual([
+    ...Object.values(DAILY_REPORT_WORDS),
+    ...Object.values(DETAILED_EVENT_WORDS),
+  ]);
+});
 
 /** The daily report the sentences were written for. */
 test('the daily report holds exactly what its sentences say', () => {

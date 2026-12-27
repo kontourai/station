@@ -6,6 +6,50 @@ Station can run on a user's own machine or an operator's server. Networked featu
 
 The operator can opt in to account allowance reads from an undocumented Anthropic or OpenAI endpoint. Station sends that account’s saved sign-in token only to its named provider endpoint for this read. Each account starts with this choice off. See [Provider honesty](decisions/provider-honesty.md).
 
+## What usage numbers hold
+
+Nothing is sent until somebody chooses. The daily report goes to Kontour, which makes Station, at most once a day and only for days on which Station was used. It doesn't say who you are and holds no messages or files. This is everything it can hold:
+
+- The kind of report: a daily one
+- A random number, new in every report. No code links one day to the next
+- Station’s version
+- Its release channel, for example the nightly one
+- The operating system
+- The kind of processor
+- Where you used Station: desktop, browser, phone or command line
+- Whether it was your first day with Station that week
+- Whether it was your first day with Station that month
+- How long Station has been installed, as a range
+- How many devices are paired, as a range
+- Which kinds of engine you used
+- Which public edition of Station it is, or “custom”
+- The ids of public apps that are on
+- How many apps are installed, as a range
+- Whether the name, logo, colors or welcome text were changed
+- Whether the start page was replaced
+- Whether layouts were changed
+- The step at which setup was left, if it was
+- Tokens for each kind of engine, as a range. Only chats in Station count
+- Which kinds of engine could not connect, and how often, as a range
+- How often Station was started in safe mode
+- How often an app was turned off after a crash
+
+Like every website, Kontour's receiver sees your network address when a report arrives. It keeps a coded form of it for that day; backups can hold it for up to 30 days.
+
+Detailed adds single events to the daily report. Kontour's official receiver doesn't take them; a receiver of your own can:
+
+- Station started.
+- An engine finished an answer, was stopped or failed. The event says which kind of engine and which of the three, not the model, the chat or what was written.
+- An engine failed in a chat, for example at a usage limit, and Station dealt with it. The events say what kind of failure it was, what Station decided and how each step went, not which engine or chat, nor the error text.
+- The desktop app, a browser or the command line connected to Station. The event says which of the three, not which device or who.
+- A setting of this Station was changed. The event says whether it was about usage numbers or something else, not which setting or its value.
+- An app was installed, new or once more. The event doesn’t say which one.
+- An app was removed. The event doesn’t say which one.
+
+Each event comes with the minute it happened, Station's version and build, and the kind of computer Station runs on. One code links them; it changes every month.
+
+To stop, choose Send nothing under Settings → Privacy & sharing → Usage numbers. The same page shows the reports that were sent, word for word.
+
 ## Data inventory
 
 The linkage, tracking, and purpose columns below are declarations in the source inventory. They are not conclusions derived by the generator. The rows do not yet cover every data flow listed in the review scope.
