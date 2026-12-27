@@ -180,6 +180,7 @@ import {
   resyncOrchestrationEventStream,
 } from '../../hooks/orchestration/ensureOrchestrationEventStream';
 import { useConversationActivityFeed } from '../../hooks/orchestration/useConversationActivityFeed';
+import { useOpenTurnCheck } from '../../hooks/orchestration/useOpenTurnCheck';
 import { TranscriptPrefetchTargetProvider } from '../../hooks/orchestration/useSessionEventWindow';
 import { useACPConnections } from '../../hooks/useACPConnections';
 import { useSendMessage } from '../../hooks/useActiveChatSessionMessaging';
@@ -1100,7 +1101,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // `isFetching` is read only when the view model needs it: the list is read
   // again about once a second while any session runs, and reading the flag
   // here re-rendered the whole dock as each of those reads started and ended.
-  const orchestrationSessionsQuery = useOrchestrationSessionsQuery();
+  const orchestrationSessionsQuery = useOrchestrationSessionsQuery(
+    useOpenTurnCheck(allSessions),
+  );
   const {
     data: orchestrationSessions = [],
     status: orchestrationSessionsStatus,
