@@ -9,6 +9,7 @@ import {
   type GateExceptionAttentionItem,
   type GateReviewAttentionItem,
   isAcknowledgeableAttentionKind,
+  isEngineRequest,
   isNeedsYouAttentionItem,
   isPendingAttentionItem,
   isStandingAttentionKind,
@@ -357,6 +358,35 @@ export class AttentionProjectionService {
     };
   }
 
+  /** Engines the person connected share one provider: name the one refused. */
+  private onItsEngine(item: AttentionItem | null): AttentionItem | null {
+    if (
+      item?.kind !== 'session-failed' ||
+      item.engine !== 'acp' ||
+      item.failureCode !== ENGINE_SIGN_IN_REQUIRED_CODE
+    )
+      return item;
+    const engine = this.sources.connectedEngine?.(item.source.threadId);
+    return engine
+      ? { ...item, engine: engine.id, engineName: engine.name }
+      : item;
+  }
+
+  /** No agent can work on this engine until the person signs it in again. */
+  private withSignInNeeded(item: AttentionItem): AttentionItem {
+    if (
+      item.kind !== 'session-failed' ||
+      item.engine === undefined ||
+      item.failureCode !== ENGINE_SIGN_IN_REQUIRED_CODE
+    )
+      return item;
+    // Nothing is known about a connected engine's refusal after a restart.
+    const refused = item.engineName
+      ? this.sources.connectedEngine?.(item.source.threadId)?.signInRefused
+      : item.engine !== 'acp';
+    return refused ? { ...item, signInNeeded: true } : item;
+  }
+
   /**
    * When the CURRENT setup requirement was first observed (#1536 review M2).
    * Reset when the requirement resolves or changes, so "since when" is a fact
@@ -495,6 +525,10 @@ export class AttentionProjectionService {
         provider: EngineId;
         threadId: string;
       }) => string | undefined;
+      /** The connected engine a chat runs on, and whether it refuses now. */
+      connectedEngine?: (
+        threadId: string,
+      ) => { id: string; name: string; signInRefused: boolean } | undefined;
       /** Whether the turn a chat's latest error ended had used a tool. */
       errorCutOffWork?: (threadId: string) => boolean;
     } = {},
@@ -706,8 +740,12 @@ export class AttentionProjectionService {
     const undecorated = [
       ...approvals,
       ...foldSupersededFailures(
-        lifecycle.map((item) => this.afterSignIn(item, sessionsById)),
+        lifecycle.map((item) =>
+          this.onItsEngine(this.afterSignIn(item, sessionsById)),
+        ),
         sessionsById,
+      ).map((item) =>
+        viewer?.isOperator ? this.withSignInNeeded(item) : item,
       ),
       ...(await this.forWhoMayAccept(
         [...gateItems, ...stoppedFlowRuns],
@@ -2119,7 +2157,8 @@ const CHAT_STATE_KINDS: ReadonlySet<AttentionItem['kind']> = new Set([
  * An entry about a chat, or a Task without one, is put off with it, as Home
  * and the chat list do it. A chat that asks or failed has waited since it came to do so, not since
  * it last changed. Every other entry has a time of its own: a chat that only
- * finished an answer must not end the snooze.
+ * finished an answer must not end the snooze. An engine that needs a sign-in
+ * only names the chat it was found in: the two are put off apart.
  */
 function snoozeSubject(
   item: AttentionItem,
@@ -2140,7 +2179,9 @@ function snoozeSubject(
   const session = sessionsById.get(threadId);
   return {
     id: item.id,
-    key: item.conversationId ?? session?.conversationId ?? threadId,
+    key: isEngineRequest(item)
+      ? entrySnoozeKey(item.id)
+      : (item.conversationId ?? session?.conversationId ?? threadId),
     since:
       (CHAT_STATE_KINDS.has(item.kind) && session?.lifecycleChangedAt) ||
       item.updatedAt,

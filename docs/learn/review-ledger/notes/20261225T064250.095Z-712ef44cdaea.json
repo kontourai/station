@@ -1,0 +1,11 @@
+{
+  "revision": "05d26fdc754f976aee41d56205a079a0fbb1437a",
+
+  "notes": [
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Added that, for a selected credential profile, a confined start counts only a credential in the connection's or the profile's own environment. Checked against claude-confinement-preflight.ts and its test.","inputs":["docs/design/approval-posture-server-ordered.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Added that a saved account is used even when an API key is set in the shell Station was started from, which variables that covers, and that the default account uses what the shell provides. Checked against saved-account-env.ts and the callers.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/reference/api.md","note":"Added that a saved profile's login runs without an engine credential inherited from the shell. Checked against device-code-login.ts and browser-code-login.ts.","inputs":["docs/reference/api.md"]}
+  ]
+}

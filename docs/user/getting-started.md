@@ -74,14 +74,16 @@ a phone, open the answer’s **⋯** menu to find **Basis**.
 Choose **New Project** on Home. Pick **A folder** to use one already on the
 computer, or **Clone from Git** for a repository. Open the Project and choose
 **New Task**, describe the idea and choose **Start**. The agent proposes a
-title, a goal and a checklist; choose **Create Task** on the proposal.
+title, a goal and a checklist; choose **Create Task** on the proposal, then
+**Open Task**.
 [Start Your First Task](#start-your-first-task) explains what creating a Task
 does, and what it leaves to you.
 
 ### 5. Ask an agent inside the Task
 
 Open **Chat** in the Task. Choose **Ask an agent**, pick the Agent
-you want to do the work and write your request.
+you want to do the work and write your request. Agents that can't answer now
+come last in the list, with the reason.
 Choose **Preview brief** to see the saved text the request will include.
 If it changes before you send, choose **Use updated brief** or **Leave out brief**.
 Send the request. The Task moves from **To do** to **In progress**. If the Agent
@@ -448,6 +450,40 @@ copy saved** timestamp. If you lose connectivity in an already open workspace,
 choose **Read saved copies**; **Back to workspace** keeps drafts and the existing
 outbox available. Reconnecting leaves the reader, verifies live access and uses
 server data. Local copies never enter the live transcript or authorize actions.
+
+### When a browser loses access
+
+If someone removes this browser's access, its open Station pages close and ask
+you to reconnect. The browser then clears what it saved from that Station:
+Project names, cached lists, offline copies and pane layouts. Other Stations and
+your own settings stay. If no page was open at the time, this happens the next
+time the browser opens that Station.
+
+Text you were typing to a Task or Project room does not come back when you
+reconnect. Station leaves it out of sight in that tab, kept for whoever was
+signed in, so the next person to sign in there never sees it. Close the tab to
+clear it.
+
+A chat draft keeps the words you typed, but anything you had quoted from that
+Station — terminal output with its folder, a comment on a change or part of an
+answer — is removed when its access is removed. A draft that was only such a
+quote goes with it. Files, chats and pull requests you picked into the text
+stay, with their paths and titles. The same goes for **Saved drafts**, which also
+keep the files you attached.
+
+If Station can't yet say whether this browser still has access, the page shows
+**Checking access** and nothing is cleared. When access still holds, the page
+comes back as it was. If the check takes more than a few seconds, choose **Try
+again**, or **Sign in** on a Station with accounts.
+
+If only your account was signed out, the page shows **Sign in again**. **Sign
+in** opens a new tab. Once you are signed in, return to the first tab: the page
+and anything you typed are still there.
+
+If someone else signs in to this browser, every open page of that Station
+reloads for them, whether or not it was asking for a sign-in. What you were
+typing to a Task or Project room stays in its tab for you. If you sign in again
+yourself, your other tabs stay as they are.
 
 After one successful web-worker installation on HTTPS or localhost, the app
 shell can load offline. An initial visit without any cached shell still needs a
@@ -1247,9 +1283,10 @@ dialog says why and offers the next steps (for example **Get Node.js**, **Try
 again** or **Choose another engine**), with what the installer printed under
 them; **Try again** returns to the command and **Install**. When the installer
 finishes, Home looks for the engine again, whether the dialog is open or not,
-and shows it as a found engine; it is not connected yet, so its step is **Add**,
-which goes on to its **Sign in**. This also happens when you open Home after an
-install that finished while Home was closed. If the installer
+adds it, and opens its **Sign in** by itself. **Start** waits until the engine is
+ready, and your message stays in the field. If you open Home after an install
+that finished while Home was closed, the engine is listed with **Add**, which goes
+on to the same sign-in. If the installer
 finishes but Station doesn’t find the engine yet, the dialog and the card say
 so, with **Check again**; if it still isn’t found, restart Station. Station says
 that only when its look found the program missing. If the look could not be made,
@@ -1318,12 +1355,13 @@ and external engines build their own context.
 Opening the composer or changing a chip starts no conversation or engine;
 **Start** opens the conversation and submits the message once. With no
 remembered Agent, the composer uses the project’s **Default agent**, then the
-current layout default, then this Station’s **Default for new chats**. Station
-records that default once: the first engine whose sign-in it has checked, in
-the order Claude Code, Codex, then other engines. An engine signed in later does
-not change it, and the agent menu tags it. On a Station upgraded from an earlier
-release, a new chat with no remembered Agent moves from Station’s assistant to
-that engine. Any of these that
+current layout default, then this Station’s **Default for new chats**. In a
+project, the Agent you last used there comes right after the project’s default,
+on every device. If only one engine is ready, Station uses it and, once it has
+checked its sign-in, records it as the default. If several are ready and nothing says
+which, **Start** asks who should do it. Without a project, your answer becomes the default
+once your message is in. An engine signed in later does
+not change it, and the agent menu tags it. Any of these that
 is not set up is skipped for the next one that is, so a new chat never opens on
 an Agent that cannot start. An Agent you pick from the menu in this tab stays
 visible with its setup action.
@@ -2010,7 +2048,7 @@ unavailable.
 
 1. Open a Project and choose **New Task**. The normal chat composer opens in **New Task** mode, focused for your idea. Use its Project control or **Run settings** to change the Agent, Model or Approval settings.
 2. Refine the idea in chat, or accept an immediate proposal for a clear one-liner.
-3. Choose **Create Task** on the proposal to keep its brief and linked chat. The Task opens with its brief and references; accepting does not assign an Agent or start an execution Session.
+3. Choose **Create Task** on the proposal to keep its brief and link the chat, or **Not now** to go on without a Task. You stay in the chat; **Open Task** on the card leads to the Task. Accepting does not assign an Agent or start an execution Session. The Task lists the chat under **Linked chats**, where you can unlink it.
 4. To start work, [ask an agent inside the Task](#5-ask-an-agent-inside-the-task). You can choose a different Agent from the one that proposed it.
 
 In new chats and New Task conversations, drop an image onto the composer or paste
@@ -2034,9 +2072,9 @@ while the image fits the screen, or tap the chevrons below the image. Pinch to
 zoom and drag to pan. Open **⋯** for fit, actual size, and zoom controls. Use
 the download icon to save the current image.
 
-An existing chat can become a Task through **New Task from this** in its More menu.
-The **Add to Task** picker also offers **New Task from this** for an answer or input.
-**New Task from this** prepares shaping in the same chat without clearing your
+An existing chat can become a Task through **Make this a Task** in its More menu.
+The **Add to Task** picker also offers **Make this a Task** for an answer or input.
+**Make this a Task** prepares shaping in the same chat without clearing your
 unsent text or staged files. If a turn is running, the shaping request waits as
 a follow-up. Navigating away or changing Station while the request is being
 prepared cancels it. Type any focus or refinement as your next message. New
@@ -2399,7 +2437,7 @@ git -C "/path/to/repository" worktree remove --force --force "/path/to/worktree"
 ```
 
 You can also open **Project settings → Chat workspace → Kept worktrees** to
-see which chats have kept folders. Turn on **Kept worktree sizes** in
+see which chats have kept folders. The list appears once there is one. Turn on **Kept worktree sizes** in
 **Settings → Advanced → Feature previews** to see the size of each folder
 Station can check. Station measures one folder in the background at a time.
 It rotates across Projects and starts with the least recently active chat in

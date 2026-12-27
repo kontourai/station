@@ -1,3 +1,7 @@
+.task-benchmark > .task-workspace__section-heading {
+  margin-block-end: var(--k-space-4);
+}
+
 .task-benchmark__form,
 .task-benchmark__files {
   min-width: 0;

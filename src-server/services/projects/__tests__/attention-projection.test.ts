@@ -106,6 +106,9 @@ function makeService(opts: {
   signInWorkingSince?: NonNullable<
     ConstructorParameters<typeof AttentionProjectionService>[13]
   >['signInWorkingSince'];
+  connectedEngine?: NonNullable<
+    ConstructorParameters<typeof AttentionProjectionService>[13]
+  >['connectedEngine'];
   toolLibrary?: ConstructorParameters<typeof AttentionProjectionService>[11];
   sessions?: unknown[];
   flowRuns?: Record<string, unknown>;
@@ -244,6 +247,7 @@ function makeService(opts: {
     opts.snoozing,
     {
       signInWorkingSince: opts.signInWorkingSince,
+      connectedEngine: opts.connectedEngine,
       errorCutOffWork: (threadId) => threadId === 'worked',
     },
   );
@@ -1799,6 +1803,78 @@ describe('AttentionProjectionService', () => {
         earlierFailureCount: 2,
         earlierFailureThreadIds: ['chat', 'first-run'],
       });
+
+      // It needs the person who runs the Station, once for each engine.
+      const needing = async (isOperator: boolean) =>
+        (await service.list(undefined, { isOperator })).needsYouCount;
+      expect(await needing(true)).toBe(2);
+      expect(await needing(false)).toBe(0);
+      // Anybody else still has the row that says why their chat stopped: its
+      // failed-turn notice is not shown beside it.
+      const theirs = await service.list(undefined, { isOperator: false });
+      expect(
+        theirs.items.filter(
+          (item) =>
+            item.kind === 'session-failed' &&
+            item.failureCode === 'engine-sign-in-required' &&
+            !item.signInNeeded,
+        ),
+      ).toHaveLength(2);
+    });
+
+    test('engines the person connected are told apart, and need them only while refused', async () => {
+      const refused = (threadId: string) =>
+        baseSession({
+          threadId,
+          provider: 'acp' as never,
+          lifecycleState: 'failed',
+          failureCode: 'engine-sign-in-required',
+        });
+      const service = makeService({
+        sessions: [refused('on-cursor'), refused('on-goose'), refused('gone')],
+        connectedEngine: (threadId) =>
+          threadId === 'on-cursor'
+            ? { id: 'cursor', name: 'Cursor', signInRefused: true }
+            : threadId === 'on-goose'
+              ? { id: 'goose', name: 'Goose', signInRefused: false }
+              : undefined,
+      });
+      const { items, needsYouCount } = await service.list(undefined, {
+        isOperator: true,
+      });
+      expect(items).toHaveLength(3);
+      expect(needsYouCount).toBe(1);
+      expect(
+        items.find(({ id }) => id === 'session-failed:on-cursor'),
+      ).toMatchObject({
+        engine: 'cursor',
+        engineName: 'Cursor',
+        signInNeeded: true,
+      });
+    });
+
+    test('after a restart a connected engine keeps the row that says why', async () => {
+      const service = makeService({
+        sessions: [
+          baseSession({
+            threadId: 'on-cursor',
+            provider: 'acp' as never,
+            lifecycleState: 'failed',
+            failureCode: 'engine-sign-in-required',
+          }),
+        ],
+        // Station no longer knows whether the engine still refuses.
+        connectedEngine: () => ({
+          id: 'cursor',
+          name: 'Cursor',
+          signInRefused: false,
+        }),
+      });
+      const { items } = await service.list(undefined, { isOperator: true });
+      expect(items).toMatchObject([
+        { failureCode: 'engine-sign-in-required', engineName: 'Cursor' },
+      ]);
+      expect(items[0]).not.toHaveProperty('signInNeeded');
     });
 
     test('once signed in again, only work that stopped halfway still needs a person', async () => {
@@ -4279,6 +4355,48 @@ describe('versioned attention snooze', () => {
 
     notifications.push(request('third', '2026-07-23T12:01:00.000Z'));
     expect((await service.list()).needsYouCount).toBe(3);
+  });
+
+  test("an engine's missing sign-in and the chat it was found in are put off apart", async () => {
+    const f = await fixture();
+    Object.assign(f.sessions[0], {
+      provider: 'claude',
+      lifecycleState: 'failed',
+      lifecycleChangedAt: now,
+      failureCode: 'engine-sign-in-required',
+    });
+    const service = makeService({
+      ...f,
+      notifications: [
+        registryApproval({
+          id: 'approval',
+          createdAt: now,
+          updatedAt: now,
+          metadata: {
+            requestKind: 'registry',
+            approvalId: 'approval',
+            sessionId: 'snooze',
+          },
+        }),
+      ],
+      approvalRegistry: { has: () => true },
+    });
+    const operator = { isOperator: true };
+    const waiting = async () =>
+      (await service.list(undefined, operator)).items
+        .filter((item) => !item.snoozedUntil)
+        .map(({ kind }) => kind)
+        .sort();
+    expect(await waiting()).toEqual(['approval', 'session-failed']);
+    const { items } = await service.list(undefined, operator);
+    const id = (kind: string) =>
+      items.find((item) => item.kind === kind)?.id ?? '';
+
+    await service.snooze(id('approval'), until, undefined, operator);
+    expect(await waiting()).toEqual(['session-failed']);
+    await service.unsnooze(id('approval'), undefined, operator);
+    await service.snooze(id('session-failed'), until, undefined, operator);
+    expect(await waiting()).toEqual(['approval']);
   });
 
   test('a finished answer leaves the chat snoozed, a new failure wakes it', async () => {

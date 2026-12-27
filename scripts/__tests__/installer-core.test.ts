@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   DownloadTooLarge,
   downloadCapped,
+  stableNeverReleased,
 } from '../../packages/shared/src/installer/download.js';
 import {
   isAbsoluteRoot,
@@ -326,6 +327,36 @@ describe('installer byte-capped download', () => {
       }),
     ).rejects.toThrow(/answered HTTP 404/);
     expect(requests).toBe(1);
+  });
+
+  // Whether a Stable release has ever come out.
+  it.each([
+    ['/releases/tag/@kontourai/station-sdk@0.8.0', 200, true],
+    ['/releases/tag/v1.0.0', 200, false],
+    ['/releases/tag/v1.0.0', 503, false],
+    ['/releases', 503, false],
+  ])(
+    'the latest release leads to %s (%i): never is %s',
+    async (to, status, never) => {
+      const url = await serve((request, response) => {
+        if (request.url === '/releases/latest') {
+          response.writeHead(302, { location: to });
+          response.end();
+          return;
+        }
+        response.statusCode = status;
+        response.end();
+      });
+      expect(await stableNeverReleased(new URL('/releases', url).href)).toBe(
+        never,
+      );
+    },
+  );
+
+  it('no answer proves nothing', async () => {
+    expect(await stableNeverReleased('http://127.0.0.1:9/releases')).toBe(
+      false,
+    );
   });
 });
 

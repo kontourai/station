@@ -375,12 +375,14 @@ test('a cookie whose credential fails verification gives the session no Station 
   ws.close();
 });
 
-test('a peer over its failure budget is refused before its cookie is verified, as an auth frame is', async () => {
+test('a peer over its failure budget is refused only when its cookie fails, as an auth frame is', async () => {
   const overBudget = vi.spyOn(limiter, 'retryAfterSeconds').mockReturnValue(30);
   try {
-    // Even a cookie that would verify is not tried.
     const ws = new WebSocket(voiceUrl, {
-      headers: { cookie: UI_COOKIE, origin: STATION_ORIGIN },
+      headers: {
+        cookie: `${deviceSessionCookieName(false, 'environment-test')}=${REVOKED_DEVICE_CREDENTIAL}`,
+        origin: STATION_ORIGIN,
+      },
     });
     // Bounded, so a missing refusal fails here, readably, not by timeout.
     const code = await Promise.race([
@@ -404,6 +406,16 @@ test('a peer over its failure budget is refused before its cookie is verified, a
     const { ws: speech, provider } = await connect();
     expect(provider).toBeDefined();
     speech.close();
+    // People can share a peer address, so one whose cookie verifies still gets
+    // their session, Station tools included.
+    const verified = await connect(undefined, {
+      cookie: UI_COOKIE,
+      origin: STATION_ORIGIN,
+    });
+    expect(
+      verified.provider!.config?.tools?.map((tool) => tool.name),
+    ).toContain('stationControl_updateConfig');
+    verified.ws.close();
   } finally {
     overBudget.mockRestore();
   }
@@ -416,8 +428,8 @@ test('a verified cookie is neither counted nor audited as a failure', async () =
   });
   expect(recordFailure).not.toHaveBeenCalled();
   expect(audit).not.toHaveBeenCalled();
-  // And it clears the peer's earlier failures, as a verified auth frame does.
-  expect(clearFailures).toHaveBeenCalledWith('127.0.0.1');
+  // Nor does it clear the peer's earlier failures, which may be someone else's.
+  expect(clearFailures).not.toHaveBeenCalled();
   ws.close();
 });
 

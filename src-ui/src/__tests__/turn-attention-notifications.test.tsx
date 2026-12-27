@@ -65,6 +65,13 @@ function toastCards() {
   ];
 }
 
+/** A card that was taken away has left the page. */
+function passExit() {
+  act(() => {
+    vi.advanceTimersByTime(PRESENCE_FALLBACK_MS + 1);
+  });
+}
+
 function passGrace() {
   act(() => {
     vi.advanceTimersByTime(STOP_FACT_GRACE_MS + 1);
@@ -268,11 +275,65 @@ describe('end-of-turn toasts', () => {
     startTurn('turn-1');
     emit({ method: 'turn.completed', turnId: 'turn-1', outputText: 'Done.' });
     expect(toastCards()).toHaveLength(1);
-    release();
-    release();
+    act(() => {
+      release();
+      release();
+    });
+    // Uncovered, the chat is read, and so is its toast.
+    passExit();
+    expect(toastCards()).toHaveLength(0);
     startTurn('turn-2');
     emit({ method: 'turn.completed', turnId: 'turn-2', outputText: 'Done.' });
+    expect(toastCards()).toHaveLength(0);
+  });
+
+  test('opening the chat takes its toast away, and leaves another chat’s', () => {
+    navigationStore.setDockState(false);
+    for (const threadId of [BG, FG]) {
+      emit({ method: 'turn.started', turnId: 'turn-1', threadId, prompt: 'x' });
+      emit({
+        method: 'turn.completed',
+        turnId: 'turn-1',
+        threadId,
+        outputText: 'Done.',
+      });
+    }
+    expect(toastCards()).toHaveLength(2);
+    act(() => {
+      navigationStore.setActiveChat(BG);
+      navigationStore.setDockState(true);
+    });
+    expect(toastStore.getSnapshot().map(({ sessionId }) => sessionId)).toEqual([
+      FG,
+    ]);
+    passExit();
+    // The other one goes with its own chat, also in a full-screen Chat.
+    act(() => {
+      navigationStore.setDockState(false);
+      navigationStore.setActiveChat(FG);
+    });
     expect(toastCards()).toHaveLength(1);
+    let release = () => {};
+    act(() => {
+      release = registerFullscreenChatSurface();
+    });
+    passExit();
+    expect(toastCards()).toHaveLength(0);
+    act(() => release());
+  });
+
+  test('coming back to the page with the chat on screen takes its toast away', () => {
+    navigationStore.setActiveChat(BG);
+    setVisibility('hidden');
+    startTurn('turn-1');
+    emit({ method: 'turn.completed', turnId: 'turn-1', outputText: 'Done.' });
+    expect(toastCards()).toHaveLength(1);
+    act(() => {
+      setVisibility('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    passExit();
+    expect(toastCards()).toHaveLength(0);
   });
 
   test('one toast per turn, however many terminals arrive for it', () => {

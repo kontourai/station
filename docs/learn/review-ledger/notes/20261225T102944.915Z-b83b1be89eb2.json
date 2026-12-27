@@ -1,0 +1,7 @@
+{
+  "revision": "1dbcdc7a8aa8d864af0d63a13ee5d01b9f2cee1e",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"The scan for a Project's short names is now listed with the repository scans and the path reading suites. The guide describes the lists, not their entries, so it stays right.","inputs":["docs/guides/testing.md","scripts/__tests__/path-read-pin-boundary.test.ts","scripts/test-impact-manifest.mjs"]}
+  ]
+}

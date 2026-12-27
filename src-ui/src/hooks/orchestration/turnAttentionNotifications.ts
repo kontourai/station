@@ -12,8 +12,9 @@ import {
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { navigationStore } from '../../contexts/NavigationContext';
 import { stripAnsi, toastStore } from '../../contexts/ToastContext';
+import { deriveSessionTitle } from '../../utils/derive-session-title';
 import { isChatSnoozed } from '../../utils/snoozed-chats';
-import { isChatInForeground } from './chatForeground';
+import { isChatInForeground, subscribeForegroundChat } from './chatForeground';
 import { isReplayThread } from './replay/replay-registry';
 
 /**
@@ -22,7 +23,8 @@ import { isReplayThread } from './replay/replay-registry';
  * A turn ending is the moment a chat needs its user again, so a chat in the
  * background says so once per turn: it finished, it failed, it stopped for a
  * reason other than this user's Stop, or the engine replied on its own
- * (#2324). The foreground chat never toasts; the transcript already shows it.
+ * (#2324). The foreground chat never toasts; the transcript already shows it,
+ * and a toast goes away once its chat comes to the foreground.
  *
  * The server also records the same news (`turn-completion-notifications.ts`)
  * and its delivery router decides which surfaces it interrupts: a focused
@@ -145,6 +147,9 @@ export function resetTurnAttentionNotifications(
   handledTurns.clear();
   userStoppedTurns.clear();
   stallStoppedTurns.clear();
+  unread.clear();
+  stopWatching?.();
+  stopWatching = undefined;
   settledBeforeLoad = undefined;
   if (options.reload) return;
   try {
@@ -249,6 +254,51 @@ function isOwnStop(key: string, turnId: string, chatKey?: string): boolean {
   return chat?.stopPending === true || chat?.stopSettledTurnId === turnId;
 }
 
+/** The toasts of chats not on screen yet, by toast id. */
+const unread = new Map<string, { chatKey: string; threadId: string }>();
+let stopWatching: (() => void) | undefined;
+
+function onScreen({
+  chatKey,
+  threadId,
+}: {
+  chatKey: string;
+  threadId: string;
+}) {
+  return isChatInForeground({
+    chatKey,
+    threadId,
+    conversationId: activeChatsStore.getSnapshot()[chatKey]?.conversationId,
+  });
+}
+
+/** A toast about a chat the person has opened, or come back to, is read. */
+function dismissRead(): void {
+  const showing = new Set(toastStore.getSnapshot().map(({ id }) => id));
+  for (const [id, chat] of [...unread]) {
+    if (showing.has(id) && !onScreen(chat)) continue;
+    unread.delete(id);
+    if (showing.has(id)) toastStore.dismiss(id);
+  }
+  if (unread.size > 0) return;
+  stopWatching?.();
+  stopWatching = undefined;
+}
+
+function dismissOnceRead(
+  id: string,
+  chat: { chatKey: string; threadId: string },
+): void {
+  unread.set(id, chat);
+  if (stopWatching) return;
+  const stopChats = subscribeForegroundChat(dismissRead);
+  globalThis.document?.addEventListener('visibilitychange', dismissRead);
+  stopWatching = () => {
+    stopChats();
+    globalThis.document?.removeEventListener('visibilitychange', dismissRead);
+  };
+}
+
 function show(terminal: TurnTerminal & { turnId: string }): void {
   const station = terminal.station;
   if (station && !station.isCurrent()) return;
@@ -262,15 +312,7 @@ function show(terminal: TurnTerminal & { turnId: string }): void {
       station,
     ) ?? terminal.threadId;
   const chat = activeChatsStore.getSnapshot()[chatKey];
-  if (
-    isChatInForeground({
-      chatKey,
-      threadId: terminal.threadId,
-      conversationId: chat?.conversationId,
-    })
-  ) {
-    return;
-  }
+  if (onScreen({ chatKey, threadId: terminal.threadId })) return;
   const answered = outcome === 'finished' || outcome === 'replied';
   // Snoozed on the host: the answer waits in the chat list and the Inbox.
   if (
@@ -285,7 +327,7 @@ function show(terminal: TurnTerminal & { turnId: string }): void {
     navigationStore.setActiveChat(navigateTo);
     showChatPageOrDock(() => navigationStore.setDockState(true));
   };
-  toastStore.showTurnActivity({
+  const id = toastStore.showTurnActivity({
     sessionId: terminal.threadId,
     message:
       terminal.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
@@ -302,11 +344,19 @@ function show(terminal: TurnTerminal & { turnId: string }): void {
           },
         }
       : {}),
-    conversationTitle: chat?.title || 'New chat',
+    chatKey,
+    // The chat list's own rule. The chat's messages may name it here: the
+    // notice has no server title to fall back to, as the list and header do.
+    conversationTitle: deriveSessionTitle(
+      { title: chat?.title ?? '' },
+      undefined,
+      chat?.messages ?? [],
+    ),
     detail: answered ? plainTextSnippet(terminal.text) : undefined,
     failed: !answered,
     onNavigate: open,
   });
+  dismissOnceRead(id, { chatKey, threadId: terminal.threadId });
 }
 
 /**

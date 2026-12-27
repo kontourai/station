@@ -1,0 +1,21 @@
+{
+  "revision": "699880fdde4bee9b4a1b279318fb2780d0ba4061",
+
+  "notes": [
+    {"path":"README.md","note":"The guide's section on a page's write lost one sentence that is not true here and names the Task document as the exception. Read the README's link to that guide (sharing set up): it only points there, nothing it says is affected.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The draft reader is private to its file now; what is stored and refused is unchanged. Read the paragraphs on recovery partitions and unreadable storage: they still hold.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/workspace-panes/task-room-draft-recovery.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The guide's section on a page's write lost one sentence that is not true here and names the Task document as the exception. Compared the section with the guard and with the Task document's save: a refused document save asks who is there, and text typed in the last seconds is not kept when the page starts over.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The guide's section on a page's write lost one sentence that is not true here and names the Task document as the exception. Read this page's row for authentication adapters: it names the provider contract and refusals, not this section.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/plans/task-experience-follow-through.md","note":"The draft reader is private to its file now; what is stored and refused is unchanged. Searched this plan for draft recovery: nothing it says is affected.","inputs":["docs/plans/task-experience-follow-through.md","src-ui/src/workspace-panes/task-room-draft-recovery.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The source inventory guard lists one more code as a request refusal, the 409 for a write made for another person. Read the passage that cites the guard and the failure-kind mapping: the mapping itself is unchanged.","inputs":["docs/reference/contracts.md","scripts/__tests__/provider-failure-inventory.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The source inventory guard lists the 409 for a write made for another person as a request refusal. Read the row that names this code beside onAccessUnsettled: it is still right.","inputs":["docs/reference/sdk.md","scripts/__tests__/provider-failure-inventory.test.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The guide's section on a page's write lost one sentence that is not true here and names the Task document as the exception. Read this page's link to the guide's sharing setup and its lines on waiting messages: neither repeats the changed sentences.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]}
+  ]
+}

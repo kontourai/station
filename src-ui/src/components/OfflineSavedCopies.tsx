@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  clearOfflineReading,
-  type OfflineCopy,
   readDeviceOfflineCopies,
   subscribeOfflineReading,
 } from '../lib/offlineReading';
+import {
+  clearOfflineReading,
+  type OfflineCopy,
+} from '../lib/offlineReadingShelf';
 import { Button } from './Button';
 import { SkeletonList } from './Skeleton';
 import { ErrorState } from './state/ErrorState';

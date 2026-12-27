@@ -19,6 +19,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { Button } from '../components/Button';
 import { LazyMarkdown } from '../components/chat/LazyMarkdown';
@@ -27,6 +28,7 @@ import { WarningNote } from '../components/state/WarningNote';
 import { navigationStore } from '../contexts/navigation-store';
 import { UnsavedGuardOwnerContext } from '../contexts/UnsavedGuardOwnerContext';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import { sendingHeld, subscribeAccessDoubt } from '../lib/accessDoubt';
 import {
   browserEpochMs,
   clearInteractiveWorkspacePerformanceBookkeeping,
@@ -742,6 +744,8 @@ export function TaskRoomEditorPane({
         : (reason ?? 'Station refused this exact edit.'),
     );
   }
+  // While it is open who is here, the text waits unsaved, as when offline.
+  const personOpen = useSyncExternalStore(subscribeAccessDoubt, sendingHeld);
   const saveLatest = useRef(save);
   saveLatest.current = save;
   const retryLatest = useRef(retry);
@@ -765,18 +769,19 @@ export function TaskRoomEditorPane({
     return () => window.clearTimeout(timer);
   }, [refused, accessEnded]);
   useEffect(() => {
-    if (!unanswered || !authorizationCurrent || refused) return;
+    if (!unanswered || !authorizationCurrent || refused || personOpen) return;
     // The same edit under the same id is stored once, however often it is sent.
     const timer = window.setTimeout(
       () => void retryLatest.current(),
       Math.min(450 * 2 ** (unanswered - 1), 15_000),
     );
     return () => window.clearTimeout(timer);
-  }, [unanswered, authorizationCurrent, refused]);
+  }, [unanswered, authorizationCurrent, refused, personOpen]);
   useEffect(() => {
     if (
       !rejection ||
       capacityRefusal ||
+      personOpen ||
       !dirty ||
       !writable ||
       possibleEffect ||
@@ -801,6 +806,7 @@ export function TaskRoomEditorPane({
   }, [
     rejection,
     capacityRefusal,
+    personOpen,
     dirty,
     writable,
     possibleEffect,
@@ -811,6 +817,7 @@ export function TaskRoomEditorPane({
     void text;
     if (
       !dirty ||
+      personOpen ||
       !writable ||
       possibleEffect ||
       rejection ||
@@ -824,6 +831,7 @@ export function TaskRoomEditorPane({
   }, [
     text,
     dirty,
+    personOpen,
     writable,
     possibleEffect,
     rejection,

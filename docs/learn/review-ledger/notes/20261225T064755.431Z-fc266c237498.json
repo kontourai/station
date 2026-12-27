@@ -1,0 +1,45 @@
+{
+  "revision": "06e98ae128767d5b3dc92329dafb081c9bfdc008",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Added that Codex later compresses an idle thread's rollout to .jsonl.zst and that it reads the same. Checked against codex-subagent-transcript.ts and its test.","inputs":["docs/reference/session-api.md","src-server/providers/adapters/codex-adapter.ts","src-server/providers/sessions/codex-rollout-session-source.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Added that Codex transcripts may be zstd-compressed and are refused when damaged or past 1 GiB decoded. Checked against decodedZstdChunks in transcript-file-io.ts.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The only change: finding a forked thread again after an adoption also reads a compressed rollout and a longer first line. Searched the citing pages for rollout: none describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The only change: finding a forked thread again after an adoption also reads a compressed rollout and a longer first line. Searched the citing pages for rollout: none describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The only change: finding a forked thread again after an adoption also reads a compressed rollout and a longer first line. Searched the citing pages for rollout: none describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"The only change: finding a forked thread again after an adoption also reads a compressed rollout and a longer first line. Searched the citing pages for rollout: none describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The only change: finding a forked thread again after an adoption also reads a compressed rollout and a longer first line. Searched the citing pages for rollout: none describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The only change: finding a forked thread again after an adoption also reads a compressed rollout and a longer first line. Searched the citing pages for rollout: none describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"The only change: finding a forked thread again after an adoption also reads a compressed rollout and a longer first line. Searched the citing pages for rollout: none describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The only change: finding a forked thread again after an adoption also reads a compressed rollout and a longer first line. Searched the citing pages for rollout: none describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The only change: finding a forked thread again after an adoption also reads a compressed rollout and a longer first line. Searched the citing pages for rollout: none describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The only change: finding a forked thread again after an adoption also reads a compressed rollout and a longer first line. Searched the citing pages for rollout: none describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The only change: finding a forked thread again after an adoption also reads a compressed rollout and a longer first line. Searched the citing pages for rollout: none describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/architecture.md","note":"The list and the reads accept zstd-compressed rollouts as the same session, and a first line up to 4 MiB. Searched the citing pages for rollout, JSONL and the size limits: homes, order and the 128 per home limit are unchanged, and the subagent passage in session-api.md now names the compressed form.","inputs":["src-server/providers/sessions/codex-rollout-session-source.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The list and the reads accept zstd-compressed rollouts as the same session, and a first line up to 4 MiB. Searched the citing pages for rollout, JSONL and the size limits: homes, order and the 128 per home limit are unchanged, and the subagent passage in session-api.md now names the compressed form.","inputs":["src-server/providers/sessions/codex-rollout-session-source.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The list and the reads accept zstd-compressed rollouts as the same session, and a first line up to 4 MiB. Searched the citing pages for rollout, JSONL and the size limits: homes, order and the 128 per home limit are unchanged, and the subagent passage in session-api.md now names the compressed form.","inputs":["src-server/providers/sessions/codex-rollout-session-source.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The list and the reads accept zstd-compressed rollouts as the same session, and a first line up to 4 MiB. Searched the citing pages for rollout, JSONL and the size limits: homes, order and the 128 per home limit are unchanged, and the subagent passage in session-api.md now names the compressed form.","inputs":["src-server/providers/sessions/codex-rollout-session-source.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"One clause about compressed Codex rollouts was added. The citing pages do not describe the file form.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"One clause about compressed Codex rollouts was added. The citing pages do not describe the file form.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/automations.md","note":"One clause about compressed Codex transcripts was added. The citing page does not describe attached transcripts.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

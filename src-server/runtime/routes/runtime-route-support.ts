@@ -27,6 +27,7 @@ import {
 } from '../../routes/system/system-status-routes.js';
 import { isManagedEngineRefusal } from '../../security/managed-engine-limits.js';
 import { runAsStationServer } from '../../security/station-server-scope.js';
+import { engineSignInAfterRefusal } from '../../services/acp/engine-auth-status.js';
 import { runtimeAgentKey } from '../../services/agents/runtime-agent-identity.js';
 import {
   ApprovalInboxNotificationProvider,
@@ -686,7 +687,7 @@ export function configureRuntimeSupportServices(
   context: ConfigureRuntimeRoutesContext,
   flowRunService: Pick<
     FlowRunService,
-    'decisionCount' | 'getRunConsole' | 'listRuns'
+    'decisionCount' | 'getRunConsole' | 'listRuns' | 'settleAcceptedException'
   >,
   options: {
     webPushEnabled?: boolean;
@@ -1371,6 +1372,15 @@ export function configureRuntimeSupportServices(
   // So does a snooze, or its end.
   workState.onSnoozesChanged(() => agentActivityPublisher.requestFlush());
 
+  /** The engine a chat runs on, when it is one the person connected. */
+  const connectedEngine = (threadId: string) => {
+    const id =
+      context.orchestrationEventStore?.readSessionConnectionId(threadId);
+    const connected = context.acpBridge
+      .getStatus()
+      .connections.find((entry) => entry.id === id);
+    return connected && { id: connected.id, name: connected.name };
+  };
   const attentionProjection = new AttentionProjectionService(
     notificationService,
     context.orchestrationService,
@@ -1433,8 +1443,21 @@ export function configureRuntimeSupportServices(
               ),
           }
         : {}),
-      signInWorkingSince: (chat) =>
-        context.connectionService.chatSignInWorkingSince?.(chat),
+      signInWorkingSince: (chat) => {
+        const connected = connectedEngine(chat.threadId);
+        return chat.provider === 'acp' && connected
+          ? engineSignInAfterRefusal(connected.id).workingSince
+          : context.connectionService.chatSignInWorkingSince?.(chat);
+      },
+      connectedEngine: (threadId) => {
+        const connected = connectedEngine(threadId);
+        return (
+          connected && {
+            ...connected,
+            signInRefused: engineSignInAfterRefusal(connected.id).refused,
+          }
+        );
+      },
       errorCutOffWork: (threadId) =>
         context.orchestrationEventStore?.latestErrorCutOffWork(threadId) ??
         false,

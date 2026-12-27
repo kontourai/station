@@ -16,6 +16,7 @@ import {
 } from '../../../providers/registries/registry.js';
 import {
   clearEngineSignInRefusal,
+  engineSignInAfterRefusal,
   engineSignInStatus,
   forgetEngineAuthStatus,
   invalidateEngineStatus,
@@ -340,6 +341,20 @@ describe('what the engine said', () => {
       source: 'sign-in',
     });
   });
+});
+
+test('a refused engine works again after a sign-in or an answer, until refused once more', () => {
+  const engine = { id: 'pi', command: 'pi-acp' };
+  expect(engineSignInAfterRefusal('pi')).toEqual({ refused: false });
+  for (const mend of [recordEngineAuthenticated, clearEngineSignInRefusal]) {
+    recordEngineSignInRefused(engine);
+    expect(engineSignInAfterRefusal('pi')).toEqual({ refused: true });
+    mend(engine);
+    expect(engineSignInAfterRefusal('pi')).toEqual({
+      refused: false,
+      workingSince: expect.any(String),
+    });
+  }
 });
 
 describe('readStatusCommandResult', () => {

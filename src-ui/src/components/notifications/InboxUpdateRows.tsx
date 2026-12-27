@@ -1,5 +1,4 @@
 import type { PullRequestFeedbackAttentionItem } from '@kontourai/station-contracts/attention';
-import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
 import { useEngineSignInQuery } from '@kontourai/station-sdk/engine-sign-in';
 import { type ReactNode } from 'react';
@@ -16,6 +15,7 @@ import {
   usePullRequestFeedbackChange,
 } from '../attention/usePullRequestFeedbackChange';
 import { Button } from '../Button';
+import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { ErrorState } from '../state';
 import { undoPendingAction } from '../undo/undoable-actions';
@@ -216,7 +216,6 @@ export function InboxUpdateRows({
             <EngineSignInStep
               engine={failure.signInEngine}
               authority={authority}
-              onOpen={onOpen}
               fallback={next}
             />
           ) : (
@@ -352,12 +351,10 @@ function PullRequestFeedbackUpdate({
 function EngineSignInStep({
   engine,
   authority,
-  onOpen,
   fallback,
 }: {
   engine: string;
   authority: Scope;
-  onOpen?: () => void;
   fallback: ReactNode;
 }) {
   const credential = ['codex', 'claude', 'muse'].includes(engine);
@@ -381,12 +378,7 @@ function EngineSignInStep({
       )
     : !signIn.isError && signIn.data?.allowed.signIn === true;
   return allowed && current ? (
-    <UpdateLink
-      href={`/customize/engines/${encodeURIComponent(engine)}`}
-      label={`Sign in to ${engineDisplayLabel(engine) ?? engine}`}
-      authority={authority}
-      onOpen={onOpen}
-    />
+    <EngineSignInButton engineId={engine} size="sm" fallback={fallback} />
   ) : (
     fallback
   );

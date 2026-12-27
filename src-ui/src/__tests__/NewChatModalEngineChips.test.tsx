@@ -186,6 +186,7 @@ vi.mock('../hooks/useNewChatSelectionModel', () => ({
           { label: 'Station', glyph: 'engine', agents: [STATION_AGENT] },
           {
             label: 'Coding apps',
+            note: 'Work on code in a folder',
             glyph: 'engine',
             agents: [NATIVE_OPENCODE, ACP_OPENCODE],
           },
@@ -622,7 +623,8 @@ describe('NewChatModal row hierarchy', () => {
     );
     expect(labels.map((label) => label.textContent?.trim())).toEqual([
       'Station',
-      'Coding apps',
+      // The heading says once what sets every row under it apart.
+      'Coding appsWork on code in a folder',
       'My agents',
     ]);
     const divided = 'new-chat-modal__group-label--divided';

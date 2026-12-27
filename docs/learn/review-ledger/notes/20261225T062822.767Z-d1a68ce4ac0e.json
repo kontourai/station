@@ -1,0 +1,7 @@
+{
+  "revision": "84e7f2ff85a5fca88661273a3e20e87aee10dedf",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"The barrel test only lists the keep-awake query as public now. The page already describes that query, its fetch function and the null answer, as the SDK exports them.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/publicBarrel.test.ts"]}
+  ]
+}

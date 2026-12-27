@@ -297,18 +297,21 @@ describe('one-line Station installer', {
     fixture: InstallerFixture,
     exit: number,
     httpStatus: string,
+    /** Where the page of the latest release leads; 000 is no answer. */
+    latest = '000',
   ): () => string[] {
     const bin = join(fixture.harness.root, 'failing-curl');
     const log = join(fixture.harness.root, 'curl.log');
     executable(
       join(bin, 'curl'),
-      `#!/bin/sh\nfor argument do url="$argument"; done\necho "$url" >>'${log}'\nprintf '${httpStatus}'\nexit ${exit}\n`,
+      `#!/bin/sh\nfor argument do url="$argument"; done\necho "$url" >>'${log}'\ncase "$url" in */releases/latest) printf '${latest}'; [ '${latest}' != 000 ]; exit;; esac\nprintf '${httpStatus}'\nexit ${exit}\n`,
     );
     fixture.harness.guardedPath = `${bin}:${fixture.harness.guardedPath}`;
     return () =>
       existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [];
   }
-  const releaseTree = 'https://github.com/kontourai/station/releases/download';
+  const releases = 'https://github.com/kontourai/station/releases';
+  const releaseTree = `${releases}/download`;
 
   it.each([
     {
@@ -316,7 +319,25 @@ describe('one-line Station installer', {
       exit: 22,
       http: '404',
       url: `${releaseTree}/portable-stable/station-portable-stable-manifest.json`,
-      says: 'there is no Stable release of Station yet, so nothing was installed; watch https://github.com/kontourai/station/releases and run this command again once it is out',
+      says: 'there is no Stable release of Station yet, so nothing was installed; watch https://github.com/kontourai/station/releases for it, or install the Nightly now with: curl -fsSL https://raw.githubusercontent.com/kontourai/station/main/install.sh | STATION_CHANNEL=nightly sh',
+      latest:
+        '200 https://github.com/kontourai/station/releases/tag/@kontourai/station-sdk@0.8.0',
+    },
+    {
+      name: 'a Stable release whose file is missing for a moment',
+      exit: 22,
+      http: '404',
+      latest: '200 https://github.com/kontourai/station/releases/tag/v1.0.0',
+      url: `${releaseTree}/portable-stable/station-portable-stable-manifest.json`,
+      says: 'the Stable release of Station could not be reached right now, so nothing was installed; wait a few minutes and run this command again',
+    },
+    {
+      name: 'a Stable release that GitHub says nothing about',
+      exit: 22,
+      http: '404',
+      latest: '000',
+      url: `${releaseTree}/portable-stable/station-portable-stable-manifest.json`,
+      says: 'the Stable release of Station could not be reached right now',
     },
     {
       name: 'no Nightly release right now',
@@ -365,10 +386,10 @@ describe('one-line Station installer', {
     },
   ])(
     'says in one sentence what to do about $name, and asks for nothing else',
-    ({ env, exit, http, url, says }) => {
+    ({ env, exit, http, latest, url, says }) => {
       const root = tempDir('station-installer-says-');
       const fixture = makeFixtureArchive(root);
-      const asked = failingCurl(fixture, exit, http);
+      const asked = failingCurl(fixture, exit, http, latest);
       const { result, installRoot, stationHome } = runInstaller(
         root,
         fixture,
@@ -383,8 +404,9 @@ describe('one-line Station installer', {
       expect(result.status).toBe(1);
       expect(result.stderr).toContain(says);
       expect(result.stderr.trim().split('\n')).toHaveLength(1);
-      // One address, of the channel asked for: never another one instead.
-      expect(asked()).toEqual([url]);
+      // One address, of the channel asked for: never another one instead. Only
+      // for a missing Stable, whether there ever was one.
+      expect(asked()).toEqual(latest ? [url, `${releases}/latest`] : [url]);
       expect(existsSync(installRoot)).toBe(false);
       expect(existsSync(stationHome)).toBe(false);
     },

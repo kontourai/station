@@ -1,0 +1,31 @@
+{
+  "revision": "1c0054fa9a00d7b4e1e62e72845f86cea3ae1642",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the named Mac pool family against startPacing and pacedClaim. The claim and timestamp share a short lock and the original wait deadline. A real process race on macOS admitted one of three simultaneous callers and delayed the next by 20.025 seconds. Independent custom paths retain pressure checks.","inputs":["docs/guides/testing.md","scripts/lib/heavy-check-slots.mjs","scripts/lib/typecheck-host-slots.mjs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the runner and coordinator imports. The shared 20-second admission interval applies to new Mac starts only in the default pool family. Unrelated paths, nested admission, hosted jobs, command names and required proofs are unchanged.","inputs":["scripts/lib/heavy-check-slots.mjs"]},
+
+    {"path":"docs/guides/native-model-channel-lab.md","note":"Checked the runner and coordinator imports. The shared 20-second admission interval applies to new Mac starts only in the default pool family. Unrelated paths, nested admission, hosted jobs, command names and required proofs are unchanged.","inputs":["scripts/lib/heavy-check-slots.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the runner and coordinator imports. The shared 20-second admission interval applies to new Mac starts only in the default pool family. Unrelated paths, nested admission, hosted jobs, command names and required proofs are unchanged.","inputs":["scripts/lib/heavy-check-slots.mjs"]},
+
+    {"path":"AGENTS.md","note":"Reviewed the lock lifetime, timestamp publication, bounded waiter and release. Only the heavy caller passes pacing. Ordinary typecheck callers and the agent command contract are unchanged.","inputs":["scripts/lib/typecheck-host-slots.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the lock lifetime, timestamp publication, bounded waiter and release. Only the heavy caller passes pacing. Ordinary typecheck callers and the agent command contract are unchanged.","inputs":["scripts/lib/typecheck-host-slots.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the changed host admission paragraph against its callers in code quality, qualification and scoped agent guidance. The updated guide owns the interval and pool selection. The gates to run, their order and evidence requirements stay the same.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Reviewed the changed host admission paragraph against its callers in code quality, qualification and scoped agent guidance. The updated guide owns the interval and pool selection. The gates to run, their order and evidence requirements stay the same.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the changed host admission paragraph against its callers in code quality, qualification and scoped agent guidance. The updated guide owns the interval and pool selection. The gates to run, their order and evidence requirements stay the same.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Reviewed the changed host admission paragraph against its callers in code quality, qualification and scoped agent guidance. The updated guide owns the interval and pool selection. The gates to run, their order and evidence requirements stay the same.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the changed host admission paragraph against its callers in code quality, qualification and scoped agent guidance. The updated guide owns the interval and pool selection. The gates to run, their order and evidence requirements stay the same.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the changed host admission paragraph against its callers in code quality, qualification and scoped agent guidance. The updated guide owns the interval and pool selection. The gates to run, their order and evidence requirements stay the same.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the changed host admission paragraph against its callers in code quality, qualification and scoped agent guidance. The updated guide owns the interval and pool selection. The gates to run, their order and evidence requirements stay the same.","inputs":["docs/guides/testing.md"]}
+  ]
+}

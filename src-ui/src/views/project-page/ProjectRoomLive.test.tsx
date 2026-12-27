@@ -15,6 +15,23 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const previews = vi.hoisted(() => new Set<string>());
+// Drafts belong to a confirmed person (`personalDraft.ts`).
+vi.mock(
+  '../../contexts/AuthorityPersistenceContext',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('../../contexts/AuthorityPersistenceContext')
+    >()),
+    useAuthorityPersistence: () => ({
+      status: 'verified',
+      namespace: 'ns',
+      observation: {
+        environmentId: 'env-1',
+        principal: { kind: 'human', id: 'human:deployment:ada' },
+      },
+    }),
+  }),
+);
 vi.mock('../../contexts/NavigationContext', async (original) => ({
   ...(await original<typeof import('../../contexts/NavigationContext')>()),
   useNavigation: () => ({ navigate: vi.fn() }),

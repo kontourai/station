@@ -169,7 +169,7 @@ describe('ProjectLifecycleSection', () => {
       'Project settingsSuch as tools, agent teams and invitations',
       '7 TasksFind them with Search. Only title and status can still be opened',
       '12 chats',
-      'Checkout, branches and pull requests',
+      'Repository, branches and pull requests',
       '4 running chats',
     ]);
     // A second, deliberate step before anything can go.
@@ -190,6 +190,38 @@ describe('ProjectLifecycleSection', () => {
     await waitFor(() => expect(onDeleted).toHaveBeenCalled());
     expect(mocks.remove).toHaveBeenCalledWith('atlas');
   });
+});
+
+it('promises nothing for good while an older copy can still contain the Project', async () => {
+  mocks.preview = {
+    removes: { layouts: 2, knowledgeDocuments: 0, schedules: 0 },
+    stops: { runningSessions: 0 },
+    keeps: {
+      tasks: 0,
+      sessions: 0,
+      checkout: false,
+      olderCopies: 'in-updates',
+    },
+  };
+  render(
+    <ProjectLifecycleSection
+      slug="atlas"
+      name="Atlas"
+      lifecycle={undefined}
+      onDeleted={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Delete…' }));
+  const dialog = await screen.findByRole('alertdialog');
+  expect(dialog.textContent).toContain(
+    'Copies of older data from a failed update',
+  );
+  expect(dialog.textContent).toContain(
+    'They can still contain this Project (see Updates)',
+  );
+  expect(dialog.textContent).toContain('Gone from Station');
+  expect(dialog.textContent).toContain('Delete all of this from Station');
+  expect(dialog.textContent).not.toContain('for good');
 });
 
 it.each([

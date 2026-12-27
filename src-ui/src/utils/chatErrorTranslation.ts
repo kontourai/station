@@ -204,7 +204,9 @@ export function signedInAgainTranslation(
 ): ChatErrorTranslation {
   if (movedOn)
     return {
-      title: `${engineName ?? 'The engine'} needed a sign-in`,
+      // Without the engine's name: a reloaded chat doesn't have it, and the
+      // line must not change under the reader.
+      title: 'A new sign-in was needed',
       body: 'The answer stopped here.',
       signIn: true,
       retryable: false,

@@ -338,6 +338,8 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // #2144 slice 2: confirmed against `resolveWorkspaceIsolationMode`
         // — every reader falls through to 'shared'.
         'defaultWorkspaceIsolation',
+        // Confirmed against `KeepAwake.configure` (`!== false`): absent is on.
+        'keepAwakeWhileAgentsWork',
         'knowledgeStores',
         'lanDiscoveryEnabled',
         // #6048: confirmed against `LanListeners.configure` (`=== true`) —

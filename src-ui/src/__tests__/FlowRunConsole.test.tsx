@@ -885,7 +885,9 @@ describe('accepting an exception on the run’s page', () => {
     expect(
       dialog.getAllByRole('listitem').map(({ textContent }) => textContent),
     ).toEqual(['verify:static passes', 'Someone reviewed the change.']);
-    expect(dialog.getByText(/does not go on by itself/)).toBeTruthy();
+    expect(
+      dialog.getByText('Station then checks the run, so that it can go on.'),
+    ).toBeTruthy();
     expect(dialog.getByText('Recorded as: the owner.')).toBeTruthy();
     expect(screen.getByRole('dialog').textContent).not.toMatch(/robin/i);
     expect(dialog.getAllByRole('textbox')).toHaveLength(1);
@@ -1019,6 +1021,15 @@ describe('the words on the run’s page', () => {
         definition_id: 'small-change',
         status: 'accepted_by_exception',
       },
+      exceptions: [
+        {
+          id: 'ex.1',
+          gate_id: 'implement-gate',
+          reason: 'Known',
+          authority: 'the owner',
+          accepted_at: new Date().toISOString(),
+        },
+      ],
     };
     render(<FlowRunConsole />);
     const chips = document.querySelectorAll('.flow-run-console__status');
@@ -1029,8 +1040,42 @@ describe('the words on the run’s page', () => {
       expect(chip.outerHTML).not.toContain('positive');
     }
     expect(
-      screen.getByText(/goes on the next time it is checked/),
+      screen.getByText(
+        'An exception was accepted. Station is checking the run.',
+      ),
     ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /check again/i })).toBeNull();
+  });
+
+  test('says once with what the run goes on after an exception', () => {
+    runsState.data = [run({ status: 'active' })];
+    const goesOn = {
+      ...CONSOLE_PROJECTION,
+      run: { ...CONSOLE_PROJECTION.run, status: 'active' },
+      current_step: 'publish',
+      gates: [],
+      transitions: [{ gate_id: 'implement-gate' }],
+      exceptions: [
+        {
+          id: 'ex.1',
+          gate_id: 'implement-gate',
+          reason: 'Known',
+          authority: 'the owner',
+          accepted_at: null,
+        },
+      ],
+    };
+    consoleState.data = goesOn;
+    const view = render(<FlowRunConsole />);
+    const line = 'An exception was accepted. The run goes on with “Publish”.';
+    expect(screen.getByText(line)).toBeTruthy();
+    expect(screen.queryByText('Now at Publish')).toBeNull();
+
+    // Once the run has moved on, its place stands there as in every run.
+    consoleState.data = { ...goesOn, transitions: [] };
+    view.rerender(<FlowRunConsole />);
+    expect(screen.queryByText(line)).toBeNull();
+    expect(screen.getByText('Now at Publish')).toBeTruthy();
   });
 
   test('keeps the technical part closed until it is asked for', () => {
