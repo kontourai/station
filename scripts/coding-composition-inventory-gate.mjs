@@ -45,6 +45,8 @@ const expectedDependencies = new Map(
     'packages/sdk/src/queries.ts': 'sdk-export',
     'packages/sdk/src/terminal-view/index.ts': 'sdk-export',
     'packages/sdk/src/query-domains/chatRuntimeCoding.ts': 'sdk-route-adapter',
+    // Only its Git read is Coding's: whether this computer can start Git.
+    'packages/sdk/src/engine-setup.ts': 'sdk-route-adapter',
     'packages/sdk/src/query-domains/coding-write-response.ts':
       'sdk-route-adapter',
     'packages/sdk/src/query-domains/chatRuntime.ts': 'sdk-export',

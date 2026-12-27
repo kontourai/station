@@ -77,7 +77,7 @@ function InstallBlock({
   if (state.kind === 'installing')
     return (
       <div className="engine-sign-in__keys">
-        <strong>{`Installing ${engineName}`}</strong>
+        <strong>{`Installing ${engineName}…`}</strong>
         <div className="engine-sign-in__download">
           <progress
             aria-label={`Download of ${engineName}`}
