@@ -13,7 +13,7 @@
   margin: 0;
 }
 
-/* Read out loud or typed by hand on another device, so large and spaced. */
+/* Read out loud or typed by hand on another device, so large. */
 .github-sign-in__code {
   display: block;
   padding: var(--k-space-2) var(--k-space-4);
@@ -21,9 +21,8 @@
   background: var(--k-panel-raised);
   color: var(--k-text);
   font-family: var(--k-font-mono, monospace);
-  font-size: clamp(1.5rem, 7vw, 2rem);
+  font-size: var(--st-hero);
   font-weight: 600;
-  letter-spacing: 0.06em;
   white-space: nowrap;
   user-select: all;
 }

@@ -73,7 +73,7 @@ function open() {
   );
   return onSignedOut;
 }
-const confirm = async (words: string) => {
+const pressSignOut = async (words: string) => {
   await screen.findByText(words);
   const button = screen.getByRole('button', { name: 'Sign out' });
   await waitFor(() => expect(button).toHaveProperty('disabled', false));
@@ -86,7 +86,7 @@ test("with the person's own tool it says before the press that this reaches ever
   const onSignedOut = open();
   await screen.findByText(EVERYWHERE);
   expect(sent).toEqual([]);
-  await confirm(EVERYWHERE);
+  await pressSignOut(EVERYWHERE);
   await waitFor(() => expect(onSignedOut).toHaveBeenCalledOnce());
   expect(sent).toEqual([{ account: 'maya' }]);
   await waitFor(() => expect(screen.queryByText(EVERYWHERE)).toBeNull());
@@ -105,7 +105,7 @@ test("with Station's own copy it says what Station can't do afterwards", async (
 test('a sign-out that failed stays open with the reason, and the page reads again', async () => {
   refusal = { status: 503, error: "GitHub's tool couldn't sign out." };
   const onSignedOut = open();
-  await confirm(EVERYWHERE);
+  await pressSignOut(EVERYWHERE);
   expect(
     await screen.findByText(/GitHub's tool couldn't sign out/),
   ).toBeTruthy();
