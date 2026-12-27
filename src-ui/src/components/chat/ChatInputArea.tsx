@@ -1,7 +1,7 @@
 import type { ChatSendMode } from '@kontourai/station-contracts/account-preferences';
 import {
   type EngineId,
-  isCodingApp,
+  isDetectedEngineApp,
   parseEngineId,
 } from '@kontourai/station-contracts/agent-identity';
 import type {
@@ -2312,7 +2312,9 @@ function ChatInputAreaContent({
   ];
   const currentEntry = entries.find((entry) => entry.slug === currentAgentSlug);
   const commandEntries =
-    currentEntry && isCodingApp(currentEntry) ? [currentEntry] : entries;
+    currentEntry && isDetectedEngineApp(currentEntry)
+      ? [currentEntry]
+      : entries;
   const selectedModel = baseModels.find(
     (entry) =>
       entry.id === (currentModel || agentDefaultModel) &&

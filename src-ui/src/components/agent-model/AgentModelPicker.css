@@ -168,7 +168,7 @@
   inline-size: 32px;
   margin-inline-end: var(--k-space-1);
 }
-.agent-model-picker__picture > .agent-model-picker__badge.brand-icon {
+.agent-model-picker__picture > .agent-model-picker__engine-mark.brand-icon {
   position: absolute;
   inset-inline-end: calc(-1 * var(--k-space-1));
   inset-block-end: calc(-1 * var(--k-space-1));
@@ -357,6 +357,11 @@
   margin: 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+
+/* Keep the controls still when browsing away from the chat's agent. */
+.agent-model-picker__meta-note[aria-hidden="true"] {
+  visibility: hidden;
 }
 
 /* Segmented radio pills (visually hidden native radios retain full keyboard & ARIA semantics). */

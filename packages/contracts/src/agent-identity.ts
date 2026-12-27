@@ -61,7 +61,9 @@ export function isEngineProvenanceAgent(agent: AgentOrigin): boolean {
 }
 
 /** An authored agent can share an app’s name or be its execution default. */
-export function isCodingApp(agent: AgentOrigin & { slug: string }): boolean {
+export function isDetectedEngineApp(
+  agent: AgentOrigin & { slug: string },
+): boolean {
   return !isStationAgentIdentity(agent.slug) && isEngineProvenanceAgent(agent);
 }
 
