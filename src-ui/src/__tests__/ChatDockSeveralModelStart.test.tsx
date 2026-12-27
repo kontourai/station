@@ -43,6 +43,7 @@ import userEvent from '@testing-library/user-event';
 import { type ComponentProps, useEffect } from 'react';
 import {
   afterEach,
+  beforeAll,
   beforeEach,
   expect,
   onTestFinished,
@@ -457,6 +458,30 @@ function answer(
         }),
   );
 }
+
+// The dock loads these when it first opens a chat or sends a start. Reading
+// them from a busy disk is not what the tests below wait for.
+beforeAll(async () => {
+  await Promise.all([
+    import('../components/chat-dock/ChatDockBody'),
+    import('../components/chat-dock/ChatDockInboxPanel'),
+    import('../components/chat-dock/ChatDockWorkspaceControls'),
+    import('../components/chat-dock/ChatWorkspaceHeader'),
+    import('../components/chat-dock/ChatsSplit'),
+    import('../components/chat-dock/DockStartComposer'),
+    import('../components/chat-dock/conversationOpenController'),
+    import('../components/chat-dock/reportDraftStart'),
+    import('../components/chat-dock/severalModelStart'),
+    import('../components/chat/ComposerAttachmentStrip'),
+    import('../components/badges/ComposerModeSheet'),
+    import('../hooks/composer-file-selection'),
+    import('../lib/attachment-staging-queue'),
+    import('../lib/composerForegroundDispatch'),
+    import('../lib/deliveryLookup'),
+    import('../lib/outboundQueue'),
+    import('../platform/native/pinnedUpload'),
+  ]);
+});
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -993,12 +1018,10 @@ async function holdFileStart(background: boolean) {
       name: background ? 'Send and start another' : 'Start',
     }),
   );
-  await waitFor(
-    () =>
-      expect(finishFileRead, attachmentRequests.join(', ')).toBeTypeOf(
-        'function',
-      ),
-    { timeout: 5000 },
+  await waitFor(() =>
+    expect(finishFileRead, attachmentRequests.join(', ')).toBeTypeOf(
+      'function',
+    ),
   );
   const chatId = Object.keys(activeChatsStore.getSnapshot())[0];
   if (background) await openReceivingChat(chatId);
@@ -1168,7 +1191,10 @@ test('an upload failure leaves a newer receiving draft intact without sending', 
   });
   expect(starts).toHaveLength(0);
   expect(field.value).toBe('A newer draft.');
-  expect(screen.getByText(/Original message \(not sent\):/)).toBeTruthy();
+  // The toast comes first; the notice in the chat may render after it.
+  expect(
+    await screen.findByText(/Original message \(not sent\):/),
+  ).toBeTruthy();
 });
 
 test('ordinary Start waits through a connection change during upload and sends the file once', async () => {
