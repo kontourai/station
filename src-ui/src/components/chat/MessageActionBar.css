@@ -42,6 +42,10 @@
   }
 }
 
+.message-action-bar > .message__turn-outcome-label {
+  order: -2;
+}
+
 .message-action-bar__meta {
   order: -1;
   min-inline-size: 0;
