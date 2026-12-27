@@ -254,6 +254,14 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     error: null,
     mutate: vi.fn(),
   }),
+  // A finished Task offers its lessons; their own file tests them.
+  useTaskLearningQuery: () => ({
+    data: undefined,
+    isLoading: true,
+    isFetching: true,
+    error: null,
+    refetch: vi.fn(),
+  }),
   useTaskCodeReviewQuery: () => ({
     data: taskReviewView,
     error: taskReviewView
@@ -3679,12 +3687,12 @@ describe('TaskWorkspaceView', () => {
   );
 
   test.each([
-    ['finished', 'done', 'cannot be read', { error: new Error('offline') }],
-    ['finished', 'done', 'is read again later', { isLoading: false }],
-    ['reviewed', 'review', 'is read again later', { isLoading: false }],
+    ['finished', 'cannot be read', 'done', { error: new Error('offline') }],
+    ['finished', 'is read again later', 'done', { isLoading: false }],
+    ['reviewed', 'is read again later', 'review', { isLoading: false }],
   ] as const)(
-    'on a phone, a %s Task (%s) shows its goal when its result %s',
-    async (_, status, __, then) => {
+    'on a phone, a %s Task shows its goal when its result %s',
+    async (_, __, status, then) => {
       const matchMedia = window.matchMedia;
       window.matchMedia = ((query: string) => ({
         matches: query === MOBILE_MEDIA_QUERY,
@@ -3717,7 +3725,7 @@ describe('TaskWorkspaceView', () => {
     },
   );
 
-  test('a kept file says what it is and how old; the exact facts are behind Details', () => {
+  test('a kept file says what it is and how old, and has the exact facts behind Details', () => {
     taskOutputsResult.data = [
       taskOutput({
         title: 'Weekly order summary',
