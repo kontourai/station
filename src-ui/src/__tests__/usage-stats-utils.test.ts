@@ -4,6 +4,7 @@ import {
   getTopUsageEntries,
   getTotalUsageConversations,
   getUsageModelDisplayName,
+  getUsageModelNames,
 } from '../components/usage-stats/utils';
 
 describe('usage-stats utils', () => {
@@ -22,6 +23,17 @@ describe('usage-stats utils', () => {
       ['b', { messages: 7 }],
       ['c', { messages: 3 }],
       ['a', { messages: 1 }],
+    ]);
+  });
+
+  test('two routes to one recorded model each name their route', () => {
+    const route = (id: string) => ({ id, name: 'GLM 5.3', originalId: id });
+    const ids = ['zai/glm-5.3', 'openrouter/glm-5.3', 'gpt-6'];
+    const nameOf = getUsageModelNames([route(ids[0]), route(ids[1])], ids);
+    expect(ids.map(nameOf)).toEqual([
+      'GLM 5.3 · zai',
+      'GLM 5.3 · openrouter',
+      'GPT 6',
     ]);
   });
 

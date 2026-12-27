@@ -59,6 +59,14 @@ vi.mock('@tanstack/react-query', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useQueryClient: () => ({}),
 }));
+vi.mock('../../hooks/useCatalogModelLabel', async () => {
+  const { modelIdentityLabel } = await import('../../utils/modelCapabilities');
+  return {
+    useCatalogModelLabel: () => ({
+      resolveModelLabel: (id: string) => modelIdentityLabel(id),
+    }),
+  };
+});
 vi.mock('@kontourai/station-sdk', () => ({
   useOrchestrationSessionActivityQuery: () => ({ data: undefined }),
   useConversationInventoryQuery: () => ({ data: undefined }),

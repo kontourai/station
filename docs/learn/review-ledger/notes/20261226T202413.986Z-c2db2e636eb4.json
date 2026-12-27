@@ -1,0 +1,13 @@
+{
+  "revision": "f7a383c1b3bc9c91e2fddb56209c483df4090460",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for how a model is named; it says nothing about it. In StartComposer only the type of the offered models' list gained the id.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the Agent & model naming passage against modelOptionLabel after the change: a provider's own name now also wins beside a structured route, as the page says. StartComposer only gained the id in a type; the picker test follows the readable name.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/SessionModelPicker.test.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/utils/modelCapabilities.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Read the passages citing the Agents pane. Outside a chat the pane now finds model names in the loaded list itself, inside a chat it uses the chat's; where it is placed and what it lists is unchanged.","inputs":["docs/design/placement.md","src-ui/src/workspace-panes/AgentsWorkspacePane.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the Run settings steps against StartComposer. Only the type of the offered models' list gained the id; what the control shows is what the page says.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-start/StartComposer.tsx"]}
+  ]
+}

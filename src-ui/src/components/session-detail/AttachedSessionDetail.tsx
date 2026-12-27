@@ -41,6 +41,7 @@ import {
   type AttachedSessionContinuationRead,
   browserAttachedSessionContinuationStore,
 } from '../../lib/attached-session-continuation-store';
+import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import { displayProvider, sessionTitle } from '../../utils/sessionDisplay';
 import { isStationTransportFailure } from '../../utils/stationTransportFailure';
 import { sessionProjectKeys } from '../../views/sessions/sessions-lane-model';
@@ -743,7 +744,9 @@ export function AttachedSessionDetail({
             <h2>{title}</h2>
             <p className="sessions-detail__meta-line">
               <span>Started in {displayProvider(session)} · Read only</span>
-              {session.model && <span> · {session.model}</span>}
+              {session.model && (
+                <span> · {modelIdentityLabel(session.model)}</span>
+              )}
             </p>
           </div>
           {!continued && continueAction}
