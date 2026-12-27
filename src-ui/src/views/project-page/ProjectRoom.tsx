@@ -2704,7 +2704,10 @@ function ProjectRoomComposer({
             : undefined
         }
         inputProps={{
-          'aria-controls': mention.open ? `${id}-mentions` : undefined,
+          'aria-controls':
+            mention.open && mention.filtered.length
+              ? `${id}-mentions`
+              : undefined,
           'aria-activedescendant':
             mention.open && mention.filtered.length
               ? `${id}-mentions-option-${mention.selected}`
