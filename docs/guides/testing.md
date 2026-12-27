@@ -517,6 +517,10 @@ Whoever maintains the engines' installers (`builtin-acp-engines.ts`,
 3. The vendor's own command is broken too: say so in the ticket and leave the
    recipe. The next green run closes it.
 
+The same jobs fetch GitHub's own tool the way Station does and start it
+([`github-tool-check.ts`](../../scripts/github-tool-check.ts)). Red there means a
+new pin in `github-tool.ts`.
+
 It starts no sign-in and has no secret, and neither an installer nor an engine
 sees the runner's own settings. **Never run it on a computer somebody uses:** it
 runs vendors' installers, and refuses to start outside a GitHub-hosted runner.

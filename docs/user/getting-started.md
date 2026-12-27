@@ -206,6 +206,11 @@ If the computer has no GitHub tool (`gh`), the list of your GitHub repositories
 offers **Set up GitHub**. Station fetches GitHub's own tool for itself, then you
 sign in. If you have the tool already or install it later, Station uses yours.
 
+With the copy Station fetched, Station itself can clone and push. Agents can't use
+that sign-in in their own commands, such as a `git push` of theirs over HTTPS. If
+they should, install [GitHub's tool](https://cli.github.com/) yourself and sign in
+once more.
+
 Use **Changes** to inspect a Git diff and **Terminal** for a shell. Open
 either from **Files → Add a pane** or the dock’s pane chooser. In a Coding
 layout on a phone, the picker at the start of the header lists its panes.

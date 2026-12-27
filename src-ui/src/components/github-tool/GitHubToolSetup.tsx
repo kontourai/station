@@ -174,7 +174,10 @@ export function GitHubToolSetup({
                   install one yourself, Station uses yours.
                 </li>
                 <li>A newer one comes with an update of Station.</li>
-                <li>It goes when Station’s folder is removed.</li>
+                <li>
+                  It goes when Station’s folder is removed. The sign-in stays in
+                  GitHub’s own place on {stationName}.
+                </li>
               </ul>
             ) : null}
           </>
