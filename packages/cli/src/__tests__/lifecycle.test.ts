@@ -3662,7 +3662,10 @@ describe('lifecycle instance state', () => {
       expect(spawnChild).not.toHaveBeenCalled();
       expect(readdirSync(TEST_ALT_HOME).sort()).toEqual(before);
     } finally {
+      // Windows deletes no folder that a process still holds.
+      const gone = new Promise((done) => holder.once('exit', done));
       holder.kill('SIGKILL');
+      await gone;
     }
   });
 
