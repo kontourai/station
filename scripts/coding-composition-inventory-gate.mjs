@@ -208,6 +208,8 @@ const expectedDependencies = new Map(
     'src-ui/src/components/coding-layout/turn-comment-gutter.css':
       'presentation',
     'src-ui/src/components/coding-layout/DiffPanel.tsx': 'git-review',
+    // The files a diff doesn't draw, each with its reason. It only reads.
+    'src-ui/src/components/coding-layout/UndrawnFiles.tsx': 'git-review',
     // Two texts of one file with the changed lines marked, and the proposed
     // change that shows them: both only read what they are given.
     'src-ui/src/components/coding-layout/FileComparison.tsx': 'git-review',
