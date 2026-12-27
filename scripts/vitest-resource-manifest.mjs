@@ -585,6 +585,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/interactive-workspace-driver-artifact.test.ts',
   // Real runtime identity probes and SQLite workers for source-absent recovery.
   'src-server/services/orchestration/__tests__/home-reference-recovery.test.ts',
+  // Sets a real Windows access rule on a temporary picture folder.
+  'src-server/services/orchestration/__tests__/host-image-capture.windows.test.ts',
   // Owns a real loopback listener and fsync-backed source records; no child process.
   'src-server/routes/knowledge/__tests__/knowledge-source.routes.test.ts',
   // Runs real `git init` and `git config` children to give the scanned folder a
