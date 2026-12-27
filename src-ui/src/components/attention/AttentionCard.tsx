@@ -174,7 +174,7 @@ export function AttentionCard({
   ) => void;
   markDoneAvailable?: boolean;
   /** The bell's narrow panel: only the facts that tell work apart. */
-  compactContext?: boolean;
+  compactContext?: boolean | 'with-station';
   /**
    * How an agent's request to change an app is drawn. A list brings it along,
    * so the card has its height from the start; without it the card loads it.

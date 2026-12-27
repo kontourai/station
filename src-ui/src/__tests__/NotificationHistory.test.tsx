@@ -59,6 +59,8 @@ let outbox: OutboundDispatchTurn[];
 let readError: Error | undefined;
 let updatesLoading: boolean;
 let loading: boolean;
+let requestsLoading: boolean;
+let jobsLoading: boolean;
 let mobile: boolean;
 let jobs: SchedulerJob[];
 const close = vi.fn();
@@ -108,8 +110,8 @@ vi.mock('@kontourai/station-sdk/client', async (original) => ({
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
   useAttentionQuery: () => ({
-    data: loading ? undefined : attention,
-    isLoading: loading,
+    data: loading || requestsLoading ? undefined : attention,
+    isLoading: loading || requestsLoading,
   }),
   useNotificationsQuery: () => ({
     data: readError || loading || updatesLoading ? undefined : notifications,
@@ -120,7 +122,11 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   useDevicePresentation: () => undefined,
   useFeaturePreviewsQuery: () => ({ data: [] }),
   // Read at once: the bell holds its rows still from then on.
-  useSchedulerJobs: () => ({ data: jobs, isPending: false }),
+  useSchedulerJobs: () => ({
+    data: jobsLoading ? undefined : jobs,
+    isPending: jobsLoading,
+    isLoading: jobsLoading,
+  }),
   useNotificationActionMutation: () => ({ mutate: genericAction }),
   completeInboxUpdate: (...args: unknown[]) => complete(...args),
 }));
@@ -307,6 +313,8 @@ beforeEach(() => {
   notifications = [];
   outbox = [];
   updatesLoading = false;
+  requestsLoading = false;
+  jobsLoading = false;
   loading = false;
   mobile = false;
   jobs = [];
@@ -433,6 +441,28 @@ test.each([
     expect(screen.queryByText('Allowed once.')).toBeNull();
   },
 );
+
+test('the bell shows it is loading until what stands above is read, and never pushes finished work down', () => {
+  attention.items = [question()];
+  notifications = updates();
+  requestsLoading = true;
+  jobsLoading = true;
+  const view = mount();
+  const finished = () => screen.queryByRole('heading', { name: 'Finished' });
+  expect(screen.getByLabelText('Loading inbox')).toBeTruthy();
+  expect(finished()).toBeNull();
+  // The request comes in as soon as it is read, above a list that waits.
+  requestsLoading = false;
+  view.setOpen(true);
+  expect(screen.getByText('Which report?')).toBeTruthy();
+  expect(screen.getByLabelText('Loading inbox')).toBeTruthy();
+  expect(finished()).toBeNull();
+  jobsLoading = false;
+  view.setOpen(true);
+  expect(screen.queryByLabelText('Loading inbox')).toBeNull();
+  expect(finished()).toBeTruthy();
+  expect(screen.getByText('Report 0 done')).toBeTruthy();
+});
 
 test('the bell waits for Updates before claiming it is empty', () => {
   updatesLoading = true;

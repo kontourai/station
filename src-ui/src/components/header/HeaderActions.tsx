@@ -647,6 +647,7 @@ export function HeaderActions({
             isOpen: showNotifications,
             onClose: onCloseNotifications,
             onViewAll: onViewAllNotifications,
+            severalStations: connections.length > 1,
           }}
           pending={null}
           // Kept mounted after closing, so a failure shows only while open.

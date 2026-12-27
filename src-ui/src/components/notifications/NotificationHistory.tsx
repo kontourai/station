@@ -62,12 +62,15 @@ interface NotificationHistoryProps {
   isOpen: boolean;
   onClose: () => void;
   onViewAll: () => void;
+  /** The person has more than one Station, so a row names its own. */
+  severalStations?: boolean;
 }
 
 export default function NotificationHistory({
   isOpen,
   onClose,
   onViewAll,
+  severalStations,
 }: NotificationHistoryProps) {
   const inbox = useAttentionInbox();
   if (!isOpen) return null;
@@ -80,6 +83,7 @@ export default function NotificationHistory({
       inbox={inbox}
       onClose={onClose}
       onViewAll={onViewAll}
+      severalStations={severalStations}
     />
   );
 }
@@ -88,6 +92,7 @@ function NotificationHistoryPanel({
   inbox,
   onClose,
   onViewAll,
+  severalStations = false,
 }: Omit<NotificationHistoryProps, 'isOpen'> & {
   inbox: AttentionInboxController;
 }) {
@@ -127,6 +132,11 @@ function NotificationHistoryPanel({
     snooze.enabled,
     jobs.data,
   );
+  // Requests and automations stand above what finished. Until both are read
+  // the panel says it is loading: a list shown early would look like nothing
+  // needs the person, and then move down under their finger.
+  const asking = inbox.attentionQuery.isLoading;
+  const aboveLoading = asking || jobs.isLoading;
   // As on the page: while the person is in here, no row comes, goes or moves.
   const inPanel = useOnList(dropdownRef);
   const needs = useHeldRows(
@@ -136,7 +146,7 @@ function NotificationHistoryPanel({
   );
   const done = useHeldRows(
     lists.finished,
-    inbox.notificationsComplete,
+    inbox.notificationsComplete && !aboveLoading,
     inPanel,
   );
   // Requests first, each with its own controls; then what failed or stopped.
@@ -203,7 +213,7 @@ function NotificationHistoryPanel({
       Open inbox
     </a>
   );
-  const { error, loading, authority } = inbox;
+  const { error, authority } = inbox;
   const title = total ? `Needs you · ${total}` : 'Inbox';
   const content = (
     <>
@@ -230,7 +240,7 @@ function NotificationHistoryPanel({
         </div>
       </header>
       <div className="notification-history__content">
-        {loading && !inbox.attentionComplete && !inbox.notificationsComplete ? (
+        {asking ? (
           <div className="notification-history__content--state">
             <SkeletonList count={3} label="Loading inbox" />
           </div>
@@ -262,7 +272,7 @@ function NotificationHistoryPanel({
                 pendingPairingCount={pendingPairingCount}
                 proposalActions={PluginProposalAttentionActions}
                 context={contextFor.forAttention(item)}
-                compactContext
+                compactContext={severalStations ? 'with-station' : true}
                 onOpen={onClose}
                 confirmedDecision={receipt}
                 onDecisionConfirmed={(decision, hadFocus) => {
@@ -302,7 +312,7 @@ function NotificationHistoryPanel({
                 Showing {shown} of {listed} · {openLink}
               </p>
             )}
-            {inbox.notificationsLoading && (
+            {(inbox.notificationsLoading || aboveLoading) && (
               <div className="notification-history__content--state">
                 <SkeletonList
                   count={requestRows.length ? 1 : 3}
@@ -310,7 +320,7 @@ function NotificationHistoryPanel({
                 />
               </div>
             )}
-            {authority && finished.length > 0 && (
+            {authority && !aboveLoading && finished.length > 0 && (
               <>
                 <div className="notification-history__updates-heading">
                   <h3>Finished</h3>
@@ -347,6 +357,7 @@ function NotificationHistoryPanel({
             {current &&
               inbox.attentionComplete &&
               inbox.notificationsComplete &&
+              !aboveLoading &&
               !error &&
               !inbox.unavailableSources.length &&
               !requestRows.length &&

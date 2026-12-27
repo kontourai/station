@@ -222,9 +222,13 @@ function Inbox({
   useEffect(() => {
     nothingShown.current = needs.rows.length === 0;
   });
+  // In one column what finished stands below what needs the person, so it
+  // comes after it and never moves down.
+  const aboveLoading =
+    columns === 1 && (inbox.attentionQuery.isLoading || jobs.isLoading);
   const done = useHeldRows(
     lists.finished,
-    inbox.notificationsComplete,
+    inbox.notificationsComplete && !aboveLoading,
     () => onFinished() || onMiddle(),
   );
 
@@ -497,7 +501,7 @@ function Inbox({
         )
       }
     >
-      {finishedRows.length > 0 ? (
+      {finishedRows.length > 0 && !aboveLoading ? (
         <ul className="inbox-page__card">
           {finishedRows.map(({ key, item }) => (
             <FinishedEntry
@@ -513,7 +517,7 @@ function Inbox({
             />
           ))}
         </ul>
-      ) : inbox.notificationsLoading ? (
+      ) : inbox.notificationsLoading || aboveLoading ? (
         <SkeletonList label="Loading finished work" count={4} />
       ) : inbox.notificationsComplete ? (
         <p className="inbox-page__empty">Finished work lands here.</p>

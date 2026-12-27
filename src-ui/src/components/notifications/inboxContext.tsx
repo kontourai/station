@@ -51,8 +51,6 @@ export interface InboxContextPart {
   value: string;
   /** A Station part naming ANOTHER Station than the one being read. */
   remote?: boolean;
-  /** The engine without its model, for the tray's one-line form. */
-  brief?: string;
   agent?: ComponentProps<typeof AgentIcon>['agent'];
   projectIcon?: string;
   projectSlug?: string;
@@ -160,8 +158,6 @@ export function inboxContextParts(facts: ContextFacts): InboxContextPart[] {
   if (engine) {
     const label = engineDisplayLabel(engine) ?? engine;
     push('engine', session?.model ? `${label} · ${session.model}` : label);
-    const last = parts.at(-1);
-    if (last?.kind === 'engine') last.brief = label;
   }
   return parts;
 }
@@ -342,17 +338,19 @@ export function InboxContextLine({
 }: {
   parts: readonly InboxContextPart[];
   className?: string;
-  /** The tray shows project, machine, agent and engine. */
-  compact?: boolean;
+  /**
+   * For the bell, whose line holds two whole names: the Project and the agent.
+   * Work on another Station names it, and `with-station` names every one: for
+   * a person who has several.
+   */
+  compact?: boolean | 'with-station';
 }) {
-  const agent = allParts.find((part) => part.kind === 'agent');
   const parts = compact
-    ? (['project', 'station', 'agent', 'engine'] as const).flatMap((kind) =>
-        allParts.filter(
-          (part) =>
-            part.kind === kind &&
-            (kind !== 'engine' || (part.brief ?? part.value) !== agent?.value),
-        ),
+    ? allParts.filter(
+        ({ kind, remote }) =>
+          kind === 'project' ||
+          kind === 'agent' ||
+          (kind === 'station' && (remote || compact === 'with-station')),
       )
     : allParts;
   if (parts.length === 0) return null;
@@ -383,9 +381,7 @@ export function InboxContextLine({
               <Glyph className="inbox-context__glyph" />
             )}
             <span className="sr-only">{part.label}: </span>
-            <span className="inbox-context__value">
-              {compact ? (part.brief ?? part.value) : part.value}
-            </span>
+            <span className="inbox-context__value">{part.value}</span>
           </li>
         );
       })}
