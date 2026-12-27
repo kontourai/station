@@ -126,7 +126,44 @@ const entries: DialogHistoryEntry[] = [];
 const orphanedMarkers = new Set<string>();
 const MAX_ORPHANED_MARKERS = 64;
 let listening = false;
-let suppressNextPop = false;
+let cleanupBack:
+  | {
+      token: string;
+      url: string;
+      key: string | undefined;
+      page?: { state: Record<string, unknown>; url: string };
+    }
+  | undefined;
+
+/** While our Back is in flight, use the closing layer as the new page.
+ * The page is live even if the browser declines the traversal. A second
+ * choice replaces the first in that same slot. */
+export function closingDialogPage() {
+  const pending = cleanupBack;
+  if (!pending || pending.key !== currentEntryKey()) return;
+  return {
+    replacing: !!pending.page,
+    commit(state: Record<string, unknown>, url: string) {
+      pending.page = { state, url };
+    },
+  };
+}
+
+/** Called before the store reads a traversal. Only the stamped entry we
+ * opened over can be the target of our Back. Push there to discard the
+ * temporary entry ahead of it, leaving exactly one Back to the old page. */
+export function restoreClosingDialogPage(event: PopStateEvent) {
+  if (!event.isTrusted || !cleanupBack?.page) return false;
+  const { token, url, page } = cleanupBack;
+  if (
+    window.location.href !== url ||
+    stampOf(window.history.state, DIALOG_BENEATH_KEY) !== token
+  )
+    return false;
+  pushStationHistoryEntry(page.state, page.url);
+  return true;
+}
+
 /** The entry a traversal is leaving, by the browser's key (see `entryKey`). */
 let departedKey: string | undefined;
 /**
@@ -537,7 +574,7 @@ export function adoptDialogFragmentEntry(
   const top = entries.at(-1);
   if (
     !event.isTrusted ||
-    suppressNextPop ||
+    cleanupBack ||
     !top?.published ||
     !top.id.startsWith(MOBILE_READER_HISTORY_PREFIX) ||
     window.history.state != null ||
@@ -565,7 +602,7 @@ function handlePopState(event: PopStateEvent) {
   departedKey = currentEntryKey();
   const landed = positionOfEntry(departedKey);
 
-  if (suppressNextPop) {
+  if (cleanupBack) {
     // NavigationStore also emits popstate after a push. Only the browser's
     // traversal can settle the cleanup Back and its complete orphan chain.
     if (!event.isTrusted) {
@@ -573,7 +610,7 @@ function handlePopState(event: PopStateEvent) {
       return;
     }
     if (skipClosedEntry(departed, landed)) return;
-    suppressNextPop = false;
+    cleanupBack = undefined;
     flushPendingEntries();
     return;
   }
@@ -610,7 +647,9 @@ function ensureListener() {
   // A push can move the live entry without a popstate. Where the browser
   // announces a traversal before it happens, read the entry it leaves then.
   window.navigation?.addEventListener?.('navigate', (event) => {
-    if (event.navigationType === 'traverse') departedKey = currentEntryKey();
+    if (event.navigationType !== 'traverse') return;
+    departedKey = currentEntryKey();
+    if (event.userInitiated && cleanupBack?.page) cleanupBack = undefined;
   });
   // The store listens from module initialization. It must see the empty
   // linked fragment entry before this listener gives ordinary fragments state.
@@ -687,7 +726,8 @@ export function registerDialogHistory(
     // A push before the asynchronous cleanup Back lands can be traversed
     // away by that Back. Activate the dialog now and publish only after all
     // cleanup-owned traversals finish, preserving registration order.
-    if (!suppressNextPop) publishDialogEntry(entry);
+    if (cleanupBack?.page) cleanupBack = undefined;
+    if (!cleanupBack) publishDialogEntry(entry);
   }
 
   return () => {
@@ -720,7 +760,11 @@ export function registerDialogHistory(
           strandedLayer = { id, url: entry.pushedUrl };
           return;
         }
-        suppressNextPop = true;
+        cleanupBack = {
+          token: entry.token,
+          url: entry.pushedUrl,
+          key: currentEntryKey(),
+        };
         window.history.back();
         return;
       }

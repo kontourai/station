@@ -1,5 +1,8 @@
-import { expect as browserExpect } from '@playwright/test';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { expect as browserExpect, chromium, webkit } from '@playwright/test';
 import { expect, test } from 'vitest';
+import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 const fixture = `
@@ -44,6 +47,121 @@ createRoot(document.getElementById('root')).render(
   <KeyboardShortcutsProvider><App /></KeyboardShortcutsProvider>
 );
 `;
+
+const phone = `
+import { useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { ActionOverflowMenu } from './src-ui/src/components/ActionOverflowMenu';
+import { SearchableChoice } from './src-ui/src/components/SearchableChoice';
+import { ShortcutsCheatsheet } from './src-ui/src/components/ShortcutsCheatsheet';
+import { KeyboardShortcutsProvider } from './src-ui/src/contexts/KeyboardShortcutsContext';
+import { navigationStore } from './src-ui/src/contexts/navigation-store';
+import { startStationHistory } from './src-ui/src/contexts/station-history';
+
+startStationHistory();
+function Phone() {
+  const [open, setOpen] = useState(false);
+  return <>
+    <button onClick={() => setOpen(true)}>Shortcuts</button>
+    <ShortcutsCheatsheet isOpen={open} onClose={() => setOpen(false)} />
+    <ActionOverflowMenu presentation="sheet" label="Actions" actions={[
+      {key:'more',label:'Shortcuts',onSelect:()=>setOpen(true)}
+    ]}/>
+    <SearchableChoice label="Page" noun="pages" value="/"
+      options={[{id:'/',label:'Home'},{id:'/settings',label:'Settings'}]}
+      onChange={id => navigationStore.navigate(id)} />
+    <button onClick={() => navigationStore.navigate('/projects')}>Projects</button>
+    <button onClick={() => navigationStore.navigate('/agents')}>Agents</button>
+  </>;
+}
+createRoot(document.getElementById('root')).render(
+  <KeyboardShortcutsProvider><Phone/></KeyboardShortcutsProvider>);
+`;
+
+test.for(['chromium', 'webkit'] as const)(
+  'phone sheets close once and the last choice survives a late Back (%s)',
+  async (engine, context) => {
+    if (engine === 'webkit' && !existsSync(webkit.executablePath()))
+      context.skip('Playwright WebKit is not installed');
+    const { browser, page, errors } = await scrollBrowserFixture(
+      phone,
+      [],
+      { hasTouch: true, isMobile: true },
+      undefined,
+      { browserType: engine === 'webkit' ? webkit : chromium },
+    );
+    try {
+      await page.addStyleTag({
+        content: resolveCssImports(
+          resolve(import.meta.dirname, '../index.css'),
+        ),
+      });
+      const button = (name: string) =>
+        page.getByRole('button', { name, exact: true });
+      const sheet = page.locator('.responsive-surface-overlay[data-sheet]');
+      const opened = async () => {
+        await browserExpect(sheet).toBeVisible();
+        await page.waitForFunction(() => !!history.state?.__stationDialog);
+      };
+      const closed = async () => {
+        await browserExpect(sheet).toHaveCount(0);
+        await page.waitForFunction(() => !history.state?.__stationDialog);
+        await browserExpect(page).toHaveURL('http://station.test/');
+      };
+      await button('Shortcuts').click();
+      await opened();
+      await page.keyboard.press('Escape');
+      await closed();
+      await button('Actions').click();
+      await opened();
+      await page.goBack();
+      await closed();
+      await button('Actions').click();
+      await opened();
+      await sheet.click({ position: { x: 8, y: 8 } });
+      await closed();
+      await button('Page, Home').click();
+      await opened();
+      await page.getByLabel('Filter pages').fill('Settings');
+      await button('Settings').click();
+      await browserExpect(page).toHaveURL('http://station.test/settings');
+      await browserExpect(sheet).toHaveCount(0);
+      await page.goBack();
+      await closed();
+
+      await button('Shortcuts').click();
+      await opened();
+      const release = await page.evaluateHandle(() => {
+        const back = history.back.bind(history);
+        history.back = () => {
+          history.back = back;
+        };
+        return () =>
+          new Promise<void>((resolve) => {
+            window.addEventListener('popstate', () => resolve(), {
+              once: true,
+            });
+            back();
+          });
+      });
+      await button('Close keyboard shortcuts').click();
+      await browserExpect(sheet).toHaveCount(0);
+      await button('Projects').click();
+      await browserExpect(page).toHaveURL('http://station.test/projects');
+      await button('Agents').click();
+      await browserExpect(page).toHaveURL('http://station.test/agents');
+      await release.evaluate((run) => run());
+      await browserExpect(page).toHaveURL('http://station.test/agents');
+      await page.goBack();
+      await closed();
+      await page.goForward();
+      await browserExpect(page).toHaveURL('http://station.test/agents');
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
 
 test('toolbar traverses past the abandoned menu and restores the guarded URL on cancel', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(fixture);
