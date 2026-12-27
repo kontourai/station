@@ -319,6 +319,36 @@ test('same-route pointer selection stays open and Enter requests close', () => {
   );
 });
 
+test('two models of one connection that read alike show their route, in the row and its favorite button', () => {
+  const routed = (id: string): SelectableModel => ({
+    id,
+    name: 'GLM 5.3',
+    providerId: 'local',
+  });
+  const { onSelect } = mount({
+    entries: [
+      {
+        ...entries[1]!,
+        models: [main, routed('zai/glm-5.3'), routed('fireworks/glm-5.3')],
+      },
+    ],
+  });
+  expect(screen.getByRole('button', { name: 'Main model' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'GLM 5.3' })).toBeNull();
+  expect(
+    screen.getByRole('button', {
+      name: 'Add GLM 5.3 · fireworks to favorites',
+    }),
+  ).toBeTruthy();
+  const row = screen.getByRole('button', { name: 'GLM 5.3 · zai' });
+  expect(within(row).getByText('GLM 5.3 · zai')).toBeTruthy();
+  fireEvent.click(row);
+  expect(onSelect).toHaveBeenLastCalledWith(
+    { agentSlug: 'codex', model: routed('zai/glm-5.3') },
+    { keepOpen: true },
+  );
+});
+
 test('favorites and recent can browse across agents and expose hidden rows on demand', () => {
   updateModelPickerPreferences((current) => ({
     ...current,
