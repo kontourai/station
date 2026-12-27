@@ -74,7 +74,9 @@ import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibrary
 import {
   type AnchoredMenuAction,
   AnchoredMenuActions,
+  contextMenuActions,
 } from '../AnchoredMenuActions';
+import { useItemContextMenu } from '../ContextMenu';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
 import { FlowGateDiagnostics } from '../flow/FlowGateDiagnostics';
@@ -196,6 +198,15 @@ export function AttentionCard({
           },
         ]
       : [];
+  const rowMenuItems = menuMode ? [...dismissItems, ...menuItems] : [];
+  // A held finger here selects the request's text, so only a right-click and
+  // the menu key open the `⋯`.
+  const { menu, gesture } = useItemContextMenu({
+    label: `Actions for ${item.title}`,
+    actions: contextMenuActions(rowMenuItems, () =>
+      cardRef.current?.querySelector('.row-menu button'),
+    ),
+  });
   useEffect(() => {
     if (!focused) return;
     const focusRow = () => cardRef.current?.focus();
@@ -208,6 +219,7 @@ export function AttentionCard({
       className={`attention-item${focused ? ' attention-item--focused' : ''}`}
       data-testid="attention-item"
       tabIndex={focused ? -1 : undefined}
+      {...gesture}
     >
       <InboxMarkTile
         mark={
@@ -227,11 +239,7 @@ export function AttentionCard({
               <time className="attention-item__time" dateTime={item.updatedAt}>
                 {formatNotificationTime(item.updatedAt)}
               </time>
-              {menuMode ? (
-                <AnchoredMenuActions
-                  items={[...dismissItems, ...(menuItems ?? [])]}
-                />
-              ) : null}
+              {menuMode ? <AnchoredMenuActions items={rowMenuItems} /> : null}
             </span>
           </div>
           <div className="attention-item__message">
@@ -294,6 +302,7 @@ export function AttentionCard({
           )}
         {menuMode && <MutationError error={acknowledge.error} />}
       </div>
+      {menu}
     </article>
   );
 }

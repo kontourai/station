@@ -32,6 +32,7 @@ import {
   within,
 } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { rightClickItems } from '../../../__tests__/helpers/overflow-menu';
 import type { NativeStationProfileRepository } from '../../../platform/native/stationProfileStorage';
 
 const mocks = vi.hoisted(() => ({
@@ -820,9 +821,11 @@ describe('RelayRouteProfiles', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'More actions for Home Station' }),
-    );
+    expect(rightClickItems(screen.getByText('Home Station'))).toEqual([
+      { name: 'Edit', danger: false },
+      { name: 'Copy setup link', danger: false },
+      { name: 'Remove', danger: true },
+    ]);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
     const confirm = within(
       screen.getByRole('alertdialog', { name: 'Remove Home Station?' }),

@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { wantsNativeContextMenu } from '../lib/native-context-menu';
+import {
+  isTouchContextMenu,
+  onInnerLink,
+  wantsNativeContextMenu,
+} from '../lib/native-context-menu';
 
 /** The hold that opens an item's menu on touch; `useLongPress`'s number. */
 const HOLD_MS = 500;
@@ -118,7 +122,8 @@ function inItem(event: React.SyntheticEvent<HTMLElement>): boolean {
  * an OPEN, not a toggle: one hold can reach it twice (see `guardHold`).
  *
  * The native menu still wins where it is the useful one
- * (`wantsNativeContextMenu`): selected text, an editable field, Shift.
+ * (`wantsNativeContextMenu`): selected text, an editable field, Shift. So does
+ * a link inside the item that leads somewhere else (`onInnerLink`).
  */
 export function useContextMenuGesture({
   onOpen,
@@ -133,6 +138,7 @@ export function useContextMenuGesture({
   onOpen: (
     item: HTMLElement,
     point: ContextMenuPoint | null,
+    held: boolean,
   ) => boolean | undefined;
   /** Off leaves every gesture to the platform (and to the app-wide guard). */
   enabled?: boolean;
@@ -172,7 +178,9 @@ export function useContextMenuGesture({
     onContextMenu: (event) => {
       if (!enabled) return;
       // The platform's own long-press on a text item: selection, not a menu.
-      if (!touchHold && touchDown.current) return;
+      const heldPress =
+        touchDown.current || isTouchContextMenu(event.nativeEvent);
+      if (!touchHold && heldPress) return;
       if (wantsNativeContextMenu(event)) return;
       const point =
         event.clientX === 0 && event.clientY === 0
@@ -181,12 +189,14 @@ export function useContextMenuGesture({
       // A right-click inside something the item opened (its menu, its sheet, a
       // dialog from a menu row) is that surface's business.
       if (!inItem(event)) return;
+      // A finger's hold is the item's wherever it lands, as it always was.
+      if (!heldPress && onInnerLink(event.target, event.currentTarget)) return;
       const item = event.currentTarget;
       const midPress = origin.current !== null;
       cancel();
-      if (onOpen(item, point) === false) return;
+      if (onOpen(item, point, midPress || heldPress) === false) return;
       // The platform's long press came before the timer below.
-      if (midPress) guardHold(() => onOpen(item, point));
+      if (midPress) guardHold(() => onOpen(item, point, true));
       event.preventDefault();
       // Stopped so a nested item (a row inside a pane) opens ITS menu and not
       // every ancestor's as well.
@@ -209,8 +219,8 @@ export function useContextMenuGesture({
       timer.current = setTimeout(() => {
         timer.current = null;
         // First, so what `onOpen` moves is already out of the finger's reach.
-        guardHold(() => onOpen(item, point));
-        onOpen(item, point);
+        guardHold(() => onOpen(item, point, true));
+        onOpen(item, point, true);
       }, HOLD_MS);
     },
     onPointerMove: (event) => {
