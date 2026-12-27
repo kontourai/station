@@ -2399,7 +2399,9 @@ describe('NewProjectModal: one question, three sources', () => {
       fireEvent.click(
         await screen.findByRole('button', { name: 'Use ~/Station' }),
       );
-      await waitFor(() => expect(line()).toBe('Goes to ~/Station/harbor-map'));
+      await waitFor(() =>
+        expect(line()).toBe('Goes to ~/Station/harbor-mapChange'),
+      );
     });
 
     test('keeps one order for every source', () => {

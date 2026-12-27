@@ -95,7 +95,10 @@ export function NewProjectPlace({
                 <Button
                   variant="ghost"
                   tone="link"
-                  onClick={() => draft.setParentFolder(place.usual!)}
+                  onClick={() => {
+                    draft.setParentFolder(place.usual!);
+                    setChanging(false);
+                  }}
                 >
                   Use {place.usual}
                 </Button>
