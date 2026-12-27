@@ -1,0 +1,9 @@
+{
+  "revision": "8bcf71702fdd80211bb9af86217a332bf0cbcc81",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Repeated copies of existing cases were removed; the file is main's plus one case for a steer sent while a command runs. The cases these pages rest on are unchanged.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Repeated copies of existing cases were removed; the file is main's plus one case for a steer sent while a command runs. The cases these pages rest on are unchanged.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]}
+  ]
+}

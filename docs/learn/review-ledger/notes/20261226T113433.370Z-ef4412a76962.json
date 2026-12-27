@@ -1,0 +1,17 @@
+{
+  "revision": "dd2022be0f58fe9485bfb6691920531144cd6311",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/architecture/module-map.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reread the sending passage after the last change: a request goes out only for the confirmed person who pressed Send, also on an open page.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/TaskRoomComposer.test.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reread the launch and retry steps: they hold.","inputs":["docs/guides/starter-work.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/plans/task-experience-follow-through.md","note":"The page change names the person on a write and holds unsent words while it is open who is there. Searched this page for account sign-in, other tabs and refusals: nothing it says is affected.","inputs":["docs/plans/task-experience-follow-through.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"The runtime change adds one allowed request header and one check that a page's write is for the person signed in. Searched this page for request headers, account sign-in and refusals: nothing it says is affected.","inputs":["docs/reference/connect.md","src-ui/src/__tests__/authorityQueryIsolation.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reread the Task chat, brief and offline passages: trying again for ten minutes, kept messages and saved drafts hold.","inputs":["docs/user/getting-started.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]}
+  ]
+}

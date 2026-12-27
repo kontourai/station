@@ -52,11 +52,10 @@ export interface FoundEngine {
   /** `add` rows only: what the explicit add connects. */
   registryEntryId?: string;
   /**
-   * `add` rows only: a built-in engine (Claude Code, Codex) that is on the
-   * computer but that Station has not added. The engine page's own Add flow
-   * adds it and goes on to its sign-in; `id` is the connection that flow opens.
+   * `add` rows only: an engine Station knows by its program (Claude Code,
+   * Codex) that is on the computer but was never added.
    */
-  addOnEnginePage?: true;
+  nativeEngineId?: string;
   /** Engines with a sign-in check and an allowance meter. */
   allowanceEngine?: 'claude' | 'codex';
   /**
@@ -74,17 +73,22 @@ export interface FoundEngine {
  * Station has verified this engine connection's sign-in: its login
  * prerequisite (`<command>-auth`, written by the engine's sign-in check) is
  * met. A login Station cannot check is written as errored, never met, and an
- * engine with no such row has no check at all.
+ * engine with no such row has no check at all; there, a sign-in that ended well
+ * in Station is the proof.
  */
 export function engineSignInVerified(
-  connection: Pick<ConnectionConfig, 'prerequisites'> | undefined,
+  connection:
+    | (Pick<ConnectionConfig, 'prerequisites'> &
+        Partial<Pick<ConnectionConfig, 'config'>>)
+    | undefined,
 ): boolean {
   return Boolean(
-    connection?.prerequisites?.some(
-      (prerequisite) =>
-        prerequisite.id.endsWith('-auth') &&
-        prerequisite.status === 'installed',
-    ),
+    connection?.config?.signInWorkingSince ||
+      connection?.prerequisites?.some(
+        (prerequisite) =>
+          prerequisite.id.endsWith('-auth') &&
+          prerequisite.status === 'installed',
+      ),
   );
 }
 
@@ -192,7 +196,7 @@ export function buildFoundEngines({
       ...target,
       name: entry.name,
       step: 'add',
-      ...(target.registryEntryId ? {} : { addOnEnginePage: true }),
+      ...(target.registryEntryId ? {} : { nativeEngineId: entry.engineId }),
       detail: `Found ${currentDeviceNoun().onStationComputer}`,
     });
     added.add(target.id);

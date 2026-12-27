@@ -5,6 +5,7 @@ import { DEFAULT_GRANT_PAIRING_SCOPE } from '@kontourai/station-contracts';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
 import { afterAll, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { registerEngineConnection } from '../../../domain/agent-registry.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
 import { providerAdapterLaunchabilitySource } from '../../../providers/registries/registry.js';
@@ -21,6 +22,7 @@ import { createRuntimeServiceBundle } from '../runtime-service-bootstrap.js';
 // platform's own answer -- `/tmp` does not exist on Windows at all -- and the
 // roots are removed below.
 const createdTempRoots: string[] = [];
+const makeTempDir = trackTempDirs();
 
 afterAll(() => {
   for (const root of createdTempRoots) {
@@ -45,6 +47,7 @@ describe('createRuntimeServiceBundle', () => {
     const bundle = createRuntimeServiceBundle(
       {
         projectHomeDir: '/tmp/project',
+        tasks: () => [],
         port: 4123,
         host: '127.0.0.1',
         logger: { info: vi.fn() },
@@ -290,6 +293,7 @@ describe('createRuntimeServiceBundle', () => {
     const bundle = createRuntimeServiceBundle(
       {
         projectHomeDir: '/tmp/project',
+        tasks: () => [],
         port: 4123,
         logger: { info: vi.fn() },
         configLoader: {
@@ -360,6 +364,7 @@ describe('createRuntimeServiceBundle', () => {
     const bundle = createRuntimeServiceBundle(
       {
         projectHomeDir: '/tmp/project',
+        tasks: () => [],
         port: 4123,
         logger: { info: vi.fn() },
         configLoader: {
@@ -408,5 +413,58 @@ describe('createRuntimeServiceBundle', () => {
     expect(
       (bundle.projectService as unknown as { manifests?: unknown }).manifests,
     ).toBeInstanceOf(ProjectManifestStore);
+  });
+
+  test('gives the Project service what it needs to know which short names are used', async () => {
+    const home = makeTempDir('station-runtime-bootstrap-');
+    const nothing = () => ({});
+    const { projectService } = createRuntimeServiceBundle(
+      {
+        projectHomeDir: home,
+        tasks: () => [{ projectId: 'pier' }],
+        port: 4123,
+        host: '127.0.0.1',
+        logger: { info: vi.fn(), warn: vi.fn() },
+        configLoader: {
+          getProjectHomeDir: () => home,
+          loadACPConfig: async () => ({ connections: [] }),
+          loadAppConfig: async () => ({}),
+        },
+        eventBus: new EventBus(),
+        orchestrationEventStore: {
+          chatProjects: async () => [{ chatId: 'c1', projectSlug: 'pier-2' }],
+          createCredentialApplicationFactory: nothing,
+          voiceTurnRunAuthority: nothing,
+          sharedComputeGenerations: nothing,
+        },
+        environmentSecurityService: {},
+        memoryAdapters: new Map(),
+        agentMetadataMap: new Map(),
+        mcpCustody: new MCPLocalConnectionCustody(),
+        resolveVectorDbProvider: nothing,
+        resolveEmbeddingProvider: nothing,
+      } as any,
+      {
+        createAgentService: nothing,
+        createSkillService: nothing,
+        createMcpService: nothing,
+        createLayoutService: nothing,
+        createProviderService: nothing,
+        createKnowledgeService: nothing,
+        createFileTreeService: nothing,
+        createPtyAdapter: nothing,
+        createVoiceService: nothing,
+        createMonitoringEmitter: nothing,
+        createACPManager: () => ({ getStatus: nothing }),
+        createConnectionService: nothing,
+        createFeedbackService: nothing,
+      },
+    );
+    expect(
+      await projectService.createProject({
+        name: 'Pier',
+        workingDirectory: home,
+      }),
+    ).toMatchObject({ name: 'Pier', slug: 'pier-3' });
   });
 });

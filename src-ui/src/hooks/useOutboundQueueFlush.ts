@@ -1,5 +1,6 @@
 /** One durable-delivery supervisor per owning connection, shared across remounts. */
 import { useConnectionStatus } from '@kontourai/station-connect';
+import { WRITTEN_FOR_SOMEBODY_ELSE_CODE } from '@kontourai/station-contracts/application-session';
 import { isSteerConflictCode } from '@kontourai/station-contracts/provider';
 import {
   useCallback,
@@ -23,6 +24,7 @@ import {
   conversationCanMutate,
   conversationOpenPhase,
 } from '../contexts/conversation-open-policy';
+import { sendingHeld, subscribeAccessDoubt } from '../lib/accessDoubt';
 import type {
   HeldOutboundIntent,
   OutboundDeliveryLookup,
@@ -254,7 +256,8 @@ export function useOutboundQueueFlush(
             reconcileScope.connection.capabilities.send.state === 'allowed')) &&
         !pageHidden.current &&
         document.visibilityState !== 'hidden' &&
-        navigator.onLine !== false;
+        navigator.onLine !== false &&
+        !sendingHeld();
       if (wasAllowed !== reconciliationAllowed.current)
         availabilityGeneration.current += 1;
       if (!reconciliationAllowed.current) resetRetry();
@@ -276,6 +279,7 @@ export function useOutboundQueueFlush(
     window.addEventListener('online', onAvailability);
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('pageshow', onPageShow);
+    const stopListening = subscribeAccessDoubt(onAvailability);
     onAvailability();
     return () => {
       availabilityGeneration.current += 1;
@@ -287,6 +291,7 @@ export function useOutboundQueueFlush(
       window.removeEventListener('online', onAvailability);
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('pageshow', onPageShow);
+      stopListening();
     };
   }, [reconcileScope]);
 
@@ -308,7 +313,9 @@ export function useOutboundQueueFlush(
         reconciliationAllowed.current &&
         (!connection || connection.isCurrent()) &&
         document.visibilityState !== 'hidden' &&
-        navigator.onLine !== false;
+        navigator.onLine !== false &&
+        // Open who is here: these are the words of whoever wrote them.
+        !sendingHeld();
       if (!current()) return;
       const station = stationRef.current;
       const supervisor = supervisorFor(station);
@@ -463,6 +470,8 @@ export function useOutboundQueueFlush(
                     code?: unknown;
                     stationEnvelope?: unknown;
                   };
+                  if (refusal?.code === WRITTEN_FOR_SOMEBODY_ELSE_CODE)
+                    return { kind: 'deferred' as const };
                   if (
                     refusal?.stationEnvelope === true &&
                     (refusal.code === 'inbox_stale_head' ||

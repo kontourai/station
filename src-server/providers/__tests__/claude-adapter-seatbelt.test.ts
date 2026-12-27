@@ -311,6 +311,11 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
     workspace = join(root, 'workspace');
     mkdirSync(stationHome, { recursive: true });
     mkdirSync(workspace);
+    // The sandbox shadows what lies in the home folder, up to a limit that the
+    // home of whoever runs this may well exceed.
+    const home = join(root, 'home');
+    mkdirSync(home);
+    vi.stubEnv('HOME', home);
     const shortBase = canonicalPath(makeShortDir('st'));
     shortBases.paths = [shortBase];
     mockPlatform.mockReturnValue('linux');

@@ -696,7 +696,10 @@ for (const width of [1440, 390]) {
         await page.goto('/inbox');
         const updates = page.getByRole('region', { name: 'Updates · 2' });
         await expect(
-          updates.getByRole('link', { name: 'Sign in to Codex' }),
+          updates.getByRole('button', {
+            name: 'Sign in to Codex',
+            exact: true,
+          }),
         ).toBeVisible();
         await expect(
           updates.getByText('Last message may not have arrived'),
@@ -720,7 +723,10 @@ for (const width of [1440, 390]) {
         await capture(page, testInfo, `inbox-undo-${width}-${theme}`);
         await undo.click();
         await expect(
-          updates.getByRole('link', { name: 'Sign in to Codex' }),
+          updates.getByRole('button', {
+            name: 'Sign in to Codex',
+            exact: true,
+          }),
         ).toBeVisible();
 
         await page.getByRole('button', { name: 'Inbox', exact: true }).click();
@@ -735,7 +741,7 @@ for (const width of [1440, 390]) {
           .first()
           .click();
         await expect(
-          bell.getByRole('link', { name: 'Sign in to Codex' }),
+          bell.getByRole('button', { name: 'Sign in to Codex', exact: true }),
         ).toBeVisible();
       });
 

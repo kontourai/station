@@ -229,7 +229,7 @@ export interface NewChatIntent {
   /** The binding was sent but does not parse: the start is not run. */
   bindingInvalid?: boolean;
   /**
-   * Called once by whichever owner decides a bound start: `verified` by the
+   * Called once by whichever owner decides a start: `verified` by the
    * dock once the chat's first send has been admitted by Station; `refused` by
    * the dock or the composer when the binding did not match, or the first send
    * was refused or left unanswered before the chat started. A sender that must
@@ -525,7 +525,7 @@ export function readNewChatIntent(event: Event): NewChatIntent {
     ...(selection ? { selection } : {}),
     ...(selectionInvalid ? { selectionInvalid: true } : {}),
     ...(binding ? { binding } : {}),
-    ...(binding && verified
+    ...(verified && !bindingInvalid
       ? {
           onBoundStart: (result: 'verified' | 'refused') => verified(result),
         }

@@ -1,22 +1,15 @@
-import type { RequestCredentialEvidence } from '@kontourai/station-connect';
 import type { OrchestrationSequencedEvent } from '@kontourai/station-contracts/orchestration';
 import { runtimeEventContentDisplayText } from '@kontourai/station-contracts/runtime-event-content';
-import { createStore, get, update } from 'idb-keyval';
+import { get, update } from 'idb-keyval';
 import { buildCacheBuster } from './buildCacheBuster';
-
-/** Durable authority identity: request ordering and mount epochs change offline. */
-export function offlineReadingBinding(
-  evidence: RequestCredentialEvidence | null,
-) {
-  return evidence
-    ? JSON.stringify([
-        evidence.connectionId,
-        evidence.origin,
-        evidence.authorityGeneration,
-        evidence.credentialState,
-      ])
-    : null;
-}
+import {
+  changed,
+  KEY,
+  type OfflineCopy,
+  type OfflineTurn,
+  type Shelf,
+  store,
+} from './offlineReadingShelf';
 
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const buster = buildCacheBuster;
@@ -24,40 +17,6 @@ const buster = buildCacheBuster;
 const MAX_CONVERSATIONS = 20;
 const MAX_COPY_BYTES = 256 * 1024;
 const MAX_TOTAL_BYTES = 2 * 1024 * 1024;
-const KEY = 'reading';
-let storage: ReturnType<typeof createStore> | undefined;
-const store = () =>
-  (storage ??= createStore('station-offline-reading', 'copies'));
-interface OfflineTurn {
-  role: 'user' | 'assistant';
-  text: string;
-}
-export interface OfflineCopy {
-  conversationId: string;
-  savedAt: number;
-  expiresAt: number;
-  turns: OfflineTurn[];
-  truncated: boolean;
-}
-interface Shelf {
-  namespace: string;
-  binding: string;
-  buster: string;
-  enabled: boolean;
-  revision: number;
-  copies: OfflineCopy[];
-}
-
-function changed() {
-  if (typeof window === 'undefined') return;
-  window.dispatchEvent(new Event('station:offline-reading-changed'));
-  if (typeof window.BroadcastChannel === 'function') {
-    const channel = new BroadcastChannel('station-offline-reading');
-    channel.postMessage(null);
-    channel.close();
-  }
-}
-
 export function subscribeOfflineReading(listener: () => void) {
   window.addEventListener('station:offline-reading-changed', listener);
   const channel =
@@ -132,24 +91,6 @@ export async function configureOfflineReading(
           enabled && valid(shelf, namespace) ? freshCopies(shelf.copies) : [],
       };
     },
-    store(),
-  );
-  changed();
-}
-
-export async function clearOfflineReading() {
-  if (typeof indexedDB === 'undefined') return;
-  // Keep a tombstone so a delayed writer cannot recreate a cleared shelf.
-  await update<Shelf>(
-    KEY,
-    (shelf) => ({
-      namespace: '',
-      binding: '',
-      buster: '',
-      enabled: false,
-      revision: (shelf?.revision ?? 0) + 1,
-      copies: [],
-    }),
     store(),
   );
   changed();
@@ -251,21 +192,4 @@ export async function readDeviceOfflineCopies(binding: string) {
     shelf.buster === buster()
     ? freshCopies(shelf.copies)
     : [];
-}
-
-export async function discardForeignOfflineReading(namespace: string) {
-  await update<Shelf | undefined>(
-    KEY,
-    (shelf) => {
-      if (!shelf || shelf.namespace === namespace) return shelf;
-      return {
-        ...shelf,
-        enabled: false,
-        copies: [],
-        revision: shelf.revision + 1,
-      };
-    },
-    store(),
-  );
-  changed();
 }

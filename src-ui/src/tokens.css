@@ -392,6 +392,16 @@ html:root {
   }
 }
 
+/* Forced colours hand every plain select back to the system: its own control and
+   arrow. index.css reads these beside the arrow it draws, so no page can load
+   the one without the other. */
+@media (forced-colors: active) {
+  :root {
+    --st-select-control: auto;
+    --st-select-arrow: none;
+  }
+}
+
 /* Reduced transparency: nothing is see-through, so every surface a picture
    would show through is opaque again. */
 @media (prefers-reduced-transparency: reduce) {

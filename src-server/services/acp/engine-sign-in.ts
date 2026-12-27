@@ -203,6 +203,7 @@ export class EngineSignInService {
   readonly #terminal: SignInTerminalHost | null;
   readonly #processFactory: ProcessFactory;
   readonly #now: () => number;
+  readonly #onSignedIn?: (config: ACPConnectionConfig) => void;
   readonly #timeouts: {
     handshake: number;
     agent: number;
@@ -213,12 +214,15 @@ export class EngineSignInService {
     terminal: SignInTerminalHost | null;
     processFactory?: ProcessFactory;
     now?: () => number;
+    /** A sign-in ended well, whichever screen started it or is still open. */
+    onSignedIn?: (config: ACPConnectionConfig) => void;
     timeouts?: Partial<{ handshake: number; agent: number; terminal: number }>;
   }) {
     this.#terminal = options.terminal;
     this.#processFactory =
       options.processFactory ?? ((opts) => new ACPProcess(opts));
     this.#now = options.now ?? Date.now;
+    this.#onSignedIn = options.onSignedIn;
     this.#timeouts = {
       handshake: options.timeouts?.handshake ?? SIGN_IN_HANDSHAKE_TIMEOUT_MS,
       agent: options.timeouts?.agent ?? AGENT_SIGN_IN_TIMEOUT_MS,
@@ -501,6 +505,7 @@ export class EngineSignInService {
         if (state === 'succeeded') recordEngineAuthenticated(config);
         else invalidateEngineStatus(config.id);
         onFinish();
+        if (state === 'succeeded') this.#onSignedIn?.(config);
       },
     };
     this.#attempts.set(config.id, live);

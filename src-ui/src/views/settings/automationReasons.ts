@@ -86,6 +86,7 @@ const AUTOMATION_DELIVERY_REASON_WORDS: Readonly<
   project_unavailable: 'Project not found',
   admission_refused: 'Station couldn’t place the Task',
   clock_behind: 'Dated far after this Station’s clock',
+  no_turn: 'Didn’t get a turn in the chat',
   'episode-active': 'Episode already running',
   'episode-exhausted': 'Episode used every attempt',
   'episode-indeterminate': 'An earlier attempt’s result is unknown',

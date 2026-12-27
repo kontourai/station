@@ -502,6 +502,11 @@ export function useUsageTelemetryDisclosureState(): UsageTelemetryDisclosureStat
           (state) => state?.tier === 'off',
         )
       : query.data.telemetryEnabled === false);
+  // Nothing has an address to send to, so the choice would change nothing.
+  const noDestination =
+    query.data?.endpointConfigured === false &&
+    status.data !== undefined &&
+    !status.data.authorEndpoint;
   // Never prompt a caller for a decision it cannot complete: `actionable`
   // says whether this caller can finish a choice. Outside DNT a choice is
   // confirmed by writing it, which needs `raise`; closing the Home card
@@ -559,6 +564,7 @@ export function useUsageTelemetryDisclosureState(): UsageTelemetryDisclosureStat
       !!query.data.publishers &&
       actionable &&
       !managedOff &&
+      !noDestination &&
       !inactiveWithoutEndpoint,
     pendingChoice,
     dntActive,

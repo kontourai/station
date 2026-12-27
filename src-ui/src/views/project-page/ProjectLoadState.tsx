@@ -58,13 +58,26 @@ export function ProjectLoadState({
         />
       );
     }
+  } else if (
+    query.error instanceof StationHttpError &&
+    [403, 404].includes(query.error.status)
+  ) {
+    // Station says 404 for a Project that is gone and for one that isn't this
+    // person's, so the page can't say which. 403 is access that ended. Asking
+    // again helps with neither.
+    content = (
+      <ErrorState
+        title="This Project isn’t here any more"
+        description="It was deleted, or you no longer have access."
+        action={<Button onClick={() => navigate('/')}>Go home</Button>}
+      />
+    );
   } else if (query.isError) {
     content = (
       <ErrorState
         title="Couldn't load project"
         description={
-          query.error instanceof StationHttpError &&
-          [401, 403, 404].includes(query.error.status)
+          query.error instanceof StationHttpError && query.error.status === 401
             ? 'This Project is unavailable or your access has changed.'
             : errorText(query.error)
         }

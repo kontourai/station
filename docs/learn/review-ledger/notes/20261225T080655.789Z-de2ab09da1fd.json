@@ -1,0 +1,27 @@
+{
+  "revision": "5077d64ad0752a4478fd27a4cde2775a38b578c7",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Finding a forked thread again after an adoption also looks for its rollout under the other name, plain or compressed. As before, none of the citing pages describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Finding a forked thread again after an adoption also looks for its rollout under the other name, plain or compressed. As before, none of the citing pages describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Finding a forked thread again after an adoption also looks for its rollout under the other name, plain or compressed. As before, none of the citing pages describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Finding a forked thread again after an adoption also looks for its rollout under the other name, plain or compressed. As before, none of the citing pages describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Finding a forked thread again after an adoption also looks for its rollout under the other name, plain or compressed. As before, none of the citing pages describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Finding a forked thread again after an adoption also looks for its rollout under the other name, plain or compressed. As before, none of the citing pages describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Finding a forked thread again after an adoption also looks for its rollout under the other name, plain or compressed. As before, none of the citing pages describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Finding a forked thread again after an adoption also looks for its rollout under the other name, plain or compressed. As before, none of the citing pages describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Finding a forked thread again after an adoption also looks for its rollout under the other name, plain or compressed. As before, none of the citing pages describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Finding a forked thread again after an adoption also looks for its rollout under the other name, plain or compressed. As before, none of the citing pages describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Finding a forked thread again after an adoption also looks for its rollout under the other name, plain or compressed. As before, none of the citing pages describes that lookup's file form.","inputs":["src-server/providers/adapters/codex-adapter.ts"]}
+  ]
+}

@@ -1,5 +1,7 @@
 /** @vitest-environment jsdom */
 
+import { ACCOUNT_AUTHENTICATION_FAILURE_HEADER } from '@kontourai/station-contracts/application-session';
+import { PROJECT_ROOM_PROJECT_NOT_FOUND_CODE } from '@kontourai/station-contracts/project-room';
 import { _setApiBase } from '@kontourai/station-sdk';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -16,6 +18,23 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 // The coordinator (#5063) has its own tests; these rooms run with its
 // preview off, as a Station that never turned it on.
+// Drafts belong to a confirmed person (`personalDraft.ts`).
+vi.mock(
+  '../../contexts/AuthorityPersistenceContext',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('../../contexts/AuthorityPersistenceContext')
+    >()),
+    useAuthorityPersistence: () => ({
+      status: 'verified',
+      namespace: 'ns',
+      observation: {
+        environmentId: 'env-1',
+        principal: { kind: 'human', id: 'ada' },
+      },
+    }),
+  }),
+);
 vi.mock('../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => new Set<string>(),
 }));
@@ -970,7 +989,7 @@ test.each([
       expect(screen.queryByText("Couldn't load history")).toBeNull(),
     );
     expect(input.value).toBe('Half a thought');
-    // A clear no still ends the room and clears the draft.
+    // A clear no still ends the room. The draft waits for its writer.
     vi.stubGlobal('fetch', (async () =>
       Response.json(
         { error: { code: 'x' } },
@@ -979,9 +998,95 @@ test.each([
     fireEvent.click(
       screen.getByRole('button', { name: 'Refresh conversation' }),
     );
-    await screen.findByText(/Room access changed/);
+    expect((await screen.findByText(/Room access changed/)).textContent).toBe(
+      'Room access changed. Check access to continue. Your draft is kept in this tab for you.',
+    );
     expect(screen.queryByText('Shared team content')).toBeNull();
     expect(input.isConnected).toBe(false);
+    cleanup();
+    vi.stubGlobal('fetch', original);
+    mount();
+    expect(
+      (
+        await screen.findByRole<HTMLTextAreaElement>('textbox', {
+          name: 'Message the project',
+        })
+      ).value,
+    ).toBe('Half a thought');
+  },
+);
+
+test.each([
+  ['nothing was typed', ''],
+  // More than the tab keeps for one room.
+  ['the draft is too long to keep', 'x'.repeat(64_001)],
+])('says nothing about a kept draft when %s', async (_case, value) => {
+  mount();
+  const input = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Message the project',
+  });
+  if (value) fireEvent.change(input, { target: { value } });
+  await waitFor(() => expect(streams.length).toBeGreaterThan(0));
+  act(() =>
+    streams[0].enqueue(
+      new TextEncoder().encode(
+        'event: revoked\ndata: {"reason":"access_changed"}\n\n',
+      ),
+    ),
+  );
+  expect((await screen.findByText(/Room access changed/)).textContent).toBe(
+    'Room access changed. Check access to continue.',
+  );
+});
+
+test.each([
+  [
+    'the account was signed out',
+    () =>
+      Response.json(
+        { error: { code: 'account_authentication_invalid' } },
+        {
+          status: 401,
+          headers: { [ACCOUNT_AUTHENTICATION_FAILURE_HEADER]: 'account' },
+        },
+      ),
+    /Room unavailable/,
+  ],
+  [
+    'the Project is gone',
+    () =>
+      Response.json(
+        { error: { code: PROJECT_ROOM_PROJECT_NOT_FOUND_CODE } },
+        { status: 404 },
+      ),
+    /This Project isn't on this Station/,
+  ],
+] as const)(
+  'a room closed because %s stays closed during an outage, until a read succeeds',
+  async (_case, refuse, closed) => {
+    messages = [storedMessage(1, 'Shared team content')];
+    const { client } = mount();
+    await screen.findByText('Shared team content');
+    const answering = globalThis.fetch;
+    const read = () =>
+      act(() => client.refetchQueries({ queryKey: ['project-room'] }));
+    vi.stubGlobal('fetch', (async () => refuse()) as typeof fetch);
+    await read();
+    await screen.findByText(closed);
+    for (const fail of [
+      async () => Response.json({ error: { code: 'x' } }, { status: 503 }),
+      async () => {
+        throw new TypeError('Failed to fetch');
+      },
+    ]) {
+      vi.stubGlobal('fetch', fail as typeof fetch);
+      await read();
+      expect(screen.getByText(closed)).toBeTruthy();
+      expect(screen.queryByText('Shared team content')).toBeNull();
+    }
+    vi.stubGlobal('fetch', answering);
+    await read();
+    await screen.findByText('Shared team content');
   },
 );
 
@@ -1855,6 +1960,7 @@ test('a draft stored before revisions existed is still cleared by a late acknowl
   // recipient, no `revision`. The key is the thread's own draft key.
   sessionStorage.setItem(
     `station-room-draft:${JSON.stringify([
+      'env=env-1|person=ada',
       requestScope.authorityKey,
       requestScope.apiBase,
       'project',
@@ -1909,6 +2015,7 @@ test('an immediate Enter on a legacy thread draft submits the migrated revision,
   const rootMessage = storedMessage(1, 'Immediate legacy root');
   messages = [rootMessage];
   const draftKey = `station-room-draft:${JSON.stringify([
+    'env=env-1|person=ada',
     requestScope.authorityKey,
     requestScope.apiBase,
     'project',

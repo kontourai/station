@@ -1,0 +1,7 @@
+{
+  "revision": "a6fbd30dc263e747928e3da7171f208fc2173d36",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Corrects the previous note. The page cites notification-delivery.md for one claim: chats started by webhooks are ephemeral and raise no card alerts. The sentences added there describe in-app notices of a chat a person just started and the bell's number; the card-alert rule was not changed, so the claim stands.","inputs":["docs/design/automations.md"]}
+  ]
+}

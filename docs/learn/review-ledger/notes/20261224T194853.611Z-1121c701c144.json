@@ -1,0 +1,7 @@
+{
+  "revision": "2e4f035612df0bed6dc96808accb50bca713e047",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Recent runs: an unreadable run is unknown among the others, and a deleted automation of the same name never counts","inputs":["docs/user/automations.md"]}
+  ]
+}

@@ -1221,7 +1221,7 @@ export function SplitPaneLayout({
   // page-scoped button family it used to reach for has been retired.
   const addButton = onAdd ? (
     framed ? (
-      <Button variant="primary" size="sm" onClick={activateAdd}>
+      <Button variant="primary" onClick={activateAdd}>
         {addLabel}
       </Button>
     ) : (

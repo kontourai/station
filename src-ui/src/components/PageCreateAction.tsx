@@ -45,7 +45,6 @@ export function PageCreateAction({
       <PageFrameActions>
         <Button
           variant="primary"
-          size={phone === 'header' ? 'md' : 'sm'}
           className={headerClassName}
           aria-label={headerLabel ? label : undefined}
           disabled={disabled}

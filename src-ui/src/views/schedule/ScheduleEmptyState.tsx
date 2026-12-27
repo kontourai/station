@@ -32,7 +32,7 @@ export function ScheduleEmptyState({
 }) {
   const readerZone = browserTimeZone();
   return (
-    <div className="automations-empty">
+    <div className="automations-empty card-stack">
       <section
         className="automations-empty__intro"
         aria-labelledby="automations-intro-title"

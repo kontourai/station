@@ -21,8 +21,8 @@ import { describeInstallFailure } from './engine-install-failure';
 import {
   CouldNotCheckInstall,
   InstalledButNotFound,
-  LookingForEngine,
 } from './InstalledButNotFound';
+import { LookingForEngine } from './LookingForEngine';
 import '../engine-sign-in/EngineSignInPanel.css';
 import './EngineInstallHint.css';
 import './EngineInstallTerminal.css';

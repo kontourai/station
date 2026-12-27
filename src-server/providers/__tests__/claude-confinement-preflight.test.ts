@@ -43,6 +43,23 @@ const CASES: Case[] = [
     expected: 'available',
   },
   {
+    name: 'a saved account and only an inherited login token',
+    baseEnv: { CLAUDE_CODE_OAUTH_TOKEN: 'ambient-token' },
+    profile: 'credential-profile-abc',
+    expected: 'unavailable',
+  },
+  {
+    name: 'the default account and an inherited login token',
+    baseEnv: { CLAUDE_CODE_OAUTH_TOKEN: 'ambient-token' },
+    expected: 'available',
+  },
+  {
+    name: 'a saved account and a login token on the connection',
+    connectionEnv: { CLAUDE_CODE_OAUTH_TOKEN: 'fixture-token' },
+    profile: 'credential-profile-abc',
+    expected: 'available',
+  },
+  {
     name: 'a connection environment that blanks the base key',
     baseEnv: { ANTHROPIC_API_KEY: 'fixture-key' },
     connectionEnv: { ANTHROPIC_API_KEY: '', CLAUDE_CODE_OAUTH_TOKEN: '' },
@@ -111,7 +128,18 @@ describe('#4774: the confinement preflight answers what a Claude start decides',
     const decision = confinedClaudeDecision({
       cwd: workspace,
       appHomeEnv,
-      env: { ...c.baseEnv, ...c.connectionEnv, ...appHomeEnv },
+      env: {
+        ...c.baseEnv,
+        ...(appHomeEnv
+          ? {
+              ANTHROPIC_API_KEY: '',
+              ANTHROPIC_AUTH_TOKEN: '',
+              CLAUDE_CODE_OAUTH_TOKEN: '',
+            }
+          : {}),
+        ...c.connectionEnv,
+        ...appHomeEnv,
+      },
       globalConfigPinned: false,
       stationHome,
       home,

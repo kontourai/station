@@ -913,33 +913,33 @@ test('Detailed confirmed for Kontour while the other destination lost its addres
   }
 });
 
-test('where no destination has an address the card says nothing is sent, with no choice line', async () => {
+test('where nothing has an address to send to, Home does not ask: the choice would change nothing', async () => {
   const host = await hostFixture({ noOperatorEndpoint: true });
   const { view } = mount(host);
   try {
-    const card = await screen.findByTestId('usage-sharing-card');
-    expect(lede(card)).toBe(
-      'Station has no usage destination here, so nothing is sent. The choice you save applies if one is configured.',
-    );
-    // The saved choices agree (both Anonymous), so that is what is selected.
-    expect(
-      screen.getByRole('radio', { name: SHARING_LABELS.lite }),
-    ).toHaveProperty('checked', true);
-    for (const tier of ['off', 'full'] as const)
-      expect(
-        screen.getByRole('radio', { name: SHARING_LABELS[tier] }),
-      ).toHaveProperty('checked', false);
+    // The next card stands in its place, so the read has answered.
+    await screen.findByTestId('codex-import-offer');
+    expect(shown()).toEqual(['codex-import-offer']);
+  } finally {
+    await finish(host, view);
+  }
+});
+
+test('a released build has a destination of its own, so it still asks', async () => {
+  const host = await hostFixture({
+    noOperatorEndpoint: true,
+    authorEndpoint: 'lite',
+  });
+  const { view } = mount(host);
+  try {
+    await screen.findByTestId('usage-sharing-card');
+    expect(shown()).toEqual(['usage-sharing-card']);
   } finally {
     await finish(host, view);
   }
 });
 
 test.each([
-  [
-    'no destination counts',
-    { noOperatorEndpoint: true },
-    'Station has no usage destination here, so nothing is sent. Your choices for the two destinations differ; the one you save applies to both.',
-  ],
   [
     'Do Not Track is on',
     { doNotTrack: true },

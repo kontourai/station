@@ -710,8 +710,26 @@ const READ_LOADING_SIGNALS = [
 const LOADING_TREATMENT_PATTERN =
   /\b(Skeleton|SkeletonList|SkeletonBlock|LoadingDots|FullScreenLoader|LazyBoundary|Suspense)\b|\bloading=\{/;
 
+// `{data?.kept.length === 0 && <Empty …/>}` waits for the answer by itself:
+// before it, `data` is undefined and the comparison is false. Such a view may
+// show nothing at all while it asks. Only this exact form counts, on a query's
+// own `data`: a default (`data = []`, `const data = q.data ?? []`) is empty
+// before the answer, which is the fault this check exists for.
+const EMPTY_GATED_ON_ANSWER_PATTERN =
+  /\{\s*(\w+\.)?data\?\.(?:\w+\.)*length === 0(?:\s*&&\s*[^(){}<>|?]+)*\s*&&\s*\(?\s*<Empty\b/g;
+const DEFAULTED_DATA_PATTERN = /\bdata\s*=(?![=>])/;
+
+function rendersEmptyBeforeAnswer(content) {
+  const defaulted = DEFAULTED_DATA_PATTERN.test(content);
+  return EMPTY_RENDER_PATTERN.test(
+    content.replace(EMPTY_GATED_ON_ANSWER_PATTERN, (gated, query) =>
+      query || !defaulted ? '' : gated,
+    ),
+  );
+}
+
 export function fileRendersUnguardedEmpty(content) {
-  if (!EMPTY_RENDER_PATTERN.test(content)) return false;
+  if (!rendersEmptyBeforeAnswer(content)) return false;
   if (!READ_LOADING_SIGNALS.some((pattern) => pattern.test(content))) {
     return false;
   }
@@ -768,7 +786,7 @@ export function splitTopLevelChunks(content) {
 }
 
 function chunkRendersUnguardedEmpty(body) {
-  if (!EMPTY_RENDER_PATTERN.test(body)) return false;
+  if (!rendersEmptyBeforeAnswer(body)) return false;
   if (!READ_LOADING_SIGNALS.some((pattern) => pattern.test(body))) return false;
   return !LOADING_TREATMENT_PATTERN.test(body);
 }

@@ -428,7 +428,8 @@ describe.skipIf(!chromiumAvailable)(
     test('fine: desktop density is unchanged', async () => {
       const result = await measure(false);
       expect(result.coarse).toBe(false);
-      expect(result.collapse.height).toBe(24);
+      // As high as the filter field it stands beside (`--st-control-h`).
+      expect(result.collapse.height).toBe(32);
       expect(result.rowHeight).toBeLessThan(TOUCH_TARGET);
       expect(result.searchHeight).toBeLessThan(TOUCH_TARGET);
       expect(result.pickerSearchHeight).toBeLessThan(TOUCH_TARGET);
