@@ -115,6 +115,10 @@ you choose, so nothing gets overwritten:
   from before the update is known to be missing. The earlier copy is kept.
 - **Quit** changes nothing. Closing the message is the same.
 
+Neither choice changes the files in your Projects' folders. A Project that you
+added after the update isn't listed after **Restore earlier data…**, but its
+folder is still there.
+
 The first two ask again and show where the other copy is kept. If a choice
 can't work, the message says why and doesn't offer it. Afterwards Station
 restarts. If Station was closed before a choice was finished, it finishes that

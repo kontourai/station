@@ -404,6 +404,38 @@ describe('update backup and in-place restore (#2675 D)', () => {
     );
   });
 
+  it('keeps work in the separate copies of a clone, whenever they were made', () => {
+    const fixture = serviceHome();
+    mkdirSync(join(fixture.root, 'update-backups'));
+    const request = join(fixture.home, 'repository-acquisitions', randomUUID());
+    const copies = join(request, 'checkout-1-worktrees');
+    const work = (copy: string) => join(copies, copy, 'work.txt');
+    mkdirSync(join(request, 'checkout-1'), { recursive: true });
+    mkdirSync(join(copies, 'one'), { recursive: true });
+    writeFileSync(work('one'), 'before the update');
+    writeFileSync(join(request, 'operation.json'), 'before the update');
+    const { manifest } = createStationHomeUpdateBackup({
+      homeDir: fixture.home,
+      backupDir: fixture.backupDir,
+    });
+    expect(
+      manifest.files.some(({ path }) => path.includes('checkout-1-worktrees')),
+    ).toBe(false);
+    writeFileSync(work('one'), 'written since');
+    mkdirSync(join(copies, 'two'));
+    writeFileSync(work('two'), 'made since');
+    writeFileSync(join(request, 'operation.json'), 'written since');
+    restoreStationHomeUpdateBackup({
+      homeDir: fixture.home,
+      backupDir: fixture.backupDir,
+    });
+    expect(readFileSync(work('one'), 'utf8')).toBe('written since');
+    expect(readFileSync(work('two'), 'utf8')).toBe('made since');
+    expect(readFileSync(join(request, 'operation.json'), 'utf8')).toBe(
+      'before the update',
+    );
+  });
+
   it('preserves orphan checkout directories but restores adjacent state, files and links without following them', () => {
     const fixture = serviceHome();
     mkdirSync(join(fixture.root, 'update-backups'));
@@ -419,6 +451,8 @@ describe('update backup and in-place restore (#2675 D)', () => {
       [id, 'checkout-0', 'work.txt'],
       [id, 'checkout-01', 'work.txt'],
       [id, 'checkout-2.previous'],
+      [id, 'checkout-0-worktrees', 'work.txt'],
+      [id, 'checkout-1-worktrees.json'],
       [id, 'operation.json'],
       [id, 'operation.mutation'],
       ['not-a-uuid', 'checkout-1', 'work.txt'],
