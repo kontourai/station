@@ -422,31 +422,33 @@ describe('what a silent engine may decide', () => {
     );
   });
 
-  test('a silent chosen engine stays chosen and is used once it answers', async () => {
-    const claude = stuckEngine('claude');
-    const { start, stored, reload } = createRuntime({
-      chosen: engineConnectionId('claude'),
-      adapters: [claude.adapter, engine('codex', async () => READY)],
-    });
+  test.each([
+    ['silent', () => stuckEngine('claude').adapter],
+    [
+      'signed out or not installed',
+      () => engine('claude', async () => NOT_INSTALLED),
+    ],
+  ])(
+    'a chosen engine that is %s at the start stays the engine of the built-in Agent',
+    async (_state, claude) => {
+      const { start, stored, reload } = createRuntime({
+        chosen: engineConnectionId('claude'),
+        adapters: [claude(), engine('codex', async () => READY)],
+      });
 
-    expect(await within(start())).toBeNull();
-    expect(stored).toEqual({ builtinAgentEngineConnectionId: 'claude' });
+      expect((await within(start()))?.connectionId).toBe('claude');
+      await within(reload());
 
-    claude.release(READY);
-    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce(), EVENTUALLY);
-    await vi.waitFor(
-      () =>
-        expect(bootstrapRuntimeDefaultAgent).toHaveBeenLastCalledWith(
-          expect.objectContaining({
-            builtinEngineBinding: expect.objectContaining({
-              connectionId: 'claude',
-            }),
+      expect(bootstrapRuntimeDefaultAgent).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          builtinEngineBinding: expect.objectContaining({
+            connectionId: 'claude',
           }),
-        ),
-      EVENTUALLY,
-    );
-    expect(stored).toEqual({ builtinAgentEngineConnectionId: 'claude' });
-  });
+        }),
+      );
+      expect(stored).toEqual({ builtinAgentEngineConnectionId: 'claude' });
+    },
+  );
 
   test('a chosen engine already in use is kept when only its check goes silent', async () => {
     let answers = true;
