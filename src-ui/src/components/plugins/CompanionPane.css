@@ -37,3 +37,33 @@
   min-height: 0;
   flex: 1;
 }
+
+/* The direct Project route normally sizes itself to its content. Give the
+   companion a definite height through the tab, or WebKit falls back to a
+   150px iframe. Keep the route scrollable when the keyboard leaves too
+   little room for the app and its address bar. */
+[data-workspace-pane-route]:has(.companion-pane),
+[data-workspace-pane-route] > .project-page__inner:has(.companion-pane),
+[data-workspace-pane-route]
+  > .project-page__inner
+  > [data-workspace-pane-lifecycle]:has(.companion-pane) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+[data-workspace-pane-route] > .project-page__inner:has(.companion-pane) {
+  flex: 1;
+  width: 100%;
+  padding: 0;
+}
+
+[data-workspace-pane-route]
+  > .project-page__inner
+  > [data-workspace-pane-lifecycle]:has(.companion-pane) {
+  flex: 1;
+}
+
+.workspace-tab-content:has(> .companion-pane) {
+  min-height: 18rem;
+}
