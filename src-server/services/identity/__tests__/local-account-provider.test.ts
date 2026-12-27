@@ -75,12 +75,7 @@ function barrier() {
   return { entered, enter, release, waiting };
 }
 
-const roots: string[] = [];
-const services: DeploymentAuthenticationService[] = [];
-afterEach(async () => {
-  for (const service of services.splice(0)) await service.close();
-  for (const root of roots.splice(0))
-    await rm(root, { recursive: true, force: true });
+afterEach(() => {
   vi.useRealTimers();
 });
 const origin = 'https://station.example.test';
@@ -97,7 +92,10 @@ async function harness(
   const stateDirectory =
     existingStateDirectory ??
     (await mkdtemp(join(tmpdir(), 'station-local-account-')));
-  if (!existingStateDirectory) roots.push(stateDirectory);
+  if (!existingStateDirectory) {
+    // Register removal first so later SQLite close callbacks run before it.
+    onTestFinished(() => rm(stateDirectory, { recursive: true, force: true }));
+  }
   const mail: LocalAccountEmail[] = [];
   const provider = await createLocalAccountProvider(
     {
@@ -120,7 +118,7 @@ async function harness(
     testHooks,
   );
   const service = new DeploymentAuthenticationService(provider);
-  services.push(service);
+  onTestFinished(() => service.close());
   const post = (
     path: string,
     body: unknown,
