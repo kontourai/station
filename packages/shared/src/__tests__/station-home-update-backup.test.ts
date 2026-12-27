@@ -16,6 +16,8 @@ import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../../src-server/domain/file-storage-adapter.js';
 import { ProjectCreationService } from '../../../../src-server/services/projects/project-creation-service.js';
+import { ProjectManifestStore } from '../../../../src-server/services/projects/project-manifest-store.js';
+import { ProjectService } from '../../../../src-server/services/projects/project-service.js';
 import { RepositoryAcquisitionService } from '../../../../src-server/services/projects/repository-acquisition-service.js';
 import { execGitSync } from '../../../../src-server/utils/git-exec.js';
 import {
@@ -263,8 +265,14 @@ describe('update backup and in-place restore (#2675 D)', () => {
       await storage().createProject(project);
       return project;
     };
-    await restarted.finishInterrupted(publish);
-    await restarted.finishInterrupted(publish);
+    const manifests = new ProjectManifestStore(fixture.home, storage());
+    const projects = new ProjectService(storage(), manifests);
+    const complete = (slug: string) => projects.completeProject(slug);
+    await restarted.finishInterrupted(publish, complete);
+    const identity = manifests.readRecord('research')?.id;
+    expect(identity).toMatch(/^prj_/);
+    await restarted.finishInterrupted(publish, complete);
+    expect(manifests.readRecord('research')?.id).toBe(identity);
     expect(publications).toBe(1);
     expect(restarted.get(id)).toMatchObject({
       phase: 'created',

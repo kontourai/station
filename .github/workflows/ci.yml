@@ -430,12 +430,23 @@ jobs:
       # The release-bot PR (same three-part identity as the build-ios.yml
       # heavy-lane guard) is re-pushed on every main push; its shard and
       # statics jobs share one slot of their own and never enter these five.
+      # A train (a combined pull request, branch `train/…` of this repository)
+      # has eight places of its own, four by the parity of its number: two
+      # trains test side by side, and neither waits behind single pull requests.
+      # `max-parallel` keeps it at four legs. Forks never get them, and neither
+      # do merge groups, whose groups are their own. A superseded or cancelled
+      # run releases its places like any other.
       # Required integration and diagnostics use separate source identities.
       group: >-
         ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.ref == 'changeset-release/main' &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         github.event.pull_request.user.login == 'station-automation[bot]' && 'ci-pr-release-bot' ||
         (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'blacksmith') && github.event_name == 'pull_request_target' && format('ci-pr-paid-shard-{0}-{1}', github.run_id, matrix.shard) ||
+        github.event_name == 'pull_request_target' && startsWith(github.event.pull_request.head.ref, 'train/') &&
+        github.event.pull_request.head.repo.full_name == github.repository && format('ci-pr-train-{0}-{1}',
+        (endsWith(format('{0}', github.event.pull_request.number), '0') || endsWith(format('{0}', github.event.pull_request.number), '2') || endsWith(format('{0}', github.event.pull_request.number), '4') || endsWith(format('{0}', github.event.pull_request.number), '6') || endsWith(format('{0}', github.event.pull_request.number), '8')) && 'even' || 'odd',
+        (matrix.shard == 1 || matrix.shard == 5 || matrix.shard == 9 || matrix.shard == 13) && 'a' || (matrix.shard == 2 || matrix.shard == 6 || matrix.shard == 10 || matrix.shard == 14) && 'b' ||
+        (matrix.shard == 3 || matrix.shard == 7 || matrix.shard == 11 || matrix.shard == 15) && 'c' || 'd') ||
         github.event_name == 'pull_request_target' && (
         (endsWith(format('{0}', github.event.pull_request.number), '0') || endsWith(format('{0}', github.event.pull_request.number), '5')) && (
         matrix.shard == 1 && 'ci-pr-shards-even' || matrix.shard == 2 && 'ci-pr-shards-odd' || matrix.shard == 3 && 'ci-pr-shards-third' || matrix.shard == 4 && 'ci-pr-shards-fourth' ||
@@ -703,6 +714,9 @@ jobs:
         github.event.pull_request.head.repo.full_name == github.repository &&
         github.event.pull_request.user.login == 'station-automation[bot]' && 'ci-pr-release-bot' ||
         (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'blacksmith') && github.event_name == 'pull_request_target' && format('ci-pr-paid-statics-{0}', github.run_id) ||
+        github.event_name == 'pull_request_target' && startsWith(github.event.pull_request.head.ref, 'train/') &&
+        github.event.pull_request.head.repo.full_name == github.repository && format('ci-pr-train-statics-{0}',
+        (endsWith(format('{0}', github.event.pull_request.number), '0') || endsWith(format('{0}', github.event.pull_request.number), '2') || endsWith(format('{0}', github.event.pull_request.number), '4') || endsWith(format('{0}', github.event.pull_request.number), '6') || endsWith(format('{0}', github.event.pull_request.number), '8')) && 'even' || 'odd') ||
         github.event_name == 'pull_request_target' && format('ci-pr-statics-{0}',
         (endsWith(format('{0}', github.event.pull_request.number), '7') || endsWith(format('{0}', github.event.pull_request.number), '8') || endsWith(format('{0}', github.event.pull_request.number), '9')) && 'third' ||
         (endsWith(format('{0}', github.event.pull_request.number), '1') || endsWith(format('{0}', github.event.pull_request.number), '3') || endsWith(format('{0}', github.event.pull_request.number), '5')) && 'odd' ||

@@ -30,10 +30,21 @@ const PRIVATE_AREA =
 
 const entries = new Map(e2eManifest.map((entry) => [entry.path, entry]));
 
-/** A spec the manifest does not know is private: nobody has sorted it yet. */
-export const isPrivateSpec = (path) =>
-  !entries.has(path) ||
-  PRIVATE_AREA.test(`${path} ${entries.get(path).surface}`);
+/**
+ * A spec no manifest knows is private: nobody has sorted it yet. `added` is
+ * another checkout's manifest: it can sort a spec that is new there, and one
+ * of the two calling a spec private is enough.
+ */
+export const isPrivateSpec = (path, added = []) => {
+  const known = [
+    entries.get(path),
+    added.find((entry) => entry.path === path),
+  ].filter(Boolean);
+  return (
+    known.length === 0 ||
+    known.some(({ surface }) => PRIVATE_AREA.test(`${path} ${surface}`))
+  );
+};
 
 /** All that may be said in public about a red private spec. */
 export const privateFailure = (path) => {
@@ -82,7 +93,7 @@ function suitesWithoutReport(resultsDir, reports) {
     );
 }
 
-export function collectPublicFailures(resultsDir, outputDir) {
+export function collectPublicFailures(resultsDir, outputDir, added = []) {
   const lines = [];
   const redAndPrivate = new Set();
   let kept = 0;
@@ -98,7 +109,7 @@ export function collectPublicFailures(resultsDir, outputDir) {
     for (const { path, title, result } of failedTests(
       JSON.parse(readFileSync(file, 'utf8')),
     )) {
-      if (isPrivateSpec(path)) {
+      if (isPrivateSpec(path, added)) {
         redAndPrivate.add(path);
         continue;
       }

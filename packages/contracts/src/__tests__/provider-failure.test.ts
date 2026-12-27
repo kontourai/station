@@ -150,6 +150,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['principal_unresolved', 'auth', false],
     ['project_held', 'conflict', false],
     ['project_identity_not_prepared', 'input_unsupported', false],
+    ['project_setup_unfinished', 'conflict', false],
     // #5065: a full Project memory is a state refusal, like project_held.
     ['project_memory_full', 'conflict', false],
     ['project_room_disk_low', 'conflict', false],

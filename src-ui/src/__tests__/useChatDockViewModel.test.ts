@@ -1070,15 +1070,45 @@ describe('useChatDockViewModel — station#1146 session directory', () => {
     expect(result.current.activeOrchestrationSessionRead).toBe('present');
   });
 
-  test("git stays bound to the PROJECT's directory even when the session runs elsewhere", () => {
+  test('git speaks about the folder the chat works in, its separate copy too', () => {
+    const project = { workingDirectory: '~/dev/project-root' };
     render({
-      project: { workingDirectory: '~/dev/project-root' },
+      project,
       orchestrationSessions: [
-        { threadId: chatSession.id, cwd: '/tmp/s1146-elsewhere' },
+        { threadId: chatSession.id, cwd: '/work/project-root-copies/chat-1' },
       ] as any,
     });
+    expect(new Set(queryState.gitStatusArgs)).toEqual(
+      new Set(['/work/project-root-copies/chat-1']),
+    );
 
-    expect(queryState.gitStatusArgs).not.toHaveLength(0);
+    // A Session that has just taken over and names no folder yet: the chat
+    // still works where it worked, as the tools beside it say too.
+    queryState.gitStatusArgs = [];
+    render({
+      project,
+      orchestrationSessions: [
+        {
+          threadId: chatSession.id,
+          conversationId: 'lineage',
+          createdAt: '2026-12-24T10:00:00.000Z',
+        },
+        {
+          threadId: 'before',
+          conversationId: 'lineage',
+          cwd: '/work/project-root-copies/chat-1',
+          createdAt: '2026-12-24T09:00:00.000Z',
+        },
+      ] as any,
+      sessions: [{ ...chatSession, conversationId: 'lineage' }],
+    } as any);
+    expect(new Set(queryState.gitStatusArgs)).toEqual(
+      new Set(['/work/project-root-copies/chat-1']),
+    );
+
+    // Before its first message a chat has no folder of its own.
+    queryState.gitStatusArgs = [];
+    render({ project, orchestrationSessions: [] });
     expect(new Set(queryState.gitStatusArgs)).toEqual(
       new Set(['~/dev/project-root']),
     );

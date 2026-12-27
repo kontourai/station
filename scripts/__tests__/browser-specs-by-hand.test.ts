@@ -1,0 +1,283 @@
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import { e2eManifest } from '../../tests/e2e-manifest.mjs';
+import {
+  planParts,
+  readManifest,
+  renderReport,
+  specResults,
+  waitingJobs,
+} from '../browser-specs-by-hand.mjs';
+import { isPrivateSpec } from '../e2e-public-failures.mjs';
+
+const makeTempDir = trackTempDirs();
+const SCRIPT = resolve('scripts/browser-specs-by-hand.mjs');
+const spec = (name: string, bucket: string, surface = 'Chat') => ({
+  path: `tests/${name}.spec.ts`,
+  bucket,
+  surface,
+});
+const manifest = [
+  spec('alpha', 'product'),
+  spec('beta', 'product'),
+  spec('gamma', 'extended'),
+  spec('screenshots', 'screenshot'),
+  spec('login-page', 'product', 'Sign-in'),
+  spec('two-computers', 'product'),
+  { ...spec('real-engine', 'smoke-live'), needsAccount: true },
+];
+const files: Record<string, string> = {
+  'tests/alpha.spec.ts': 'test('.repeat(30),
+  'tests/beta.spec.ts': 'test('.repeat(30),
+  'tests/two-computers.spec.ts': "from './helpers/peer-chat-stations'",
+};
+const read = (path: string) => files[path] ?? 'test(';
+
+describe('the plan', () => {
+  it('reads the list of specs as text, and finds every entry', () => {
+    const text = readFileSync('tests/e2e-manifest.mjs', 'utf8');
+    expect(readManifest(text)).toEqual(
+      e2eManifest.map(({ path, bucket, surface, ...entry }) => ({
+        path,
+        bucket,
+        surface,
+        needsAccount: 'requiresAccount' in entry,
+      })),
+    );
+  });
+
+  it('needs no installed package, as on a fresh machine', () => {
+    const root = makeTempDir('browser-specs-by-hand-bare-');
+    for (const file of [
+      'scripts/browser-specs-by-hand.mjs',
+      'scripts/e2e-public-failures.mjs',
+      'scripts/lib/module-entry.mjs',
+      'tests/e2e-manifest.mjs',
+      'tests/schedule.spec.ts',
+    ]) {
+      mkdirSync(dirname(join(root, file)), { recursive: true });
+      copyFileSync(file, join(root, file));
+    }
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      [
+        join(root, 'scripts/browser-specs-by-hand.mjs'),
+        'plan',
+        `--root=${root}`,
+        '--specs=schedule',
+      ],
+      {
+        encoding: 'utf8',
+        windowsHide: true,
+        env: { ...process.env, GITHUB_OUTPUT: '' },
+      },
+    );
+    expect(stderr).toBe('');
+    expect(stdout).toContain('Part 1, product: tests/schedule.spec.ts');
+    expect(status).toBe(0);
+  });
+
+  it('runs every public spec once, by suite, in parts of limited size', () => {
+    expect(planParts([], manifest, read)).toEqual({
+      left: 4,
+      parts: [
+        { part: 1, suite: 'product', specs: 'tests/alpha.spec.ts' },
+        { part: 2, suite: 'product', specs: 'tests/beta.spec.ts' },
+        { part: 3, suite: 'extended', specs: 'tests/gamma.spec.ts' },
+      ],
+    });
+  });
+
+  it('takes a name in any form, once, and only counts what it leaves out', () => {
+    const plan = planParts(
+      ['gamma', 'tests/gamma.spec.ts', './tests/two-computers', 'login-page'],
+      manifest,
+      read,
+    );
+    expect(plan.parts.map(({ specs }) => specs)).toEqual([
+      'tests/gamma.spec.ts',
+    ]);
+    expect(plan.left).toBe(2);
+  });
+
+  it('refuses an unknown name by its place, without repeating it', () => {
+    const attempt = () => planParts(['alpha', 'secret-area'], manifest, read);
+    expect(attempt).toThrow('Name 2 is no browser spec');
+    expect(attempt).not.toThrow('secret-area');
+  });
+
+  it('lets a branch sort its new specs, but not publish one main holds private', () => {
+    const [added] = [spec('brand-new', 'product')];
+    expect(isPrivateSpec(added.path)).toBe(true);
+    expect(isPrivateSpec(added.path, [added])).toBe(false);
+    const held = 'tests/device-pairing-mobile.spec.ts';
+    expect(isPrivateSpec(held, [{ path: held, surface: 'Chat' }])).toBe(true);
+    // And either of the two may hold one back.
+    const known = 'tests/schedule.spec.ts';
+    expect(isPrivateSpec(known, [{ path: known, surface: 'Chat' }])).toBe(
+      false,
+    );
+    expect(isPrivateSpec(known, [{ path: known, surface: 'Sign-in' }])).toBe(
+      true,
+    );
+  });
+});
+
+describe('the result', () => {
+  const asked = ['alpha', 'beta', 'gamma', 'delta'].map(
+    (name) => `tests/${name}.spec.ts`,
+  );
+  const results = () => {
+    const root = makeTempDir('browser-specs-by-hand-');
+    const phase = join(root, 'e2e-product-1-a/parallel-safe');
+    mkdirSync(phase, { recursive: true });
+    const run = (
+      file: string,
+      title: string,
+      status: string,
+      message = '',
+    ) => ({
+      file,
+      title,
+      tests: [{ status, results: [{ error: { message } }] }],
+    });
+    writeFileSync(
+      join(phase, 'report.json'),
+      JSON.stringify({
+        suites: [
+          {
+            specs: [run('alpha.spec.ts', 'works', 'expected')],
+            suites: [
+              {
+                specs: [
+                  run('alpha.spec.ts', 'works again', 'expected'),
+                  run(
+                    'beta.spec.ts',
+                    'opens | <b>',
+                    'unexpected',
+                    '\u001b[31mError: no row\u001b[39m\nsecond line',
+                  ),
+                  run('beta.spec.ts', 'closes', 'expected'),
+                  run('gamma.spec.ts', 'later', 'skipped'),
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    return root;
+  };
+
+  it('names each file with its first failure, and what did not finish', () => {
+    const { red, text } = renderReport(
+      specResults(asked, results()),
+      2,
+      'a'.repeat(40),
+    );
+    expect(red).toBe(true);
+    const rows = text.split('\n').filter((line) => line.includes('.spec.ts'));
+    expect(rows).toEqual([
+      '| beta.spec.ts | failed | 1 of 2 | opens    b: Error: no row |',
+      '| delta.spec.ts | did not finish | 0 of 0 |  |',
+      '| gamma.spec.ts | skipped | 0 of 0 |  |',
+      '| alpha.spec.ts | passed | 2 of 2 |  |',
+    ]);
+    expect(text).toContain('2 not run here');
+  });
+
+  it('is green only when every asked file has passed or was skipped', () => {
+    const only = (...names: string[]) =>
+      renderReport(
+        specResults(
+          names.map((name) => `tests/${name}.spec.ts`),
+          results(),
+        ),
+        0,
+        'a'.repeat(40),
+      ).red;
+    expect(only('alpha', 'gamma')).toBe(false);
+    expect(only('alpha', 'delta')).toBe(true);
+    expect(only()).toBe(true);
+  });
+
+  it('says first that others needed the machines, and is never green then', () => {
+    const { red, text } = renderReport(
+      [
+        ...specResults(['tests/alpha.spec.ts'], results()),
+        { path: 'tests/beta.spec.ts', gaveWay: true, failed: [] },
+      ],
+      0,
+      'a'.repeat(40),
+    );
+    expect(red).toBe(true);
+    expect(text).toMatch(/^\*\*Not run, others needed the machines\.\*\*/);
+    expect(text).toContain('| beta.spec.ts | not run |  |  |');
+  });
+
+  it('counts a part that delivered nothing as not finished', () => {
+    const { status, stdout } = spawnSync(
+      process.execPath,
+      [SCRIPT, 'report', `--from=${join(results(), 'none')}`],
+      {
+        encoding: 'utf8',
+        windowsHide: true,
+        env: {
+          ...process.env,
+          GITHUB_STEP_SUMMARY: '',
+          PARTS: JSON.stringify([{ specs: 'tests/alpha.spec.ts' }]),
+          LEFT: '0',
+          SHA: 'b'.repeat(40),
+        },
+      },
+    );
+    expect(status).toBe(1);
+    expect(stdout).toContain('| alpha.spec.ts | did not finish |');
+  });
+});
+
+describe('giving way', () => {
+  const now = Date.parse('2026-12-26T12:00:00Z');
+  const job = (
+    status: string,
+    label = 'ubuntu-24.04',
+    created_at = '2026-12-26T11:30:00Z',
+  ) => ({ status, labels: [label], created_at });
+  const running = (count: number, label?: string) =>
+    Array.from({ length: count }, () => job('in_progress', label));
+
+  it('counts jobs that wait for a Linux machine, not those just created', () => {
+    const first = [
+      job('queued'),
+      job('queued', 'ubuntu-22.04'),
+      job('queued', 'ubuntu-24.04', '2026-12-26T11:59:50Z'),
+      job('pending'),
+      ...running(1),
+    ];
+    expect(waitingJobs(first, first, now)).toBe(2);
+  });
+
+  it('goes ahead while a job waits for a Mac and places are free', () => {
+    const first = [job('queued', 'macos-26'), job('queued', 'windows-2025')];
+    expect(waitingJobs(first, [...first, ...running(19)], now)).toBe(0);
+    // Our own machines take none of the hosted places.
+    const own = running(5, 'self-hosted');
+    expect(waitingJobs(first, [...first, ...running(19), ...own], now)).toBe(0);
+  });
+
+  it('gives way to every kind of machine once all places are taken', () => {
+    const first = [job('queued', 'macos-26')];
+    expect(waitingJobs(first, [...first, ...running(20)], now)).toBe(1);
+  });
+});
+
+it('gives the branch no secret, no write access and no cache', () => {
+  const workflow = readFileSync('.github/workflows/browser-specs.yml', 'utf8');
+  expect(workflow).toMatch(/^on:\n {2}workflow_dispatch:\n/m);
+  expect(workflow).not.toMatch(/secrets\.|: write|actions\/cache|[^-]cache: /);
+  expect(workflow).toContain("if: github.ref == 'refs/heads/main'");
+  expect(workflow).toContain('max-parallel: 3');
+});

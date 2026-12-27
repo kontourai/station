@@ -182,6 +182,7 @@
     "./project-room-coordinator": "./src/project-room-coordinator.ts",
     "./project-shared-task": "./src/project-shared-task.ts",
     "./project-identity": "./src/project-identity.ts",
+    "./project-setup": "./src/project-setup.ts",
     "./project-task-room": "./src/project-task-room.ts",
     "./project-task-room-browser": "./src/project-task-room-browser.ts",
     "./task-room-work": "./src/task-room-work.ts",

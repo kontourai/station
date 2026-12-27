@@ -161,8 +161,8 @@ allocates no work and grants no admission. The old fifteen-minute runner-held
 capacity loop is removed.
 
 Pinned actionlint does not yet parse GitHub's queue field. The workflow gate
-validates three workflow-level queues (delivery validation, full regression
-and Main Guardian) and the two PR source-job
+validates four workflow-level queues (delivery validation, full regression,
+Main Guardian and browser specs by hand) and the two PR source-job
 queues, then removes that field
 from private lint copies. All other actionlint checks and the original-document
 security checks still run; unknown queue shapes fail rather than being ignored.
@@ -375,7 +375,12 @@ inside the twelve-runner reserve; the reserve stays a planning bound. Each build
 has since gained the source scans, one job of about six minutes, so two builds
 can reach thirteen; that has not been measured. PR source
 computation is bounded separately at nine slots for ordinary PRs (five shard,
-three statics and one for the release-bot PR; see [testing](testing.md)). Every
+three statics and one for the release-bot PR; see [testing](testing.md)). A train, a
+combined pull request on a `train/…` branch of this repository, never enters
+those: all trains share eight shard slots and two statics slots, half of them for
+even PR numbers and half for odd, so two trains in a row test side by side (a workflow expression can
+read the number's last digit, but cannot count which trains are open). Forks
+and merge groups never take a train's slot. Every
 leg of an ordinary PR's plan takes one of the five shard slots, including the legs 5 to 16 of a plan
 above 1,600 files (#5829), and any one run, merge-group candidates included,
 has at most four shard legs in flight (`max-parallel: 4`), so two candidates
@@ -393,7 +398,10 @@ evenly the busiest slot (four of the ten digits) fills at about eleven PR pushes
 about nine with two slots, and a PR can still wait in its own slot while another is idle. From 00:00Z to 03:00Z on 2026-11-14, before the
 heavy platform lanes left pull-request events, all twenty hosted runners were
 busy a quarter of the time and merge-group jobs waited a median of three
-minutes (p90 about fifteen) for a runner. If that wait rises, first return statics to
+minutes (p90 about fifteen) for a runner. Trains can add up to
+ten PR jobs, in return for fewer single PRs and fewer merge groups. If that wait
+rises, first give trains four shard slots instead of eight (drop the even and odd
+halves). Then return statics to
 two slots (digits 7 and 9 back to `odd`, 8 back to `even`, in `ci.yml`, its pin in
 `scripts/actionlint-gate.mjs` and the job-graph test's slot table), then lower the
 shard slot count. Background callers share the native FIFO

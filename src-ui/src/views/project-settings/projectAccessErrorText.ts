@@ -1,4 +1,5 @@
 import { StationHttpError } from '@kontourai/station-sdk/client';
+import { projectSetupObstacle } from '../../lib/project-setup';
 import { userFacingErrorMessage } from '../../utils/errorText';
 
 /**
@@ -30,6 +31,8 @@ export function projectAccessErrorMessage(
   if (!(error instanceof StationHttpError))
     return userFacingErrorMessage(error);
   if (error.code === 'project_access_forbidden' && forbidden) return forbidden;
+  const setup = projectSetupObstacle(error);
+  if (setup) return `This Project’s setup isn’t finished. ${setup.text}`;
   const known = error.code === undefined ? undefined : REFUSALS[error.code];
   if (known) return known;
   // A code this list doesn't know arrives as the message itself.

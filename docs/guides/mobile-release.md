@@ -709,7 +709,7 @@ production signing, App Store processing or physical push delivery.
 The workflow pins `google-github-actions/auth` and
 `google-github-actions/get-secretmanager-secrets`, requests `id-token: write`,
 and passes the ephemeral credentials file to the pinned Play upload action.
-The [pinned auth action](https://github.com/google-github-actions/auth/blob/7c6bc770dae815cd3e89ee6cdf493a5fab2cc093/action.yml)
+The [pinned auth action](https://github.com/google-github-actions/auth/blob/9f7340860df7cdfaba9f643d21e26ff0024a5e77/action.yml)
 enables post-job credential-file cleanup by default. Secret Manager values are
 action outputs, passed to the signing step through environment variables; the
 step writes a temporary runner keystore. Its completion alone does not prove
