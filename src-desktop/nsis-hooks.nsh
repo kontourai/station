@@ -56,9 +56,14 @@
   station_server_wait:
   StrCpy $1 0
   station_server_look:
+  ; The app first: its server runs along with it.
+  !insertmacro StationJumpIfRunning "${MAINBINARYNAME}.exe" station_app_runs
   !insertmacro StationJumpIfRunning "station-node.exe" station_server_runs
-  !insertmacro StationJumpIfRunning "${MAINBINARYNAME}.exe" station_server_runs
   Goto station_server_gone
+  station_app_runs:
+  ; It may just be closing, so give it 5 seconds. An open app never goes away
+  ; by waiting.
+  IntCmp $1 10 station_app_open 0 station_app_open
   station_server_runs:
   StrCmp $1 0 0 +2
   DetailPrint "Waiting for Station to close..."
@@ -68,6 +73,10 @@
   Goto station_server_look
   station_server_stays:
   MessageBox MB_ICONEXCLAMATION|MB_RETRYCANCEL "Station is still finishing its work. Wait a moment, then press Retry. Nothing was changed." /SD IDCANCEL IDRETRY station_server_wait
+  Goto station_server_cancelled
+  station_app_open:
+  MessageBox MB_ICONEXCLAMATION|MB_RETRYCANCEL "Station is open again. Close it, then press Retry. Nothing was changed." /SD IDCANCEL IDRETRY station_server_wait
+  station_server_cancelled:
   !insertmacro StationStartAgain
   SetErrorLevel 5
   Quit
