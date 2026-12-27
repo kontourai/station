@@ -845,25 +845,28 @@ async function world(
         if (continuation.startRequired) {
           successorStarts.push(continuation.sessionId);
           await service
-            .dispatch({
-              type: 'startSession',
-              input: {
-                threadId: continuation.sessionId,
-                provider: adapter.provider,
-                cwd: home,
-                ...(soFar
-                  ? {
-                      metadata: {
-                        conversationStartSeedCarrier: {
-                          pinDigest: soFar.pinDigest,
-                          seedDigest: soFar.seedDigest,
-                          clientTurnId,
+            .dispatch(
+              {
+                type: 'startSession',
+                input: {
+                  threadId: continuation.sessionId,
+                  provider: adapter.provider,
+                  cwd: home,
+                  ...(soFar
+                    ? {
+                        metadata: {
+                          conversationStartSeedCarrier: {
+                            pinDigest: soFar.pinDigest,
+                            seedDigest: soFar.seedDigest,
+                            clientTurnId,
+                          },
                         },
-                      },
-                    }
-                  : {}),
+                      }
+                    : {}),
+                },
               },
-            })
+              { userId: payload.actor.userId },
+            )
             .catch((error: unknown) => {
               inboxWarnings('successor start', String(error));
               throw error;
@@ -7952,10 +7955,13 @@ test('the operator can assign a team only behind the steps preview and cannot en
 async function ruleInMovedChat(maxWallRuntimeMs = 60 * MINUTE) {
   const w = await world();
   const chat = 'somebodys-chat';
-  await w.service.dispatch({
-    type: 'startSession',
-    input: { threadId: chat, provider: w.adapter.provider, cwd: w.home },
-  });
+  await w.service.dispatch(
+    {
+      type: 'startSession',
+      input: { threadId: chat, provider: w.adapter.provider, cwd: w.home },
+    },
+    { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+  );
   const recorded = (method: CanonicalRuntimeEvent['method']) =>
     vi.waitFor(() =>
       expect(w.eventStore.latestEventByMethods(chat, [method])).toBeTruthy(),
