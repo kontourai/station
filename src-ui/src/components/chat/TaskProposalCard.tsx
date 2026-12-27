@@ -20,6 +20,7 @@ import {
   taskProposalDeclined,
 } from '../../lib/task-proposal-answer';
 import {
+  CREATE_TASK_LABEL,
   describeStationFailure,
   describeTaskProposalFailure,
 } from '../../utils/stationFailure';
@@ -297,7 +298,7 @@ export function TaskProposalCard({
             pendingLabel="Creating Task…"
             onClick={() => void accept()}
           >
-            Create Task
+            {CREATE_TASK_LABEL}
           </Button>
         </div>
       </div>
