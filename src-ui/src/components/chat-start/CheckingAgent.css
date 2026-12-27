@@ -1,0 +1,24 @@
+.checking-agent {
+  display: inline-grid;
+  align-items: center;
+}
+.checking-agent > * {
+  grid-area: 1 / 1;
+  animation: checking-agent-out 200ms 1s forwards;
+}
+.checking-agent > .checking-agent__label {
+  color: var(--k-text-secondary);
+  white-space: nowrap;
+  opacity: 0;
+  animation-name: checking-agent-in;
+}
+@keyframes checking-agent-in {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes checking-agent-out {
+  to {
+    opacity: 0;
+  }
+}

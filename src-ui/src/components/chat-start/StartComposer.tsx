@@ -41,6 +41,7 @@ import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { AttachedNotice, type AttachedNoticeMessage, Skeleton } from '../state';
+import { CHECKING_AGENT, CheckingAgent } from './CheckingAgent';
 import { StartApprovalSummary } from './StartApprovalSummary';
 import { PENDING_START_DRAFT_REASON } from './startChatSelection';
 import './StartComposer.css';
@@ -348,6 +349,7 @@ export function StartComposer({
   contextItems,
   onToggleContextItem,
   canStart,
+  checkingLabel,
   pending,
   promptReadOnly,
   onStart,
@@ -419,6 +421,13 @@ export function StartComposer({
   contextItems?: StartContextItem[];
   onToggleContextItem?: (id: string) => void;
   canStart: boolean;
+  /**
+   * Only what is still being found out keeps Start off: nothing is missing as
+   * far as the box knows.
+   */
+  checking?: boolean;
+  /** What is being looked at, in the Agent's place (`checkingAgentLabel`). */
+  checkingLabel?: string;
   pending: boolean;
   promptReadOnly?: boolean;
   /** `button` is where a question about the start can hang. */
@@ -902,7 +911,7 @@ export function StartComposer({
                     }
                     loadingLabel={
                       agent.status === 'loading'
-                        ? 'Checking which Agent will start'
+                        ? (checkingLabel ?? CHECKING_AGENT)
                         : undefined
                     }
                     label={agentIdentity.label}
@@ -921,13 +930,10 @@ export function StartComposer({
                     )}
                   >
                     {agent.status === 'loading' ? (
-                      <span
+                      <CheckingAgent
+                        label={checkingLabel}
                         className="start-composer__chip start-composer__chip--loading"
-                        role="status"
-                        aria-label="Checking which Agent will start"
-                      >
-                        <Skeleton variant="line" width="9rem" />
-                      </span>
+                      />
                     ) : (
                       <ComposerChoice
                         className={`start-composer__chip start-composer__chip--agent${agent.needsSetup ? ' start-composer__chip--attention' : ''}`}
