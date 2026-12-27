@@ -405,6 +405,64 @@ function withProfileStoreGenesisLock<T>(home: string, callback: () => T): T {
   }
 }
 
+/** The desktop app's first start wrote its empty list under this name first. */
+const DESKTOP_GENESIS_TEMPORARY =
+  /^\.profiles-genesis-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.tmp$/;
+
+/**
+ * What a first start of an earlier version left when it was ended before its
+ * list was there: the marker, `config/`, and in it an unfinished empty list.
+ * Undefined when anything else exists, whatever it is, because then a list
+ * may have been lost and only a person can tell.
+ */
+function cutOffGenesisLeftovers(home: string): string[] | undefined {
+  const marker = profileStoreGenesisMarkerPath(home);
+  const config = dirname(profilesPath(home));
+  const empty = `${JSON.stringify(emptyStationProfileStore())}\n`;
+  const isBeginningOf = (whole: string, path: string, mayBeWhole: boolean) => {
+    const info = lstatSync(path);
+    if (!info.isFile() || info.size > whole.length) return false;
+    const contents = readFileSync(path, 'utf8');
+    return whole.startsWith(contents) && (mayBeWhole || contents !== whole);
+  };
+  const leftovers: string[] = [];
+  let markerFound = false;
+  for (const entry of readdirSync(home)) {
+    const path = join(home, entry);
+    if (path === marker) {
+      if (!isBeginningOf(PROFILE_STORE_GENESIS_SIGNATURE, path, true))
+        return undefined;
+      markerFound = true;
+      continue;
+    }
+    if (path !== config || !lstatSync(path).isDirectory()) return undefined;
+    for (const name of readdirSync(config)) {
+      const file = join(config, name);
+      if (file === profilesPath(home)) {
+        // A whole empty list is a healthy one, not a leftover.
+        if (!isBeginningOf(empty, file, false)) return undefined;
+      } else if (
+        !DESKTOP_GENESIS_TEMPORARY.test(name) ||
+        !isBeginningOf(empty, file, true)
+      )
+        return undefined;
+      leftovers.push(file);
+    }
+  }
+  // The marker goes last, so a repair that is itself cut off is found again.
+  return markerFound ? [...leftovers, marker] : undefined;
+}
+
+/** Runs under the genesis lock. */
+function clearCutOffGenesis(home: string): void {
+  const leftovers = cutOffGenesisLeftovers(home);
+  if (!leftovers) return;
+  for (const path of leftovers) rmSync(path);
+  console.warn(
+    `Station finished a first start that had been cut off in ${home}. No saved Station existed yet.`,
+  );
+}
+
 /**
  * Publish the empty shared document once, before a CLI/Desktop mutation can
  * author a channel-local row. A crash after marker creation is intentionally a
@@ -426,13 +484,14 @@ export function ensureProfileStoreGenesis(
   ensureTrustedProfileStoreRoot(home);
   withProfileStoreGenesisLock(home, () => {
     const path = profilesPath(home);
+    // Only a genesis writes these, and this process holds its lock.
+    removeLeftTemporaries(path, 0);
+    clearCutOffGenesis(home);
     if (existsSync(path)) {
       profileStoreGenesisMarkerExists(home) ||
         writeProfileStoreGenesisMarker(home);
       return;
     }
-    // Only a genesis writes these, and this process holds its lock.
-    removeLeftTemporaries(path, 0);
     if (
       profileStoreGenesisMarkerExists(home) ||
       !profileStoreGenesisAdmissible(home)

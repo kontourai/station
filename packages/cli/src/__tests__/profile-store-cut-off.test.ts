@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { buildSync } from 'esbuild';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 
@@ -123,6 +123,92 @@ describe.skipIf(process.platform === 'win32')(
           refused.push(`${cut}: ${next.stderr.slice(0, 400)}`);
       }
       expect(refused).toEqual([]);
+    }, 60_000);
+
+    const MARKER = 'station-profile-store-v1\n';
+    /** What a version before this one left at each point of its first start. */
+    const stuck: Array<[string, Record<string, string>]> = [
+      ['an empty marker', { '.station-profile-store-v1': '' }],
+      ['half a marker', { '.station-profile-store-v1': MARKER.slice(0, 9) }],
+      ['a marker and no list', { '.station-profile-store-v1': MARKER }],
+      [
+        'a marker and an empty list',
+        { '.station-profile-store-v1': MARKER, 'config/profiles.json': '' },
+      ],
+      [
+        'a marker and half a list',
+        {
+          '.station-profile-store-v1': MARKER,
+          'config/profiles.json': '{"schemaVersion"',
+        },
+      ],
+      [
+        'the unfinished list of the desktop app',
+        {
+          '.station-profile-store-v1': MARKER,
+          'config/.profiles-genesis-6f1c427c-0c1d-4a1b-9c2d-0123456789ab.tmp':
+            '',
+        },
+      ],
+    ];
+    const lay = (files: Record<string, string>) => {
+      reset();
+      mkdirSync(join(root, 'config'), { mode: 0o700 });
+      for (const [name, contents] of Object.entries(files)) {
+        mkdirSync(dirname(join(root, name)), { recursive: true, mode: 0o700 });
+        writeFileSync(join(root, name), contents, { mode: 0o600 });
+      }
+    };
+    const list = () => readdirSync(root, { recursive: true }).sort();
+
+    test.each(stuck)('%s heals once, and says so', (_name, files) => {
+      lay(files);
+      const healed = use();
+      expect(healed.stdout, healed.stderr).toBe('stations:0');
+      expect(healed.stderr).toContain('had been cut off');
+      const again = use();
+      expect(again.stdout).toBe('stations:0');
+      expect(again.stderr).not.toContain('had been cut off');
+    });
+
+    // Each of these may mean a list was lost, so nothing is touched.
+    test.each([
+      [
+        'a Station home',
+        { 'instances/nightly/security/environment.json': '{}' },
+      ],
+      ['a database', { 'instances/nightly/state/station.db': 'x' }],
+      ['a Project', { 'instances/nightly/projects/one/project.json': '{}' }],
+      ['a device', { 'instances/nightly/security/devices.json': '{}' }],
+      ['settings', { 'config/app.json': '{}' }],
+      ['a copy of a list', { 'config/profiles.json.bak': '{}' }],
+      ['an interrupted save', { 'config/profiles.json.4711.tmp': '{}' }],
+      ['an unknown file', { 'notes.txt': '' }],
+      ['an unknown folder', { 'mine/notes.txt': '' }],
+      ['a list with something in it', { 'config/profiles.json': '{"mine":1' }],
+      ['another marker', { '.station-profile-store-v1': 'v2' }],
+    ] as Array<[string, Record<string, string>]>)(
+      '%s keeps the refusal, and everything in place',
+      (_name, extra) => {
+        lay({ '.station-profile-store-v1': MARKER, ...extra });
+        const before = list();
+        const refused = use();
+        expect(refused.stdout).toBe('');
+        expect(refused.status).toBe(1);
+        expect(refused.stderr).not.toContain('had been cut off');
+        expect(list()).toEqual(before);
+      },
+    );
+
+    test('a repair that is cut off itself is finished by the next start', () => {
+      const files = stuck[3][1];
+      lay(files);
+      const changes = Number(/changes:(\d+)/.exec(use().stderr)?.[1]);
+      for (let cut = 1; cut <= changes; cut += 1) {
+        lay(files);
+        expect(use(cut).signal).toBe('SIGKILL');
+        expect(use().stdout, `cut ${cut}`).toBe('stations:0');
+      }
     }, 60_000);
 
     test('old leftovers are removed, and nothing else', () => {
