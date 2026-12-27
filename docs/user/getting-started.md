@@ -1705,7 +1705,7 @@ an unsent next stage. Secret questions and tool approvals use the ordinary
 conversation controls.
 
 
-### Station status, updates, and recent messages
+### Station status, updates, and alerts
 
 Open the Station control in the toolbar, then **Station details**, for connection
 repair, pairing requests, local-service recovery, and recovered-copy information.
@@ -1723,10 +1723,49 @@ The app's download policy is in the panel; server policies remain in Settings.
 Toasts report short outcomes. Hovering, focusing, or opening their details pauses
 the reading time, as does leaving the app. A desktop shows two at a time and a phone
 one; the rest wait behind one row, **{n} more · View all**, with **Dismiss all**.
-**Inbox** includes recent app messages below the Station’s work updates. Only messages explicitly approved for safe
-recall survive a reload, on this device and for the selected Station. Actions and
-raw error details are never saved in that recall. Approvals keep their existing
-durable request flow.
+Station keeps no list of past alerts. What needs you later has its own entry in
+**Inbox**, such as a failed chat or a message that was not sent.
+
+### See what needs you
+
+Open **Inbox** with the bell and **Open inbox**, or search for it. It has three
+parts:
+
+- **Needs you:** approvals and questions first, then what failed or stopped.
+  You answer a request right there. A failed chat, an automation that keeps
+  failing or a message that was not sent is one row with one button. Several
+  chats stopped by one restart are one row, and **Show** lists them. Tasks that
+  are blocked, up for review or ask a question stand here too; Tasks with the
+  same name, Project and state share a row.
+- **Working now:** what is running, with **Stop**. On a phone it is one line
+  that you can open.
+- **Finished:** what is done and what came of it, such as "6 files changed". A
+  dot marks a chat you have not opened yet, on any of your devices.
+
+The number on the bell is the number of things under **Needs you**. A failed
+chat leaves it when you open it, continue it or mark it done. Chats that failed
+before you updated to this version are listed apart and are not counted. A Task
+counts until you answer it, move it on or finish it, and only once if its own
+chat already waits for you.
+
+Right-click a row, or hold it on a touch screen, for **Mark done** and the
+snooze choices. With **Swipe actions** on, a phone also shows them when you
+swipe a row to the left. Marking a finished entry done also marks its chat as
+opened, so it leaves Home and your other devices. **Undo** brings both back. Choose a Project beside the heading to see only its entries;
+Station remembers the choice on this device. The search in the top bar finds
+entries by title, text and Project.
+
+If something new arrives while you are on a list, its rows stay where they are
+and the heading offers **Show 1 new**. An entry that is over, for example because
+you answered it elsewhere, leaves once you are no longer on the list. On a large
+screen the entry you choose opens between the two lists.
+
+**Notification settings** are behind the gear, on a phone in the **⋯** menu.
+
+If a message could not be sent, its text is kept here. **Send now** sends the
+same message again, so it cannot arrive twice. **Discard message** is in the
+row's menu. While Station is still finding out whether a message arrived, you
+do not have to do anything.
 
 ### Finish setup and return
 
@@ -2863,7 +2902,7 @@ together. Opening a mention in its room marks it read.
 
 With this preview, choose **Settings → Notifications → Show alerts** on each
 device. **Important only** keeps requests and failures. **Quiet** keeps
-approvals and Undo. Sound settings are separate. Choose **Try an alert** to
+approvals, Undo and anything you did that failed. Sound settings are separate. Choose **Try an alert** to
 see the default animation. Use **Change motion settings** to reduce motion
 throughout Station or choose **Expressive** for a more playful success
 checkmark; Expressive also animates page changes, dialogs and menus. Your device’s reduced-motion setting always takes priority.
@@ -2871,8 +2910,7 @@ checkmark; Expressive also animates page changes, dialogs and menus. Your device
 Select an alert to open its destination or details. Use its button for actions
 such as **Retry**. Choose **Review** to see a burst of updates together. Swipe
 sideways or choose **×** to hide an alert. This minimizes Undo for the time
-left. Find quiet and grouped updates under **Recent app messages** in the
-Inbox while the Station is open.
+left. News of your chats and automations stays in the **Inbox**.
 
 If a chat fails again in a new Session, its row shows the latest cause and
 how many times the chat failed. For a usage or rate limit, it shows the reset

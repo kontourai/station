@@ -13,8 +13,15 @@ import { roomShortTime } from '../room/groupRows';
 import { ErrorState, readFailureRetryable } from '../state';
 import './PersonMentionsSection.css';
 
-/** What a person mention record is stored under (#4799). */
-const ROOM_MENTION_CATEGORY = 'room-mention';
+/** The records this list shows, by their category: a room mention (#4799), or somebody who joined. */
+const FOR_YOU_CATEGORIES: ReadonlySet<string> = new Set([
+  'room-mention',
+  'member-joined',
+]);
+
+/** Somebody joined with an invitation; every other record here is a mention. */
+export const isMemberJoined = (item: Notification) =>
+  item.category === 'member-joined';
 
 /** The same-origin path a record opens, or undefined. */
 function targetPath(notification: Notification) {
@@ -41,7 +48,7 @@ export function usePersonMentions() {
     [403, 404].includes(feed.error.status);
   const mentions = (base && !refused ? (feed.data ?? []) : []).filter(
     (item) =>
-      item.category === ROOM_MENTION_CATEGORY &&
+      FOR_YOU_CATEGORIES.has(item.category) &&
       item.status === 'delivered' &&
       !!targetPath(item),
   );
@@ -84,7 +91,7 @@ export function PersonMentionsSection({
         </h2>
         <ErrorState
           variant="compact"
-          title="Couldn't load mentions"
+          title="Couldn't load what is for you"
           onRetry={
             readFailureRetryable(feed.error)
               ? () => void feed.refetch()

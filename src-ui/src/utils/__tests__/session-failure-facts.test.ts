@@ -1,5 +1,6 @@
 import type { SessionFailedAttentionItem } from '@kontourai/station-contracts/attention';
 import { describe, expect, test } from 'vitest';
+import { explainSessionFailure } from '../attention';
 import { clockTime } from '../relativeTime';
 import { sessionFailureFacts } from '../sessionFailureFacts';
 
@@ -73,5 +74,22 @@ describe('sessionFailureFacts', () => {
     expect(
       sessionFailureFacts(failed({ earlierFailureCount: 1 }), NOW),
     ).toEqual(['Failed 2 times in this chat']);
+  });
+});
+
+test('a chat whose engine session was lost says how to go on, with the recorded text under Details', () => {
+  // The fields as the server sends them (attention-from-real-runs.test.ts).
+  expect(
+    explainSessionFailure(
+      failed({
+        body: 'No conversation found with session ID: 3333',
+        failure: { kind: 'session_gone' },
+        failureCode: 'engine-session-binding-dead',
+      }),
+    ),
+  ).toEqual({
+    cause:
+      'The engine lost its session for this chat. Send your message again to go on.',
+    details: 'No conversation found with session ID: 3333',
   });
 });

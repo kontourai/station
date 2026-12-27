@@ -99,7 +99,7 @@ export function filterNotificationHistory(
           terms.length === 0
             ? ''
             : [
-                attentionKindLabel(item.kind),
+                attentionKindLabel(item),
                 item.kind,
                 item.title,
                 item.body,

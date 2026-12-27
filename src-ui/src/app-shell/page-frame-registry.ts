@@ -126,7 +126,16 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
     subtitle: 'Your account, usage, and achievements on this Station',
     width: 'narrow',
   },
-  notifications: { title: 'Inbox', width: 'narrow', className: 'inbox-frame' },
+  // The page decides its columns from its own width and scrolls each part, so
+  // the frame gives it everything under the top bar, which names it.
+  notifications: {
+    title: 'Inbox',
+    width: 'full',
+    body: 'fill',
+    flush: true,
+    titleInBar: true,
+    className: 'inbox-frame',
+  },
 
   'project-session-board': { width: 'full', body: 'fill' },
   'project-flow-console': null,

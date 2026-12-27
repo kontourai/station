@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { type AttentionItem, isNeedsYouAttentionItem } from '../attention.js';
+import { type AttentionItem, isAttentionRequest } from '../attention.js';
 import { requestInstanceKey } from '../attention-request-instance.js';
 
 const row = {
@@ -133,16 +133,18 @@ const fixtures = {
   'gate-route-back': null,
   'gate-blocked': null,
   'pull-request-feedback': null,
+  'follow-up-due': null,
+  notice: null,
 } satisfies Record<
   AttentionItem['kind'],
   { item: AttentionItem; key: string } | null
 >;
 
 test.each(Object.entries(fixtures))(
-  'classifies %s and builds a stable key for every Needs-you kind',
+  'classifies %s and builds a stable key for every request kind',
   (kind, fixture) => {
     const itemKind = kind as AttentionItem['kind'];
-    expect(Boolean(fixture)).toBe(isNeedsYouAttentionItem({ kind: itemKind }));
+    expect(Boolean(fixture)).toBe(isAttentionRequest({ kind: itemKind }));
     if (!fixture) return;
     expect(requestInstanceKey(fixture.item)).toBe(fixture.key);
     expect(

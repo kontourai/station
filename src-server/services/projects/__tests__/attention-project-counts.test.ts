@@ -130,20 +130,21 @@ describe('per-project attention counts', () => {
     // The failed session and one pending change, both in campfit.
     await proposeChange('campfit', 'src/index.ts');
     const before = await acknowledging.list();
-    expect(attentionCountForProject(before.items, 'campfit')).toBe(1);
-    expect(before.needsYouCount).toBe(1);
+    expect(attentionCountForProject(before.items, 'campfit')).toBe(2);
+    expect(before.needsYouCount).toBe(2);
     expect(before.pendingCount).toBe(2);
 
     expect(
       await acknowledging.acknowledge('session-failed:thread-failed'),
     ).toBe(true);
-    const { items, pendingCount } = await acknowledging.list();
+    const { items, pendingCount, needsYouCount } = await acknowledging.list();
     // Still projected — acknowledgement is history, not deletion — and out of
     // BOTH counts, because they read one predicate.
     expect(
       items.some((item) => item.id === 'session-failed:thread-failed'),
     ).toBe(true);
     expect(attentionCountForProject(items, 'campfit')).toBe(1);
+    expect(needsYouCount).toBe(1);
     expect(pendingCount).toBe(1);
   });
 

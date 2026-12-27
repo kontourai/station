@@ -30,18 +30,6 @@
  * resolved), and enumerate EVERY `button, a` under `.notification-container`
  * as an exact, ordered class-name list.
  *
- * The approval queue is deliberately NOT in this fixture, for two different
- * reasons that do not both apply to both of its parts:
- * `.notification-approval-queue__trigger` renders whenever
- * `approvals.length > 0` — nothing gates it closed — but archive#3513 is
- * scoped to the transient-toast controls named above, and the trigger
- * already clears the floor (measured independently at 180.08x44 — NOT
- * verified by this file, since it never renders here). Its PANEL's controls
- * (Allow/Deny, dismiss) genuinely are closed by default
- * (`display: none` until `.is-open`) and would need the panel opened before
- * measurement, which this file does not attempt. An approval-queue audit
- * belongs with whatever issue actually targets it.
- *
  * PRECONDITION / RESOURCE CLASSIFICATION: identical to
  * `BannerHost.touch-target.test.tsx` — this launches a real Chromium via
  * `@playwright/test` (provisioned by `npm run install:playwright`, not
@@ -219,12 +207,8 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
     });
 
     for (const viewport of VIEWPORTS) {
-      // Named for what this fixture renders, not for the component: the
-      // approval-queue trigger is a control NotificationContainer renders and
-      // this file never measures (see the docblock). Claiming "every control"
-      // in the name is the same defect one layer up from the one this file
-      // exists to catch — a control outside the fixture's reach reads as
-      // covered because the enumeration derives from the fixture.
+      // Named for what this fixture renders, not for the component: a control
+      // outside the fixture's reach is not covered.
       test(`every interactive control this fixture renders clears the touch-target floor at ${viewport.width}x${viewport.height} coarse`, async () => {
         const page = await browser.newPage({
           viewport,

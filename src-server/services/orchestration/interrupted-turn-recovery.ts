@@ -26,7 +26,7 @@ import { isInvocationlessRecoveryAbort } from './session-lifecycle-service.js';
  * request its dead turn left open (#3071), so a reader of the log can tell
  * it from a person's or an engine's decision.
  */
-const INTERRUPTED_TURN_REQUEST_REASON = 'turn-interrupted';
+export const INTERRUPTED_TURN_REQUEST_REASON = 'turn-interrupted';
 
 /** Narrow structural logger: this module warns, never debugs. */
 type InterruptedTurnRecoveryLogger = {

@@ -739,12 +739,15 @@ export function DecisionActionRow({
   chosen,
   onChoose,
   allowOnceDisabled = false,
+  allowLockedReason,
 }: {
   body: InputRequestDecisionBody;
   busy: boolean;
   inFlight: boolean;
   chosen?: ApprovalAction;
   allowOnceDisabled?: boolean;
+  /** Why no allow can be chosen yet; every grant in the menu says it. */
+  allowLockedReason?: string;
   onChoose: (action: ApprovalAction) => void;
 }) {
   useDecisionSurface('tool-approval-decision');
@@ -784,7 +787,8 @@ export function DecisionActionRow({
       overflow={sessionGrants.map((option) => ({
         key: option.id,
         label: option.label,
-        disabled: busy,
+        disabled: busy || allowOnceDisabled,
+        disabledReason: allowOnceDisabled ? allowLockedReason : undefined,
         onSelect: () => onChoose(approvalActionForOption(option)),
       }))}
     />

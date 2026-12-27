@@ -114,6 +114,8 @@ export function requestInstanceKey(item: AttentionItem): string {
     case 'pull-request-feedback':
     case 'automation-stopped':
     case 'task-question':
+    case 'follow-up-due':
+    case 'notice':
       return item.id;
   }
 }

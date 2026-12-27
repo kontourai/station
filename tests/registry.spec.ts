@@ -574,7 +574,7 @@ test('catalogue pages keep every card inside a phone width', async ({
     route.fulfill({ json: { success: true, data: [] } }),
   );
   await mockShellRecoveryStatus(page);
-  await page.route('**/api/attention', async (route) => {
+  await page.route('**/api/attention*', async (route) => {
     if (!(await fulfillStationShellRead(route))) await route.fallback();
   });
   await mockRegistry(page);

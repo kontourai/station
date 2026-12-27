@@ -79,10 +79,13 @@
 .notification-history__header-actions {
   display: flex;
   align-items: center;
-  gap: var(--k-space-1);
+  gap: var(--k-space-2);
 }
 
+/* Rows fold by the panel's own width, as they do on the page. */
 .notification-history__content {
+  container-type: inline-size;
+  font-size: var(--k-text-md);
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -239,18 +242,6 @@
   display: none;
 }
 
-/* In the tray the context line is one line; the page shows it in full. */
-.notification-history .inbox-context {
-  flex-wrap: nowrap;
-  overflow: hidden;
-}
-
-/* Keep the machine legible when a long project or agent shares the tray. */
-.notification-history .inbox-context__part--station {
-  flex: none;
-  max-inline-size: 40%;
-}
-
 .notification-history__actions {
   display: flex;
   flex-wrap: wrap;
@@ -324,6 +315,13 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--k-space-2);
+  /* As high without its button, which goes once all are marked. */
+  min-block-size: calc(
+    max(32px, var(--touch-target-min, 0px)) +
+    2 *
+    var(--k-space-2)
+  );
+  box-sizing: border-box;
   padding: var(--k-space-2) var(--k-space-4);
   border-top: 1px solid var(--k-line);
   font-size: var(--k-text-sm);

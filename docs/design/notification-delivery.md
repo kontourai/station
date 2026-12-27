@@ -55,12 +55,15 @@ the first is in the card's **⋯** menu. Two cards show on a desktop and one on 
 phone; the rest wait behind one overflow row (**{n} more · View all**, with
 **Dismiss all**). A repeat reads `{message} ×3`. See
 [troubleshoot with an agent](troubleshoot-in-app.md).
-On touch, a sideways swipe dismisses a transient toast, and an approval card
-in the approval queue while no decision on it is in flight: the alert goes,
-and the request stays open in its chat. Pairing cards keep their explicit
-dismiss. When the phone Inbox is open, it reserves
-space for the displayed notification stack so the scope and search controls
-stay reachable. Taller stacks and the Inbox list scroll independently.
+A request that waits for the person is never drawn over the page: the bell
+counts it and the Inbox lists it. The count is calm, and red only when
+something that failed is among it; a phone chat that covers the bell shows the
+same number in the same look at its way back. The bell's number pulses once when something
+new needs the person, and a screen reader hears it once. Neither happens for
+the chat on screen, and Reduced motion leaves the pulse out.
+On touch, a sideways swipe dismisses a transient toast. Pairing cards keep
+their explicit dismiss. When the phone Inbox is open, the stack moves to the bottom so the
+page's heading and Project filter stay reachable. Taller stacks and the Inbox list scroll independently.
 
 The [notification stack](../../src-ui/src/components/notifications/LazyNotificationContainer.tsx)
 loads on the first live notice. If the download fails while Station cannot be
@@ -76,7 +79,9 @@ any pending edits first.
 With the **Notification inbox** preview, [the toast plan](../../src-ui/src/components/notifications/toast-plan.ts)
 keeps requests and failures ahead of routine updates. **Review** opens the
 specific updates grouped together. Closing the summary or letting a routine
-group settle moves those updates to **Recent app messages** for this Station.
+group settle ends those pop-ups; no list of past pop-ups is kept. News of an
+agent or the Station has its entry in the Inbox. An answer to what the person
+just did has none, so its failures pop up even with **Quiet** alerts.
 Live actions stay in memory only. Choosing a card opens its destination or
 details. Commands still require their labeled buttons. Minimizing Undo leaves
 its remaining time intact. Approvals stay in their separate queue.
@@ -96,13 +101,53 @@ before the event stream connects refreshes once after the first connection
 catches up. This brings in updates saved during startup without replaying
 their alerts or sounds.
 
-The bell shows up to three **Needs you** rows and five **Updates**. When
-Station's answer about what needs the person cannot be read, the
+The bell and the [Inbox page](../../src-ui/src/pages/inbox/InboxPage.tsx) build
+their rows from [one set of lists](../../src-ui/src/components/notifications/inbox-lists.ts).
+**Needs you** holds requests first, then messages this device could not send,
+then what failed or stopped, including automations. **Finished** holds the
+rest with its result. The bell shows up to three requests, three failures and
+five finished entries; **Open inbox** opens the full list, which can be
+filtered by Project. The top bar's search finds the entries of both.
+
+One rule in the contract, `isNeedsYouAttentionItem`, decides what every **Needs
+you** number counts: the page, the bell, a Project's badge and the app icon. It
+counts requests and also chats that failed or were cut off, one each. An entry
+leaves when it is answered, opened, continued or marked done; the Station keeps
+that per person, so it holds on every device. A snoozed entry is out of the
+number until its time, or until something new needs the person. Chats that one
+restart cut off count as one entry (`restart`), and each is still its own chat.
+A failed chat counts as opened when the person has viewed it after it failed.
+One that stopped for want of a sign-in stays until its engine is signed in or it
+is marked done. The Station records when it began to count failures
+(`attention-counting.json`). Older ones are listed apart and never enter the
+number. The Station adds automations that need the person in
+`automationsNeedingYou`, from the automations that reader may see, and
+`needsYou` puts them into the one number. An automation that stopped at a tool
+has an entry of its own and counts only there. A Task that is
+blocked or up for review is waiting, not asking: Home and the Project show it, and
+it is in no number here. A message a device could
+not send is counted by the bell on that device only, because nothing else knows
+of it.
+
+An app can meet a kind of entry it has no words for, because its Station is
+newer. The SDK turns it into a plain `notice` (`readAttentionItem`) with the
+title and text the Station gave it. It is listed under **Needs you**, counted and
+snoozed like the rest, and never left out. So every new kind needs a `title` and
+a `body` that make sense on their own.
+
+A [turn's notice](../../src-server/services/orchestration/turn-completion-notifications.ts)
+carries how many files the turn changed when its engine reports file changes.
+**Finished** says "answered" only when the engine reports them and there were
+none. The dot on a finished row is the chat's own read state, because a
+finished turn's notice can no longer be marked read after it expires.
+
+An entry that arrives while the person is on a list does not move its rows: the
+heading offers **Show 1 new**. It comes in by itself once they leave the list.
+
+When Station's answer about what needs the person cannot be read, the
 [bell](../../src-ui/src/components/header/HeaderBell.tsx) shows no number; a fault
 while it draws removes the bell, not the page around it.
-**Open inbox** opens the full list, where the person can filter by Project or
-search. The bell and the Inbox use the same viewer-scoped count and context
-line. Each row can include the Agent, Project and chat that Station recorded.
+
 A failed chat offers its known recovery step or **Open chat**. **Mark done**
 and bulk completion are held behind **Undo** and only save eligible
 updates at the displayed revision. The row menu includes the available
@@ -137,11 +182,9 @@ for the chat the person is reading. A notification sounds once per browser, even
 when its live updates move from one tab to another
 ([rule](../adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md)).
 
-[NotificationsPage](../../src-ui/src/pages/NotificationsPage.tsx) shows local
-recent messages separately from server attention. Persistence is opt-in through
-caller-approved `recallText`, bounded by count and age, and scoped to the selected
-Station on this device. Raw messages, metadata, details, and actions are not
-persisted as recall. Switching Stations clears active notices and rejects stale
+Pop-ups live in memory only. Nothing of them is stored, and one that needs the
+person later must be an Inbox entry or a Station condition instead. Switching
+Stations clears active notices and rejects stale
 scoped callbacks. Approval requests retain their separate server-backed lifecycle.
 
 Durable connection, pairing, local-service, and recovery conditions live in

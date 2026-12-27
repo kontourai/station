@@ -1,4 +1,8 @@
-import { AttentionSnoozeUntilError } from '@kontourai/station-contracts/attention';
+import {
+  AttentionSnoozeUntilError,
+  automationsNeedingPerson,
+} from '@kontourai/station-contracts/attention';
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import { type Context, Hono } from 'hono';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
@@ -7,6 +11,7 @@ import type {
   OpenTaskQuestion,
   StoppedAutomation,
 } from '../../services/projects/attention-projection.js';
+import type { DueFollowUp } from '../../services/projects/work-follow-up.js';
 import { param } from '../schemas/schemas.js';
 
 /**
@@ -98,6 +103,10 @@ export function createAttentionRoutes(
     ) => Promise<readonly StoppedAutomation[]>;
     /** The open Task questions THIS request's person may answer. */
     viewerTaskQuestions?: (c: Context) => Promise<readonly OpenTaskQuestion[]>;
+    /** The follow-ups due for this request's person. Absent projects none. */
+    dueFollowUps?: (request: Request) => readonly DueFollowUp[];
+    /** The automations this request may read, as the Automations page lists them. */
+    visibleAutomations?: (c: Context) => Promise<SchedulerJob[]>;
   } = {},
 ) {
   const app = new Hono();
@@ -125,6 +134,9 @@ export function createAttentionRoutes(
         }
       : {}),
     isOperator: options.viewerIsOperator?.(c) ?? false,
+    ...(options.dueFollowUps
+      ? { dueFollowUps: () => options.dueFollowUps?.(c.req.raw) ?? [] }
+      : {}),
     ...(options.viewerMayRespondToPeerTask
       ? {
           mayRespondToPeerTask: (
@@ -153,15 +165,30 @@ export function createAttentionRoutes(
       ? { taskQuestions: () => options.viewerTaskQuestions!(c) }
       : {}),
   });
-  app.get('/', async (c) =>
-    c.json({
-      success: true,
-      data: await attention.list(
+  app.get('/', async (c) => {
+    const [projection, automations] = await Promise.all([
+      attention.list(
         options.readAuthorityForRequest?.(c.req.raw),
         viewerFor(c),
       ),
-    }),
-  );
+      // The requests must list even when the schedule can't be read.
+      options.visibleAutomations?.(c).catch(() => undefined),
+    ]);
+    return c.json({
+      success: true,
+      data: {
+        ...projection,
+        ...(automations
+          ? {
+              automationsNeedingYou: automationsNeedingPerson(
+                automations,
+                projection.items,
+              ).length,
+            }
+          : {}),
+      },
+    });
+  });
   app.post('/:id/ack', async (c) => {
     const id = param(c, 'id');
     const acknowledged = await attention.acknowledge(

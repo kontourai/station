@@ -22,9 +22,8 @@ import {
   useChatBackgroundWork,
 } from '../chat/BackgroundTaskActivity';
 import { LazyBoundary } from '../LazyBoundary';
+import { openRequestInInbox } from '../notifications/request-link';
 import {
-  claimApprovalThreads,
-  OPEN_APPROVAL_QUEUE_EVENT,
   type RevealApprovalDetail,
   revealApprovalCard,
 } from '../status/approvalReveal';
@@ -45,64 +44,13 @@ function ReportUnavailable({ onUnavailable }: { onUnavailable: () => void }) {
 }
 
 /**
- * Whether the user can see this element now: connected, not inside a hidden
- * or inert subtree (a phone's Chats list, a New chat draft or a child chat
- * covers the retained chat that way), and laid out where the browser can say.
- */
-function shownToUser(element: HTMLElement): boolean {
-  if (!element.isConnected || element.closest('[hidden], [inert]'))
-    return false;
-  return (
-    typeof element.checkVisibility !== 'function' || element.checkVisibility()
-  );
-}
-
-/**
- * Tracks {@link shownToUser} for `element` while `watch` holds: covers toggle
- * `hidden`/`inert` on an ancestor, and a stylesheet can hide a pane, so both
- * attribute changes and intersection changes re-check it.
- */
-function useShownToUser(element: HTMLElement | null, watch: boolean): boolean {
-  const [shown, setShown] = useState(false);
-  useLayoutEffect(() => {
-    if (!element || !watch) {
-      setShown(false);
-      return;
-    }
-    const check = () => setShown(shownToUser(element));
-    check();
-    const attributes = new MutationObserver(check);
-    attributes.observe(document.documentElement, {
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['hidden', 'inert'],
-    });
-    const layout =
-      typeof IntersectionObserver === 'undefined'
-        ? undefined
-        : new IntersectionObserver(check);
-    layout?.observe(element);
-    return () => {
-      attributes.disconnect();
-      layout?.disconnect();
-    };
-  }, [element, watch]);
-  return shown;
-}
-
-/**
  * The chat pane's composer status pill, derived from the chat's own record
- * (`deriveChatStatus`). While the pill is actually visible to the user and
- * presenting this chat's approvals, it claims the chat's threads, so the
- * app-wide approval queue does not float a second copy of the same decision
- * over the pane. A pane that stays mounted under a cover (the phone's Chats
- * list) claims nothing, so the app-wide pill still shows the request.
+ * (`deriveChatStatus`).
  *
  * `statusInPill` says whether the host may leave the chat's status to the
  * pill: true while it loads and once it shows, false if its chunk could not
- * load — then the host keeps its inline status surfaces and nothing is
- * claimed, so the approval stays reachable from the transcript and the
- * app-wide pill.
+ * load — then the host keeps its inline status surfaces, so the approval stays
+ * reachable from the transcript.
  */
 export function useChatStatusPill({
   activeSession,
@@ -150,7 +98,6 @@ export function useChatStatusPill({
   const [view, setView] = useState<'loading' | 'mounted' | 'unavailable'>(
     'loading',
   );
-  const [host, setHost] = useState<HTMLElement | null>(null);
   const onMounted = useCallback(() => setView('mounted'), []);
   const onUnavailable = useCallback(() => setView('unavailable'), []);
   // Requests still waiting on the user: open on the server and not yet
@@ -235,41 +182,15 @@ export function useChatStatusPill({
     if (enabled) void loadChatStatusPillView().catch(() => undefined);
   }, [enabled]);
 
-  const threadIds = useMemo(
-    () =>
-      [
-        activeSession.id,
-        activeSession.conversationId,
-        activeSession.currentSessionId,
-        activeSession.conversationActivity?.openTurn?.threadId,
-      ].filter((id): id is string => Boolean(id)),
-    [
-      activeSession.id,
-      activeSession.conversationId,
-      activeSession.currentSessionId,
-      activeSession.conversationActivity?.openTurn?.threadId,
-    ],
-  );
   const showingConversationStatus =
     enabled &&
     view === 'mounted' &&
     streamStatus?.kind !== 'blocked' &&
     streamStatus?.kind !== 'reconnecting' &&
     streamStatus?.kind !== 'catching-up';
-  const hasApprovalToPresent =
-    showingConversationStatus &&
-    pendingApprovals.length > 0 &&
-    !observationUnavailable;
-  const presentingApproval =
-    useShownToUser(host, hasApprovalToPresent) && hasApprovalToPresent;
-  useEffect(() => {
-    if (!presentingApproval) return;
-    return claimApprovalThreads(threadIds);
-  }, [presentingApproval, threadIds]);
-
   // Each tap goes to the next of this chat's requests, so every one of them
   // is reachable from the pill; one that cannot be brought on screen opens
-  // the queue, which then lists every request.
+  // the Inbox at its row.
   const next = useRef(0);
   const requestKey = pendingApprovals.join('\u0000');
   const latestRequests = useRef(pendingApprovals);
@@ -298,22 +219,22 @@ export function useChatStatusPill({
     const reference = latestWindowRequests.current?.find(
       (request) => request.requestId === requestId,
     );
+    const request = reference ?? {
+      requestId,
+      threadId: latestThreadId.current,
+    };
     const controller = new AbortController();
     revealing.current = controller;
     let shown: boolean | undefined;
     try {
-      shown = await revealApprovalCard(
-        reference ?? { requestId, threadId: latestThreadId.current },
-        document,
-        controller.signal,
-      );
+      shown = await revealApprovalCard(request, document, controller.signal);
     } catch {
       shown = false;
     } finally {
       if (revealing.current === controller) revealing.current = undefined;
     }
     if (shown === false && !controller.signal.aborted)
-      window.dispatchEvent(new Event(OPEN_APPROVAL_QUEUE_EVENT));
+      openRequestInInbox(request);
   }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new request set restarts the cycle.
   useEffect(() => {
@@ -349,7 +270,6 @@ export function useChatStatusPill({
           onRecoveryFocus,
           onMounted,
           onOpenAgents,
-          onHost: setHost,
         }}
       />
     ),

@@ -204,6 +204,14 @@ window.raise = () => {
   const id = toastStore.show(${JSON.stringify(NOTICE)}, undefined, 0);
   toastStore.pause(id, 'focus', true);
 };
+// As turnAttentionNotifications raises it, held open as a reader would.
+window.raiseTurn = () => {
+  const id = toastStore.showTurnActivity({
+    sessionId: 'elsewhere', message: 'Shop helper finished',
+    conversationTitle: 'Bread order', failed: false, onNavigate: noop,
+  });
+  toastStore.pause(id, 'focus', true);
+};
 createRoot(document.getElementById('root')).render(
   <QueryClientProvider client={new QueryClient()}>
     <KeyboardShortcutsProvider><NavigationProvider><ToastProvider>
@@ -724,6 +732,44 @@ test.each([390, 1440])(
   60_000,
 );
 
+test.each([320, 360, 390])(
+  'at %ipx a finished chat is told over the top bar, but under the bar of an open chat',
+  async (width) => {
+    const { browser, page, errors } = await mount(width);
+    try {
+      for (const bar of ['workspace', 'dock'] as const) {
+        await scene(page, { bar, dock: 'full', showing: 'chat' });
+        await page.evaluate(() => window.raiseTurn());
+        await page.getByTestId('toast-card').waitFor();
+        const open = await measure(page);
+        await capture(page, `turn-${bar}-${width}`);
+        expect(open.card!.top, bar).toBeGreaterThanOrEqual(open.bar!.bottom);
+        expect(open.card!.bottom, bar).toBeLessThan(844 / 3);
+        expect(open.backOwner, bar).toBe(true);
+        expect(open.actions.length, bar).toBeGreaterThan(0);
+        expect(
+          open.actions.every((action) => action.hit),
+          bar,
+        ).toBe(true);
+
+        await scene(page, { dock: 'collapsed' });
+        const home = await measure(page);
+        await capture(page, `turn-home-${bar}-${width}`);
+        expect(home.card!.top, bar).toBeLessThan(home.toolbar!.bottom);
+        expect(home.card!.bottom, bar).toBeLessThanOrEqual(
+          home.toolbar!.bottom + 12,
+        );
+        await page.getByRole('button', { name: 'Dismiss notification' }).tap();
+        await page.getByTestId('toast-card').waitFor({ state: 'detached' });
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  60_000,
+);
+
 test('at 390px a notice stands under a full-screen chat bar, and the bar keeps one aligned mark', async () => {
   const { browser, page, errors } = await mount(390);
   try {
@@ -1185,6 +1231,7 @@ declare global {
   interface Window {
     setScene(next: Record<string, unknown>): void;
     raise(): void;
+    raiseTurn(): void;
     raiseMany(count: number): void;
   }
 }

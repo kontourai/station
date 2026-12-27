@@ -13,6 +13,7 @@ import {
   inboxRequestRows,
 } from '../components/notifications/inbox-requests';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { isStationReadAccessRefusal } from '../lib/queryDefaults';
 import {
   needsYouAttentionTotal,
   suppressMirroredNotifications,
@@ -26,12 +27,22 @@ import { useScopedAttention } from './useScopedAttention';
 
 const emptySnapshot = () => emptyReceipts;
 
+/** As often as the requests are read, so both halves come back together. */
+const FAILED_READ_RETRY_MS = 10_000;
+
 export function useAttentionInbox() {
   const authority = useHostRequestAuthorityScope();
   const current = authority?.isCurrent() ? authority : undefined;
   const notificationsQuery = useNotificationsQuery(
     { inbox: true },
-    { enabled: !!current },
+    {
+      enabled: !!current,
+      // Live events keep a good read fresh, but nothing repeats a failed one.
+      refetchIntervalForError: (error) =>
+        error && !isStationReadAccessRefusal(error)
+          ? FAILED_READ_RETRY_MS
+          : undefined,
+    },
     authority,
   );
   // General events aren't replayed. If the first read started before the

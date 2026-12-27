@@ -48,6 +48,7 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   LIVE_NOTIFICATION_STATUSES: ['pending', 'delivered'],
   useNotificationsQuery: () => ({ data: notifications, isLoading: false }),
   useAttentionQuery: () => ({ data: attention, isLoading: false }),
+  useSchedulerJobs: () => ({ data: [], isPending: false, isLoading: false }),
   useDevicePresentation: () => undefined,
   useFeaturePreviewsQuery: () => ({ data: snoozePreviews }),
   useSnoozeAttentionItemMutation: () => ({
@@ -177,6 +178,7 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
       const { onClose, rerenderWith } = await openPanel();
 
       chooseRowAction('Mark done', {
+        trigger: 'Actions for Automation finished',
         within:
           document.querySelector<HTMLElement>('.notification-history') ??
           undefined,
@@ -211,6 +213,7 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
       const { rerenderWith } = await openPanel();
 
       chooseRowAction('Mark done', {
+        trigger: 'Actions for Automation finished',
         within:
           document.querySelector<HTMLElement>('.notification-history') ??
           undefined,

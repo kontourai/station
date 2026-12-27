@@ -5,13 +5,15 @@
   flex: none;
   place-items: center;
   inline-size: 2rem;
+  color: var(--k-text-muted);
 }
 
+/* The blue of "new", as in a channel. */
 .finished-row__mark[data-unread]::before {
   width: var(--k-space-2);
   height: var(--k-space-2);
   border-radius: 50%;
-  background: var(--k-brand);
+  background: var(--k-active);
   content: "";
 }
 
@@ -64,4 +66,73 @@
 
 .finished-row[data-selected] > .finished-row__open {
   background: var(--k-active-soft);
+}
+
+/* The menu stands where the time is, so showing it moves nothing. */
+.finished-row__menu {
+  position: absolute;
+  top: 0;
+  right: var(--k-space-4);
+  display: flex;
+  height: 50px;
+  align-items: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .finished-row:hover > .finished-row__menu {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .finished-row:has(.finished-row__menu):hover .need-row__time {
+    visibility: hidden;
+  }
+}
+
+.finished-row__menu:is(:focus-within, :has([aria-expanded="true"])) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.finished-row:has(
+    .finished-row__menu:is(:focus-within, :has([aria-expanded="true"]))
+  )
+  .need-row__time {
+  visibility: hidden;
+}
+
+/* Under the title, on its edge. */
+.need-row__settling {
+  margin: 0;
+  padding: 0 var(--k-space-3) var(--k-space-2);
+  padding-inline-start: calc(
+    var(--k-space-3) +
+    var(--need-row-mark, 28px) +
+    var(--k-space-2)
+  );
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+/* Which entry stands beside the list, said by more than its colour. */
+.finished-row[data-selected]::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--k-space-1);
+  background: var(--k-brand);
+  content: "";
+}
+
+/* As tall as the row it stands for, so the rows below stay put. */
+.finished-row__undone {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--k-space-4);
+  padding-inline-start: calc(var(--k-space-4) + 2rem + var(--k-space-3));
+  color: var(--k-text-muted);
 }

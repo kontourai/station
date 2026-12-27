@@ -205,8 +205,6 @@ function ExactRequestDecisionRow({
         }
       />
     );
-  } else if (query.isLoading) {
-    state = <SkeletonBlock label="Loading request" />;
   } else if (result && result.state !== 'open') {
     state = (
       <p className="exact-request__note" role="status">
@@ -267,6 +265,16 @@ function ExactRequestDecisionRow({
         decision.decide(choice);
       }}
     />
+  ) : query.isLoading && !conversationRow ? (
+    // The same box and bar as the request, so its arrival moves nothing.
+    <>
+      <div className="exact-request__box">
+        <SkeletonBlock count={1} label="Loading request" />
+      </div>
+      <div className="exact-request__bar">
+        <div className="exact-request__links">{openLink}</div>
+      </div>
+    </>
   ) : (
     <>
       {state}
@@ -291,7 +299,7 @@ function ExactRequestDecisionRow({
     return null;
   return (
     <div
-      className={`exact-request${conversationRow ? ' exact-request--row inbox-row__approval' : ''}`}
+      className={`exact-request${conversationRow ? ' exact-request--row inbox-row__approval' : ' exact-request--card'}`}
       data-testid="exact-request-inline"
       data-expanded={(summary && reviewing) || undefined}
       tabIndex={-1}
@@ -369,7 +377,8 @@ function ExactDecisionControls({
 }) {
   const commandRef = useRef<HTMLPreElement>(null);
   const [expanded, setExpanded] = useState(false);
-  const [clamped, setClamped] = useState(false);
+  // Locked until the text was measured: never drawn as open before that.
+  const [clamped, setClamped] = useState(command !== undefined);
   const [details, setDetails] = useState(false);
   const detailsId = useId();
   const commandId = useId();
@@ -412,6 +421,14 @@ function ExactDecisionControls({
       ];
     }),
   };
+  const lockedReason =
+    clamped && !expanded
+      ? 'Show all first'
+      : decision.canApprove
+        ? undefined
+        : decision.contentUnavailable
+          ? "Couldn't load all of it"
+          : 'Loading all of it…';
   /** The published choice a row action stands for. */
   const choiceFor = (action: ApprovalAction) =>
     choices.find((choice) =>
@@ -432,13 +449,15 @@ function ExactDecisionControls({
   return (
     <>
       {command ? (
-        <pre
-          className={`exact-request__command${expanded ? '' : ' exact-request__command--clamped'}`}
-          id={commandId}
-          ref={commandRef}
-        >
-          {command}
-        </pre>
+        <div className="exact-request__box">
+          <pre
+            className={`exact-request__command${expanded ? '' : ' exact-request__command--clamped'}`}
+            id={commandId}
+            ref={commandRef}
+          >
+            {command}
+          </pre>
+        </div>
       ) : detail.body ? (
         <p className="exact-request__body">{detail.body}</p>
       ) : null}
@@ -457,6 +476,8 @@ function ExactDecisionControls({
       )}
       <div className="exact-request__bar">
         <div className="exact-request__links">
+          {/* First, where it already stood while the request loaded. */}
+          {openLink}
           <button
             className="exact-request__toggle"
             type="button"
@@ -477,10 +498,11 @@ function ExactDecisionControls({
               {expanded ? 'Show less' : 'Show all'}
             </button>
           )}
-          {openLink}
         </div>
         {canShowDecision && !state && (
           <div className="exact-request__actions">
+            {/* Always there, so its words never move the buttons. */}
+            <p className="exact-request__reason">{lockedReason}</p>
             <DecisionActionRow
               body={body}
               busy={!decision.canDecide}
@@ -490,7 +512,8 @@ function ExactDecisionControls({
                   ? 'deny'
                   : 'once'
               }
-              allowOnceDisabled={!decision.canApprove || (clamped && !expanded)}
+              allowOnceDisabled={lockedReason !== undefined}
+              allowLockedReason={lockedReason}
               onChoose={(action) => {
                 const choice = choiceFor(action);
                 if (!choice) return;

@@ -33,7 +33,6 @@ import {
   isDeferredNotification,
   useInboxSnooze,
 } from '../components/notifications/snooze';
-import { reviewAppMessage } from '../components/notifications/ToastActivity';
 import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
 import {
@@ -44,10 +43,10 @@ import {
   readFailureRetryable,
   SkeletonList,
 } from '../components/state';
+import { AttachedNotice } from '../components/state/AttachedNotice';
 import { Tabs, tabElementId, tabPanelElementId } from '../components/Tabs';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useProjects } from '../contexts/ProjectsContext';
-import { toastStore, useNotificationHistory } from '../contexts/ToastContext';
 import { useAttentionInbox } from '../hooks/useAttentionInbox';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
@@ -113,6 +112,7 @@ export function NotificationsPage() {
   const flags = useSurfaceVisibilityFlags();
   const current = inbox.authority?.isCurrent();
   const snooze = useInboxSnooze();
+  const [retries, setRetries] = useState(0);
   const completion = useInboxUpdateCompletion(inbox);
   const [params, setParams] = useState(
     () => new URLSearchParams(window.location.search),
@@ -280,6 +280,9 @@ export function NotificationsPage() {
   const hasSnoozed = snoozedItems.length > 0 || snoozedNotifications.length > 0;
   const empty =
     pending.length === 0 && (activeTab !== 'all' || updates.length === 0);
+  // Rows already read stay on screen when the next read fails.
+  const showsRows =
+    pending.length > 0 || (activeTab === 'all' && updates.length > 0);
   const showEmpty =
     empty &&
     (activeTab === 'all' ? allReady : attentionReady) &&
@@ -351,7 +354,6 @@ export function NotificationsPage() {
             unsnoozingInstanceKey={snooze.unsnoozingInstanceKey}
           />
         )}
-        <RecentAppMessages includeActivity />
       </>
     );
   }
@@ -445,6 +447,30 @@ export function NotificationsPage() {
             />
           </label>
         </div>
+        {/* Over the gap below the filters: the rows already here stay put. */}
+        <AttachedNotice
+          place="over"
+          notice={
+            error && showsRows
+              ? {
+                  tone: 'warning',
+                  text: "Can't reach Station. This list updates by itself when it's back.",
+                  ...(readFailureRetryable(error)
+                    ? {
+                        action: {
+                          label: 'Try now',
+                          onClick: () => {
+                            setRetries((count) => count + 1);
+                            void inbox.retry();
+                          },
+                        },
+                      }
+                    : {}),
+                  ...(retries > 0 ? { attempt: retries } : {}),
+                }
+              : null
+          }
+        />
       </div>
       <div
         className="notifications-page__panel"
@@ -472,7 +498,7 @@ export function NotificationsPage() {
           <SkeletonList label="Loading inbox" count={4} />
         ) : (
           <>
-            {error && (
+            {error && !showsRows && (
               <ErrorState
                 title="Couldn't load the inbox"
                 description={describeReadFailureDetail(error)}
@@ -565,7 +591,6 @@ export function NotificationsPage() {
                     </div>
                   </PageSection>
                 )}
-                {activeTab === 'all' && <RecentAppMessages />}
               </>
             )}
           </>
@@ -615,13 +640,13 @@ function SnoozedSection({
               className="notifications-page__snoozed-row"
               tabIndex={key === focusedInstanceKey ? -1 : undefined}
             >
-              <InboxMarkTile mark={attentionKindMark(item.kind)} />
+              <InboxMarkTile mark={attentionKindMark(item)} />
               <div className="notifications-page__snoozed-text">
                 <span className="notifications-page__snoozed-title">
                   {item.title}
                 </span>
                 <span className="notifications-page__snoozed-when">
-                  {attentionKindLabel(item.kind)} · back{' '}
+                  {attentionKindLabel(item)} · back{' '}
                   {formatSnoozeUntil(item.snoozedUntil ?? '')}
                 </span>
               </div>
@@ -658,91 +683,5 @@ function SnoozedSection({
         ))}
       </ul>
     </PageSection>
-  );
-}
-
-function RecentAppMessages({
-  includeActivity = false,
-}: {
-  includeActivity?: boolean;
-}) {
-  const history = useNotificationHistory();
-  const messages = history.filter(
-    (item) =>
-      (item.dismissed || !item.undo) &&
-      (includeActivity
-        ? item.type !== 'tool-approval'
-        : ['info', 'success', 'warning', 'error'].includes(
-            item.type ?? 'info',
-          )),
-  );
-  if (!messages.length) return null;
-  return (
-    <section
-      className="notifications-page__app-messages"
-      aria-label="Recent app messages"
-    >
-      <div className="notifications-page__section-heading">
-        <h2 className="notifications-page__section-title">
-          Recent app messages
-        </h2>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => toastStore.clearRecentMessages(includeActivity)}
-        >
-          Clear recent messages
-        </Button>
-      </div>
-      <p className="notifications-page__section-note">
-        Recent messages for this Station, including dismissed messages. Safe
-        summaries are kept for up to seven days; actions are never saved.
-      </p>
-      <ol>
-        {messages.map((item) => (
-          <li key={item.id}>
-            <div className="notifications-page__app-message-meta">
-              <span
-                className={`notifications-page__app-message-tone is-${item.type ?? 'info'}`}
-              >
-                {item.type === 'error'
-                  ? 'Error'
-                  : item.type === 'warning'
-                    ? 'Warning'
-                    : item.type === 'success'
-                      ? 'Success'
-                      : 'Message'}
-              </span>
-              <time dateTime={new Date(item.timestamp).toISOString()}>
-                {new Date(item.timestamp).toLocaleTimeString([], {
-                  hour: 'numeric',
-                  minute: '2-digit',
-                })}
-              </time>
-            </div>
-            <p>
-              {item.message}
-              {includeActivity &&
-                (item.occurrences ?? 1) > 1 &&
-                ` ×${item.occurrences}`}
-            </p>
-            {includeActivity && item.conversationTitle && (
-              <span>{item.conversationTitle}</span>
-            )}
-            {includeActivity &&
-              !item.dismissed &&
-              item.presentation === 'quiet' && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => reviewAppMessage(item.id)}
-                >
-                  Review
-                </Button>
-              )}
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }

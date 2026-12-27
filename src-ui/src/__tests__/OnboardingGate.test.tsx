@@ -2009,7 +2009,6 @@ describe('OnboardingGate', () => {
       dedupeKey: 'local-station-restart',
       tone: 'error',
       duration: 0,
-      recallText: 'The local Station could not restart.',
     });
     // archive#4512: sticky until dismissed — a 5s default would
     // vanish this toast, "Retry" and all, while the reader was still

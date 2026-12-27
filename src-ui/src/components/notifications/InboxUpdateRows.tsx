@@ -66,7 +66,7 @@ export function InboxUpdateRows({
       return inlineUndo ? (
         <div className="notification-history__done" key={key}>
           <span className="notification-history__done-label" role="status">
-            {phase === 'pending' ? 'Marked done' : 'Saving…'}
+            {phase === 'committing' ? 'Saving…' : 'Marked done'}
           </span>
           {phase === 'pending' && (
             <Button
@@ -170,24 +170,26 @@ export function InboxUpdateRows({
           label:
             item.kind === 'setup-incomplete'
               ? 'Open providers'
-              : 'environmentKind' in item && item.environmentKind === 'peer'
-                ? 'Open task'
-                : isFlowGateKind(item.kind)
-                  ? 'Open run'
-                  : 'Open chat',
+              : ['follow-up-due', 'notice'].includes(item.kind)
+                ? 'Open'
+                : 'environmentKind' in item && item.environmentKind === 'peer'
+                  ? 'Open task'
+                  : isFlowGateKind(item.kind)
+                    ? 'Open run'
+                    : 'Open chat',
         }
       : undefined;
     const next = action ? (
       <UpdateLink {...action} authority={authority} onOpen={onOpen} />
     ) : undefined;
-    const mark = attentionKindMark(item.kind);
+    const mark = attentionKindMark(item);
     return (
       <NotificationHistoryRow
         key={key}
         items={menuItems}
         onManagementStart={onManagementStart}
         title={item.title}
-        label={attentionKindLabel(item.kind)}
+        label={attentionKindLabel(item)}
         mark={
           item.kind === 'session-failed'
             ? withEngineMark(mark, item.engine)
@@ -302,8 +304,8 @@ function PullRequestFeedbackUpdate({
     <NotificationHistoryRow
       items={items}
       title={item.title}
-      label={attentionKindLabel(item.kind)}
-      mark={attentionKindMark(item.kind)}
+      label={attentionKindLabel(item)}
+      mark={attentionKindMark(item)}
       updatedAt={item.updatedAt}
       onManagementStart={onManagementStart}
       openAction={

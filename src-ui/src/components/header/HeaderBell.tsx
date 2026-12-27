@@ -1,11 +1,16 @@
-import { Component, type ReactNode } from 'react';
+import { Component, type ReactNode, useSyncExternalStore } from 'react';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
-import { needsYouAttentionTotal } from '../../utils/attention';
-import { Count } from '../Count';
+import {
+  hasFailedAttention,
+  needsYouAttentionTotal,
+} from '../../utils/attention';
+import { BarCount } from '../BarCount';
 import { BellGlyph } from '../icons/Glyph';
+import { unsentCount } from '../notifications/unsent-count';
+import { useBellNews } from './useBellNews';
 
 /** A fault while the bell draws takes away the bell, not the page around it. */
 class BellBoundary extends Component<
@@ -60,9 +65,20 @@ function Bell({
     throw new Error('Notifications destination is not registered');
   }
   const notificationLabel = notificationDestination.label();
+  const unsentHere = useSyncExternalStore(
+    unsentCount.subscribe,
+    unsentCount.get,
+    unsentCount.get,
+  );
   const notificationBadge = notificationDestination.badge?.({
-    attentionCount: needsYouAttentionTotal(attention),
+    attentionCount: needsYouAttentionTotal(attention) + unsentHere,
   });
+  const failed = hasFailedAttention(attention);
+  const news = useBellNews(
+    authority && `${authority.apiBase} ${authority.authorityKey}`,
+    attention?.items,
+    notificationBadge?.count ?? 0,
+  );
 
   /**
    * #2081. A plain toggle on `onClick` could not close this
@@ -106,7 +122,7 @@ function Bell({
         title={notificationLabel}
         // A comma, not parentheses: the visible count must be a word of
         // the name for label-in-name (WCAG 2.5.3), and "(3" is not "3".
-        aria-label={`${notificationLabel}${notificationBadge ? `, ${notificationBadge.label}` : ''}`}
+        aria-label={`${notificationLabel}${notificationBadge ? `, ${notificationBadge.label}` : ''}${failed ? ', including a failure' : ''}`}
       >
         {/* #1552 D1: the shared `Glyph` family, not a hand-rolled `strokeWidth:
               2` SVG. This row's three glyphs were drawn at three weights (2 here
@@ -115,15 +131,16 @@ function Bell({
               weight a single decision rather than three. */}
         <BellGlyph />
         {notificationBadge && (
-          // The two-character cap bounds the toolbar width (#1132).
-          // The enclosing button names the exact count.
-          <Count
-            tone="danger"
-            aria-hidden
-            value={notificationBadge.count > 9 ? '9+' : notificationBadge.count}
+          <BarCount
+            count={notificationBadge.count}
+            failed={failed}
+            beat={news.beat}
           />
         )}
       </button>
+      <span className="sr-only" role="status">
+        {news.said}
+      </span>
     </div>
   );
 }

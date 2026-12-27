@@ -4,7 +4,7 @@ import {
   SERVER_EVENTS,
 } from '@kontourai/station-contracts/runtime-events';
 import { APICallError } from 'ai';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   INTERNAL_TURN_CORRELATION_HEADER,
   readAuthorizedTurnCorrelationHandoff,
@@ -116,6 +116,22 @@ describe('mapStationAgentStreamEvent — tool-result relay (station#3113, #3117)
       error: reason,
       policyDenied: true,
     });
+  });
+
+  test('a tool that answered with an MCP error is recorded as failed, with its answer kept', () => {
+    const output = {
+      content: [{ type: 'text', text: '{"code":"worktree_unavailable"}' }],
+      isError: true,
+    };
+    const result = { type: 'tool-result', toolCallId: 'call-1', toolName: 'x' };
+    expect(run({ ...result, output })[0]).toMatchObject({
+      method: 'tool.completed',
+      status: 'error',
+      output,
+    });
+    expect(
+      run({ ...result, output: { ...output, isError: false } })[0],
+    ).toMatchObject({ status: 'success' });
   });
 
   // archive#3117's original complaint: the relay used to substitute its OWN

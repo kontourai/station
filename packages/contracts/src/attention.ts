@@ -11,6 +11,7 @@ import type {
   SessionFailureClassification,
 } from './provider-failure.js';
 import type { RequestOpenedEvent } from './runtime-events.js';
+import { automationNeedsPerson } from './scheduler.js';
 import type { TaskStatus } from './task-graph.js';
 
 /** The exact canonical open event behind one actionable approval/permission. */
@@ -147,6 +148,16 @@ export interface AttentionItemBase {
    */
   snoozedUntil?: string;
   /**
+   * It failed before this Station counted failures under "Needs you". It
+   * stays listed, apart, and is in no count.
+   */
+  earlier?: true;
+  /**
+   * The same on every entry of the chats one restart cut off, which count as
+   * one thing. Only to compare, never to show; absent when it stands alone.
+   */
+  restart?: string;
+  /**
    * #2064 (D4): the project this item belongs to, when the projection could
    * derive one from the item's own source — a session's `projectSlug`, a
    * gate's run binding, a proposed change's `projectId`, a review session's
@@ -224,6 +235,11 @@ export interface NeedsInputAttentionItem
   source: { threadId: string };
   openHref: string;
   requestType?: AttentionRequestType;
+  /**
+   * The turn was cut off and nobody is asking anything. It leaves when the
+   * person continues or opens the conversation, or marks it done.
+   */
+  interrupted?: { conversationId: string };
 }
 
 /**
@@ -758,6 +774,20 @@ export interface ToolRequestAttentionItem extends AttentionItemBase {
 }
 
 /**
+ * A follow-up somebody planned, and its time has come. It leaves when it is
+ * marked done or moved to a later date, not when it is opened: a reminder that
+ * goes after one look is soon forgotten.
+ */
+export interface FollowUpDueAttentionItem extends AttentionItemBase {
+  kind: 'follow-up-due';
+  source: { followUpId: string };
+  due: string;
+  /** Free text: who said they would do it. */
+  owner?: string;
+  openHref: string;
+}
+
+/**
  * A question an agent left open on a Task, sent only to a person who may
  * answer it. Read from the Task's memory on every read, so answering or
  * retiring it anywhere takes it away. The id names one asking: a question
@@ -769,8 +799,21 @@ export interface TaskQuestionAttentionItem extends AttentionItemBase {
   openHref: string;
 }
 
+/**
+ * Something that needs the person, of a kind without a form of its own here:
+ * what it says, and where it leads if it says so (`readAttentionItem`).
+ */
+export interface NoticeAttentionItem extends AttentionItemBase {
+  kind: 'notice';
+  /** The kind the Station gave it. */
+  source: { kind: string };
+  openHref?: string;
+}
+
 export type AttentionItem =
+  | NoticeAttentionItem
   | TaskQuestionAttentionItem
+  | FollowUpDueAttentionItem
   | ToolRequestAttentionItem
   | AutomationStoppedAttentionItem
   | ApprovalAttentionItem
@@ -846,6 +889,8 @@ export const DECISION_RESOLVED_ATTENTION_KINDS: ReadonlySet<
   'automation-stopped',
   // Resolved by its answer.
   'task-question',
+  'follow-up-due',
+  'notice',
 ]);
 
 /**
@@ -888,6 +933,12 @@ export interface AttentionProjection {
   /** Pending decisions for this viewer by Project slug. Older Stations omit this field. */
   needsYouCountByProject?: Record<string, number>;
   /**
+   * Automations that need this person (`automationNeedsPerson`), on top of
+   * `needsYouCount`: they are listed from their own read, not as items.
+   * Absent when none was read, or from an older Station.
+   */
+  automationsNeedingYou?: number;
+  /**
    * Absent when the read covered every source, so a consumer cannot read an
    * empty array as "nothing was reported". See {@link AttentionSourceUnavailable}.
    */
@@ -910,66 +961,171 @@ export function isPendingAttentionItem(item: AttentionPendingFields): boolean {
   return !item.acknowledgedAt && !item.snoozedUntil;
 }
 
-const NEEDS_YOU_BY_KIND = {
+/** Kinds that ask a person for a decision or an answer. */
+const ASKS_BY_KIND = {
   approval: true,
   'tool-request': true,
   'automation-stopped': true,
-  'task-question': true,
   needs_input: true,
   'device-pairing': true,
   'proposed-change': true,
   'plugin-lifecycle-proposal': true,
   'gate-review': true,
   'gate-exception': true,
+  'task-question': true,
   review_pending: true,
   'session-failed': false,
   'setup-incomplete': false,
   'gate-route-back': false,
   'gate-blocked': false,
   'pull-request-feedback': false,
+  'follow-up-due': false,
+  notice: false,
 } satisfies Record<AttentionItem['kind'], boolean>;
 
-export function isNeedsYouAttentionItem(
+const isText = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim() !== '';
+const NO_TIME = new Date(0).toISOString();
+const isTime = (value: unknown): value is string =>
+  isText(value) && !Number.isNaN(Date.parse(value));
+
+/**
+ * An item as this build can show it. A Station may be newer than the app and
+ * list a kind the app has no words for. That becomes a plain `notice`, which is
+ * listed, counted and snoozed like the rest: an entry that needs the person
+ * must never vanish, nor break the list for the others.
+ */
+export function readAttentionItem(item: AttentionItem): AttentionItem {
+  if (Object.keys(ASKS_BY_KIND).includes(item.kind)) return item;
+  // What such an item holds is only known once it is looked at.
+  const raw: Partial<Record<keyof NoticeAttentionItem, unknown>> = item;
+  const { title, body, createdAt, projectSlug, openHref } = raw;
+  const { acknowledgedAt, snoozedUntil } = raw;
+  const at = [raw.updatedAt, createdAt].find(isTime) ?? NO_TIME;
+  return {
+    id: item.id,
+    kind: 'notice',
+    title: isText(title) ? title : 'Something needs you',
+    ...(isText(body) ? { body } : {}),
+    createdAt: isTime(createdAt) ? createdAt : at,
+    updatedAt: at,
+    ...(isText(projectSlug) ? { projectSlug } : {}),
+    ...(isText(acknowledgedAt) ? { acknowledgedAt } : {}),
+    ...(isText(snoozedUntil) ? { snoozedUntil } : {}),
+    source: { kind: String(raw.kind) },
+    // Only a place inside the app, never an address from elsewhere.
+    ...(isText(openHref) && /^\/(?![/\\])/.test(openHref) ? { openHref } : {}),
+  };
+}
+
+/**
+ * Whether the item is a request: something waits for this person's answer, so
+ * it can't be marked done without one. Work that was cut off asks nothing.
+ */
+export function isAttentionRequest(
   item: AttentionPendingFields &
     Pick<AttentionItem, 'kind'> &
-    Pick<SessionFailedAttentionItem, 'signInNeeded'>,
+    Pick<NeedsInputAttentionItem, 'interrupted'>,
 ): boolean {
   return (
-    (NEEDS_YOU_BY_KIND[item.kind] || item.signInNeeded === true) &&
-    isPendingAttentionItem(item)
+    ASKS_BY_KIND[item.kind] && !item.interrupted && isPendingAttentionItem(item)
   );
 }
 
+/**
+ * THE rule behind every "Needs you" number: the Inbox heading, the bell, a
+ * Project's badge and the app icon's. It counts requests and also what failed
+ * or stopped, one per thing.
+ *
+ * An entry leaves once it is answered, opened, continued, marked done or
+ * snoozed. Two kinds never count: a standing notice, which nobody can finish
+ * from here, and a failure from before this Station counted them (`earlier`).
+ */
+export function isNeedsYouAttentionItem(
+  item: AttentionPendingFields & Pick<AttentionItem, 'kind' | 'earlier'>,
+): boolean {
+  return (
+    isPendingAttentionItem(item) &&
+    !item.earlier &&
+    !isStandingAttentionKind(item.kind)
+  );
+}
+
+/**
+ * Whether a person may mark a pending item done without deciding anything:
+ * something that failed, an update, or work that was cut off.
+ */
+export function canMarkAttentionItemDone(item: AttentionItem): boolean {
+  return (
+    isPendingAttentionItem(item) &&
+    isAcknowledgeableAttentionKind(item.kind) &&
+    !isAttentionRequest(item as Parameters<typeof isAttentionRequest>[0])
+  );
+}
+
+/** An engine's sign-in names the chat it was found in, which asks nothing. */
+export const isEngineRequest = (request: AttentionItem): boolean =>
+  request.kind === 'session-failed' && request.signInNeeded === true;
+
 /** An engine's sign-in belongs to the Station, not to one of its Projects. */
 const needsYouInItsProject = (item: AttentionItem): boolean =>
-  NEEDS_YOU_BY_KIND[item.kind] && isPendingAttentionItem(item);
+  isNeedsYouAttentionItem(item) && !isEngineRequest(item);
 
-/** #2064 (D4): the viewer's pending decisions for one project. */
+/** Everything one restart cut off is one thing to deal with. */
+const countEntries = (items: readonly AttentionItem[]): number =>
+  new Set(items.map((item) => item.restart ?? item.id)).size;
+
+/**
+ * The automations that need the person and have no entry of their own. One
+ * that stopped at a tool has: that entry says why and leads to the run. It
+ * stands for the automation while it is snoozed, too.
+ */
+export function automationsNeedingPerson<
+  Job extends Parameters<typeof automationNeedsPerson>[0] & { name: string },
+>(jobs: readonly Job[], items: readonly AttentionItem[]): Job[] {
+  const listed = new Set(
+    items.flatMap((item) =>
+      item.kind === 'automation-stopped' ? [item.source.jobName] : [],
+    ),
+  );
+  return jobs.filter(
+    (job) => automationNeedsPerson(job) && !listed.has(job.name),
+  );
+}
+
+/** #2064 (D4): what needs the viewer in one project. */
 export function attentionCountForProject(
   items: readonly AttentionItem[],
   projectSlug: string,
 ): number {
-  return items.filter(
-    (item) => item.projectSlug === projectSlug && needsYouInItsProject(item),
-  ).length;
+  return countEntries(
+    items.filter(
+      (item) => item.projectSlug === projectSlug && needsYouInItsProject(item),
+    ),
+  );
 }
 
 /** Every project with at least one pending item. See {@link attentionCountForProject}. */
 export function attentionProjectCounts(
   items: readonly AttentionItem[],
 ): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const item of items) {
-    if (!item.projectSlug || !needsYouInItsProject(item)) continue;
-    counts.set(item.projectSlug, (counts.get(item.projectSlug) ?? 0) + 1);
-  }
-  return counts;
+  const slugs = new Set(
+    items.flatMap((item) =>
+      item.projectSlug && needsYouInItsProject(item) ? [item.projectSlug] : [],
+    ),
+  );
+  return new Map(
+    [...slugs].map((slug) => [slug, attentionCountForProject(items, slug)]),
+  );
 }
 
 /** The parts of an attention read that say what needs the reader. */
 export type NeedsYouRead = Pick<AttentionProjection, 'items'> &
   Partial<
-    Pick<AttentionProjection, 'needsYouCount' | 'needsYouCountByProject'>
+    Pick<
+      AttentionProjection,
+      'needsYouCount' | 'needsYouCountByProject' | 'automationsNeedingYou'
+    >
   >;
 
 /**
@@ -984,7 +1140,10 @@ export interface NeedsYou {
    * known, so a surface must not say that nothing needs the reader.
    */
   known: boolean;
-  /** Open requests: the bell's number. */
+  /**
+   * The bell's number: open requests and what failed, one per thing. Chats cut
+   * off by the same restart are one, and automations that failed are in it.
+   */
   requests: number;
   /** Open requests by Project slug. A Project without one has no entry. */
   requestsByProject: ReadonlyMap<string, number>;
@@ -1007,10 +1166,6 @@ export interface NeedsYou {
    */
   chatsOf(ids: Iterable<string | undefined>): number;
 }
-
-/** An engine's sign-in names the chat it was found in, which asks nothing. */
-export const isEngineRequest = (request: AttentionItem): boolean =>
-  request.kind === 'session-failed' && request.signInNeeded === true;
 
 /**
  * Whether a request is one chat's or Task's. `ids` are its conversation and
@@ -1054,7 +1209,9 @@ export function needsYou(read: NeedsYouRead | undefined): NeedsYou {
   return {
     known: read !== undefined,
     // The Station's own numbers win: older Stations don't send them.
-    requests: read?.needsYouCount ?? open.length,
+    requests:
+      (read?.needsYouCount ?? countEntries(open)) +
+      (read?.automationsNeedingYou ?? 0),
     requestsByProject: read?.needsYouCountByProject
       ? new Map(Object.entries(read.needsYouCountByProject))
       : attentionProjectCounts(open),

@@ -166,10 +166,9 @@ describe('end-of-turn toasts', () => {
     emit({ method: 'turn.completed', turnId: 'turn-1', outputText: answer });
 
     expect(toastCards()).toHaveLength(1);
-    expect(screen.getByText('Agent turn')).toBeTruthy();
     expect(screen.getByText('Dev Agent (Codex) finished')).toBeTruthy();
-    const snippet = screen.getByText(/^Done I renamed loginUser to signIn/);
-    expect(snippet.textContent?.length).toBeLessThanOrEqual(100);
+    const snippet = screen.getByText(/^· Done I renamed loginUser to signIn/);
+    expect(snippet.textContent?.length).toBeLessThanOrEqual(103);
     expect(snippet.textContent?.endsWith('…')).toBe(true);
     expect(screen.getByText('Refactor auth')).toBeTruthy();
 
@@ -298,7 +297,8 @@ describe('end-of-turn toasts', () => {
         outputText: 'Done.',
       });
     }
-    expect(toastCards()).toHaveLength(2);
+    expect(toastCards()).toHaveLength(1);
+    expect(screen.getByText('2 chats finished')).toBeTruthy();
     act(() => {
       navigationStore.setActiveChat(BG);
       navigationStore.setDockState(true);
@@ -382,10 +382,10 @@ describe('end-of-turn toasts', () => {
     expect(toastCards()).toHaveLength(0);
     passGrace();
     expect(
-      screen.getByText(
-        'Dev Agent (Codex) failed: Usage limit reached. Try again at 5pm.',
-      ),
-    ).toBeTruthy();
+      toastCards()[0]?.querySelector('.toast-card__conversation > span')
+        ?.textContent,
+    ).toBe('Refactor auth · Usage limit reached. Try again at 5pm.');
+    expect(screen.getByText('Dev Agent (Codex) failed')).toBeTruthy();
   });
 
   test('a deferred-retriable Codex error is not the end of the turn', () => {
@@ -446,9 +446,8 @@ describe('end-of-turn toasts', () => {
       initiatedBy: 'stall',
     });
     passGrace();
-    expect(
-      screen.getByText('Dev Agent (Codex) stopped: no progress'),
-    ).toBeTruthy();
+    expect(screen.getByText('Dev Agent (Codex) stopped')).toBeTruthy();
+    expect(screen.getByText('· no progress')).toBeTruthy();
   });
 
   test('an abort nothing asked for reads as a failure, with why', () => {
@@ -459,10 +458,9 @@ describe('end-of-turn toasts', () => {
       reason: 'The engine ended before the turn started.',
     });
     passGrace();
+    expect(screen.getByText('Dev Agent (Codex) failed')).toBeTruthy();
     expect(
-      screen.getByText(
-        'Dev Agent (Codex) failed: The engine ended before the turn started.',
-      ),
+      screen.getByText('· The engine ended before the turn started.'),
     ).toBeTruthy();
   });
 
@@ -478,7 +476,7 @@ describe('end-of-turn toasts', () => {
       screen.getByText('Dev Agent (Codex) replied on its own'),
     ).toBeTruthy();
     expect(
-      screen.getByText('The background build finished green.'),
+      screen.getByText('· The background build finished green.'),
     ).toBeTruthy();
   });
 });

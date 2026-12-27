@@ -167,7 +167,8 @@ function presentDelivery(
       undefined,
       NOTIFICATION_TOAST_DISPLAY_MS,
       undefined,
-      metadata,
+      // Tells it from an answer to the person's own action (`planToasts`).
+      metadata ?? {},
       outcome === 'failed'
         ? 'error'
         : outcome === 'needs-input' ||

@@ -2042,7 +2042,7 @@ test('a changed hidden notification does not reduce the number of displayed upda
     expect(toastStore.getSnapshot()).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          message: "Couldn't mark a related notification done.",
+          message: "Marked done here, but not everywhere it's listed.",
           metadata: expect.objectContaining({
             detail: '1 of 1 updates saved.',
           }),
@@ -2497,6 +2497,113 @@ test('pending Updates leaves the readable page and bell requests visible', () =>
   }
 });
 
+test('a failed read over rows already shown is a notice, and moves nothing', () => {
+  attention.items = [approval('one')];
+  noticeError = new TypeError('Failed to fetch');
+  noticesReadable = false;
+  const view = mount();
+  expect(screen.getByText('Build approval one')).toBeTruthy();
+  expect(screen.queryByText("Couldn't load the inbox")).toBeNull();
+  const notice = screen
+    .getByText(
+      "Can't reach Station. This list updates by itself when it's back.",
+    )
+    .closest('.attached-notice');
+  expect(notice?.classList.contains('attached-notice--over')).toBe(true);
+  fireEvent.click(
+    within(notice as HTMLElement).getByRole('button', { name: 'Try now' }),
+  );
+  expect(view.invalidate).toHaveBeenCalled();
+  noticeError = undefined;
+  noticesReadable = true;
+  view.refresh();
+  expect(
+    screen.queryByText(
+      "Can't reach Station. This list updates by itself when it's back.",
+    ),
+  ).toBeNull();
+});
+
+test('work a restart cut off is named, and offers Continue and Mark done', async () => {
+  attention.items = [
+    {
+      id: 'needs_input:cut-off',
+      kind: 'needs_input',
+      title: 'Check the contact pages',
+      body: 'Interrupted when Station restarted.',
+      createdAt: time,
+      updatedAt: time,
+      openHref: '/?chat=cut-off&dock=open',
+      source: { threadId: 'cut-off' },
+      interrupted: { conversationId: 'cut-off' },
+    },
+    approval('one'),
+  ];
+  mount();
+  const row = screen
+    .getByText('Check the contact pages')
+    .closest<HTMLElement>('[data-testid="attention-item"]')!;
+  expect(within(row).getByText('Interrupted')).toBeTruthy();
+  expect(within(row).queryByText('Needs input')).toBeNull();
+  expect(
+    within(row).queryByText('Open the session to answer this request.'),
+  ).toBeNull();
+  expect(
+    within(row)
+      .getByRole('link', { name: 'Continue in chat' })
+      .getAttribute('href'),
+  ).toBe('/?chat=cut-off&dock=open');
+  fireEvent.click(within(row).getByRole('button', { name: 'More actions' }));
+  expect(
+    await screen.findByRole('menuitem', { name: 'Mark done' }),
+  ).toBeTruthy();
+  // A real request still offers no way out but its answer.
+  const request = screen
+    .getByText('Build approval one')
+    .closest<HTMLElement>('[data-testid="attention-item"]')!;
+  expect(
+    within(request).queryByRole('button', { name: 'More actions' }),
+  ).toBeNull();
+});
+
+test('a request answered from the keyboard hands focus to the next one', async () => {
+  attention.items = [approval('one'), approval('two')];
+  const view = mount();
+  const row = (name: string) =>
+    screen
+      .getByText(name)
+      .closest<HTMLElement>('[data-testid="attention-item"]')!;
+  const control = (name: string) =>
+    row(name).querySelector<HTMLElement>('button:not(:disabled), a[href]')!;
+  control('Build approval one').focus();
+  expect(row('Build approval one').contains(document.activeElement)).toBe(true);
+  attention = { items: [approval('two')], pendingCount: 1 };
+  view.refresh();
+  expect(screen.queryByText('Build approval one')).toBeNull();
+  await waitFor(() =>
+    expect(document.activeElement).toBe(control('Build approval two')),
+  );
+});
+
+test('Mark done by keyboard moves on to the next row, and is not echoed as a message', async () => {
+  notifications = [
+    stored({ id: 'first', title: 'First report' }),
+    stored({ id: 'second', title: 'Second report' }),
+  ];
+  mount();
+  const menus = () => screen.getAllByRole('button', { name: 'More actions' });
+  const [first, second] = menus();
+  first!.focus();
+  fireEvent.click(first!);
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark done' }));
+  await waitFor(() => expect(menus()).toHaveLength(1));
+  await waitFor(() => expect(document.activeElement).toBe(second));
+  await act(async () => {
+    undoLatestAction();
+  });
+  expect(menus()).toHaveLength(2);
+});
+
 test('a failed read keeps the settings action and retries the scoped queries', () => {
   noticeError = new TypeError('Failed to fetch');
   noticesReadable = false;
@@ -2617,7 +2724,7 @@ test.each([
         previews = [{ id: 'notification-inbox', enabled: true }];
         mount();
         fireEvent.click(
-          screen.getByRole('tab', { name: 'Mentions, needs attention' }),
+          screen.getByRole('tab', { name: 'For you, needs attention' }),
         );
         expect(markPersonRead).not.toHaveBeenCalled();
         expect(
@@ -2650,6 +2757,79 @@ test.each([
     }
   },
 );
+test.each(['one list', 'split'])(
+  'somebody who joined with an invitation shows to the owner and opens people and access (%s)',
+  async (layout) => {
+    const id = 'c1000000-0000-4000-8000-000000000002';
+    const path = '/projects/atlas/settings?section=people';
+    const at = '2026-12-24T12:00:00.000Z';
+    personFeed = [
+      {
+        id,
+        source: 'project-membership',
+        category: 'member-joined',
+        title: 'Maya joined Atlas',
+        body: 'With an invitation link you sent.',
+        priority: 'normal',
+        status: 'delivered',
+        scheduledAt: null,
+        deliveredAt: at,
+        metadata: {
+          projectSlug: 'atlas',
+          envelope: {
+            v: 1,
+            source: { kind: 'system', subsystem: 'project-membership' },
+            audience: {
+              kind: 'principal',
+              principalId: 'human:local:owner',
+              projectId: 'project-atlas',
+            },
+            urgency: 'info',
+            target: { kind: 'path', path },
+            interrupt: 'silent',
+          },
+        },
+        createdAt: at,
+        updatedAt: at,
+      } as Notification,
+    ];
+    const open = vi
+      .spyOn(navigationStore, 'navigate')
+      .mockImplementation(() => {});
+    try {
+      if (layout === 'split') {
+        previews = [{ id: 'notification-inbox', enabled: true }];
+        mount();
+        fireEvent.click(
+          screen.getByRole('tab', { name: 'For you, needs attention' }),
+        );
+        expect(
+          screen.getByText('With an invitation link you sent.'),
+        ).toBeTruthy();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Open people and access' }),
+        );
+      } else {
+        mount();
+        fireEvent.click(
+          within(screen.getByRole('region', { name: 'For you' })).getByRole(
+            'button',
+            { name: /Maya joined Atlas, unread/ },
+          ),
+        );
+      }
+      expect(open).toHaveBeenCalledWith(path);
+      await waitFor(() =>
+        expect(markPersonRead).toHaveBeenCalledWith(
+          expect.objectContaining({ id }),
+        ),
+      );
+    } finally {
+      previews = [];
+      open.mockRestore();
+    }
+  },
+);
 describe('Notification inbox preview', () => {
   beforeEach(() => {
     previews = [{ id: 'notification-inbox', enabled: true }];
@@ -2676,29 +2856,6 @@ describe('Notification inbox preview', () => {
   });
   afterEach(() => {
     previews = [];
-  });
-
-  test('keeps quiet app updates reviewable in the Inbox preview', () => {
-    const id = toastStore.showToolActivity({
-      sessionId: 'session-1',
-      toolName: 'Build',
-      agentName: 'Builder',
-      conversationTitle: 'Release chat',
-      status: 'completed',
-    });
-    toastStore.present([id], 'quiet');
-    const view = mount();
-    const messages = within(
-      screen.getByRole('region', { name: 'Recent app messages' }),
-    );
-    expect(messages.getByText('Builder finished Build')).toBeTruthy();
-    expect(messages.getByText('Release chat')).toBeTruthy();
-    expect(messages.getByRole('button', { name: 'Review' })).toBeTruthy();
-    previews = [];
-    view.refresh();
-    expect(
-      screen.queryByRole('region', { name: 'Recent app messages' }),
-    ).toBeNull();
   });
 
   test('keeps the selected request on refresh, groups both feeds and restores the original page when disabled', () => {

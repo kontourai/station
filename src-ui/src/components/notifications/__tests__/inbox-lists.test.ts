@@ -1,0 +1,209 @@
+/** @vitest-environment jsdom */
+import {
+  type AttentionItem,
+  readAttentionItem,
+} from '@kontourai/station-contracts/attention';
+import type { Notification } from '@kontourai/station-contracts/notification';
+import { expect, test } from 'vitest';
+import { inboxColumns } from '../../../pages/inbox/useInboxColumns';
+import { inboxLists, linkedRequest } from '../inbox-lists';
+
+const at = (minute: number) =>
+  `2026-12-23T10:${String(minute).padStart(2, '0')}:00.000Z`;
+
+const approval = (id: string, extra: Partial<AttentionItem> = {}) =>
+  ({
+    id: `approval:${id}`,
+    kind: 'approval',
+    title: 'Run a command',
+    createdAt: at(1),
+    updatedAt: at(1),
+    source: { notificationId: id, notificationSource: 'approval-inbox' },
+    actions: [],
+    ...extra,
+  }) as AttentionItem;
+
+const failedChat = {
+  id: 'session-failed:t1',
+  kind: 'session-failed',
+  title: 'Compare the drafts',
+  createdAt: at(2),
+  updatedAt: at(2),
+  source: { threadId: 't1' },
+  openHref: '/?chat=t1',
+} as AttentionItem;
+
+const update = (
+  id: string,
+  category: string,
+  extra: Partial<Notification> = {},
+): Notification => ({
+  id,
+  source: 'turn-completion',
+  category,
+  title: id,
+  priority: 'normal',
+  status: 'delivered',
+  createdAt: at(3),
+  updatedAt: at(3),
+  ...extra,
+});
+
+const needs = (lists: ReturnType<typeof inboxLists>) =>
+  lists.needsYou.map(({ key, item }) => {
+    if (item.kind === 'request') return item.item.id;
+    return item.kind === 'update' ? item.update.id : key;
+  });
+
+test('requests lead, then what failed; finished work is apart', () => {
+  const lists = inboxLists(
+    [failedChat, approval('a1')],
+    [
+      update('done', 'turn-completed'),
+      update('job', 'job-failure', { source: 'scheduler' }),
+      update('stopped', 'turn-stopped'),
+    ],
+    false,
+  );
+  expect(needs(lists)).toEqual(['approval:a1', 'session-failed:t1', 'job']);
+  expect(lists.finished.map(({ item }) => item.id)).toEqual([
+    'done',
+    'stopped',
+  ]);
+});
+
+test('an entry of an unknown kind stands with what needs the person', () => {
+  const later = readAttentionItem({
+    ...failedChat,
+    id: 'later:1',
+    kind: 'later',
+    title: 'Something new',
+  } as never);
+  const lists = inboxLists([later, approval('a1')], [], true);
+  expect(needs(lists)).toEqual(['approval:a1', 'later:1']);
+  const asleep = { ...later, snoozedUntil: '2099-01-01T00:00:00.000Z' };
+  expect(inboxLists([asleep], [], true).snoozedItems).toEqual([asleep]);
+});
+
+test('finished work keeps its order when somebody opens an older entry', () => {
+  const lists = inboxLists(
+    [],
+    [
+      update('newer', 'turn-completed', { createdAt: at(8), updatedAt: at(8) }),
+      update('older', 'turn-completed', {
+        createdAt: at(4),
+        updatedAt: at(30),
+      }),
+    ],
+    false,
+  );
+  expect(lists.finished.map(({ item }) => item.id)).toEqual(['newer', 'older']);
+});
+
+test('a failed chat is listed once, not again for its stored update', () => {
+  const lists = inboxLists(
+    [failedChat],
+    [update('copy', 'turn-failed', { metadata: { threadId: 't1' } })],
+    false,
+  );
+  expect(needs(lists)).toEqual(['session-failed:t1']);
+  expect(lists.finished).toEqual([]);
+});
+
+test('a failure from before the counting stands apart, and setup is a notice', () => {
+  const lists = inboxLists(
+    [
+      { ...failedChat, earlier: true } as AttentionItem,
+      {
+        ...failedChat,
+        id: 'setup-incomplete:station',
+        kind: 'setup-incomplete',
+        source: { agentSlug: 'station' },
+      } as unknown as AttentionItem,
+    ],
+    [],
+    false,
+  );
+  expect(lists.needsYou).toEqual([]);
+  expect(lists.earlier.map(({ id }) => id)).toEqual(['session-failed:t1']);
+  expect(lists.standing.map(({ id }) => id)).toEqual([
+    'setup-incomplete:station',
+  ]);
+});
+
+test('snoozed entries leave both lists and stay findable', () => {
+  const later = '2099-01-01T00:00:00.000Z';
+  const lists = inboxLists(
+    [approval('a1', { snoozedUntil: later }), approval('a2')],
+    [
+      update('sleeping', 'turn-completed', {
+        status: 'pending',
+        scheduledAt: later,
+      }),
+    ],
+    true,
+  );
+  expect(needs(lists)).toEqual(['approval:a2']);
+  expect(lists.finished).toEqual([]);
+  expect(lists.snoozedItems.map(({ id }) => id)).toEqual(['approval:a1']);
+  expect(lists.snoozedNotifications.map(({ id }) => id)).toEqual(['sleeping']);
+});
+
+test('an exact link finds its request, or says which kind is gone', () => {
+  const items = [approval('a1')];
+  const link = (query: string) =>
+    linkedRequest(items, new URLSearchParams(query));
+  expect(link('approval=a1').item?.id).toBe('approval:a1');
+  expect(link('approval=gone')).toMatchObject({
+    key: 'approval:gone',
+    item: undefined,
+    missing: 'That approval request is no longer available.',
+  });
+  expect(link('pairing=gone').missing).toMatch(/pairing request/);
+  // Another Station resolves its own links.
+  expect(link('approval=a1&station=other')).toEqual({});
+  expect(link('')).toEqual({});
+});
+
+test("a chat's request is found by the engine's id, in that chat only", () => {
+  const reference = (threadId: string, requestId: string) => ({
+    threadId,
+    requestId,
+    requestEventId: `event-${requestId}`,
+  });
+  const asking = (threadId: string, inputReference?: unknown) =>
+    ({
+      ...approval('unused'),
+      id: `needs_input:${threadId}`,
+      kind: 'needs_input',
+      source: { threadId },
+      inputReference,
+    }) as unknown as AttentionItem;
+  const items = [
+    approval('a1', { requestReference: reference('chat-1', 'req-1') }),
+    approval('a2', { requestReference: reference('chat-2', 'req-1') }),
+    asking('chat-3', reference('chat-3', 'question')),
+    asking('chat-4'),
+  ];
+  const found = (query: string) =>
+    linkedRequest(items, new URLSearchParams(query)).item?.id;
+  expect(found('request=req-1&thread=chat-2')).toBe('approval:a2');
+  expect(found('request=question&thread=chat-3')).toBe('needs_input:chat-3');
+  // The entry can't name its request, but it is that chat's.
+  expect(found('request=other&thread=chat-4')).toBe('needs_input:chat-4');
+  // Another request of a chat whose entry does name one is not this one.
+  expect(found('request=other&thread=chat-3')).toBeUndefined();
+  expect(found('request=req-1&thread=chat-9')).toBeUndefined();
+});
+
+test.each([
+  [390, 1],
+  [859, 1],
+  [860, 2],
+  [1224, 2],
+  [1699, 2],
+  [1700, 3],
+  [1984, 3],
+])('a page %i px wide shows %i columns', (width, columns) => {
+  expect(inboxColumns(width)).toBe(columns);
+});

@@ -87,6 +87,7 @@ import {
 import { PluginLifecycleProposalService } from '../../services/plugins/plugin-lifecycle-proposals.js';
 import { ToolLibraryService } from '../../services/plugins/tool-library-service.js';
 import { sharedUntrustedContentLedger } from '../../services/plugins/untrusted-content-policy.js';
+import { FileAttentionCountingStore } from '../../services/projects/attention-counting-store.js';
 import {
   AttentionProjectionService,
   type PausedGateReviewAggregate,
@@ -1391,6 +1392,9 @@ export function configureRuntimeSupportServices(
       .connections.find((entry) => entry.id === id);
     return connected && { id: connected.id, name: connected.name };
   };
+  const attentionCounting = new FileAttentionCountingStore(
+    context.configLoader.getProjectHomeDir(),
+  );
   const attentionProjection = new AttentionProjectionService(
     notificationService,
     context.orchestrationService,
@@ -1471,6 +1475,7 @@ export function configureRuntimeSupportServices(
       errorCutOffWork: (threadId) =>
         context.orchestrationEventStore?.latestErrorCutOffWork(threadId) ??
         false,
+      failuresSince: () => attentionCounting.failuresSince(),
     },
   );
   return {

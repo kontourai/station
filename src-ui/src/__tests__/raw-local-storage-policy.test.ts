@@ -67,13 +67,13 @@ const ALLOWED_COMPUTED_KEY_FILES = new Set([
   'components/chat-dock/conversationContextBoundaryUiState.ts', // Boundary UI state is scoped by conversation id; `key` is module-private and every export takes the semantic id, never a raw key.
   'components/SplitPaneLayout.tsx', // Pane geometry is scoped by the caller-provided pane id.
   'components/split-pane-metrics.ts', // Shared pane restoration reads the same pane-id-scoped geometry key.
-  'contexts/ToastContext.tsx', // Recent messages use a module-private prefix plus Station scope; only bounded caller-approved recall text persists, never actions or raw diagnostics.
   'components/updates/usePostUpdateChangelog.ts', // Last observed installed app version (module-private `station.release-notes.last-version`), optionally suffixed by the connected server identity; presentation bookkeeping only, and the hook accepts a server identity, never a raw key.
   'core/remotePluginBundleConsent.ts', // Consent is scoped by the normalized remote plugin origin.
   'platform/native/deliveryFeed.ts', // The alert cursor is scoped by the feed's scope key; the prefix is module-private and only the default deps read or write it.
   'utils/activity-snooze-store.ts', // Authority-partitioned snooze map; storageKey is private and exported operations accept work-item identity and namespace, never a raw key.
   'utils/pending-chat-pins.ts', // Pins not yet confirmed by the Station, partitioned by verified authority. No caller-supplied storage keys.
   'utils/pending-chat-snoozes.ts', // Pending chat actions partitioned by verified authority. No caller-supplied storage keys.
+  'pages/inbox/remembered-project.ts', // The Inbox's last Project filter; one slug under a module-private, authority-scoped key.
   'utils/inbox-pin-store.ts', // Bounded, authority-partitioned pins with private storage keys.
   'views/home/home-card-sizes.ts', // How many rows and which charts each part of Home had last time, so the first paint keeps their room; six counts under 1000, two known chart names and when it last looked, no content. The prefix is module-private and every export takes the Station's address, never a raw key. Not a setting and never sent.
   'utils/home-card-dismissals.ts', // Which Home cards this device closed, kept per verified Station: the key is `[module-private prefix, authority namespace]` and never leaves the module, every export takes a semantic card id and namespace, and with no verified authority nothing is read or written. Bounded to five known card ids, not a setting and never sent to the server.

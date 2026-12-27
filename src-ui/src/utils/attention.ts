@@ -1,12 +1,16 @@
 import {
   isAcknowledgeableAttentionKind,
+  isEngineRequest,
   isNeedsYouAttentionItem,
   isPendingAttentionItem,
   type NeedsYouRead,
   needsYou,
 } from '@kontourai/station-contracts/attention';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
+import {
+  ENGINE_SESSION_BINDING_DEAD_CODE,
+  ENGINE_SIGN_IN_REQUIRED_CODE,
+} from '@kontourai/station-contracts/provider';
 import type {
   ApprovalAttentionItem,
   AttentionItem,
@@ -104,6 +108,24 @@ export function countPendingAttention(items: AttentionItem[]): number {
 /** Shared by the Inbox page, the bell list and the bell badge. */
 export function needsYouAttentionTotal(read: NeedsYouRead | undefined): number {
   return needsYou(read).requests;
+}
+
+/** Whether something that failed is among what `needsYouAttentionTotal` counts. */
+export function hasFailedAttention(
+  attention: Parameters<typeof needsYouAttentionTotal>[0],
+): boolean {
+  return (
+    (attention?.automationsNeedingYou ?? 0) > 0 ||
+    Boolean(
+      attention?.items?.some(
+        (item) =>
+          item.kind === 'session-failed' &&
+          isNeedsYouAttentionItem(item) &&
+          // Nothing failed there: it waits for a sign-in.
+          !isEngineRequest(item),
+      ),
+    )
+  );
 }
 
 /**
@@ -255,6 +277,12 @@ export function explainSessionFailure(
       signInEngine: item.engine,
     };
   }
+  if (item.failureCode === ENGINE_SESSION_BINDING_DEAD_CODE)
+    return {
+      cause:
+        'The engine lost its session for this chat. Send your message again to go on.',
+      details: item.body,
+    };
   const provider = describeProviderDefaultFailure(item.body ?? '', item.code);
   if (!provider) {
     if (

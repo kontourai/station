@@ -1,10 +1,18 @@
 import {
   type AttentionItem,
+  automationsNeedingPerson,
   isNeedsYouAttentionItem,
   isRequestOf,
   type SessionFailedAttentionItem,
 } from '@kontourai/station-contracts/attention';
-import { signInNeededName } from '../../utils/attention';
+import {
+  automationNeedsPerson,
+  type SchedulerJob,
+} from '@kontourai/station-contracts/scheduler';
+import { explainSessionFailure, signInNeededName } from '../../utils/attention';
+import { messageTime } from '../../utils/relativeTime';
+import { sessionFailureFacts } from '../../utils/sessionFailureFacts';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import type { HomeLaneItem } from '../../views/home/home-lane-model';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
 import type { WorkFactsById } from '../../views/home/work-facts';
@@ -14,6 +22,7 @@ import {
   type WorkStatusRung,
   workStatus,
 } from '../../views/home/work-status';
+import { jobLabel } from '../scheduler/jobName';
 
 /** What one waiting thing asks for, which decides its mark and its button. */
 export type NeedKind = 'sign-in' | 'approval' | 'answer' | 'waiting' | 'failed';
@@ -21,6 +30,8 @@ export type NeedKind = 'sign-in' | 'approval' | 'answer' | 'waiting' | 'failed';
 export interface Need {
   key: string;
   kind: NeedKind;
+  /** Interrupted, not broken: it can go on from where it was. */
+  interrupted?: boolean;
   title: string;
   /** Its Project, or what kind of thing it is. */
   place: string;
@@ -35,7 +46,12 @@ export interface Need {
   engine?: { id: string; name: string };
   /** What the bell says of it, which is also what a snooze puts off. */
   attention?: AttentionItem;
-  target: { work: HomeLaneItem } | { attention: AttentionItem };
+  target:
+    | { work: HomeLaneItem }
+    | { attention: AttentionItem }
+    | { automation: string }
+    /** Several things in one row, which the Inbox unfolds. */
+    | { inbox: true };
 }
 
 const ACTIONS: Record<NeedKind, string> = {
@@ -83,6 +99,7 @@ function workNeed(
   return {
     key: item.stableId,
     kind,
+    interrupted: status.rung === 'interrupted',
     title: item.title,
     place: workPlace(item),
     by: item.agentLabel,
@@ -98,6 +115,44 @@ function workNeed(
   };
 }
 
+/**
+ * Automations that stopped working. One is listed while Station keeps it
+ * paused after failures, or while it is on and its latest run failed. It
+ * leaves when a run works, or a person turns it off or, once paused, on again.
+ */
+export function automationNeeds(
+  jobs: readonly SchedulerJob[],
+  now: number,
+): Need[] {
+  return jobs.flatMap((job): Need[] => {
+    if (!automationNeedsPerson(job)) return [];
+    const failures = job.consecutiveFailures ?? 0;
+    const paused = job.pausedItself;
+    const at = epoch(paused?.at ?? job.lastRun);
+    const times = paused?.failures ?? failures;
+    return [
+      {
+        key: `automation:${job.provider}:${job.name}`,
+        kind: 'failed',
+        title: paused
+          ? `${jobLabel(job)} paused itself`
+          : times > 1
+            ? `${jobLabel(job)} failed ${times} times in a row`
+            : `${jobLabel(job)} failed`,
+        place: 'Automation',
+        what: paused
+          ? `${times} runs in a row failed`
+          : at
+            ? `Last tried ${messageTime(at, now)}`
+            : undefined,
+        at,
+        action: ACTIONS.failed,
+        target: { automation: job.name },
+      },
+    ];
+  });
+}
+
 const ATTENTION_WORDS: Partial<Record<AttentionItem['kind'], string>> = {
   'device-pairing': 'A device asks for access',
   'tool-request': 'An agent asks for a tool',
@@ -110,6 +165,16 @@ const ATTENTION_WORDS: Partial<Record<AttentionItem['kind'], string>> = {
   'automation-stopped': 'Paused itself after failures',
   needs_input: 'Needs an answer',
   'task-question': 'Needs an answer',
+  'follow-up-due': 'Follow-up due',
+};
+
+const KIND_OF_ATTENTION: Partial<Record<AttentionItem['kind'], NeedKind>> = {
+  needs_input: 'answer',
+  'task-question': 'answer',
+  'automation-stopped': 'failed',
+  'session-failed': 'failed',
+  'follow-up-due': 'waiting',
+  notice: 'waiting',
 };
 
 /** The request to sign an engine in again; it stands for every chat it stopped. */
@@ -136,6 +201,7 @@ export const signInChats = (
 function attentionNeed(
   item: AttentionItem,
   projectNames: ReadonlyMap<string, string>,
+  now: number,
 ): Need {
   if (isSignInNeeded(item)) {
     const name = signInNeededName(item);
@@ -151,24 +217,56 @@ function attentionNeed(
       target: { attention: item },
     };
   }
-  const kind =
-    item.kind === 'needs_input' || item.kind === 'task-question'
-      ? 'answer'
-      : item.kind === 'automation-stopped'
-        ? 'failed'
-        : 'approval';
+  const cutOff = item.kind === 'needs_input' && item.interrupted;
+  const kind = cutOff ? 'failed' : (KIND_OF_ATTENTION[item.kind] ?? 'approval');
   const place = item.projectSlug && projectNames.get(item.projectSlug);
-  const what = ATTENTION_WORDS[item.kind] ?? 'Waiting for you';
+  const what = cutOff
+    ? 'Interrupted when Station restarted'
+    : item.kind === 'session-failed'
+      ? // When a limit resets and how often it failed come before the cause.
+        [
+          ...(item.earlierFailureCount ? [] : [WORK_STATUS_WORDS.failed]),
+          ...sessionFailureFacts(item, now),
+          explainSessionFailure(item).cause,
+        ].join(' · ')
+      : item.kind === 'notice' && item.body
+        ? item.body
+        : (ATTENTION_WORDS[item.kind] ?? 'Waiting for you');
   return {
     key: `attention:${item.id}`,
     kind,
+    interrupted: Boolean(cutOff),
     title: item.title,
     place: place || what,
     ...(place ? { what } : {}),
     at: epoch(item.updatedAt),
-    action: ACTIONS[kind],
+    action: cutOff ? 'Continue' : ACTIONS[kind],
     attention: item,
     target: { attention: item },
+  };
+}
+
+/** Entries as rows by themselves, for a list that has no chats of its own. */
+export function attentionNeeds(
+  items: readonly AttentionItem[],
+  projectNames: ReadonlyMap<string, string>,
+  now: number,
+): Need[] {
+  return items
+    .filter(isNeedsYouAttentionItem)
+    .map((item) => attentionNeed(item, projectNames, now));
+}
+
+/** The chats one restart cut off, which count as one thing. */
+export function restartNeed(
+  items: readonly AttentionItem[],
+): Pick<Need, 'kind' | 'interrupted' | 'title' | 'place' | 'at'> {
+  return {
+    kind: 'failed',
+    interrupted: true,
+    title: `${items.length} chats were interrupted when Station restarted`,
+    place: 'Nothing you wrote is lost',
+    at: epoch(items[0]?.updatedAt),
   };
 }
 
@@ -185,11 +283,14 @@ export function collectNeeds({
   lanes,
   workFacts,
   attention,
+  jobs = [],
   projectNames,
 }: {
   lanes: Pick<HomeWorkLanes, 'needsYou' | 'snoozed' | 'now'>;
   workFacts?: WorkFactsById;
   attention?: readonly AttentionItem[];
+  /** The automations this person may see. */
+  jobs?: readonly SchedulerJob[];
   projectNames: ReadonlyMap<string, string>;
 }): Need[] {
   const { now } = lanes;
@@ -207,9 +308,16 @@ export function collectNeeds({
     !isSignInNeeded(request) &&
     (request.kind === 'task-question') === (item.kind === 'task') &&
     isRequestOf(request, workRequestIds(item, workFacts?.get(item.id)));
-  return asks
+  const restarts = new Map<string, AttentionItem[]>();
+  for (const item of asks)
+    if (item.restart)
+      restarts.set(item.restart, [...(restarts.get(item.restart) ?? []), item]);
+  const together = [...restarts].filter(([, items]) => items.length > 1);
+  const grouped = new Set(together.flatMap(([, items]) => items));
+  const rows = asks
+    .filter((item) => !grouped.has(item))
     .map((item) => {
-      const need = attentionNeed(item, projectNames);
+      const need = attentionNeed(item, projectNames, now);
       const owner = work.find((one) => isOf(item, one));
       // Two requests of one chat are two things, each in its own words.
       const chat =
@@ -223,12 +331,21 @@ export function collectNeeds({
             title: chat.title,
             place: workPlace(chat),
             by: chat.agentLabel,
-            what: ATTENTION_WORDS[item.kind] ?? need.what,
+            what: need.what ?? need.place,
             target: { work: chat },
           }
         : need;
-    })
-    .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+    });
+  return [
+    ...rows,
+    ...together.map(([restart, items]) => ({
+      ...restartNeed(items),
+      key: `restart:${restart}`,
+      action: 'Open',
+      target: { inbox: true as const },
+    })),
+    ...automationNeeds(automationsNeedingPerson(jobs, attention), now),
+  ].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }
 
 /** The chats that wait on other Stations, by Station. */

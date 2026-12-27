@@ -4,7 +4,9 @@ import {
   MODEL_PROVIDER_AMBIGUOUS_CLAUSE,
   MODEL_PROVIDER_AMBIGUOUS_CODE,
 } from '@kontourai/station-contracts/model-provider-ambiguous';
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
+import { openBellPanel } from '../../components/notifications/bell-panel';
 import {
   type StationStateScope,
   stationStateKey,
@@ -194,20 +196,18 @@ function agentLabel(
 function describeTurnOutcome(
   who: string,
   outcome: TurnAttentionOutcome,
-  reason?: string,
 ): string {
-  const why = plainTextSnippet(reason, REASON_MAX);
   switch (outcome) {
     case 'finished':
       return `${who} finished`;
     case 'replied':
       return `${who} replied on its own`;
     case 'failed':
-      return why ? `${who} failed: ${why}` : `${who} failed`;
+      return `${who} failed`;
     case 'reply-failed':
-      return why ? `${who}'s reply failed: ${why}` : `${who}'s reply failed`;
+      return `${who}'s reply failed`;
     case 'stopped':
-      return why ? `${who} stopped: ${why}` : `${who} stopped`;
+      return `${who} stopped`;
   }
 }
 
@@ -254,7 +254,7 @@ function isOwnStop(key: string, turnId: string, chatKey?: string): boolean {
   return chat?.stopPending === true || chat?.stopSettledTurnId === turnId;
 }
 
-/** The toasts of chats not on screen yet, by toast id. */
+/** The chats a notice still speaks for, by the thread that ended. */
 const unread = new Map<string, { chatKey: string; threadId: string }>();
 let stopWatching: (() => void) | undefined;
 
@@ -272,24 +272,22 @@ function onScreen({
   });
 }
 
-/** A toast about a chat the person has opened, or come back to, is read. */
+/** A chat the person has opened, or come back to, leaves the notice about it. */
 function dismissRead(): void {
-  const showing = new Set(toastStore.getSnapshot().map(({ id }) => id));
-  for (const [id, chat] of [...unread]) {
-    if (showing.has(id) && !onScreen(chat)) continue;
-    unread.delete(id);
-    if (showing.has(id)) toastStore.dismiss(id);
-  }
-  if (unread.size > 0) return;
+  toastStore.settleTurns((threadId) => {
+    const chat = unread.get(threadId);
+    if (!chat || !onScreen(chat)) return false;
+    unread.delete(threadId);
+    return true;
+  });
+  if (toastStore.hasTurns()) return;
+  unread.clear();
   stopWatching?.();
   stopWatching = undefined;
 }
 
-function dismissOnceRead(
-  id: string,
-  chat: { chatKey: string; threadId: string },
-): void {
-  unread.set(id, chat);
+function dismissOnceRead(chat: { chatKey: string; threadId: string }): void {
+  unread.set(chat.threadId, chat);
   if (stopWatching) return;
   const stopChats = subscribeForegroundChat(dismissRead);
   globalThis.document?.addEventListener('visibilitychange', dismissRead);
@@ -327,12 +325,15 @@ function show(terminal: TurnTerminal & { turnId: string }): void {
     navigationStore.setActiveChat(navigateTo);
     showChatPageOrDock(() => navigationStore.setDockState(true));
   };
-  const id = toastStore.showTurnActivity({
+  toastStore.showTurnActivity({
+    openAll: () => {
+      if (!openBellPanel()) navigationStore.navigate(INBOX_PATH);
+    },
     sessionId: terminal.threadId,
     message:
       terminal.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
         ? `${who} couldn’t start: ${MODEL_PROVIDER_AMBIGUOUS_CLAUSE}`
-        : describeTurnOutcome(who, outcome, terminal.reason),
+        : describeTurnOutcome(who, outcome),
     ...(terminal.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
       ? {
           metadata: {
@@ -352,11 +353,16 @@ function show(terminal: TurnTerminal & { turnId: string }): void {
       undefined,
       chat?.messages ?? [],
     ),
-    detail: answered ? plainTextSnippet(terminal.text) : undefined,
+    // What it answered, or why it did not. The refusal has a way out of its own.
+    detail: answered
+      ? plainTextSnippet(terminal.text)
+      : terminal.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
+        ? undefined
+        : plainTextSnippet(terminal.reason, REASON_MAX),
     failed: !answered,
     onNavigate: open,
   });
-  dismissOnceRead(id, { chatKey, threadId: terminal.threadId });
+  dismissOnceRead({ chatKey, threadId: terminal.threadId });
 }
 
 /**

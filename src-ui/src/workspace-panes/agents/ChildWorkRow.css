@@ -224,7 +224,8 @@
   background: var(--k-negative);
   color: var(--k-status-contrast);
 }
-.child-work-row__stop .chat-input__stop-btn:disabled {
+.child-work-row__stop
+  .chat-input__stop-btn:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.55;
   cursor: default;
 }

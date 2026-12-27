@@ -31,6 +31,10 @@
   background: color-mix(in oklab, var(--k-caution) 16%, transparent);
   color: var(--k-caution);
 }
+.need-row__mark[data-kind="failed"] {
+  background: var(--k-negative-soft);
+  color: var(--k-negative);
+}
 .need-row__mark[data-kind="calm"] {
   background: color-mix(in oklab, var(--st-accent) 12%, transparent);
   color: var(--st-accent);
@@ -91,4 +95,52 @@
     -webkit-box-orient: vertical;
     white-space: normal;
   }
+}
+
+.need-row[data-selected] {
+  position: relative;
+  background: var(--k-active-soft);
+}
+/* The row above says what they wait for; these are its parts. */
+.need-row[data-member] > .need-row__mark {
+  visibility: hidden;
+}
+/* The Inbox marks what waits as its other entries do. */
+.needs-list
+  .need-row__mark:is([data-kind="interrupted"], [data-kind="waiting"]) {
+  background: color-mix(in oklab, var(--st-accent) 12%, transparent);
+  color: var(--st-accent);
+}
+
+/* Which entry stands beside the list, said by more than its colour. */
+.need-row[data-selected]::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--k-space-1);
+  background: var(--k-brand);
+  content: "";
+}
+
+/* Marked done, as tall as the row it stands for, words where they stood. */
+.need-row__undone {
+  justify-content: space-between;
+  padding-inline-start: calc(var(--k-space-4) + 2rem + var(--k-space-3));
+  color: var(--k-text-muted);
+}
+
+/* It leaves in seconds, so it is never a small target. */
+:is(.need-row__undone, .finished-row__undone) > .button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+.needs-list,
+.needs-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.needs-list > li + li {
+  border-block-start: var(--k-border-thin) solid var(--k-line);
 }

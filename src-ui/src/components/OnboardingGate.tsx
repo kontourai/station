@@ -314,7 +314,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           "Couldn't restart the local Station. Check the connection, then try again.",
         tone: 'error',
         duration: 0,
-        recallText: 'The local Station could not restart.',
         actions: [
           {
             label: 'Retry',

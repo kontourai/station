@@ -206,11 +206,8 @@ describe('Notifications inbox: a paired-Station item offers no local reply', () 
     renderPage();
     const local = row('attention-item', 'Local task needs input');
     expect(
-      within(local).getByText('Open the session to answer this request.'),
-    ).toBeTruthy();
-    expect(
       within(local)
-        .getByRole('link', { name: 'Open session' })
+        .getByRole('link', { name: 'Open chat' })
         .getAttribute('href'),
     ).toBe(localItem().openHref);
     expect(within(local).queryByRole('textbox')).toBeNull();

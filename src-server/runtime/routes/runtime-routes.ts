@@ -18239,6 +18239,13 @@ export function configureRuntimeRoutes(
               : [],
           );
         },
+        workFollowUp,
+        visibleAutomations: isPersonalHost
+          ? createSchedulerReadProjection(schedulerService, {
+              mayReadAutomationJob: agentSchedule.mayReadAutomationJob,
+              mayReadAutomationRun: agentSchedule.mayReadAutomationRun,
+            }).visibleJobs
+          : undefined,
         operatorSessionCurrent: (request, credential) => {
           const secret = parseOperatorSessionCookie(
             request.headers.get('cookie') ?? undefined,

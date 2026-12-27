@@ -6,6 +6,8 @@ import { Button } from '../Button';
 import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
 import { QuestionGlyph, ShieldGlyph, WarningGlyph } from '../icons/Glyph';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
+import { LiveStatusGlyph } from '../status/LiveStatusGlyph';
+import { ListRow } from './ListRow';
 import type { Need, NeedKind } from './needs-model';
 import { WorkDraft } from './WorkDraft';
 import { WorkEntry } from './WorkEntry';
@@ -17,14 +19,22 @@ const GLYPHS: Record<NeedKind, () => ReactNode> = {
   approval: () => <ShieldGlyph />,
   answer: () => <QuestionGlyph />,
   waiting: () => <QuestionGlyph />,
-  failed: () => <WarningGlyph />,
+  // The chat list's sign for it.
+  failed: () => <LiveStatusGlyph kind="failed" />,
 };
 
 /** The mark of what a waiting thing asks for; its words say the same. */
-export function NeedMark({ kind }: { kind: NeedKind }) {
+export function NeedMark({
+  kind,
+  interrupted,
+}: Pick<Need, 'kind' | 'interrupted'>) {
   return (
-    <span className="need-row__mark" data-kind={kind} aria-hidden="true">
-      {GLYPHS[kind]()}
+    <span
+      className="need-row__mark"
+      data-kind={interrupted ? 'interrupted' : kind}
+      aria-hidden="true"
+    >
+      {interrupted ? <WarningGlyph /> : GLYPHS[kind]()}
     </span>
   );
 }
@@ -40,6 +50,10 @@ export function NeedRow({
   onOpen,
   onSnooze,
   menuItems = [],
+  expanded,
+  selected,
+  onSelect,
+  member = false,
 }: {
   need: Need;
   now: number;
@@ -48,6 +62,14 @@ export function NeedRow({
   onSnooze?: (need: Need, wakeAt: number) => void;
   /** What else can be done with it from here, such as Mark done. */
   menuItems?: readonly RowMenuItem[];
+  /** Set when the button unfolds what the row stands for. */
+  expanded?: boolean;
+  /** Whether this row's entry is the one shown beside the list. */
+  selected?: boolean;
+  /** Where a page shows entries beside the list: the words pick this one. */
+  onSelect?: () => void;
+  /** Unfolded from the row above it, which already carries their mark. */
+  member?: boolean;
 }) {
   const { target } = need;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -72,8 +94,15 @@ export function NeedRow({
     </>
   );
   return (
-    <li className="need-row" {...gesture}>
-      <NeedMark kind={need.kind} />
+    <ListRow
+      className="need-row"
+      member={member}
+      selected={selected}
+      menuItems={menuItems}
+      onSnoozeMenu={() => setMenuOpen(true)}
+      gesture={gesture}
+    >
+      <NeedMark kind={need.kind} interrupted={need.interrupted} />
       {'work' in target ? (
         <WorkEntry
           item={target.work}
@@ -89,7 +118,8 @@ export function NeedRow({
         <button
           type="button"
           className="need-row__text"
-          onClick={() => onOpen(need)}
+          aria-current={selected || undefined}
+          onClick={() => (onSelect ? onSelect() : onOpen(need))}
         >
           {text}
         </button>
@@ -118,12 +148,13 @@ export function NeedRow({
         <Button
           size="sm"
           className="need-row__do"
+          aria-expanded={expanded}
           aria-label={`${need.action}: ${need.title}`}
           onClick={() => onOpen(need)}
         >
           {need.action}
         </Button>
       )}
-    </li>
+    </ListRow>
   );
 }

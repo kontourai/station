@@ -38,7 +38,6 @@ const DECISION_SURFACE_SELECTOR = [
   '.input-reply',
   '.agent-schedule-card',
   '.share-answer__pairing',
-  '.toast-card--approval',
 ].join(', ');
 
 /**

@@ -1,7 +1,8 @@
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
+import { useInboxSwipes } from '../../hooks/useInboxSwipes';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { useSheetGesturesPreview } from '../../hooks/useSheetGesturesPreview';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
+import { keepFocusAfterRemoval } from '../../lib/focusAfterRemoval';
 import { formatNotificationTime } from '../../utils/notifications';
 import { SNOOZE_ACTION_LABEL } from '../inbox-row/snooze-presets';
 import { type InboxMark, InboxMarkTile } from './inboxPresentation';
@@ -37,10 +38,16 @@ export function NotificationHistoryRow({
   useEffect(() => {
     if (focused) content.current?.focus();
   }, [focused]);
+  useLayoutEffect(() => {
+    const row = content.current?.closest<HTMLElement>(
+      '.notification-history__row',
+    );
+    return () => keepFocusAfterRemoval(row ?? null);
+  }, []);
   const exit = useRef<Animation | null>(null);
   const snooze = items.find((item) => item.id.startsWith('snooze-'));
   const dismiss = items.find((item) => item.id === 'dismiss');
-  const gestures = useSheetGesturesPreview();
+  const gestures = useInboxSwipes();
   const enabled = mobile && gestures && Boolean(snooze || dismiss);
   const swipe = useSwipeActions(enabled, {
     actionWidth: snooze && dismiss ? 152 : 88,

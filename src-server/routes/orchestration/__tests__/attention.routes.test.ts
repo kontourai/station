@@ -54,6 +54,48 @@ describe('Attention Routes', () => {
     expect(list).toHaveBeenCalledOnce();
   });
 
+  test('GET / counts the automations this person may see that need them', async () => {
+    const list = vi.fn().mockResolvedValue({
+      pendingCount: 0,
+      items: [],
+      needsYouCount: 0,
+    });
+    const job = (name: string, state: object) => ({
+      name,
+      provider: 'built-in',
+      enabled: true,
+      ...state,
+    });
+    const read = async (visibleAutomations: () => Promise<unknown[]>) =>
+      (
+        await json(
+          await createAttentionRoutes({ list } as never, {
+            visibleAutomations: visibleAutomations as never,
+          }).request('/'),
+        )
+      ).data;
+    const counted = await read(async () => [
+      job('failed three times', { consecutiveFailures: 3 }),
+      job('paused itself', {
+        enabled: false,
+        pausedItself: { at: '2026-12-23T10:00:00.000Z', failures: 5 },
+      }),
+      job('works', { consecutiveFailures: 0 }),
+      job('failed, then turned off', {
+        enabled: false,
+        consecutiveFailures: 2,
+      }),
+      // Its runs are hidden from this person, so nothing says it failed.
+      job('hidden runs', {}),
+    ]);
+    expect(counted.automationsNeedingYou).toBe(2);
+
+    const unread = await read(async () => {
+      throw new Error('schedule unavailable');
+    });
+    expect(unread).toEqual({ pendingCount: 0, items: [], needsYouCount: 0 });
+  });
+
   test('#2323 S5 review M6: GET / tells the projection whether the viewer is the operator, and fails closed without a resolver', async () => {
     const list = vi.fn().mockResolvedValue({ pendingCount: 0, items: [] });
     await createAttentionRoutes({ list } as never, {
@@ -506,7 +548,8 @@ describe('revision-bound Inbox completion and viewer counts', () => {
     expect(acknowledged.status).toBe(200);
     const reader = (await json(await app.request('/'))).data;
     expect(reader).toMatchObject({
-      needsYouCount: 2,
+      // Two questions and the failed chat.
+      needsYouCount: 3,
       pendingCount: 3,
       items: expect.arrayContaining([
         expect.objectContaining({
@@ -527,7 +570,7 @@ describe('revision-bound Inbox completion and viewer counts', () => {
         expect.objectContaining({ id: 'session-failed:failed-chat' }),
       ]),
     });
-    expect(reader.needsYouCountByProject).toEqual({ public: 1 });
+    expect(reader.needsYouCountByProject).toEqual({ public: 2 });
     const readerIds = reader.items.map((row: { id: string }) => row.id);
     expect(readerIds).toHaveLength(5);
     expect(readerIds).not.toContain('needs_input:private-question');
@@ -539,8 +582,8 @@ describe('revision-bound Inbox completion and viewer counts', () => {
         }),
       )
     ).data;
-    expect(operator.needsYouCount).toBe(6);
-    expect(operator.needsYouCountByProject).toEqual({ public: 3, private: 1 });
+    expect(operator.needsYouCount).toBe(7);
+    expect(operator.needsYouCountByProject).toEqual({ public: 4, private: 1 });
     expect(operator.items).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -593,7 +636,7 @@ describe('revision-bound Inbox completion and viewer counts', () => {
     const initial = (await json(await app.request('/'))).data;
     expect(initial).toMatchObject({
       pendingCount: 1,
-      needsYouCount: 0,
+      needsYouCount: 1,
       items: [
         expect.objectContaining({
           title: 'Shared report chat',

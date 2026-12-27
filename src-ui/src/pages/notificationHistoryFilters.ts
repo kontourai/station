@@ -66,7 +66,7 @@ export function filterNotificationHistory(
       (item) =>
         projectMatches(item.projectSlug) &&
         searchMatches([
-          attentionKindLabel(item.kind),
+          attentionKindLabel(item),
           item.kind,
           item.title,
           item.body,

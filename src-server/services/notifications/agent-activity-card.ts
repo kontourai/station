@@ -19,6 +19,7 @@ import {
 } from '@kontourai/station-contracts/native-push';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import {
+  isRecordedInterruption,
   SESSION_STATUS_WORDS,
   type SessionAttentionSubject,
   sessionAttentionDisposition,
@@ -41,6 +42,8 @@ export type AgentActivityPhase =
  * keep its counts right.
  */
 const CUT_OFF_STATUS = SESSION_STATUS_WORDS.cutOff;
+/** Row label for work a restart cut off; its wire phase is `waiting_for_input`. */
+const INTERRUPTED_STATUS = SESSION_STATUS_WORDS.interrupted;
 
 /** The plugin's `ActivityPhase.status` row labels (matched exactly on the phone). */
 const PHASE_STATUS: Record<AgentActivityPhase, string> = {
@@ -156,7 +159,8 @@ export function agentActivityPhaseFor(
       ? 'running'
       : 'completed';
   }
-  if (!facts.isLoaded) return null;
+  // Cut-off work has no attached runtime after a restart: that is the news.
+  if (!facts.isLoaded && !isRecordedInterruption(facts)) return null;
   if (disposition.state === 'awaiting') {
     if (disposition.via === 'needs_input') return 'waiting_for_input';
     if (disposition.via === 'review_pending') return 'waiting_for_approval';
@@ -189,6 +193,8 @@ export interface AgentActivitySnapshot {
   quietFinish?: true;
   /** Done, but the latest reply stopped at the output limit (`AgentActivitySessionFacts.cutOff`). */
   cutOff?: true;
+  /** Cut off by a restart; nobody is asking anything. Leaves like a finish. */
+  interrupted?: true;
 }
 
 /** One alertable entry: an approval/input request, or a recent finish. */
@@ -204,6 +210,8 @@ export interface AgentActivityAlertEntry {
   enteredAt: number;
   /** A `completed` entry whose latest reply stopped at the output limit. */
   cutOff?: true;
+  /** Work a restart cut off (`AgentActivitySnapshot.interrupted`). */
+  interrupted?: true;
 }
 
 /** A session a tap opens: sent only when both parts pass the contract grammar. */
@@ -306,7 +314,9 @@ function isCutOff(entry: {
 function statusLabel(entry: {
   phase: AgentActivityPhase;
   cutOff?: true;
+  interrupted?: true;
 }): string {
+  if (entry.interrupted) return INTERRUPTED_STATUS;
   return isCutOff(entry) ? CUT_OFF_STATUS : PHASE_STATUS[entry.phase];
 }
 
@@ -325,7 +335,8 @@ export function buildAgentActivityCard(input: {
   const { now, stationId } = input;
   const eligible = input.sessions.filter(
     (session) =>
-      !finished(session.phase) || now - session.enteredAt <= FINISHED_WINDOW_MS,
+      !(finished(session.phase) || session.interrupted) ||
+      now - session.enteredAt <= FINISHED_WINDOW_MS,
   );
   const ordered = [...eligible].sort(
     (a, b) =>
@@ -333,7 +344,9 @@ export function buildAgentActivityCard(input: {
       b.enteredAt - a.enteredAt ||
       a.sessionId.localeCompare(b.sessionId),
   );
-  const activeCount = eligible.filter((s) => !finished(s.phase)).length;
+  const activeCount = eligible.filter(
+    (s) => !finished(s.phase) && !s.interrupted,
+  ).length;
   const attentionCount = eligible.filter((s) => needsUser(s.phase)).length;
   const active = activeCount > 0;
   const rows = ordered
@@ -385,6 +398,7 @@ export function buildAgentActivityCard(input: {
         project: clean(s.project, PROJECT_MAX),
         enteredAt: s.enteredAt,
         ...(isCutOff(s) ? { cutOff: true as const } : {}),
+        ...(s.interrupted ? { interrupted: true as const } : {}),
       };
     });
   return {
@@ -418,9 +432,11 @@ export function agentActivityAlertFields(
         ? { alert_allowedDecisions: first.allowedDecisions.join(',') }
         : {}),
       alert_title: clean(
-        isCutOff(first)
-          ? CUT_OFF_ALERT_TITLE
-          : (ALERT_TITLE[first.phase] ?? 'Agent activity'),
+        first.interrupted
+          ? 'Work interrupted'
+          : isCutOff(first)
+            ? CUT_OFF_ALERT_TITLE
+            : (ALERT_TITLE[first.phase] ?? 'Agent activity'),
         ALERT_TITLE_MAX,
       ),
       alert_body: clean(
@@ -431,8 +447,9 @@ export function agentActivityAlertFields(
     };
   }
   const attention = entries.filter((e) => needsUser(e.phase)).length;
-  const title =
-    attention === entries.length
+  const title = entries.every((e) => e.interrupted)
+    ? `${entries.length} chats were interrupted`
+    : attention === entries.length
       ? `${entries.length} agents need you`
       : attention === 0 && !entries.some(isCutOff)
         ? `${entries.length} agents finished`
