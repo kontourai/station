@@ -1,0 +1,41 @@
+{
+  "revision": "efdffc6c8ba3427836998ded2ceff73b14b7832b",
+
+  "notes": [
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"One section more, on opening the packaged app's Home and late pages. The sections these pages point to, on relay links, the Project pilot and the verification limits, did not change.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/design/connection-broker.md","note":"One section more, on opening the packaged app's Home and late pages. The sections these pages point to, on relay links, the Project pilot and the verification limits, did not change.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"One section more, on opening the packaged app's Home and late pages. The sections these pages point to, on relay links, the Project pilot and the verification limits, did not change.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"One section more, on opening the packaged app's Home and late pages. The sections these pages point to, on relay links, the Project pilot and the verification limits, did not change.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/testing.md","note":"One section more, on opening the packaged app's Home and late pages. The sections these pages point to, on relay links, the Project pilot and the verification limits, did not change.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"One section more, on opening the packaged app's Home and late pages. The sections these pages point to, on relay links, the Project pilot and the verification limits, did not change.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"One table row now says that the daily-driver workflow can also run only the packaged macOS app's start by hand. The sections these pages point to did not change.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"One table row now says that the daily-driver workflow can also run only the packaged macOS app's start by hand. The sections these pages point to did not change.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"One table row now says that the daily-driver workflow can also run only the packaged macOS app's start by hand. The sections these pages point to did not change.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"One table row now says that the daily-driver workflow can also run only the packaged macOS app's start by hand. The sections these pages point to did not change.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"One table row now says that the daily-driver workflow can also run only the packaged macOS app's start by hand. The sections these pages point to did not change.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"One table row now says that the daily-driver workflow can also run only the packaged macOS app's start by hand. The sections these pages point to did not change.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"One table row now says that the daily-driver workflow can also run only the packaged macOS app's start by hand. The sections these pages point to did not change.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"One lane more, packaged-start, and the packaged lanes are now marked in the list. The lanes these pages describe run as before.","inputs":["scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"One lane more, packaged-start, and the packaged lanes are now marked in the list. The lanes these pages describe run as before.","inputs":["scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"One lane more, packaged-start, and the packaged lanes are now marked in the list. The lanes these pages describe run as before.","inputs":["scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"One job more, started only by hand; it skips the weekly jobs, whose steps did not change. The page now says so.","inputs":[".github/workflows/daily-driver.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"One case more, on the job that opens the packaged macOS app. The contracts this page describes did not change.","inputs":["scripts/__tests__/ci-workflow-contract.test.ts"]}
+  ]
+}

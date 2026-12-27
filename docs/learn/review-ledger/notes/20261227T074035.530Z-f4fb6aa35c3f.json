@@ -1,0 +1,7 @@
+{
+  "revision": "efdffc6c8ba3427836998ded2ceff73b14b7832b",
+
+  "notes": [
+    {"path":"docs/guides/native-shell-verification.md","note":"Read the changed part against the workflow, the lane list and the new lane: how to start it, what it opens, what it keeps and what it does not prove.","inputs":["docs/guides/native-shell-verification.md"]}
+  ]
+}
