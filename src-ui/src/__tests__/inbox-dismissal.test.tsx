@@ -529,8 +529,9 @@ describe('inbox dismissal through the rendered panel', () => {
       act(() =>
         offerUndoableAction({
           key: 'board:daily-brief',
-          message: 'Board deleted',
-          restoredMessage: 'Restored Daily brief',
+          pendingMessage: 'Deleting Daily brief…',
+          message: 'Deleted Daily brief',
+          restoredMessage: 'Kept Daily brief',
           commit,
           failureMessage: 'Could not delete the Board.',
           onUndo,

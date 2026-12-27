@@ -219,7 +219,7 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
 
       const offer = toastStore
         .getSnapshot()
-        .find((toast) => toast.message === 'Marked done');
+        .find((toast) => toast.message === 'Marking done…');
       expect(offer).toBeDefined();
       // The application's persistent notification rail exposes the notice
       // even after the bell closes.
@@ -231,6 +231,7 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
       expect(dismiss).toHaveBeenCalledWith(
         { kind: 'notification', id: 'notif-1', revision: 3 },
         expect.anything(),
+        { keepalive: true },
       );
     } finally {
       vi.useRealTimers();
