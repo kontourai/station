@@ -8310,6 +8310,11 @@ names the kinds this client knows (`failureKinds`). `installed` says that an
 installer which ended badly installed its program all the same. The preview list drops
 a `transitional` entry, which a host keeps only for older clients.
 
+`useGitHubTool(scope)` returns `{ query, change }` for GitHub's own tool on the
+Station's computer: whether it is there, how far a download is, and why the last
+one failed. `change` takes `{ method: 'POST' | 'DELETE', number }` with the
+`number` that was read. It reads null for anyone but the Station operator.
+
 The installer hook reads the reviewed command, its last terminal and what that
 one printed. Given the installation's record as its third argument it reads
 again while that is about this engine, and once more when it is over. Terminal

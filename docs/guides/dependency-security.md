@@ -15,6 +15,13 @@ remain in place. Registry disclosure is not a source-test failure.
 The central [scheduled scan](../../.github/workflows/dependency-advisory.yml)
 runs all six npm full/production views and both Cargo locks every six hours
 and on explicit dispatch. The native step runs even after an npm finding.
+The same run asks whether the `gh` that Station fetches for people without it
+(`scripts/github-tool-advisory.mjs`) is named in one of
+[GitHub's published notices](https://github.com/cli/cli/security/advisories).
+If it is, `VERSION`, sizes and checksums in
+[`github-tool.ts`](../../src-server/services/setup/github-tool.ts) need a newer
+release; Station replaces the copy it fetched after its next update.
+
 A failure opens or updates **Main pipeline red: Repo: Dependency advisory**
 through [Main: Health](../../.github/workflows/main-health.yml), assigned to
 `@briananderson1222`, the dependency-policy CODEOWNER. The issue links the exact

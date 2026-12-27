@@ -858,6 +858,28 @@ else, an Agent included, is refused.
 repositories in it, or inside one, on a computer without Git. It never names
 the folder above. Git is installed as `POST /acp/installation` with the id `git`.
 
+## GitHub's own tool, fetched by Station
+
+`/api/github-tool` answers and fetches GitHub's `gh` for a computer without it.
+Only the Station operator in person who may run commands on this computer gets an
+answer; everybody else, an Agent included, gets 403 `operator_only`.
+
+| Route | Request and result |
+| --- | --- |
+| `GET /api/github-tool` | `found` (`person` or `station`: whose copy Station starts), the `version` and `bytes` Station would fetch (`bytes` is absent when GitHub has no build for this computer), `number`, and where they apply `received`, `ending`, `other` and `failure` (`unreachable`, `not-as-published`, `not-saved`). |
+| `POST /api/github-tool` | Fetch it, with `{ number }`. A second press joins the first, and one that is there by now is answered as `found`. |
+| `DELETE /api/github-tool` | Stop, with `{ number }`. |
+
+It takes the Station's one place for an [installation](#guided-acp-engine-setup): a request
+that doesn't fit is answered with 409, `installation-running` or
+`installation-changed`, and the present view in `data`. Station fetches exactly
+the build pinned in `github-tool.ts` from GitHub's release page, follows no
+forwarding except the one to GitHub's file host, and checks length and SHA-256
+before it unpacks. The one program goes to `tools/gh/bin` in Station's home, which
+is searched last, so a `gh` of the person's own always comes first. Station writes
+nothing outside its home for it. After an update that pins a newer version,
+Station replaces a copy it fetched earlier.
+
 ## Project Open Factory
 
 `GET /api/projects/:slug/open-factory` reports what the Project's Open Factory

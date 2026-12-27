@@ -201,6 +201,10 @@ itself once it is there. It says beforehand what else is downloaded or accepted.
 It never asks for your computer's password: the system's own window does, or you
 run the command yourself.
 
+If the computer has no GitHub tool (`gh`), the list of your GitHub repositories
+offers **Set up GitHub**. Station fetches GitHub's own tool for itself, then you
+sign in. If you have the tool already or install it later, Station uses yours.
+
 Use **Changes** to inspect a Git diff and **Terminal** for a shell. Open
 either from **Files → Add a pane** or the dock’s pane chooser. In a Coding
 layout on a phone, the picker at the start of the header lists its panes.
