@@ -14375,7 +14375,10 @@ fn wait_for_busy_profile_store(app: &AppHandle, root: &Path) {
                         log::info!("the saved Stations are free again; starting again");
                         watcher.restart();
                     }
-                    Err(error) => log::warn!("cannot count an automatic restart: {error}"),
+                    Err(error) => {
+                        log::warn!("cannot count an automatic restart: {error}");
+                        break;
+                    }
                 }
             });
     }
