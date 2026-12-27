@@ -15,11 +15,11 @@ import { useHostRequestAuthorityScope } from '../../../contexts/ApiBaseContext';
 import { useScopedAttention } from '../../../hooks/useScopedAttention';
 import { listRead } from '../../../lib/list-read';
 import { explainSessionFailure } from '../../../utils/attention';
-import { HOME_FINISHED_ROWS } from '../home-card-sizes';
+import { type RowLimit, roomFor } from '../home-card-sizes';
 import { finishedAtOf, type HomeLaneItem } from '../home-lane-model';
 import { workStatus } from '../work-status';
 import type { HomeBoardProps } from './HomeBoard';
-import { HomeHeading, roomFor } from './HomeListCard';
+import { HomeHeading } from './HomeListCard';
 
 const idsOf = (item: HomeLaneItem) => [
   item.orchestrationThreadId,
@@ -33,17 +33,19 @@ export function HomeFinished({
   lanes,
   model,
   expected,
-  room = HOME_FINISHED_ROWS,
-  late,
+  room,
+  limit,
+  shown,
   failed,
 }: Pick<HomeBoardProps, 'lanes' | 'model'> & {
   chats: readonly HomeLaneItem[];
-  /** Rows to keep room for until it is known what has been opened. */
+  /** Rows to draw a place for until it is known what has been opened. */
   expected: number;
-  /** Rows it had a place for when what is below could first be read. */
-  room?: number;
-  /** It came without a place, so it stands at the end of the page. */
-  late: boolean;
+  /** Rows it has room for. */
+  room: number;
+  limit: RowLimit;
+  /** Rows of that at this width; a narrow page may have only the heading. */
+  shown: number;
   /** That could not be read. */
   failed: boolean;
 }) {
@@ -87,92 +89,105 @@ export function HomeFinished({
   return (
     <section
       className="home-board__finished"
-      data-late={late || undefined}
+      data-empty={room === 0 || undefined}
       aria-labelledby="home-finished-heading"
     >
       <HomeHeading
         id="home-finished-heading"
         title="Finished"
         count={chats.length}
+        notice={
+          shown === 0 && chats.length === 0 && !model.unreadPending ? (
+            <p>{failed ? 'Chats not loaded' : 'Nothing new'}</p>
+          ) : undefined
+        }
       >
-        {chats.length > room && (
+        {chats.length > shown && (
           <InlineLink to="/inbox" className="home-board__link">
             Show all
           </InlineLink>
         )}
       </HomeHeading>
-      <div
-        className="home-board__card"
-        data-list="finished"
-        style={roomFor(Math.min(expected, HOME_FINISHED_ROWS))}
-      >
-        {chats.length === 0 &&
-          (failed ? (
-            <p className="home-board__calm">Chats not loaded</p>
-          ) : !model.unreadPending ? (
-            // It had a place, and what is below it stays where it is.
-            <p className="home-board__calm">Nothing new</p>
-          ) : (
-            <SkeletonBlock count={1} label="Checking what finished" />
-          ))}
-        <ul>
-          {chats.slice(0, room).map((item) => {
-            const status = workStatus(
-              item,
-              lanes.now,
-              model.workFacts?.get(item.id),
-            );
-            const failed = status.rung === 'failed';
-            const failure = failed ? failureOf(item) : undefined;
-            const cause = failure?.cause.replace(/\.$/, '');
-            const result = failed ? undefined : resultOf(item);
-            return (
-              <li key={item.stableId} className="finished-row">
-                <WorkEntry
-                  item={item}
-                  facts={model.workFacts?.get(item.id)}
-                  now={lanes.now}
-                  className="finished-row__open"
-                  onOpen={() => model.continueWork(item)}
-                >
-                  <FinishedLine
-                    mark={
-                      <span
-                        className="need-row__mark"
-                        data-kind={failed ? 'failed' : 'calm'}
-                      >
-                        {failed ? <WarningGlyph /> : <CheckGlyph />}
-                      </span>
-                    }
-                    title={item.title}
-                    detail={
-                      <>
-                        {/* Why it failed comes first: a narrow row ends in
-                            an ellipsis. */}
-                        {failed && (
+      {shown > 0 && (
+        <div
+          className="home-board__room"
+          data-list="finished"
+          style={roomFor(room, limit, false)}
+        >
+          <div
+            className="home-board__card"
+            data-pending={expected > chats.length || undefined}
+          >
+            {chats.length === 0 &&
+              (failed ? (
+                <p className="home-board__calm">Chats not loaded</p>
+              ) : !model.unreadPending ? (
+                // It had a place, and what is below it stays where it is.
+                <p className="home-board__calm">Nothing new</p>
+              ) : (
+                <SkeletonBlock count={1} label="Checking what finished" />
+              ))}
+            <ul>
+              {chats.slice(0, shown).map((item) => {
+                const status = workStatus(
+                  item,
+                  lanes.now,
+                  model.workFacts?.get(item.id),
+                );
+                const failed = status.rung === 'failed';
+                const failure = failed ? failureOf(item) : undefined;
+                const cause = failure?.cause.replace(/\.$/, '');
+                const result = failed ? undefined : resultOf(item);
+                return (
+                  <li key={item.stableId} className="finished-row">
+                    <WorkEntry
+                      item={item}
+                      facts={model.workFacts?.get(item.id)}
+                      now={lanes.now}
+                      className="finished-row__open"
+                      onOpen={() => model.continueWork(item)}
+                    >
+                      <FinishedLine
+                        mark={
+                          <span
+                            className="need-row__mark"
+                            data-kind={failed ? 'failed' : 'calm'}
+                          >
+                            {failed ? <WarningGlyph /> : <CheckGlyph />}
+                          </span>
+                        }
+                        title={item.title}
+                        detail={
                           <>
-                            <span className={cause && 'sr-only'}>
-                              {status.word}
-                            </span>
-                            {cause && <span className="sr-only">: </span>}
-                            {cause ?? (status.detail && `: ${status.detail}`)}
-                            {' · '}
+                            {/* Why it failed comes first: a narrow row ends in
+                            an ellipsis. */}
+                            {failed && (
+                              <>
+                                <span className={cause && 'sr-only'}>
+                                  {status.word}
+                                </span>
+                                {cause && <span className="sr-only">: </span>}
+                                {cause ??
+                                  (status.detail && `: ${status.detail}`)}
+                                {' · '}
+                              </>
+                            )}
+                            {workPlace(item)}
+                            <WorkDraft item={item} />
+                            {result && ` · ${result}`}
                           </>
-                        )}
-                        {workPlace(item)}
-                        <WorkDraft item={item} />
-                        {result && ` · ${result}`}
-                      </>
-                    }
-                    at={new Date(finishedAtOf(item)).toISOString()}
-                    unread
-                  />
-                </WorkEntry>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+                        }
+                        at={new Date(finishedAtOf(item)).toISOString()}
+                        unread
+                      />
+                    </WorkEntry>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

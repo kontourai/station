@@ -68,6 +68,10 @@
     pointer-events: none;
   }
 }
+/* Beside its button, or in a narrow list after the place. */
+.need-row__since {
+  display: none;
+}
 /* A narrow list: two lines of title, and only what fits after the place. */
 @container (inline-size < 30rem) {
   .need-row {
@@ -76,6 +80,9 @@
   .need-row__by,
   .need-row > .need-row__time {
     display: none;
+  }
+  .need-row__since {
+    display: inline;
   }
   .need-row .need-row__title {
     display: -webkit-box;

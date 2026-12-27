@@ -18,9 +18,14 @@ import { useKeepTrying } from '../../../hooks/useKeepTrying';
 import { useOwnFailure } from '../../../hooks/useOwnFailure';
 import { useProjectAccents } from '../../../hooks/useProjectAccents';
 import { relativeTime } from '../../../utils/relativeTime';
-import { HOME_LIST_ROWS } from '../home-card-sizes';
+import {
+  HOME_LIST_ROWS,
+  HOME_PROJECT_ROWS,
+  roomFor,
+  rowsShown,
+} from '../home-card-sizes';
 import type { HomeBoardProps } from './HomeBoard';
-import { HomeHeading, HomeRest, HomeRows, roomFor } from './HomeListCard';
+import { HomeHeading, HomeRest, HomeRows } from './HomeListCard';
 import { CardNotice, USAGE_READ } from './HomeStats';
 import type { HomeProject } from './home-board-model';
 import { DASHBOARD_DAYS } from './home-dashboard-model';
@@ -76,9 +81,13 @@ function useProjectTurns(slugs: readonly string[]) {
   );
 }
 
+/** Without a number: chats of no Project have a row here too. */
+const showAll = () => 'Show all';
+
 /** Where to pick up: each Project's days, open Tasks and last work. */
 export function HomeProjects({
   rows,
+  room,
   expected,
   fit,
   opened,
@@ -89,7 +98,9 @@ export function HomeProjects({
   onNewProject,
 }: Pick<HomeBoardProps, 'model' | 'onNewProject'> & {
   rows: readonly HomeProject[];
-  /** Rows to keep room for until the Projects have answered. */
+  /** Rows it has room for. */
+  room: number;
+  /** Rows to draw a place for until the Projects have answered. */
   expected: number;
   /** What fits in the room the list had when it could first be read. */
   fit: Fit;
@@ -103,9 +114,12 @@ export function HomeProjects({
     model.projects.map((project) => [project.slug, project]),
   );
   const slugs = rows
-    .slice(0, HOME_LIST_ROWS)
+    .slice(0, rowsShown(rows.length, HOME_LIST_ROWS))
     .flatMap(({ slug }) => (slug ? [slug] : []));
   const turns = useProjectTurns(slugs);
+  /** Its chats can be gone while the days still show their turns. */
+  const worked = (slug = '') =>
+    [...(turns.data?.get(slug)?.values() ?? [])].some((count) => count > 0);
   const part = useRef<HTMLElement>(null);
   const short = useShortLabel(part, `${model.projects.length > 0} ${fit.rest}`);
   const card = useRef<HTMLDivElement>(null);
@@ -140,7 +154,7 @@ export function HomeProjects({
           )
         }
       >
-        <HomeRest fit={fit} opened={opened} onToggle={onToggle} />
+        <HomeRest fit={fit} opened={opened} onToggle={onToggle} all={showAll} />
         {model.projects.length > 0 && (
           <InlineLink to="/tasks" className="home-board__link">
             All Tasks
@@ -161,113 +175,121 @@ export function HomeProjects({
         )}
       </HomeHeading>
       <div
-        ref={card}
-        className="home-board__card home-projects"
-        data-list={expected > 0 ? 'projects' : undefined}
-        style={roomFor(expected)}
+        className="home-board__room"
+        data-list="projects"
+        data-none={
+          (model.projects.length === 0 && rows.length > 0) || undefined
+        }
+        style={roomFor(room, HOME_PROJECT_ROWS)}
       >
-        {model.projects.length > 0 && (
-          <div className="home-projects__names" aria-hidden="true">
-            {COLUMNS.map((name) => (
-              <span key={name}>{name}</span>
-            ))}
-          </div>
-        )}
-        {model.projects.length > 0 ? null : model.projectsPending &&
-          !model.projectsFailed ? (
-          <SkeletonBlock count={1} label="Loading your projects" />
-        ) : (
-          <div className="home-board__calm">
-            {model.projectsFailed ? 'Projects not loaded' : 'No projects yet'}
-            {!model.projectsFailed && (
-              <Button size="sm" onClick={onNewProject}>
-                New project
-              </Button>
-            )}
-          </div>
-        )}
-        <HomeRows
-          rows={rows}
-          limit={fit.limit}
-          all={(total) => `Show all ${total}`}
+        <div
+          ref={card}
+          className="home-board__card home-projects"
+          data-pending={expected > rows.length || undefined}
         >
-          {(row) => (
-            <li key={row.slug ?? ''} className="home-projects__row">
-              <div className="home-projects__name">
-                {row.slug ? (
-                  <InlineLink to={`/projects/${encodeURIComponent(row.slug)}`}>
-                    <span className="home-projects__icon">
-                      <ProjectIcon
-                        project={icons.get(row.slug) ?? { name: row.name }}
-                        size={24}
-                        accent={accents.get(row.slug)}
-                        fallback="initials"
-                      />
-                    </span>
-                    <span
-                      className="home-projects__title"
-                      data-project-name={row.slug}
+          {model.projects.length > 0 && (
+            <div className="home-projects__names" aria-hidden="true">
+              {COLUMNS.map((name) => (
+                <span key={name}>{name}</span>
+              ))}
+            </div>
+          )}
+          {model.projects.length > 0 ? null : model.projectsPending &&
+            !model.projectsFailed ? (
+            <SkeletonBlock count={1} label="Loading your projects" />
+          ) : (
+            <div className="home-board__calm">
+              {model.projectsFailed ? 'Projects not loaded' : 'No projects yet'}
+              {!model.projectsFailed && (
+                <Button size="sm" onClick={onNewProject}>
+                  New project
+                </Button>
+              )}
+            </div>
+          )}
+          <HomeRows rows={rows} fit={fit} all={showAll}>
+            {(row) => (
+              <li key={row.slug ?? ''} className="home-projects__row">
+                <div className="home-projects__name">
+                  {row.slug ? (
+                    <InlineLink
+                      to={`/projects/${encodeURIComponent(row.slug)}`}
                     >
-                      {row.name}
+                      <span className="home-projects__icon">
+                        <ProjectIcon
+                          project={icons.get(row.slug) ?? { name: row.name }}
+                          size={24}
+                          accent={accents.get(row.slug)}
+                          fallback="initials"
+                        />
+                      </span>
+                      <span
+                        className="home-projects__title"
+                        data-project-name={row.slug}
+                      >
+                        {row.name}
+                      </span>
+                    </InlineLink>
+                  ) : (
+                    <span>
+                      <span className="home-projects__icon" />
+                      <span className="home-projects__title">{row.name}</span>
                     </span>
-                  </InlineLink>
+                  )}
+                </div>
+                {row.slug ? (
+                  turnsFailed && !turns.data ? (
+                    <span className="home-projects__days">
+                      Activity not loaded
+                    </span>
+                  ) : (
+                    <Turns
+                      byDay={turns.data?.get(row.slug)}
+                      now={now}
+                      count={daysOf(row.slug)}
+                    />
+                  )
                 ) : (
-                  <span>
-                    <span className="home-projects__icon" />
-                    <span className="home-projects__title">{row.name}</span>
+                  <span className="home-projects__days" />
+                )}
+                <OpenTasks
+                  row={row}
+                  read={Boolean(tasks.data)}
+                  failed={Boolean(tasksFailure)}
+                />
+                {row.last ? (
+                  <WorkEntry
+                    item={row.last}
+                    facts={model.workFacts?.get(row.last.id)}
+                    now={now}
+                    className="home-projects__last"
+                    onOpen={() => row.last && model.continueWork(row.last)}
+                  >
+                    <span className="home-projects__work">
+                      <span>{row.last.title}</span>
+                      <WorkDraft item={row.last} />{' '}
+                      {row.last.updatedAt > 0 && (
+                        <span className="need-row__time">
+                          {relativeTime(row.last.updatedAt, now)}
+                        </span>
+                      )}
+                    </span>
+                    <span className="home-projects__go">
+                      Continue
+                      <ArrowDownGlyph aria-hidden="true" />
+                    </span>
+                  </WorkEntry>
+                ) : (
+                  <span className="home-projects__none">
+                    {row.at === undefined && turns.data && !worked(row.slug)
+                      ? 'Nothing yet'
+                      : 'Nothing to continue'}
                   </span>
                 )}
-              </div>
-              {row.slug ? (
-                turnsFailed && !turns.data ? (
-                  <span className="home-projects__days">
-                    Activity not loaded
-                  </span>
-                ) : (
-                  <Turns
-                    byDay={turns.data?.get(row.slug)}
-                    now={now}
-                    count={daysOf(row.slug)}
-                  />
-                )
-              ) : (
-                <span className="home-projects__days" />
-              )}
-              <OpenTasks
-                row={row}
-                read={Boolean(tasks.data)}
-                failed={Boolean(tasksFailure)}
-              />
-              {row.last ? (
-                <WorkEntry
-                  item={row.last}
-                  facts={model.workFacts?.get(row.last.id)}
-                  now={now}
-                  className="home-projects__last"
-                  onOpen={() => row.last && model.continueWork(row.last)}
-                >
-                  <span className="home-projects__work">
-                    <span>{row.last.title}</span>
-                    <WorkDraft item={row.last} />{' '}
-                    {row.last.updatedAt > 0 && (
-                      <span className="need-row__time">
-                        {relativeTime(row.last.updatedAt, now)}
-                      </span>
-                    )}
-                  </span>
-                  <span className="home-projects__go">
-                    Continue
-                    <ArrowDownGlyph aria-hidden="true" />
-                  </span>
-                </WorkEntry>
-              ) : (
-                <span className="home-projects__none">
-                  {row.at === undefined ? 'Nothing yet' : 'Nothing to continue'}
-                </span>
-              )}
-            </li>
-          )}
-        </HomeRows>
+              </li>
+            )}
+          </HomeRows>
+        </div>
       </div>
     </section>
   );

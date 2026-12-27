@@ -59,11 +59,13 @@ export function NeedRow({
       return true;
     },
   });
+  const since = need.at !== undefined && relativeTime(need.at, now);
   const text = (
     <>
       <span className="need-row__title">{need.title}</span>{' '}
       <span className="need-row__detail">
         {need.place}
+        {since && <span className="need-row__since"> · {since}</span>}
         {'work' in target && <WorkDraft item={target.work} />}
         {need.by && <span className="need-row__by"> · {need.by}</span>}
         {/* "Answer" on the button already says that it needs one. */}
@@ -94,9 +96,7 @@ export function NeedRow({
           {text}
         </button>
       )}
-      {need.at !== undefined && (
-        <span className="need-row__time">{relativeTime(need.at, now)}</span>
-      )}
+      {since && <span className="need-row__time">{since}</span>}
       {menuItems.length > 0 && (
         <span className="need-row__menu">
           <RowMenu

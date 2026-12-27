@@ -666,7 +666,11 @@ describe('HomeView', () => {
       ];
       await renderHomeView({ onNavigate: vi.fn() });
       expect(within(lastWork()).getByText(title)).toBeTruthy();
-      expect(screen.queryByRole('region', { name: /^Finished/ })).toBeNull();
+      expect(
+        within(screen.getByRole('region', { name: 'Finished' })).queryByRole(
+          'listitem',
+        ),
+      ).toBeNull();
     },
   );
 
