@@ -28,6 +28,7 @@ import {
   inboxRowMenuItems,
   isContextMenuKey,
   loadChatInboxDetailsSheet,
+  useWorkItemLinks,
 } from './ChatDockInboxRows';
 
 // Home's open chats share the row primitives. Only the Inbox and its
@@ -85,18 +86,25 @@ export function InboxTaskRow({
     pinAction,
     copyActions,
   } = useInboxRowIdentityActions(item, facts);
+  const links = useWorkItemLinks(item, facts);
   const openContext = (
     element: HTMLElement,
     point: ContextMenuPoint | null,
   ) => {
-    rowButtonRef.current?.focus();
+    if (
+      detailsOpen ||
+      !rowButtonRef.current ||
+      (!rowActionsEnabled && (!menu || attention) && !links().length)
+    )
+      return false;
+    rowButtonRef.current.focus();
     setContext(contextMenuAnchor(element, point));
     return true;
   };
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const gesture = useContextMenuGesture({
-    enabled: rowActionsEnabled && (chrome === 'hover' || Boolean(onHoldRow)),
+    enabled: chrome === 'hover' || (rowActionsEnabled && Boolean(onHoldRow)),
     touchHold: chrome !== 'hover',
     onOpen: (element, point) => {
       if (chrome === 'hover') return openContext(element, point);
@@ -138,15 +146,15 @@ export function InboxTaskRow({
         aria-pressed={selectedIds ? selectedIds.has(item.id) : undefined}
         onKeyDown={(event) => {
           if (
-            !rowActionsEnabled ||
             !isContextMenuKey(event) ||
-            (chrome !== 'hover' && !onHoldRow)
+            (chrome !== 'hover' && (!rowActionsEnabled || !onHoldRow))
           )
             return;
+          if (chrome === 'hover') {
+            if (!openContext(event.currentTarget, null)) return;
+          } else onHoldRow?.(item);
           event.preventDefault();
           event.stopPropagation();
-          if (chrome === 'hover') openContext(event.currentTarget, null);
-          else onHoldRow?.(item);
         }}
         aria-describedby={attention ? `${id}-reason` : undefined}
         onClick={() =>
@@ -180,16 +188,21 @@ export function InboxTaskRow({
         )}
         {pinned && <span className="sr-only">, Pinned</span>}
       </button>
-      {rowActionsEnabled && context && rowButtonRef.current && (
+      {chrome === 'hover' && context && rowButtonRef.current && (
         <ContextMenu
           at={context}
           origin={rowButtonRef.current}
           label={`Actions for task ${item.title}`}
-          actions={[
-            pinAction,
-            ...copyActions,
-            ...inboxContextActions(actions, rowButtonRef.current),
-          ]}
+          actions={inboxContextActions(
+            attention
+              ? actions.filter((action) => action.id === 'open')
+              : actions,
+            rowButtonRef.current,
+            [
+              ...links(),
+              ...(rowActionsEnabled ? [pinAction, ...copyActions] : []),
+            ],
+          )}
           onClose={closeContext}
         />
       )}

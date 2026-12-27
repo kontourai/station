@@ -5852,13 +5852,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const inspectorEffort =
     activeOrchestrationSession?.effectiveModelOptions?.effort ??
     activeOrchestrationSession?.effectiveModelOptions?.reasoningEffort;
+  const inspectorModelId =
+    activeOrchestrationSession?.reportedModel ??
+    activeOrchestrationSession?.appliedModel ??
+    activeChatModelId ??
+    undefined;
   const inspectorIdentity = useAgentModelLabel({
-    agent: activeChatAgent?.name ?? activeSession?.agentName,
-    modelId:
-      activeOrchestrationSession?.reportedModel ??
-      activeOrchestrationSession?.appliedModel ??
-      activeChatModelId ??
-      undefined,
+    modelId: inspectorModelId,
     models: effectiveModels,
     effort:
       typeof inspectorEffort === 'string'
@@ -5889,6 +5889,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         engine: chatEngineConnection?.name ?? inspectorEngine,
         provider: inspectorEngine,
         model: inspectorIdentity.model,
+        modelId: inspectorModelId,
         effort: inspectorIdentity.effort,
         where:
           conversationConnection?.stationName ??

@@ -1,3 +1,4 @@
+import { isDetectedEngineApp } from '@kontourai/station-contracts/agent-identity';
 import {
   type ConnectionConfig,
   EXECUTION_MODE,
@@ -175,6 +176,7 @@ export function useAgentModelCatalog({
         }));
       };
       const defaults = describe(profile, false);
+      if (isDetectedEngineApp(profile)) return defaults;
       const boundConnection = profile.execution?.agentConnectionId;
       const alternatives = agents.filter(
         (binding) =>
@@ -197,7 +199,9 @@ export interface AgentModelEntry {
   name: string;
   engineId?: string;
   icon?: string;
+  iconUrl?: string;
   engineDefault?: boolean;
+  provenance?: AgentData['provenance'];
   available?: boolean;
   unavailableReason?: string;
   unavailableFix?: AgentData['unavailableFix'];

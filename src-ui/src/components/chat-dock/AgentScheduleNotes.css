@@ -212,26 +212,12 @@
   gap: var(--k-space-2);
 }
 
-.job-proposal-card p {
-  margin-block: 0;
-}
-
 .job-proposal-card__footer {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-start;
   gap: var(--k-space-2);
   align-items: center;
-}
-
-.job-proposal-card[data-compact] .agent-schedule-card__facts {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.job-proposal-card[data-compact]
-  .agent-schedule-card__facts
-  dt:not(:first-child) {
-  margin-top: var(--k-space-2);
 }
 
 .job-proposal-card[data-compact]

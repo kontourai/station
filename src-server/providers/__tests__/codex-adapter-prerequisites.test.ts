@@ -6,10 +6,10 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 vi.mock('../auth/cli-auth.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../auth/cli-auth.js')>()),
   buildCliRuntimePrerequisites: vi.fn(async () => []),
-  runCliCommand: vi.fn(),
+  runReadinessProbe: vi.fn(),
 }));
 
-const { buildCliRuntimePrerequisites, runCliCommand } = await import(
+const { buildCliRuntimePrerequisites, runReadinessProbe } = await import(
   '../auth/cli-auth.js'
 );
 const { CodexAdapter } = await import('../adapters/codex-adapter.js');
@@ -17,7 +17,7 @@ const { CodexAdapter } = await import('../adapters/codex-adapter.js');
 const mockBuildCliRuntimePrerequisites = vi.mocked(
   buildCliRuntimePrerequisites,
 );
-const mockRunCliCommand = vi.mocked(runCliCommand);
+const mockRunReadinessProbe = vi.mocked(runReadinessProbe);
 
 type DetectedAuthState = () => Promise<
   'authenticated' | 'unauthenticated' | 'unknown'
@@ -62,11 +62,11 @@ describe('codex connection readiness auth state', () => {
     // The proxy decision is made from the route alone: the CLI's own login
     // state is never consulted (it cannot see the proxy and would report
     // "Not logged in" for a connection that works).
-    expect(mockRunCliCommand).not.toHaveBeenCalled();
+    expect(mockRunReadinessProbe).not.toHaveBeenCalled();
   });
 
   test('without a proxy route the plain login probe runs under the connection env', async () => {
-    mockRunCliCommand.mockResolvedValue({
+    mockRunReadinessProbe.mockResolvedValue({
       stdout: 'Not logged in',
       stderr: '',
       code: 0,
@@ -80,7 +80,7 @@ describe('codex connection readiness auth state', () => {
         findBinary: () => '/usr/bin/codex',
       }),
     ).resolves.toBe('unauthenticated');
-    expect(mockRunCliCommand).toHaveBeenCalledWith(
+    expect(mockRunReadinessProbe).toHaveBeenCalledWith(
       'codex',
       ['login', 'status'],
       undefined,
@@ -89,7 +89,7 @@ describe('codex connection readiness auth state', () => {
   });
 
   test('without a proxy route a logged-in CLI status answers authenticated', async () => {
-    mockRunCliCommand.mockResolvedValue({
+    mockRunReadinessProbe.mockResolvedValue({
       stdout: 'Logged in using an API key - abcd1234***wxyz9',
       stderr: '',
       code: 0,
@@ -106,7 +106,7 @@ describe('codex connection readiness auth state', () => {
   });
 
   test('an adapter without a launch seam keeps the plain probe with no env overlay', async () => {
-    mockRunCliCommand.mockResolvedValue({
+    mockRunReadinessProbe.mockResolvedValue({
       stdout: '',
       stderr: '',
       code: 1,
@@ -116,7 +116,7 @@ describe('codex connection readiness auth state', () => {
         findBinary: () => '/usr/bin/codex',
       }),
     ).resolves.toBe('unknown');
-    expect(mockRunCliCommand).toHaveBeenCalledWith(
+    expect(mockRunReadinessProbe).toHaveBeenCalledWith(
       'codex',
       ['login', 'status'],
       undefined,
@@ -125,7 +125,7 @@ describe('codex connection readiness auth state', () => {
   });
 
   test('a rejected probe answers unknown instead of guessing', async () => {
-    mockRunCliCommand.mockResolvedValue(null);
+    mockRunReadinessProbe.mockResolvedValue(null);
     await expect(
       readinessAuthState({
         findBinary: () => '/usr/bin/codex',

@@ -81,6 +81,8 @@
 }
 
 .task-card {
+  /* A move's outcome hangs from the card (`TaskMoveNotice`). */
+  position: relative;
   display: grid;
   justify-items: start;
   gap: var(--k-space-1);

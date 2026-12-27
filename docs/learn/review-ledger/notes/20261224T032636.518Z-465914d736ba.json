@@ -1,0 +1,13 @@
+{
+  "revision": "a4cac5a85e26724ea03b2d6b1d40fae7d6cffa4c",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Round 3 restructure: ConversationStatsModal's entry is back as on main, since #6190 left this PR; SidebarPopover stays removed by #6215.","inputs":["docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/guides/theming.md","note":"Round 3 restructure: ConversationStatsModal's entry is back as on main, since #6190 left this PR; SidebarPopover stays removed by #6215.","inputs":["docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/patterns/backend.md","note":"Round 3 restructure: ConversationStatsModal's entry is back as on main, since #6190 left this PR; SidebarPopover stays removed by #6215.","inputs":["docs/ui/responsive-surfaces.json"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Round 3 restructure: ConversationStatsModal's entry is back as on main, since #6190 left this PR; SidebarPopover stays removed by #6215.","inputs":["docs/ui/responsive-surfaces.json"]}
+  ]
+}

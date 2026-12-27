@@ -276,7 +276,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       page.getByRole('heading', { name: 'Child review' }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Back to parent chat' }).click();
-    const composer = page.locator('textarea[placeholder*="Type a message"]');
+    const composer = page.locator('textarea[placeholder*="Write a message"]');
     await expect(composer).toBeVisible();
     await composer.fill('Keep the parent draft');
     const retainedComposer = await composer.elementHandle();

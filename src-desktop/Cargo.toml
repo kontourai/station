@@ -47,6 +47,7 @@ serde_json = "1"
 # (pinned by native_http_agent_can_actually_speak_tls).
 ureq = { version = "3", default-features = false, features = ["rustls", "gzip"] }
 url = "2"
+unicode-segmentation = "1"
 uuid = { version = "1", features = ["v4"] }
 dunce = "1"
 # OS-level notifications from the running app. Must sit in the shared

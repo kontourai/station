@@ -1,0 +1,7 @@
+{
+  "revision": "a4cac5a85e26724ea03b2d6b1d40fae7d6cffa4c",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"The baseline is advisory again, as main and this page say; enforcement waits for push day (#6136).","inputs":["docs/guides/testing.md","scripts/source-size-baseline.json"]}
+  ]
+}

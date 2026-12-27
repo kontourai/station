@@ -3,10 +3,15 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { useSheetGesturesPreview } from '../../hooks/useSheetGesturesPreview';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { formatNotificationTime } from '../../utils/notifications';
+import {
+  type AnchoredMenuAction,
+  AnchoredMenuActions,
+  contextMenuActions,
+} from '../AnchoredMenuActions';
+import { useItemContextMenu } from '../ContextMenu';
 import { SNOOZE_ACTION_LABEL } from '../inbox-row/snooze-presets';
 import { type InboxMark, InboxMarkTile } from './inboxPresentation';
 import { NoticeAction } from './NoticeAction';
-import { RowMenu, type RowMenuItem } from './RowMenu';
 
 export function NotificationHistoryRow({
   items,
@@ -20,12 +25,12 @@ export function NotificationHistoryRow({
   focused = false,
   children,
 }: {
-  items: readonly RowMenuItem[];
+  items: readonly AnchoredMenuAction[];
   title: ReactNode;
   label: string;
   mark: InboxMark;
   updatedAt: string;
-  primaryAction?: RowMenuItem;
+  primaryAction?: AnchoredMenuAction;
   openAction?: ReactNode;
   onManagementStart?: () => void;
   focused?: boolean;
@@ -47,7 +52,7 @@ export function NotificationHistoryRow({
     triggerSelector:
       '.notification-history__item-title, .notification-history__detail, .notification-history__meta',
   });
-  const select = (item: RowMenuItem, trigger: HTMLButtonElement) => {
+  const select = (item: AnchoredMenuAction, trigger: HTMLButtonElement) => {
     if (exit.current) return;
     onManagementStart?.();
     swipe.close();
@@ -85,16 +90,35 @@ export function NotificationHistoryRow({
         }
       : item,
   );
+  // A held finger here selects the message's text, so only a right-click and
+  // the menu key open this.
+  const { menu, gesture } = useItemContextMenu({
+    label: 'Message actions',
+    actions: contextMenuActions(menuItems, () =>
+      menuHost.current?.querySelector('button'),
+    ),
+  });
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the row's `⋯` is the keyboard's way to the same menu.
     <div
       ref={swipe.ref}
       className="notification-history__row"
       data-swipe={enabled || undefined}
       style={swipe.style}
-      onPointerDown={swipe.onPointerDown}
+      onContextMenu={gesture.onContextMenu}
+      onPointerDown={(event) => {
+        gesture.onPointerDown(event);
+        swipe.onPointerDown(event);
+      }}
       onPointerMove={swipe.onPointerMove}
-      onPointerUp={swipe.onPointerUp}
-      onPointerCancel={swipe.onPointerCancel}
+      onPointerUp={(event) => {
+        gesture.onPointerUp(event);
+        swipe.onPointerUp(event);
+      }}
+      onPointerCancel={(event) => {
+        gesture.onPointerCancel(event);
+        swipe.onPointerCancel();
+      }}
       onLostPointerCapture={swipe.onLostPointerCapture}
       onClickCapture={swipe.onClickCapture}
     >
@@ -147,13 +171,16 @@ export function NotificationHistoryRow({
                 >
                   {formatNotificationTime(updatedAt)}
                 </time>
-                <RowMenu items={menuItems} />
+                <AnchoredMenuActions items={menuItems} />
               </span>
             </div>
             <div className="notification-history__item-title">{title}</div>
             {children}
             {(primaryAction || openAction) && (
-              <div className="notification-history__footer-row">
+              <div
+                className="notification-history__footer-row"
+                data-row-buttons=""
+              >
                 {openAction}
                 {primaryAction && (
                   <NoticeAction
@@ -172,6 +199,7 @@ export function NotificationHistoryRow({
           </div>
         </div>
       </div>
+      {menu}
     </div>
   );
 }

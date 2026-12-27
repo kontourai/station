@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
+import { wantsNativeContextMenu } from '../../lib/native-context-menu';
 import {
   BoardGlyph,
   CheckGlyph,
@@ -264,7 +265,7 @@ export function ProjectSidebarViewRows({
             // for. A coarse pointer offers one region rather than none, so
             // the Boards row beside it answers the same gesture the same way.
             onContextMenu={(event) => {
-              if (!openMenuFor(index)) return;
+              if (wantsNativeContextMenu(event) || !openMenuFor(index)) return;
               event.preventDefault();
             }}
             icon={

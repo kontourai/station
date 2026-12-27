@@ -1,0 +1,7 @@
+{
+  "revision": "6e97f36e78bceb0f11b0833a27db55207d58c429",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Train 9 join: GitLab links read !n (#4834); hover card layout unchanged.","inputs":["src-ui/src/components/chat-dock/ChatInboxHoverCard.tsx"]}
+  ]
+}

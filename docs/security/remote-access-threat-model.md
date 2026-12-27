@@ -318,8 +318,11 @@ credential.
 An **allowed address** the operator adds from the Station page is weaker than
 that and is kept apart from it: it is **bearer-only**. The origin policy hands
 it to the credential-free pairing requests (the code request, the bearer
-exchange and the address check) and to any other request that carries an
-`Authorization` bearer. A bearer is never ambient: only script that already
+exchange and the address check), to the public handshake, and to any other
+request that carries an `Authorization` bearer. The handshake names the Station
+by its random identity, its version and what it supports, and no person, device
+or Project; whoever reaches the Station without a browser reads the same. A
+bearer is never ambient: only script that already
 holds a device's own token can send it, so a page on a listed address gains
 nothing the device did not already have. The `Cookie` header is removed from
 such a request before any reader sees it, deployment-account authentication

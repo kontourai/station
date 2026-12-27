@@ -256,6 +256,18 @@ test('creates and removes a signed-webhook routine from the inspector', async ()
   fireEvent.click(
     screen.getByRole('button', { name: 'Create paused routine' }),
   );
+  // Never Remove on its own: running it and its switch come first.
+  fireEvent.contextMenu(await screen.findByText('Release digest'), {
+    button: 2,
+    clientX: 40,
+    clientY: 50,
+  });
+  expect(
+    Array.from(
+      screen.getByRole('menu').querySelectorAll('[role^=menuitem]'),
+    ).map((row) => row.textContent),
+  ).toEqual(['Run now', 'Enabled', 'Remove']);
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   fireEvent.click(
     await screen.findByRole('button', {
       name: 'Routine actions for Release digest',

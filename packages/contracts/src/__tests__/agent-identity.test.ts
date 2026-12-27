@@ -6,6 +6,7 @@ import {
   type EngineId,
   engineConnectionId,
   engineId,
+  isDetectedEngineApp,
   parseEngineId,
   parseQualifiedPluginAgentId,
 } from '../agent-identity.js';
@@ -15,6 +16,23 @@ function needsEngineId(_value: EngineId): void {}
 function needsConnectionId(_value: EngineConnectionId): void {}
 
 describe('clean agent identities', () => {
+  it('uses detection and origin rather than an agent’s name or default role', () => {
+    const authored = { slug: 'codex', name: 'Codex', executionDefault: true };
+    expect(isDetectedEngineApp(authored)).toBe(false);
+    expect(isDetectedEngineApp({ ...authored, engineDefault: true })).toBe(
+      true,
+    );
+    expect(
+      isDetectedEngineApp({
+        ...authored,
+        provenance: { origin: 'engine-detection' },
+      }),
+    ).toBe(true);
+    expect(isDetectedEngineApp({ slug: 'station', engineDefault: true })).toBe(
+      false,
+    );
+  });
+
   it('uses the same validated text grammar for distinct branded identities', () => {
     expect(agentId('codex')).toBe('codex');
     expect(engineConnectionId('codex')).toBe('codex');

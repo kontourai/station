@@ -12,6 +12,7 @@ import {
 } from '@testing-library/react';
 import { Profiler } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { rightClickItems } from '../../../__tests__/helpers/overflow-menu';
 import { mountedDecisionSurfaces } from '../../../lib/custom-appearance/decision-surfaces';
 import { MemoryReview } from '../MemoryReview';
 
@@ -330,6 +331,14 @@ test('a correction is sent as the value the person typed, from the overflow menu
   });
   mount();
   fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+  await screen.findByRole('button', { name: /More ways to decide/ });
+  // A right-click on the card starts with its two decisions.
+  expect(
+    rightClickItems(
+      screen.getByText('Which version should Station remember?'),
+    ).map(({ name }) => name),
+  ).toEqual(['Use new', 'Keep current', 'Correct it', 'Not sure']);
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   fireEvent.click(
     await screen.findByRole('button', { name: /More ways to decide/ }),
   );

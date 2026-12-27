@@ -3,13 +3,15 @@ import {
   useUpdateProjectMutation,
 } from '@kontourai/station-sdk';
 import { getProject } from '@kontourai/station-sdk/client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
+import type { ContextMenuPoint } from '../../hooks/useContextMenuGesture';
 import { dismissOnEscape } from '../../hooks/useMenuFocus';
+import { useRowLinkActions } from '../../hooks/useRowLinkActions';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { ProjectDeleteConfirm } from '../../views/project-settings/ProjectDeleteConfirm';
 import {
@@ -31,18 +33,11 @@ export function ProjectRowMenu({
 }: {
   project: ProjectMetadata;
   reorder?: ProjectRowReorderProps;
-  request: number;
+  request: { point?: ContextMenuPoint | null };
   phone: boolean;
   onNavigate?: () => void;
 }) {
   const menu = useRef<OverflowMenuHandle>(null);
-  const handled = useRef(0);
-  useEffect(() => {
-    if (handled.current === request) return;
-    handled.current = request;
-    menu.current?.open();
-  }, [request]);
-
   const { navigate } = useNavigationActions();
   const toast = useToast(true);
   const scope = useHostRequestAuthorityScope();
@@ -52,6 +47,16 @@ export function ProjectRowMenu({
   const [deleteTrigger, setDeleteTrigger] = useState<HTMLElement>();
   const archived = project.lifecycle?.state === 'archived';
   const path = `/projects/${encodeURIComponent(project.slug)}`;
+  const linkActions = useRowLinkActions();
+  const showMenu = useEffectEvent(({ point }: typeof request) => {
+    menu.current?.open(
+      point,
+      point === undefined || phone ? [] : linkActions(path),
+    );
+  });
+  useEffect(() => {
+    showMenu(request);
+  }, [request]);
   const rename = useConfirmedWrite({
     write: (name: string) =>
       update.mutateAsync({ slug: project.slug, name, requestScope: scope }),

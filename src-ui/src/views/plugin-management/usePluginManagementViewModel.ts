@@ -65,6 +65,7 @@ import {
   buildPluginListItems,
   consentFailureMessage,
   filterPlugins,
+  pendingInstallPermissions,
   pluginSelectionId,
   slugifyProjectName,
   soleLayoutTargetProject,
@@ -540,15 +541,10 @@ export function usePluginManagementViewModel() {
       });
       return;
     }
-    const pendingConsent = [
-      ...basis.permissions.pendingConsent,
-      ...(basis.dependencies ?? []).flatMap((dependency) =>
-        (dependency.consent?.pendingConsent ?? []).map((entry) => ({
-          ...entry,
-          permission: `${dependency.id}: ${entry.permission}`,
-        })),
-      ),
-    ];
+    const pendingConsent = pendingInstallPermissions(
+      basis.permissions,
+      basis.dependencies,
+    );
     if (pendingConsent.length > 0) {
       const approved = await requestInstallConsent(
         basis.manifest?.name || displayName,

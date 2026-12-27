@@ -195,8 +195,9 @@
 }
 
 /* Short labels like Retry can be narrower than the touch target. Keep the
-   SDK's intrinsic width and compact height on a fine-pointer desktop. */
-.empty__action .button,
+   SDK's intrinsic width and compact height on a fine-pointer desktop. A plain
+   `<button>` in a message's action slot gets the same floor. */
+.empty__action :is(.button, button:not([class])),
 .held-read-note .button {
   min-width: var(--touch-target-min, auto);
   min-height: var(--touch-target-min, var(--st-control-h-sm));

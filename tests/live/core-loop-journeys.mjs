@@ -733,7 +733,7 @@ async function journeyMultiTurnContinuity(page, note, shared) {
     SETTLE_TIMEOUT_MS,
     () =>
       page
-        .getByPlaceholder(/^Type a message/)
+        .getByPlaceholder(/^Write a message/)
         .isEnabled()
         .catch(() => false),
   );
@@ -1001,7 +1001,7 @@ async function journeyProjectDeepLinkReload(note, shared) {
             `${phase}: no chat transcript (.chat-messages) became visible — screenshot at ${shot}`,
           );
         });
-      const composer = page.locator('textarea[placeholder^="Type a message"]');
+      const composer = page.locator('textarea[placeholder^="Write a message"]');
       assert(
         (await composer.count()) > 0,
         `${phase}: transcript visible but no composer — an inspector, not the conversation`,

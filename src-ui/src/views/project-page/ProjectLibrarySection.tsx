@@ -393,7 +393,7 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
                 const expanded = open === key;
                 return (
                   <li key={key} className="project-library__item">
-                    <div className="project-library__row">
+                    <div className="project-library__row" data-row-menu="">
                       <div className="project-library__identity">
                         <span className="project-library__name">
                           {itemName(item)}

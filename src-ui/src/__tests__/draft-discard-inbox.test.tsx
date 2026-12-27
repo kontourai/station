@@ -171,6 +171,37 @@ describe('#2312 discarding Drafts from the inbox', () => {
     queryClient = new QueryClient();
   });
 
+  it('right-click uses the same discard and Undo window as the row button', async () => {
+    const rows = items([FRESH]);
+    renderPanel(rows);
+    const title = titleOf(rows, FRESH.threadId);
+    const button = screen.getByRole('button', {
+      name: `Discard draft ${title}`,
+    });
+    fireEvent.contextMenu(button);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Discard draft' }));
+      await act(async () => {});
+      expect(
+        screen.getByRole('button', { name: `Undo discard of ${title}` }),
+      ).toBe(button);
+      fireEvent.contextMenu(button);
+      fireEvent.click(
+        screen.getByRole('menuitem', { name: 'Undo draft discard' }),
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(8000);
+      });
+      expect(dispatch).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole('button', { name: `Discard draft ${title}` }),
+      ).toBe(button);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('retains Search focus after a delayed discard while still closing its open tab', async () => {
     dispatch.mockResolvedValue(accepted(FRESH.threadId));
     const rows = items([FRESH, WORKED], {

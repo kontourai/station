@@ -1,0 +1,7 @@
+{
+  "revision": "c25c886e1d6062750169c4d2c098e927c81a3a94",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the targeted-capture, deterministic-capture and screenshot-bucket claims against tests/screenshots.spec.ts after the project screens followed #6729's unified settings and Files page; only per-screen assertions and one screen's address changed, so no stated claim changed.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]}
+  ]
+}

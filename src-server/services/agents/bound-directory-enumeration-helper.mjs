@@ -2,6 +2,8 @@ import { constants } from 'node:fs';
 import { lstat, open, readdir, stat } from 'node:fs/promises';
 
 const decoder = new TextDecoder('utf-8', { fatal: true });
+// Windows has none. Every opened file is compared with the one looked at.
+const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
 
 function fail() {
   throw new Error('bound directory enumeration unavailable');
@@ -61,8 +63,7 @@ async function readInput() {
 }
 
 async function readFile(name, expected, fileBytes) {
-  if (!constants.O_NOFOLLOW) fail();
-  const handle = await open(name, constants.O_RDONLY | constants.O_NOFOLLOW);
+  const handle = await open(name, constants.O_RDONLY | NO_FOLLOW);
   try {
     const opened = await handle.stat();
     if (
@@ -187,37 +188,43 @@ async function publishExclusive(input) {
     !safeName(name) ||
     typeof encoded !== 'string' ||
     !Number.isSafeInteger(maxBytes) ||
-    maxBytes < 0 ||
-    !constants.O_NOFOLLOW
+    maxBytes < 0
   )
     fail();
   const bytes = Buffer.from(encoded, 'base64');
   if (bytes.byteLength > maxBytes || bytes.toString('base64') !== encoded)
     fail();
   if (!sameIdentity(identity(await stat('.')), expected)) fail();
+  const exists = async () =>
+    process.stdout.write(
+      JSON.stringify({
+        result: 'exists',
+        identity: identity(await stat('.')),
+      }),
+    );
+  // Any entry counts, a link to nowhere too: without the flag, creating could
+  // follow it.
+  const taken = await lstat(name).then(
+    () => true,
+    (error) => (error?.code === 'ENOENT' ? false : fail()),
+  );
+  if (taken) return exists();
   let handle;
   try {
     handle = await open(
       name,
-      constants.O_WRONLY |
-        constants.O_CREAT |
-        constants.O_EXCL |
-        constants.O_NOFOLLOW,
+      constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | NO_FOLLOW,
       0o600,
     );
   } catch (error) {
-    if (error?.code === 'EEXIST') {
-      process.stdout.write(
-        JSON.stringify({
-          result: 'exists',
-          identity: identity(await stat('.')),
-        }),
-      );
-      return;
-    }
+    if (error?.code === 'EEXIST') return exists();
     fail();
   }
   try {
+    const made = await handle.stat();
+    const listed = await lstat(name);
+    if (!listed.isFile() || listed.dev !== made.dev || listed.ino !== made.ino)
+      fail();
     let offset = 0;
     while (offset < bytes.byteLength) {
       const { bytesWritten } = await handle.write(

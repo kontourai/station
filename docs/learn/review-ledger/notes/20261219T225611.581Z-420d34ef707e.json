@@ -1,0 +1,7 @@
+{
+  "revision": "d1592e294c4698ddfd7a04b0c411f3a9bed97d32",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Edited for #3047: a lone terminal's header names it and renames it as a tab does (double-click on the name, or its Rename button from the keyboard; the edit takes focus, Enter or leaving saves, Escape cancels, focus returns to Rename). Checked against CodingTerminalPanel and CodingTerminalPane; several terminals still rename by a tab's double-click.","inputs":["docs/design/placement.md"]}
+  ]
+}

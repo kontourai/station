@@ -14,6 +14,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { rightClickItems } from '../../../__tests__/helpers/overflow-menu';
 
 const navigate = vi.fn();
 const request = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
@@ -247,6 +248,11 @@ describe('ProjectLibrarySection', () => {
     const more = await screen.findByRole('button', {
       name: 'More actions for added.md',
     });
+    expect(rightClickItems(screen.getByText('added.md'))).toEqual([
+      { name: 'Preview', danger: false },
+      { name: 'Remove…', danger: true },
+    ]);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     const chooseRemovalAction = async (action: 'Remove' | 'Cancel') => {
       fireEvent.click(more);
       fireEvent.click(screen.getByRole('menuitem', { name: 'Remove…' }));

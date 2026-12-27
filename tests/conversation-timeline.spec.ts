@@ -514,7 +514,7 @@ test('conversation timeline crosses execution history, preserves the live draft,
 
   await mockTimelineReads(page, 'conversation-timeline', currentTurns);
   await page.goto('/?dock=open&maximize=true&chat=conversation-timeline');
-  const composer = page.locator('textarea[placeholder*="Type a message"]');
+  const composer = page.locator('textarea[placeholder*="Write a message"]');
   await composer.fill('Keep this live draft');
   const liveTranscript = page.getByRole('log', {
     name: 'Conversation transcript',
