@@ -178,7 +178,10 @@ export function useNewProjectModalState(
 
   const restoredRequest = useRef<string | null>(null);
   const pending = submission.recovery.pending;
+  const { submitting } = submission;
   useEffect(() => {
+    // What this window is sending right now is still what stands in the form.
+    if (submitting) return;
     if (!isOpen || !pending) {
       restoredRequest.current = null;
       return;
@@ -198,7 +201,7 @@ export function useNewProjectModalState(
     draft.setDefaultEnvironment(
       pending.draft.defaultEnvironment ?? { kind: 'current' },
     );
-  }, [isOpen, pending, partition, draft]);
+  }, [isOpen, pending, partition, draft, submitting]);
 
   return {
     apiBase,

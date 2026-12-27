@@ -2414,6 +2414,23 @@ describe('NewProjectModal: one question, three sources', () => {
       expect(repositoryFixture.mutate).toHaveBeenCalledTimes(1);
     });
 
+    test('never looks unfinished while the Project is being made', async () => {
+      savedCreationFixture.enabled = true;
+      stationClones({ kind: 'ready', checkout: '/work/notes-api' });
+      const made = deferred<{ id: string; slug: string }>();
+      createProjectMock.mockReturnValueOnce(made.promise);
+      startClone();
+      await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+      expect(
+        screen.getByRole('heading', { name: 'Creating Notes API' }),
+      ).toBeTruthy();
+      expect(document.body.textContent).not.toMatch(/Finish set|couldn't/);
+      await act(async () => made.resolve({ id: 'made', slug: 'notes-api' }));
+      await waitFor(() =>
+        expect(setProjectMock).toHaveBeenCalledWith('notes-api'),
+      );
+    });
+
     test('makes it once when the clone takes long and the button is pressed again', async () => {
       stationClones({ kind: 'ready', checkout: '/work/notes-api' });
       const clone = repositoryFixture.mutate.getMockImplementation()!;
