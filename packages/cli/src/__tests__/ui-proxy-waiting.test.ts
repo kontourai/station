@@ -1,15 +1,16 @@
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as http from 'node:http';
-import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import { UI_MIME_TYPES, uiRequestHandler } from '../commands/lifecycle.js';
 
 // A second here stands for a hundred: 30 s of silence is 300 ms, and work that
 // takes 40 s takes 400 ms.
 const LIMITS = { idleMs: 300, probeEveryMs: 50, silenceMs: 300, totalMs: 1500 };
 
+const makeTempDir = trackTempDirs();
 const cleanups: (() => void)[] = [];
 afterEach(() => {
   for (const cleanup of cleanups.splice(0).reverse()) cleanup();
@@ -48,8 +49,7 @@ async function setUp(
       work(res, req);
     }),
   );
-  const dir = fs.mkdtempSync(path.join(tmpdir(), 'station-ui-wait-'));
-  cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const dir = makeTempDir('station-ui-wait-');
   fs.writeFileSync(path.join(dir, 'index.html'), '<head></head>');
   const page = await listen(
     http.createServer(
