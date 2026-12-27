@@ -162,6 +162,13 @@ function ScopedInstaller({
     command: string;
     operationId: string;
   } | null>(null);
+  // The host looked for what the installer needs and started nothing.
+  const cannotStart =
+    start.error &&
+    'code' in start.error &&
+    start.error.code === 'engine-installer-unavailable'
+      ? start.error
+      : null;
   const activeTerminal = useRef<string | null>(null);
   const view = query.data;
   const terminal = view?.terminal;
@@ -212,7 +219,7 @@ function ScopedInstaller({
     }
   }, [terminal, running, finishedWell, onFinished]);
   const errorReconcile = useBackgroundStatusReconciliation({
-    active: Boolean(start.error || stop.error),
+    active: Boolean((start.error && !cannotStart) || stop.error),
     resetKey: `${scope.apiBase}:${scope.authorityKey}:${id}:${Boolean(start.error)}:${Boolean(stop.error)}`,
     initialDelayMs: 1_500,
     intervalsMs: [3_000],
@@ -393,13 +400,15 @@ function ScopedInstaller({
               pending={start.isPending}
               onClick={reviewedHere ? () => start.mutate(operation()) : review}
             >
-              {reviewedHere
-                ? 'Install'
-                : terminal
-                  ? 'Retry installation'
-                  : named
-                    ? `Install on ${hostName}`
-                    : `Install ${view.name} on ${hostName}`}
+              {start.isPending
+                ? 'Preparing the installer…'
+                : reviewedHere
+                  ? 'Install'
+                  : terminal
+                    ? 'Retry installation'
+                    : named
+                      ? `Install on ${hostName}`
+                      : `Install ${view.name} on ${hostName}`}
             </Button>
           ) : null}
           {terminal && !reviewedHere ? (
@@ -460,7 +469,21 @@ function ScopedInstaller({
           ) : null}
         </>
       )}
-      {start.error || stop.error ? (
+      {cannotStart ? (
+        <ErrorState
+          title="Installer not started"
+          description={cannotStart.message}
+          action={
+            view.docsUrl ? (
+              <Button
+                onClick={() => void openExternalLink(view.docsUrl as string)}
+              >
+                Install guide
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : start.error || stop.error ? (
         <ErrorState
           title="Installation status unconfirmed"
           description={(start.error ?? stop.error)?.message}
