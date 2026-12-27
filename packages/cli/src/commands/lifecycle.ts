@@ -2493,6 +2493,9 @@ function supervisorTarget(record: InstanceStateRecord) {
   };
 }
 
+/** How long it may take to say its first word when it is asked once more. */
+const SUPERVISOR_SECOND_ANSWER_MS = 10_000;
+
 function waitForProcessExit(pid: number, timeoutMs: number): boolean {
   const deadline = Date.now() + timeoutMs;
   while (isProcessAlive(pid)) {
@@ -2508,15 +2511,34 @@ function waitForProcessExit(pid: number, timeoutMs: number): boolean {
  * answers there, a signal. On POSIX SIGTERM is the same graceful stop. On
  * Windows a signal ends the process outright, and its core dies with it
  * (Node's job object), so the tree kill there loses only the drain.
+ *
+ * One that accepts the request and says nothing for 5 seconds may be busy, so
+ * it is asked once more and then has all the time that one asked now has.
+ * One that is silent again would not act on a signal either: it is ended,
+ * and nobody waits for a drain that doesn't happen.
  */
 function stopSupervisor(record: InstanceStateRecord, pid: number): void {
-  const deadline = Date.now() + SUPERVISOR_STOP_BUDGET_MS;
+  let deadline = Date.now() + SUPERVISOR_STOP_BUDGET_MS;
   const remaining = () => Math.max(0, deadline - Date.now());
-  const asked = requestSupervisorSync(
-    supervisorTarget(record),
-    'stop',
-    SUPERVISOR_STOP_REQUEST_MS,
-  );
+  const target = supervisorTarget(record);
+  let asked = requestSupervisorSync(target, 'stop', SUPERVISOR_STOP_REQUEST_MS);
+  if (asked.status === 'silent') {
+    console.error("Station doesn't answer yet. Asking once more.");
+    deadline = Date.now() + SUPERVISOR_STOP_BUDGET_MS;
+    asked = requestSupervisorSync(
+      target,
+      'stop',
+      SUPERVISOR_STOP_REQUEST_MS,
+      SUPERVISOR_SECOND_ANSWER_MS,
+    );
+    if (asked.status === 'silent') {
+      console.error(
+        `Station doesn't answer, ending it (${record.instanceId}, pid ${pid}).`,
+      );
+      killProcessTree(pid);
+      return;
+    }
+  }
   if (asked.status === 'ok' && waitForProcessExit(pid, remaining())) return;
   console.error(
     asked.status === 'ok'

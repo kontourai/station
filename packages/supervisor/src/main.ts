@@ -60,9 +60,10 @@ const USAGE = [
   '  --control      control socket path (default: derived from --home and --instance)',
   `  --workload-host  workload host entry inside --build-root (default: ${WORKLOAD_HOST_BUNDLE_NAME} beside the entry, if present)`,
   '',
-  'usage: station-supervisor --request <status|stop|handoff> --home <dir> --instance <id> [--entry <core entry>]',
+  'usage: station-supervisor --request <status|stop|handoff> --home <dir> --instance <id> [--entry <core entry>] [--answer-within-ms <n>]',
   '  Sends one control request to the supervisor serving that home and instance',
   '  and prints its replies as NDJSON. Exit 3: no supervisor is running there.',
+  "  Exit 4: it doesn't answer.",
   '',
   `  tuning flags:  ${Object.keys(DURATION_FLAGS)
     .map((flag) => `--${flag}`)
@@ -95,6 +96,7 @@ function parseCommandLine(): Record<string, string | boolean | undefined> {
       options: {
         help: { type: 'boolean', short: 'h' },
         request: { type: 'string' },
+        'answer-within-ms': { type: 'string' },
         force: { type: 'boolean' },
         reason: { type: 'string' },
         entry: { type: 'string' },
@@ -159,10 +161,19 @@ async function main(): Promise<void> {
     if (entry !== undefined && request !== 'handoff') {
       fail('--entry applies only to --request handoff', true);
     }
+    const answerWithin = parsed['answer-within-ms'];
     const result = await runClientCommand({
       request: request as ClientRequest,
       endpoint: endpointOrFail({ home, instance }),
       ...(entry !== undefined ? { entry: resolve(entry) } : {}),
+      ...(typeof answerWithin === 'string'
+        ? {
+            answerWithinMs: parsePositiveInteger(
+              'answer-within-ms',
+              answerWithin,
+            ),
+          }
+        : {}),
       write: (line) => process.stdout.write(`${line}\n`),
     });
     if (result.message) {
