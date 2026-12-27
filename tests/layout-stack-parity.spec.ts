@@ -239,6 +239,49 @@ test.describe('layout contract fields a plugin layout declares (#2995)', () => {
     await expect(page.locator('#chat-dock')).toHaveCount(0);
   });
 
+  // Built-in Coding once gave its Terminal a panel under Chat, and its rail a
+  // second Browser button. An app's stack has neither, also with both panes in
+  // it: the layout may only name the app's own, so a person adds them.
+  test('a Terminal and a Browser added to the stack open beside Chat like its own tools', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/projects/${projectSlug}/layouts/${PLUGIN_LAYOUT}`);
+    await expect(railItem(page, subject.first)).toBeVisible({
+      timeout: 30_000,
+    });
+    for (const tool of ['Terminal', 'Browser']) {
+      await rail(page)
+        .getByRole('button', { name: 'Add pane', exact: true })
+        .click();
+      const picker = page.getByRole('dialog', {
+        name: 'Add a pane',
+        exact: true,
+      });
+      await picker
+        .getByRole('button', { name: `${tool} Add`, exact: true })
+        .click({ timeout: 20_000 });
+      await expect(picker).toBeHidden();
+      const side = drillInPage(page);
+      await expect(side).toBeVisible();
+      await expect(railItem(page, tool)).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      const chat = (await centreChat(page).boundingBox())!;
+      const pane = (await side.boundingBox())!;
+      expect(pane.x, tool).toBeGreaterThanOrEqual(chat.x + chat.width - 1);
+      await expect(page.locator('.coding-workbench__lower')).toHaveCount(0);
+      await expect(
+        page.getByRole('button', { name: 'Open Browser pane' }),
+      ).toHaveCount(0);
+      await page.screenshot({
+        path: testInfo.outputPath(`stack-${tool}-1440.png`),
+        animations: 'disabled',
+      });
+    }
+  });
+
   test('Ops Cockpit gates the work rail and keeps Chat available on desktop and phone', async ({
     page,
   }, testInfo) => {

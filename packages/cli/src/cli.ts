@@ -32,6 +32,7 @@ import {
 } from './commands/helpers.js';
 import type { LazyStartOptions } from './commands/lazy-start.js';
 import type { StopOptions } from './commands/lifecycle.js';
+import { describeProjectsOutsideHome } from './commands/projects-outside-home.js';
 import {
   refuseStrandsRuntimeEnvironment,
   refuseStrandsRuntimeOption,
@@ -1394,10 +1395,15 @@ function buildProgram(
             createdAt: result.manifest.createdAt,
             fileCount: result.manifest.files.length,
             homeSchemaVersion: result.manifest.homeSchemaVersion,
+            projectsOutside: result.projectsOutside,
             totalBytes: result.manifest.totalBytes,
           }),
         );
-      else console.log(`✓ Backed up Station home to ${result.backupDir}`);
+      else {
+        console.log(`✓ Backed up Station home to ${result.backupDir}`);
+        const outside = describeProjectsOutsideHome(result.projectsOutside);
+        if (outside) console.log(outside);
+      }
       return;
     }
     if (homeAction === 'restore') {

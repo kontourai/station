@@ -741,6 +741,9 @@ function parseAgentActivityLaunchRoute(
 export class TauriNativePlatformAdapter implements NativePlatformAdapter {
   readonly platform = 'tauri' as const;
   private capabilityReportReadFailed = false;
+  // The plugin retains its last URL across subscriptions. Remember only
+  // whether launch discovery is over, never an offer or its payload.
+  private pairingLaunchHandled = false;
   /** The compile target the host last reported; null until a report is read. */
   private reportedTarget: NativeCapabilityReport['platform'] | null = null;
   private capabilities = Object.fromEntries(
@@ -882,6 +885,7 @@ export class TauriNativePlatformAdapter implements NativePlatformAdapter {
     let unlisten: UnlistenFn | undefined;
     const emit = (urls: string[]) => {
       if (disposed) return;
+      this.pairingLaunchHandled = true;
       for (const url of urls) {
         try {
           if (new URL(url).hostname === 'open-browser') continue;
@@ -903,7 +907,11 @@ export class TauriNativePlatformAdapter implements NativePlatformAdapter {
         // Register the active listener first so a link cannot fall between
         // launch discovery and subscription. If launch discovery then fails,
         // the shared rejection path below tears this successful listener down.
-        return this.deepLinkBridge.getCurrent().then(emit);
+        if (this.pairingLaunchHandled) return;
+        return this.deepLinkBridge.getCurrent().then((urls) => {
+          // A deliberate open while the read was pending takes precedence.
+          if (!this.pairingLaunchHandled) emit(urls);
+        });
       })
       .catch((error) => {
         if (disposed) return;

@@ -3092,6 +3092,10 @@ station group session-sync <group> --file=sync.json
 Create reads a bounded local JSON file and records the plan under its operation
 ID. Run dispatches ready Tasks through Station and can spend provider credits.
 Ctrl-C requests interruption. Inspect retained state with `session-get`.
+If a completion could not be recorded, the command explains which session
+is waiting. With `--json`, read `completionIssue.message`. Inspection retries
+the record without starting work. Use `session-run` on the same group to
+continue after a successful repair.
 Cancellation closes admission and requests a stop for confirmed initial turns.
 Sync reads a bounded JSON file containing the operation ID, run ID, folded
 context, and deadline. It can spend provider credits on completed retained
@@ -3209,8 +3213,8 @@ manifests (including native-engine effect custody under `service/engine-effects/
 `instances.json`, logs, monitoring, quarantine, `tmp` and the update
 restore marker `update-restore.json` (which the service and its updates own),
 versioned re-acquirable `media-tools/` and `engines/` (pinned engine installs),
-the default project directories under
-`workspaces/`, real acquired working-copy
+the project directories an earlier Station made under
+`workspaces/`, its acquired working-copy
 directories at `repository-acquisitions/<request UUID>/checkout-N`, and the
 browser's `browser/chromium` and `browser/profiles`: an update neither copies
 nor rolls them back. Acquisition receipts and mutation files remain backed-up
@@ -4508,6 +4512,10 @@ excluded from backups. Re-acquirable `media-tools/` downloads and
 pinned `engines/` installs are also excluded; a restored home requires host
 tools or fresh download consent.
 See [media backup and rollback](../guides/local-speech.md#backup-and-update-rollback).
+Files of Projects whose folder lies outside the home are not in the backup, as in
+`~/Station` or a folder you chose. The command ends by saying how many Projects
+that concerns and names one; `--json` lists them all in `projectsOutside` with
+`name` and `folder`. Back up those folders as well.
 Defaults are 100,000 entries (files and directories), 20 GiB total,
 and 2 GiB per file. This is a private local copy, not an encrypted export or a
 transfer of execution authority.

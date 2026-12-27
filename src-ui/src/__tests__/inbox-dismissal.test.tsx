@@ -529,13 +529,18 @@ describe('inbox dismissal through the rendered panel', () => {
       act(() =>
         offerUndoableAction({
           key: 'board:daily-brief',
-          message: 'Board deleted',
-          restoredMessage: 'Restored Daily brief',
+          pendingMessage: 'Deleting Daily brief…',
+          message: 'Deleted Daily brief',
+          restoredMessage: 'Kept Daily brief',
           commit,
           failureMessage: 'Could not delete the Board.',
           onUndo,
         }),
       );
+      expect(toastStore.getSnapshot().map((toast) => toast.message)).toContain(
+        'Deleting Daily brief…',
+      );
+      expect(screen.queryByText('Deleted Daily brief')).toBeNull();
       dismiss();
       const notice = toastStore
         .getSnapshot()

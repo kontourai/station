@@ -2877,7 +2877,7 @@ const galleryInventory = JSON.parse(
  * Chat inventory's item drill-down (#4169) at 390 and 1440, dark and light,
  * in two states: the authored input read back from a host that advertises
  * `sessionInventoryInputRead`, and an older host whose handshake lacks it
- * ("This Station can't show input details", since #4197). The inventory and input bodies are
+ * ("Details aren't available here", since #4197). The inventory and input bodies are
  * the real server's responses for one authored turn
  * (`fixtures/gallery-session-inventory.json`, captured from #4169's
  * chat-inventory-drilldown-mobile journey, with only the session id
@@ -3024,7 +3024,7 @@ function inventoryDrilldownScreens(): Screen[] {
               );
             else
               await expect(
-                details.getByText("This Station can't show input details"),
+                details.getByText("Details aren't available here"),
               ).toBeVisible();
             // Photograph the drill-down itself: on a phone it sits below the
             // reader's summary inside the reader's own scroller.
@@ -3033,14 +3033,14 @@ function inventoryDrilldownScreens(): Screen[] {
             );
             await expect(
               details.getByRole('button', {
-                name: 'Open session',
+                name: 'Open chat',
                 exact: true,
               }),
             ).toBeInViewport({ ratio: 1 });
             await expect(
               state === 'read'
                 ? details.locator('pre')
-                : details.getByText("This Station can't show input details"),
+                : details.getByText("Details aren't available here"),
             ).toBeInViewport({ ratio: 1 });
             // The drawer must have finished opening before the shot.
             await expect

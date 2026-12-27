@@ -381,12 +381,14 @@ function MessageBubbleComponent({
   );
   const providerAmbiguityRefused =
     msg.deliveryNotice?.code === MODEL_PROVIDER_AMBIGUOUS_CODE;
-  const deliveryPort = providerAmbiguityRefused
+  const retryBlocked =
+    providerAmbiguityRefused || msg.deliveryNotice?.canRetry === false;
+  const deliveryPort = retryBlocked
     ? {
         ...(recordDelivery?.port ?? dockDeliveryPort),
         retry: undefined,
         canRetry: false,
-        edit: undefined,
+        ...(providerAmbiguityRefused ? { edit: undefined } : {}),
       }
     : recordDelivery
       ? recordDelivery.port

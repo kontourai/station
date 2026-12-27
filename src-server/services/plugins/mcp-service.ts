@@ -71,7 +71,10 @@ import {
   OAUTH_CLIENT_CHANGED_REASON,
   OAUTH_CLIENT_ID_REQUIRED_REASON,
 } from '../../security/tool-server-reason.js';
-import { toolServerExecutionReview } from '../../security/tool-server-review.js';
+import {
+  toolServerExecutionReview,
+  toolServerRevision,
+} from '../../security/tool-server-review.js';
 import {
   toolServerLifecycle,
   toolServerOAuth,
@@ -266,6 +269,15 @@ export class StoredEnvMigrationError extends StationOwnedToolServerError {
 export type MCPUIToolCatalogResult =
   | { available: true; tools: unknown[] }
   | { available: false };
+
+/** Someone else saved the tool server after this save's author opened it. */
+export class ToolServerChangedError extends Error {
+  readonly name = 'ToolServerChangedError';
+
+  constructor() {
+    super('This tool server was changed elsewhere. Nothing was saved.');
+  }
+}
 
 export class MCPService {
   /**
@@ -642,6 +654,8 @@ export class MCPService {
     options?: {
       createOnly?: boolean;
       expectedReview?: string;
+      /** {@link toolServerRevision} of the definition this write began from. */
+      expectedRevision?: string;
       changedBy?: string;
       personChange?: boolean;
       explicitFields?: readonly (
@@ -662,12 +676,19 @@ export class MCPService {
         throw new Error(
           'Package-supplied integration definitions are read-only',
         );
-      await this.mcpCustody.mutate(def.id, () =>
-        this.configLoader.saveIntegration(def.id, def, {
-          ...options,
+      const { expectedRevision, ...writeOptions } = options ?? {};
+      await this.mcpCustody.mutate(def.id, async () => {
+        if (
+          expectedRevision !== undefined &&
+          toolServerRevision(await this.getIntegration(def.id)) !==
+            expectedRevision
+        )
+          throw new ToolServerChangedError();
+        return this.configLoader.saveIntegration(def.id, def, {
+          ...writeOptions,
           requireContributed: true,
-        }),
-      );
+        });
+      });
       return;
     }
     this.assertMutableIntegration(def.id);
@@ -679,6 +700,12 @@ export class MCPService {
       } catch (error) {
         if (!isMissingIntegrationError(error)) throw error;
       }
+      // A second save can pass the route check while this write waits.
+      if (
+        options?.expectedRevision !== undefined &&
+        (!existing || toolServerRevision(existing) !== options.expectedRevision)
+      )
+        throw new ToolServerChangedError();
       if (
         options?.expectedReview &&
         (!existing || this.executionReview(existing) !== options.expectedReview)

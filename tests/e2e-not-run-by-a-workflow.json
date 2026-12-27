@@ -147,7 +147,6 @@
     "tests/sidebar-geometry.spec.ts",
     "tests/skills-command-routes.spec.ts",
     "tests/ssh-environments-ui.spec.ts",
-    "tests/starter-clean-install.spec.ts",
     "tests/station-connection-chat.spec.ts",
     "tests/station-conversation-handoff.spec.ts",
     "tests/status-token-contrast.spec.ts",

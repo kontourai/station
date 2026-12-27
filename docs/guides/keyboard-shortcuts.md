@@ -155,8 +155,9 @@ searching the inbox for it and choosing **Reopen** under **Marked done**.
 Mark done does not stop work or delete conversation history. Mark done on the
 inbox page, a phone bulk Mark done and Discard draft use the same one notice.
 The bell popover's per-row Undo is a button in the row and does not answer
-**⌘Z**. Changing Station
-closes the notice, so its Undo is not offered for another Station.
+**⌘Z**. Closing or reloading the page finishes a Board or Inbox change that is
+still waiting. Changing Station cancels that change. The notice for
+a conversation marked done only closes, and the conversation stays done.
 
 A key saved for the removed **Undo inbox dismissal** command no longer does
 anything; rebind **Undo last action** in Keyboard shortcuts instead.

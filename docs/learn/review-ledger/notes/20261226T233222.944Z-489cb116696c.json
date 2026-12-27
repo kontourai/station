@@ -1,0 +1,17 @@
+{
+  "revision": "6b46f7efa4a54edf2ea007b464dcd968ecab0220",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Two cases follow the pages as they are: Tools shows no MCP access panel and does not read the client list, which the connections guide already says, and the Knowledge page also reads the libraries of deleted Projects. Coverage and the captured provider screens are unchanged.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Two cases follow the pages as they are: Tools shows no MCP access panel and does not read the client list, which the connections guide already says, and the Knowledge page also reads the libraries of deleted Projects. Coverage and the captured provider screens are unchanged.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Two cases follow the pages as they are: Tools shows no MCP access panel and does not read the client list, which the connections guide already says, and the Knowledge page also reads the libraries of deleted Projects. Coverage and the captured provider screens are unchanged.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Two cases follow the pages as they are: Tools shows no MCP access panel and does not read the client list, which the connections guide already says, and the Knowledge page also reads the libraries of deleted Projects. Coverage and the captured provider screens are unchanged.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Two cases follow the pages as they are: Tools shows no MCP access panel and does not read the client list, which the connections guide already says, and the Knowledge page also reads the libraries of deleted Projects. Coverage and the captured provider screens are unchanged.","inputs":["tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Two cases follow the pages as they are: Tools shows no MCP access panel and does not read the client list, which the connections guide already says, and the Knowledge page also reads the libraries of deleted Projects. Coverage and the captured provider screens are unchanged.","inputs":["tests/connections-crud.spec.ts"]}
+  ]
+}

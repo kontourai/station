@@ -369,6 +369,12 @@ export function useNewProjectClone({
           sourceUrl: draft.cloneUrl,
           sourceRef: draft.cloneRef,
           subdirectory: draft.cloneSubdirectory,
+          ...(state.parentDirectory
+            ? {
+                projectName: draft.resolvedName,
+                parentDirectory: state.parentDirectory,
+              }
+            : {}),
         },
         {
           name: draft.resolvedName,

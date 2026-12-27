@@ -132,6 +132,8 @@ export function useCreateProjectMutation(requestScope?: ApiRequestScope) {
       description?: string;
       icon?: string;
       workingDirectory?: string;
+      /** Without a folder of its own: where Station makes one. */
+      parentDirectory?: string;
       /** Retained acquisition reverified by Station before Project creation. */
       repositoryAcquisitionId?: string;
       /** Operator-only durable creation identity; reuse after uncertain responses. */

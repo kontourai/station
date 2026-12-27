@@ -285,6 +285,68 @@ test.describe('related panes from a plugin in the sandboxed frame', () => {
           pluginFrame(page, 'log').getByRole('region', { name: 'Report log' }),
         ).toBeVisible({ timeout: 30_000 });
       });
+      await test.step('a kept report shows after every reload, and keeps what is typed while the page behind it changes', async () => {
+        const keptContext = await activeBrowser.newContext({
+          viewport: { width: 1280, height: 900 },
+          storageState,
+        });
+        // A busy computer: what the page does after it has drawn comes late,
+        // so the app's frame is ready first. It must get its code all the same.
+        await keptContext.addInitScript(() => {
+          if (window.top !== window) return;
+          const post = MessagePort.prototype.postMessage;
+          MessagePort.prototype.postMessage = function late(
+            this: MessagePort,
+            ...message: unknown[]
+          ) {
+            setTimeout(() => Reflect.apply(post, this, message), 60);
+          };
+        });
+        try {
+          const keptPage = await keptContext.newPage();
+          await keptPage.goto(`${remoteUi}${reportsRoute}`);
+          const list = pluginFrame(keptPage, 'reports').getByRole('region', {
+            name: 'Related reports',
+          });
+          await expect(
+            list.getByRole('heading', { name: 'Reports' }),
+          ).toBeVisible({ timeout: 30_000 });
+          await list
+            .getByRole('button', { name: 'Open Weekly report', exact: true })
+            .click();
+          const kept = pluginFrame(keptPage, 'report');
+          const report = kept.getByRole('article', { name: 'Weekly report' });
+          await expect(report).toBeVisible({ timeout: 30_000 });
+          await keptPage
+            .getByRole('button', { name: 'Keep open', exact: true })
+            .click();
+          for (let reload = 0; reload < 3; reload += 1) {
+            await keptPage.reload();
+            await expect(report).toBeVisible({ timeout: 10_000 });
+          }
+          await report.evaluate((article) => {
+            article.append(document.createElement('textarea'));
+          });
+          const typed = kept.locator('textarea');
+          await typed.fill('half a form');
+          await keptPage
+            .getByRole('button', { name: 'Home', exact: true })
+            .click();
+          await expect(
+            keptPage.locator('iframe[title="Plugin: reports"]'),
+          ).toHaveCount(0);
+          await expect(typed).toHaveValue('half a form');
+          await keptPage
+            .getByRole('button', { name: 'Up to Reports', exact: true })
+            .click();
+          await expect(
+            list.getByRole('heading', { name: 'Reports' }),
+          ).toBeVisible();
+          await expect(typed).toHaveValue('half a form');
+        } finally {
+          await keptContext.close();
+        }
+      });
       for (const width of [1280, 390]) {
         await test.step(`Up from a frame report returns to its exact Project pane at ${width}px`, async () => {
           const returnContext = await activeBrowser.newContext({
