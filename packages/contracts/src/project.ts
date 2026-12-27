@@ -87,6 +87,16 @@ export interface GitHubSignIn {
   /** Only with `failed`. */
   reason?: GitHubSignInFailure;
 }
+export interface GitHubSignInView {
+  /** The running or the last one; `null` before the first. */
+  signIn: GitHubSignIn | null;
+  /**
+   * Git's settings on the Station's computer name another sign-in for exactly
+   * GitHub's address (a company's helper, say). Station leaves it alone, so
+   * Git won't use this one. Absent when the settings can't be read.
+   */
+  gitKeepsOwnSignIn?: boolean;
+}
 
 /** An immutable, explicitly shared read-only source registration. AWS credentials stay on the host. */
 export interface ProjectS3Source {
@@ -694,8 +704,11 @@ export interface RepositoryAcquisition {
   canonicalRemote?: string;
   /** Fixed UI-safe summary; subprocess output is never returned here. */
   error?: string;
-  /** Set when the Station computer has no git: the source is not at fault. */
-  cause?: 'git-missing';
+  /**
+   * Set when the address is not at fault: the Station computer has no git, or
+   * its git has no sign-in at all for GitHub, which this repository needs.
+   */
+  cause?: 'git-missing' | 'github-sign-in';
   interrupted?: true;
   cleanup?: 'pending';
   updatedAt: string;

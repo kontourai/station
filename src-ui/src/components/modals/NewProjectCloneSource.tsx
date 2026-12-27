@@ -3,6 +3,7 @@ import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext
 import type { useNewProjectClone } from '../../hooks/useNewProjectClone';
 import type { useNewProjectModalState } from '../../hooks/useNewProjectModalState';
 import { Button } from '../Button';
+import { GitHubSignInCard } from '../GitHubSignInCard';
 import { ErrorState } from '../state';
 import { GitMissingNotice } from './GitMissingNotice';
 import { RepositoryProviderPicker } from './RepositoryProviderPicker';
@@ -73,7 +74,18 @@ export function NewProjectCloneSource({
           </p>
         )}
       </div>
-      {failure && (
+      {failure?.gitHubSignIn && (
+        <div id={reasonId} className="clone-notice-slot">
+          <GitHubSignInCard
+            authority={scope}
+            stationName={stationName}
+            title="This repository needs a GitHub sign-in"
+            forRefusedCopy
+            onSignedIn={clone.create}
+          />
+        </div>
+      )}
+      {failure && !failure.gitHubSignIn && (
         <div id={reasonId} className="clone-notice-slot">
           <ErrorState
             variant="compact"

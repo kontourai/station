@@ -14,12 +14,16 @@ import {
   GITHUB_SIGN_IN_COMMAND,
   type GitHubSignIn,
   type GitHubSignInFailure,
+  type GitHubSignInView,
 } from '@kontourai/station-contracts/project';
 import {
   augmentedSpawnEnv,
   findCliBinaryAsync,
 } from '../../providers/auth/cli-auth.js';
-import { readGitPresence } from '../../utils/git-exec.js';
+import {
+  readAddressCredentialHelpers,
+  readGitPresence,
+} from '../../utils/git-exec.js';
 import { createLogger } from '../../utils/logger.js';
 import {
   type DeviceCodeChildProcess,
@@ -50,11 +54,40 @@ export function readGitHubCode(output: string): string | undefined {
   return CODE_PATTERN.exec(withoutTerminalSequences(output))?.[1];
 }
 
+/** `gh auth setup-git` writes both, so both have to be free or its own. */
+const GIT_ADDRESSES = ['https://github.com', 'https://gist.github.com'];
+
+/** Whether a Git credential helper is GitHub's tool, as the tool itself tells. */
+function isGitHubTool(helper: string): boolean {
+  const [, quoted, single, plain] =
+    /^!\s*(?:"([^"]+)"|'([^']+)'|((?:\\.|[^\s\\])+))/.exec(helper) ?? [];
+  const program = (quoted ?? single ?? plain ?? '').split(/[\\/]/).pop();
+  return program?.replace(/\.exe$/i, '') === 'gh';
+}
+
+/**
+ * Whether the person's Git settings already name another sign-in for exactly
+ * GitHub's address, which `gh auth setup-git` would replace.
+ */
+export async function gitKeepsOwnGitHubSignIn(): Promise<boolean | undefined> {
+  const helpers = await readAddressCredentialHelpers(GIT_ADDRESSES);
+  return helpers?.some((found) => {
+    if (found.length === 0) return false;
+    // An empty one cancels those before it; alone, somebody wants none here.
+    const inForce = found.slice(found.lastIndexOf('') + 1);
+    return (
+      inForce.length === 0 || inForce.some((helper) => !isGitHubTool(helper))
+    );
+  });
+}
+
 export interface GitHubSignInDeps {
   /** Asked afresh every time. `undefined`: GitHub could not be asked. */
   signedIn: () => Promise<boolean | undefined>;
   /** Git must be there: `gh` starts it, and a Mac without it opens a window. */
   gitReady: () => Promise<boolean>;
+  /** `undefined`: the settings can't be read, so nothing is written there. */
+  gitKeepsOwn: () => Promise<boolean | undefined>;
   program: () => Promise<{ file: string; env: NodeJS.ProcessEnv } | undefined>;
   spawn: typeof spawnSignInProgram;
   /** The remembered sign-in state elsewhere in Station is out of date. */
@@ -69,6 +102,7 @@ function hostDeps(): GitHubSignInDeps {
   return {
     signedIn: () => catalog.signedInToGitHub(),
     gitReady: async () => (await readGitPresence()) === 'ready',
+    gitKeepsOwn: gitKeepsOwnGitHubSignIn,
     program: async () => {
       const file = await findCliBinaryAsync('gh');
       if (!file) return undefined;
@@ -110,9 +144,23 @@ export class GitHubSignInManager {
   #attempt?: Attempt;
   #stopping: Promise<unknown> = Promise.resolve();
   #closed = false;
+  #gitKeepsOwn: boolean | undefined;
 
   constructor(deps: GitHubSignInDeps = hostDeps()) {
     this.#deps = deps;
+  }
+
+  /** What a client reads. Git's settings are not read at every poll. */
+  async view(): Promise<GitHubSignInView> {
+    const before = this.status();
+    if (!before || !live(before))
+      this.#gitKeepsOwn = await this.#deps.gitKeepsOwn();
+    return {
+      signIn: this.status() ?? null,
+      ...(this.#gitKeepsOwn === undefined
+        ? {}
+        : { gitKeepsOwnSignIn: this.#gitKeepsOwn }),
+    };
   }
 
   status(): GitHubSignIn | undefined {
@@ -159,12 +207,18 @@ export class GitHubSignInManager {
     // The tool of a cancelled sign-in may still be on its way out.
     await this.#stopping;
     if (this.#over(attempt)) return;
-    if (await this.#deps.signedIn()) return this.#complete(attempt);
+    const signedIn = await this.#deps.signedIn();
     if (this.#over(attempt)) return;
     if (!(await this.#deps.gitReady()))
       return this.#fail(attempt, 'git-missing');
     const program = await this.#deps.program();
     if (!program) return this.#fail(attempt, 'tool-missing');
+    if (signedIn) {
+      // Signed in elsewhere, but Git may never have been told.
+      if (this.#over(attempt)) return;
+      await this.#letGitUseIt(program);
+      return this.#complete(attempt);
+    }
     // Everything above waited, so who may is asked once more, here.
     if (this.#over(attempt)) return;
 
@@ -218,7 +272,8 @@ export class GitHubSignInManager {
    * In a terminal the tool asks whether Git may use this sign-in, with yes as
    * its default; without one it can't ask and leaves Git out, and a private
    * repository would be listed but not cloned. The window says it beforehand.
-   * It covers github.com only. Failing here doesn't undo the sign-in: a clone
+   * It covers GitHub's addresses only, and an entry of the person's own for
+   * them stays, asked again right before. Failing here doesn't undo the sign-in: a clone
    * says itself when Git is refused.
    */
   async #letGitUseIt(program: {
@@ -226,6 +281,8 @@ export class GitHubSignInManager {
     env: NodeJS.ProcessEnv;
   }): Promise<void> {
     try {
+      this.#gitKeepsOwn = await this.#deps.gitKeepsOwn();
+      if (this.#gitKeepsOwn !== false) return;
       const child = this.#deps.spawn(
         program.file,
         ['auth', 'setup-git', '--hostname', 'github.com'],

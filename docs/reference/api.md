@@ -1099,8 +1099,10 @@ authorize or perform a clone. Current operator admission is rechecked after
 provider calls and at response-body release.
 
 `POST /api/projects/repository-providers/github/sign-in` signs the Station's `gh`
-in to github.com without a terminal and answers `GitHubSignIn` at once; `GET`
-reads the current one (`null` before the first) and `DELETE` cancels it. The
+in to github.com without a terminal and answers `GitHubSignInView` at once; `GET`
+reads it and `DELETE` cancels. `signIn` is the current one (`null` before the
+first), and `gitKeepsOwnSignIn` is true when Git's settings there name another
+sign-in for exactly GitHub's address, which Station then leaves alone. The
 `phase` goes from `starting` to `awaiting-approval`, which carries the one-time
 `userCode` to enter at `https://github.com/login/device`, then `checking` and
 `completed`, or ends as `failed` with a `reason` (`tool-missing`, `git-missing`,
@@ -1129,7 +1131,9 @@ The response is `{success:true,data}` where `data.phase` is `acquiring`, `ready`
 `failed` or `cancelled`. A ready receipt includes `checkoutPath`, `canonicalRemote` and
 `resolvedCommit`. Failed acquisition is a recorded domain result, returned with
 HTTP 200 and a fixed safe explanation; `cause: "git-missing"` says the Station
-computer has no Git, so the source is not at fault. Invalid input is 400 and records nothing;
+computer has no Git, so the source is not at fault.
+`cause: "github-sign-in"` says its Git has no sign-in at all for GitHub, which the
+repository needs. Invalid input is 400 and records nothing;
 `details` carries the validation reasons. For a refused source, `error` names
 the rule it broke; a body that fails the request schema answers
 `Validation failed`. Reuse of an ID for

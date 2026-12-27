@@ -185,7 +185,10 @@ test('without a GitHub sign-in the picker offers it, and the repositories come b
           signedIn = true;
           signIn = { phase: 'completed', expiresAt };
         }
-        return Response.json({ success: true, data: signIn });
+        return Response.json({
+          success: true,
+          data: { signIn, gitKeepsOwnSignIn: false },
+        });
       }
       if (!url.endsWith('/repository-providers/github?page=1'))
         throw new Error(`Unexpected fixture request: ${url}`);

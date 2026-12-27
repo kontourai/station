@@ -3,7 +3,12 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
-import { execGit, spawnCancellableGit, spawnGit } from '../git-exec.js';
+import {
+  execGit,
+  GitCloneIncomplete,
+  spawnCancellableGit,
+  spawnGit,
+} from '../git-exec.js';
 
 const temp = trackTempDirs();
 
@@ -77,5 +82,44 @@ process.exit(1);
     ).toThrow('Authority ended');
     expect(assertCurrent).toHaveBeenCalledTimes(2);
     expect(() => readFileSync(join(cwd, 'launched'))).toThrow(/ENOENT/);
+  },
+);
+
+test.skipIf(process.platform === 'win32').each([
+  [
+    "could not read Username for 'https://github.com': terminal prompts disabled",
+    'github.com',
+  ],
+  [
+    "could not read Password for 'https://maya:secret@github.com': terminal prompts disabled",
+    'github.com',
+  ],
+  ["Authentication failed for 'https://github.com/a/b.git/'", undefined],
+  ["repository 'https://github.com/a/b.git/' not found", undefined],
+])(
+  'a clone that failed says only which host git had no sign-in for: %s',
+  async (output, host) => {
+    const cwd = temp('git-clone-sign-in-');
+    writeFileSync(
+      join(cwd, 'git'),
+      `#!/usr/bin/env node
+if (process.argv.includes('clone')) console.error(${JSON.stringify(`Cloning into 'checkout'...\nfatal: ${output}`)});
+process.exit(process.argv.includes('clone') ? 128 : 1);
+`,
+      { mode: 0o755 },
+    );
+    const failure = await spawnCancellableGit(
+      ['clone', '--', 'https://github.com/a/b.git', 'checkout'],
+      { cwd, env: { PATH: `${cwd}:${process.env.PATH}` } },
+      new AbortController().signal,
+    ).completed.then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(GitCloneIncomplete);
+    expect({ ...(failure as GitCloneIncomplete) }).toEqual(
+      host ? { noSignInFor: host } : { noSignInFor: undefined },
+    );
+    expect(String((failure as Error).stack)).not.toContain('secret');
   },
 );

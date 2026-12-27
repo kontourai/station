@@ -35,6 +35,7 @@ beforeEach(() => {
   deps = {
     signedIn: async () => signedIn.shift(),
     gitReady: async () => true,
+    gitKeepsOwn: async () => false,
     program: async () => ({ file: '/tools/gh', env: { PATH: '/tools' } }),
     spawn: (_file, args) => {
       const program = Object.assign(new Program(), { args });
@@ -143,11 +144,39 @@ describe('GitHubSignInManager', () => {
     },
   );
 
-  test('an account that is signed in already starts nothing', async () => {
+  test('an account that is signed in already needs no code; only Git is told', async () => {
     signedIn = [true];
     await start();
     expect(manager.status()?.phase).toBe('completed');
-    expect(programs).toEqual([]);
+    expect(programs.map(({ args }) => args[1])).toEqual(['setup-git']);
+  });
+
+  test.each([true, undefined])(
+    "Git's settings stay as they are when they name another sign-in or can't be read (%s)",
+    async (keepsOwn) => {
+      deps.gitKeepsOwn = async () => keepsOwn;
+      await startWithCode();
+      programs[0].emit('exit', 0);
+      await settle();
+      expect(programs).toHaveLength(1);
+      expect(await manager.view()).toEqual({
+        signIn: { phase: 'completed', expiresAt: expect.any(String) },
+        ...(keepsOwn ? { gitKeepsOwnSignIn: true } : {}),
+      });
+    },
+  );
+
+  test("a client's polls don't read Git's settings again", async () => {
+    const read = vi.fn(async () => false);
+    deps.gitKeepsOwn = read;
+    expect(await manager.view()).toEqual({
+      signIn: null,
+      gitKeepsOwnSignIn: false,
+    });
+    await startWithCode();
+    await manager.view();
+    expect((await manager.view()).signIn?.userCode).toBe('4F2A-91CD');
+    expect(read).toHaveBeenCalledOnce();
   });
 
   test('without Git or the tool nothing starts, and it says which', async () => {

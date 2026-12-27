@@ -16,8 +16,12 @@ vi.mock('../../../providers/auth/cli-auth.js', async (original) => ({
   }),
 }));
 
+import { execGitSync } from '../../../utils/git-exec.js';
 import { spawnSignInProgram } from '../../connections/device-code-login.js';
-import { GitHubSignInManager } from '../github-sign-in.js';
+import {
+  GitHubSignInManager,
+  gitKeepsOwnGitHubSignIn,
+} from '../github-sign-in.js';
 
 const temp = trackTempDirs();
 let dir: string;
@@ -43,6 +47,7 @@ else {
   manager = new GitHubSignInManager({
     signedIn: async () => has('signed-in'),
     gitReady: async () => true,
+    gitKeepsOwn: async () => false,
     program: async () => ({ file: 'gh', env: { ...process.env } }),
     spawn: spawnSignInProgram,
     changed: () => {},
@@ -53,7 +58,10 @@ else {
     },
   });
 });
-afterEach(() => manager.close());
+afterEach(() => {
+  manager.close();
+  vi.unstubAllEnvs();
+});
 
 test('approving the code at GitHub is all it takes', async () => {
   manager.start(() => true);
@@ -74,4 +82,72 @@ test('Cancel leaves no process behind', async () => {
   await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), {
     timeout: 8_000,
   });
+});
+
+/** Git's settings of a pretend person, in a home folder of their own. */
+function gitSettings(...entries: Array<[string, string]>) {
+  const home = temp('station-github-git-home-');
+  const file = join(home, '.gitconfig');
+  writeFileSync(file, '');
+  vi.stubEnv('HOME', home);
+  vi.stubEnv('USERPROFILE', home);
+  vi.stubEnv('XDG_CONFIG_HOME', home);
+  vi.stubEnv('GIT_CONFIG_GLOBAL', file);
+  vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
+  for (const [key, value] of entries)
+    execGitSync(['config', '--file', file, '--add', key, value], { cwd: home });
+}
+const GITHUB = 'credential.https://github.com.helper';
+const TOOL = "!'/Applications/GitHub Tools/gh' auth git-credential";
+
+test.each<[string, boolean, Array<[string, string]>]>([
+  ['nothing', false, []],
+  [
+    'the keychain for everything',
+    false,
+    [['credential.helper', 'osxkeychain']],
+  ],
+  [
+    "GitHub's own tool",
+    false,
+    [
+      [GITHUB, ''],
+      [GITHUB, TOOL],
+    ],
+  ],
+  [
+    "the tool's Windows spelling",
+    false,
+    [[GITHUB, "!'C:\\GitHub CLI\\gh.exe' auth git-credential"]],
+  ],
+  [
+    'a company helper for another address',
+    false,
+    [['credential.https://git.example.com.helper', 'company']],
+  ],
+  ['a company helper', true, [[GITHUB, 'company --github']]],
+  ['a helper of a similar name', true, [[GITHUB, '!/opt/ghost/ghost auth']]],
+  [
+    'one for the address with a slash',
+    true,
+    [['credential.https://github.com/.helper', 'company']],
+  ],
+  [
+    'one for shared snippets, which the tool replaces too',
+    true,
+    [['credential.https://gist.github.com.helper', 'company']],
+  ],
+  [
+    'the tool, set up over an older helper',
+    false,
+    [
+      [GITHUB, 'company'],
+      [GITHUB, ''],
+      [GITHUB, TOOL],
+    ],
+  ],
+  ['nothing on purpose', true, [[GITHUB, '']]],
+])('Git with %s: keeps its own is %s', async (_name, keeps, entries) => {
+  gitSettings(...entries);
+  expect(await gitKeepsOwnGitHubSignIn()).toBe(keeps);
 });

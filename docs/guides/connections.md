@@ -2464,8 +2464,14 @@ It shows a code; **Copy and open GitHub** copies it and opens
 themselves. Station runs GitHub's own `gh auth login` on its computer, keeps no
 token, and confirms the sign-in by asking GitHub. Then it runs
 `gh auth setup-git`, so that Git there uses the sign-in for `github.com`; without
-that a private repository would be listed but not cloned. A code lasts 15 minutes.
-Only the Station's operator can start, see or cancel the sign-in.
+that a private repository would be listed but not cloned. If Git's settings there
+already name another sign-in for exactly GitHub's address, they stay as they are,
+and the window says so before you sign in; a general helper such as the Mac's
+keychain doesn't count as one. A code lasts 15 minutes.
+Only the Station's operator can start, see or cancel the sign-in. When a copy
+fails because Git has no sign-in for GitHub, the same **Sign in to GitHub** stands
+in its place, and the copy goes on afterwards; with an account that is signed in
+already it only lets Git use it, without a code.
 
 For GitLab, the sign-in card shows the exact command and the Station. **Copy
 command** puts it on the clipboard. **Run in terminal** starts it in a fresh

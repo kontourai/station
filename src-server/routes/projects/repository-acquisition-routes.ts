@@ -31,18 +31,14 @@ export function createRepositoryAcquisitionRoutes(
   app.on(
     ['GET', 'POST', 'DELETE'],
     '/repository-providers/github/sign-in',
-    (c) => {
+    async (c) => {
       const mayOperateNow = () => mayOperate(c.req.raw);
       if (!mayOperateNow()) return denied(c);
       const manager = signIn();
-      const data =
-        c.req.method === 'POST'
-          ? manager.start(mayOperateNow)
-          : c.req.method === 'DELETE'
-            ? manager.cancel()
-            : manager.status();
+      if (c.req.method === 'POST') manager.start(mayOperateNow);
+      else if (c.req.method === 'DELETE') manager.cancel();
       return guardProjectResponse(
-        c.json({ success: true, data: data ?? null }),
+        c.json({ success: true, data: await manager.view() }),
         async () => mayOperateNow() && !c.req.raw.signal.aborted,
       );
     },

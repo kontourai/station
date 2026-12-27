@@ -2,6 +2,7 @@ import {
   GITHUB_SIGN_IN_URL,
   type GitHubSignIn,
   type GitHubSignInFailure,
+  type GitHubSignInView,
 } from '@kontourai/station-contracts/project';
 import { readEnvelopeOrThrow } from '@kontourai/station-sdk';
 import {
@@ -54,11 +55,17 @@ export function GitHubSignInCard({
   authority,
   stationName,
   title,
+  forRefusedCopy = false,
   onSignedIn,
 }: {
   authority: ApiRequestScope;
   stationName: string;
   title: string;
+  /**
+   * Git was refused for want of a sign-in. If it keeps one of its own, this
+   * one can't help, and the card says so instead of offering it.
+   */
+  forRefusedCopy?: boolean;
   onSignedIn: () => void;
 }) {
   const client = useQueryClient();
@@ -77,23 +84,24 @@ export function GitHubSignInCard({
 
   // Also read once at the start: a phone may have reloaded this page while
   // the person was at GitHub, and the code still waits.
-  const { data: signIn } = useQuery({
+  const { data: view } = useQuery({
     queryKey,
     queryFn: async ({ signal }) =>
-      (await readEnvelopeOrThrow<GitHubSignIn | null>(
+      (await readEnvelopeOrThrow<GitHubSignInView>(
         await getJson(url, { requestScope: authority, signal }),
       )) ?? null,
     retry: false,
     staleTime: 0,
     gcTime: 0,
     refetchOnWindowFocus: 'always',
-    refetchInterval: ({ state }) => (isLive(state.data) ? POLL_MS : false),
+    refetchInterval: ({ state }) =>
+      isLive(state.data?.signIn) ? POLL_MS : false,
   });
   const change = useMutation({
     mutationFn: async (method: 'POST' | 'DELETE') => {
       await client.cancelQueries({ queryKey });
       return (
-        (await readEnvelopeOrThrow<GitHubSignIn | null>(
+        (await readEnvelopeOrThrow<GitHubSignInView>(
           await mutateJson(url, method, { requestScope: authority }),
         )) ?? null
       );
@@ -101,6 +109,8 @@ export function GitHubSignInCard({
     onSuccess: (next) => client.setQueryData(queryKey, next),
   });
 
+  const signIn = view?.signIn;
+  const keepsOwn = view?.gitKeepsOwnSignIn;
   const live = isLive(signIn);
   if (live) followed.current = true;
   const phase = followed.current ? signIn?.phase : undefined;
@@ -119,6 +129,16 @@ export function GitHubSignInCard({
       ? failureText(signIn?.reason, stationName)
       : null;
 
+  if (forRefusedCopy && keepsOwn)
+    return (
+      <section className="github-sign-in" aria-label={title}>
+        <h4 className="github-sign-in__title">{title}</h4>
+        <p className="github-sign-in__hint">
+          Git on {stationName} already has its own sign-in for GitHub, and it
+          can’t open this repository. Change it there, or use the SSH address.
+        </p>
+      </section>
+    );
   return (
     <section className="github-sign-in" aria-label={title}>
       <h4 className="github-sign-in__title">
@@ -169,7 +189,10 @@ export function GitHubSignInCard({
         <span className="github-sign-in__hint">
           {code
             ? 'This goes on by itself once GitHub has the code.'
-            : `Git on ${stationName} will use this sign-in for GitHub.`}
+            : keepsOwn
+              ? `Git already has its own sign-in for GitHub on ${stationName}. It stays as it is.`
+              : keepsOwn === false &&
+                `Git on ${stationName} will use this sign-in for GitHub.`}
         </span>
       </AttachedNotice>
     </section>

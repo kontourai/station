@@ -34,12 +34,14 @@ let station: GitHubSignIn | null;
 /** What pressing Sign in makes of it. */
 let begins: GitHubSignIn;
 let requests: string[];
+let keepsOwn: boolean;
 const clients: QueryClient[] = [];
 
 beforeEach(() => {
   station = null;
   begins = { phase: 'starting', expiresAt };
   requests = [];
+  keepsOwn = false;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -49,7 +51,10 @@ beforeEach(() => {
       if (method !== 'GET') requests.push(method);
       if (method === 'POST') station = begins;
       if (method === 'DELETE') station = { phase: 'cancelled', expiresAt };
-      return Response.json({ success: true, data: station });
+      return Response.json({
+        success: true,
+        data: { signIn: station, gitKeepsOwnSignIn: keepsOwn },
+      });
     }),
   );
 });
@@ -60,7 +65,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function mount() {
+function mount(props: { forRefusedCopy?: boolean } = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -73,6 +78,7 @@ function mount() {
         stationName="Kontour Station"
         title="Your GitHub repositories"
         onSignedIn={onSignedIn}
+        {...props}
       />
     </QueryClientProvider>,
   );
@@ -88,7 +94,7 @@ const main = () => screen.getAllByRole('button')[0];
 test('one press shows the code, one more copies it and opens GitHub, and the rest goes by itself', async () => {
   const { onSignedIn, poll } = mount();
   expect(
-    screen.getByText(
+    await screen.findByText(
       'Git on Kontour Station will use this sign-in for GitHub.',
     ),
   ).toBeTruthy();
@@ -167,3 +173,23 @@ test.each([
     expect(screen.queryByText(text)).toBeNull();
   },
 );
+
+test("Git's own sign-in for GitHub is named before the press, and stays", async () => {
+  keepsOwn = true;
+  mount();
+  expect(
+    await screen.findByText(
+      'Git already has its own sign-in for GitHub on Kontour Station. It stays as it is.',
+    ),
+  ).toBeTruthy();
+  expect(main().textContent).toBe('Sign in to GitHub');
+});
+
+test("where Git was refused with its own sign-in, this one isn't offered as the help", async () => {
+  keepsOwn = true;
+  mount({ forRefusedCopy: true });
+  expect(
+    await screen.findByText(/already has its own sign-in for GitHub/),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button')).toBeNull();
+});

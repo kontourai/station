@@ -93,11 +93,19 @@ test.each([
 });
 
 test('only the operator may start, read or end a GitHub sign-in', async () => {
-  const start = vi.fn(() => ({ phase: 'starting', expiresAt: 'soon' }));
+  let phase: string | undefined;
+  const start = vi.fn(() => {
+    phase = 'starting';
+  });
   const manager = {
     start,
-    status: vi.fn(() => undefined),
-    cancel: vi.fn(() => ({ phase: 'cancelled', expiresAt: 'soon' })),
+    view: vi.fn(async () => ({
+      signIn: phase ? { phase, expiresAt: 'soon' } : null,
+      gitKeepsOwnSignIn: false,
+    })),
+    cancel: vi.fn(() => {
+      phase = 'cancelled';
+    }),
   };
   const app = (mayOperate: () => boolean) =>
     new Hono().route(
@@ -113,20 +121,22 @@ test('only the operator may start, read or end a GitHub sign-in', async () => {
   for (const method of ['GET', 'POST', 'DELETE'])
     expect((await app(() => false).request(path, { method })).status).toBe(403);
   expect(start).not.toHaveBeenCalled();
-  expect(manager.status).not.toHaveBeenCalled();
+  expect(manager.view).not.toHaveBeenCalled();
   expect(manager.cancel).not.toHaveBeenCalled();
 
   let allowed = true;
   const mine = app(() => allowed);
   expect(await (await mine.request(path)).json()).toEqual({
     success: true,
-    data: null,
+    data: { signIn: null, gitKeepsOwnSignIn: false },
   });
   const started = await mine.request(path, { method: 'POST' });
-  expect(await started.json()).toMatchObject({ data: { phase: 'starting' } });
+  expect(await started.json()).toMatchObject({
+    data: { signIn: { phase: 'starting' } },
+  });
   expect(
     await (await mine.request(path, { method: 'DELETE' })).json(),
-  ).toMatchObject({ data: { phase: 'cancelled' } });
+  ).toMatchObject({ data: { signIn: { phase: 'cancelled' } } });
 
   // The sign-in keeps asking the same question after its request is over.
   const [stillAllowed] = start.mock.calls[0] as unknown as [() => boolean];

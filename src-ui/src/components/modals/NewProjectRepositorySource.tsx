@@ -16,6 +16,7 @@ import { useRepositoryAcquisition } from '../../hooks/useRepositoryAcquisition';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { GitHubSignInCard } from '../GitHubSignInCard';
 import { GitMissingNotice } from './GitMissingNotice';
 import { RepositoryProviderPicker } from './RepositoryProviderPicker';
 
@@ -88,6 +89,7 @@ function RepositorySourceControls({
     begin: beginAcquisition,
     cancel,
     clear,
+    failedRecord,
     operation,
     record: currentRecord,
     requestId,
@@ -100,6 +102,8 @@ function RepositorySourceControls({
     storageError,
   } = useRepositoryAcquisition({ scope, onRestoreSource: restoreSource });
   const record: RepositoryAcquisition | undefined = currentRecord;
+  const needsGitHubSignIn =
+    Boolean(sourceFailure) && failedRecord?.cause === 'github-sign-in';
   const search = new URLSearchParams({ sourceUrl: sourceUrl.trim() });
   if (sourceRef.trim()) search.set('sourceRef', sourceRef.trim());
   if (subdirectory.trim()) search.set('subdirectory', subdirectory.trim());
@@ -172,13 +176,26 @@ function RepositorySourceControls({
               }}
               placeholder="https://github.com/owner/repository.git"
               autoComplete="off"
-              aria-invalid={sourceFailure ? true : undefined}
+              aria-invalid={
+                sourceFailure && !needsGitHubSignIn ? true : undefined
+              }
               aria-describedby={sourceFailure ? sourceFailureId : undefined}
             />
-            {sourceFailure && (
+            {sourceFailure && !needsGitHubSignIn && (
               <p className="editor-error" id={sourceFailureId} role="alert">
                 {sourceFailure}
               </p>
+            )}
+            {needsGitHubSignIn && (
+              <div id={sourceFailureId}>
+                <GitHubSignInCard
+                  authority={scope}
+                  stationName={stationName}
+                  title="This repository needs a GitHub sign-in"
+                  forRefusedCopy
+                  onSignedIn={begin}
+                />
+              </div>
             )}
           </div>
           <div className="editor-field">
