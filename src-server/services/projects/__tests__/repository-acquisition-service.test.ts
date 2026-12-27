@@ -24,6 +24,7 @@ import { createRepositoryAcquisitionRoutes } from '../../../routes/projects/repo
 import * as gitExec from '../../../utils/git-exec.js';
 import { execGitSync } from '../../../utils/git-exec.js';
 import { checkRepositoryConfig } from '../git-repository-config.js';
+import { ProjectPlaceError, ProjectPlaces } from '../project-places.js';
 import {
   RepositoryAcquisitionInputError,
   RepositoryAcquisitionService,
@@ -241,6 +242,22 @@ test('a clone whose access ends while it gets its place is not left under a Proj
   );
   await service.reconcileInterrupted();
   expect(readdirSync(parentDirectory)).toEqual([]);
+});
+
+test('a folder that cannot be made ends the clone with the reason, and with nothing noted or left', async () => {
+  const f = fixture();
+  const parent = makeTempDir('station-clone-place-');
+  // Gone between the look at the place and the clone: a full disk, a closed
+  // folder and an unplugged drive end here in the same way.
+  const places = new ProjectPlaces(f.home, () => []);
+  vi.spyOn(places, 'prepareParent').mockResolvedValue(join(parent, 'gone'));
+  const service = new RepositoryAcquisitionService(f.home, () => [], places);
+  const requestId = randomUUID();
+  await expect(
+    service.acquire({ requestId, sourceUrl: f.source }),
+  ).rejects.toThrow(new ProjectPlaceError('not-writable').message);
+  expect(service.get(requestId)).toBeNull();
+  expect(readdirSync(parent)).toEqual([]);
 });
 
 test.each(['moved', 'claimed'])(

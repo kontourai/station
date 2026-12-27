@@ -1,0 +1,7 @@
+{
+  "revision": "4a8ddc1c35d77f7f1065bb21724b331cf9c4c5a2",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Read the passages on usage across Stations and Tokens & costs. The table's first column now takes its names from the same function as the chart above it; which rows, values and arrows the guide describes is unchanged, and it says nothing about how a row is named.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "revision": "b2e9bc2c83488a63a64dab3b5088e84512c637cb",
+
+  "notes": [
+    {"path":"README.md","note":"The paired host description preserves the plugin guide’s installation, inspection and recovery instructions linked from the README.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Describing the Tailscale host in words leaves the documented scope of SDK contexts, tool declarations and required slots unchanged.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the plugin integration and connected account links. The new host wording leaves those sections and their sign-in guidance intact.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Verified that companionAddress requires the paired Station’s HTTPS Tailscale host and a distinct port. Removed the illustrative domain from the guide.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"The guide’s Tailscale HTTPS pairing instructions still supply the host used by the optional app. No changes to invitations or first-run pairing.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]}
+  ]
+}
