@@ -148,7 +148,7 @@ test('before the first read nothing is known, which is not the same as nothing',
 
 test('a Task waits when blocked or ready for review, unless it asks or its agent runs', () => {
   const waiting = {
-    backlog: false,
+    triage: false,
     todo: false,
     ready: false,
     in_progress: false,
