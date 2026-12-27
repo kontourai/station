@@ -23,6 +23,7 @@ import { execGitSync } from '../../../../src-server/utils/git-exec.js';
 import {
   createStationHomeBackup,
   createStationHomeUpdateBackup,
+  restoreStationHomeBackup,
   STATION_HOME_BACKUP_MANIFEST,
   STATION_HOME_RECOVERY_RECORD,
   STATION_HOME_UPDATE_BACKUP_SCHEMA,
@@ -434,6 +435,29 @@ describe('update backup and in-place restore (#2675 D)', () => {
     expect(readFileSync(join(request, 'operation.json'), 'utf8')).toBe(
       'before the update',
     );
+  });
+
+  it('still takes the separate copies of a clone along in a backup by hand, and brings them back', () => {
+    const fixture = serviceHome();
+    const segments = [
+      'repository-acquisitions',
+      randomUUID(),
+      'checkout-1-worktrees',
+      'one',
+      'work.txt',
+    ];
+    mkdirSync(join(fixture.home, ...segments, '..'), { recursive: true });
+    writeFileSync(join(fixture.home, ...segments), 'work');
+    const { backupDir, manifest } = createStationHomeBackup({
+      homeDir: fixture.home,
+      outputDir: join(fixture.root, 'by-hand'),
+    });
+    expect(manifest.files.map(({ path }) => path.join('/'))).toContain(
+      segments.join('/'),
+    );
+    const restored = join(fixture.root, 'restored');
+    restoreStationHomeBackup({ backupDir, homeDir: restored, confirm: true });
+    expect(readFileSync(join(restored, ...segments), 'utf8')).toBe('work');
   });
 
   it('preserves orphan checkout directories but restores adjacent state, files and links without following them', () => {
