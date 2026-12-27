@@ -90,10 +90,11 @@ interface Program {
 }
 
 export interface GitHubSignInDeps {
-  /** Asked afresh every time. `undefined`: GitHub could not be asked. */
-  signedIn: () => Promise<boolean | undefined>;
-  /** The active account, asked afresh. */
-  account: () => Promise<string | undefined>;
+  /**
+   * The active account, asked afresh every time. `null`: nobody is signed in.
+   * `undefined`: GitHub could not be asked.
+   */
+  account: () => Promise<string | null | undefined>;
   /** Git must be there: `gh` starts it, and a Mac without it opens a window. */
   gitReady: () => Promise<boolean>;
   /** `undefined`: the settings can't be read, so nothing is written there. */
@@ -112,8 +113,7 @@ export interface GitHubSignInDeps {
 function hostDeps(): GitHubSignInDeps {
   const catalog = new RepositoryProviderCatalog();
   return {
-    signedIn: () => catalog.signedInToGitHub(),
-    account: () => catalog.gitHubLogin(),
+    account: () => catalog.gitHubAccount(),
     gitReady: async () => (await readGitPresence()) === 'ready',
     gitKeepsOwn: gitKeepsOwnGitHubSignIn,
     onlyForStation: async () => {
@@ -274,7 +274,7 @@ export class GitHubSignInManager {
     // The tool of a cancelled sign-in may still be on its way out.
     await this.#stopping;
     if (this.#over(attempt)) return;
-    const signedIn = await this.#deps.signedIn();
+    const signedIn = Boolean(await this.#deps.account());
     if (this.#over(attempt)) return;
     if (!(await this.#deps.gitReady()))
       return this.#fail(attempt, 'git-missing');
@@ -313,7 +313,7 @@ export class GitHubSignInManager {
       phase: 'checking',
       expiresAt: attempt.record.expiresAt,
     };
-    if (!(await this.#deps.signedIn()))
+    if (!(await this.#deps.account()))
       return this.#fail(attempt, 'not-confirmed');
     if (this.#over(attempt)) return;
     await this.#letGitUseIt(program);

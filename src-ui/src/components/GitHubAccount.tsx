@@ -11,6 +11,42 @@ import { describeStationFailure } from '../utils/stationFailure';
 import { Button } from './Button';
 import { ConfirmModal } from './modals/ConfirmModal';
 
+const accountKey = (authority: ApiRequestScope) => [
+  'github-account',
+  authority.apiBase,
+  authority.authorityKey,
+];
+
+/** Who is signed in to GitHub on the Station's computer. */
+export function useGitHubAccount(authority: ApiRequestScope): {
+  isPending: boolean;
+  /** `null`: nobody. `undefined`: it can't be read. */
+  login: string | null | undefined;
+  /** After a sign-in, a sign-out, or when the tool has just arrived. */
+  refresh: () => void;
+} {
+  const account = useQuery({
+    queryKey: accountKey(authority),
+    queryFn: async ({ signal }) => {
+      const data = await readEnvelopeOrThrow<{ login: string | null }>(
+        await getJson(
+          `${authority.apiBase}/api/projects/repository-providers/github/account`,
+          { requestScope: authority, signal },
+        ),
+      );
+      if (!data) throw new Error('GitHub account was not returned.');
+      return data.login;
+    },
+    retry: false,
+    staleTime: 0,
+  });
+  return {
+    isPending: account.isPending,
+    login: account.isError ? undefined : account.data,
+    refresh: () => void account.refetch(),
+  };
+}
+
 /**
  * "Sign out" of GitHub on the Station's computer: the button, and the question
  * that says first how far it reaches. The sign-in belongs to the computer, not
@@ -19,13 +55,13 @@ import { ConfirmModal } from './modals/ConfirmModal';
 export function GitHubSignOut({
   authority,
   stationName,
-  account,
+  login,
   onSignedOut,
 }: {
   authority: ApiRequestScope;
   stationName: string;
   /** The account that is shown; nothing else is signed out. */
-  account: string;
+  login: string;
   /** Also called when another account turned out to be active: read again. */
   onSignedOut: () => void;
 }) {
@@ -62,6 +98,7 @@ export function GitHubSignOut({
     onSuccess: () => setAsking(false),
     onSettled: () => {
       client.removeQueries({ queryKey, exact: true });
+      void client.invalidateQueries({ queryKey: accountKey(authority) });
       onSignedOut();
     },
   });
@@ -69,7 +106,7 @@ export function GitHubSignOut({
     <>
       <Button
         variant="secondary"
-        aria-label={`Sign ${account} out of GitHub`}
+        aria-label={`Sign ${login} out of GitHub`}
         onClick={() => {
           signOut.reset();
           setAsking(true);
@@ -79,13 +116,13 @@ export function GitHubSignOut({
       </Button>
       <ConfirmModal
         isOpen={asking}
-        title={`Sign ${account} out of GitHub?`}
+        title={`Sign ${login} out of GitHub?`}
         message={
           reach.isPending
             ? 'Checking who else uses this sign-in…'
             : reach.data?.onlyForStation
               ? "Station can't clone or push private repositories until you sign in again."
-              : `This signs ${account} out of GitHub's tool everywhere on ${stationName}, in your terminals too.`
+              : `This signs ${login} out of GitHub's tool everywhere on ${stationName}, in your terminals too.`
         }
         confirmLabel="Sign out"
         confirmDisabled={reach.isPending}
@@ -94,7 +131,7 @@ export function GitHubSignOut({
         error={
           signOut.error ? describeStationFailure(signOut.error).body : null
         }
-        onConfirm={() => signOut.mutate(account)}
+        onConfirm={() => signOut.mutate(login)}
         onCancel={() => setAsking(false)}
       />
     </>

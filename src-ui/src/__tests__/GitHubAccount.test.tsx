@@ -8,7 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { GitHubSignOut } from '../components/GitHubSignOut';
+import { GitHubSignOut, useGitHubAccount } from '../components/GitHubAccount';
 
 const authority = {
   apiBase: 'http://station.test',
@@ -18,6 +18,7 @@ const authority = {
 let onlyForStation: true | undefined;
 let refusal: { status: number; error: string } | undefined;
 let sent: unknown[];
+let account: string | null | undefined;
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 });
@@ -29,6 +30,10 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/github/account'))
+        return account === undefined
+          ? Response.json({ success: false, error: 'no' }, { status: 503 })
+          : Response.json({ success: true, data: { login: account } });
       if (url.endsWith('/github/sign-out')) {
         sent.push(JSON.parse(String(init?.body)));
         if (refusal)
@@ -58,7 +63,7 @@ function open() {
       <GitHubSignOut
         authority={authority}
         stationName="Kontour Station"
-        account="maya"
+        login="maya"
         onSignedOut={onSignedOut}
       />
     </QueryClientProvider>,
@@ -114,4 +119,36 @@ test('Cancel signs nobody out', async () => {
   await waitFor(() => expect(screen.queryByText(EVERYWHERE)).toBeNull());
   expect(sent).toEqual([]);
   expect(onSignedOut).not.toHaveBeenCalled();
+});
+
+function Who() {
+  const { isPending, login, refresh } = useGitHubAccount(authority);
+  return (
+    <button type="button" onClick={refresh}>
+      {isPending
+        ? 'asking'
+        : login === undefined
+          ? 'unknown'
+          : (login ?? 'nobody')}
+    </button>
+  );
+}
+
+test('who is signed in: a name, nobody, or not known, and it reads again when asked', async () => {
+  account = null;
+  render(
+    <QueryClientProvider client={client}>
+      <Who />
+    </QueryClientProvider>,
+  );
+  const who = screen.getByRole('button');
+  await waitFor(() => expect(who.textContent).toBe('nobody'));
+  for (const [next, words] of [
+    ['maya', 'maya'],
+    [undefined, 'unknown'],
+  ] as const) {
+    account = next;
+    fireEvent.click(who);
+    await waitFor(() => expect(who.textContent).toBe(words));
+  }
 });

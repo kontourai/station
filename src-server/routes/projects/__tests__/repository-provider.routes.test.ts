@@ -218,3 +218,38 @@ test('signing out of GitHub is for the operator, names one account, and says why
     expect(await answer.json()).toMatchObject({ success: false, code });
   }
 });
+
+test.each([
+  ['{"id":42,"login":"maya"}', 200, { success: true, data: { login: 'maya' } }],
+  [
+    { stderr: 'gh: Bad credentials (HTTP 401)' },
+    200,
+    { success: true, data: { login: null } },
+  ],
+  [{ code: 'ENOENT' }, 200, { success: true, data: { login: null } }],
+  [
+    { stderr: 'error connecting to github.com' },
+    503,
+    { code: 'github_account_unavailable' },
+  ],
+])('who is signed in to GitHub: %j', async (answer, status, body) => {
+  const transport = vi.fn(async () => {
+    if (typeof answer !== 'string') throw answer;
+    return { stdout: answer };
+  });
+  const app = (mayOperate: boolean) =>
+    new Hono().route(
+      '/',
+      createRepositoryAcquisitionRoutes(
+        new RepositoryAcquisitionService(temp('github-account-')),
+        () => mayOperate,
+        new RepositoryProviderCatalog(transport),
+      ),
+    );
+  const path = '/repository-providers/github/account';
+  expect((await app(false).request(path)).status).toBe(403);
+  expect(transport).not.toHaveBeenCalled();
+  const response = await app(true).request(path);
+  expect(response.status).toBe(status);
+  expect(await response.json()).toMatchObject(body);
+});

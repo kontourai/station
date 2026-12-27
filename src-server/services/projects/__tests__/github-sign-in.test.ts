@@ -36,8 +36,12 @@ beforeEach(() => {
   accounts = ['maya', 'maya-work'];
   allowed = true;
   deps = {
-    signedIn: async () => signedIn.shift(),
-    account: async () => accounts[0],
+    // While signing in the answers come in order; signing out reads `accounts`.
+    account: async () => {
+      if (signedIn.length === 0) return accounts[0];
+      const answer = signedIn.shift();
+      return answer === undefined ? undefined : answer ? 'maya' : null;
+    },
     gitReady: async () => true,
     gitKeepsOwn: async () => false,
     onlyForStation: async () => false,
@@ -321,6 +325,7 @@ describe('signing out', () => {
   let ends: Array<{ code: number; says?: string; signsOut?: boolean }>;
   beforeEach(() => {
     ends = [{ code: 0, signsOut: true }];
+    signedIn = [];
     deps.spawn = (_file, args) => {
       const program = Object.assign(new Program(), { args });
       programs.push(program);

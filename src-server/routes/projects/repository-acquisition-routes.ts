@@ -48,6 +48,25 @@ export function createRepositoryAcquisitionRoutes(
       );
     },
   );
+  app.get('/repository-providers/github/account', async (c) => {
+    const current = () => mayOperate(c.req.raw) && !c.req.raw.signal.aborted;
+    if (!current()) return denied(c);
+    const login = await catalog.gitHubAccount();
+    if (!current()) return denied(c);
+    return guardProjectResponse(
+      login === undefined
+        ? c.json(
+            {
+              success: false,
+              code: 'github_account_unavailable',
+              error: 'Station could not ask GitHub who is signed in.',
+            },
+            503,
+          )
+        : c.json({ success: true, data: { login } }),
+      async () => current(),
+    );
+  });
   app.post(
     '/repository-providers/github/sign-out',
     validate(githubSignOutSchema),
