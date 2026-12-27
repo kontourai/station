@@ -66,7 +66,17 @@ describe('Project membership and invitation authority', () => {
     );
     expect(
       store.accept(offered.token, member, ['member@example.test']),
-    ).toEqual({ scope, revision: 1 });
+    ).toEqual({
+      scope,
+      revision: 1,
+      // Whom Station tells that somebody joined, and by whose invitation.
+      invitation: expect.objectContaining({
+        id: offered.invitation.id,
+        invitedBy: expect.objectContaining({ id: owner.id }),
+        status: 'accepted',
+      }),
+      ownerIds: [owner.id],
+    });
     expect(store.require(scope, member, 'view').role).toBe('viewer');
     for (const action of [
       'execute',
