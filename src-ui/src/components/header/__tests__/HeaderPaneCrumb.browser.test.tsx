@@ -301,27 +301,69 @@ test('in a narrow window the page name keeps its room and nothing runs under the
       actions.style.cssText = 'flex:none;inline-size:250px';
       crumb.parentElement!.append(actions);
     });
-    const facts = async () =>
-      page.evaluate(() => {
-        const at = (selector: string) =>
-          document.querySelector(selector)!.getBoundingClientRect();
-        const bar = document.querySelector('.app-toolbar')!;
-        return {
-          name: at('.app-toolbar__breadcrumb-current').width,
-          crumbsEnd: at('.app-toolbar__breadcrumb').right,
-          search: at('.app-toolbar__palette-entry').left,
-          searchWidth: at('.app-toolbar__palette-entry').width,
-          overflow: bar.scrollWidth - bar.clientWidth,
-        };
-      });
-    const narrow = await facts();
+    const narrow = await page.evaluate(() => {
+      const at = (selector: string) =>
+        document.querySelector(selector)!.getBoundingClientRect();
+      const bar = document.querySelector('.app-toolbar')!;
+      return {
+        name: at('.app-toolbar__breadcrumb-current').width,
+        crumbsEnd: at('.app-toolbar__breadcrumb').right,
+        search: at('.app-toolbar__palette-entry').left,
+        searchWidth: at('.app-toolbar__palette-entry').width,
+        overflow: bar.scrollWidth - bar.clientWidth,
+      };
+    });
     expect(narrow.name).toBeGreaterThanOrEqual(80);
     expect(narrow.crumbsEnd).toBeLessThanOrEqual(narrow.search);
     expect(narrow.searchWidth).toBeLessThan(60);
     expect(narrow.overflow).toBe(0);
-    // With room, the box has its words again.
-    await page.setViewportSize({ width: 1024, height: 120 });
-    const wide = await facts();
+    // A long Station name and the word that it isn't connected: the widest the
+    // bar's end gets. No button is pushed out of the bar, on any page.
+    await page.evaluate(() => {
+      const bar = document.querySelector('.app-toolbar')!;
+      const actions = bar.lastElementChild as HTMLElement;
+      actions.style.inlineSize = '416px';
+      actions.innerHTML =
+        '<span class="app-toolbar__conn-state">Reconnecting…</span>';
+      bar.querySelector('.app-toolbar__breadcrumb')!.remove();
+    });
+    expect(
+      await page.evaluate(() => {
+        const bar = document.querySelector('.app-toolbar')!;
+        return bar.scrollWidth - bar.clientWidth;
+      }),
+    ).toBe(0);
+  } finally {
+    await page.close();
+  }
+});
+
+test('with room for both, the search box keeps its words beside a long page name', async () => {
+  const page = await browser.newPage({
+    viewport: { width: 1024, height: 120 },
+  });
+  try {
+    await page.setContent(
+      `<!doctype html><html data-theme="light"><head><style>${css}</style></head>` +
+        `<body style="margin:0 0 0 216px">${await headerMarkup(PANE)}</body></html>`,
+    );
+    await page.evaluate(() => {
+      document.querySelector('.app-toolbar__breadcrumb-current')!.textContent =
+        'Compare the harbor map with last year’s printed edition';
+      const actions = document.createElement('div');
+      actions.style.cssText = 'flex:none;inline-size:250px';
+      document.querySelector('.app-toolbar')!.append(actions);
+    });
+    const wide = await page.evaluate(() => {
+      const at = (selector: string) =>
+        document.querySelector(selector)!.getBoundingClientRect();
+      return {
+        name: at('.app-toolbar__breadcrumb-current').width,
+        crumbsEnd: at('.app-toolbar__breadcrumb').right,
+        search: at('.app-toolbar__palette-entry').left,
+        searchWidth: at('.app-toolbar__palette-entry').width,
+      };
+    });
     expect(wide.searchWidth).toBeGreaterThanOrEqual(144);
     expect(wide.name).toBeGreaterThanOrEqual(80);
     expect(wide.crumbsEnd).toBeLessThanOrEqual(wide.search);

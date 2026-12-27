@@ -5917,10 +5917,14 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   text-overflow: ellipsis;
 }
 
-/* In a narrow window the page's name needs the bar's room: search is its glyph
-   there, and a trail of three starts at the list the page belongs to. */
+/* In a narrow window the page's name, or the word that says Station isn't
+   connected, needs the bar's room: search is its glyph there, and a trail of
+   three starts at the list the page belongs to. */
 @media (min-width: 769px) and (max-width: 1000px) {
-  .app-toolbar:has(.app-toolbar__breadcrumb-current)
+  .app-toolbar:has(
+      .app-toolbar__breadcrumb:not(.app-toolbar__breadcrumb--project),
+      .app-toolbar__conn-state
+    )
     .app-toolbar__palette-entry:not(.app-toolbar__palette-entry--compact) {
     flex: none;
     min-width: max(var(--touch-target-min, 0px), 32px);
@@ -5929,7 +5933,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     padding: 0;
   }
 
-  .app-toolbar:has(.app-toolbar__breadcrumb-current)
+  .app-toolbar:has(
+      .app-toolbar__breadcrumb:not(.app-toolbar__breadcrumb--project),
+      .app-toolbar__conn-state
+    )
     :is(.app-toolbar__palette-entry-label, .app-toolbar__palette-entry-chord),
   .app-toolbar__breadcrumb-link:has(~ .app-toolbar__breadcrumb-link),
   .app-toolbar__breadcrumb-link:has(~ .app-toolbar__breadcrumb-link)
