@@ -214,6 +214,12 @@ pub fn verify(paths: &[(TrustKind, &Path)]) -> Result<(), String> {
     }
 }
 
+/// Whether this file has an owner that this process gives to its own new files.
+#[cfg(windows)]
+pub fn verify_owner(path: &Path) -> Result<(), String> {
+    private_acl::verify_owner(path)
+}
+
 pub fn verify_execution_paths(paths: &[(TrustKind, &Path)]) -> Result<(), String> {
     let paths = paths
         .iter()
