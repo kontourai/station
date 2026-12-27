@@ -82,6 +82,11 @@ export interface ClientRequestOptions {
    * by the operation rather than inferred from the verb.
    */
   readOnly?: boolean;
+  /**
+   * Lets a write already sent outlive the page, for one that must go out while
+   * the page is closing. A native or relay transport may not honour it.
+   */
+  keepalive?: boolean;
   /** Credential used only for explicit protected Station requests. */
   credential?: string;
   /** Origin the credential belongs to. Credentials are never sent elsewhere. */
@@ -1601,6 +1606,7 @@ async function sendWithResolvedCredential(
   const init: RequestInit = {
     method,
     ...(requestOptions?.redirect ? { redirect: requestOptions.redirect } : {}),
+    ...(requestOptions?.keepalive ? { keepalive: true } : {}),
   };
   if (requestOptions?.signal) init.signal = requestOptions.signal;
   const assertAuthority = bindRequestAuthority(url, requestOptions, configured);
@@ -1755,6 +1761,7 @@ async function mutateBody(
   const init: RequestInit = {
     method,
     ...(requestOptions?.redirect ? { redirect: requestOptions.redirect } : {}),
+    ...(requestOptions?.keepalive ? { keepalive: true } : {}),
   };
   if (requestOptions?.signal) init.signal = requestOptions.signal;
   if (headers) {

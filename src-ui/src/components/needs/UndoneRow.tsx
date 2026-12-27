@@ -1,5 +1,8 @@
 import { Button } from '../Button';
-import type { CompletionPhase } from '../notifications/inbox-updates';
+import {
+  COMPLETION_WORDS,
+  type CompletionPhase,
+} from '../notifications/inbox-updates';
 import { undoPendingAction } from '../undo/undoable-actions';
 
 /**
@@ -19,9 +22,7 @@ export function UndoneRow({
 }) {
   return (
     <li className={`${of} ${of}__undone`}>
-      <span role="status">
-        {phase === 'committing' ? 'Saving…' : 'Marked done'}
-      </span>
+      <span role="status">{COMPLETION_WORDS[phase]}</span>
       {phase === 'pending' && (
         <Button
           variant="ghost"

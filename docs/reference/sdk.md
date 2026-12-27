@@ -2859,7 +2859,10 @@ values. Invalidates the list and that Board's own key.
 
 Deletes a Board. Invalidates the list and REMOVES that Board's own cache entry
 rather than invalidating it — refetching a record that no longer exists would
-park a 404 under a key nothing should read again.
+park a 404 under a key nothing should read again. Pass the slug, or
+`{ layoutSlug, requestScope, keepalive }`: `requestScope` sends the write to
+the Station it was decided on, and `keepalive` lets it finish while the page
+closes. `usePromotePersonalLayoutMutation` takes the same two fields.
 
 ### `usePromotePersonalLayoutMutation(options?)`
 

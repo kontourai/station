@@ -58,6 +58,12 @@ export function useMarkChatOpened(): (
     const { id, updatedAt } = chat;
     const { version } = readState;
     return () =>
-      mutateAsync({ conversationId: id, updatedAt, readVersion: version });
+      mutateAsync({
+        conversationId: id,
+        updatedAt,
+        readVersion: version,
+        // Undo may end because the page closes.
+        keepalive: true,
+      });
   };
 }

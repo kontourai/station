@@ -19,7 +19,11 @@ import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { ErrorState } from '../state';
 import { undoPendingAction } from '../undo/undoable-actions';
 import { InboxDeliveryFlag } from './InboxDeliveryFlag';
-import type { InboxUpdate, useInboxUpdateCompletion } from './inbox-updates';
+import {
+  COMPLETION_WORDS,
+  type InboxUpdate,
+  type useInboxUpdateCompletion,
+} from './inbox-updates';
 import {
   InboxContextLine,
   type InboxContextPart,
@@ -66,7 +70,7 @@ export function InboxUpdateRows({
       return inlineUndo ? (
         <div className="notification-history__done" key={key}>
           <span className="notification-history__done-label" role="status">
-            {phase === 'committing' ? 'Saving…' : 'Marked done'}
+            {COMPLETION_WORDS[phase]}
           </span>
           {phase === 'pending' && (
             <Button

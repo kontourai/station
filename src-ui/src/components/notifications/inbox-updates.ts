@@ -9,6 +9,7 @@ import { completeInboxUpdate } from '@kontourai/station-sdk';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { toastStore } from '../../contexts/ToastContext';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
+import { countPhrase } from '../../utils/phrases';
 import {
   offerUndoableAction,
   pendingUndoKeys,
@@ -56,9 +57,12 @@ export function inboxUpdates(
   });
 }
 
-function completion(
-  row: InboxUpdate,
-): Parameters<typeof completeInboxUpdate>[0] | undefined {
+type InboxCompletion = Parameters<typeof completeInboxUpdate>[0];
+
+/** Let the browser finish requests even if the page closes. */
+const OUTLIVES_PAGE = { keepalive: true };
+
+function completion(row: InboxUpdate): InboxCompletion | undefined {
   if (row.kind === 'attention') {
     return canMarkAttentionItemDone(row.item)
       ? { kind: 'attention', id: row.id, version: row.item.updatedAt }
@@ -77,6 +81,13 @@ function completion(
 const savedRows = new WeakMap<QueryClient, Set<string>>();
 
 export type CompletionPhase = 'pending' | 'committing' | 'done';
+
+/** What a row marked done says in its place. Nothing is done while Undo is offered. */
+export const COMPLETION_WORDS: Record<CompletionPhase, string> = {
+  pending: 'Marking done…',
+  committing: 'Saving…',
+  done: 'Marked done',
+};
 
 export function useInboxUpdateCompletion(
   inbox: AttentionInboxController,
@@ -121,26 +132,77 @@ export function useInboxUpdateCompletion(
       inbox.notifications.map((row) => [row.id, row.completionRevision]),
     );
     const n = captured.length;
+    /** The notification rows that show the same failed turn as `target`. */
+    const mirrors = (target: InboxCompletion) =>
+      target.kind === 'attention'
+        ? (pairs.get(target.id) ?? []).flatMap((id) => {
+            const revision = revisions.get(id);
+            return revision === undefined
+              ? []
+              : [{ kind: 'notification' as const, id, revision }];
+          })
+        : [];
+    const save = async (rowKey: string, target: InboxCompletion) => {
+      const saved = await completeInboxUpdate(target, authority, OUTLIVES_PAGE);
+      if (saved) {
+        const done = savedRows.get(queryClient) ?? new Set();
+        savedRows.set(queryClient, done.add(rowKey));
+      }
+      return saved;
+    };
+    // Try again sends only what is not saved yet.
+    let remaining = captured;
     offerUndoableAction({
       key: captured[0].key,
       relatedKeys: captured.slice(1).map((row) => row.key),
+      pendingMessage: bulk
+        ? countPhrase(n, {
+            one: 'Marking {count} update done…',
+            other: 'Marking {count} updates done…',
+          })
+        : 'Marking done…',
       message: bulk
-        ? `${n} update${n === 1 ? '' : 's'} marked done`
+        ? countPhrase(n, {
+            one: '{count} update marked done',
+            other: '{count} updates marked done',
+          })
         : 'Marked done',
       restoredMessage: bulk ? 'Updates reopened' : 'Reopened',
       failureMessage: bulk
         ? "Couldn't mark all updates done."
         : "Couldn't mark it done.",
       isCurrent: authority.isCurrent,
-      commit: async () => {
+      commit: async ({ leaving }) => {
+        if (leaving) {
+          // Everything goes out now: nothing after an answer would run.
+          const results = await Promise.all(
+            remaining.flatMap(({ key: rowKey, target, also }) => [
+              save(rowKey, target),
+              ...mirrors(target).map((mirror) =>
+                completeInboxUpdate(mirror, authority, OUTLIVES_PAGE),
+              ),
+              // The row is what was asked for; this only tidies up beside it.
+              ...(also
+                ? [
+                    also().then(
+                      () => true,
+                      () => true,
+                    ),
+                  ]
+                : []),
+            ]),
+          );
+          if (!results.every(Boolean))
+            throw new Error(
+              'An update changed before it could be marked done.',
+            );
+          return;
+        }
+        const attempted = remaining;
         const results = await Promise.allSettled(
-          captured.map(async ({ key: rowKey, target, also }) => {
+          attempted.map(async ({ key: rowKey, target, also }) => {
             if (!authority.isCurrent()) return { saved: false };
-            const saved = await completeInboxUpdate(target, authority);
-            if (saved) {
-              const done = savedRows.get(queryClient) ?? new Set();
-              savedRows.set(queryClient, done.add(rowKey));
-            }
+            const saved = await save(rowKey, target);
             if (saved && also && authority.isCurrent())
               try {
                 await also();
@@ -149,17 +211,11 @@ export function useInboxUpdateCompletion(
               }
             if (!saved || target.kind !== 'attention') return { saved };
             const paired = await Promise.allSettled(
-              (pairs.get(target.id) ?? []).flatMap((id) => {
-                const revision = revisions.get(id);
-                return revision !== undefined && authority.isCurrent()
-                  ? [
-                      completeInboxUpdate(
-                        { kind: 'notification', id, revision },
-                        authority,
-                      ),
-                    ]
-                  : [];
-              }),
+              authority.isCurrent()
+                ? mirrors(target).map((mirror) =>
+                    completeInboxUpdate(mirror, authority, OUTLIVES_PAGE),
+                  )
+                : [],
             );
             return {
               saved,
@@ -169,11 +225,15 @@ export function useInboxUpdateCompletion(
             };
           }),
         );
+        if (!authority.isCurrent()) return;
         await inbox.retry();
         if (!authority.isCurrent()) return;
-        const saved = results.filter(
-          (result) => result.status === 'fulfilled' && result.value.saved,
-        ).length;
+        const saved =
+          n -
+          attempted.length +
+          results.filter(
+            (result) => result.status === 'fulfilled' && result.value.saved,
+          ).length;
         const mirrorFailed = results.some(
           (result) =>
             result.status === 'fulfilled' && result.value.mirrorFailed,
@@ -186,7 +246,11 @@ export function useInboxUpdateCompletion(
             tone: 'error',
             duration: 0,
           });
-        if (saved !== n) throw new Error(summary);
+        remaining = attempted.filter((_, index) => {
+          const result = results[index];
+          return result?.status !== 'fulfilled' || !result.value.saved;
+        });
+        if (remaining.length > 0) throw new Error(summary);
       },
     });
   };

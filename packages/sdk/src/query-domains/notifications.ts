@@ -144,6 +144,7 @@ export async function completeInboxUpdate(
     | { kind: 'attention'; id: string; version: string }
     | { kind: 'notification'; id: string; revision: number },
   requestScope: ApiRequestScope,
+  options?: { keepalive?: boolean },
 ): Promise<boolean> {
   const id = encodeURIComponent(item.id);
   const attention = item.kind === 'attention';
@@ -153,6 +154,7 @@ export async function completeInboxUpdate(
   const response = await authenticatedFetch(`${requestScope.apiBase}${path}`, {
     requestScope,
     method: attention ? 'POST' : 'DELETE',
+    ...(options?.keepalive ? { keepalive: true } : {}),
   });
   if (response.status === 404)
     throw new Error('This Station needs an update to mark Inbox rows done.');

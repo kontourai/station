@@ -1075,7 +1075,7 @@ test('Mark these done collapses the five finished rows shown and keeps Needs you
   attention.items = [approval('orphan', false)];
   mount();
   fireEvent.click(screen.getByRole('button', { name: 'Mark these done' }));
-  expect(screen.getAllByText('Marked done')).toHaveLength(5);
+  expect(screen.getAllByText('Marking done…')).toHaveLength(5);
   expect(screen.getByText('Review the orphan')).toBeTruthy();
   expect(screen.queryByText('Report 5 done')).toBeNull();
   expect(complete).not.toHaveBeenCalled();

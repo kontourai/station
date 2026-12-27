@@ -81,6 +81,7 @@ test('marking done opens exactly what the chat held when it was pressed', async 
     conversationId: 'c1',
     updatedAt: '2026-12-23T10:00:00.000Z',
     readVersion: 7,
+    keepalive: true,
   });
 });
 

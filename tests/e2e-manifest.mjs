@@ -677,6 +677,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/notifications-attention.spec.ts',
     'tests/personal-board-authoring.spec.ts',
     'tests/board-visibility.spec.ts',
+    // Turns the apps preview on and off for the whole instance.
+    'tests/undo-finishes.spec.ts',
     // Work Board writes the personal revisioned board through the live API.
     // It cannot share that state with another product browser journey.
     'tests/work-board.spec.ts',
@@ -2564,6 +2566,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'Real owner-scoped API and desktop/mobile authoring: template, edit, preview-before-save, reload persistence, arriving proposal and explicit Apply.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/undo-finishes.spec.ts',
+    bucket: 'product',
+    surface: 'Undo',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Only a real browser shows whether a closing page still sends a request. A Board, an app and an Inbox update: reload and close during the wait, Undo, and a refusal with Try again, each read back from the real Station.',
     exceptions: [],
   },
   {

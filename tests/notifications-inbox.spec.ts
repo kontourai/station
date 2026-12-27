@@ -713,7 +713,9 @@ for (const width of [1440, 390]) {
 
         await updates.getByRole('button', { name: 'Mark all done' }).click();
         const notices = page.getByTestId('toast-stack');
-        await expect(notices.getByText('2 updates marked done')).toBeVisible();
+        await expect(
+          notices.getByText('Marking 2 updates done…'),
+        ).toBeVisible();
         const undo = notices.getByRole('button', { name: 'Undo', exact: true });
         if (width === 390) {
           await page
@@ -733,7 +735,7 @@ for (const width of [1440, 390]) {
         const bell = page.locator('.notification-history');
         await bell.getByRole('button', { name: 'Mark updates done' }).click();
         await expect(
-          bell.getByText('Marked done', { exact: true }),
+          bell.getByText('Marking done…', { exact: true }),
         ).toHaveCount(2);
         await capture(page, testInfo, `bell-undo-${width}-${theme}`);
         await bell

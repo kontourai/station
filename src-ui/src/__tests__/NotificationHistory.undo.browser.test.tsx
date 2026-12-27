@@ -7,7 +7,7 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 /**
  * Mark done in the bell keeps the bell open: the row collapses in place into
- * "Marked done · Undo", and that Undo is the notice's own entry (one entry, one
+ * "Marking done… · Undo", and that Undo is the notice's own entry (one entry, one
  * write, two buttons onto it). The notice sits below the bell's layer, so an
  * open bell covers it at desktop width (its tabs) and at phone width (its sheet
  * overlay); the row's Undo is the one that stays reachable. jsdom has no hit
