@@ -3,6 +3,7 @@ import type { ProjectTaskRoomBrowserRecord } from '@kontourai/station-contracts/
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -547,6 +548,25 @@ test.each([
     expect(replies).toHaveLength(1);
   },
 );
+
+test('words typed while a reply is sent are still in the box after a reload', async () => {
+  const { replies, write, enter } = replyBox();
+  write('First reply');
+  enter();
+  await waitFor(() => expect(replies).toHaveLength(1));
+  write('Second reply');
+  enter();
+  write('Third half');
+  cleanup();
+  const again = replyBox();
+  await waitFor(() =>
+    expect(again.box.value).toBe('First reply\nSecond reply\nThird half'),
+  );
+  expect(again.replies).toHaveLength(0);
+  cleanup();
+  // Once in the box they are an ordinary draft, and come back only once.
+  expect(replyBox().box.value).toBe('First reply\nSecond reply\nThird half');
+});
 
 test('brief revisions and presence never fill Chat; status changes remain visible and Keep cannot repeat', async () => {
   mocks.records = [

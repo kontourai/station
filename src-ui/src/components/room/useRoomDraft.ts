@@ -32,6 +32,19 @@ function writeRaw(key: string | undefined, value: string | undefined) {
   }
 }
 
+/** What was typed after the message still being sent from the same box. */
+const sinceKey = (key: string) => `${key.slice(0, -1)},"since"]`;
+
+/** The words `saveWordsSince` kept for this box, if any. */
+export function wordsSince(key: string | undefined): string {
+  return key && !draftAwaitsPerson(key) ? (readRaw(sinceKey(key)) ?? '') : '';
+}
+
+/** Keeps them beside the box's draft, for its writer; '' drops them. */
+export function saveWordsSince(key: string | undefined, words: string) {
+  if (key && !draftAwaitsPerson(key)) writeRaw(sinceKey(key), words);
+}
+
 /** Whether these unsent words are saved in this tab under a confirmed person. */
 export function roomDraftIsSaved(key: string | undefined, encoded: string) {
   return !draftAwaitsPerson(key) && readRaw(key) === encoded;

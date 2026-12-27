@@ -529,7 +529,11 @@ export function TaskRoomComposer({
   const writing = useWritingOn<typeof recipient>({
     writer: recoveryOwner,
     sending,
-    held: !!unconfirmed || !!unconfirmedMessage || connectionChanged,
+    held:
+      !!unconfirmed ||
+      !!unconfirmedMessage ||
+      connectionChanged ||
+      !!recovery.saved,
     draft,
     fill: (text, to) => {
       setDraftOwner(owner);

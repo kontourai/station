@@ -79,6 +79,15 @@ export function sameDraftWriter(before: string, after: string): boolean {
   return !a || !b || a === b;
 }
 
+/** Whether both keys are one writer's draft for the same box. */
+export function sameDraft(before: string, after: string): boolean {
+  const [a, b] = [before, after].map((key) => {
+    const [first, ...rest] = JSON.parse(key) as string[];
+    return JSON.stringify(first === UNCONFIRMED ? rest.slice(1) : rest);
+  });
+  return a === b && sameDraftWriter(before, after);
+}
+
 /**
  * Where a confirmed person's words may be waiting: typed on a page that last
  * knew them, or, if they were the first it confirmed, that knew nobody yet.
