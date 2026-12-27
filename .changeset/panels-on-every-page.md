@@ -6,7 +6,7 @@ With **Chat workspace** on, a computer has the same two panels on every page, Ch
 
 A closed bottom panel keeps a bar with its tabs, so you can open it again there. If you don't want it, turn off **Show a bar for the closed bottom panel** in Settings › Chat, or in the bar's own menu.
 
-**⌘D** (Ctrl+D on Windows and Linux) puts the cursor in the chat's message box. Pressed there, it hides the chat again. A chat list you hide in Chats stays hidden the next time you open Station.
+**⌘D** (Ctrl+D on Windows and Linux) puts the cursor in the chat's message box. Pressed there, it hides the chat again. A chat list you hide in Chats stays hidden the next time you open Station. The open chat stays in sight in that list, also when a panel takes its height.
 
 On a phone, the folded chat bar shows a small turning mark while chats work, also after a reload. Inside a chat, the number of unread chats beside the way back is grey, and the mark turns around it.
 

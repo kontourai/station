@@ -14,6 +14,7 @@ import {
 } from './ChatDockInboxPanel';
 import './ChatsSplit.css';
 import { Keycap } from '../Keycap';
+import { useOpenChatInView } from './useOpenChatInView';
 
 /** The list at its width and a chat whose message box shows every control. */
 const LIST_AND_CHAT = 700;
@@ -52,6 +53,7 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
     if (narrow) setChoice(undefined);
   }, [active, narrow]);
   const listRef = useRef<HTMLDivElement>(null);
+  useOpenChatInView(listRef, active, open);
   const toggleRef = useRef<HTMLButtonElement>(null);
 
   const toggle = () => {
@@ -62,7 +64,8 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
   };
 
   // Use the rendered order, including reordered sections and expanded families.
-  // Only chat rows carry a lane. Activate their existing primary action.
+  // Only chat rows carry a lane. Activate their existing primary action. The
+  // keys are listed with all others under Keyboard shortcuts.
   const move = (direction: -1 | 1, needsYou = false) => {
     if (!open) return false;
     const buttons = Array.from(
@@ -122,9 +125,6 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
     toggle,
   );
   const showKeys = !useCoarsePointer();
-  const previous = useShortcutDisplay('chats.previous');
-  const next = useShortcutDisplay('chats.next');
-  const needsYou = useShortcutDisplay('chats.nextNeedsYou');
   const shortcut = useShortcutDisplay('chats.toggleList');
   // Every pixel is the chat's then: one icon, no words.
   const strip = narrow && !open;
@@ -140,25 +140,6 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
         <ChatDockInboxPanel {...props} />
       </div>
       <div className="chats-split__footer">
-        {showKeys && open && (
-          <>
-            {previous && previous !== 'Not set' && (
-              <span>
-                <Keycap>{previous}</Keycap> Previous chat
-              </span>
-            )}
-            {next && next !== 'Not set' && (
-              <span>
-                <Keycap>{next}</Keycap> Next chat
-              </span>
-            )}
-            {needsYou && needsYou !== 'Not set' && (
-              <span>
-                <Keycap>{needsYou}</Keycap> Next that needs you
-              </span>
-            )}
-          </>
-        )}
         <Button
           ref={toggleRef}
           variant="ghost"

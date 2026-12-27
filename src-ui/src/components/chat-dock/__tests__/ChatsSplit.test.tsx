@@ -103,7 +103,7 @@ test('Option arrows follow the displayed chats and Command J advances through th
   expect(screen.getByRole('complementary', { name: 'Chats' })).toBeTruthy();
 });
 
-test('the footer follows configured shortcuts and hides unbound hints', async () => {
+test('the keys follow the person’s own, and the foot shows only that of its button', async () => {
   const previous = deviceSettingsStore.get('shortcutOverrides');
   try {
     render(<Workspace />);
@@ -115,10 +115,8 @@ test('the footer follows configured shortcuts and hides unbound hints', async ()
         'chats.toggleList': null,
       }),
     );
-    const next = screen.getByText('Next chat');
-    expect(next.querySelector('kbd')?.textContent).toMatch(/[Xx]/);
-    expect(screen.queryByText('Previous chat')).toBeNull();
-    expect(screen.queryByText('Not set')).toBeNull();
+    for (const hint of ['Next chat', 'Previous chat', 'Not set'])
+      expect(screen.queryByText(hint)).toBeNull();
     fireEvent.keyDown(document.body, { key: 'x', altKey: true });
     await waitFor(() =>
       expect(
