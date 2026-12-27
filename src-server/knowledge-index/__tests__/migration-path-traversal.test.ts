@@ -90,6 +90,10 @@ function seedNamespace(
   );
   mkdirSync(join(knowledgeDir, 'files'), { recursive: true });
   writeFileSync(
+    join(dataDir, 'projects', projectSlug, 'project.json'),
+    JSON.stringify({ id: `id-${projectSlug}`, slug: projectSlug }),
+  );
+  writeFileSync(
     join(knowledgeDir, 'metadata.json'),
     JSON.stringify([
       {

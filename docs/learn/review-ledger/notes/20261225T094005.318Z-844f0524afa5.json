@@ -1,0 +1,13 @@
+{
+  "revision": "6a745c19f38fd6a1bd20129b32a7aba60cc4fae6",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Compared with the request store and the start of a request: the store belongs to the Task and is not removed with a Project, and a start asks for the Task and its Project again right before the agent. project-deletion-requests.test.ts covers it, also after a restart.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"settings.md: only the text about deleting a Project gained that requests to agents stay with their Tasks. The parts this page links to are unchanged.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"settings.md: only the text about deleting a Project gained that requests to agents stay with their Tasks. The parts this page links to are unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"settings.md: only the text about deleting a Project gained that requests to agents stay with their Tasks. The parts this page links to are unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]}
+  ]
+}

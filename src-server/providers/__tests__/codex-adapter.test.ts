@@ -848,7 +848,9 @@ describe('CodexAdapter', () => {
     });
     await respond(refreshedProcess, refresh);
     expect(processFactory).toHaveBeenCalledTimes(3);
+    // #6857: a saved account runs on its own login, never an inherited one.
     expect(processFactory).toHaveBeenNthCalledWith(1, {
+      CODEX_ACCESS_TOKEN: '',
       CODEX_HOME: '/profile',
     });
     // The global read passes no profile environment (no arguments at all).
@@ -7009,6 +7011,7 @@ describe('CodexAdapter', () => {
 
       expect(processFactory).toHaveBeenCalledWith(
         {
+          CODEX_ACCESS_TOKEN: '',
           CODEX_HOME: profileHome,
           STATION_WORKLOAD_SESSION_ID: 'thread-profile-with-tools',
         },
@@ -7339,6 +7342,7 @@ describe('CodexAdapter', () => {
       await expect(read).resolves.toMatchObject({ kind: 'snapshot' });
       expect(processFactory).toHaveBeenCalledWith({
         ANTHROPIC_BASE_URL: 'http://127.0.0.1:8318',
+        CODEX_ACCESS_TOKEN: '',
         CODEX_HOME: '/profiles/a',
       });
     });
@@ -7404,6 +7408,7 @@ describe('CodexAdapter', () => {
             OPENAI_BASE_URL: 'http://127.0.0.1:9000',
             OPENAI_API_KEY: '',
             CONNECTION_ONLY: 'kept',
+            CODEX_ACCESS_TOKEN: '',
             CODEX_HOME: credentialProfileAppHomeDir('codex', 'proxy', homeDir),
             STATION_WORKLOAD_SESSION_ID: 'thread-profile-overlay',
           },

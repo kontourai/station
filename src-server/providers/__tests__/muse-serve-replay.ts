@@ -154,10 +154,13 @@ export class FakeMuseServeHost
     return true;
   }
 
-  exit(code: number | null): void {
+  /** The output closes after the exit; `lastWords` on stderr come with it. */
+  exit(code: number | null, lastWords = ''): void {
     if (this.exitCode !== null || this.signalCode !== null) return;
     this.exitCode = code ?? 0;
     this.emit('exit', code);
+    this.stdout.end();
+    this.stderr.end(lastWords);
   }
 
   writeFrame(frame: Record<string, unknown>): void {

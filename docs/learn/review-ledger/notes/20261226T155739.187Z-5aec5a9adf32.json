@@ -1,0 +1,7 @@
+{
+  "revision": "2d9ddf93de9da7979565b6300a421132825251e1",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"One entry more in the list of folder walks that are not repository scans (a test that lists its own temporary Station home). Read the passages on path-read pins and whole-tree scans: they describe the rule, not the entries.","inputs":["docs/guides/testing.md","scripts/__tests__/path-read-pin-boundary.test.ts"]}
+  ]
+}

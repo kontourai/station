@@ -54,7 +54,13 @@ import { DisclosureToggle } from '../components/DisclosureToggle';
 import { EngineInstallTerminal } from '../components/engine-install/EngineInstallTerminal';
 import { NativeEngineInstall } from '../components/engine-install/NativeEngineInstall';
 import { PublicRegistryUpdateNotice } from '../components/engine-install/PublicRegistry';
+import { asksForSignIn } from '../components/engine-sign-in/account-sign-in-engine';
+import { EngineSignInButton } from '../components/engine-sign-in/EngineSignInButton';
 import { EngineSignInPanel } from '../components/engine-sign-in/EngineSignInPanel';
+import {
+  useMayNotSignIn,
+  useRunsOnSavedAccount,
+} from '../components/engine-sign-in/useMayNotSignIn';
 import { hostLabel } from '../components/host-action/host-action-copy';
 import { InlineLink } from '../components/InlineLink';
 import { BrandIcon } from '../components/icons/BrandIcon';
@@ -616,6 +622,10 @@ function EngineConnectionPage({
     }
   }
 
+  const wantsSignIn = Boolean(form && asksForSignIn(form));
+  const mayNotSignIn = useMayNotSignIn(form?.id, wantsSignIn);
+  const onSavedAccount = useRunsOnSavedAccount(form?.id, wantsSignIn);
+  const signsInAtTop = wantsSignIn && !mayNotSignIn && !onSavedAccount;
   // "Retry check" repairs a check that failed. A ready engine is checked with
   // Check connection and an off one by the sign-in panel's own Check again, so
   // each engine is offered one check, not two; a policy refusal has no repair.
@@ -697,7 +707,8 @@ function EngineConnectionPage({
   const formId = form?.id;
   const formIcon =
     typeof form?.config.icon === 'string' ? form.config.icon : undefined;
-  const statusLabel = pageStatus?.label;
+  const statusLabel =
+    form?.config.signInRefused === true ? 'Sign-in expired' : pageStatus?.label;
   const statusTone = pageStatus?.tone;
   const formDescription = form?.description?.trim() || undefined;
   const notConnectedName = selectedNotConnected?.connection.name;
@@ -781,7 +792,13 @@ function EngineConnectionPage({
           <PageFrameActions>
             <ActionRow
               primary={
-                offersRetryCheck && selectedAcpConnectionId ? (
+                signsInAtTop ? (
+                  <EngineSignInButton
+                    variant="primary"
+                    engineId={form.id}
+                    engineName={form.name}
+                  />
+                ) : offersRetryCheck && selectedAcpConnectionId ? (
                   <Button
                     onClick={() => retryEngineCheck(selectedAcpConnectionId)}
                     pending={
@@ -874,6 +891,8 @@ function EngineConnectionPage({
                   notice; "turn this on" would offer a fix the policy refuses. */}
               {health?.verdict !== 'ready' &&
                 health?.verdict !== 'off' &&
+                // The state beside the name and the button say it all.
+                !signsInAtTop &&
                 !selectedManagedState?.disallowed && (
                   <ConnectionReadinessNotice
                     variant="callout"
@@ -918,6 +937,7 @@ function EngineConnectionPage({
                   connectionId={form.id}
                   engine={accountEngine}
                   engineOn={engineOn}
+                  signsInAtTop={signsInAtTop}
                 />
               )}
               {accountEngine && (

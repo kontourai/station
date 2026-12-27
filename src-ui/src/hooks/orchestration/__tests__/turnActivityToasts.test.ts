@@ -43,3 +43,59 @@ test('an ambiguous provider toast names the agent and uses its plain reason once
     vi.useRealTimers();
   }
 });
+
+const CHAT = 'fixture-quick-answer';
+const THREAD = 'fixture-quick-answer-thread';
+const finished = {
+  threadId: THREAD,
+  turnId: 'turn-1',
+  provider: 'station-agent',
+  kind: 'completed',
+  providerTurn: false,
+  text: 'Done.',
+} as const;
+const started = () =>
+  toastStore.upsert({
+    sessionId: CHAT,
+    startsChat: true,
+    message: 'Started “Compare the winter prices”',
+  });
+
+test.each(['Started first', 'the answer first'])(
+  'a chat that was just started has one notice, by its own name: %s',
+  (order) => {
+    activeChatsStore.initChat(CHAT, {
+      agentSlug: 'assistant',
+      agentName: 'Station Assistant',
+      title: 'New chat',
+    });
+    activeChatsStore.updateChat(CHAT, {
+      conversationId: CHAT,
+      currentSessionId: THREAD,
+      orchestrationSessionStarted: true,
+      messages: [{ role: 'user', content: 'Compare the winter prices' }],
+    });
+    toastStore.upsert({
+      sessionId: 'another-chat',
+      startsChat: true,
+      message: 'Started “Plan the harbour trip”',
+    });
+    try {
+      if (order === 'Started first') started();
+      notifyTurnTerminal(finished);
+      if (order !== 'Started first') started();
+      expect(toastStore.getSnapshot()).toEqual([
+        expect.objectContaining({ sessionId: 'another-chat' }),
+        expect.objectContaining({
+          type: 'turn-activity',
+          sessionId: THREAD,
+          conversationTitle: 'Compare the winter prices',
+        }),
+      ]);
+    } finally {
+      toastStore.dismissAll();
+      resetTurnAttentionNotifications();
+      activeChatsStore.removeChat(CHAT);
+    }
+  },
+);

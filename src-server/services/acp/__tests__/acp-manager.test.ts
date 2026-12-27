@@ -332,3 +332,37 @@ describe('ACPManager.startAll repeated calls (#3421)', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+test('contactAfterSignIn registers an engine that never answered before, and only then', async () => {
+  probeInstances.length = 0;
+  const manager = new ACPManager(
+    { info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
+    '/tmp',
+  );
+  const registered = vi.fn();
+  manager.onFirstHandshake(registered);
+  const config = {
+    id: 'cursor',
+    name: 'Cursor',
+    command: 'cursor-agent',
+    enabled: true,
+  };
+  try {
+    // After a restart nothing holds the saved engine: it is contacted anew.
+    await manager.contactAfterSignIn(config);
+    expect(registered).toHaveBeenCalledExactlyOnceWith(config);
+
+    const [probe] = probeInstances;
+    Object.assign(probe!, { getHandshakeObservedAt: () => 1 });
+    await manager.contactAfterSignIn(config);
+    expect(probe!.probe).toHaveBeenCalledTimes(2);
+    expect(registered).toHaveBeenCalledTimes(1);
+
+    Object.assign(probe!, { getHandshakeObservedAt: () => 0 });
+    probe!.probe.mockResolvedValueOnce(false);
+    await manager.contactAfterSignIn(config);
+    expect(registered).toHaveBeenCalledTimes(1);
+  } finally {
+    await manager.shutdown();
+  }
+});

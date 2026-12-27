@@ -5,7 +5,7 @@ import type {
   GateExceptionAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createAttentionRoutes } from '../../../routes/orchestration/attention.js';
 import { AttentionProjectionService } from '../../projects/attention-projection.js';
@@ -18,6 +18,12 @@ import {
 } from './helpers/stopped-flow-run.js';
 
 const tempDir = trackTempDirs();
+
+// Flow tells an old failure from a current one by its time, so runs are made
+// on a clock that moves.
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 function project(id?: string, names?: { title?: string; label?: string }) {
   const cwd = tempDir('stopped-flow-runs-');

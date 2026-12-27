@@ -1,0 +1,9 @@
+{
+  "revision": "027ce635dcee7257b55e1bc7d76982765a688871",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"One guide table line got shorter; the monitoring review passage is unaffected.","inputs":["docs/architecture/abstraction-review.md","docs/guides/monitoring.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reread the table: a step the Agent framework records itself still leaves with the framework's name, its outcome and the kind of an error.","inputs":["docs/guides/monitoring.md"]}
+  ]
+}

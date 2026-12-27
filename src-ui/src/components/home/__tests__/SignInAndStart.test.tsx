@@ -537,7 +537,6 @@ function FirstRunHome() {
         found={found}
         onAddProject={vi.fn()}
         onConnectElse={vi.fn()}
-        onSetUpEngine={vi.fn()}
       />
     </FirstRunStartProvider>
   );
@@ -749,7 +748,7 @@ describe('Sign in and start', () => {
     const sheet = await screen.findByRole('dialog', {
       name: /Sign in to Claude Code/,
     });
-    await within(sheet).findByText('Finish signing in in your browser');
+    await within(sheet).findByText('Finish in your browser');
     expect(engine.state.starts).toBe(1);
     expect(engine.state.opened).toEqual([
       'https://claude.com/cai/oauth/authorize?state=S&code_challenge=C',
@@ -822,7 +821,7 @@ describe('Sign in and start', () => {
     const sheet = await screen.findByRole('dialog', {
       name: /Sign in to Claude Code/,
     });
-    await within(sheet).findByText('Finish signing in in your browser');
+    await within(sheet).findByText('Finish in your browser');
 
     fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
 
@@ -855,7 +854,7 @@ describe('Sign in and start', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Try again' }));
 
     // The second login runs and waits for the approval, as the first would have.
-    await within(sheet).findByText('Finish signing in in your browser');
+    await within(sheet).findByText('Finish in your browser');
     expect(engine.state.starts).toBe(2);
     expect(intents).toHaveLength(0);
   });
@@ -918,9 +917,7 @@ describe('A code Claude rejects', () => {
     expect(
       within(sheet).queryByRole('button', { name: 'Try again' }),
     ).toBeNull();
-    expect(
-      within(sheet).getByText('Finish signing in in your browser'),
-    ).toBeTruthy();
+    expect(within(sheet).getByText('Finish in your browser')).toBeTruthy();
     // Cleared when sent: the rejected code is not left in the field, and the
     // draft is untouched.
     expect((field as HTMLInputElement).value).toBe('');
@@ -1012,7 +1009,7 @@ describe('Cancelling and binding', () => {
     const [first] = engine.state.attemptIds;
 
     fireEvent.click(within(sheet).getByRole('button', { name: 'Try again' }));
-    await within(sheet).findByText('Finish signing in in your browser');
+    await within(sheet).findByText('Finish in your browser');
 
     expect(engine.state.cancelledAttemptIds).toContain(first);
     expect(engine.state.attemptIds).toHaveLength(2);
@@ -1176,7 +1173,7 @@ describe('Every step is bound to the attempt and what was asked for', () => {
       'Claude Code stopped before it said you’re signed in.',
     );
     fireEvent.click(within(sheet).getByRole('button', { name: 'Try again' }));
-    await within(sheet).findByText('Finish signing in in your browser');
+    await within(sheet).findByText('Finish in your browser');
     expect(engine.state.startNamespaces).toEqual([
       'ns-default-0001',
       'ns-default-0001',
@@ -1197,7 +1194,7 @@ describe('Every step is bound to the attempt and what was asked for', () => {
     const sheet = screen.getByRole('dialog', {
       name: /Sign in to Claude Code/,
     });
-    await within(sheet).findByText('Finish signing in in your browser');
+    await within(sheet).findByText('Finish in your browser');
     // ...and Retry later meets another.
     engine.state.failNext = false;
     engine.state.login = {
@@ -1240,9 +1237,7 @@ describe('Every step is bound to the attempt and what was asked for', () => {
       ),
     ).toBeTruthy();
     expect(within(sheet).queryByLabelText(/Code from Claude Code/)).toBeNull();
-    expect(
-      within(sheet).queryByText('Finish signing in in your browser'),
-    ).toBeNull();
+    expect(within(sheet).queryByText('Finish in your browser')).toBeNull();
     // Their page is not opened for them either.
     expect(engine.state.opened).toEqual([]);
 
@@ -1291,7 +1286,7 @@ describe('Every step is bound to the attempt and what was asked for', () => {
   test('no terminal command is shown until the server has said the command reaches this account', async () => {
     engine.state.terminalSaid = undefined;
     const sheet = await openSheet();
-    await within(sheet).findByText('Finish signing in in your browser');
+    await within(sheet).findByText('Finish in your browser');
     expect(within(sheet).queryByText('claude auth login')).toBeNull();
     expect(within(sheet).queryByText(/Prefer your own terminal/)).toBeNull();
   });
@@ -1329,7 +1324,7 @@ describe('Every step is bound to the attempt and what was asked for', () => {
   ])('a link to %s is neither opened nor offered', async (_name, uri) => {
     engine.state.verificationUri = uri;
     const sheet = await openSheet();
-    await within(sheet).findByText('Finish signing in in your browser');
+    await within(sheet).findByText('Finish in your browser');
     expect(engine.state.opened).toEqual([]);
     expect(
       within(sheet).queryByRole('button', {

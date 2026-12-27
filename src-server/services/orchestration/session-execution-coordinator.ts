@@ -486,13 +486,21 @@ export class SessionExecutionCoordinator {
     return [...this.states.keys()];
   }
 
-  hasActiveTurn(threadId: string): boolean {
+  /**
+   * A turn this process is running, from memory alone. Unlike
+   * {@link hasActiveTurn} it leaves out a turn an earlier process may have
+   * left unsettled: nothing runs for that one.
+   */
+  hasTurnRunningHere(threadId: string): boolean {
     const state = this.states.get(threadId);
-    if (
+    return (
       (state?.activeTurnIds.size ?? 0) > 0 ||
       (state?.begunInvocationIds.size ?? 0) > 0
-    )
-      return true;
+    );
+  }
+
+  hasActiveTurn(threadId: string): boolean {
+    if (this.hasTurnRunningHere(threadId)) return true;
     const durable = this.boundaries.hasPossibleEffect(threadId);
     return durable.kind === 'unavailable' || durable.active;
   }

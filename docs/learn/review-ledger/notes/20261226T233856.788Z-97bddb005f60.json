@@ -1,0 +1,9 @@
+{
+  "revision": "53e93542c6158ff51eb9dd0b89c716c03fa6fb8d",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Four cases that play a saved account now name the emptied CODEX_ACCESS_TOKEN. That is what the saved account passage in connections.md says; development.md rests on this file's other cases, which are unchanged.","inputs":["src-server/providers/__tests__/codex-adapter.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Four cases that play a saved account now name the emptied CODEX_ACCESS_TOKEN. That is what the saved account passage in connections.md says; development.md rests on this file's other cases, which are unchanged.","inputs":["src-server/providers/__tests__/codex-adapter.test.ts"]}
+  ]
+}

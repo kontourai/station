@@ -1,5 +1,10 @@
 import { expect, test } from 'vitest';
-import { type AttentionItem, isNeedsYouAttentionItem } from '../attention';
+import {
+  type AttentionItem,
+  attentionCountForProject,
+  attentionProjectCounts,
+  isNeedsYouAttentionItem,
+} from '../attention';
 
 const needsYou = {
   approval: true,
@@ -31,4 +36,27 @@ test('every attention kind is classified once as Needs you or an update', () => 
       kind,
     ).toBe(false);
   }
+});
+
+test('an engine that needs a sign-in counts for the person, not for a Project', () => {
+  const item = {
+    id: 'session-failed:t',
+    kind: 'session-failed',
+    title: 'Fix the login redirect',
+    createdAt: '2026-12-08T00:00:00Z',
+    updatedAt: '2026-12-08T00:00:00Z',
+    projectSlug: 'alpha',
+    openHref: '/',
+    source: { threadId: 't' },
+    signInNeeded: true,
+  } as AttentionItem;
+  expect(isNeedsYouAttentionItem(item)).toBe(true);
+  expect(
+    isNeedsYouAttentionItem({
+      ...item,
+      acknowledgedAt: '2026-12-09T00:00:00Z',
+    }),
+  ).toBe(false);
+  expect(attentionCountForProject([item], 'alpha')).toBe(0);
+  expect(attentionProjectCounts([item]).size).toBe(0);
 });

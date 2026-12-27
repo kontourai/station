@@ -1,10 +1,11 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { KnowledgeDocumentMeta } from '@kontourai/station-contracts/knowledge';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { expectExit, keepErrors } from '../../../__test-utils__/child-exit.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ProjectFileTransactions } from '../../../domain/project-file-transactions.js';
 import { KnowledgeStoreCorruptionError } from '../../../knowledge-store/errors.js';
@@ -50,6 +51,7 @@ const makeTempDir = trackTempDirs();
 let home: string;
 let storageDir: string;
 let previousStationHome: string | undefined;
+const projectFile = () => join(home, 'projects', SLUG, 'project.json');
 
 beforeEach(async () => {
   home = makeTempDir('knowledge-document-transactions-');
@@ -57,6 +59,7 @@ beforeEach(async () => {
   previousStationHome = process.env.STATION_HOME;
   process.env.STATION_HOME = home;
   await mkdir(join(storageDir, 'files'), { recursive: true });
+  await writeFile(projectFile(), '{"id":"project-alpha"}');
   await writeFile(join(storageDir, 'files', 'guide.md'), 'old guide');
   await writeFile(
     join(storageDir, 'metadata.json'),
@@ -70,24 +73,29 @@ afterEach(() => {
 });
 
 function runWriter(mode: string, content: string, metadata: string) {
-  return spawn(
-    process.execPath,
-    [tsx, fixture, home, SLUG, storageDir, mode, 'guide.md', content, metadata],
-    {
-      stdio: ['ignore', 'pipe', 'pipe'],
-      // The legacy writer locks under the runtime home; production runs both
-      // builds against one Station home, so the child shares this one.
-      env: { ...process.env, STATION_HOME: home },
-      windowsHide: true,
-    },
+  return keepErrors(
+    spawn(
+      process.execPath,
+      [
+        tsx,
+        fixture,
+        home,
+        SLUG,
+        storageDir,
+        mode,
+        'guide.md',
+        content,
+        metadata,
+      ],
+      {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        // The legacy writer locks under the runtime home; production runs both
+        // builds against one Station home, so the child shares this one.
+        env: { ...process.env, STATION_HOME: home },
+        windowsHide: true,
+      },
+    ),
   );
-}
-
-function exitCode(child: ReturnType<typeof runWriter>): Promise<number | null> {
-  return new Promise((resolve, reject) => {
-    child.once('error', reject);
-    child.once('exit', resolve);
-  });
 }
 
 async function waitForFile(path: string): Promise<void> {
@@ -117,7 +125,7 @@ describe('legacy knowledge documents on ProjectFileTransactions', () => {
       'new guide',
       updatedMetadata,
     );
-    expect(await exitCode(child)).toBe(23);
+    await expectExit(child, 23);
     // Reachability: the writer died mid-publication, not before it.
     expect(await readFile(join(storageDir, 'files', 'guide.md'), 'utf8')).toBe(
       'new guide',
@@ -137,7 +145,7 @@ describe('legacy knowledge documents on ProjectFileTransactions', () => {
       'new guide',
       updatedMetadata,
     );
-    expect(await exitCode(child)).toBe(23);
+    await expectExit(child, 23);
     expect(await readFile(join(storageDir, 'files', 'guide.md'), 'utf8')).toBe(
       'new guide',
     );
@@ -156,7 +164,7 @@ describe('legacy knowledge documents on ProjectFileTransactions', () => {
       'new guide',
       updatedMetadata,
     );
-    expect(await exitCode(child)).toBe(23);
+    await expectExit(child, 23);
     expect(existsSync(join(storageDir, JOURNAL))).toBe(true);
 
     expect(await readSnapshot()).toEqual({
@@ -211,7 +219,7 @@ describe('legacy knowledge documents on ProjectFileTransactions', () => {
     expect(entered).toBe(false);
 
     await writeFile(join(home, 'child-release'), 'release');
-    expect(await exitCode(child)).toBe(0);
+    await expectExit(child, 0);
     await parent;
     expect(
       JSON.parse(await readFile(join(storageDir, 'metadata.json'), 'utf8')).map(
@@ -229,6 +237,7 @@ describe('legacy knowledge documents on ProjectFileTransactions', () => {
     const locked = new Promise<void>((resolve) => {
       projectLocked = resolve;
     });
+    await rm(projectFile());
     const projectWrite = new ProjectFileTransactions(home, {
       afterLockAcquired: async () => {
         projectLocked();

@@ -1,0 +1,7 @@
+{
+  "revision": "b2a276c2e6857fded7a418e5e8b92dd063a0c8cc",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Read on the joined state. Next up also where a panel leaves little room, one step in the notice of a stopped automation with Edit in the page's menu, and the schedule sentences match AutomationFacts, scheduleSentence and the list's own width rule.","inputs":["docs/user/automations.md","src-ui/src/__tests__/AutomationPage.test.tsx","src-ui/src/lib/scheduleSentence.ts"]}
+  ]
+}
