@@ -187,11 +187,11 @@ export function ForYou() {
   if (!available || (!feed.isError && mentions.length === 0)) return null;
   return (
     <section className="inbox-page__section" aria-labelledby="inbox-for-you">
-      <header className="inbox-page__heading">
+      <div className="inbox-page__heading">
         <h2 id="inbox-for-you">
           For you {mentions.length > 0 && <span>{mentions.length}</span>}
         </h2>
-      </header>
+      </div>
       {feed.isError ? (
         <ErrorState
           variant="compact"

@@ -187,7 +187,7 @@ test('a tool its catalog no longer lists can only be declined', async () => {
   station.source = undefined;
   render(<ToolRequestsPanel requestId="q" />);
   expect(screen.getByText('Its catalog no longer lists it.')).toBeTruthy();
-  expect(actions()).toEqual(['Details', 'Decline']);
+  expect(actions()).toEqual(['Decline']);
   fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
   await waitFor(() =>
     expect(station.record).toHaveBeenCalledExactlyOnceWith('Declined.'),

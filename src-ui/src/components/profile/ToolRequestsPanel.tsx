@@ -20,6 +20,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { useToolLibraryClient } from '../../views/agent-editor/ToolLibraryContext';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
+import { DisclosureToggle } from '../DisclosureToggle';
 import { PageHeaderScope } from '../page-frame';
 import { SkeletonList } from '../state';
 import './ToolRequestsPanel.css';
@@ -176,17 +177,15 @@ function ToolRequest({
       </p>
       {details && source && <ToolFacts source={source} />}
       <div className="tool-requests-panel__actions">
-        <Button
-          variant="ghost"
-          tone="link"
-          size="sm"
-          className="tool-requests-panel__details"
-          aria-expanded={details}
-          disabled={!source}
-          onClick={() => setDetails(!details)}
-        >
-          {details ? 'Hide details' : 'Details'}
-        </Button>
+        {source && (
+          <DisclosureToggle
+            className="tool-requests-panel__details"
+            expanded={details}
+            onToggle={() => setDetails(!details)}
+          >
+            Details
+          </DisclosureToggle>
+        )}
         {state?.ready ? (
           // Declining would leave the tool open, so the other answer is to
           // turn it off, where that is done.

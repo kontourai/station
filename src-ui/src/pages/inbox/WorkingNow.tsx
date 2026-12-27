@@ -76,11 +76,11 @@ export function WorkingNow({
     );
   return (
     <section className="inbox-page__section" aria-labelledby="inbox-working">
-      <header className="inbox-page__heading">
+      <div className="inbox-page__heading">
         <h2 id="inbox-working">
           Working now <span>{count}</span>
         </h2>
-      </header>
+      </div>
       {list}
     </section>
   );

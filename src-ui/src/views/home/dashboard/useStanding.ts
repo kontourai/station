@@ -1,60 +1,23 @@
-import { type RefObject, useEffect, useLayoutEffect, useState } from 'react';
-import { HOME_FINISHED_ROWS, HOME_LIST_ROWS } from '../home-card-sizes';
+import { type RefObject, useLayoutEffect, useState } from 'react';
+import type { RowLimit } from '../home-card-sizes';
 
-/** How many rows each part above the Projects has room for. */
-export interface Rooms {
-  needs: number;
-  /** Lines about other Stations, under what needs the person. */
-  elsewhere: number;
-  working: number;
-  finished: number;
-}
 export type LimitedList = 'needs' | 'working' | 'projects';
 
-interface Stands {
-  scope: string;
-  rooms?: Rooms;
-  /** The Projects in the order they were first read in, and how many rows. */
-  projects?: { order: readonly string[]; rows: number };
-  opened: readonly LimitedList[];
-}
-
 /**
- * Nothing comes in above what a person can already read or press. Home's
- * answers arrive in any order, so once something further down can be read,
- * every part above it keeps the room it has then: what comes later shows in
- * that room or, without one, at the end of the page. The Projects stay in the
- * order they were first shown in. Each part takes its usual place and size at
- * the next look: on opening Home again, or on coming back to its window.
+ * For as long as one look at Home lasts: the Projects in the order they were
+ * first shown in, and the lists somebody has opened.
  */
-export function useStanding({
-  scope,
-  below,
-  rooms,
-  projects,
-}: {
-  scope: string;
-  /** Something under the first lists can be read. */
-  below: boolean;
-  rooms: Rooms;
-  /** Absent until the Projects can be read. */
-  projects?: { order: readonly string[]; rows: number };
-}) {
-  const [kept, setKept] = useState<Stands>();
-  let stands: Stands = kept?.scope === scope ? kept : { scope, opened: [] };
-  if (below && !stands.rooms) stands = { ...stands, rooms };
-  if (projects && !stands.projects) stands = { ...stands, projects };
-  if (stands !== kept && (stands.rooms || stands.projects)) setKept(stands);
-  useEffect(() => {
-    const look = () => {
-      if (document.visibilityState === 'visible') setKept(undefined);
-    };
-    document.addEventListener('visibilitychange', look);
-    return () => document.removeEventListener('visibilitychange', look);
-  }, []);
+export function useStanding(look: number, order?: readonly string[]) {
+  const [kept, setKept] = useState<{
+    look: number;
+    order?: readonly string[];
+    opened: readonly LimitedList[];
+  }>({ look, opened: [] });
+  let stands: typeof kept = kept.look === look ? kept : { look, opened: [] };
+  if (order && !stands.order) stands = { ...stands, order };
+  if (stands !== kept) setKept(stands);
   return {
-    rooms: stands.rooms,
-    projects: stands.projects,
+    order: stands.order,
     opened: (list: LimitedList) => stands.opened.includes(list),
     toggle: (list: LimitedList) =>
       setKept({
@@ -66,12 +29,12 @@ export function useStanding({
   };
 }
 
-/** Lists that stand beside each other, from the widths in `HomeView.css`. */
-export type BoardLayout = 'one' | 'two' | 'three';
+/** How many of the first lists stand side by side: one, two or three. */
+export type BoardLayout = keyof RowLimit;
 
-/** How many of the first lists stand side by side in `board`. */
+/** The widths are those in `HomeView.css`. */
 export function useBoardLayout(board: RefObject<HTMLElement | null>) {
-  const [layout, setLayout] = useState<BoardLayout>('one');
+  const [layout, setLayout] = useState<BoardLayout>('narrow');
   useLayoutEffect(() => {
     const node = board.current;
     if (!node) return;
@@ -79,7 +42,7 @@ export function useBoardLayout(board: RefObject<HTMLElement | null>) {
       const rem =
         node.getBoundingClientRect().width /
         Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-      setLayout(rem >= 98 ? 'three' : rem >= 46 ? 'two' : 'one');
+      setLayout(rem >= 98 ? 'full' : rem >= 46 ? 'wide' : 'narrow');
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
@@ -90,31 +53,10 @@ export function useBoardLayout(board: RefObject<HTMLElement | null>) {
   return layout;
 }
 
-/** Lists side by side have the room of the longest of them. */
-export function roomsBeside(rooms: Rooms, layout: BoardLayout): Rooms {
-  if (layout === 'one') return rooms;
-  const { needs, working, finished } = rooms;
-  const longest = Math.max(
-    needs,
-    working,
-    layout === 'three' ? finished : 0,
-    1,
-  );
-  return {
-    ...rooms,
-    needs: longest,
-    working: longest,
-    // Its own rows stand beside each other, or it stands beside those two.
-    finished:
-      finished &&
-      (layout === 'two'
-        ? HOME_FINISHED_ROWS
-        : Math.min(HOME_FINISHED_ROWS, longest)),
-  };
-}
-
 /** What a list of `count` rows shows in its room. */
 export interface Fit {
+  /** Rows it shows before its own "Show all". */
+  usual: number;
   /** Rows to show; absent when the list has its usual room. */
   limit?: number;
   /** Its one row stands where a single line did. */
@@ -127,12 +69,16 @@ export function fitIn(
   count: number,
   room: number | undefined,
   opened: boolean,
+  usual: number,
 ): Fit {
-  // A list with room for more than its rows has its own way to the rest.
-  if (room === undefined || count <= room || room > HOME_LIST_ROWS)
-    return { tight: false };
-  const shown = Math.max(room, 1);
+  // A list with room for more than its rows has its own way to the rest. When
+  // one goes, the last alone is not shown in its place: it is the higher.
+  const own = room !== undefined && room > usual + 1;
+  if (room === undefined || (own ? count !== usual + 1 : count <= room))
+    return { usual, tight: false };
+  const shown = own ? usual : Math.max(room, 1);
   return {
+    usual,
     limit: opened ? count : shown,
     tight: room === 0 && !opened,
     rest: count > shown ? count : undefined,

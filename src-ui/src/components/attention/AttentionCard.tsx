@@ -98,7 +98,7 @@ import {
 import { NoticeAction } from '../notifications/NoticeAction';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
-import { SkeletonList } from '../state';
+import { SkeletonBlock, SkeletonList } from '../state';
 import { AccessRequestReview } from './AccessRequestReview';
 import { GuardianApprovalReason } from './GuardianApprovalReason';
 import { InboxApprovalDecision } from './InboxApprovalDecision';
@@ -453,9 +453,11 @@ function AttentionAction({
                 onLeave: onOpen,
               }}
               pending={
-                <span className="sr-only" role="status">
-                  Loading tool request
-                </span>
+                <SkeletonBlock
+                  count={1}
+                  label="Loading tool request"
+                  className="attention-item__waiting"
+                />
               }
             />
           </div>
@@ -1188,9 +1190,11 @@ function ScopedInputReply({
               className="attention-answer attention-answer--room"
               data-phone={mobile || undefined}
             >
-              <span className="sr-only" role="status">
-                Loading answer controls
-              </span>
+              <SkeletonBlock
+                count={1}
+                label="Loading answer controls"
+                className="attention-item__waiting"
+              />
             </div>
           }
         />

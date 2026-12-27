@@ -320,11 +320,16 @@ span.home-projects__days {
    the Project, the lower one its last chat, wherever the words stand. In
    columns the count opens its Tasks. */
 @container home-board (inline-size < 46rem) {
-  /* A row in the place of one line: one line of title, as in Finished. */
-  .home-board__card[data-tight] .need-row {
+  /* A row in the place of one line, or with nothing to press: one line of
+     title, as in Finished. */
+  :is(.home-board__card[data-tight], .home-board__room[data-list="working"])
+    .need-row {
     min-block-size: 0;
   }
-  .home-board__card[data-tight] .need-row > .need-row__text > * {
+  :is(.home-board__card[data-tight], .home-board__room[data-list="working"])
+    .need-row
+    > .need-row__text
+    > * {
     display: block;
     white-space: nowrap;
   }
@@ -389,33 +394,11 @@ span.home-projects__days {
     display: none;
   }
 }
-/* Side by side while they have the page's width to themselves: under 46rem,
-   and from 98rem on, a column asks for more than there is, so there is one. */
-.home-board__card[data-list="finished"] > ul {
-  display: grid;
-  grid-template-columns: repeat(
-      auto-fit,
-      minmax(
-        min(
-          100%,
-          max(14rem, (46rem - 100cqi) * 1000, (100cqi - 97.9rem) * 1000)
-        ),
-        1fr
-      )
-    );
-}
-.home-board__card[data-list="finished"] .finished-row {
+.home-board__room[data-list="finished"] .finished-row {
   box-sizing: border-box;
-  min-inline-size: 0;
-  /* The line to the one before, above it or beside it; the card cuts the
-     lines that would be its own edge. */
-  block-size: calc(var(--home-row) + var(--k-border-thin));
-  margin-block-start: calc(var(--k-border-thin) * -1);
-  margin-inline-start: calc(var(--k-border-thin) * -1);
-  border: solid var(--k-line);
-  border-width: var(--k-border-thin) 0 0 var(--k-border-thin);
+  block-size: var(--home-row);
 }
-.home-board__card[data-list="finished"] .finished-row__open {
+.home-board__room[data-list="finished"] .finished-row__open {
   block-size: 100%;
 }
 .home-board__link > [data-tight] {

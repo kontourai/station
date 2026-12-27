@@ -24,6 +24,7 @@ import type { NavigationView } from '../../types';
 import { finishedChats, finishedRoom } from './finished-chats';
 import { HomeBoardFrame } from './HomeBoardFrame';
 import { clearCardSizes, hadWork, readCardSizes } from './home-card-sizes';
+import { guessedRows, useHomeRooms } from './useHomeRooms';
 import type { useHomeViewModel } from './useHomeViewModel';
 import { useHomeWorkLanes } from './useHomeWorkLanes';
 
@@ -169,25 +170,38 @@ export function HomeSurface({ model, onNavigate }: HomeSurfaceProps) {
       !item.environmentId &&
       model.projects.every(({ slug }) => slug !== item.projectSlug),
   );
+  const guessed = guessedRows(held);
+  const known = {
+    needs: guessed.needs,
+    elsewhere: held.elsewhere,
+    working: model.sessionsPending ? guessed.working : lanes.running.length,
+    finished: model.sessionsPending
+      ? guessed.finished
+      : model.unreadPending
+        ? finishedRoom(held, lanes, model.workFacts)
+        : finishedChats(lanes, model.workFacts).length,
+    projects: model.projectsPending
+      ? guessed.projects
+      : model.projects.length +
+        (model.sessionsPending ? held.loose : Number(loose)),
+  };
+  const standing = useHomeRooms(model.apiBase, known);
+  const rooms = standing.rooms ?? known;
   const frame = (
     <HomeBoardFrame
-      needs={held.needs}
-      elsewhere={held.elsewhere}
-      working={model.sessionsPending ? held.working : lanes.running.length}
-      finished={
-        model.unreadPending
-          ? finishedRoom(held, lanes, model.workFacts)
-          : finishedChats(lanes, model.workFacts).length
-      }
-      projects={model.projectsPending ? held.projects : model.projects.length}
-      loose={
-        model.sessionsPending || model.projectsPending ? held.loose > 0 : loose
+      rooms={rooms}
+      none={
+        rooms.projects === 1 &&
+        (model.projectsPending ? held.projects : model.projects.length) === 0
       }
       charts={held.charts}
     />
   );
   const board = (
-    <div className="home-view__dash">
+    <div
+      className="home-view__dash"
+      data-wait={standing.rooms === undefined || undefined}
+    >
       <AfterFirstView before={frame}>
         <LazyBoundary
           load={loadHomeBoard}
@@ -197,6 +211,7 @@ export function HomeSurface({ model, onNavigate }: HomeSurfaceProps) {
             lanes,
             model,
             held,
+            standing,
             onNewProject: () => {
               rememberOpener('home-new-project');
               onNavigate({ type: 'project-new' });

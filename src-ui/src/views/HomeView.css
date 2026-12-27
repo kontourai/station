@@ -185,36 +185,52 @@
   font-weight: var(--st-w-strong);
   line-height: var(--st-leading-tight);
 }
-.home-board__card {
+/* The room of a list: as many rows as it had when Home was drawn, or one line.
+   It keeps that height whatever the card in it becomes. The frame before it
+   counts the same way. */
+.home-board__room {
   --need-row-height: var(--home-row);
-  /* As many rows as it has, or one line; the frame counts the same way. */
-  min-block-size: calc(
+  --home-rows: var(--rows-narrow, 0);
+  --home-more: var(--more-narrow, 0);
+  --home-room: calc(
     max(
       var(--home-least, max(3.5rem, 4em)),
-      var(--home-rows, 0) *
+      var(--home-rows) *
       var(--home-row)
     ) +
     var(--home-names, 0rem) +
-    var(--home-more, 0) *
+    var(--home-more) *
     2.75rem +
     var(--home-line)
   );
+  min-block-size: var(--home-room);
+}
+.home-board__room[data-list="projects"] {
+  --home-row: var(--home-project-row);
+  --home-names: var(--home-names-row);
+}
+/* A title and a line under it, with nothing to press beside them. */
+.home-board__room:is([data-list="working"], [data-list="finished"]) {
+  --home-row: max(3.5rem, 4em);
+}
+.home-board__room[data-none] {
+  --home-names: calc(max(3.5rem, 4em) + var(--k-border-thin));
+}
+.home-board__card {
   box-sizing: border-box;
+  min-block-size: calc(var(--home-least, max(3.5rem, 4em)) + var(--home-line));
   overflow: hidden;
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--st-radius-card);
   background: var(--k-panel);
 }
-.home-board__card[data-list="projects"] {
-  --home-row: var(--home-project-row);
-  --home-names: var(--home-names-row);
+.home-board__card[data-pending] {
+  min-block-size: var(--home-room);
 }
-/* Finished work: a row each on a narrow page, one row of them on a wide one. */
-.home-board__card[data-list="finished"] {
-  --home-row: max(3.5rem, 4em);
-}
-.home-board__card[data-none] {
-  --home-names: calc(max(3.5rem, 4em) + var(--k-border-thin));
+/* For a moment Home waits for its answers, so nothing it draws moves again. */
+.home-view__dash[data-wait],
+.home-board[data-wait="figures"] > .home-board__stats {
+  visibility: hidden;
 }
 /* A line under the first list, as high as the way out of it. */
 .home-board__elsewhere {
@@ -242,7 +258,11 @@
 /* One row in the place of a single line. */
 @container home-board (inline-size < 46rem) {
   .home-board__card[data-tight] {
-    --home-row: max(3.5rem, 4em);
+    --need-row-height: max(3.5rem, 4em);
+  }
+  /* Nothing new when Home was drawn: its heading says so, and what comes. */
+  .home-board__finished[data-empty] > .home-board__room {
+    display: none;
   }
 }
 @container home-board (inline-size >= 46rem) {
@@ -251,22 +271,45 @@
     --home-project-row: max(3.875rem, 4.42em);
     --home-names-row: max(2.25rem, 2.57em);
     grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  /* What finished stands under what is running. The first list's height goes
+     past both, never between them. */
+  .home-board > .home-board__needs {
+    grid-row: 1 / span 2;
+  }
+  /* Nothing waits: its card ends where the lists beside it do. */
+  .home-board > .home-board__needs[data-calm] {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+
+    & > .home-board__room,
+    & > .home-board__room > .home-board__card {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+    }
+    & > .home-board__room > .home-board__card > .home-board__calm {
+      flex: 1;
+      justify-content: center;
+    }
+  }
+  .home-board__room {
+    --home-rows: var(--rows-wide, 0);
+    --home-more: var(--more-wide, 0);
   }
   .home-board
-    > :is(
-      .home-board__finished,
-      .home-board__projects,
-      .home-board__stats,
-      .home-board__late
-    ) {
+    > :is(.home-board__projects, .home-board__stats, .home-board__late) {
     grid-column: 1 / -1;
   }
   /* Side by side, so one that is empty ends where one with a row does. */
-  .home-board > :is(.home-board__needs, .home-board__working) {
+  .home-board
+    > :is(.home-board__needs, .home-board__working, .home-board__finished) {
     --home-least: max(4.125rem, 4.71em);
   }
-  .home-board__card[data-list="finished"] {
-    min-block-size: calc(max(3.5rem, 4em) + var(--home-line));
+  .home-board__room:is([data-list="working"], [data-list="finished"]) {
+    --home-row: max(4.125rem, 4.71em);
   }
   .home-board__card.home-stats:not(:has(> :not([data-full]))) {
     grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
@@ -285,26 +328,18 @@
 
 /* A wide page: how it has been going stands beside where to pick up. */
 @container home-board (inline-size >= 98rem) {
+  .home-board__room {
+    --home-rows: var(--rows-full, 0);
+  }
   .home-board {
-    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
-  }
-  /* With finished work the right half holds two lists; the left one keeps
-     its place. */
-  .home-board[data-finished] {
     grid-template-columns: minmax(0, 11fr) minmax(0, 5fr) minmax(0, 4fr);
+    grid-template-rows: none;
   }
-  .home-board
-    > :is(.home-board__finished:not([data-late]), .home-board__projects) {
+  .home-board > .home-board__needs {
+    grid-row: auto;
+  }
+  .home-board > .home-board__projects {
     grid-column: auto;
-  }
-  /* Beside the other two its rows are as high as theirs. */
-  .home-board__card[data-list="finished"] {
-    --home-row: max(4.125rem, 4.71em);
-    min-block-size: calc(
-      var(--home-rows, 0) *
-      var(--home-row) +
-      var(--home-line)
-    );
   }
   .home-board > .home-board__stats {
     grid-column: 2 / -1;

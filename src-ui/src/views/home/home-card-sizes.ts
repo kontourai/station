@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+
 /** Home's two charts, in their order on the page. */
 export const HOME_CHARTS = ['tokens', 'automations'] as const;
 export type HomeChart = (typeof HOME_CHARTS)[number];
@@ -6,6 +8,70 @@ export type HomeChart = (typeof HOME_CHARTS)[number];
 export const HOME_LIST_ROWS = 5;
 /** Finished chats Home names; the Inbox has the rest. */
 export const HOME_FINISHED_ROWS = 3;
+
+/** The same by the width of the page, whose steps are in `HomeView.css`. */
+export interface RowLimit {
+  /** One list under the other. */
+  narrow: number;
+  /** Two beside each other. */
+  wide: number;
+  /** Three beside each other. */
+  full: number;
+}
+const everywhere = (rows: number): RowLimit => ({
+  narrow: rows,
+  wide: rows,
+  full: rows,
+});
+/** So the Projects and the figures are in sight as well. */
+export const HOME_NEEDS_ROWS: RowLimit = { narrow: 3, wide: 4, full: 4 };
+export const HOME_WORKING_ROWS = everywhere(3);
+export const HOME_PROJECT_ROWS = everywhere(HOME_LIST_ROWS);
+
+/** One row alone is shown: a button for it would take as much room. */
+export const rowsShown = (count: number, limit: number) =>
+  count <= limit + 1 ? count : limit;
+
+/**
+ * Beside what needs the person, finished work stands under what is running.
+ * It gets the rows that fit there, so it does not push the Projects down.
+ */
+export function finishedLimit({
+  needs,
+  elsewhere,
+  working,
+}: {
+  needs: number;
+  elsewhere: number;
+  working: number;
+}): RowLimit {
+  // In rows: a "Show all" is two thirds of one, a line about another Station
+  // half of one, and the heading between two lists a little more than one.
+  const height = (count: number, limit: number) =>
+    Math.max(1, rowsShown(count, limit)) + (count > limit + 1 ? 2 / 3 : 0);
+  const room =
+    height(needs, HOME_NEEDS_ROWS.wide) +
+    elsewhere / 2 -
+    height(working, HOME_WORKING_ROWS.wide) -
+    1.15;
+  return {
+    narrow: HOME_FINISHED_ROWS,
+    wide: Math.min(HOME_FINISHED_ROWS, Math.max(1, Math.floor(room))),
+    full: HOME_FINISHED_ROWS,
+  };
+}
+
+/** The height of so many rows, at every width, before anything is measured. */
+export function roomFor(rows: number, limit: RowLimit, button = true) {
+  const more = (at: number) => (button && rows > at + 1 ? 1 : 0);
+  return {
+    '--rows-narrow': rowsShown(rows, limit.narrow),
+    '--more-narrow': more(limit.narrow),
+    '--rows-wide': rowsShown(rows, limit.wide),
+    '--more-wide': more(limit.wide),
+    '--rows-full': rowsShown(rows, limit.full),
+  } as CSSProperties;
+}
 
 /** What Home held last time that it cannot know before its reads answer. */
 export interface HomeCardSizes {

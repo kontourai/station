@@ -247,6 +247,9 @@
     align-self: center;
     margin-top: 0;
   }
+  .attention-item__buttons {
+    --tool-request-lines: 1;
+  }
 }
 .attention-item__footer > .attention-item__buttons,
 .attention-item__footer > .attention-answer,
@@ -278,17 +281,12 @@
 /* A sentence above a row of buttons; both take more lines as the card narrows. */
 .attention-item__buttons {
   min-block-size: calc(
-    var(--tool-request-lines, 1) *
+    var(--tool-request-lines, 2) *
     1.5 *
     var(--k-text-sm) +
     var(--k-space-2) +
     var(--tool-request-actions, 44px)
   );
-}
-@container (inline-size < 40rem) {
-  .attention-item__buttons {
-    --tool-request-lines: 2;
-  }
 }
 @container (inline-size < 20rem) {
   .attention-item__buttons {
@@ -376,4 +374,9 @@
 
 .attention-item__footer > .exact-request {
   margin-top: 0;
+}
+
+/* Stands in the room kept for what comes, and never makes it higher. */
+.attention-item__waiting .skeleton {
+  block-size: 1.5rem;
 }

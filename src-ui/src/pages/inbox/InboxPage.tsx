@@ -53,6 +53,7 @@ import {
 } from '../../components/notifications/useUnreadChats';
 import {
   describeReadFailureDetail,
+  Empty,
   ErrorState,
   FilteredEmpty,
   readFailureRetryable,
@@ -516,7 +517,7 @@ function Inbox({
       ) : inbox.notificationsLoading || aboveLoading ? (
         <SkeletonList label="Loading finished work" count={4} />
       ) : inbox.notificationsComplete ? (
-        <p className="inbox-page__empty">Finished work lands here.</p>
+        <Empty variant="compact" label="Finished work lands here." />
       ) : null}
     </Section>
   );
@@ -609,7 +610,7 @@ function Section({
   const id = `inbox-${name}`;
   return (
     <section className="inbox-page__section" aria-labelledby={id}>
-      <header className="inbox-page__heading">
+      <div className="inbox-page__heading">
         <h2 id={id}>
           {title} {count !== undefined && <span>{count}</span>}
           {note && <span>{note}</span>}
@@ -628,7 +629,7 @@ function Section({
           )}
         </span>
         <span className="inbox-page__actions">{actions}</span>
-      </header>
+      </div>
       <div className="inbox-page__body">{children}</div>
     </section>
   );

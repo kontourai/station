@@ -15,8 +15,9 @@ import { useKeepTrying } from '../../../hooks/useKeepTrying';
 import { isLoopbackOrigin } from '../../../lib/accountSharingOrigin';
 import { usePlatformProfile } from '../../../platform/PlatformProfileContext';
 import { ElsewhereRoom } from '../HomeBoardFrame';
+import { HOME_NEEDS_ROWS, roomFor } from '../home-card-sizes';
 import type { HomeBoardProps } from './HomeBoard';
-import { HomeHeading, HomeRest, HomeRows, roomFor } from './HomeListCard';
+import { HomeHeading, HomeRest, HomeRows } from './HomeListCard';
 import { CardNotice } from './HomeStats';
 import type { Fit } from './useStanding';
 
@@ -25,6 +26,7 @@ export function HomeNeeds({
   needs,
   elsewhere,
   elsewhereRoom,
+  room,
   expected,
   fit,
   opened,
@@ -40,7 +42,9 @@ export function HomeNeeds({
   elsewhere: ReturnType<typeof waitsElsewhere>;
   /** Lines of them that have a place here; the others stand at the end. */
   elsewhereRoom: number;
-  /** Rows to keep room for until every read has answered. */
+  /** Rows it has room for. */
+  room: number;
+  /** Rows to draw a place for until every read has answered. */
   expected: number;
   /** What fits in the room the list had when it could first be read. */
   fit: Fit;
@@ -80,6 +84,7 @@ export function HomeNeeds({
   return (
     <section
       className="home-board__needs"
+      data-calm={calm || undefined}
       aria-labelledby="home-needs-you-heading"
     >
       <HomeHeading
@@ -107,52 +112,59 @@ export function HomeNeeds({
         )}
       </HomeHeading>
       <div
-        className="home-board__card"
+        className="home-board__room"
         data-list="needs"
-        data-waiting={needs.length > 0 || undefined}
-        data-tight={fit.tight || undefined}
-        style={roomFor(expected)}
+        style={roomFor(room, HOME_NEEDS_ROWS)}
       >
-        {needs.length > 0 ? (
-          <HomeRows
-            rows={needs}
-            limit={fit.limit}
-            all={(total) => `Show all ${total}`}
-          >
-            {(need) => (
-              <NeedRow
-                key={need.key}
-                need={need}
-                now={lanes.now}
-                onOpen={open}
-                onSnooze={
-                  snooze.enabled
-                    ? ({ attention, target }, wakeAt) => {
-                        // One snooze for the chat: the bell's quiets it here
-                        // too. Work the bell has no item for has its own.
-                        if (attention)
-                          void snooze.attention(attention, new Date(wakeAt));
-                        else if ('work' in target)
-                          lanes.snooze(target.work.id, wakeAt);
-                      }
-                    : undefined
-                }
-                facts={factsOf(need)}
-              />
-            )}
-          </HomeRows>
-        ) : calm ? (
-          <p className="home-board__calm">
-            <span className="need-row__mark" data-kind="calm">
-              <CheckGlyph />
-            </span>
-            Nothing needs you
-          </p>
-        ) : incomplete || failed ? (
-          <p className="home-board__calm">Nothing else is known to need you</p>
-        ) : (
-          <SkeletonBlock count={1} label="Checking what needs you" />
-        )}
+        <div
+          className="home-board__card"
+          data-pending={expected > needs.length || undefined}
+          data-waiting={needs.length > 0 || undefined}
+          data-tight={fit.tight || undefined}
+        >
+          {needs.length > 0 ? (
+            <HomeRows
+              rows={needs}
+              fit={fit}
+              all={(total) => `Show all ${total}`}
+            >
+              {(need) => (
+                <NeedRow
+                  key={need.key}
+                  need={need}
+                  now={lanes.now}
+                  onOpen={open}
+                  onSnooze={
+                    snooze.enabled
+                      ? ({ attention, target }, wakeAt) => {
+                          // One snooze for the chat: the bell's quiets it here
+                          // too. Work the bell has no item for has its own.
+                          if (attention)
+                            void snooze.attention(attention, new Date(wakeAt));
+                          else if ('work' in target)
+                            lanes.snooze(target.work.id, wakeAt);
+                        }
+                      : undefined
+                  }
+                  facts={factsOf(need)}
+                />
+              )}
+            </HomeRows>
+          ) : calm ? (
+            <p className="home-board__calm">
+              <span className="need-row__mark" data-kind="calm">
+                <CheckGlyph />
+              </span>
+              Nothing needs you
+            </p>
+          ) : incomplete || failed ? (
+            <p className="home-board__calm">
+              Nothing else is known to need you
+            </p>
+          ) : (
+            <SkeletonBlock count={1} label="Checking what needs you" />
+          )}
+        </div>
       </div>
       <HomeElsewhere
         stations={elsewhere.slice(0, elsewhereRoom)}

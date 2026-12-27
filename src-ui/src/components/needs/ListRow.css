@@ -61,7 +61,7 @@
    hidden from the eye only: a screen reader finds it and can press it, which
    an invisible button that takes no press would not allow. */
 @media (hover: none) {
-  :is(.needs-list .need-row__menu, .finished-row .finished-row__menu):not(
+  :is(.need-row__menu, .finished-row .finished-row__menu):not(
     :focus-within,
     :has([aria-expanded="true"])
   ) {

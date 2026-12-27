@@ -22,6 +22,7 @@ import type { SharedProject } from '../../../components/shared-with-you/SharedPr
 import { useHostRequestAuthorityScope } from '../../../contexts/ApiBaseContext';
 import { useScopedProjectsQuery } from '../../../contexts/ProjectsContext';
 import { memberProjectSharedTasksOptions } from '../../project-page/useMemberProjectSharedWork';
+import { rowsShown } from '../home-card-sizes';
 import {
   firstSharedTasks,
   newIn,
@@ -61,7 +62,10 @@ export function useSharedWithMe(limit: number, also: () => void) {
     refetchOnWindowFocus: true,
   });
   const projects = Array.isArray(list.data) ? list.data : undefined;
-  const asked = (projects ?? []).slice(0, limit);
+  const asked = (projects ?? []).slice(
+    0,
+    rowsShown(projects?.length ?? 0, limit),
+  );
   const current = Boolean(scope?.isCurrent());
   const channels = useQueries({
     queries: asked.map(({ id, slug }) => ({

@@ -17,6 +17,7 @@
   flex-wrap: wrap;
 }
 .tool-requests-panel__details {
+  min-block-size: 44px;
   flex: none;
   margin-inline-end: auto;
 }

@@ -1,4 +1,4 @@
-import { HOME_FINISHED_ROWS, type HomeCardSizes } from './home-card-sizes';
+import type { HomeCardSizes } from './home-card-sizes';
 import { finishedAtOf, type HomeLaneItem } from './home-lane-model';
 import type { HomeWorkLanes } from './useHomeWorkLanes';
 import type { WorkFactsById } from './work-facts';
@@ -62,5 +62,5 @@ export function finishedRoom(
   const since = held.seenAt
     ? ended.filter((item) => finishedAtOf(item) > held.seenAt).length
     : Math.min(1, ended.length);
-  return Math.min(HOME_FINISHED_ROWS, held.finished + since);
+  return held.finished + since;
 }

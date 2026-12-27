@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 104,
+  "pageLocalMediaQueryCeiling": 108,
   "pageLocal": {
     "src-ui/src/app-shell/view-transitions.css": {
       "count": 1,
@@ -154,8 +154,8 @@
       "reason": "Home's message box rests as one line and becomes two rows under 44rem of its own width. It answers to its wrapper, not the window: beside an open chat it is as narrow as on a phone, which no window-width primitive can tell."
     },
     "src-ui/src/components/needs/needs.css": {
-      "count": 2,
-      "reason": "The rows of what waits, shared by Home and the Inbox. One is a pointer capability: without hover the menu button gives its room to the words. The other gives a list under 30rem of its own width two lines of title and drops what does not fit after the place; the two pages give the list different widths in the same window."
+      "count": 1,
+      "reason": "A list under 30rem of its own width gives its rows two lines of title and drops what does not fit after the place; Home and the Inbox give the list different widths in the same window."
     },
     "src-ui/src/views/home/dashboard/HomeBoard.css": {
       "count": 3,
@@ -280,6 +280,22 @@
     "src-ui/src/components/chat/ComposerAttachmentStrip.css": {
       "count": 1,
       "reason": "Chips stand two to a row on a phone, with touch-sized buttons. Moved unchanged from a shared startup stylesheet, where it stood in one block with other parts; it has to stay after its base rules, which load with this part."
+    },
+    "src-ui/src/components/needs/ListRow.css": {
+      "count": 1,
+      "reason": "Without hover the menu button of a waiting or finished row gives its room to the words, on Home and in the Inbox. A pointer capability: a finger opens the same menu by holding the row."
+    },
+    "src-ui/src/components/needs/FinishedLine.css": {
+      "count": 1,
+      "reason": "A finished row's menu button takes the place of its time while a mouse is over the row. A pointer capability: a finger has no hover and opens the same menu by holding."
+    },
+    "src-ui/src/components/attention/AttentionCard.css": {
+      "count": 2,
+      "reason": "A request card answers to its own width, which the bell's panel, a column of the Inbox and a phone all give it differently: from 40rem its one step stands beside the text and its sentence needs one line; under 20rem the buttons take two rows, and the room kept for them before they load follows."
+    },
+    "src-ui/src/components/attention/ExactRequestInline.css": {
+      "count": 1,
+      "reason": "Under 34rem of the card's own width the ways to look at a request stand above the ways to answer it, with the reason a button is locked between them. It answers to the card, as AttentionCard.css does."
     }
   }
 }
