@@ -13,15 +13,17 @@ import {
   useOrchestrationSessionsQuery,
   useTasksQuery,
 } from '@kontourai/station-sdk';
-import { Input, Select, Tooltip } from '@kontourai/ui/react';
+import { Input, Tooltip } from '@kontourai/ui/react';
 import { useMemo } from 'react';
 import { ActionOverflowMenu } from '../components/ActionOverflowMenu';
 import { Button } from '../components/Button';
+import { ChoiceMenu } from '../components/ChoiceMenu';
 import { Count } from '../components/Count';
 import { InlineLink } from '../components/InlineLink';
 import { AgentIcon } from '../components/icons/AgentIcon';
 import { ArrowDownGlyph, SearchGlyph } from '../components/icons/Glyph';
 import { usePageHeader } from '../components/page-frame';
+import { SearchableChoice } from '../components/SearchableChoice';
 import { StatusChip } from '../components/StatusChip';
 import {
   Empty,
@@ -41,6 +43,7 @@ import { relativeTimeFromIso } from '../utils/relativeTime';
 import { useProjectSearch } from './project-page/project-room-navigation';
 import { deriveTaskListActivity } from './project-page/task-list-activity';
 import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
+import '../components/NavRow.css';
 import './AllWorkPage.css';
 
 const groups = [...TASK_BOARD_LANES, ...TASK_BOARD_SHELVES];
@@ -181,7 +184,7 @@ export default function AllWorkPage() {
   )
     return (
       <ErrorState
-        title="Couldn’t load Tasks"
+        title="Couldn't load Tasks"
         onRetry={() => void tasks.refetch()}
       />
     );
@@ -191,21 +194,17 @@ export default function AllWorkPage() {
     updateParams({ ...change, show: null });
   }
   const projectPicker = (
-    <Select
-      aria-label="Project"
+    <SearchableChoice
+      label="Project"
+      noun="projects"
       value={project}
-      onChange={(e) => filter({ project: e.target.value || null })}
-    >
-      <option value="">All Projects</option>
-      {project && !choices.includes(project) && (
-        <option value={project}>Project unavailable</option>
-      )}
-      {choices.map((id) => (
-        <option key={id} value={id}>
-          {names.get(id)}
-        </option>
-      ))}
-    </Select>
+      placeholder="Project unavailable"
+      options={[
+        { id: '', label: 'All Projects' },
+        ...choices.map((id) => ({ id, label: names.get(id) ?? id })),
+      ]}
+      onChange={(id) => filter({ project: id || null })}
+    />
   );
   const destinations = choices.filter((id) => writable.has(id));
   const agentsById = new Map(
@@ -221,34 +220,34 @@ export default function AllWorkPage() {
       {tasks.error && (
         <ErrorState
           variant="compact"
-          title="Couldn’t refresh Tasks"
+          title="Couldn't refresh Tasks"
           onRetry={() => void tasks.refetch()}
         />
       )}
       {projects.error && (
         <ErrorState
           variant="compact"
-          title="Couldn’t refresh Project names"
+          title="Couldn't refresh Project names"
           onRetry={() => void projects.refetch()}
         />
       )}
       {sessions.error && (
         <ErrorState
           variant="compact"
-          title="Couldn’t refresh agent activity"
+          title="Couldn't refresh agent activity"
           onRetry={() => void sessions.refetch()}
         />
       )}
       {requests.error && (
         <ErrorState
           variant="compact"
-          title="Couldn’t refresh requests"
+          title="Couldn't refresh requests"
           onRetry={() => void requests.refetch()}
         />
       )}
 
       {rows.length > 0 && (
-        <div className="all-work__filters">
+        <div className="content-stack all-work__filters">
           <div className="all-work__search">
             <SearchGlyph />
             <Input
@@ -259,41 +258,40 @@ export default function AllWorkPage() {
               onChange={(e) => filter({ q: e.target.value || null })}
             />
           </div>
-          {projectPicker}
-          <Select
-            aria-label="Task state"
-            value={state}
-            onChange={(e) =>
-              filter({
-                state: e.target.value === 'open' ? null : e.target.value,
-                ...(e.target.value === 'waiting' && { filter: null }),
-              })
-            }
-          >
-            <option value="open">Open</option>
-            <option value="waiting">Waiting</option>
-            <option value="all">All states</option>
-            {groups.map((group) => (
-              <option key={group} value={group}>
-                {taskBoardGroupLabel(group)}
-              </option>
-            ))}
-          </Select>
-          <Button
-            active={needsYou}
-            aria-pressed={needsYou}
-            onClick={() =>
-              filter({
-                filter: needsYou ? null : 'needs-you',
-                ...(state === 'waiting' && { state: null }),
-              })
-            }
-          >
-            Needs you{' '}
-            {asked.length > 0 && (
-              <span className="nav-row__dot" aria-hidden="true" />
-            )}
-          </Button>
+          <div className="all-work__choices">
+            {projectPicker}
+            <ChoiceMenu
+              label="Task state"
+              value={state}
+              options={[
+                { id: 'open', label: 'Open' },
+                { id: 'waiting', label: 'Waiting' },
+                { id: 'all', label: 'All states' },
+                ...groups.map((id) => ({ id, label: taskBoardGroupLabel(id) })),
+              ]}
+              onChange={(value) =>
+                filter({
+                  state: value === 'open' ? null : value,
+                  ...(value === 'waiting' && { filter: null }),
+                })
+              }
+            />
+            <Button
+              active={needsYou}
+              aria-pressed={needsYou}
+              onClick={() =>
+                filter({
+                  filter: needsYou ? null : 'needs-you',
+                  ...(state === 'waiting' && { state: null }),
+                })
+              }
+            >
+              Needs you{' '}
+              {asked.length > 0 && (
+                <span className="nav-row__dot" aria-hidden="true" />
+              )}
+            </Button>
+          </div>
         </div>
       )}
       {!rows.length ? (
@@ -325,7 +323,8 @@ export default function AllWorkPage() {
       ) : !visible.length ? (
         <FilteredEmpty
           query={query}
-          title="No matching Tasks"
+          noun="Tasks"
+          title={query.trim() ? undefined : 'Nothing matches these filters'}
           clearLabel="Show all Tasks"
           onClear={() =>
             filter({ state: 'all', project: null, q: null, filter: null })
@@ -342,34 +341,36 @@ export default function AllWorkPage() {
                   to={`/tasks/${encodeURIComponent(task.id)}`}
                 >
                   <strong>{task.title}</strong>
-                  <span className="all-work__project">
-                    {names.get(projectSlug(task)) ??
-                      (projects.isLoading ? '…' : 'Project unavailable')}
+                  <span className="all-work__details">
+                    <span className="all-work__project">
+                      {names.get(projectSlug(task)) ??
+                        (projects.isLoading ? '…' : 'Project unavailable')}
+                    </span>
+                    <StatusChip
+                      className="all-work__state"
+                      tone={
+                        needsYou
+                          ? 'caution'
+                          : group === 'in_progress'
+                            ? 'active'
+                            : undefined
+                      }
+                    >
+                      {needsYou ? 'Needs you' : taskBoardGroupLabel(group)}
+                    </StatusChip>
+                    {agent && (
+                      <Tooltip className="all-work__agent" label={agent.name}>
+                        <AgentIcon
+                          size={18}
+                          agent={agent}
+                          accessibleLabel={agent.name}
+                        />
+                      </Tooltip>
+                    )}
+                    <time dateTime={task.updatedAt}>
+                      {relativeTimeFromIso(task.updatedAt, now)}
+                    </time>
                   </span>
-                  <StatusChip
-                    className="all-work__state"
-                    tone={
-                      needsYou
-                        ? 'caution'
-                        : group === 'in_progress'
-                          ? 'active'
-                          : undefined
-                    }
-                  >
-                    {needsYou ? 'Needs you' : taskBoardGroupLabel(group)}
-                  </StatusChip>
-                  {agent && (
-                    <Tooltip className="all-work__agent" label={agent.name}>
-                      <AgentIcon
-                        size={18}
-                        agent={agent}
-                        accessibleLabel={agent.name}
-                      />
-                    </Tooltip>
-                  )}
-                  <time dateTime={task.updatedAt}>
-                    {relativeTimeFromIso(task.updatedAt, now)}
-                  </time>
                 </InlineLink>
               </li>
             );

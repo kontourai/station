@@ -1048,7 +1048,7 @@ describe('ProjectTasksSection', () => {
     const title = form.getByRole('textbox', { name: 'Task title' });
     expect(document.activeElement).toBe(title);
     expect(form.getAllByRole('textbox')).toEqual([title]);
-    expect(form.queryByRole('combobox')).toBeNull();
+    expect(form.queryByRole('button', { name: /^Agent,/ })).toBeNull();
     const submit = form.getByRole('button', { name: 'Create' });
     expect(submit).toHaveProperty('disabled', true);
     fireEvent.change(title, { target: { value: '  Fix the booking flow  ' } });
@@ -1095,19 +1095,18 @@ describe('ProjectTasksSection', () => {
     fireEvent.change(form.getByLabelText('Plan'), {
       target: { value: 'Check refunds.' },
     });
-    fireEvent.change(form.getByLabelText('Agent'), {
-      target: { value: 'builder' },
-    });
+    fireEvent.click(form.getByRole('button', { name: 'Agent, planner' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'builder' }));
     const fieldsAndActions = screen
       .getByRole('form', { name: 'New Task' })
       .querySelectorAll('input,textarea,select,button');
     expect([...fieldsAndActions]).toEqual([
       form.getByLabelText('Task title'),
       form.getByLabelText('Plan'),
-      form.getByLabelText('Agent'),
+      form.getByRole('button', { name: 'Agent, builder' }),
       form.getByRole('button', { name: 'Less' }),
-      form.getByRole('button', { name: 'Plan in chat' }),
       form.getByRole('button', { name: 'Create' }),
+      form.getByRole('button', { name: 'Task options' }),
     ]);
     fireEvent.click(form.getByRole('button', { name: 'Less' }));
     fireEvent.click(form.getByRole('button', { name: 'Create' }));
@@ -1118,7 +1117,7 @@ describe('ProjectTasksSection', () => {
       'value',
       'Check refunds.',
     );
-    expect(form.getByLabelText('Agent')).toHaveProperty('value', 'builder');
+    expect(form.getByRole('button', { name: 'Agent, builder' })).toBeTruthy();
     fireEvent.click(form.getByRole('button', { name: 'Create' }));
     await waitFor(() =>
       expect(screen.getByLabelText('Task title')).toHaveProperty('value', ''),
@@ -1146,7 +1145,8 @@ describe('ProjectTasksSection', () => {
     fireEvent.change(form.getByLabelText('Plan'), {
       target: { value: 'Check refunds.' },
     });
-    fireEvent.click(form.getByRole('button', { name: 'Plan in chat' }));
+    fireEvent.click(form.getByRole('button', { name: 'Task options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Plan in chat' }));
     expect(listener).toHaveBeenCalledTimes(1);
     expect(listener.mock.calls[0][0].detail).toEqual({
       projectSlug: 'project-alpha',

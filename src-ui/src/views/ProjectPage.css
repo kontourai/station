@@ -289,32 +289,26 @@
 /* ── Tasks & Relation Graph ─────────────────────────────────────── */
 
 .project-page__task-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-2);
   margin-bottom: var(--k-space-3);
 }
 
 .project-page__task-form[data-expanded] {
+  display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--k-space-3);
 }
 
-.project-page__task-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
+.project-page__task-form > .action-row {
+  flex: 1 0 auto;
   gap: var(--k-space-2);
 }
 
-.project-page__task-actions .action-row {
-  margin-inline-start: auto;
-}
-
-.project-page__task-form button[aria-expanded] {
-  min-width: max(var(--st-touch), 9ch);
+.project-page__task-form > .action-row > :first-child {
+  margin-inline-end: auto;
 }
 
 .project-page__task-form .control {
@@ -323,24 +317,21 @@
   font-size: var(--st-body);
 }
 
+.project-page__task-form > .control--input {
+  flex: 100 1 18rem;
+}
+
 .project-page__task-form > .control--input,
-.project-page__task-options .select .control--select {
+.project-page__task-options button.choice-trigger.choice-trigger--field {
   min-height: max(var(--touch-target-min, 0px), var(--st-control-h));
   padding-block: var(--k-space-1);
 }
 
 .project-page__task-options .field__label {
-  font-family: inherit;
+  font: inherit;
   font-weight: 500;
-  letter-spacing: normal;
   text-transform: none;
   color: var(--k-text);
-}
-
-@media (max-width: 768px) {
-  .project-page__task-form {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .project-page__task-input {

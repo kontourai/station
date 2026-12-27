@@ -232,8 +232,8 @@ A Task is a durable, user-addressable work identity belonging to a Project. It s
 **New task** in the Project sidebar or Tasks layout opens a title field.
 **Create** saves the Task in the Project without dispatching work. The title field clears for the next Task.
 **More** offers a Plan and the Project’s agents. The Plan supplies the initial
-Task description. **Plan in chat** copies the title and Plan into an unsent
-draft.
+Task description. In **Task options** (⋯), choose **Plan in chat** to copy
+the title and Plan into an unsent draft.
 
 The shaping chat opens in the normal composer, with a compact, removable **Shaping a Task** chip and the existing Project and Agent choices. Describe a rough idea or a clear one-liner. The
 Agent can ask questions or return a proposal with a title, goal, **Done when**

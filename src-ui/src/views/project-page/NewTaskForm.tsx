@@ -2,10 +2,11 @@ import {
   MAX_TASK_DESCRIPTION_LENGTH,
   MAX_TASK_TITLE_LENGTH,
 } from '@kontourai/station-contracts/task-graph';
-import { Field, Input, Select, Textarea } from '@kontourai/ui/react';
+import { Field, Input, Textarea } from '@kontourai/ui/react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { ChoiceMenu } from '../../components/ChoiceMenu';
 import { requestTaskShaping } from '../../lib/task-shaping';
 
 export interface TaskDraft {
@@ -73,67 +74,64 @@ export function NewTaskForm({
           </Field>
           {agents.length > 0 && (
             <Field label="Agent" htmlFor={`${id}-agent`}>
-              <Select
-                id={`${id}-agent`}
+              <ChoiceMenu
+                fieldId={`${id}-agent`}
+                label="Agent"
                 value={draft.agentId ?? agents[0].slug}
+                options={agents.map(({ slug, name }) => ({
+                  id: slug,
+                  label: name,
+                }))}
                 disabled={pending}
-                onChange={(event) =>
-                  onChange({ ...draft, agentId: event.target.value })
-                }
-              >
-                {agents.map((agent) => (
-                  <option key={agent.slug} value={agent.slug}>
-                    {agent.name}
-                  </option>
-                ))}
-              </Select>
+                onChange={(agentId) => onChange({ ...draft, agentId })}
+              />
             </Field>
           )}
         </div>
       </div>
-      <div className="project-page__task-actions">
-        <Button
-          type="button"
-          variant="secondary"
-          aria-expanded={more}
-          aria-controls={id}
-          onClick={() => setMore(!more)}
-        >
-          {more ? 'Less' : 'More'}
-        </Button>
-        <ActionRow
-          overflowLabel="Task options"
-          align="end"
-          secondary={
-            more && (
-              <Button
-                type="button"
-                disabled={pending}
-                onClick={() =>
-                  requestTaskShaping({
-                    projectSlug: slug,
-                    initialPrompt:
-                      [draft.title.trim(), draft.plan.trim()]
-                        .filter(Boolean)
-                        .join('\n\n') || undefined,
-                  })
-                }
-              >
-                Plan in chat
-              </Button>
-            )
-          }
-          primary={
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={!draft.title.trim() || pending}
-            >
-              Create
-            </Button>
-          }
-        />
-      </div>
+      <ActionRow
+        align="end"
+        overflowLabel="Task options"
+        secondary={
+          <Button
+            type="button"
+            variant="secondary"
+            aria-expanded={more}
+            aria-controls={id}
+            onClick={() => setMore(!more)}
+          >
+            {more ? 'Less' : 'More'}
+          </Button>
+        }
+        primary={
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={!draft.title.trim() || pending}
+          >
+            Create
+          </Button>
+        }
+        overflow={
+          more
+            ? [
+                {
+                  key: 'plan-in-chat',
+                  label: 'Plan in chat',
+                  disabled: pending,
+                  onSelect: () =>
+                    requestTaskShaping({
+                      projectSlug: slug,
+                      initialPrompt:
+                        [draft.title.trim(), draft.plan.trim()]
+                          .filter(Boolean)
+                          .join('\n\n') || undefined,
+                    }),
+                },
+              ]
+            : []
+        }
+      />
     </form>
   );
 }

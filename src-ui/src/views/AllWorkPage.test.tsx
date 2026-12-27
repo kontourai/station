@@ -145,6 +145,20 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+function chooseState(name: string) {
+  fireEvent.click(screen.getByRole('button', { name: /^Task state,/ }));
+  fireEvent.click(screen.getByRole('menuitemradio', { name }));
+}
+
+function chooseProject(name: string) {
+  fireEvent.click(screen.getByRole('button', { name: /^Project,/ }));
+  const picker = within(screen.getByRole('dialog', { name: 'Project' }));
+  fireEvent.change(picker.getByLabelText('Filter projects'), {
+    target: { value: name },
+  });
+  fireEvent.click(picker.getByRole('button', { name }));
+}
+
 test('open Tasks start with questions across Projects and each link opens that Task', () => {
   data.attention = {
     items: [
@@ -179,13 +193,9 @@ test('open Tasks start with questions across Projects and each link opens that T
   fireEvent.click(screen.getByRole('link'));
   expect(data.navigate).toHaveBeenCalledWith('/tasks/Choose%20a%20date');
   fireEvent.click(screen.getByRole('button', { name: /Needs you/ }));
-  fireEvent.change(screen.getByLabelText('Task state'), {
-    target: { value: 'all' },
-  });
+  chooseState('All states');
   expect(screen.getAllByRole('link')).toHaveLength(4);
-  fireEvent.change(screen.getByLabelText('Project'), {
-    target: { value: 'app' },
-  });
+  chooseProject('Mobile app');
   expect(screen.getAllByRole('link')).toHaveLength(1);
   expect(screen.getByText('Choose a date')).toBeTruthy();
 });
@@ -213,9 +223,7 @@ test('Waiting excludes active chats and requests in a continued run, even when a
   } as const;
   data.attention = { items: [request] };
   const { rerender } = render(<AllWorkPage />);
-  fireEvent.change(screen.getByLabelText('Task state'), {
-    target: { value: 'waiting' },
-  });
+  chooseState('Waiting');
   expect(screen.getAllByRole('link')).toHaveLength(2);
   expect(screen.getByText('Read draft')).toBeTruthy();
   expect(screen.getByText('Check links')).toBeTruthy();
@@ -227,7 +235,7 @@ test('Waiting excludes active chats and requests in a continued run, even when a
     items: [{ ...request, snoozedUntil: '2027-01-01T00:00:00.000Z' }],
   };
   rerender(<AllWorkPage />);
-  expect(screen.getByText('No matching Tasks')).toBeTruthy();
+  expect(screen.getByText('Nothing matches these filters')).toBeTruthy();
 });
 
 test('a missing or refused request read cannot report an empty Needs you list', () => {
@@ -235,12 +243,12 @@ test('a missing or refused request read cannot report an empty Needs you list', 
   data.attention = undefined;
   const { rerender } = render(<AllWorkPage />);
   fireEvent.click(screen.getByRole('button', { name: 'Needs you' }));
-  expect(screen.queryByText('No matching Tasks')).toBeNull();
+  expect(screen.queryByText('Nothing matches these filters')).toBeNull();
   data.attention = { items: [] };
   data.attentionError = new StationHttpError(403, 'Access denied');
   rerender(<AllWorkPage />);
-  expect(screen.getByText('Couldn’t refresh requests')).toBeTruthy();
-  expect(screen.queryByText('No matching Tasks')).toBeNull();
+  expect(screen.getByText("Couldn't refresh requests")).toBeTruthy();
+  expect(screen.queryByText('Nothing matches these filters')).toBeNull();
 });
 
 test('300 Tasks are searched before paging, including older finished Tasks', () => {
@@ -256,9 +264,7 @@ test('300 Tasks are searched before paging, including older finished Tasks', () 
   expect(screen.getAllByRole('link')).toHaveLength(50);
   fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
   expect(screen.getAllByRole('link')).toHaveLength(100);
-  fireEvent.change(screen.getByLabelText('Task state'), {
-    target: { value: 'all' },
-  });
+  chooseState('All states');
   expect(screen.getAllByRole('link')).toHaveLength(50);
   fireEvent.change(screen.getByRole('searchbox'), {
     target: { value: 'REFUNDS' },
@@ -266,9 +272,7 @@ test('300 Tasks are searched before paging, including older finished Tasks', () 
   expect(screen.getAllByRole('link')).toHaveLength(1);
   expect(screen.getByText('Weekend refunds')).toBeTruthy();
   expect(heading.textContent).toContain('All work 1');
-  fireEvent.change(screen.getByLabelText('Task state'), {
-    target: { value: 'todo' },
-  });
+  chooseState('To do');
   expect(heading.textContent).toContain('All work 0');
   fireEvent.click(screen.getByRole('button', { name: 'Show all Tasks' }));
   expect(screen.getAllByRole('link')).toHaveLength(50);
@@ -307,9 +311,7 @@ test('the current run names the reviewer, with the assigned agent on a Task ques
       'img',
     ),
   ).toBeNull();
-  fireEvent.change(screen.getByLabelText('Project'), {
-    target: { value: 'web' },
-  });
+  chooseProject('Website');
   expect(screen.getAllByRole('link')).toHaveLength(2);
   expect(within(review).getByText('Website')).toBeTruthy();
 });
@@ -366,7 +368,9 @@ test('Choose a Project opens the empty Project’s Tasks with the new title read
     screen.getByRole('heading', { name: 'All work' }).textContent?.trim(),
   ).toBe('All work');
   expect(screen.queryByRole('searchbox')).toBeNull();
-  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: /^(Project|Task state),/ }),
+  ).toBeNull();
   expect(screen.queryByRole('button', { name: /Needs you/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Choose a Project' }));
   const website = await screen.findByRole('menuitem', { name: 'Website' });
@@ -381,10 +385,8 @@ test('Choose a Project opens the empty Project’s Tasks with the new title read
 test('a Project with only finished Tasks still has all filters', () => {
   data.tasks = [task('Old receipt', 'done')];
   render(<AllWorkPage />);
-  expect(screen.getByText('No matching Tasks')).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Task state'), {
-    target: { value: 'all' },
-  });
+  expect(screen.getByText('Nothing matches these filters')).toBeTruthy();
+  chooseState('All states');
   expect(screen.getByRole('link', { name: /Old receipt/ })).toBeTruthy();
 });
 
@@ -396,9 +398,7 @@ test('saved follow-ups can be reached for a Project even when it has no Tasks', 
   data.previews.add('work-follow-up');
   rerender(<AllWorkPage />);
   expect(screen.getByText('Follow-ups for all')).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Project'), {
-    target: { value: 'app' },
-  });
+  chooseProject('Mobile app');
   expect(screen.getByText('Follow-ups for app')).toBeTruthy();
 });
 
@@ -409,7 +409,7 @@ test('a refused refresh hides previously cached Task titles', () => {
   data.error = new StationHttpError(403, 'Access denied');
   rerender(<AllWorkPage />);
   expect(screen.queryByText('Private audit')).toBeNull();
-  expect(screen.getByText('Couldn’t load Tasks')).toBeTruthy();
+  expect(screen.getByText("Couldn't load Tasks")).toBeTruthy();
 });
 
 test('Home and All work say the same numbers for the same Tasks', () => {

@@ -2029,7 +2029,7 @@ choose from the Project’s agents. Folding these options keeps your changes.
 
 To work out the plan with an agent first, follow these steps.
 
-1. Choose **More** and **Plan in chat**. Review the draft before sending it. Use the chat’s Project control or **Run settings** to change the Agent, Model or Approval settings.
+1. Choose **More**, then open **Task options** (⋯) and choose **Plan in chat**. Review the draft before sending it. Use the chat’s Project control or **Run settings** to change the Agent, Model or Approval settings.
 2. Refine the idea in chat, or accept an immediate proposal for a clear one-liner.
 3. Choose **Create Task** on the proposal to keep its plan and link the chat, or **Not now** to go on without a Task. You stay in the chat; **Open Task** on the card leads to the Task. Accepting does not assign an Agent or start an execution Session. The Task lists the chat under **Chats**, where you can unlink it.
 4. To start work, [ask an agent inside the Task](#5-ask-an-agent-inside-the-task). You can choose a different Agent from the one that proposed it.
