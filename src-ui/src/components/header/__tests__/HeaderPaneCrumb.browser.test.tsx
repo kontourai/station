@@ -276,6 +276,60 @@ for (const theme of ['dark', 'light'] as const) {
   }
 }
 
+// A narrow window with the sidebar open leaves the bar about 580px. The search
+// box keeps "Search" readable, so there it gives its place to the page's name.
+test('in a narrow window the page name keeps its room and nothing runs under the search box', async () => {
+  const markup = await headerMarkup(PANE);
+  const page = await browser.newPage({ viewport: { width: 800, height: 120 } });
+  try {
+    await page.setContent(
+      `<!doctype html><html data-theme="light"><head><style>${css}</style></head>` +
+        `<body style="margin:0 0 0 216px">${markup}</body></html>`,
+    );
+    // A trail of three, and a stand-in for the bar's own buttons at its end.
+    await page.evaluate(() => {
+      const crumb = document.querySelector('.app-toolbar__breadcrumb')!;
+      const separator =
+        '<span class="app-toolbar__breadcrumb-sep" aria-hidden="true">›</span>';
+      crumb.innerHTML =
+        '<span class="app-toolbar__breadcrumb-link">Customize</span>' +
+        separator +
+        '<span class="app-toolbar__breadcrumb-link">Agents</span>' +
+        separator +
+        '<span class="app-toolbar__breadcrumb-current">Compare the harbor map with last year’s printed edition</span>';
+      const actions = document.createElement('div');
+      actions.style.cssText = 'flex:none;inline-size:250px';
+      crumb.parentElement!.append(actions);
+    });
+    const facts = async () =>
+      page.evaluate(() => {
+        const at = (selector: string) =>
+          document.querySelector(selector)!.getBoundingClientRect();
+        const bar = document.querySelector('.app-toolbar')!;
+        return {
+          name: at('.app-toolbar__breadcrumb-current').width,
+          crumbsEnd: at('.app-toolbar__breadcrumb').right,
+          search: at('.app-toolbar__palette-entry').left,
+          searchWidth: at('.app-toolbar__palette-entry').width,
+          overflow: bar.scrollWidth - bar.clientWidth,
+        };
+      });
+    const narrow = await facts();
+    expect(narrow.name).toBeGreaterThanOrEqual(80);
+    expect(narrow.crumbsEnd).toBeLessThanOrEqual(narrow.search);
+    expect(narrow.searchWidth).toBeLessThan(60);
+    expect(narrow.overflow).toBe(0);
+    // With room, the box has its words again.
+    await page.setViewportSize({ width: 1024, height: 120 });
+    const wide = await facts();
+    expect(wide.searchWidth).toBeGreaterThanOrEqual(144);
+    expect(wide.name).toBeGreaterThanOrEqual(80);
+    expect(wide.crumbsEnd).toBeLessThanOrEqual(wide.search);
+  } finally {
+    await page.close();
+  }
+});
+
 test('a Project route names the project in the phone toolbar', async () => {
   const markup = await headerMarkup({ type: 'project', slug: 'demo' });
   expect((await crumb(markup, 390, 'dark', 'project-crumb')).text).toBe(
