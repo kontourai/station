@@ -7060,10 +7060,17 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
    — every text node in the row now carries an explicit token, so it had no
    remaining target, and --text-primary on the light hover surface (15.55:1)
    is the stronger reading it was standing in for. */
-.new-chat-modal__agent-row:hover,
 .new-chat-modal__agent-row:has(.new-chat-modal__agent--selected) {
   background: var(--bg-secondary);
   box-shadow: inset 3px 0 0 var(--accent-primary);
+}
+/* Only with a pointer: a finger leaves its hover behind on the row it touched,
+   and that one then looked chosen, too. */
+@media (hover: hover) {
+  .new-chat-modal__agent-row:hover {
+    background: var(--bg-secondary);
+    box-shadow: inset 3px 0 0 var(--accent-primary);
+  }
 }
 
 .new-chat-modal__agent-header {
