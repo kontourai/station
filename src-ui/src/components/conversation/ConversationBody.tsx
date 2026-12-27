@@ -3992,7 +3992,12 @@ function LiveConversationBody({
                     ?.execution?.modelId ?? undefined)
                 : (agentDefaultModelId ?? undefined)
             }
-            newChatDefaultModel={newChatDefaultModel}
+            newChatDefaultModel={
+              stagedSelection &&
+              stagedSelection.agent.slug !== activeSession.agentSlug
+                ? undefined
+                : newChatDefaultModel
+            }
             defaultModelSource={activeSession.defaultModelSource}
             availableModels={stagedAgentChange?.models ?? availableModels}
             pickerModels={
