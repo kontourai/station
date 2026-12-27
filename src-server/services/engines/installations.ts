@@ -85,6 +85,7 @@ const stored = z.object({
     tool: z.object({ id: z.string(), name: z.string() }).optional(),
     terminalId: z.string().optional(),
     unclear: z.literal(true).optional(),
+    cannotStop: z.literal(true).optional(),
     result: z.looseObject({ exitCode: z.number().nullable() }).optional(),
     startedFrom: z.string().optional(),
   }),
@@ -172,6 +173,38 @@ export class Installations {
     )
       return false;
     void this.begin(this.record.number, launch);
+    return true;
+  }
+
+  /**
+   * A download of Station's own, without a process: `run` begins it at once
+   * and says how it ended. It has the same place as every other installation,
+   * and can't be stopped.
+   */
+  async download(
+    number: string,
+    {
+      tool,
+      run,
+      allowed,
+    }: {
+      tool: { id: string; name: string };
+      run: () => Promise<InstallationResult>;
+      allowed: () => boolean;
+    },
+  ): Promise<boolean> {
+    await this.ready;
+    if (
+      this.restarting ||
+      !allowed() ||
+      !this.apply({ kind: 'start', number, tool, cannotStop: true })
+    )
+      return false;
+    const { number: own } = this.record;
+    this.apply({ kind: 'begun', number: own });
+    void run()
+      .catch((): InstallationResult => ({ exitCode: null }))
+      .then((result) => this.apply({ kind: 'gone', number: own, result }));
     return true;
   }
 
@@ -332,7 +365,7 @@ export class Installations {
       return;
     }
     const over = (result: InstallationResult) => {
-      const { unclear: _known, ...rest } = record;
+      const { unclear: _known, cannotStop: _over, ...rest } = record;
       this.set({ ...rest, state: 'ended', result });
     };
     // No process outlives the computer.
@@ -379,10 +412,12 @@ export class Installations {
           ? await this.deps
               .describe(found.terminalId)
               .catch((): InstallationResult => ({ exitCode: null }))
-          : record.state === 'preparing'
+          : record.state === 'preparing' || record.cannotStop
             ? {
                 exitCode: null,
-                reason: 'Station started again before it began.',
+                reason: record.cannotStop
+                  ? 'Station started again before it was done.'
+                  : 'Station started again before it began.',
               }
             : { exitCode: null },
     );

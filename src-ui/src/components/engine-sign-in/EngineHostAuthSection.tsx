@@ -58,7 +58,18 @@ function InstallBlock({
   scope: Scope;
 }) {
   const mutation = useManagedEngineInstallMutation(connectionId, scope);
-  const { state } = install;
+  const { state, number, other } = install;
+  // Refused because something else was being installed: free again after it.
+  const { reset } = mutation;
+  const [waits, setWaits] = useState(false);
+  const refused = mutation.isError;
+  useEffect(() => {
+    if (refused && other) setWaits(true);
+    if (waits && !other) {
+      setWaits(false);
+      reset();
+    }
+  }, [refused, other, waits, reset]);
   if (state.kind === 'installed')
     return <small>{`${engineName} ${state.version} is installed.`}</small>;
   if (state.kind === 'unsupported-platform')
@@ -68,7 +79,7 @@ function InstallBlock({
   if (state.kind === 'installing')
     return (
       <small role="status" aria-live="polite">
-        {`Installing ${engineName} ${install.version}: ${megabytes(state.receivedBytes)} of ${megabytes(state.totalBytes)}.`}
+        {`Installing ${engineName} ${install.version}: ${megabytes(state.receivedBytes)} of ${megabytes(state.totalBytes)}. This download can’t be stopped.`}
       </small>
     );
   return (
@@ -95,7 +106,7 @@ function InstallBlock({
           variant="primary"
           disabled={!allowed || !engineOn}
           pending={mutation.isPending}
-          onClick={() => mutation.mutate({ consent: true })}
+          onClick={() => mutation.mutate({ consent: true, number })}
         >
           {state.kind === 'failed' ? 'Try the install again' : 'Install'}
         </Button>

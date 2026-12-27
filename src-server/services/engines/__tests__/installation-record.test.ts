@@ -19,6 +19,8 @@ const STATES: Record<string, InstallationRecord> = {
   ending: at('ending', { tool, terminalId: 't' }),
   "ending, can't tell": at('ending', { tool, terminalId: 't', unclear: true }),
   ended: at('ended', { tool, terminalId: 't', result: { exitCode: 0 } }),
+  'a download, preparing': at('preparing', { tool, cannotStop: true }),
+  'a download, running': at('running', { tool, cannotStop: true }),
 };
 const result = { exitCode: 3 };
 const EVENTS: Record<string, InstallationEvent> = {
@@ -49,6 +51,10 @@ const ARROWS: [string, string, string, string][] = [
   ['ending', "can't tell", 'ending', NOW],
   ["ending, can't tell", 'gone', 'ended', NOW],
   ["ending, can't tell", 'clear', 'ended', NOW],
+  // Station's own download has no process, and can't be stopped.
+  ['a download, preparing', 'begun', 'running', NOW],
+  ['a download, preparing', 'not begun', 'ended', NOW],
+  ['a download, running', 'gone', 'ended', NOW],
 ];
 
 describe('the record of installations', () => {
@@ -95,6 +101,27 @@ describe('the record of installations', () => {
       reason: 'x',
     }) as InstallationRecord;
     expect(move(over, start)).toBeNull();
+  });
+
+  test('a download says that it can’t be stopped, until it is over', () => {
+    const start = {
+      ...(EVENTS.start as InstallationEvent),
+      cannotStop: true,
+    } as InstallationEvent;
+    const number = 'start.8';
+    const begun = move(move(at('none'), start) as InstallationRecord, {
+      kind: 'begun',
+      number,
+    }) as InstallationRecord;
+    expect(begun).toEqual({
+      state: 'running',
+      number,
+      tool,
+      startedFrom: 'phone',
+      cannotStop: true,
+    });
+    const over = move(begun, { kind: 'gone', number, result });
+    expect(over).not.toHaveProperty('cannotStop');
   });
 
   test('a start that arrives after Stop starts nothing', () => {

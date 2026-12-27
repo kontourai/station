@@ -100,6 +100,8 @@ const hostAuthSchema = z
         installId: z.string(),
         version: z.string(),
         state: installStateSchema,
+        number: z.string().optional(),
+        other: z.string().optional(),
       })
       .strict()
       .optional(),
@@ -254,11 +256,14 @@ export function useEngineSignInQuery(
     gcTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
-    // A managed install reports its progress through the view.
-    refetchInterval: (query) =>
-      query.state.data?.hostAuth?.install?.state.kind === 'installing'
+    // A managed install reports its progress through the view, and so does
+    // the end of another installation that this one waits for.
+    refetchInterval: (query) => {
+      const install = query.state.data?.hostAuth?.install;
+      return install?.state.kind === 'installing' || install?.other
         ? 1500
-        : false,
+        : false;
+    },
   });
 }
 
@@ -490,25 +495,29 @@ export function useEngineHostAuthSignOutMutation(
   });
 }
 
-/** Installs a managed engine. `consent` is the literal `true` a person gave. */
+/**
+ * Installs a managed engine. `consent` is the literal `true` a person gave,
+ * and `number` the one of the view they saw.
+ */
 export function useManagedEngineInstallMutation(
   connectionId: string,
   scope: ApiRequestScope,
 ) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { consent: true }) =>
+    mutationFn: async (input: { consent: true; number: string | undefined }) =>
       installStateSchema.parse(
         await readBody(
           await mutateJson(
             `${base(scope, connectionId)}/managed-install`,
             'POST',
             { requestScope: scope },
-            { consent: input.consent },
+            input,
           ),
         ),
       ) as ManagedInstallStateView,
-    onSuccess: () =>
+    // Refused as well: how it stands by now is in the view.
+    onSettled: () =>
       void client.invalidateQueries({
         queryKey: viewKey(scope, connectionId),
       }),

@@ -20,11 +20,12 @@ export type InstallationEvent =
       number: string;
       tool: { id: string; name: string };
       startedFrom?: string;
+      cannotStop?: true;
     }
   /** Somebody who may presses Stop, or Station's own limits do. */
   | { kind: 'stop'; number: string }
-  /** What it needs was found, and its process has begun. */
-  | { kind: 'begun'; number: string; terminalId: string }
+  /** What it needs was found, and it has begun: a process, or a download. */
+  | { kind: 'begun'; number: string; terminalId?: string }
   /** It never began. */
   | { kind: 'not-begun'; number: string; reason: string }
   /** The process and what it started are gone. */
@@ -50,25 +51,34 @@ export function move(
   switch (event.kind) {
     case 'start': {
       if (!idle) return null;
-      const { tool, startedFrom } = event;
+      const { tool, startedFrom, cannotStop } = event;
       return {
         state: 'preparing',
         number: nextNumber(record.number),
         tool,
         ...(startedFrom ? { startedFrom } : {}),
+        ...(cannotStop ? { cannotStop } : {}),
       };
     }
     case 'stop':
       // A start that is still on its way was sent for the old number.
       if (idle) return { ...record, number: nextNumber(record.number) };
-      return record.state === 'ending' ? null : { ...record, state: 'ending' };
-    case 'begun':
+      return record.state === 'ending' || record.cannotStop
+        ? null
+        : { ...record, state: 'ending' };
+    case 'begun': {
+      const { terminalId } = event;
+      if (record.state === 'preparing')
+        return {
+          ...record,
+          state: 'running',
+          ...(terminalId ? { terminalId } : {}),
+        };
       // Stopped while it began: it has a process now, and that is ended.
-      return record.state === 'preparing'
-        ? { ...record, state: 'running', terminalId: event.terminalId }
-        : record.state === 'ending' && !record.terminalId
-          ? { ...record, terminalId: event.terminalId }
-          : null;
+      return record.state === 'ending' && !record.terminalId && terminalId
+        ? { ...record, terminalId }
+        : null;
+    }
     case 'not-begun':
       return record.state === 'preparing'
         ? ended(record, { exitCode: null, reason: event.reason })
@@ -95,7 +105,7 @@ export function move(
 }
 
 function ended(
-  { unclear: _known, ...record }: InstallationRecord,
+  { unclear: _known, cannotStop: _over, ...record }: InstallationRecord,
   result: InstallationResult,
 ): InstallationRecord {
   return { ...record, state: 'ended', result };

@@ -338,7 +338,11 @@ function ScopedInstaller({
             <InstallationNow
               says={doing}
               startedElsewhere={record?.startedElsewhere}
-              stop={view.canStop && !record?.unclear ? stopButton : null}
+              stop={
+                view.canStop && !record?.unclear && !record?.cannotStop
+                  ? stopButton
+                  : null
+              }
             />
           ) : view.allowed &&
             !running &&

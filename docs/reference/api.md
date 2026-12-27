@@ -5394,7 +5394,10 @@ A `result` holds the `exitCode` and, where they apply, `failure`, `installed`,
 App Installer isn't on this computer. The record is kept through a restart of
 Station: an installer that still runs is found again, under a new number. While
 something is being installed, Station doesn't restart for its own update, and
-signing in to the same engine waits (409 `installation-running`).
+signing in to the same engine waits (409 `installation-running`). An engine
+Station downloads itself (`POST /acp/connections/:id/managed-install`, with
+`{ consent: true, number }`) takes the same place; it says `cannotStop`, because
+that download can't be interrupted.
 
 Installation uses only Station’s own reviewed recipes (built-in engines, Claude
 Code, Codex and Git) and a 30-minute lifetime enforced by the terminal host. A

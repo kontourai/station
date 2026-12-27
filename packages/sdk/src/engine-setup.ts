@@ -149,6 +149,7 @@ const installationSchema: z.ZodType<InstallationView> = z.object({
   tool: z.object({ id: z.string(), name: z.string() }).optional(),
   terminalId: z.string().optional(),
   unclear: z.literal(true).optional(),
+  cannotStop: z.literal(true).optional(),
   startedElsewhere: z.literal(true).optional(),
   result: resultSchema.optional(),
 });

@@ -11073,6 +11073,7 @@ export function configureRuntimeRoutes(
     createACPSignInRoutes({
       ctx: runtimeContext,
       service: engineSignInService,
+      installations: installing.installations,
     }),
   );
   // docs/decisions/remote-task-engines.md: cloud coding agents. Bound here

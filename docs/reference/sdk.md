@@ -8234,8 +8234,10 @@ read back). For an engine Station signs in itself, the view carries
 sign-in runs; it carries the device code), `useEngineHostAuthLoginMutation`
 (start with a `HostAuthLoginRequest`, or cancel),
 `useEngineHostAuthSignOutMutation` and `useManagedEngineInstallMutation`
-(`{ consent: true }`) drive `/host-auth/login`, `/host-auth/sign-out` and
-`/managed-install`; the view polls while an install runs. A
+(`{ consent: true, number }`, the `number` the view's `install` carries) drive `/host-auth/login`, `/host-auth/sign-out` and
+`/managed-install`; the view polls while an install runs, or while it names
+another one (`install.other`) that this one waits for. Both fields are only for
+a caller who may install. A
 `{ identity: 'social' }` start answers with `authorizationUrl`, Kiro's page to
 open on the Station's computer, and a failed attempt may carry `failure`. The
 view lists `social` only for a browser on that computer and otherwise carries

@@ -34,6 +34,7 @@ import {
 import type { ManagedInstallState } from '@kontourai/station-contracts/managed-engine-install';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
+import { z } from 'zod/v3';
 import type { RuntimeContext } from '../../runtime/types.js';
 import {
   isOperatorInPersonNotAgent,
@@ -72,10 +73,8 @@ import {
   HostAuthLoginRefusedError,
 } from '../../services/engine-host-auth/kiro-oidc/kiro-sign-in.js';
 import { engineHostAuth } from '../../services/engine-host-auth/service.js';
-import {
-  ManagedInstallConsentRequiredError,
-  managedInstaller,
-} from '../../services/engines/managed-install.js';
+import type { Installations } from '../../services/engines/installations.js';
+import { managedInstaller } from '../../services/engines/managed-install.js';
 import { acpConnectionMayStart, findACPConnection } from './acp.js';
 
 function granted(c: Context): string | undefined {
@@ -108,6 +107,11 @@ function mayInstallEngines(c: Context): boolean {
   );
 }
 
+const managedInstallRequest = z.object({
+  consent: z.literal(true),
+  number: z.string().max(64).optional(),
+});
+
 const INSTALL_NOT_GRANTED = {
   success: false as const,
   code: 'engine-install-not-granted' as const,
@@ -137,15 +141,17 @@ function hostAuthScope(config: ACPConnectionConfig) {
   return { connectionId: config.id, credentialProfileRef: 'default' };
 }
 
-function hostAuthView(
+async function hostAuthView(
   c: Context,
   config: ACPConnectionConfig,
-): EngineHostAuthView | undefined {
+  installations: Installations,
+): Promise<EngineHostAuthView | undefined> {
   const owned = stationOwnsEngineSignIn(config);
   const managed = managedRuntimeEntryFor(config)?.managedRuntime;
   if (!owned && !managed) return undefined;
   const service = engineHostAuth();
   const installer = managedInstaller();
+  const now = await installations.read();
   const definition = managed
     ? installer?.definition(managed.installId)
     : undefined;
@@ -170,6 +176,16 @@ function hostAuthView(
             installId: managed.installId,
             version: definition.pin.version,
             state: installStateView(installer.state(managed.installId)),
+            ...(mayInstallEngines(c)
+              ? {
+                  number: now.number,
+                  ...(installations.isActive() &&
+                  now.tool &&
+                  now.tool.id !== config.id
+                    ? { other: now.tool.name }
+                    : {}),
+                }
+              : {}),
           },
         }
       : {}),
@@ -221,7 +237,7 @@ const TERMINAL_NOT_GRANTED = {
 
 async function viewFor(
   c: Context,
-  service: EngineSignInService,
+  { service, installations }: SignInInput,
   config: ACPConnectionConfig,
   refresh: boolean,
   mayStart: boolean,
@@ -234,7 +250,7 @@ async function viewFor(
   const methods = service.methodsView(config);
   const termsNotice = service.engineTermsNotice(config);
   const signIn = maySignInEngines(c);
-  const hostAuth = hostAuthView(c, config);
+  const hostAuth = await hostAuthView(c, config, installations);
   return {
     connectionId: config.id,
     engineName: config.name,
@@ -315,10 +331,14 @@ function managedView(config: ACPConnectionConfig): EngineSignInView {
   };
 }
 
-export function createACPSignInRoutes(input: {
+interface SignInInput {
   ctx: Pick<RuntimeContext, 'configLoader'>;
   service: EngineSignInService;
-}) {
+  /** The Station's one installation, whatever is installed. */
+  installations: Installations;
+}
+
+export function createACPSignInRoutes(input: SignInInput) {
   const { ctx, service } = input;
   const app = new Hono();
 
@@ -337,7 +357,7 @@ export function createACPSignInRoutes(input: {
     const mayStart = await acpConnectionMayStart(ctx.configLoader, config);
     return c.json({
       success: true,
-      data: await viewFor(c, service, config, false, mayStart),
+      data: await viewFor(c, input, config, false, mayStart),
     });
   });
 
@@ -354,7 +374,7 @@ export function createACPSignInRoutes(input: {
     // An explicit re-check runs the command, whatever the switch says.
     return c.json({
       success: true,
-      data: await viewFor(c, service, config, true, true),
+      data: await viewFor(c, input, config, true, true),
     });
   });
 
@@ -438,7 +458,7 @@ export function createACPSignInRoutes(input: {
     invalidateEngineStatus(config.id);
     return c.json({
       success: true,
-      data: await viewFor(c, service, config, true, true),
+      data: await viewFor(c, input, config, true, true),
     });
   });
 
@@ -457,7 +477,7 @@ export function createACPSignInRoutes(input: {
       return c.json({ success: true, data: managedView(config) });
     return c.json({
       success: true,
-      data: await viewFor(c, service, config, true, true),
+      data: await viewFor(c, input, config, true, true),
     });
   });
 
@@ -558,7 +578,7 @@ export function createACPSignInRoutes(input: {
     invalidateEngineStatus(target.config.id);
     return c.json({
       success: true,
-      data: await viewFor(c, service, target.config, false, true),
+      data: await viewFor(c, input, target.config, false, true),
     });
   });
 
@@ -580,28 +600,65 @@ export function createACPSignInRoutes(input: {
         },
         409,
       );
-    const body: unknown = await c.req.json().catch(() => null);
-    const consent =
-      body && typeof body === 'object' && 'consent' in body
-        ? (body as { consent: unknown }).consent
-        : undefined;
-    try {
-      // The literal `true` a person gave, or a refusal before any I/O.
-      const { state } = installer.start(managed.installId, {
-        consent: consent as true,
-      });
-      return c.json({ success: true, data: installStateView(state) });
-    } catch (error) {
-      if (error instanceof ManagedInstallConsentRequiredError)
+    const body = managedInstallRequest.safeParse(
+      await c.req.json().catch(() => null),
+    );
+    // The literal `true` a person gave, or a refusal before any I/O.
+    if (!body.success)
+      return c.json(
+        {
+          success: false,
+          error: 'Installing an engine needs your explicit go-ahead.',
+        },
+        400,
+      );
+    const { installId } = managed;
+    const { installations } = input;
+    const now = await installations.read();
+    const others = installations.isActive() && now.tool?.id !== config.id;
+    const { kind } = installer.state(installId);
+    // Already there, on its way or without a build here: nothing begins.
+    if (kind === 'not-installed' || kind === 'failed') {
+      if (others)
         return c.json(
           {
             success: false,
-            error: 'Installing an engine needs your explicit go-ahead.',
+            code: 'installation-running',
+            error: `${now.tool?.name} is being installed. Wait for it to finish.`,
           },
-          400,
+          409,
         );
-      return failure(c, error);
+      const accepted = await installations.download(body.data.number ?? '', {
+        tool: { id: config.id, name: config.name },
+        allowed: () => mayInstallEngines(c),
+        run: async () => {
+          await installer.start(installId, { consent: true }).completion;
+          const state = installer.state(installId);
+          return state.kind === 'installed'
+            ? { exitCode: 0 }
+            : {
+                exitCode: null,
+                ...(state.kind === 'failed' ? { reason: state.detail } : {}),
+              };
+        },
+      });
+      // A second press for the same one is answered with how far it is.
+      if (!accepted && installer.state(installId).kind !== 'installing')
+        return c.json(
+          {
+            success: false,
+            code: 'installation-changed',
+            error: body.data.number
+              ? 'Something changed meanwhile. Choose Install again.'
+              : 'Load this page again, then choose Install.',
+          },
+          409,
+        );
     }
+    return c.json({
+      success: true,
+      data: installStateView(installer.state(installId)),
+    });
   });
 
   return app;

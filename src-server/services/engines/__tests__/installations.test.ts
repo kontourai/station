@@ -382,6 +382,58 @@ test('“can’t tell” stays over a restart of Station, and ends with one of t
   expect(record).not.toHaveProperty('unclear');
 });
 
+test('Station’s own download has the same place, can’t be stopped, and gives it back', async () => {
+  const pc = computer();
+  const home = temp('station-home-');
+  const one = station(pc, { home });
+  let end = (_result: { exitCode: number | null; reason?: string }) => {};
+  const download = async (number: string) =>
+    one.download(number, {
+      tool: GOOSE,
+      allowed: () => true,
+      run: () =>
+        new Promise((resolve) => {
+          end = resolve;
+        }),
+    });
+  const { number } = await one.read();
+  expect(await download(number)).toBe(true);
+  expect(await one.read()).toMatchObject({
+    state: 'running',
+    cannotStop: true,
+  });
+  expect(await one.reserveRestart()).toBeNull();
+  expect(await one.press(GIT)).toBe(false);
+  expect(await download(number)).toBe(false);
+  expect(await one.stop((await one.read()).number)).toBe(false);
+  // Another start of Station knows of no download, so it is over.
+  const again = await station(pc, { home, serverStart: 'two' }).read();
+  expect(again).toMatchObject({
+    state: 'ended',
+    result: { exitCode: null, reason: expect.stringContaining('again') },
+  });
+  end({ exitCode: null, reason: 'The download did not finish.' });
+  await one.until('ended', {
+    result: { exitCode: null, reason: 'The download did not finish.' },
+  });
+  expect(await one.press(GIT)).toBe(true);
+  await one.until('running');
+});
+
+test('a download that fails to begin holds no place', async () => {
+  const one = station(computer());
+  expect(
+    await one.download((await one.read()).number, {
+      tool: GOOSE,
+      allowed: () => true,
+      run: async () => {
+        throw new Error('no such installer');
+      },
+    }),
+  ).toBe(true);
+  await one.until('ended', { result: { exitCode: null } });
+});
+
 test('the file in the home holds no more than that', async () => {
   const pc = computer();
   const home = temp('station-home-');
