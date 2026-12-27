@@ -407,6 +407,9 @@ test('a fresh pane discovers a running installer and offers Stop', async () => {
       name: 'Install Google Antigravity on Studio Mac',
     }),
   ).toBeNull();
+  // What happens stands first, then the way to end it, in one row.
+  const row = screen.getByText('Installing…').closest('.action-row');
+  expect(row?.textContent).toBe('Installing…Stop installation');
 });
 
 test('a turned-off engine whose registered binary went missing offers no install, and still shows what the last installer printed', async () => {

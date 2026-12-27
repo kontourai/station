@@ -291,6 +291,28 @@ function ScopedInstaller({
   const couldNotCheck = attempt && !looking && lookup?.couldNotCheck === true;
   const notFound = attempt && !looking && !couldNotCheck;
 
+  const stopButton = (
+    <Button
+      pending={stop.isPending}
+      onClick={() => {
+        if (terminal?.operationId)
+          stop.mutate({
+            terminalId: terminal.terminalId,
+            operationId: terminal.operationId,
+          });
+      }}
+    >
+      Stop installation
+    </Button>
+  );
+  /** The installer is what the page is about: its state, Stop, its output. */
+  const showsRunning =
+    running &&
+    !reviewedHere &&
+    !failure &&
+    !looking &&
+    !couldNotCheck &&
+    !notFound;
   return (
     <div className={`editor-field${inDialog ? ' engine-install--dialog' : ''}`}>
       <ConfirmModal
@@ -355,19 +377,8 @@ function ScopedInstaller({
           {reviewedHere ? (
             <code className="engine-install-hint__command">{view.command}</code>
           ) : null}
-          {running && view.canStop ? (
-            <Button
-              pending={stop.isPending}
-              onClick={() => {
-                if (terminal?.operationId)
-                  stop.mutate({
-                    terminalId: terminal.terminalId,
-                    operationId: terminal.operationId,
-                  });
-              }}
-            >
-              Stop installation
-            </Button>
+          {running && view.canStop && !showsRunning ? (
+            stopButton
           ) : view.allowed &&
             !running &&
             (!explained || reviewedHere) &&
@@ -420,6 +431,14 @@ function ScopedInstaller({
                   docsUrl={view.docsUrl}
                   onCheckAgain={lookup?.checkAgain ?? (() => undefined)}
                 />
+              ) : showsRunning && view.canStop ? (
+                <div className="engine-install-running">
+                  <ActionRow
+                    status={<span role="status">Installing…</span>}
+                    primary={stopButton}
+                    overflowLabel="More installer actions"
+                  />
+                </div>
               ) : (
                 <p role="status">
                   {running
