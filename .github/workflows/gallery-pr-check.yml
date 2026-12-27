@@ -27,7 +27,8 @@ name: "PR: Gallery"
 # After composition, the UI import graph maps the changed UI files to their
 # screens. Targeted failures stay red (the base judge requires a full run).
 # Nightly, full-checks and trains (a combined pull request, branch `train/…`
-# of this repository) capture every screen. Other changed inputs, and a
+# of this repository) capture every screen whenever this job runs; a change
+# that the classifier calls irrelevant does not start it. Other changed inputs, and a
 # change whose UI files map to no specific screens, are left to Nightly.
 # PRs capture their head MERGED INTO THE CURRENT BASE, not the bare head.
 # #4898's last capture photographed a head that predated #4931's new
@@ -420,11 +421,11 @@ jobs:
           elif [[ "$screens" =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]]; then
             printf 'screens=%s\n' "$screens" >> "$GITHUB_OUTPUT"
             commas="${screens//[^,]/}"
-            summarise "Gallery: $((${#commas} + 1)) screens" 'The screens that the changed UI files load. Nightly captures every screen.'
+            summarise "Gallery: $((${#commas} + 1)) screens selected" 'The screens that the changed UI files load. Nightly captures every screen.'
             npm run test:e2e:screenshot -- --screens="$screens"
           else
             echo 'Capturing the full Gallery'
-            summarise 'Gallery: every screen' 'The full Gallery.'
+            summarise 'Gallery: every screen selected' 'The full Gallery.'
             npm run test:e2e:screenshot
           fi
 

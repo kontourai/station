@@ -2103,7 +2103,7 @@ describe('CI verification workflow contracts', () => {
       ATTRIBUTION: `\${{ steps.attribution.outputs.verdict }}`,
       BASE_SHA: `\${{ steps.compose.outputs.base }}`,
     });
-    // A train always shows every screen, and only one of this repository.
+    // When the capture job runs, a train of this repository shows every screen.
     expect(
       job.steps.find((step) => step.id === 'capture')?.env?.FULL_GALLERY,
     ).toBe(

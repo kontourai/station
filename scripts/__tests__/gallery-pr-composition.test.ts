@@ -155,7 +155,9 @@ describe.skipIf(process.platform === 'win32')(
         );
         expect(capture.out).toContain('run test:e2e:screenshot');
         expect(capture.summary.split('\n')[0]).toBe(
-          expected ? '## Gallery: 2 screens' : '## Gallery: every screen',
+          expected
+            ? '## Gallery: 2 screens selected'
+            : '## Gallery: every screen selected',
         );
         expect(capture.summary).toContain('Composed: here');
         const screens = capture.output.trim().replace(/^screens=/, '');
