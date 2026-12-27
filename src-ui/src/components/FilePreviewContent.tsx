@@ -12,6 +12,7 @@ import {
   hostOwnsExternalLinks,
   openNativeExternalLink,
 } from '../platform/openExternalLink';
+import { fileKindLabel, filePreviewKind } from '../utils/filePreviewKind';
 import { Button } from './Button';
 import {
   attachmentBlobForObjectUrl,
