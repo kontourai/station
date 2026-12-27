@@ -129,7 +129,7 @@ export function runLane(
         // `shell: true` on win32 is safe
         // here specifically because `lane.script` is never caller-supplied
         // free text: every value reaching this function comes from the
-        // hardcoded `TYPECHECK_LANES`/`DOCS_TRUTH_GATE_LANES` constants in
+        // fixed typecheck, docs-truth and independent gate catalogs in
         // this repo's own source, so there is no shell-injection surface to
         // guard against. POSIX keeps `shell: false` -- npm resolves as a
         // normal executable there and needs no shell mediation.
