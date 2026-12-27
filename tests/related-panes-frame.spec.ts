@@ -51,6 +51,7 @@ import {
 
 const REMOTE_HOST = 'station-remote.test';
 const pluginDir = resolve('examples/related-reports');
+const otherPluginDir = resolve('examples/minimal-layout');
 const projectSlug = 'related-panes-frame';
 const reportsDescriptor = 'pane:plugin%3Arelated-reports:reports';
 
@@ -404,6 +405,88 @@ test.describe('related panes from a plugin in the sandboxed frame', () => {
           contentType: 'text/plain',
         });
       }
+      await context.close();
+    }
+  });
+
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright requires fixture destructuring before testInfo
+  test('what a person typed into an app stays while another app is installed, and turning the app off closes it', async ({}, testInfo) => {
+    if (!browser || !live) throw new Error('the spec Station did not start');
+    const { api } = live;
+    passed = false;
+    buildExamplePlugin(otherPluginDir);
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 900 },
+      storageState,
+    });
+    const page = await context.newPage();
+    const listRead = () =>
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/plugins' && response.ok(),
+        { timeout: 60_000 },
+      );
+    try {
+      await page.goto(`${remoteUi}${reportsRoute}`);
+      const reports = pluginFrame(page, 'reports').getByRole('region', {
+        name: 'Related reports',
+      });
+      await expect(
+        reports.getByRole('heading', { name: 'Reports' }),
+      ).toBeVisible({ timeout: 60_000 });
+      // The example has no form of its own: a field in its document is lost
+      // exactly when the document is.
+      await reports.evaluate((region) => {
+        const field = document.createElement('textarea');
+        field.setAttribute('aria-label', 'Draft');
+        region.append(field);
+      });
+      const draft = reports.getByRole('textbox', { name: 'Draft' });
+      await draft.fill('half a form');
+
+      const reread = listRead();
+      const installed = await installPluginWithConsent(api, otherPluginDir, {
+        env: stationEnv,
+      });
+      expect(installed.success, JSON.stringify(installed)).toBe(true);
+      await reread;
+
+      // The control: the same reload does stop an app that is turned off.
+      // It also shows the one before has been worked through.
+      const off = listRead();
+      const answer = await authenticatedE2EFetch(
+        `${api}/api/plugins/safe-mode`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'minimal-layout', enabled: false }),
+        },
+        stationEnv,
+      );
+      expect(answer.status, await answer.text()).toBe(200);
+      await off;
+      await expect(draft).toHaveValue('half a form');
+
+      const turnedOff = await authenticatedE2EFetch(
+        `${api}/api/plugins/safe-mode`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'related-reports', enabled: false }),
+        },
+        stationEnv,
+      );
+      expect(turnedOff.status, await turnedOff.text()).toBe(200);
+      await expect(page.locator('iframe[title="Plugin: reports"]')).toHaveCount(
+        0,
+        { timeout: 30_000 },
+      );
+      passed = true;
+    } finally {
+      if (!passed)
+        await page
+          .screenshot({ path: testInfo.outputPath('kept-draft-failed.png') })
+          .catch(() => {});
       await context.close();
     }
   });

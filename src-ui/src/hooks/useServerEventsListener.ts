@@ -32,12 +32,15 @@ type EventHandler = (data: Record<string, unknown>) => void;
  * was down, so a turn-off missed then still unloads the plugin. A window that
  * never listed a plugin has nothing to unload.
  */
-function refreshPluginRegistry(onlyIfAdmissionChanged?: boolean): void {
+function refreshPluginRegistry(
+  onlyIfAdmissionChanged?: boolean,
+  changed: readonly string[] | null = null,
+): void {
   void import('../core/PluginRegistry')
     .then(({ pluginRegistry }) =>
       onlyIfAdmissionChanged
         ? pluginRegistry.turnOff?.reconcile()
-        : pluginRegistry.reload(),
+        : pluginRegistry.reload(changed),
     )
     .catch(() => {});
 }
@@ -348,9 +351,21 @@ const PLUGIN_REGISTRY_RELOAD_EVENTS: ReadonlySet<string> = new Set([
 export function invalidateQueriesForServerEvent(
   event: string,
   queryClient: { invalidateQueries: (options: any) => unknown },
+  data?: string,
 ) {
   EVENT_HANDLERS[event]?.(queryClient);
-  if (PLUGIN_REGISTRY_RELOAD_EVENTS.has(event)) refreshPluginRegistry();
+  if (PLUGIN_REGISTRY_RELOAD_EVENTS.has(event))
+    refreshPluginRegistry(false, changedPlugins(data));
+}
+
+/** The app a plugin event is about, or null when the event does not say. */
+function changedPlugins(data?: string): readonly string[] | null {
+  try {
+    const name = data && JSON.parse(data)?.name;
+    return typeof name === 'string' && name ? [name] : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -368,10 +383,11 @@ export function invalidateQueriesForServerEvent(
  * refetches (`useQueryCacheReconnectSync`).
  *
  * Not replayed: toasts, navigation and the unconditional plugin registry
- * reload. The rebuild disposes every loaded plugin, which is too much to do on
- * each reconnect without knowing a plugin event was missed; instead the
- * registry compares admission (`PluginTurnOff.reconcile`) and rebuilds only when it
- * changed, so a turn-off missed while disconnected still unloads the plugin.
+ * reload. It starts every plugin again that the Station lists without a mark
+ * of its files, which is too much to do on each reconnect without knowing a
+ * plugin event was missed; instead the registry compares admission
+ * (`PluginTurnOff.reconcile`) and reloads only when it changed, so a turn-off
+ * missed while disconnected still unloads the plugin.
  */
 export function invalidateQueriesForMissedServerEvents(
   queryClient: QueryClient,
@@ -493,7 +509,7 @@ export function useServerEventsListener(
           }
         }
         if (event !== SERVER_EVENTS.ACP_STATUS && EVENT_HANDLERS[event]) {
-          invalidateQueriesForServerEvent(event, queryClient);
+          invalidateQueriesForServerEvent(event, queryClient, message.data);
           // Also run data handler if one exists for this event
           if (DATA_HANDLERS[event]) {
             try {
