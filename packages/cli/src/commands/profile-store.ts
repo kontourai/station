@@ -256,6 +256,25 @@ function isBookkeeping(entry: string, info: Stats): boolean {
     : info.isDirectory() && (entry === 'installs' || entry === 'state');
 }
 
+/**
+ * The list's lock, its guard, or a temporary of either. The desktop app takes
+ * the lock in the background while a first start is under way, and a process
+ * that ended may have left one. It never says that a list was there.
+ */
+function isListLock(home: string, name: string): boolean {
+  const path = join(dirname(profilesPath(home)), name);
+  const lock = basename(lockPath(home));
+  const rest = [reclaimGuardPathForLock(lock), lock]
+    .filter((known) => name.startsWith(known))
+    .map((known) => name.slice(known.length))[0];
+  return (
+    rest !== undefined &&
+    (rest === '' || TEMPORARY_SUFFIX.test(rest)) &&
+    // It may be released at this very moment.
+    (lstatSync(path, { throwIfNoEntry: false })?.isFile() ?? true)
+  );
+}
+
 /** A markerless root may be born only before any runtime/cutover state exists. */
 function profileStoreGenesisAdmissible(home: string): boolean {
   if (!existsSync(home)) return true;
@@ -266,8 +285,11 @@ function profileStoreGenesisAdmissible(home: string): boolean {
     if (isBookkeeping(entry, candidate)) return true;
     if (!candidate.isDirectory() || candidate.isSymbolicLink()) return false;
     // CLI setup creates an empty config parent before first metadata
-    // publication. It is not history by itself; any content is.
-    if (entry === 'config') return readdirSync(join(home, entry)).length === 0;
+    // publication. It is not history by itself; any content but a lock is.
+    if (entry === 'config')
+      return readdirSync(join(home, entry)).every((name) =>
+        isListLock(home, name),
+      );
     // Homes in which no Station ever ran are no history either.
     return entry === 'instances' && holdsOnlyIdentities(join(home, entry));
   });
@@ -484,6 +506,7 @@ function cutOffGenesisLeftovers(home: string): string[] | undefined {
     if (isBookkeeping(entry, info)) continue;
     if (path !== config || !info.isDirectory()) return undefined;
     for (const name of readdirSync(config)) {
+      if (isListLock(home, name)) continue;
       const file = join(config, name);
       const isList = file === profilesPath(home);
       if (!isList && !DESKTOP_GENESIS_TEMPORARY.test(name)) return undefined;

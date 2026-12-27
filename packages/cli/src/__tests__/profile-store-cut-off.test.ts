@@ -297,6 +297,21 @@ describe.skipIf(process.platform === 'win32')(
       expect(list()).toEqual(before);
     });
 
+    // The desktop app takes the lock in the background during a first start,
+    // and one that ended may have left an empty temporary.
+    test.each([
+      ['a first start', {}],
+      ['a repair', CUT_OFF_START],
+    ])('a lock in config/ is no history: %s works', (_name, files) => {
+      const id = '6f1c427c-0c1d-4a1b-9c2d-0123456789ab';
+      const left = `config/profiles.json.lock.${id}.tmp`;
+      const guard = `config/profiles.json.lock.reclaim.${id}.tmp`;
+      lay({ ...files, [left]: '', [guard]: '' });
+      const next = use();
+      expect(next.stdout, next.stderr).toBe('stations:0');
+      expect(list()).toEqual([...FIRST_START, left, guard].sort());
+    });
+
     test('a link under such a name keeps the refusal', () => {
       lay(CUT_OFF_START);
       mkdirSync(join(place, 'elsewhere'));
