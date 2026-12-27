@@ -38,8 +38,8 @@ export function projectTaskRows(
     needs,
   )) {
     const { board } = derivation;
-    const shelf = board.kind === 'lane' ? undefined : board.shelf;
-    if (shelf === 'canceled') continue;
+    const group = board.kind === 'lane' ? board.lane : board.shelf;
+    if (group === 'canceled') continue;
     const project = projects.find(
       ({ slug, id }) => slug === task.projectId || id === task.projectId,
     );
@@ -55,7 +55,7 @@ export function projectTaskRows(
       };
       rows.set(key, row);
     }
-    if (shelf === 'done') row.done += 1;
+    if (group === 'done') row.done += 1;
     else {
       row.open += 1;
       if (waiting) row.waiting += 1;

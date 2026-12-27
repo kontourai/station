@@ -1610,7 +1610,7 @@ describe('HomeView', () => {
         title: 'Persisted task',
         description: '',
         priority: 'normal',
-        status: 'running',
+        status: 'in_progress',
         createdBy: 'user',
         createdAt: '2026-07-13T00:00:00Z',
         updatedAt: '2026-07-15T00:00:00Z',
