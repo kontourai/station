@@ -170,7 +170,7 @@
   ],
   "exceptions": {
     "tests/undo-finishes.spec.ts": {
-      "reason": "No finished browser run of it is recorded yet. It joins the browser list in the next change; a workflow file in this one would slow its landing.",
+      "reason": "All 12 cases passed in one local run on 27 December 2026, at e029d98d3c on a Mac. No workflow runs it yet: that comes with a change of its own to the browser lists.",
       "owner": "Undo in Boards, apps and the Inbox (recovered/undo-results)"
     }
   }
