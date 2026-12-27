@@ -382,6 +382,8 @@ describe('Task memory panel', () => {
           within(request).getByRole('button', { name: 'Send answer' }),
         );
         await screen.findByText('Answer: Yes');
+        await screen.findByText('This question is answered.');
+        expect(screen.queryByText(/changed or closed/)).toBeNull();
         expect(
           store.listOpenQuestions(TASK).map(({ record }) => record.key),
         ).toEqual(['budget']);

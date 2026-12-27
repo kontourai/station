@@ -280,10 +280,11 @@ test('a bound operator station-control caller may respond (control)', async () =
  */
 test('a Task question reaches a person and never an agent', async () => {
   const options = runtimeAttentionRouteOptions({
-    readAuthorityForRequest: sessionReadAuthorityFromRequest,
+    readAuthorityForRequest: () =>
+      sessionReadAuthorityFromRequest('default', undefined, undefined),
     readableProjectSlugs: async () => new Set(),
     isProjectMemberCaller: async () => false,
-    resolvePrincipal: () => ({ id: LOCAL_OPERATOR_PRINCIPAL_ID }) as never,
+    resolvePrincipal: () => ({ id: LOCAL_OPERATOR_PRINCIPAL_ID }),
     security,
     stationControlDispatchScope: undefined,
     taskQuestions: async () => [

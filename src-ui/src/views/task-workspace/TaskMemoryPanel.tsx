@@ -28,7 +28,12 @@ import {
   useState,
 } from 'react';
 import { Button } from '../../components/Button';
-import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import {
+  AttachedNotice,
+  Empty,
+  ErrorState,
+  SkeletonList,
+} from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
@@ -87,6 +92,24 @@ export function TaskMemoryPanel({
             taskQuestionTarget(target.createdAt, record) === target.question,
         )
       : undefined;
+  // Answering adds one version to the question the link names.
+  const answered =
+    target !== undefined &&
+    records.some(
+      (record) =>
+        record.kind === 'question' &&
+        record.state === 'answered' &&
+        taskQuestionTarget(target.createdAt, {
+          key: record.key,
+          version: record.version - 1,
+        }) === target.question,
+    );
+  const gone =
+    target !== undefined &&
+    memory.data !== undefined &&
+    !memory.isFetching &&
+    !memory.error &&
+    !selected;
   const history = records.filter((record) => !isLiveTaskRecord(record));
   return (
     <section
@@ -99,10 +122,24 @@ export function TaskMemoryPanel({
           <h3 id={titleId} className="task-workspace__section-title">
             Task memory
           </h3>
-          <p>
-            What this Task's Sessions and people decided, asked and ruled out.
-            Every earlier version is kept.
-          </p>
+          <AttachedNotice
+            notice={
+              !gone
+                ? null
+                : answered
+                  ? { tone: 'success', text: 'This question is answered.' }
+                  : {
+                      tone: 'info',
+                      text: 'That question changed or closed.',
+                      detail: 'Check the current questions below.',
+                    }
+            }
+          >
+            <p>
+              What this Task's Sessions and people decided, asked and ruled out.
+              Every earlier version is kept.
+            </p>
+          </AttachedNotice>
         </div>
       </div>
       {memory.isLoading ? (
@@ -116,12 +153,6 @@ export function TaskMemoryPanel({
         />
       ) : (
         <>
-          {target && !memory.isFetching && !selected && (
-            <p role="status">
-              That question changed or closed. Check the current questions
-              below.
-            </p>
-          )}
           <TaskSummaryBlock taskId={taskId} summary={memory.data.summary} />
           <div className="task-memory__sections">
             {LIVE_SECTIONS.map((section) => (

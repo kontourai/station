@@ -80,6 +80,28 @@ test('requests, chats and one chat are answered from the same open requests', ()
   expect(needs.requestsOf(['third'])).toBe(0);
 });
 
+test('a heading counts the chats of its own rows as the total does', () => {
+  const needs = needsYou({
+    items: [
+      ...items,
+      question('q', {
+        kind: 'task-question',
+        sessionId: 'run',
+        source: { taskId: 'task', key: 'tier', version: 1 },
+      }),
+      question('approval', { sessionId: 'run' }),
+    ],
+  });
+
+  // A Task and its own chat are one. Two chats folded into a row stay two.
+  expect(needs.chatsOf(['task', 'run'])).toBe(1);
+  expect(needs.chatsOf(['first', 'second'])).toBe(2);
+  expect(needs.chatsOf(['first', 'third'])).toBe(1);
+  expect(needs.chatsOf(['first', 'later', 'second', 'task', 'run'])).toBe(
+    needs.chats,
+  );
+});
+
 test('a chat without a known id is never given the requests that have no chat', () => {
   expect(needsYou({ items }).requestsOf([undefined])).toBe(0);
   expect(needsYou({ items }).requestsOf([])).toBe(0);
@@ -124,9 +146,9 @@ test('before the first read nothing is known, which is not the same as nothing',
   expect(needsYou({ items: [] })).toMatchObject({ known: true, requests: 0 });
 });
 
-test('a Task waits when blocked or ready for review, and needs you once it asks', () => {
+test('a Task waits when blocked or ready for review, unless it asks or its agent runs', () => {
   const waiting = {
-    backlog: false,
+    triage: false,
     todo: false,
     ready: false,
     in_progress: false,
@@ -137,7 +159,13 @@ test('a Task waits when blocked or ready for review, and needs you once it asks'
     canceled: false,
   } satisfies Record<TaskStatus, boolean>;
   for (const status of Object.keys(waiting) as TaskStatus[]) {
-    expect(isTaskWaiting(status, 0), status).toBe(waiting[status]);
-    expect(isTaskWaiting(status, 1), status).toBe(false);
+    const quiet = { requests: 0, running: false };
+    expect(isTaskWaiting(status, quiet), status).toBe(waiting[status]);
+    expect(isTaskWaiting(status, { ...quiet, requests: 1 }), status).toBe(
+      false,
+    );
+    expect(isTaskWaiting(status, { ...quiet, running: true }), status).toBe(
+      false,
+    );
   }
 });
