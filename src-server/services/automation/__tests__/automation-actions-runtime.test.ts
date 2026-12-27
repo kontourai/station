@@ -838,6 +838,10 @@ async function world(
             ...(sameSessionOnly ? { sameSessionOnly: true } : {}),
           },
         );
+        // What the chat said so far goes along, as production hands it over.
+        const soFar = eventStore.conversationStartContext(
+          continuation.sessionId,
+        );
         if (continuation.startRequired) {
           successorStarts.push(continuation.sessionId);
           await service
@@ -847,6 +851,17 @@ async function world(
                 threadId: continuation.sessionId,
                 provider: adapter.provider,
                 cwd: home,
+                ...(soFar
+                  ? {
+                      metadata: {
+                        conversationStartSeedCarrier: {
+                          pinDigest: soFar.pinDigest,
+                          seedDigest: soFar.seedDigest,
+                          clientTurnId,
+                        },
+                      },
+                    }
+                  : {}),
               },
             })
             .catch((error: unknown) => {
@@ -862,6 +877,9 @@ async function world(
                 threadId: continuation.sessionId,
                 input: payload.message,
                 clientTurnId,
+                ...(continuation.startRequired && soFar
+                  ? { ambientContext: soFar.text }
+                  : {}),
               },
             },
             { clientOrigin: payload.clientOrigin },
