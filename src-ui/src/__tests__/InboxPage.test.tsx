@@ -306,7 +306,7 @@ function job(name: string, addition: Partial<SchedulerJob> = {}): SchedulerJob {
     provider: 'builtin',
     enabled: true,
     lastRun: time,
-    lastStatus: 'failed',
+    consecutiveFailures: 1,
     ...addition,
   } as SchedulerJob;
 }

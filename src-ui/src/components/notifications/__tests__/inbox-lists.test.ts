@@ -81,7 +81,7 @@ test('an automation with an entry of its own is not listed a second time', () =>
       provider: 'builtin',
       enabled: true,
       lastRun: at(1),
-      lastStatus: 'failed',
+      consecutiveFailures: 1,
     }) as unknown as SchedulerJob;
   const stopped = {
     ...failedChat,
