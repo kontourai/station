@@ -122,7 +122,7 @@ export function GitHubSignOut({
             ? 'Checking who else uses this sign-in…'
             : reach.data?.onlyForStation
               ? "Station can't clone or push private repositories until you sign in again."
-              : `This signs ${login} out of GitHub's tool everywhere on ${stationName}, in your terminals too.`
+              : `This signs GitHub's tool out everywhere on ${stationName}.`
         }
         confirmLabel="Sign out"
         confirmDisabled={reach.isPending}
