@@ -1,0 +1,9 @@
+{
+  "revision": "d4983d5fd6d504aca0ada75ed01ff13672306dd0",
+
+  "notes": [
+    {"path":"docs/architecture/modules/plugins.md","note":"Read the section on local Skill mutation and setup import against the changed check: the preview still keeps each file's device and file number and refuses anything that is not a whole number from zero up; only the upper bound went, because Windows gives larger ones. No claim on the page names that bound, and the journal still exposes no filesystem identities.","inputs":["docs/architecture/modules/plugins.md","src-server/services/setup/__tests__/existing-agent-setup-import.test.ts","src-server/services/setup/existing-agent-setup-import.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The map only links the section on local Skill mutation and setup import; owner, files and seam are unchanged by the wider file number check.","inputs":["docs/architecture/module-map.md","src-server/services/setup/existing-agent-setup-import.ts"]}
+  ]
+}
