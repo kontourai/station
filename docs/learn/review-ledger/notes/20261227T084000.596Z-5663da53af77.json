@@ -1,0 +1,81 @@
+{
+  "revision": "cf26792f3dc55c8ee0a7fa5296d7a7937bfb5bc8",
+
+  "notes": [
+    {"path":"README.md","note":"Searched this page for claims about where a Project's folder or clone lies, and read the lines that cite the changed page: they are links to other sections, which keep their anchors. Nothing to change.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Only projectCreateSchema gained parentDirectory. The schemas this page cites are unchanged.","inputs":["docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","src-server/routes/schemas/schema-definitions/content.ts"]},
+
+    {"path":"docs/architecture.md","note":"The composition change only passes ProjectPlaces to ProjectService. Read the lines of this page that cite the bootstrap file: they are about other services and still hold.","inputs":["docs/architecture.md","src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The composition change only passes ProjectPlaces to ProjectService. Read the lines of this page that cite the bootstrap file: they are about other services and still hold. Its link to home reset in the CLI page keeps its anchor.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md","src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Project routes: the availability read also answers where a new folder would go, create takes parentDirectory, and the deletion preview names the folder. Searched this page for those; it claims none of them, and what it says about the routes still holds. Module rows for Projects still name the right owners.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/work-and-projects.md","src-server/routes/projects/projects.ts","src-server/runtime/bootstrap/runtime-service-bootstrap.ts","src-server/services/projects/project-identity-service.ts","src-server/services/projects/repository-acquisition-service.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"The composition change only passes ProjectPlaces to ProjectService. Read the lines of this page that cite the bootstrap file: they are about other services and still hold.","inputs":["docs/architecture/modules/knowledge.md","src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"The composition change only passes ProjectPlaces to ProjectService. Read the lines of this page that cite the bootstrap file: they are about other services and still hold.","inputs":["docs/architecture/modules/plugins.md","src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Edited: ProjectPlaces is the one owner of where folders are made, compared with project-places.ts and the clone's take-back. The passage on interrupted creations still matches project-creation-service.ts.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/routes/projects/projects.ts","src-server/services/projects/project-identity-service.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Searched this page for claims about where a Project's folder or clone lies, and read the lines that cite the changed page: they are links to other sections, which keep their anchors. Nothing to change.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Edited: where separate copies go, compared with copiesFolderOf, including a repository that already has copies beside it.","inputs":["docs/design/isolated-agent-runs.md","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"The composition change only passes ProjectPlaces to ProjectService. Read the lines of this page that cite the bootstrap file: they are about other services and still hold.","inputs":["docs/design/knowledge-foundation.md","src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Searched this page for claims about where a Project's folder or clone lies, and read the lines that cite the changed page: they are links to other sections, which keep their anchors. Nothing to change.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Read the onboarding passage: empty, a folder, or a clone is still the choice. Attaching without a directory now accepts the folder Station made; the page names no fixed place.","inputs":["docs/design/portable-project-identity.md","src-server/services/projects/project-identity-service.ts","src-server/services/projects/repository-acquisition-service.ts","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts","src-ui/src/hooks/useNewProjectSubmit.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Searched this page for claims about where a Project's folder or clone lies, and read the lines that cite the changed page: they are links to other sections, which keep their anchors. Nothing to change.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Searched this page for claims about where a Project's folder or clone lies, and read the lines that cite the changed page: they are links to other sections, which keep their anchors. Nothing to change.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Contracts page gained NewProjectFolder in one table row. The glossary's line that a Project's folder is separate from Station's root and home is still true, more so than before.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Edited: the clone's place, a taken name, the branch it ends on, and that a failed clone is removed. Compared with the acquisition service and walked in a running Station: clone, change, commit in Changes.","inputs":["docs/guides/connections.md","src-server/runtime/bootstrap/runtime-service-bootstrap.ts","src-server/services/projects/project-identity-service.ts","src-server/services/projects/repository-acquisition-service.ts","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectSubmit.ts","src-ui/src/hooks/useProjectCreationRecovery.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Project routes: the availability read also answers where a new folder would go, create takes parentDirectory, and the deletion preview names the folder. Searched this page for those; it claims none of them, and what it says about the routes still holds.","inputs":["docs/guides/distribution-profiles.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Searched this page for claims about where a Project's folder or clone lies, and read the lines that cite the changed page: they are links to other sections, which keep their anchors. Nothing to change.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/cli.md","docs/reference/contracts.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The composition change only passes ProjectPlaces to ProjectService. Read the lines of this page that cite the bootstrap file: they are about other services and still hold.","inputs":["docs/guides/knowledge.md","src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Searched this page for claims about where a Project's folder or clone lies, and read the lines that cite the changed page: they are links to other sections, which keep their anchors. Nothing to change.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Edited: the folder is shown before it is made. Read the passages on saved requests and labels against the changed hooks; they still hold.","inputs":["docs/guides/starter-work.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts","src-ui/src/hooks/useNewProjectSubmit.ts","src-ui/src/hooks/useProjectCreationRecovery.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Project routes: the availability read also answers where a new folder would go, create takes parentDirectory, and the deletion preview names the folder. Searched this page for those; it claims none of them, and what it says about the routes still holds.","inputs":["docs/guides/workspace-packages.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only projectCreateSchema gained parentDirectory. The schemas this page cites are unchanged.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/schemas/schema-definitions/content.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Edited: the clone request's two fields, where a new Project goes, keeps.folder and the removed failed clone. Compared with the routes, ProjectPlaces and the acquisition service; the answers for a normal, taken-in and refused place were read from a running Station.","inputs":["docs/reference/api.md","src-server/routes/projects/projects.ts","src-server/routes/schemas/schema-definitions/content.ts","src-server/services/projects/project-creation-service.ts","src-server/services/projects/repository-acquisition-service.ts","src-ui/src/hooks/useProjectCreationRecovery.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Edited: the update backup leaves out folders an earlier Station made in its home. The registry's rules for those paths are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Edited the row for project: NewProjectFolder and the place in the acquisition request, compared with project.ts. The worktree policy type it lists is unchanged.","inputs":["docs/reference/contracts.md","packages/contracts/src/project.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Edited: parentDirectory in the create mutation, compared with workspaceProjectMutations.ts. The passages on acquisitions and creation requests still hold.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/workspaceProjectMutations.ts","src-server/services/projects/project-identity-service.ts","src-server/services/projects/project-service.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Read the lines on projectIconProblem and ProjectService: unchanged by the new types and the new folder argument.","inputs":["docs/reference/shared.md","packages/contracts/src/project.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Only the test helper that removes temporary folders changed: it also removes the folder a test Station makes beside its home. The page makes no claim about it.","inputs":["docs/reference/skill-experiences.md","src-server/__test-utils__/temp-dirs.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The generated topics changed with the edited pages (docs:mcp:generate run). This page makes no claim about their text.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The composition change only passes ProjectPlaces to ProjectService. Read the lines of this page that cite the bootstrap file: they are about other services and still hold. Searched for Project folders too: the folder grant it describes also covers parentDirectory, by the same check.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"Project routes: the availability read also answers where a new folder would go, create takes parentDirectory, and the deletion preview names the folder. Searched this page for those; it claims none of them, and what it says about the routes still holds.","inputs":["docs/strategy/station-delivery-retirement.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Edited: Start empty makes a folder in Station in the home folder, shown under Name, with Change. Compared with a running Station on desktop and phone. The clone passage still holds.","inputs":["docs/user/getting-started.md","docs/guides/starter-work.md","packages/contracts/src/project.ts","src-server/services/projects/project-service.ts","src-server/services/projects/repository-acquisition-service.ts","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts","src-ui/src/hooks/useNewProjectSubmit.ts","src-ui/src/hooks/useProjectCreationRecovery.ts"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"Project routes: the availability read also answers where a new folder would go, create takes parentDirectory, and the deletion preview names the folder. Searched this page for those; it claims none of them, and what it says about the routes still holds.","inputs":["examples/enterprise-layout/README.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"examples/visual-skill-experience/README.md","note":"Only the test helper that removes temporary folders changed: it also removes the folder a test Station makes beside its home. The page makes no claim about it.","inputs":["examples/visual-skill-experience/README.md","src-server/__test-utils__/temp-dirs.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Searched this page for claims about where a Project's folder or clone lies, and read the lines that cite the changed page: they are links to other sections, which keep their anchors. Nothing to change.","inputs":["packages/cli/README.md","docs/reference/cli.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Contracts page gained NewProjectFolder in one table row; the rules here are followed: types only, optional fields, no new export path.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}
