@@ -131,9 +131,16 @@ function RunRow({
       </span>
       <span className="automation-page__run-when">{when}</span>
       <span className="automation-page__run-what">
-        <strong>{outcome}</strong>
-        {row.manual && row.outcome !== 'skipped' ? ' · run now' : ''}
-        {row.run.attempt > 1 ? ` · on try ${row.run.attempt}` : ''}
+        <span className="automation-page__run-outcome">
+          <strong>{outcome}</strong>
+          {row.manual && row.outcome !== 'skipped' ? ' · run now' : ''}
+          {row.run.attempt > 1 ? ` · on try ${row.run.attempt}` : ''}
+        </span>
+        {row.dueAt && (
+          <span className="automation-page__muted">
+            Was due {runMoment(Date.parse(row.dueAt))}.
+          </span>
+        )}
         {row.outcome === 'skipped' && (
           <span className="automation-page__muted">{skippedReason()}</span>
         )}
@@ -144,9 +151,11 @@ function RunRow({
         )}
       </span>
       <span className="automation-page__run-end">
-        <span className="automation-page__run-length">
-          {row.outcome === 'skipped' ? '—' : durationText(row.durationSecs)}
-        </span>
+        {row.outcome !== 'skipped' && row.durationSecs !== undefined && (
+          <span className="automation-page__run-length">
+            {durationText(row.durationSecs)}
+          </span>
+        )}
         {destination ? (
           <Button
             variant="ghost"
@@ -257,14 +266,16 @@ export function AutomationRunsSection({
     body = (
       <>
         {heldNote}
-        <div className="automation-page__strip">
-          <OutcomeCells
-            outcomes={outcomes}
-            label={summary}
-            className="automation-strip--page"
-          />
-          <span className="automation-page__muted">{summary}</span>
-        </div>
+        {finished.length > 0 && (
+          <div className="automation-page__strip">
+            <OutcomeCells
+              outcomes={outcomes}
+              label={summary}
+              className="automation-strip--page"
+            />
+            <span className="automation-page__muted">{summary}</span>
+          </div>
+        )}
         <ul className="automation-page__runs" aria-label="Runs">
           {visible.map((row) => (
             <RunRow
@@ -297,9 +308,11 @@ export function AutomationRunsSection({
       title="Runs"
       className="automation-page__card"
       actions={
-        <OutcomeLegend
-          jobs={[{ ...job, recentOutcomes: { outcomes, more: false } }]}
-        />
+        finished.length > 0 && (
+          <OutcomeLegend
+            jobs={[{ ...job, recentOutcomes: { outcomes, more: false } }]}
+          />
+        )
       }
     >
       {runMissing && (

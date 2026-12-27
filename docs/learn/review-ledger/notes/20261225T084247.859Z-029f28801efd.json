@@ -1,0 +1,9 @@
+{
+  "revision": "fd5393da830d7d8419057080cab2b17246745de3",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Read on the joined state. It only links the operations context and names its scope; how a targeted run settles is not described here.","inputs":["CONTEXT-MAP.md","docs/contexts/operations/CONTEXT.md"]},
+
+    {"path":"CONTEXT.md","note":"Read on the joined state. It refers to the operations context for scheduled work and does not describe how a targeted run settles.","inputs":["CONTEXT.md","docs/contexts/operations/CONTEXT.md"]}
+  ]
+}

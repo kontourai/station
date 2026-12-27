@@ -26,6 +26,10 @@ import {
   THREAD_ID,
 } from './helpers/stored-conversation-fixture';
 
+// The pages say times in the reader's zone; the fixtures' zone is UTC. Without
+// this the test reads 9:00 AM only on a computer that is set to UTC itself.
+test.use({ timezoneId: 'UTC' });
+
 type ScheduleJobRecord = {
   unattendedPrincipal: { kind: 'scheduled-job'; jobId: string };
   name: string;
@@ -880,14 +884,14 @@ test.describe('Schedule Page', () => {
     });
     await expect(editDialog).toBeHidden({ timeout: 15_000 });
     // The name opens the automation's own page, which shows the edited
-    // instructions; the back link returns to the list.
+    // instructions; the way back in the top bar returns to the list.
     await weekly
       .getByRole('link', { name: 'Weekly brief', exact: true })
       .click();
     await expect(page).toHaveURL(/\/automations\/weekly-brief$/);
     await expect(page.getByText(instructions)).toBeVisible();
     await page
-      .locator('#station-main')
+      .locator('.app-toolbar__breadcrumb')
       .getByRole('link', { name: 'Automations', exact: true })
       .click();
     await expect(page).toHaveURL(/\/automations$/);
@@ -946,7 +950,10 @@ for (const viewport of [
     const detailForecast = page.getByText(/^Next:/);
     await expect(detailForecast).toHaveClass('schedule-read-back__next');
     const detailTimes =
-      (await detailForecast.textContent())?.split(' · ') ?? [];
+      // "9:00" and "AM" are kept on one line by a no-break space.
+      (await detailForecast.textContent())
+        ?.replace(/\u00a0/g, ' ')
+        .split(' · ') ?? [];
     expect(detailTimes).toHaveLength(3);
     expect(detailTimes.every((time) => time.includes('9:00 AM'))).toBe(true);
     if (viewport.width === 390) {
@@ -985,9 +992,7 @@ for (const viewport of [
       expect(box?.width).toBe(44);
       expect(box?.height).toBe(44);
     }
-    const timeLabel = form
-      .locator('.schedule-mode-editor__time-row > label')
-      .filter({ hasText: /^At/ });
+    const timeLabel = form.getByText('Time', { exact: true });
     await expect(timeLabel).toBeVisible();
     const timeLabelStyle = await timeLabel.evaluate((label) => {
       const view = getComputedStyle(label);
@@ -1002,7 +1007,10 @@ for (const viewport of [
     expect(timeLabelStyle[0]).not.toBe(valueStyle[0]);
     const formForecast = form.getByText(/^Next:/);
     await expect(formForecast).toHaveClass('schedule-read-back__next');
-    const formTimes = (await formForecast.textContent())?.split(' · ') ?? [];
+    const formTimes =
+      (await formForecast.textContent())
+        ?.replace(/\u00a0/g, ' ')
+        .split(' · ') ?? [];
     expect(formTimes).toHaveLength(3);
     expect(
       formTimes.every((time) => /(?:Mon|Tue|Wed|Thu|Fri).*8:00 AM/.test(time)),

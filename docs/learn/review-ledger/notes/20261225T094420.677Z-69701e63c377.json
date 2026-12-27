@@ -1,0 +1,17 @@
+{
+  "revision": "cde5ce6716e1e3fdab566bb0a9e6ac400726497d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The guide only gained that a required check GitHub has not created yet doesn't block the automatic iOS retry. Searched the citing pages for requeue, retry of a lost runner and the merge queue's removal: none describes it.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"The guide only gained that a required check GitHub has not created yet doesn't block the automatic iOS retry. Searched the citing pages for requeue, retry of a lost runner and the merge queue's removal: none describes it.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"The guide only gained that a required check GitHub has not created yet doesn't block the automatic iOS retry. Searched the citing pages for requeue, retry of a lost runner and the merge queue's removal: none describes it.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/testing.md","note":"The guide only gained that a required check GitHub has not created yet doesn't block the automatic iOS retry. Searched the citing pages for requeue, retry of a lost runner and the merge queue's removal: none describes it.","inputs":["docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"The guide only gained that a required check GitHub has not created yet doesn't block the automatic iOS retry. Searched the citing pages for requeue, retry of a lost runner and the merge queue's removal: none describes it.","inputs":["docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The guide only gained that a required check GitHub has not created yet doesn't block the automatic iOS retry. Searched the citing pages for requeue, retry of a lost runner and the merge queue's removal: none describes it.","inputs":["docs/guides/development.md"]}
+  ]
+}

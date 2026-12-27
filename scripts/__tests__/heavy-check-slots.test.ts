@@ -102,6 +102,9 @@ function poolEnv(
   delete env[QUEUED_AT_ENV];
   return {
     ...env,
+    // These private pools exercise claim and queue semantics inside a
+    // slotted test. Changes in host load must not consume fixture timeouts.
+    STATION_HEAVY_CHECK_MAX_LOAD: String(Number.MAX_VALUE),
     STATION_HEAVY_CHECK_SLOT_DIR: slotDir,
     STATION_HEAVY_CHECK_SLOTS: '1',
     STATION_HEAVY_CHECK_SLOT_WAIT_MS: '20000',
@@ -174,6 +177,7 @@ describe('heavy-check slot count', () => {
     expect(count(4, 15.6)).toBe(1);
     expect(count(8, 16)).toBe(2);
     expect(count(16, 16)).toBe(2);
+    expect(count(15, 48)).toBe(3);
     expect(count(16, 48)).toBe(4);
     expect(count(64, 256)).toBe(4);
     expect(count(2, 4)).toBe(1);
@@ -182,6 +186,203 @@ describe('heavy-check slot count', () => {
       expect(() => count(4, 16, { STATION_HEAVY_CHECK_SLOTS: bad })).toThrow(
         /STATION_HEAVY_CHECK_SLOTS/,
       );
+  });
+});
+
+describe('heavy-check host pressure', () => {
+  function pressureEnv(dir: string) {
+    const env = poolEnv(dir);
+    delete env.STATION_HEAVY_CHECK_MAX_LOAD;
+    return env;
+  }
+
+  test('spaces starts across Mac pools after release and on the exact boundary', async () => {
+    const { slotDir } = workspace();
+    let now = 1000;
+    const host = {
+      platform: 'darwin' as const,
+      sharedRoot: slotDir,
+      cpus: 15,
+      load: () => 1,
+      memoryPressure: () => 1,
+    };
+    const take = (suffix: string) =>
+      acquireHeavyCheckSlot({
+        env: poolEnv(slotDir + suffix, {
+          STATION_HEAVY_CHECK_SLOT_WAIT_MS: '0',
+        }),
+        host,
+        now: () => now,
+        log: () => {},
+      });
+    const first = await take('-reserved');
+    const record = readFileSync(slotPath(first.dir, first.index), 'utf8');
+    first.release();
+    expect(JSON.parse(record).startGapMs).toBe(20_000);
+    await expect(take('')).rejects.toThrow('20s gap');
+    now += 19_999;
+    await expect(take('-third')).rejects.toThrow('20s gap');
+    expect(existsSync(slotPath(`${slotDir}-third`, 0))).toBe(false);
+    expect(readdirSync(join(`${slotDir}-third`, 'queue'))).toEqual([]);
+    now++;
+    (await take('')).release();
+    await expect(take('-reserved')).rejects.toThrow('20s gap');
+  });
+
+  test('a contended start lock leaves the ticket queued without occupying a slot', async () => {
+    const { slotDir } = workspace();
+    const shared = join(slotDir, 'starts');
+    holdSlot(shared);
+    let now = 0;
+    const log: string[] = [];
+    const slot = await acquireHeavyCheckSlot({
+      env: pressureEnv(`${slotDir}-reserved`),
+      host: {
+        platform: 'darwin',
+        sharedRoot: slotDir,
+        cpus: 15,
+        load: () => 1,
+        memoryPressure: () => 1,
+      },
+      now: () => now,
+      log: (message) => log.push(message),
+      sleep: async () => {
+        expect(existsSync(slotPath(`${slotDir}-reserved`, 0))).toBe(false);
+        const queue = join(`${slotDir}-reserved`, 'queue');
+        const names = readdirSync(queue);
+        expect(names).toHaveLength(1);
+        const ticket = readFileSync(join(queue, names[0]), 'utf8');
+        expect(JSON.parse(ticket).startGapMs).toBe(20_000);
+        rmSync(slotPath(shared, 0));
+        now += 1000;
+      },
+    });
+    slot.release();
+    expect(log[0]).toContain('another check is claiming a start');
+    expect(now).toBe(1000);
+  });
+
+  test('keeps the original ticket and no slot through high load and memory pressure, then admits', async () => {
+    const { slotDir } = workspace();
+    const queue = join(slotDir, 'queue');
+    const logs: string[] = [];
+    const tickets: string[] = [];
+    let tick = 0;
+    const slot = await acquireHeavyCheckSlot({
+      env: pressureEnv(slotDir),
+      host: {
+        platform: 'darwin',
+        cpus: 15,
+        load: () => (tick === 0 ? 45 : 44),
+        memoryPressure: () => (tick === 1 ? 2 : 1),
+      },
+      now: () => tick * 1000,
+      log: (line) => logs.push(line),
+      sleep: async () => {
+        expect(existsSync(slotPath(slotDir, 0))).toBe(false);
+        const queued = readdirSync(queue);
+        expect(queued).toHaveLength(1);
+        tickets.push(queued[0]);
+        tick++;
+      },
+    });
+    try {
+      expect(tick).toBe(2);
+      expect(tickets[1]).toBe(tickets[0]);
+      expect(slot.index).toBe(0);
+      expect(existsSync(slotPath(slotDir, 0))).toBe(true);
+      expect(readdirSync(queue)).toEqual([]);
+      expect(logs[0]).toContain('one-minute load 45.00 must be below 45');
+    } finally {
+      slot.release();
+    }
+  });
+
+  test.each([
+    [5, 1, 'one-minute load 5.00 must be below 4'],
+    [2, 4, 'macOS memory pressure must be normal (now critical)'],
+    [2, NaN, 'macOS memory pressure must be normal (now unknown)'],
+  ] as const)(
+    'expires under sustained pressure (load %s, memory %s)',
+    async (load, memory, reason) => {
+      const { slotDir } = workspace();
+      const logs: string[] = [];
+      let now = 0;
+      await expect(
+        acquireHeavyCheckSlot({
+          env: poolEnv(slotDir, {
+            STATION_HEAVY_CHECK_MAX_LOAD: '4',
+            STATION_HEAVY_CHECK_SLOT_WAIT_MS: '2000',
+          }),
+          label: 'fixture',
+          host: {
+            platform: 'darwin',
+            cpus: 15,
+            load: () => load,
+            memoryPressure: () => memory,
+          },
+          now: () => now,
+          sleep: async () => {
+            now += 1000;
+          },
+          log: (message) => logs.push(message),
+        }),
+      ).rejects.toThrow(
+        `FAIL: waited 2s for a heavy-check slot for fixture; ${reason}`,
+      );
+      expect(logs[0]).toContain(reason);
+      expect(readdirSync(join(slotDir, 'queue'))).toEqual([]);
+      expect(existsSync(slotPath(slotDir, 0))).toBe(false);
+    },
+  );
+
+  test('a three-slot caller counts a live fourth slot without disturbing its owner', async () => {
+    const { slotDir } = workspace();
+    const env = poolEnv(slotDir, {
+      STATION_HEAVY_CHECK_SLOTS: '3',
+      STATION_HEAVY_CHECK_SLOT_WAIT_MS: '0',
+    });
+    holdSlot(slotDir);
+    const record = readFileSync(slotPath(slotDir, 0));
+    for (const index of [1, 3]) writeFileSync(slotPath(slotDir, index), record);
+    const host = { platform: 'win32' as const };
+    await expect(acquireHeavyCheckSlot({ env, host })).rejects.toThrow(
+      'all 3 are held',
+    );
+    expect(readFileSync(slotPath(slotDir, 3))).toEqual(record);
+    rmSync(slotPath(slotDir, 3));
+    const slot = await acquireHeavyCheckSlot({ env, host });
+    slot.release();
+    expect(slot.index).toBe(2);
+  });
+
+  test('Linux opts in to load only and GitHub Actions bypasses admission', async () => {
+    const { slotDir } = workspace();
+    const env = poolEnv(slotDir, {
+      STATION_HEAVY_CHECK_MAX_LOAD: '12',
+      STATION_HEAVY_CHECK_SLOT_WAIT_MS: '0',
+    });
+    const host = {
+      platform: 'linux' as const,
+      load: () => 16,
+      memoryPressure: () => {
+        throw new Error('macOS probe on Linux');
+      },
+    };
+    await expect(acquireHeavyCheckSlot({ env, host })).rejects.toThrow(
+      'one-minute load 16.00 must be below 12',
+    );
+    const hosted = await acquireHeavyCheckSlot({
+      env: { ...env, GITHUB_ACTIONS: 'true' },
+      host,
+    });
+    expect(hosted.skipped).toBe(true);
+    const local = await acquireHeavyCheckSlot({
+      env: pressureEnv(slotDir),
+      host,
+    });
+    local.release();
+    expect(local.index).toBe(0);
   });
 });
 
@@ -225,6 +426,12 @@ describe('heavy-check slot runner (child processes)', () => {
     );
     expect(result.status, result.stderr).toBe(0);
     expect(w.lines()).toEqual(['C start', 'C end']);
+    // On Windows the parent releases the claim after its Job exits.
+    // POSIX exec replaces the holder and leaves the new record for reclaim.
+    if (process.platform === 'win32') {
+      expect(existsSync(slotPath(w.slotDir, 0))).toBe(false);
+      return;
+    }
     expect(
       JSON.parse(readFileSync(slotPath(w.slotDir, 0), 'utf8')).nonce,
     ).not.toBe('dead-holder');

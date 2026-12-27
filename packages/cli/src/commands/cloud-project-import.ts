@@ -1,4 +1,5 @@
 import { isAbsolute, join, win32 } from 'node:path';
+import type { ProjectSlugConflict } from '@kontourai/station-contracts/project';
 import {
   createProject,
   getProject,
@@ -167,7 +168,12 @@ export async function runCloudProjectImport(
         receipt,
       );
       console.log(JSON.stringify(receipt, null, 2));
-    } catch {
+    } catch (error) {
+      const free = freeShortName(error);
+      if (free)
+        throw new Error(
+          `No Project was made: the target already uses '${slug}', also if its Project was deleted. '${free}' is free. Workspace retained at ${imported.workspace}. Review ${requestPath}.`,
+        );
       // Do not persist or echo arbitrary server error bodies, which can contain
       // sensitive configuration. A 409 race also retains the imported bytes.
       throw new Error(
@@ -175,4 +181,16 @@ export async function runCloudProjectImport(
       );
     }
   }
+}
+
+/** From a refusal that says that nothing was made because the name is used. */
+function freeShortName(error: unknown): string | undefined {
+  if (!(error instanceof StationHttpError) || error.status !== 409)
+    return undefined;
+  const { suggestedSlug } =
+    (error.data as Partial<ProjectSlugConflict> | undefined) ?? {};
+  return typeof suggestedSlug === 'string' &&
+    /^[a-z0-9][a-z0-9-]{0,127}$/i.test(suggestedSlug)
+    ? suggestedSlug
+    : undefined;
 }

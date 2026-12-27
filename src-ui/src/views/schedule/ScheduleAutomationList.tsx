@@ -9,6 +9,7 @@ import {
   browserTimeZone,
   scheduleForJob,
 } from '../../components/scheduler/scheduleValue';
+import { LiveStatusGlyph } from '../../components/status/LiveStatusGlyph';
 import { Tag } from '../../components/Tag';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -24,9 +25,12 @@ import {
   automationStatus,
   hasFinished,
   lastOutcomeText,
+  NEEDS_A_DECISION,
   nextRunText,
   outcomesSummary,
+  statusClass,
 } from './automationRow';
+import { WAITING_FOR_YOU } from './automationRuns';
 import './automations-list.css';
 import { OutcomeCells } from './OutcomeStrip';
 import { useRunNow } from './useRunNow';
@@ -94,6 +98,7 @@ export function ScheduleAutomationList({
   projectName,
   onOpen,
   isRunning,
+  isWaiting,
   getMissedCount,
   pendingAction,
   actions,
@@ -104,7 +109,9 @@ export function ScheduleAutomationList({
   projectName: (id: string) => string | undefined;
   /** Opens the automation's own page. */
   onOpen: (job: SchedulerJob) => void;
-  isRunning: (name: string) => boolean;
+  isRunning: (job: SchedulerJob) => boolean;
+  /** Its run is held up by a question in its chat. */
+  isWaiting: (job: SchedulerJob) => boolean;
   getMissedCount: (name: string) => number;
   pendingAction?: PendingRowAction;
   actions: AutomationRowActions;
@@ -130,7 +137,8 @@ export function ScheduleAutomationList({
           agents={agents}
           projectName={projectName}
           onOpen={onOpen}
-          running={isRunning(job.name)}
+          running={isRunning(job)}
+          waiting={isWaiting(job)}
           created={isCreated(job)}
           missed={getMissedCount(job.name)}
           pending={
@@ -158,6 +166,7 @@ function AutomationRow({
   projectName,
   onOpen,
   running,
+  waiting,
   created,
   missed,
   pending,
@@ -171,6 +180,7 @@ function AutomationRow({
   projectName: (id: string) => string | undefined;
   onOpen: (job: SchedulerJob) => void;
   running: boolean;
+  waiting: boolean;
   /** This row is the one the person just created. */
   created: boolean;
   missed: number;
@@ -186,6 +196,7 @@ function AutomationRow({
   });
   const label = jobLabel(job);
   const status = automationStatus(job, running, now);
+  const needsYou = (waiting || status === NEEDS_A_DECISION) && !pending;
   const finished = hasFinished(job, now);
   const flag = automationFlag(job);
   // A flagged row ("Last run didn't work") already says its last run: one
@@ -203,7 +214,7 @@ function AutomationRow({
   ) : null;
   return (
     <li
-      className={`automations-row${runOutcome ? ' automations-row--outcome' : ''}`}
+      className="automations-row"
       id={automationRowId(job)}
       data-testid={`job-row-${job.name}`}
       aria-busy={pending ? true : undefined}
@@ -240,11 +251,14 @@ function AutomationRow({
           {keepMeridiem(scheduleSentence(scheduleForJob(job), readerZone))}
         </span>
         <span className="automations-row__muted">
-          {keepMeridiem(nextRunText(job, now))}
+          {keepMeridiem(nextRunText(job, now, readerZone))}
         </span>
       </div>
       <div className="automations-row__runs">
-        <OutcomeStrip job={job} />
+        {/* "No runs yet" would deny the one that is going. */}
+        {!(running && job.recentOutcomes?.outcomes.length === 0) && (
+          <OutcomeStrip job={job} />
+        )}
         {job.lastRun && (
           <span className="automations-row__muted automations-row__last-run">
             Last run: {relTime(job.lastRun)}
@@ -270,11 +284,19 @@ function AutomationRow({
         </span>
       ) : (
         <span
-          className={`automations-row__status automations-row__status--${status.toLowerCase()}`}
+          className={`automations-row__status automations-row__status--${statusClass(status)}`}
         >
           {createdChip}
-          <span className="automations-row__status-dot" aria-hidden="true" />
-          {pending ? PENDING_WORDS[pending] : status}
+          {needsYou ? (
+            <LiveStatusGlyph kind="needs-you" />
+          ) : (
+            <span className="automations-row__status-dot" aria-hidden="true" />
+          )}
+          {pending
+            ? PENDING_WORDS[pending]
+            : waiting
+              ? WAITING_FOR_YOU
+              : status}
         </span>
       )}
       <div className="automations-row__menu">

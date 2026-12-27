@@ -57,6 +57,7 @@ import {
   DownloadRefused,
   DownloadTooLarge,
   downloadCapped,
+  stableNeverReleased,
 } from './download.js';
 import {
   ManifestRefusal,
@@ -927,10 +928,15 @@ async function fetchVerifiedRelease(
         fail(
           `there is no signed Station release ${version}; look up the version at ${RELEASES_PAGE} and run this command again`,
         );
+      if (requested !== 'stable')
+        fail(
+          `there is no signed Station release for STATION_CHANNEL=${requested} right now; look at ${RELEASES_PAGE} and run this command again later`,
+        );
+      // Its file can also be missing for a moment while it is replaced.
       fail(
-        requested === 'stable'
-          ? `there is no Stable release of Station yet, so nothing was installed; watch ${RELEASES_PAGE} and run this command again once it is out`
-          : `there is no signed Station release for STATION_CHANNEL=${requested} right now; look at ${RELEASES_PAGE} and run this command again later`,
+        (await stableNeverReleased(RELEASES_PAGE))
+          ? `there is no Stable release of Station yet, so nothing was installed; watch ${RELEASES_PAGE} for it, or install the Nightly now with: $env:STATION_CHANNEL = 'nightly'; irm https://raw.githubusercontent.com/kontourai/station/main/install.ps1 | iex`
+          : 'the Stable release of Station could not be reached right now, so nothing was installed; wait a few minutes and run this command again',
       );
     }
     failDownload("Station's signed release manifest", error);

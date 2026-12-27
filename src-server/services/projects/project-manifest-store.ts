@@ -127,9 +127,9 @@ import {
   type ProjectManifest,
   type ProjectPortableIdentity,
   type ProjectRepoResource,
-  type ProjectSetupObstacle,
   validateProjectManifest,
 } from '@kontourai/station-contracts/project-identity';
+import type { ProjectSetupObstacle } from '@kontourai/station-contracts/project-setup';
 import { fsyncDirectorySync } from '@kontourai/station-shared/fs-windows-compat';
 import { parseProjectPortableIdentity } from '../../domain/project-identity-record.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';

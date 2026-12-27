@@ -89,7 +89,9 @@ test('channel readers and home context are clear before binding in a narrow Stan
         expect(action.x).toBeGreaterThan(name.x + name.width);
         expect(action.y).toBeLessThan(status.y + status.height);
         expect(action.y + action.height).toBeGreaterThan(name.y);
-        expect(action.height).toBeGreaterThanOrEqual(44);
+        // A phone gives a finger 44px; a mouse gets the common button.
+        if (width < 768) expect(action.height).toBeGreaterThanOrEqual(44);
+        else expect(action.height).toBe(32);
         expect(action.x + action.width).toBeLessThanOrEqual(width);
         expect(
           await reach.evaluate((el) => el.scrollWidth <= el.clientWidth),

@@ -9,6 +9,7 @@
 | [OperationalEventDelivery](#operationaleventdelivery) | Claim, settle, retry, and dead-letter one scope-filtered operational fact without duplicate effects. | `src-server/services/operational-events/operational-event-delivery.ts` |
 | [OperationalEventSubscriptions](#operationaleventsubscriptions) | Authorize declarative subscribers and isolate projected at-least-once delivery. | `src-server/services/operational-events/operational-event-subscriptions.ts` |
 | [SchedulerLedger and BuiltinScheduler](#schedulerledger-and-builtinscheduler) | Own scheduled-job state, occurrence receipts, and safe unattended execution. | `src-server/services/scheduling/scheduler-ledger.ts` |
+| [KeepAwake](#keepawake) | Hold off idle sleep while this Station runs work, and say so. | `src-server/services/power/keep-awake.ts` |
 | [IsolatedRepairController](#isolatedrepaircontroller) | Bind a canonical Task to immutable source, an isolated execution, exact operator review and one draft-publication grant. | `src-server/services/automation/repair-controller.ts` |
 | [AnalyticsSavedViews](#analyticssavedviews) | Persist principal-owned query definitions and render scoped private Insights without granting source access. | `src-server/analytics/saved-views.ts` |
 | [PrivateUsageStorage](#privateusagestorage) | Store canonical private pages and checkpoints atomically under an opaque storage capability; Core owns person/source authority. | `packages/telemetry-broker/src/private-usage-store.ts` |
@@ -395,6 +396,37 @@ listener hearing the reply.
 cover correlation, ordering and recovery with fixtures. They are not a live
 provider, microphone, WebSocket deployment or physical-device qualification.
 
+## KeepAwake
+
+**Purpose.** [KeepAwake](../../../src-server/services/power/keep-awake.ts) keeps
+the Station computer from idling to sleep while this Station runs something. The
+server owns it, so the desktop app and a server started from the terminal behave
+the same and one Station never asks twice.
+
+**What counts.** Each source is a count read from memory every five seconds:
+`OrchestrationService.countWorkingSessions()` for chats and
+`SchedulerService.countRunning()` for scheduled runs. A turn that waits for a
+person, a turn an earlier process left unsettled and work on another Station
+don't count. A service with long jobs of its own adds them with
+`watch('jobs', () => count)`; the runtime routes get the instance as
+`context.keepAwake`.
+
+**The request.** [awake-hold](../../../src-server/services/power/awake-hold.ts)
+starts the system's own program and holds off idle sleep only. Each program ends
+with Station however Station ends: macOS watches the process, Linux and Windows
+wait on a pipe from it. The
+[process test](../../../src-server/services/power/__tests__/awake-hold.process.test.ts)
+kills the owner and checks the system's own list where an ordinary user can read
+it. A program that fails is started again after a growing pause.
+[battery](../../../src-server/services/power/battery.ts) reads the computer's own
+battery every 30 seconds while work runs; a computer that can't say counts as plugged
+in.
+
+**Start and stop.** The runtime starts it once the scheduler exists. An ordinary
+shutdown stops it first, and so does the cleanup after a failed start, before it
+stops the services whose work it counts. A second start in the same process
+builds its own, so no automation is counted twice.
+
 ## SchedulerLedger and BuiltinScheduler
 
 **Purpose.** The scheduler owns jobs and durable attempts independently of an
@@ -547,7 +579,9 @@ non-retried `runtime.error` within a 30-minute deadline. Station's
 `session.stop-settled` closes the attempt as failed even when the engine
 acknowledges Stop without emitting a separate abort. When Station could not store
 the turn's ending (`turnObservationLost`) and no terminal follows it, the attempt
-settles `indeterminate` at once instead of waiting out the deadline. It holds a permit
+settles `indeterminate` at once instead of waiting out the deadline. When the
+engine exits after the turn started and nothing ended that turn, the attempt
+fails with the engine's last Session error as its reason. It holds a permit
 from its own pool (`maxConcurrentConversationHandoffs`) only until the turn is
 queued, never while it waits. A dedicated target's first run starts its
 conversation through the foreground execution seam; the ledger records the id
@@ -570,8 +604,9 @@ shared (`reason`, each occurrence's newest attempt compared as recorded; none
 when they differed), and a pause stored before the column existed has none.
 The row also stores whether the paused runs each recorded a reason and the reasons differed (`reasons_differed`, null on an older pause). The list read derives `pausedItself` (with that `reason` and `reasonsDiffered`) from that record
 (newer than the job's last re-enable, so turning the job back on clears it) and `recentOutcomes`, the last 12
-finished occurrences counted the same way; the route withholds both with the
-other run-derived fields. Without an inbox (hosted) no runner is composed and a
+finished occurrences counted the same way. For a reader who may not open all of
+the job's runs, the route withholds `pausedItself` and gives the unreadable
+outcomes as `unknown`. Without an inbox (hosted) no runner is composed and a
 targeted run fails before invocation. See the
 [dispatch test](../../../src-server/services/scheduling/__tests__/scheduled-conversation-run-dispatch.test.ts)
 and [automation rule tests](../../../src-server/services/scheduling/__tests__/automation-targets.test.ts).

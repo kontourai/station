@@ -109,12 +109,9 @@
   --identicon-saturation: 42%;
   --identicon-lightness: 30%;
 }
+/* Its tile and its white letters are set by BrandIcon.tsx. */
 .brand-icon--identicon {
-  background: hsl(
-    var(--identicon-hue) var(--identicon-saturation) var(--identicon-lightness)
-  );
   border-color: transparent;
-  color: #fff;
 }
 
 .brand-icon--station {

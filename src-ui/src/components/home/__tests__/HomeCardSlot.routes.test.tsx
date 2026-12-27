@@ -903,6 +903,20 @@ test('Detailed confirmed for Kontour while the other destination lost its addres
   }
 });
 
+test('a released build has a destination of its own, so it still asks', async () => {
+  const host = await hostFixture({
+    noOperatorEndpoint: true,
+    authorEndpoint: 'lite',
+  });
+  const { view } = mount(host);
+  try {
+    await screen.findByTestId('usage-sharing-card');
+    expect(shown()).toEqual(['usage-sharing-card']);
+  } finally {
+    await finish(host, view);
+  }
+});
+
 test.each([
   ['no destination has an address', { noOperatorEndpoint: true }],
   ['Do Not Track is on', { doNotTrack: true }],

@@ -1,9 +1,8 @@
 import type { PullRequestFeedbackAttentionItem } from '@kontourai/station-contracts/attention';
-import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { type ReactNode } from 'react';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
-import { useEngineSignInHref } from '../../hooks/useEngineSignInHref';
+import { useMaySignInEngine } from '../../hooks/useMaySignInEngine';
 import { explainSessionFailure, isFlowGateKind } from '../../utils/attention';
 import { navigateToAttentionTarget } from '../../utils/attentionOpen';
 import { attentionKindLabel } from '../../utils/notificationLabels';
@@ -15,6 +14,7 @@ import {
   usePullRequestFeedbackChange,
 } from '../attention/usePullRequestFeedbackChange';
 import { Button } from '../Button';
+import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { ErrorState } from '../state';
 import { undoPendingAction } from '../undo/undoable-actions';
@@ -215,7 +215,6 @@ export function InboxUpdateRows({
             <EngineSignInStep
               engine={failure.signInEngine}
               authority={authority}
-              onOpen={onOpen}
               fallback={next}
             />
           ) : (
@@ -351,22 +350,14 @@ function PullRequestFeedbackUpdate({
 function EngineSignInStep({
   engine,
   authority,
-  onOpen,
   fallback,
 }: {
   engine: string;
   authority: Scope;
-  onOpen?: () => void;
   fallback: ReactNode;
 }) {
-  const href = useEngineSignInHref(engine, authority);
-  return href ? (
-    <UpdateLink
-      href={href}
-      label={`Sign in to ${engineDisplayLabel(engine) ?? engine}`}
-      authority={authority}
-      onOpen={onOpen}
-    />
+  return useMaySignInEngine(engine, authority) ? (
+    <EngineSignInButton engineId={engine} size="sm" fallback={fallback} />
   ) : (
     fallback
   );

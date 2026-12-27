@@ -1,4 +1,5 @@
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import { useDeleteACPConnectionMutation } from '@kontourai/station-sdk';
 import { useMemo, useState } from 'react';
 import { ActionRow } from '../components/ActionRow';
@@ -12,6 +13,7 @@ import {
 } from '../components/acp-connections/utils';
 import { Button } from '../components/Button';
 import { EngineInstallTerminal } from '../components/engine-install/EngineInstallTerminal';
+import { EngineSignInButton } from '../components/engine-sign-in/EngineSignInButton';
 import { EngineSignInDisclosure } from '../components/engine-sign-in/EngineSignInDisclosure';
 import { WarningGlyph } from '../components/icons/Glyph';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
@@ -38,9 +40,11 @@ import './page-layout.css';
 function NotConnectedHeader({
   connection,
   slow,
+  signInNeeded,
 }: {
   connection: NotConnectedEngine['connection'];
   slow: boolean;
+  signInNeeded: boolean;
 }) {
   const { id, name, icon } = connection;
   // A saved registry engine shows the mark it showed while it was being added.
@@ -60,14 +64,18 @@ function NotConnectedHeader({
           }
           name={name}
           status={
-            <StatusChip tone={slow ? 'caution' : 'negative'}>
-              {slow ? ACP_SLOW_LABEL : 'Not connected'}
+            <StatusChip tone={slow || signInNeeded ? 'caution' : 'negative'}>
+              {slow
+                ? ACP_SLOW_LABEL
+                : signInNeeded
+                  ? 'Sign in required'
+                  : 'Not connected'}
             </StatusChip>
           }
         />
       ),
     }),
-    [id, name, icon, markId, slow],
+    [id, name, icon, markId, slow, signInNeeded],
   );
   useCustomizeDetailHeader(detail);
   return null;
@@ -93,6 +101,8 @@ export function NotConnectedEngineDetail({
 }) {
   const { connection, custom } = engine;
   const slow = connection.status === 'slow';
+  const signInNeeded =
+    connection.lastError?.code === ENGINE_SIGN_IN_REQUIRED_CODE;
   const owner = useACPConnectionSetupOwner();
   const startChat = useStartChatWithEngine();
   const requestScope = useHostRequestAuthorityScope();
@@ -124,13 +134,25 @@ export function NotConnectedEngineDetail({
 
   return (
     <>
-      <NotConnectedHeader connection={connection} slow={slow} />
+      <NotConnectedHeader
+        connection={connection}
+        slow={slow}
+        signInNeeded={signInNeeded}
+      />
       <PageFrameActions>
         <ActionRow
           primary={
-            <Button onClick={() => onRepairingChange('recheck')}>
-              Retry check
-            </Button>
+            signInNeeded ? (
+              <EngineSignInButton
+                variant="primary"
+                engineId={connection.id}
+                engineName={connection.name}
+              />
+            ) : (
+              <Button onClick={() => onRepairingChange('recheck')}>
+                Retry check
+              </Button>
+            )
           }
           secondary={
             custom ? (
@@ -161,7 +183,13 @@ export function NotConnectedEngineDetail({
             filled
             icon={<WarningGlyph />}
             titleAs="h2"
-            title={slow ? ACP_SLOW_LABEL : 'Not connected'}
+            title={
+              slow
+                ? ACP_SLOW_LABEL
+                : signInNeeded
+                  ? 'Sign in required'
+                  : 'Not connected'
+            }
             ariaLabel={`${connection.name} is not connected`}
             action={
               <TroubleshootAction
@@ -176,9 +204,11 @@ export function NotConnectedEngineDetail({
             <div>
               {slow
                 ? ACP_SLOW_DETAIL
-                : "Station saved this engine but couldn't connect. Its agent appears once it connects."}
+                : signInNeeded
+                  ? 'It connects by itself once you sign in.'
+                  : "Station saved this engine but couldn't connect. Its agent appears once it connects."}
             </div>
-            {connection.lastError ? (
+            {connection.lastError && !signInNeeded ? (
               <div>
                 {describeEngineProbeFailure(
                   connection.lastError,
@@ -201,14 +231,16 @@ export function NotConnectedEngineDetail({
               />
             </PageSection>
           ) : null}
-          <PageSection title="Sign-in" headingAs="h2">
-            <EngineSignInDisclosure
-              connectionId={connection.id}
-              engineName={connection.name}
-              onSignedIn={() => onRepairingChange('recheck')}
-              pageLevel
-            />
-          </PageSection>
+          {!signInNeeded && (
+            <PageSection title="Sign-in" headingAs="h2">
+              <EngineSignInDisclosure
+                connectionId={connection.id}
+                engineName={connection.name}
+                onSignedIn={() => onRepairingChange('recheck')}
+                pageLevel
+              />
+            </PageSection>
+          )}
         </div>
       </div>
       <ConfirmModal

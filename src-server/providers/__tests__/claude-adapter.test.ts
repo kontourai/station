@@ -1356,6 +1356,54 @@ describe('ClaudeAdapter', () => {
     },
   );
 
+  test('#6859 steerTurn asks the live query to background the command it waits on', async () => {
+    const controlled = Object.assign(createControlledMockQuery(), {
+      backgroundTasks: vi.fn().mockResolvedValue(true),
+    });
+    mockQuery.mockReturnValue(controlled);
+    const adapter = new ClaudeAdapter();
+    const events = adapter.streamEvents()[Symbol.asyncIterator]();
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-steer-move',
+    });
+    const turn = await adapter.sendTurn({
+      threadId: 'thread-steer-move',
+      input: 'run the tests',
+    });
+    controlled.push({
+      type: 'assistant',
+      parent_tool_use_id: null,
+      message: {
+        content: [
+          {
+            type: 'tool_use',
+            id: 'tests',
+            name: 'Bash',
+            input: { command: 'npm test' },
+          },
+        ],
+      },
+      uuid: 'assistant-1',
+      session_id: 'thread-steer-move',
+    });
+    for (;;) {
+      const { value } = await events.next();
+      if (value.method === 'tool.started') break;
+    }
+    const later = Date.now() + 5_000;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(later);
+    try {
+      await adapter.steerTurn('thread-steer-move', 'stop at one', turn.turnId);
+    } finally {
+      now.mockRestore();
+    }
+    await vi.waitFor(() =>
+      expect(controlled.backgroundTasks.mock.calls).toEqual([['tests']]),
+    );
+    await adapter.stopSession('thread-steer-move');
+  });
+
   test('steerTurn binds to the live SDK streaming-input queue', async () => {
     mockQuery.mockReturnValue(createMockQuery([]));
     const adapter = new ClaudeAdapter();
@@ -11074,6 +11122,109 @@ describe('ClaudeAdapter', () => {
         reason: 'binary-not-found',
       });
       addSpy.mockRestore();
+    });
+  });
+
+  test('#6858 a stopped Claude gets its full grace, and at shutdown a share of one', async () => {
+    const adapter = new ClaudeAdapter();
+    const stopped = async (threadId: string) => {
+      mockQuery.mockReturnValue(createMockQuery([]));
+      await adapter.startSession({ provider: 'claude', threadId });
+      const { sessions } = adapter as unknown as {
+        sessions: Map<
+          string,
+          { engineProcess: claudeEngine.ClaudeEngineProcess }
+        >;
+      };
+      const terminate = vi
+        .spyOn(sessions.get(threadId)!.engineProcess, 'terminate')
+        .mockResolvedValue();
+      await adapter.stopSession(threadId);
+      return terminate.mock.calls[0];
+    };
+    expect(await stopped('before')).toEqual([]);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    try {
+      adapter.beginShutdown();
+      expect(await stopped('first')).toEqual([2_000, 500]);
+      now.mockReturnValue(1_002_500);
+      adapter.beginShutdown();
+      expect(await stopped('later')).toEqual([1_000, 500]);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  describe('#6857: a login Station inherited', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    async function launched(
+      profileRef: string | null,
+      inherited: Record<string, string>,
+      connectionEnv?: Record<string, string>,
+    ) {
+      for (const [name, value] of Object.entries(inherited))
+        vi.stubEnv(name, value);
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter({
+        getAppHomeEnv: async () => ({
+          env: { CLAUDE_CONFIG_DIR: '/station/app-homes/claude' },
+          profileRef,
+        }),
+        getConnectionEnv: async () => connectionEnv,
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-inherited-login',
+        cwd: '/workspace/project',
+      });
+      return mockQuery.mock.calls.at(-1)?.[0].options.env;
+    }
+
+    test.each([
+      'ANTHROPIC_API_KEY',
+      'ANTHROPIC_AUTH_TOKEN',
+      'CLAUDE_CODE_OAUTH_TOKEN',
+      'CLAUDE_CODE_USE_BEDROCK',
+    ])(
+      '%s: not used on a saved account, kept on the default one, and one set on the connection counts',
+      async (name) => {
+        expect((await launched('work', { [name]: 'inherited' }))[name]).toBe(
+          '',
+        );
+        expect((await launched(null, { [name]: 'inherited' }))[name]).toBe(
+          'inherited',
+        );
+        expect(
+          (
+            await launched(
+              'work',
+              { [name]: 'inherited' },
+              { [name]: 'configured' },
+            )
+          )[name],
+        ).toBe('configured');
+      },
+    );
+
+    test('a saved login is not sent to the gateway of an inherited key', async () => {
+      const gateway = {
+        ANTHROPIC_BASE_URL: 'https://gateway.example.test',
+        // Whatever the shell that runs this test sets.
+        ANTHROPIC_API_KEY: '',
+        ANTHROPIC_AUTH_TOKEN: '',
+      };
+      expect(
+        (await launched('work', { ...gateway, ANTHROPIC_AUTH_TOKEN: 'key' }))
+          .ANTHROPIC_BASE_URL,
+      ).toBe('');
+      vi.unstubAllEnvs();
+      // An address on its own is how this computer reaches Claude.
+      expect((await launched('work', gateway)).ANTHROPIC_BASE_URL).toBe(
+        gateway.ANTHROPIC_BASE_URL,
+      );
     });
   });
 

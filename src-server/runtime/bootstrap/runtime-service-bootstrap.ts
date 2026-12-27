@@ -19,6 +19,8 @@ import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { createLocalKnowledgeSourceObservationPolicy } from '../../knowledge-store/knowledge-source-observation-policy.js';
 import { KnowledgeStoreProvider } from '../../knowledge-store/knowledge-store-provider.js';
 import { MonitoringEmitter } from '../../monitoring/emitter.js';
+import { claudeLoginChangedAt } from '../../providers/auth/claude-auth.js';
+import { codexLoginChangedAt } from '../../providers/auth/codex-auth.js';
 import {
   createProviderAdapterRegistry,
   providerAdapterLaunchabilitySource,
@@ -63,6 +65,7 @@ import { FileTreeService } from '../../services/projects/file-tree-service.js';
 import { LayoutService } from '../../services/projects/layout-service.js';
 import { ProjectManifestStore } from '../../services/projects/project-manifest-store.js';
 import { ProjectService } from '../../services/projects/project-service.js';
+import { stationShortNames } from '../../services/projects/project-short-names.js';
 import { ProposedChangeService } from '../../services/projects/proposed-change-service.js';
 import {
   FileSecretBindingAdministration,
@@ -99,6 +102,8 @@ interface RuntimeServiceBootstrapContext {
   approvalRegistry: ApprovalRegistry;
   eventBus: EventBus;
   orchestrationEventStore: EventStore;
+  /** Asked only while a Project is made: the Tasks open after this. */
+  tasks: () => readonly { projectId: string }[];
   environmentSecurityService: Pick<
     EnvironmentSecurityService,
     | 'verifyCredential'
@@ -176,6 +181,12 @@ export function createRuntimeServiceBundle(
         persistPath: join(context.projectHomeDir, 'runtime-auth-health.json'),
         accountKeyOf: (threadId) =>
           context.orchestrationEventStore.readSessionAccountKey(threadId),
+        loginChangedAt: async (engine) =>
+          engine === 'claude'
+            ? claudeLoginChangedAt()
+            : engine === 'codex'
+              ? codexLoginChangedAt()
+              : undefined,
       });
   const getEngineReadiness = async (engineConnectionId: string) => {
     if (engineConnectionId === 'default') {
@@ -324,6 +335,12 @@ export function createRuntimeServiceBundle(
       // wiring is: an operator's edit applies to the next save.
       async () =>
         (await context.configLoader.loadAppConfig()).defaultWorkspaceIsolation,
+      stationShortNames({
+        homeDir: context.projectHomeDir,
+        events: context.orchestrationEventStore,
+        tasks: context.tasks,
+        report: (message, meta) => context.logger.warn(message, meta),
+      }),
     );
 
   const providerService =

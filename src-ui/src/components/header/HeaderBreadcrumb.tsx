@@ -1,6 +1,8 @@
 import { useProjectWorkspacePanesQuery } from '@kontourai/station-sdk/workspace-pane';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import type { NavigationView } from '../../types';
 import { activatable } from '../../utils/activatable';
+import { usePageName } from '../page-frame/top-bar-trail';
 import { sectionCrumbs } from './section-crumbs';
 import type { getHeaderBreadcrumb } from './utils';
 
@@ -9,6 +11,22 @@ function Separator() {
     <span className="app-toolbar__breadcrumb-sep" aria-hidden="true">
       ›
     </span>
+  );
+}
+
+/** The page on screen, last in the trail. */
+function CurrentCrumb({ name }: { name: string }) {
+  return (
+    <>
+      <Separator />
+      <span
+        aria-current="page"
+        className="app-toolbar__breadcrumb-current"
+        title={name}
+      >
+        {name}
+      </span>
+    </>
   );
 }
 
@@ -23,15 +41,7 @@ function PaneCrumb({
   const name = data?.descriptors.find(
     (descriptor) => descriptor.id === descriptorId,
   )?.name;
-  if (!name) return null;
-  return (
-    <>
-      <Separator />
-      <span aria-current="page" className="app-toolbar__breadcrumb-current">
-        {name}
-      </span>
-    </>
-  );
+  return name ? <CurrentCrumb name={name} /> : null;
 }
 
 export default function HeaderBreadcrumb({
@@ -43,7 +53,10 @@ export default function HeaderBreadcrumb({
   projectName?: string;
   onNavigate: (view: NavigationView) => void;
 }) {
-  const { projectSlug, paneDescriptorId, section, view } = breadcrumb;
+  const { projectSlug, paneDescriptorId, projectPage, section, view } =
+    breadcrumb;
+  const isMobile = useIsMobile();
+  const pageName = usePageName();
   if (projectSlug) {
     return (
       <>
@@ -58,6 +71,8 @@ export default function HeaderBreadcrumb({
         >
           {projectName ?? projectSlug}
         </span>
+        {/* A phone's bar has room for the project's name alone. */}
+        {projectPage && !isMobile && <CurrentCrumb name={projectPage} />}
         {paneDescriptorId && (
           <PaneCrumb
             projectSlug={projectSlug}
@@ -69,7 +84,7 @@ export default function HeaderBreadcrumb({
   }
   if (!section) return null;
 
-  const { sectionRoot, item, leaf } = sectionCrumbs(view);
+  const { sectionRoot, item, under, heading } = sectionCrumbs(view);
   const itemView = item?.view;
   return (
     <>
@@ -104,14 +119,11 @@ export default function HeaderBreadcrumb({
           )}
         </>
       )}
-      {leaf && (
-        <>
-          <Separator />
-          <span aria-current="page" className="app-toolbar__breadcrumb-current">
-            {leaf}
-          </span>
-        </>
-      )}
+      {/* While a page loads, its heading still has the list's name. */}
+      {under &&
+        pageName &&
+        pageName !== (item?.label ?? section) &&
+        pageName !== heading && <CurrentCrumb name={pageName} />}
     </>
   );
 }

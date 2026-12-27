@@ -98,6 +98,10 @@ import {
   type SecondCaptureRecord,
 } from './helpers/gallery-screen-attempt';
 import {
+  assertScreenTheme,
+  resetScreenMedia,
+} from './helpers/gallery-screen-theme';
+import {
   auditGalleryScreen,
   type GalleryUiAudit,
 } from './helpers/gallery-ui-audit';
@@ -121,6 +125,11 @@ import {
 } from './helpers/room-gallery-fixtures';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 import { runScreenshotCaptureSequence } from './helpers/screenshot-capture-sequence';
+import {
+  measureSpacing,
+  settleLayout,
+  spacingDirectory,
+} from './helpers/spacing-audit';
 import {
   openStationDetailsDialog,
   openStationsDialog,
@@ -2470,6 +2479,9 @@ function telemetryConsentScreens(): Screen[] {
               async (route) => {
                 const body = structuredClone(statusSnapshot);
                 body.data.publishers = publishers;
+                // Where Kontour's destination points, as in an official build.
+                // Without any address Home has nothing to ask.
+                body.data.authorEndpoint = 'https://usage.example.test/events';
                 body.data.liteConfirmations = dialogVisible
                   ? {}
                   : Object.fromEntries(
@@ -4842,12 +4854,12 @@ function projectOverviewScreens(): Screen[] {
             );
             if (surface === 'unknown' || surface === 'unknown-settings') {
               await expect(
-                page.getByText("Couldn't load project", { exact: true }),
+                page.getByText('This Project isn’t here any more', {
+                  exact: true,
+                }),
               ).toBeVisible();
               await expect(
-                page.getByText(
-                  'This Project is unavailable or your access has changed.',
-                ),
+                page.getByText('It was deleted, or you no longer have access.'),
               ).toBeVisible();
               return;
             }
@@ -6696,8 +6708,12 @@ function channelNavigationScreens(): Screen[] {
                 const projectRow = sidebar
                   .locator('.sidebar__project-row')
                   .filter({ has: project });
+                // The narrow panel shows a dot, not the count, in the badges
+                // beside the Project's button.
                 await expect(
-                  projectRow.getByText('1', { exact: true }),
+                  projectRow.locator(
+                    '.sidebar__rail-project-badges .nav-row__dot',
+                  ),
                 ).toBeVisible();
                 await project.click();
                 const views = page.getByRole('dialog', {
@@ -12838,7 +12854,8 @@ test('build gallery — capture key screens', async ({ page }) => {
   test.setTimeout(
     Math.max(
       90_000,
-      selectedScreens.length * (7_000 + settleWindowMs) +
+      selectedScreens.length *
+        ((spacingDirectory() ? 30_000 : 7_000) + settleWindowMs) +
         MAX_SECOND_CAPTURES * (7_000 + settleWindowMs),
     ),
   );
@@ -12855,6 +12872,9 @@ test('build gallery — capture key screens', async ({ page }) => {
       `Gallery fault injection is ACTIVE for this targeted capture: ${JSON.stringify(faults)}`,
     );
 
+  // The configured default (playwright.config.ts), for screens that name none.
+  const defaultTheme =
+    test.info().project.use.colorScheme === 'light' ? 'light' : 'dark';
   mkdirSync(join(GALLERY_DIR, GALLERY_DIAGNOSTICS), { recursive: true });
   const checkoutStart = readGalleryCheckout();
   // Every declared screen gets its own bucket, even in a targeted capture.
@@ -13169,7 +13189,8 @@ test('build gallery — capture key screens', async ({ page }) => {
           capture: async (photo) => {
             if (faulted) await evictFaultedChunks();
             await page.setViewportSize(screen.viewport);
-            await page.emulateMedia({
+            await resetScreenMedia(page, {
+              colorScheme: defaultTheme,
               reducedMotion: screen.reducedMotion ? 'reduce' : 'no-preference',
             });
             if (screen.beforeGoto) {
@@ -13237,7 +13258,8 @@ test('build gallery — capture key screens', async ({ page }) => {
                   });
                 }
                 // Let async panels settle so the shot reflects loaded data.
-                await page.waitForTimeout(1200);
+                if (spacingDirectory()) await settleLayout(page);
+                else await page.waitForTimeout(1200);
               },
               assertNoLoadingSkeleton: screen.expectSkeleton
                 ? null
@@ -13317,6 +13339,7 @@ test('build gallery — capture key screens', async ({ page }) => {
                     screen.expectedTheme,
                   );
                 }
+                await assertScreenTheme(page, screen.name, defaultTheme);
                 await photo();
                 if (screen.name === 'overlay-dock-project-mismatch') {
                   const before = await statusRasterState(page);
@@ -13397,6 +13420,11 @@ test('build gallery — capture key screens', async ({ page }) => {
           readControls: () => readVisibleControls(page),
           // Audit the photographed state, before any post-shot interaction.
           audit: async () => {
+            if (spacingDirectory()) {
+              await measureSpacing(page, screen.name);
+              uiAudit = { error: 'not run: measuring spacing' };
+              return uiAudit;
+            }
             try {
               uiAudit = await auditGalleryScreen(page, screen.name);
             } catch (error) {

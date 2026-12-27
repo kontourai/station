@@ -435,6 +435,7 @@ import {
   UNKNOWN_CLIENT_ORIGIN,
 } from '@kontourai/station-contracts/client-origin';
 import type { AppConfig } from '@kontourai/station-contracts/config';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
   DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY,
   type DevicePairingExchangeAccess,
@@ -520,10 +521,12 @@ import {
   servesTaskResume,
 } from '../../capabilities/station-capability-flags.js';
 import {
+  addSignedInEngine,
   loadOrCreateAgentRegistry,
   materializeEngineAgent,
   registerEngineConnection,
   replacePluginEngineConnections,
+  signedInEngineIsAdded,
 } from '../../domain/agent-registry.js';
 import type { ConfigLoader } from '../../domain/config-loader.js';
 import type { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
@@ -1218,6 +1221,7 @@ import {
   readStoredScheduledTurnTerminal,
   ScheduledConversationRuns,
 } from '../../services/scheduling/scheduled-conversation-runs.js';
+import { workspaceOfSchedule } from '../../services/scheduling/scheduler-ledger.js';
 import type { SchedulerService } from '../../services/scheduling/scheduler-service.js';
 import type {
   IntegrationSecretResolver,
@@ -1732,6 +1736,11 @@ export interface ConfigureRuntimeRoutesContext {
   nativeForkStoredReadBinder?: import('../../security/native-fork-read-admission.js').NativeForkReadAdmissionDomain['bindAtConversationMount'];
   /** Diagnostics sampler and orchestration's independent engine-start lease. */
   resourcePosture?: import('../../services/infra/resource-posture.js').RuntimeResourcePostureProbe;
+  /**
+   * Keeps this computer awake while Station works. A service with long jobs
+   * of its own adds them with `watch('jobs', () => count)`.
+   */
+  keepAwake?: import('../../services/power/keep-awake.js').KeepAwake;
   /** Runtime-owned durable operation authority shared with fleet dispatch. */
   actionOperations: ActionOperationService;
   /** One acquisition shared by import, speech routes and existing device decoding. */
@@ -4547,6 +4556,7 @@ export function configureRuntimeRoutes(
               context.featurePreviews.stationFleet,
             )
           : undefined,
+        keepAwake: context.keepAwake,
         // A hosted deployment's machine is not its tenants' to inspect.
         machineLoad:
           hostSettings && systemRouteDeps.resourcePosture
@@ -7519,6 +7529,7 @@ export function configureRuntimeRoutes(
         );
       },
       proposalBriefAvailable: () => projectTaskRoomRuntime !== undefined,
+      chatForNewTask: taskRelationshipAuthority.chatForNewTask,
       seedProposalBrief: (input) =>
         projectTaskRoomRuntime?.seedProposalBrief(input) ??
         Promise.resolve(false),
@@ -11007,6 +11018,14 @@ export function configureRuntimeRoutes(
   );
   // Sign-in terminals are server-owned TerminalSessions launches.
   const engineSignInService = new EngineSignInService({
+    onSignedIn: (config) => {
+      void context.acpBridge.contactAfterSignIn?.(config).catch((error) =>
+        context.logger.warn('Signed-in engine could not be contacted', {
+          id: config.id,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    },
     terminal: isPersonalHost
       ? {
           open: (input) => {
@@ -13975,6 +13994,10 @@ export function configureRuntimeRoutes(
           if (!person) throw new Error('The person asking is unknown');
           return projectDeletion.describe(id, person.id);
         },
+        countSchedulesIn: async ({ id, slug }) =>
+          ((await projectScheduler?.listBuiltinJobs()) ?? []).filter(
+            (job) => job.projectId !== id && workspaceOfSchedule(job) === slug,
+          ).length,
         countProjectAutomations: ({ id, slug }) => {
           if (!projectAutomations)
             throw new Error('Automations are not ready yet');
@@ -14104,6 +14127,32 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/connections',
     createAppHomeRoutes({
+      engineSignedIn: async (engine) => {
+        const name = engineDisplayLabel(engine) ?? engine;
+        context.orchestrationService
+          .getProviderAdapter(engine)
+          ?.forgetSignInAnswer?.();
+        try {
+          if (
+            !(await signedInEngineIsAdded(context.configLoader, engine, name))
+          )
+            await context.applyAgentConfigurationMutation(
+              (beginMutation) => {
+                beginMutation();
+                return addSignedInEngine(context.configLoader, engine, name);
+              },
+              { resolveAgentSlug: ({ slug }) => slug },
+            );
+          // An Agent added before the sign-in can start from now on, too.
+          context.eventBus.emit(SERVER_EVENTS.AGENTS_CHANGED);
+        } catch (error) {
+          context.logger.warn('A signed-in engine could not be added', {
+            engine,
+            error: errorMessage(error),
+          });
+          throw error;
+        }
+      },
       loadProviderAllowanceReceipts: async () =>
         (await context.configLoader.loadStoredAppConfig())
           .providerAllowanceReceipts,

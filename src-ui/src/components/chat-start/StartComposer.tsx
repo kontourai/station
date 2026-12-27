@@ -446,7 +446,8 @@ export function StartComposer({
   canStart: boolean;
   pending: boolean;
   promptReadOnly?: boolean;
-  onStart: () => void;
+  /** `button` is where a question about the start can hang. */
+  onStart: (button?: HTMLButtonElement | null) => void;
   startAction?: ReactNode;
   /**
    * The chosen engine is installed but not signed in: Start becomes "Sign in
@@ -608,6 +609,7 @@ export function StartComposer({
   const offeredModelLabels = agentModel?.includes('/')
     ? readyAgent?.offeredModels?.map((model) => modelOptionLabel(model))
     : undefined;
+  const startButton = useRef<HTMLButtonElement>(null);
   const folderTip =
     project.status === 'ready' && project.folder && project.folderIsHelp ? (
       <InfoTip label="this chat’s folder">{project.folder}</InfoTip>
@@ -706,7 +708,7 @@ export function StartComposer({
           Date.now() - leftFieldAt.current < JUST_LEFT_MS;
         if (promptReadOnly === undefined && (writing || !coarsePointer))
           holdTyping();
-        onStart();
+        onStart(startButton.current);
       }}
     >
       {!hideHeading && !line && (
@@ -1045,6 +1047,7 @@ export function StartComposer({
               )}
               {startAction}
               <Button
+                ref={startButton}
                 type="submit"
                 variant="primary"
                 className="start-composer__start"

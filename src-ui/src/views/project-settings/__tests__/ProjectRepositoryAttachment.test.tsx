@@ -1,11 +1,11 @@
 /** @vitest-environment jsdom */
 
 import type { ProjectIdentityView } from '@kontourai/station-contracts/project-identity';
+import { PROJECT_SETUP_UNFINISHED_CODE } from '@kontourai/station-contracts/project-identity';
 import {
   PROJECT_SETUP_OBSTACLES,
-  PROJECT_SETUP_UNFINISHED_CODE,
   type ProjectSetupObstacle,
-} from '@kontourai/station-contracts/project-identity';
+} from '@kontourai/station-contracts/project-setup';
 import { _setApiBase } from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

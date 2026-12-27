@@ -570,11 +570,15 @@
    button padding, meets the inset the header's close button ends on. */
 .start-menu__list .new-chat-modal__agent-side .new-chat-modal__model-trigger {
   margin-right: calc(-1 * var(--k-space-2));
-  padding-inline: var(--k-space-2);
+  padding-inline: 0 var(--k-space-2);
 }
 .start-menu__list .new-chat-modal__group-label,
 .start-menu__list .new-chat-modal__compat-warning {
   padding-inline: var(--start-menu-inset);
+}
+/* A sentence beside the heading, not part of it. */
+.new-chat-modal__group-note {
+  font-weight: 400;
 }
 .start-menu__list .new-chat-modal__dropdown-item {
   padding-inline: var(--start-menu-inset);
@@ -624,7 +628,8 @@
   color: var(--k-text-muted);
 }
 .start-menu__list .new-chat-modal__agent {
-  padding: var(--k-space-3) var(--start-menu-inset);
+  /* The Model column brings its own space, so the name line gets the rest. */
+  padding: var(--k-space-3) 0 var(--k-space-3) var(--start-menu-inset);
 }
 /* Under the name, not the avatar: a 24px avatar plus the header's 8px gap. */
 .new-chat-modal__agent-purpose {
@@ -832,17 +837,28 @@
 }
 .start-composer[data-rest] > .start-composer__box {
   gap: var(--k-space-1);
-  padding: var(--k-space-2) var(--k-space-2) var(--k-space-2) var(--k-space-3);
+  padding: var(--k-space-2);
   /* The form draws the frame. */
   border: 0;
   background: none;
+}
+/* What is not a button brings its own room, so its words start where the
+   message's do. */
+.start-composer[data-rest]
+  > .start-composer__box
+  > :is(
+    .start-composer__context,
+    .start-composer__files,
+    .start-composer__alert,
+    .start-composer__start-reason
+  ) {
+  margin-inline-start: var(--k-space-1);
 }
 /* The last line reaches the form's frame, and its words start where the
    message's do (less a picker's inset). */
 .start-composer[data-rest] .start-composer__edge.attached-notice--line {
   --composer-frame-radius: var(--st-radius-card);
-  margin: 0 calc(-1 * var(--k-space-2)) calc(-1 * var(--k-space-2))
-    calc(-1 * var(--k-space-3));
+  margin: 0 calc(-1 * var(--k-space-2)) calc(-1 * var(--k-space-2));
 }
 .start-composer[data-rest] .start-composer__location {
   padding-inline: calc(var(--k-space-2) - var(--k-border-thin));
@@ -877,7 +893,7 @@
   /* A long message keeps lines that can be read, however wide the page. */
   max-inline-size: 60rem;
   /* Its words start where a card's do. */
-  padding-inline-start: var(--k-space-1);
+  padding-inline-start: var(--k-space-2);
 }
 .start-composer[data-open] {
   z-index: var(--layer-sticky);
@@ -929,7 +945,7 @@
    have that much room of their own. Start is as far from the side as from the
    bottom. */
 .start-composer[data-open] .start-composer__bar {
-  margin-inline: calc(-1 * var(--k-space-2) - var(--k-border-thin)) 0;
+  margin-inline: calc(-1 * var(--k-space-1) - var(--k-border-thin)) 0;
 }
 /* Open or not, the first line of the field is in the same place. */
 .start-composer[data-open] .start-composer__input {
@@ -952,7 +968,7 @@
     }
     & .start-composer__bar {
       max-inline-size: none;
-      margin-inline: calc(-1 * var(--k-space-2) - var(--k-border-thin)) 0;
+      margin-inline: calc(-1 * var(--k-space-1) - var(--k-border-thin)) 0;
     }
     & .start-composer__run > .start-composer__chips {
       flex: 1 1 0;

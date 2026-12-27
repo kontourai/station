@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { BUILTIN_KNOWLEDGE_NAMESPACES } from '@kontourai/station-contracts/knowledge';
 import {
   DEFAULT_PROJECT_COORDINATOR_EFFORT,
+  nextAvailableProjectSlug,
   PROJECT_BRIEF_RECORD_FIELDS,
   PROJECT_ICON_PROBLEM_MESSAGES,
   type ProjectConfig,
@@ -32,6 +33,7 @@ import {
   withoutLockedProjectOverrides,
 } from '../../domain/managed-settings.js';
 import {
+  FileStorageAlreadyExistsError,
   FileStorageUnavailableError,
   type ProjectStoredFileRevision,
 } from '../../domain/project-file-transactions.js';
@@ -49,6 +51,7 @@ import {
   requireProjectRepository,
 } from './git-read-repository.js';
 import type { ProjectManifestStore } from './project-manifest-store.js';
+import type { ProjectShortNames } from './project-short-names.js';
 
 const logger = createLogger({ name: 'project-service' });
 
@@ -394,6 +397,8 @@ export class ProjectService {
     private stationDefaultWorkspaceIsolation?: () => Promise<
       WorkspaceIsolationMode | undefined
     >,
+    /** Whether something of a deleted Project still names a short name. */
+    readonly shortNames?: ProjectShortNames,
   ) {}
 
   /**
@@ -500,15 +505,43 @@ export class ProjectService {
     this.repositoryDisplays.set(key, { stamp, remote });
   }
 
-  async createProject(
+  /**
+   * `shortName` says where `config.slug` comes from:
+   * - `chosen` (as when absent): somebody asked for this one, so it is refused
+   *   while anything of an earlier Project still names it;
+   * - `from-name`: it was only made from the name. The name stays, and the
+   *   Project gets the next free short name;
+   * - `take-back`: somebody brings an earlier Project back, and knows that what
+   *   it left will belong to it again.
+   */
+  createProject(
     config: ProjectCreate,
     reservedId?: string,
+    shortName: 'chosen' | 'from-name' | 'take-back' = 'chosen',
+  ): Promise<ProjectConfig> {
+    return this.oneAtATime(() => this.create(config, reservedId, shortName));
+  }
+
+  private creating: Promise<unknown> = Promise.resolve();
+
+  /** So that a second creation sees the name the first one took. */
+  private oneAtATime<T>(create: () => Promise<T>): Promise<T> {
+    const created = this.creating.then(create);
+    this.creating = created.catch(() => undefined);
+    return created;
+  }
+
+  private async create(
+    config: ProjectCreate,
+    reservedId: string | undefined,
+    shortName: 'chosen' | 'from-name' | 'take-back',
   ): Promise<ProjectConfig> {
     assertWritableProjectIcon(config.icon);
     // #4517: a project may not choose a setting the managed policy locks.
     const project = await this.prepareProjectConfig(
       projectUpdatesWithoutLockedFields(config),
       reservedId,
+      shortName,
     );
     await this.publishNewProject(project);
     projectOps.add(1, { operation: 'create' });
@@ -608,17 +641,47 @@ export class ProjectService {
       throw new FileStorageUnavailableError(
         'This storage adapter cannot atomically attach a portable Project.',
       );
-    const project = await this.prepareProjectConfig(config);
-    await create(project, identity);
+    const project = await this.oneAtATime(async () => {
+      const prepared = await this.prepareProjectConfig(
+        config,
+        undefined,
+        'chosen',
+      );
+      await create(prepared, identity);
+      return prepared;
+    });
     projectOps.add(1, { operation: 'create' });
     // Readers never see a field a lock hides, the create response included.
     // Its only caller keeps the id and slug, so no repository label here.
     return withoutLockedProjectOverrides(project);
   }
 
+  /**
+   * A Project of this name is there under a numbered short name, because of an
+   * earlier one. It is refused like any other name that is taken.
+   */
+  private refuseSameName(base: string): void {
+    const there = (this.shortNames?.projects() ?? []).some((slug) => {
+      if (!slug.startsWith(`${base}-`)) return false;
+      try {
+        const { name } = this.storageAdapter.getProject(slug);
+        return slugifyProjectName(name) === base;
+      } catch {
+        // One that can't be read must not stop every other one.
+        return false;
+      }
+    });
+    if (there)
+      throw new FileStorageAlreadyExistsError(
+        'A Project with this name already exists',
+        base,
+      );
+  }
+
   private async prepareProjectConfig(
     config: ProjectCreate,
-    reservedId?: string,
+    reservedId: string | undefined,
+    shortName: 'chosen' | 'from-name' | 'take-back',
   ): Promise<ProjectConfig> {
     // #2144 slice 2, same rule as `updateProject`: `null` on a
     // settings-override field means "no override", not "store null". The two
@@ -664,14 +727,22 @@ export class ProjectService {
     let slug = input.slug?.trim();
     if (!slug) {
       const base = slugifyProjectName(name);
-      const existingSlugs = new Set(
-        this.storageAdapter.listProjects().map((project) => project.slug),
-      );
-      slug = base;
-      let suffix = 2;
-      while (existingSlugs.has(slug)) {
-        slug = `${base}-${suffix++}`;
-      }
+      slug =
+        (await this.shortNames?.free(base)) ??
+        nextAvailableProjectSlug(
+          base,
+          this.storageAdapter.listProjects().map((project) => project.slug),
+        );
+    } else if (
+      this.shortNames &&
+      shortName !== 'take-back' &&
+      // A Project that is there is refused by the storage, by its name.
+      !this.shortNames.projects().includes(slug)
+    ) {
+      if (shortName === 'from-name') {
+        this.refuseSameName(slug);
+        slug = await this.shortNames.free(slug);
+      } else await this.shortNames.assertFree(slug);
     }
 
     const isolation = await this.effectiveWorkspaceIsolation(

@@ -3,13 +3,13 @@ import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
 import { useEngineSignInQuery } from '@kontourai/station-sdk/engine-sign-in';
 
 /**
- * Where this person can sign the engine in, or nothing while that is not
- * known or not theirs to do: a step that leads to a refusal is no step.
+ * Whether this person can sign the engine in; no while that is not known. A
+ * step that leads to a refusal is no step.
  */
-export function useEngineSignInHref(
+export function useMaySignInEngine(
   engine: string,
   authority: ApiRequestScope & { isCurrent: () => boolean },
-): string | undefined {
+): boolean {
   const credential = ['codex', 'claude', 'muse'].includes(engine);
   const current = authority.isCurrent();
   const accounts = useEngineAccountsQuery(
@@ -30,7 +30,5 @@ export function useEngineSignInHref(
           account.signInAllowed === true,
       )
     : !signIn.isError && signIn.data?.allowed.signIn === true;
-  return allowed && current
-    ? `/customize/engines/${encodeURIComponent(engine)}`
-    : undefined;
+  return current && allowed === true;
 }

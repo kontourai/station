@@ -1,9 +1,9 @@
 import {
-  PROJECT_SETUP_OBSTACLES,
   PROJECT_SETUP_UNFINISHED_CODE,
   type ProjectAttachResult,
   type ProjectIdentityView,
 } from '@kontourai/station-contracts/project-identity';
+import { PROJECT_SETUP_OBSTACLES } from '@kontourai/station-contracts/project-setup';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import {
@@ -19,6 +19,7 @@ import {
   ProjectSetupUnfinishedError,
 } from '../../services/projects/project-identity-service.js';
 import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
+import { ShortNameInUseError } from '../../services/projects/project-short-names.js';
 import { createLogger } from '../../utils/logger.js';
 import { getBody, param, validate } from '../schemas/schemas.js';
 import { refuseUngrantedWorkingDirectory } from '../working-directory-authority.js';
@@ -92,6 +93,8 @@ export function createProjectIdentityRoutes(
           },
           400,
         );
+      if (error instanceof ShortNameInUseError)
+        return c.json(error.answer(), 409);
       if (error instanceof FileStorageConflictError)
         return c.json(
           {

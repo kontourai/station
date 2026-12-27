@@ -1378,7 +1378,7 @@ describe('native release workflow topology', () => {
 
   it('builds every desktop target through pinned tauri-action v1 without release mutation', () => {
     expect(release).toContain(
-      'tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f',
+      'tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb',
     );
     expect(release).toContain('macos-15');
     expect(release).toContain('macos-15-intel');
@@ -1937,7 +1937,7 @@ describe('native release workflow topology', () => {
     );
     expect(android).toContain('id-token: write');
     expect(android).toContain(
-      'google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093',
+      'google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77',
     );
     expect(android).toContain(
       'google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262',

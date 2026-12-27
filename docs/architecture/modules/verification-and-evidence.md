@@ -71,6 +71,8 @@ claim their state from a UI label.
 - [Exception recording](../../../src-server/services/flow/flow-run-service.ts)
   forwards the gate, reason and authority to Flow. Its route and configured
   policy own access; the displayed authority label is not an identity attestation.
+  Flow lets an exception count only when its gate is checked again, so Station
+  checks that gate at once, and again later if that fails.
 - [Command evidence](../../../src-server/services/flow/flow-command-evidence-bridge.ts)
   and [review attachment](../../../src-server/services/evidence/flow-review-evidence-attachment.ts)
   have separate input and attribution rules.

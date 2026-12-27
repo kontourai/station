@@ -1,6 +1,5 @@
-import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { useNotificationsQuery } from '@kontourai/station-sdk';
-import { Button } from '../../../components/Button';
+import { EngineSignInButton } from '../../../components/engine-sign-in/EngineSignInButton';
 import { InlineLink } from '../../../components/InlineLink';
 import { CheckGlyph, WarningGlyph } from '../../../components/icons/Glyph';
 import { FinishedLine } from '../../../components/needs/FinishedLine';
@@ -14,8 +13,7 @@ import { WorkDraft } from '../../../components/needs/WorkDraft';
 import { WorkEntry } from '../../../components/needs/WorkEntry';
 import { SkeletonBlock } from '../../../components/state';
 import { useHostRequestAuthorityScope } from '../../../contexts/ApiBaseContext';
-import { useNavigationActions } from '../../../contexts/NavigationContext';
-import { useEngineSignInHref } from '../../../hooks/useEngineSignInHref';
+import { useMaySignInEngine } from '../../../hooks/useMaySignInEngine';
 import { useScopedAttention } from '../../../hooks/useScopedAttention';
 import { listRead } from '../../../lib/list-read';
 import { explainSessionFailure } from '../../../utils/attention';
@@ -37,19 +35,14 @@ function SignIn({
   authority,
 }: {
   engine: string;
-  authority: Parameters<typeof useEngineSignInHref>[1];
+  authority: Parameters<typeof useMaySignInEngine>[1];
 }) {
-  const { navigate } = useNavigationActions();
-  const href = useEngineSignInHref(engine, authority);
-  return href ? (
-    <Button
+  return useMaySignInEngine(engine, authority) ? (
+    <EngineSignInButton
+      engineId={engine}
       size="sm"
       className="finished-row__do"
-      aria-label={`Sign in to ${engineDisplayLabel(engine) ?? engine}`}
-      onClick={() => navigate(href)}
-    >
-      Sign in
-    </Button>
+    />
   ) : null;
 }
 

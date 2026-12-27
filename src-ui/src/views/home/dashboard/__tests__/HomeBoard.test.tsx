@@ -41,9 +41,17 @@ vi.mock('../../../../contexts/ApiBaseContext', async (importOriginal) => ({
   useHostRequestAuthorityScope: () => scope,
   useApiBase: () => ({ apiBase: scope.apiBase }),
 }));
-const signIn = vi.hoisted(() => ({ href: undefined as string | undefined }));
-vi.mock('../../../../hooks/useEngineSignInHref', () => ({
-  useEngineSignInHref: () => signIn.href,
+const signIn = vi.hoisted(() => ({ may: false }));
+vi.mock('../../../../hooks/useMaySignInEngine', () => ({
+  useMaySignInEngine: () => signIn.may,
+}));
+vi.mock('../../../../components/engine-sign-in/useMayNotSignIn', () => ({
+  useMayNotSignIn: () => false,
+}));
+vi.mock('../../../../components/engine-sign-in/ChatSignIn', () => ({
+  ChatSignIn: ({ engineName }: { engineName: string }) => (
+    <p>The sign-in of {engineName}</p>
+  ),
 }));
 vi.mock('../../../../hooks/useScopedAttention', () => ({
   useScopedAttention: () => ({
@@ -253,7 +261,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   reads.attention = { items: [] };
   reads.attentionError = null;
-  signIn.href = undefined;
+  signIn.may = false;
   reads.notices = [];
   reads.previews = [];
   reads.jobs.mockResolvedValue([]);
@@ -479,7 +487,7 @@ describe('Finished', () => {
     expect(continueWork).toHaveBeenCalledWith(broke);
   });
 
-  test('a chat an ended sign-in stopped leads to that sign-in, if it is yours', () => {
+  test('a chat an ended sign-in stopped leads to that sign-in, if it is yours', async () => {
     const broke = finished('broke', 1, {
       unread: true,
       lifecycleLabel: 'Failed',
@@ -501,7 +509,7 @@ describe('Finished', () => {
         },
       ],
     };
-    signIn.href = '/customize/engines/codex';
+    signIn.may = true;
     const view = mount({ recentlyFinished: [broke] });
     const list = part('Finished 1');
     expect(
@@ -510,11 +518,13 @@ describe('Finished', () => {
     ).toBe("Failed: Codex isn't signed in · Web");
     expect(list.queryByText(/401/)).toBeNull();
     fireEvent.click(list.getByRole('button', { name: 'Sign in to Codex' }));
-    expect(navigate).toHaveBeenLastCalledWith('/customize/engines/codex');
+    // Right here, as in the chat and in the bell, not on the engine's page.
+    expect(await screen.findByText('The sign-in of Codex')).toBeTruthy();
+    expect(navigate).not.toHaveBeenCalled();
     expect(continueWork).not.toHaveBeenCalled();
     view.unmount();
 
-    signIn.href = undefined;
+    signIn.may = false;
     mount({ recentlyFinished: [broke] });
     expect(screen.queryByRole('button', { name: /Sign in/ })).toBeNull();
   });
