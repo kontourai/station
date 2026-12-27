@@ -1,4 +1,5 @@
 import type { ConversationTurnActivity } from '@kontourai/station-contracts/orchestration';
+import type { ChatMessage, ChatSession } from '../types';
 
 /**
  * #2309: the client's reading of the server's `ConversationTurnActivity`.
@@ -64,6 +65,37 @@ export function serverTurnLive(
       activity.openTurn.turnId !== session?.stopSettledTurnId) ||
     (session?.status === 'sending' && session.sendAwaitingTurnStart === true)
   );
+}
+
+/** A receipt can precede the final transcript row. Keep a partial answer
+ * looking live until its own end arrives, including after a chat switch. */
+export function stoppingReply(
+  session: Pick<
+    ChatSession,
+    | 'stoppingTurnId'
+    | 'conversationActivity'
+    | 'openTurnId'
+    | 'orchestrationTurnOpen'
+  >,
+  messages: readonly Pick<
+    ChatMessage,
+    'role' | 'turnId' | 'turnEnded' | 'answerEligible'
+  >[],
+): string | undefined {
+  const id = session.stoppingTurnId;
+  if (!id) return;
+  const open = session.conversationActivity
+    ? session.conversationActivity.openTurn?.turnId
+    : session.orchestrationTurnOpen
+      ? session.openTurnId
+      : undefined;
+  if (open && open !== id) return;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const row = messages[i]!;
+    if (row.role === 'assistant' && row.turnId === id)
+      return row.turnEnded || row.answerEligible !== undefined ? undefined : id;
+  }
+  return open;
 }
 
 /** Display-only work liveness. Child work and a pending provider reply never

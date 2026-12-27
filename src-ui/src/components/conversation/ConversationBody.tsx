@@ -94,6 +94,7 @@ import {
   translateChatError,
 } from '../../utils/chatErrorTranslation';
 import type { CitationSource, SavedCitation } from '../../utils/citations';
+import { stoppingReply } from '../../utils/conversation-activity';
 import {
   elidedHistoryNoticeText,
   summarizeElidedReasons,
@@ -1066,6 +1067,10 @@ function LiveConversationBody({
   // Live chat status shares the composer rail; replay keeps its recorded rows.
   // On phones, Stop lives in the compact composer bar (when empty) or its
   // whisper strip (when typing) so the status row stays slim.
+  const stoppingTurnId = stoppingReply(
+    activeSession,
+    transcript.enabled ? transcript.messages : activeSession.messages,
+  );
   const {
     pill: statusPill,
     statusInPill,
@@ -1079,6 +1084,12 @@ function LiveConversationBody({
         : activeOrchestrationSession,
     streamStatus,
     turnLive: isTurnStreamLive(activeSession),
+    stopping:
+      !!stoppingTurnId ||
+      (!!activeSession.stopPending &&
+        !activeSession.conversationActivity?.openTurn &&
+        !activeSession.openTurnId &&
+        isTurnStreamLive(activeSession)),
     enabled: !activeSession.replay,
     stopControl: !isMobile && turnInFlight && (
       <ConversationStopControl
@@ -2707,6 +2718,7 @@ function LiveConversationBody({
                 visibilityFlags.has('work-follow-up') && !readOnlyTranscript,
               recordAgents: agents,
               suppressStreamingRow: transcript.openTurnProjected,
+              stoppingTurnId,
               fontSize: chatFontSize,
               layoutHeight: dockHeight,
               composerLayoutReservationRef,

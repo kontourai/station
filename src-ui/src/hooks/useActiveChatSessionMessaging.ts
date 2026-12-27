@@ -2797,8 +2797,11 @@ export function useCancelMessage(
         (abortController as UserCancelableAbortController)._userInitiated =
           true;
       }
-      updateChat(sessionId, { stopPending: true });
       const target = liveTurnTarget(state, sessionId);
+      updateChat(sessionId, {
+        stopPending: true,
+        stoppingTurnId: target.turnId ?? state.openTurnId,
+      });
       const stillOwnsTurn = () => {
         const latest = activeChatsStore.getSnapshot()[sessionId];
         const latestTarget = latest
@@ -2878,6 +2881,7 @@ export function useCancelMessage(
             status: 'idle',
             abortController: undefined,
             stopPending: false,
+            ...(!turnSettled && { stoppingTurnId: undefined }),
             ...(turnSettled
               ? {
                   orchestrationTurnOpen: false,

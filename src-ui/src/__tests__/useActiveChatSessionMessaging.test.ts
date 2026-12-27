@@ -5904,6 +5904,37 @@ describe('useCancelMessage', () => {
     expect(activeChatsStore.getSnapshot()[sessionId]?.status).toBe('idle');
   });
 
+  it('keeps only the stopped reply pending across the receipt and the closed activity record', async () => {
+    const record = { conversationId: 'server-thread-1', asOfSequence: 1 };
+    const openTurn = {
+      turnId: 'turn-1',
+      threadId: 'server-thread-1',
+      startedAt: '2026-12-26T12:00:00Z',
+    };
+    activeChatsStore.updateChat(sessionId, {
+      conversationActivity: { ...record, openTurn },
+    });
+    const { result } = renderHook(() => useCancelMessage('http://api.test'));
+    await act(async () => {
+      await result.current(sessionId);
+    });
+    const stopped = () =>
+      activeChatsStore.getSnapshot()[sessionId]?.stoppingTurnId;
+    expect(stopped()).toBe('turn-1');
+    activeChatsStore.updateChat(sessionId, {
+      conversationActivity: { ...record, asOfSequence: 2 },
+    });
+    expect(stopped()).toBe('turn-1');
+    activeChatsStore.updateChat(sessionId, {
+      conversationActivity: {
+        ...record,
+        asOfSequence: 3,
+        openTurn: { ...openTurn, turnId: 'turn-2' },
+      },
+    });
+    expect(stopped()).toBeUndefined();
+  });
+
   // The hang: while the request is outstanding the composer must show a
   // pending state and refuse a second press, then release when it settles.
   it('marks the stop pending while the request is outstanding and refuses a second press', async () => {

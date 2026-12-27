@@ -505,6 +505,8 @@ export interface ChatSession {
   approvalPostureSequence?: number;
   /** See ChatUIState.stopPending (active-chats-state.ts) — not persisted. */
   stopPending?: boolean;
+  /** The reply Stop belongs to, until the transcript catches up. Never persisted. */
+  stoppingTurnId?: string;
   model?: string;
   modelSource?: EffectiveModelSource;
   executionAgentId?: string;

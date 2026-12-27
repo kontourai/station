@@ -188,6 +188,7 @@ interface ChatMessageListProps {
   pendingSteerRef?: (element: HTMLDivElement | null) => void;
   /** The canonical window plus sequenced live events already renders this turn. */
   suppressStreamingRow?: boolean;
+  stoppingTurnId?: string;
   fontSize: number;
   /** Discrete dock/viewport height used to re-anchor before the resized frame paints. */
   layoutHeight?: number;
@@ -550,6 +551,7 @@ function ChatMessageListComponent({
   composerLayoutReservationRef,
   pendingSteerRef,
   suppressStreamingRow,
+  stoppingTurnId,
   fontSize,
   layoutHeight,
   showReasoning = true,
@@ -977,6 +979,9 @@ function ChatMessageListComponent({
   // on `isTurnStreamLive` for why `isSessionExecutionActive` was the wrong
   // derivation for THIS row specifically.
   const turnLive = isTurnStreamLive(activeSession);
+  // A stopped reply keeps the look of a running one until its end is known:
+  // then "Canceled" and what belongs under a finished reply come together.
+  const rowsLive = turnLive || !!stoppingTurnId;
   // The background banner below means "turn over, work continues", so it
   // reads turn liveness, not whether this row renders: suppression moves a
   // live turn into the transcript window without ending it (#2654).
@@ -1727,6 +1732,39 @@ function ChatMessageListComponent({
   // A projected open turn grows without a shell flush or message-count change.
   const tailContentLength = lastMessage?.content?.length ?? 0;
   const tailPartsLength = lastMessage?.contentParts?.length ?? 0;
+  // Spend only the new line's height from the space the floating pill
+  // just vacated. Do this before the normal pin, and only on the transition
+  // we saw here (never on reload or while reading further up).
+  const statusRoom = useRef<HTMLDivElement>(null);
+  const previousStop = useRef<string | undefined>(undefined);
+  const stopped =
+    lastMessage?.turnEnded === 'aborted' && lastMessage.turnId
+      ? JSON.stringify([activeSession.id, lastMessage.turnId])
+      : undefined;
+  useLayoutEffect(() => {
+    const previous = previousStop.current;
+    previousStop.current = stoppingTurnId
+      ? JSON.stringify([activeSession.id, stoppingTurnId])
+      : undefined;
+    const el = messagesContainerRef.current;
+    const room = statusRoom.current;
+    if (
+      !stopped ||
+      stopped !== previous ||
+      !el ||
+      !room ||
+      !el.clientHeight ||
+      isUserScrolledUpRef.current ||
+      readerHoldRef.current
+    )
+      return;
+    const growth = el.scrollHeight - el.clientHeight - el.scrollTop;
+    if (growth <= 0) return;
+    room.style.setProperty('--stop-offset', `${-growth}px`);
+    return () => {
+      room.style.removeProperty('--stop-offset');
+    };
+  }, [activeSession.id, stopped, stoppingTurnId, messagesContainerRef]);
   const pinToLatest = useCallback(() => {
     if (pinFrameRef.current !== undefined)
       cancelAnimationFrame(pinFrameRef.current);
@@ -3119,13 +3157,16 @@ function ChatMessageListComponent({
       followUpEnabled,
       // The server's open turn decides liveness (`isTurnStreamLive`), so it
       // also names the live turn; `openTurnId` is the pre-record fallback.
-      liveTurnId: turnLive
-        ? (activeSession.conversationActivity?.openTurn?.turnId ??
-          activeSession.openTurnId)
-        : undefined,
-      liveTailRow: turnLive && Boolean(suppressStreamingRow),
+      liveTurnId:
+        stoppingTurnId ??
+        (turnLive
+          ? (activeSession.conversationActivity?.openTurn?.turnId ??
+            activeSession.openTurnId)
+          : undefined),
+      liveTailRow: !stoppingTurnId && turnLive && Boolean(suppressStreamingRow),
     }),
     [
+      stoppingTurnId,
       turnLive,
       activeSession.conversationActivity?.openTurn?.turnId,
       activeSession.openTurnId,
@@ -3715,7 +3756,7 @@ function ChatMessageListComponent({
                     {/* Backgrounded provider tasks outlive the assistant turn: the
                 session is honestly idle, but work continues. Keep a live
                 affordance so the chat never looks done while it isn't. */}
-                    {!turnLive && (
+                    {!rowsLive && (
                       <ChatBackgroundStrip
                         chatThreadId={activeSession.id}
                         source={apiBase}
@@ -3755,6 +3796,7 @@ function ChatMessageListComponent({
                 (chat.css shows it). A row of its own, not a pseudo-element,
                 so the tail-follow sees it come and go. */}
                 <div
+                  ref={statusRoom}
                   className="chat-messages__status-room"
                   aria-hidden="true"
                 />
