@@ -196,10 +196,10 @@ export class ProjectPlaces {
   private problem(
     parent: string,
   ): Promise<NewProjectFolder['problem'] | undefined> {
-    return withinDeadline<NewProjectFolder['problem'] | undefined>(
+    return withinDeadline(
       this.look(parent),
       LOOK_MS,
-      () => 'missing-parent',
+      () => 'missing-parent' as const,
     );
   }
 
