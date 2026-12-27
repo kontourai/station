@@ -169,6 +169,8 @@ interface RegisteredPluginLayout {
     NonNullable<PluginFrameHostProps['skillExperience']>,
     LayoutComponent
   >;
+  readonly companion?: PluginFrameHostProps['companion'];
+  readonly connectionGeneration?: number;
   readonly plugin?: {
     readonly name: string;
     readonly declaredSlug: string;
@@ -582,6 +584,7 @@ export class PluginRegistry {
   }
 
   private registerIsolatedPlugin(pluginMeta: any, generation: number): boolean {
+    const companions = new Map<string, number>();
     const names = new Set<string>();
     const legacySlug = pluginMeta?.layout?.slug;
     if (typeof legacySlug === 'string' && legacySlug) names.add(legacySlug);
@@ -593,8 +596,20 @@ export class PluginRegistry {
           descriptor?.renderer.kind === 'plugin-component' &&
           descriptor.provenance.origin === 'plugin' &&
           descriptor.provenance.pluginId === name
-        )
-          names.add(descriptor.renderer.name);
+        ) {
+          const slug = descriptor.renderer.name;
+          if (
+            this.nativeHost &&
+            this.remoteProfile &&
+            globalThis.location?.protocol === 'tauri:' &&
+            globalThis.location.host === 'localhost' &&
+            descriptor.companionPort !== undefined
+          ) {
+            if (names.has(slug)) return false;
+            companions.set(slug, descriptor.companionPort);
+          } else if (companions.has(slug)) return false;
+          names.add(slug);
+        }
       }
     }
     if (!names.size) return false;
@@ -602,11 +617,15 @@ export class PluginRegistry {
       createElement('div', { hidden: true });
     const layouts: [string, RegisteredPluginLayout][] = [];
     for (const declaredSlug of names) {
+      const port = companions.get(declaredSlug);
       layouts.push([
         declaredSlug,
         {
           component,
           isolated: true,
+          companion:
+            port === undefined ? undefined : { port, apiBase: this.apiBase },
+          connectionGeneration: this.apiBaseGeneration,
           plugin: {
             name,
             declaredSlug,
@@ -1298,7 +1317,10 @@ export class PluginRegistry {
       const plugin = registration.plugin;
       const props = {
         plugin,
+        companion: registration.companion,
         authorize: () =>
+          registration.connectionGeneration === this.apiBaseGeneration &&
+          this.admitsBundles() &&
           authorizesPluginLayout(
             owner,
             this.registryGeneration,
