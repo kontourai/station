@@ -27,6 +27,11 @@
 .invited-home__heading > h2 {
   margin: 0;
 }
+/* It ends where the card does; its own padding is outside. */
+.invited-home__heading > .button {
+  margin-inline-end: 0;
+  padding-inline-end: 0;
+}
 .invited-home__count {
   color: var(--k-text-muted);
   font-weight: var(--st-w-medium);
