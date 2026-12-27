@@ -351,6 +351,7 @@ describe.skipIf(process.platform === 'win32')(
     test.each([
       ['alone', {}],
       ['beside a whole temporary', WHOLE_TEMPORARY],
+      ['beside a lock', { 'config/profiles.json.lock': '{}' }],
     ])(
       'a whole marker %s is refused, because a lost list leaves the same',
       (_name, files) => {

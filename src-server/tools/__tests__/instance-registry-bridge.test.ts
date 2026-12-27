@@ -17,7 +17,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import {
   readInstanceRegistry,
   resolveInstanceRegistryPath,
@@ -75,7 +75,8 @@ function legacyFixture(
       label: 'default',
       nodePath: '',
       platform: 'darwin',
-      repoPath: '/tmp/station-service',
+      // Absolute on the machine the test runs on, or it is no such file.
+      repoPath: resolve('/tmp/station-service'),
       serverPort: 3141,
       uiPort: 3000,
       unitPath: '',

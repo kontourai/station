@@ -61,6 +61,12 @@ afterEach(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
+/** Lays a lock as Station does: on Windows with its protection. */
+function layLock(path: string, contents: string): void {
+  writeFileSync(path, contents, { mode: 0o600 });
+  hardenWindowsPathsTrusted(runWindowsTrustCommand, [{ kind: 'file', path }]);
+}
+
 describe('shared saved Station store', () => {
   test('initializes and writes profiles when a fresh folder contains only regular OS metadata', () => {
     for (const name of ['.DS_Store', 'Thumbs.db', 'desktop.ini'])
@@ -381,7 +387,7 @@ describe('shared saved Station store', () => {
     );
     const birth = lookupProcessBirthFingerprint(process.pid);
     expect(birth).not.toBeNull();
-    writeFileSync(
+    layLock(
       genesisLock,
       JSON.stringify({
         schemaVersion: 2,
@@ -389,13 +395,7 @@ describe('shared saved Station store', () => {
         birth: `stale-${birth}`,
         createdAt: 0,
       }),
-      { mode: 0o600 },
     );
-    chmodSync(genesisLock, 0o600);
-    // As Station leaves its own locks; one with contents needs it on Windows.
-    hardenWindowsPathsTrusted(runWindowsTrustCommand, [
-      { kind: 'file', path: genesisLock },
-    ]);
 
     upsertProfile({
       name: 'stable-local',
@@ -640,14 +640,13 @@ describe('shared saved Station store', () => {
     upsertProfile({ name: 'seed', endpoint: 'https://seed.example.test' });
     const path = `${profilesPath()}.lock`;
     mkdirSync(join(home, 'config'), { recursive: true, mode: 0o700 });
-    writeFileSync(
+    layLock(
       path,
       `${JSON.stringify({
         schemaVersion: 1,
         pid: 999_999_999,
         createdAt: Date.now() - 5 * 60 * 1_000,
       })}\n`,
-      { mode: 0o600 },
     );
     upsertProfile({
       name: 'recovered',
@@ -662,7 +661,7 @@ describe('shared saved Station store', () => {
     upsertProfile({ name: 'seed', endpoint: 'https://seed.example.test' });
     const path = `${profilesPath()}.lock`;
     mkdirSync(join(home, 'config'), { recursive: true, mode: 0o700 });
-    writeFileSync(
+    layLock(
       path,
       `${JSON.stringify({
         schemaVersion: 2,
@@ -670,7 +669,6 @@ describe('shared saved Station store', () => {
         birth: 'dead-owner-birth',
         createdAt: Date.now(),
       })}\n`,
-      { mode: 0o600 },
     );
     upsertProfile({
       name: 'v2-recovered',
@@ -685,7 +683,7 @@ describe('shared saved Station store', () => {
     expect(birth).toBeTruthy();
     const path = `${profilesPath()}.lock`;
     mkdirSync(join(home, 'config'), { recursive: true, mode: 0o700 });
-    writeFileSync(
+    layLock(
       path,
       `${JSON.stringify({
         schemaVersion: 2,
@@ -693,7 +691,6 @@ describe('shared saved Station store', () => {
         birth,
         createdAt: Date.now(),
       })}\n`,
-      { mode: 0o600 },
     );
     const started = performance.now();
     expect(() =>
@@ -862,7 +859,7 @@ describe('shared saved Station store', () => {
     expect(birth).toBeTruthy();
     const path = `${profilesPath()}.lock`;
     mkdirSync(join(home, 'config'), { recursive: true, mode: 0o700 });
-    writeFileSync(
+    layLock(
       path,
       `${JSON.stringify({
         schemaVersion: 2,
@@ -870,7 +867,6 @@ describe('shared saved Station store', () => {
         birth: `${birth}-reused`,
         createdAt: Date.now(),
       })}\n`,
-      { mode: 0o600 },
     );
     upsertProfile({ name: 'reused', endpoint: 'https://reused.example.test' });
     expect(findProfile('reused')).toBeDefined();
@@ -915,8 +911,7 @@ describe('shared saved Station store', () => {
     upsertProfile({ name: 'seed', endpoint: 'https://seed.example.test' });
     const path = `${profilesPath()}.lock`;
     mkdirSync(join(home, 'config'), { recursive: true, mode: 0o700 });
-    writeFileSync(path, '{"schemaVersion":', { mode: 0o600 });
-    hardenWindowsPathsTrusted(runWindowsTrustCommand, [{ kind: 'file', path }]);
+    layLock(path, '{"schemaVersion":');
     const stale = new Date(Date.now() - 5 * 60 * 1_000);
     utimesSync(path, stale, stale);
     upsertProfile({
@@ -943,7 +938,7 @@ describe('shared saved Station store', () => {
     upsertProfile({ name: 'seed', endpoint: 'https://seed.example.test' });
     const path = `${profilesPath()}.lock`;
     mkdirSync(join(home, 'config'), { recursive: true, mode: 0o700 });
-    writeFileSync(path, '{', { mode: 0o600 });
+    layLock(path, '{');
     expect(() =>
       upsertProfile({ name: 'fresh', endpoint: 'https://fresh.example.test' }),
     ).toThrow(/store is busy/);
@@ -954,20 +949,18 @@ describe('shared saved Station store', () => {
     const path = `${profilesPath()}.lock`;
     const guard = `${path}.reclaim`;
     mkdirSync(join(home, 'config'), { recursive: true, mode: 0o700 });
-    writeFileSync(
+    layLock(
       path,
       `${JSON.stringify({
         schemaVersion: 1,
         pid: 999_999_999,
         createdAt: Date.now() - 5 * 60 * 1_000,
       })}\n`,
-      { mode: 0o600 },
     );
     // This represents another process that won the exclusive reclaimer slot.
-    writeFileSync(
+    layLock(
       guard,
       `${JSON.stringify({ schemaVersion: 1, pid: process.pid, createdAt: Date.now() })}\n`,
-      { mode: 0o600 },
     );
     expect(() =>
       upsertProfile({
@@ -992,14 +985,13 @@ describe('shared saved Station store', () => {
     const guard = `${path}.reclaim`;
     mkdirSync(join(home, 'config'), { recursive: true, mode: 0o700 });
     for (const candidate of [path, guard]) {
-      writeFileSync(
+      layLock(
         candidate,
         `${JSON.stringify({
           schemaVersion: 1,
           pid: 999_999_999,
           createdAt: Date.now() - 5 * 60 * 1_000,
         })}\n`,
-        { mode: 0o600 },
       );
     }
     upsertProfile({
