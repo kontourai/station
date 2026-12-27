@@ -199,7 +199,7 @@ test('failed acceptance retains the proposal and does not navigate', async () =>
   );
   fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
   expect((await screen.findByRole('alert')).textContent).toContain(
-    "The Task wasn't saved completely. Press Create Task again. You won't get a second one.",
+    "The Task wasn't saved completely. Press Create Task again and it won't be created twice.",
   );
   expect(screen.queryByText(/This chat goes on/)).toBeNull();
   expect(screen.getByText(proposal.title)).toBeTruthy();

@@ -389,7 +389,7 @@ export function describeTaskProposalFailure(error: unknown): string {
     )
       return error.message;
   }
-  return "The Task wasn't saved completely. Press Create Task again. You won't get a second one.";
+  return "The Task wasn't saved completely. Press Create Task again and it won't be created twice.";
 }
 
 const READ: StationFailureAction = { kind: 'read' };
