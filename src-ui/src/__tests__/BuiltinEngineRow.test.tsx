@@ -48,6 +48,11 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => scope,
 }));
 
+const navigate = vi.fn();
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate }),
+}));
+
 vi.mock('../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: statusData }),
 }));
@@ -206,6 +211,11 @@ describe('BuiltinEngineRow', () => {
     );
     expect(screen.getByText('Codex')).toBeTruthy();
     expect(screen.getByText('Not ready right now.')).toBeTruthy();
+    // Signed out and not installed need different things: its page says which.
+    fireEvent.click(screen.getByRole('link', { name: 'See what Codex needs' }));
+    expect(navigate).toHaveBeenLastCalledWith(
+      '/customize/engines/codex-engine-a',
+    );
   });
 
   test('a saved choice that is turned off shows Station and says why', () => {
@@ -221,6 +231,9 @@ describe('BuiltinEngineRow', () => {
     expect(screen.getByText('Station')).toBeTruthy();
     expect(
       screen.getByText('Your saved choice (Codex) is turned off.'),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'See what Codex needs' }),
     ).toBeTruthy();
   });
 
