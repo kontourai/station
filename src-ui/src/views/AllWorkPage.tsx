@@ -1,5 +1,4 @@
 import {
-  deriveTaskLane,
   TASK_BOARD_LANES,
   TASK_BOARD_SHELVES,
   taskBoardGroupLabel,
@@ -34,12 +33,7 @@ import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { isStationReadAccessRefusal } from '../lib/queryDefaults';
 import { relativeTimeFromIso } from '../utils/relativeTime';
 import { useProjectSearch } from './project-page/project-room-navigation';
-import {
-  currentExecution,
-  sessionsByChat,
-  sharedChats,
-  taskChatWork,
-} from './project-page/task-run-session';
+import { deriveTaskListActivity } from './project-page/task-list-activity';
 import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './AllWorkPage.css';
 
@@ -50,21 +44,9 @@ function workRows(
   tasks: TaskListRecord[],
   sessions?: OrchestrationSessionSummary[],
 ) {
-  const byId = new Map(sessions?.map((session) => [session.threadId, session]));
-  const chats = sessionsByChat(byId.values());
-  const shared = sharedChats(tasks);
-  return tasks
-    .map((task) => {
-      const sessionId = task.sessionId?.trim();
-      const session = sessionId ? currentExecution(byId, sessionId) : undefined;
-      const { board, waitingOnYou, rung, now } = deriveTaskLane({
-        task,
-        session,
-        chatWork: sessions
-          ? taskChatWork(task, byId, chats, shared)
-          : undefined,
-        pullRequests: undefined,
-      });
+  return deriveTaskListActivity(tasks, sessions)
+    .map(({ task, session, derivation }) => {
+      const { board, waitingOnYou, rung, now } = derivation;
       const agent =
         now && 'run' in now
           ? now.run.assignedAgentSlug

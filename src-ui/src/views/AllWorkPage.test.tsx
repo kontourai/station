@@ -35,6 +35,14 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
         lifecycleState: 'completed',
         provider: 'codex',
       },
+      {
+        threadId: 'editing',
+        conversationId: 'draft',
+        assignedAgentSlug: 'writer',
+        lifecycleState: 'running',
+        hasActiveTurn: true,
+        provider: 'codex',
+      },
     ],
   }),
 }));
@@ -219,6 +227,30 @@ test('the current run names the reviewer, with the assigned agent on a Task ques
   });
   expect(screen.getAllByRole('link')).toHaveLength(2);
   expect(within(review).getByText('Website')).toBeTruthy();
+});
+
+test('a second chat identifies the working agent only while it belongs to one Task', () => {
+  const entry = {
+    ...task('Review draft', 'blocked'),
+    workChatConversationIds: ['first', 'draft'],
+  };
+  data.tasks = [entry];
+  const { rerender } = render(<AllWorkPage />);
+  const review = () =>
+    within(screen.getByRole('link', { name: /Review draft/ }));
+  expect(review().getByRole('img', { name: 'Writer' })).toBeTruthy();
+
+  data.tasks = [
+    entry,
+    { ...task('Check sources'), workChatConversationIds: ['draft'] },
+  ];
+  rerender(<AllWorkPage />);
+  expect(review().queryByRole('img')).toBeNull();
+  expect(
+    within(screen.getByRole('link', { name: /Check sources/ })).queryByRole(
+      'img',
+    ),
+  ).toBeNull();
 });
 
 test('Choose a Project opens the empty Project’s Tasks with the new title ready', async () => {
