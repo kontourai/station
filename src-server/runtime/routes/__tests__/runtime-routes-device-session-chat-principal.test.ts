@@ -314,6 +314,7 @@ async function runEveryStep(
 }
 
 describe('device-session chat principal resolution over the REAL auth path (station#4518)', () => {
+  const makeTempDir = trackTempDirs();
   const directories: string[] = [];
   const searchCleanup: Array<() => Promise<void>> = [];
   afterEach(() =>
@@ -1323,8 +1324,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       ownerDeviceStanding: true,
     });
     const id = randomUUID();
-    const place = realpathSync(mkdtempSync(join(tmpdir(), 'clone-place-')));
-    directories.push(place);
+    const place = realpathSync(makeTempDir('clone-place-'));
     const attempt = (number: number) =>
       join(place, `.station-clone-${id}-${number}`);
     // Somebody's own folder that has just the name the next attempt would take.
@@ -3484,7 +3484,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
    * id must stay unreadable.
    */
   describe('formerly OS-alias session reads decide with the request principal (#2561)', () => {
-    const makeTempDir = trackTempDirs();
     // Production shares one personal conversation account across the
     // operator and approved devices (`personalConversationAccess`), so these
     // setups wire the real pairing store's membership. `stranger-owned`
