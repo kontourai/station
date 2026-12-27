@@ -308,7 +308,11 @@ resource destinations before its runtime cleanup. Longer custom roots
 must be shortened. This does not require changing the machine's long-path policy.
 Windows Nightly uses Tauri's per-user NSIS installer. The in-app updater
 passes `/UPDATE` to skip the uninstaller. The installer still downloads in
-full and checks disk space for a complete replacement. After installing the
+full and checks disk space for a complete replacement. Before it deletes
+anything, it waits up to 40 seconds for Station's own server to end, because
+Windows cannot replace the program the server runs in. If the server is still
+there, it offers Retry or Cancel and leaves the installed version as it was. A
+silent update exits with code 5 and starts that version again. After installing the
 new private Node, it checks the previous build's dependency digest. A changed
 or missing digest triggers replacement without a scan. For a matching digest,
 the new Node verifies paths and contents against the installer's SHA-256 digest. A match leaves `node_modules`
