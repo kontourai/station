@@ -4268,8 +4268,11 @@ tree kill, which ends the server without its drain. The request and the
 signal share one 40-second budget, and the whole stop of a supervised
 instance, its UI listener and the final check included, is bounded at about
 55 seconds, inside `station service run`'s 60-second shutdown deadline. A
-supervisor that never answers is killed within that; its core then exits
-through its closed IPC channel. An instance started
+supervisor that takes the request and says nothing for 5 seconds may only be
+busy: it is asked once more, with 10 seconds to answer, and one that answers
+then has the same time to finish as any other. When it is silent again, the
+command says "Station doesn't answer, ending it" and kills it; its core then
+exits through its closed IPC channel. An instance started
 directly (by an earlier CLI, or with `STATION_DIRECT_LAUNCH=1`) is stopped as
 before.
 
