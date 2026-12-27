@@ -10,13 +10,13 @@ foreach($g in '{0CCE922B-69AE-11D9-BED3-505054503030}','{0CCE922C-69AE-11D9-BED3
 New-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit' -Force | Out-Null
 Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit' ProcessCreationIncludeCmdLine_Enabled 1 -Type DWord
 wevtutil sl Security /ms:1073741824
-function Data($e) { $d=@{}; foreach($x in ([xml]$e.ToXml()).Event.EventData.Data){ $d[$x.Name]=$x.'#text' }; $d }
+function Details($e) { $d=@{}; foreach($x in ([xml]$e.ToXml()).Event.EventData.Data){ $d[$x.Name]=$x.'#text' }; $d }
 $rows=[Collections.Generic.List[object]]::new()
 function Count([string]$what,[string]$arguments,[int]$after=0) {
   $from=Get-Date; $log=Join-Path $Out "$($what -replace '[^a-z0-9]+','-').log"
   & $bash -c "./station $arguments" *> $log; $rc=$LASTEXITCODE; $sec=((Get-Date)-$from).TotalSeconds; if($after){ Start-Sleep $after }
-  $ends=@{}; foreach($e in Get-WinEvent -FilterHashtable @{LogName='Security';Id=4689;StartTime=$from} -ErrorAction SilentlyContinue){ $d=Data $e; if($d.ProcessName -match '\\powershell\.exe$'){ $ends[$d.ProcessId]=$e.TimeCreated } }
-  $list=@(Get-WinEvent -FilterHashtable @{LogName='Security';Id=4688;StartTime=$from} -ErrorAction SilentlyContinue | Sort-Object TimeCreated | ForEach-Object { $d=Data $_
+  $ends=@{}; foreach($e in Get-WinEvent -FilterHashtable @{LogName='Security';Id=4689;StartTime=$from} -ErrorAction SilentlyContinue){ $d=Details $e; if($d.ProcessName -match '\\powershell\.exe$'){ $ends[$d.ProcessId]=$e.TimeCreated } }
+  $list=@(Get-WinEvent -FilterHashtable @{LogName='Security';Id=4688;StartTime=$from} -ErrorAction SilentlyContinue | Sort-Object TimeCreated | ForEach-Object { $d=Details $_
     if($d.NewProcessName -match '\\powershell\.exe$'){ $why=[string]$d.CommandLine; if($why -match '-EncodedCommand\s+"?([A-Za-z0-9+/=]+)'){ try { $why=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Matches[1])) } catch {} }
       $task=''; if($why -match "FromBase64String\('([^']+)'\)"){ try { $task=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Matches[1])) } catch {} }
       [pscustomobject]@{ at=[math]::Round(($_.TimeCreated-$from).TotalSeconds,1); ms=$(if($ends[$d.NewProcessId]){[int]($ends[$d.NewProcessId]-$_.TimeCreated).TotalMilliseconds}else{$null}); parent=(Split-Path $d.ParentProcessName -Leaf); task=$(if($task){$task}else{$why -replace '\s+',' '}) } } })
