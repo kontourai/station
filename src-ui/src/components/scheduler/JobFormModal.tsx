@@ -488,7 +488,13 @@ export function JobFormModal({
   ]);
 
   const targetFromForm = (): SchedulerAutomationTarget | undefined => {
-    if (runIn === 'dedicated') return { kind: 'dedicated', agent: form.agent };
+    if (runIn === 'dedicated')
+      return {
+        // What this form doesn't show, such as its Project, stays as it is.
+        ...(job?.target?.kind === 'dedicated' ? targetOf(job) : {}),
+        kind: 'dedicated',
+        agent: form.agent,
+      };
     if (runIn === 'chat' && chatConversationId)
       return { kind: 'conversation', conversationId: chatConversationId };
     return undefined;
