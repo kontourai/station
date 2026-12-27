@@ -1,0 +1,7 @@
+{
+  "revision": "2fbec91cc45c486f1ed7299650c9a104eb03362a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked TerminalSessions.dispose through CommandProcess.terminateWindows and the Windows session guard. The command result is still reported to callers. Stop still requires ENDED and a successful guard exit. After natural release, Windows Job accounting can confirm cleanup even for a command that failed. Terminal authority, restart and journal behavior are unchanged.","inputs":["docs/architecture/module-map.md","scripts/windows-owned-guard.cs","src-server/services/terminal/__tests__/command-process.process.test.ts"]}
+  ]
+}
