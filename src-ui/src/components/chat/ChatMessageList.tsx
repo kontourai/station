@@ -1732,59 +1732,6 @@ function ChatMessageListComponent({
   // A projected open turn grows without a shell flush or message-count change.
   const tailContentLength = lastMessage?.content?.length ?? 0;
   const tailPartsLength = lastMessage?.contentParts?.length ?? 0;
-  // Spend only the new line's height from the space the floating pill
-  // just vacated. Do this before the normal pin, and only on the transition
-  // we saw here (never on reload or while reading further up).
-  const statusRoom = useRef<HTMLDivElement>(null);
-  const previousStop = useRef<string | undefined>(undefined);
-  const fitStoppedReply = useRef<(() => void) | undefined>(undefined);
-  const stopped =
-    lastMessage?.turnEnded === 'aborted' && lastMessage.turnId
-      ? JSON.stringify([activeSession.id, lastMessage.turnId])
-      : undefined;
-  useLayoutEffect(() => {
-    const previous = previousStop.current;
-    previousStop.current = stoppingTurnId
-      ? JSON.stringify([activeSession.id, stoppingTurnId])
-      : undefined;
-    const el = messagesContainerRef.current;
-    const room = statusRoom.current;
-    if (
-      !stopped ||
-      stopped !== previous ||
-      !el ||
-      !room ||
-      !el.clientHeight ||
-      isUserScrolledUpRef.current ||
-      readerHoldRef.current
-    )
-      return;
-    // Markdown can paint the final line after the turn ends. Allow the
-    // transcript's existing observer to fit that line before following it.
-    const width = el.clientWidth;
-    const height = el.clientHeight;
-    const fitFinalLine = () => {
-      if (
-        el.clientWidth !== width ||
-        el.clientHeight !== height ||
-        isUserScrolledUpRef.current ||
-        readerHoldRef.current
-      ) {
-        fitStoppedReply.current = undefined;
-        return;
-      }
-      const growth = el.scrollHeight - height - el.scrollTop;
-      if (growth <= 0) return;
-      fitStoppedReply.current = undefined;
-      room.style.setProperty('--stop-offset', `${-growth}px`);
-    };
-    fitStoppedReply.current = fitFinalLine;
-    fitFinalLine();
-    return () => {
-      fitStoppedReply.current = undefined;
-      room.style.removeProperty('--stop-offset');
-    };
-  }, [activeSession.id, stopped, stoppingTurnId, messagesContainerRef]);
   const pinToLatest = useCallback(() => {
     if (pinFrameRef.current !== undefined)
       cancelAnimationFrame(pinFrameRef.current);
@@ -2203,7 +2150,6 @@ function ChatMessageListComponent({
     const el = messagesContainerRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const onGrowth = () => {
-      fitStoppedReply.current?.();
       measureGrowth(el);
       // Hidden: no anchor to take (see the size observer above).
       if (el.clientHeight === 0) return;
@@ -3817,7 +3763,6 @@ function ChatMessageListComponent({
                 (chat.css shows it). A row of its own, not a pseudo-element,
                 so the tail-follow sees it come and go. */}
                 <div
-                  ref={statusRoom}
                   className="chat-messages__status-room"
                   aria-hidden="true"
                 />

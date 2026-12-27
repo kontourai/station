@@ -1294,6 +1294,20 @@ function MessageBubbleComponent({
       </button>
     ) : null;
   const plainAnswer = chatWorkspace && isAssistant && !sender;
+  // The projection appends a separate italic marker to a partial reply.
+  // Show it once in the space already kept for the answer's controls.
+  // Keep the original parts for copying and for the other transcript views.
+  const finalPart = msg.contentParts?.at(-1);
+  const canceled =
+    chatWorkspace &&
+    showReplySignature &&
+    msg.turnEnded === 'aborted' &&
+    (msg.contentParts?.length ?? 0) > 1 &&
+    finalPart?.type === 'text' &&
+    finalPart.content === `_${endedTurnMarker(msg)}_`;
+  const visibleParts = canceled
+    ? msg.contentParts?.slice(0, -1)
+    : msg.contentParts;
   const replySignature = showReplySignature && (
     <ReplySignature
       model={
@@ -1551,7 +1565,7 @@ function MessageBubbleComponent({
               sessionId={answerSessionId}
               contentParts={
                 sentCitations.length
-                  ? msg.contentParts?.map((part) =>
+                  ? visibleParts?.map((part) =>
                       part.type === 'text' && part.content
                         ? {
                             ...part,
@@ -1560,7 +1574,7 @@ function MessageBubbleComponent({
                         : part,
                     )
                   : taskProposal
-                    ? msg.contentParts?.map((part) =>
+                    ? visibleParts?.map((part) =>
                         part.type === 'text'
                           ? {
                               ...part,
@@ -1571,7 +1585,7 @@ function MessageBubbleComponent({
                             }
                           : part,
                       )
-                    : msg.contentParts
+                    : visibleParts
               }
               messageKey={anchorKey}
               pagedHistoryRowKey={
@@ -1744,6 +1758,11 @@ function MessageBubbleComponent({
               : undefined
           }
         >
+          {canceled && (
+            <span className="message__turn-outcome-label">
+              {endedTurnMarker(msg)}
+            </span>
+          )}
           {profileAvatar}
           {msg.role === 'user' ? userMessageMenu : turnActions}
           {rating}

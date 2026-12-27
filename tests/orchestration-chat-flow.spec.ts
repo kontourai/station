@@ -851,6 +851,11 @@ test.describe('Orchestration Chat Flow', () => {
           await expect(
             row.getByText('Canceled', { exact: true }),
           ).toBeVisible();
+          await expect(
+            row
+              .getByRole('group', { name: 'Message actions' })
+              .getByText('Canceled', { exact: true }),
+          ).toBeVisible();
           await expect(status).toHaveCount(0);
           await expect(
             row.getByRole('button', { name: 'Copy answer' }),
