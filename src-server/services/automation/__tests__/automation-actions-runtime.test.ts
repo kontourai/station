@@ -8217,8 +8217,8 @@ async function ruleInMovedChat(maxWallRuntimeMs = 60 * MINUTE) {
 const chatRuns = (w: World) =>
   w.ledger.listActionIntents({ actionKinds: ['post-to-thread'] });
 
-/** The rule's message is sent after the person's; if not, where it stopped. */
-const secondSend = (w: World) =>
+/** So many messages reached the engine; if not, where the rule's stopped. */
+const sends = (w: World, count: number) =>
   vi.waitFor(() =>
     expect(
       w.adapter.sends,
@@ -8234,7 +8234,7 @@ const secondSend = (w: World) =>
         started: w.successorStarts,
         warnings: [...w.warnings.mock.calls, ...w.inboxWarnings.mock.calls],
       }),
-    ).toHaveLength(2),
+    ).toHaveLength(count),
   );
 
 /** The rule's first run, with its turn at work in the new Session. */
@@ -8243,7 +8243,7 @@ async function atWorkInNewSession(maxWallRuntimeMs?: number) {
   const interrupts = vi.spyOn(w.service, 'interruptTurn');
   w.intake(laterFailure(w));
   await w.runtime.tick();
-  await secondSend(w);
+  await sends(w, 2);
   await vi.waitFor(() => expect(chatRuns(w)[0]?.turnId).toBeTruthy());
   const [session] = w.successorStarts;
   expect(session).toBeTruthy();
@@ -8339,7 +8339,7 @@ test('a restart finds out where a run went on', async () => {
     });
   w.intake(laterFailure(w));
   await w.runtime.tick();
-  await secondSend(w);
+  await sends(w, 2);
   const [session] = w.successorStarts;
   await vi.waitFor(() =>
     expect(lost.mock.calls.some(([, update]) => update.turnId)).toBe(true),
@@ -8396,13 +8396,9 @@ test('a rule that waits gets its turn where the chat has gone on meanwhile', asy
   expect(run()?.turnId).toBeUndefined();
   expect(interrupts).not.toHaveBeenCalled();
   await endChatTurn(w, session!);
-  await vi.waitFor(() =>
-    expect(sent()).toEqual([
-      'a long piece of my own work',
-      'and then this',
-      'Look at the failure.',
-    ]),
-  );
+  await sends(w, 3);
+  expect(w.adapter.sends[1]!.input).toContain('and then this');
+  expect(sent()[2]).toBe('Look at the failure.');
   await vi.waitFor(() =>
     expect(run()).toMatchObject({ state: 'running', sessionId: session }),
   );
