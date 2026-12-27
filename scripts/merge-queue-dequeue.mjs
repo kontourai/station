@@ -815,6 +815,10 @@ async function verifyRequiredChecks(
   for (const { context, integration_id: appId } of required) {
     const checks = checkRuns.filter((check) => check.name === context);
     const status = statuses.statuses.filter((item) => item.context === context);
+    // GitHub creates a summary check only once the jobs it waits for are done,
+    // so a Mac lost early is dropped before that check exists. It cannot have
+    // failed, and the new merge group must still pass every required check.
+    if (context !== IOS_JOB && checks.length + status.length === 0) continue;
     requireRetry(
       checks.length + status.length === 1,
       'required-check-evidence',

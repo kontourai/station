@@ -638,7 +638,6 @@ function FirstRunHome() {
         found={found}
         onAddProject={vi.fn()}
         onConnectElse={vi.fn()}
-        onSetUpEngine={vi.fn()}
       />
     </FirstRunStartProvider>
   );

@@ -2,6 +2,59 @@
 
 Nightly publications record what changed since the previous ship on that channel. This page is generated from the [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md). It lists up to 8 of the newest slices that carry a changelog. One slice covers every channel that shipped the same commit with the same feature and fix lines. The ledger keeps the gate result, the workflow run, and every older row.
 
+## 2026-12-27
+
+Nightly npm package `0.13.0-nightly.20261227.52119258840`
+
+[`18f8ae3`](https://github.com/kontourai/station/commit/18f8ae3ca0eac90d01ee57566e4ea8c30f3a11f3)
+
+This slice records workflow and maintenance changes. The [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md) keeps the full row.
+
+## 2026-12-27
+
+Nightly desktop `0.2.0-nightly.20261227.1` · Nightly for Android `0.2.0-nightly.20261227.1`
+
+[`dcc0da7`](https://github.com/kontourai/station/commit/dcc0da7708729b441e5e19bf2d3483d22c8ce93b)
+
+### Features
+
+- [#7101](https://github.com/kontourai/station/pull/7101) feat: from the first message to the first answer, a Task card in the chat, and even spacing everywhere
+- [#7079](https://github.com/kontourai/station/pull/7079) feat: a left panel of places and Projects, tools in the chat's own folder, and Projects that are always complete
+
+### Fixes
+
+- [#6926](https://github.com/kontourai/station/pull/6926) fix(ci): photograph the full Gallery in two parallel parts
+- [#7098](https://github.com/kontourai/station/pull/7098) fix(ci): select plugin route and Discover tests for bundled catalog changes
+- [#7099](https://github.com/kontourai/station/pull/7099) fix(ci): space heavy check starts across Mac queues
+- [#7097](https://github.com/kontourai/station/pull/7097) fix(ci): keep heavy checks queued under Mac load or memory pressure
+
+## 2026-12-27
+
+Nightly npm package `0.13.0-nightly.20261227.52069701499`
+
+[`dcc0da7`](https://github.com/kontourai/station/commit/dcc0da7708729b441e5e19bf2d3483d22c8ce93b)
+
+### Features
+
+- [#7101](https://github.com/kontourai/station/pull/7101) feat: from the first message to the first answer, a Task card in the chat, and even spacing everywhere
+
+## 2026-12-27
+
+Nightly npm package `0.13.0-nightly.20261227.52029003497`
+
+[`88eaa43`](https://github.com/kontourai/station/commit/88eaa4313789c6a89cb30d806b8481aedd641c0f)
+
+### Features
+
+- [#7079](https://github.com/kontourai/station/pull/7079) feat: a left panel of places and Projects, tools in the chat's own folder, and Projects that are always complete
+
+### Fixes
+
+- [#6926](https://github.com/kontourai/station/pull/6926) fix(ci): photograph the full Gallery in two parallel parts
+- [#7098](https://github.com/kontourai/station/pull/7098) fix(ci): select plugin route and Discover tests for bundled catalog changes
+- [#7099](https://github.com/kontourai/station/pull/7099) fix(ci): space heavy check starts across Mac queues
+- [#7097](https://github.com/kontourai/station/pull/7097) fix(ci): keep heavy checks queued under Mac load or memory pressure
+
 ## 2026-12-26
 
 Nightly desktop `0.2.0-nightly.20261226.1` · Nightly for Android `0.2.0-nightly.20261226.1`
@@ -54,53 +107,6 @@ Nightly npm package `0.13.0-nightly.20261226.51935722478`
 Nightly desktop `0.2.0-nightly.20261225.3` · Nightly for Android `0.2.0-nightly.20261225.3`
 
 [`45c7914`](https://github.com/kontourai/station/commit/45c7914a65b9efc11cc3be6c6c4af2d07b99df10)
-
-### Features
-
-- [#7076](https://github.com/kontourai/station/pull/7076) feat: sign in again right in the chat, ask agents after a lock, and search whole answers
-- [#7048](https://github.com/kontourai/station/pull/7048) feat(projects): delete everything a Project left in Station, and say so first
-- [#7016](https://github.com/kontourai/station/pull/7016) feat(ui): give times, dates and long lists Station's own fields
-
-### Fixes
-
-- [#7075](https://github.com/kontourai/station/pull/7075) fix: start after a hard stop, stop cleanly, and name wrong command options
-- [#6984](https://github.com/kontourai/station/pull/6984) fix(ui): say an outage once, keep the message and load fewer styles at the start
-- [#7060](https://github.com/kontourai/station/pull/7060) fix(chat): send messages also when git is missing or failing
-- [#7049](https://github.com/kontourai/station/pull/7049) fix(chat): open the chat itself from a docked Project chat, not an empty one
-- [#7046](https://github.com/kontourai/station/pull/7046) fix(automations): say what an automation needs from you, and let you fix it there
-- [#7059](https://github.com/kontourai/station/pull/7059) fix(chat): keep the dock's New chat when you go to another page
-- [#7054](https://github.com/kontourai/station/pull/7054) fix(typecheck): check from scratch, so that no stored result can hide an error
-- [#7001](https://github.com/kontourai/station/pull/7001) fix(update): protect your data after a failed update
-
-## 2026-12-25
-
-Nightly npm package `0.13.0-nightly.20261225.51862472238`
-
-[`45c7914`](https://github.com/kontourai/station/commit/45c7914a65b9efc11cc3be6c6c4af2d07b99df10)
-
-This slice records workflow and maintenance changes. The [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md) keeps the full row.
-
-## 2026-12-25
-
-Nightly npm package `0.13.0-nightly.20261225.51825335235`
-
-[`e07e2f7`](https://github.com/kontourai/station/commit/e07e2f7aa93033080666ee033dac4d92188d316a)
-
-This slice records workflow and maintenance changes. The [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md) keeps the full row.
-
-## 2026-12-25
-
-Nightly npm package `0.13.0-nightly.20261225.51794216854`
-
-[`43011ab`](https://github.com/kontourai/station/commit/43011ab6411959fbc61b7677fa07f269c6f9d46d)
-
-This slice records workflow and maintenance changes. The [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md) keeps the full row.
-
-## 2026-12-25
-
-Nightly npm package `0.13.0-nightly.20261225.51775184807`
-
-[`c1acc8c`](https://github.com/kontourai/station/commit/c1acc8cf7969611899cb15feb0e91078cb046567)
 
 ### Features
 

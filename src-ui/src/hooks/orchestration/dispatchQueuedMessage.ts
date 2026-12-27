@@ -1,3 +1,4 @@
+import { WRITTEN_FOR_SOMEBODY_ELSE_CODE } from '@kontourai/station-contracts/application-session';
 import { CONTINUATION_WORKSPACE_REFUSAL_CODES } from '@kontourai/station-contracts/execution-target';
 import {
   CLIENT_TURN_IN_FLIGHT_CODE,
@@ -53,6 +54,8 @@ const PROVIDER_REJECTION_CODES: ReadonlySet<string> = new Set([
 const RETRYABLE_REJECTION_CODES: ReadonlySet<string> = new Set([
   RESOURCE_ENGINE_START_CAPACITY_CODE,
   ADOPTION_CONTINUATION_IN_PROGRESS_CODE,
+  // Somebody else is signed in: these words stay with who wrote them.
+  WRITTEN_FOR_SOMEBODY_ELSE_CODE,
   // A direct conversation can be lazily bound when its queued follow-up is
   // retried. Dropping the message here discarded the only user-owned copy
   // before that binding could happen.

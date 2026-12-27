@@ -2,6 +2,7 @@ import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { runAccountOperation } from '@kontourai/station-sdk/account-authentication';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { useState } from 'react';
+import { announceAccountChange } from '../lib/accountChange';
 import { userFacingErrorMessage } from '../utils/errorText';
 import { Button } from './Button';
 import { ErrorState } from './state';
@@ -33,6 +34,7 @@ export function AccountIdentityConflict({
       setError(userFacingErrorMessage(cause));
     } finally {
       setPending(false);
+      announceAccountChange();
     }
   }
   return (

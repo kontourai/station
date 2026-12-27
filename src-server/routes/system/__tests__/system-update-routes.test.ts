@@ -9,6 +9,7 @@ import type {
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
   systemOps: { add: vi.fn() },
@@ -55,6 +56,7 @@ const {
   writeSelfUpdateRestartRecord,
 } = await import('../self-update-restart-state.js');
 
+const trackedHome = trackTempDirs();
 const SHA = 'a'.repeat(40);
 const OTHER_SHA = 'b'.repeat(40);
 
@@ -307,6 +309,42 @@ describe('GET /core-update on a source checkout (AC4)', () => {
       technicalDetail: null,
       selfUpdateUnavailableReason: null,
     });
+  });
+
+  test('names the copies a failed update left, however Station was installed', async () => {
+    const home = trackedHome('station-update-kept-');
+    const kept = joinPath(home, 'service', 'kept-data');
+    mkdirSync(joinPath(kept, 'an-update'), { recursive: true });
+    writeFileSync(joinPath(kept, 'an-update', 'earlier'), 'older data');
+    vi.stubEnv('STATION_HOME', home);
+    const owner = new Request('http://station.test/core-update');
+    setRuntimeAuthenticatedRequestPrincipal(owner, {
+      source: 'bearer',
+      credential: 'fixture-operator',
+      authority: 'operator-credential',
+    });
+    vi.mocked(execGit).mockRejectedValue(new Error('offline'));
+    try {
+      for (const provenance of [
+        {
+          installKind: 'source-checkout',
+          gitRoot: '/repo',
+          branch: 'main',
+          sha: 'abc1234',
+        },
+        bundleProvenance,
+      ]) {
+        vi.mocked(resolveInstallProvenance).mockReturnValue(
+          provenance as never,
+        );
+        expect(
+          await json(await createApp().request(owner)),
+          provenance.installKind,
+        ).toMatchObject({ keptHomeData: { path: kept, bytes: 10 } });
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   test('a failed comparison keeps its identity and discloses the caught diagnostic', async () => {

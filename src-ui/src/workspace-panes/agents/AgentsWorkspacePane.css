@@ -48,7 +48,7 @@
   flex-wrap: wrap;
   gap: var(--k-space-1) var(--k-space-3);
   margin: 0;
-  padding: var(--k-space-2) var(--k-space-2) 0;
+  padding: var(--k-space-2) var(--k-space-1) 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }

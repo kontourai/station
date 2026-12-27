@@ -7,8 +7,8 @@
   align-items: flex-end;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2, 8px);
-  padding: var(--space-2, 8px);
+  gap: var(--k-space-2);
+  padding: var(--k-space-2);
 }
 
 .browser-launcher__label {
@@ -17,7 +17,7 @@
   flex: 1 1 14rem;
   flex-direction: column;
   font-size: var(--k-text-sm);
-  gap: var(--space-1, 4px);
+  gap: var(--k-space-1);
   min-width: 0;
 }
 
@@ -28,7 +28,7 @@
   color: var(--text-primary);
   font: inherit;
   min-height: 44px;
-  padding: 0 var(--space-2, 8px);
+  padding: 0 var(--k-space-2);
 }
 
 .browser-launcher__open {

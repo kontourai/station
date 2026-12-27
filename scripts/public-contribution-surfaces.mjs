@@ -58,6 +58,9 @@ export const TRUST_ROOTS = Object.freeze([
   'scripts/verify-release-checksums.sh',
   'schemas/release-artifact-manifest.schema.json',
   'src-desktop/tauri.conf.json',
+  // Everybody who installs runs these from `main`, without a release between.
+  'install.sh',
+  'install.ps1',
 ]);
 
 const REQUIRED_CONTACTS = new Map([

@@ -41,6 +41,8 @@ what changed, it runs the spec. The `extended` suite always does.
 `engine-sign-in-expired` is listed the same way, for the files that recognise,
 show and mend an engine's expired sign-in. It starts a Station of its own with a
 stand-in Claude Code program, so it reaches no provider, account or keychain.
+`first-start` does the same for Home's first run, with a stand-in installer: from
+nothing installed to the first answer.
 
 A spec that needs a signed-in account (`requiresAccount`) cannot be in either
 list. The manifest check refuses it, so a changed file never starts real turns.

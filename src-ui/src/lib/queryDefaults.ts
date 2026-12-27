@@ -26,12 +26,16 @@ function isSaturatedTransportError(error: unknown): boolean {
 
 /**
  * `retry: 1` semantics — one retry after the first failure — except for a
- * saturated transport, which is not retried at all.
+ * saturated transport, which is not retried at all, and a Station too busy to
+ * check sign-ins, which is asked five more times over about half a minute.
  */
 function stationDefaultQueryRetry(
   failureCount: number,
   error: unknown,
 ): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  // The Station could not check a sign-in yet. It has not refused anyone.
+  if (code === 'authentication_unavailable') return failureCount < 5;
   return failureCount < 1 && !isSaturatedTransportError(error);
 }
 

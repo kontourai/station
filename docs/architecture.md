@@ -179,6 +179,7 @@ These are navigation entry points, not an exhaustive inventory:
 | MCP connection and tool adaptation | `src-server/runtime/mcp/mcp-manager.ts`; shared connections: `src-server/runtime/mcp/tool-server-connections.ts` | [Plugin and tool contracts](guides/plugins.md) |
 | Agent configuration | `src-server/services/agents/agent-service.ts`, `src-server/domain/config-loader.ts` | [Agent guide](guides/agent-configuration.md) |
 | Scheduling | `src-server/services/scheduling/scheduler-service.ts` | [Scheduler ledger](architecture/module-map.md#schedulerledger-and-builtinscheduler) |
+| Keeping the computer awake | `src-server/services/power/keep-awake.ts` | [KeepAwake](architecture/module-map.md#keepawake) |
 | Browser sessions and streamed input | `src-server/services/browser/browser-service.ts`, `src-server/services/live-surface/registry.ts` | [Browser workspace](guides/browser-workspace.md) |
 | Knowledge source and derived indexes | `src-server/knowledge-store/`, `src-server/knowledge-index/` | [Knowledge guide](guides/knowledge.md) |
 | Monitoring observations | `src-server/monitoring/emitter.ts` | [Monitoring](guides/monitoring.md) |

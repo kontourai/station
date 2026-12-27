@@ -590,7 +590,8 @@ default, then the Station's, without the Project layer; the composer shows the
 same.
 
 "Last used" is what a successful start recorded
-(`<home>/project-chat-last-used.json`, per Project id and person); a failed
+(`<home>/project-chat-last-used.json`, per Project id and person: the Agent, its
+model and the approval mode); a failed
 start records nothing. Only a person's own interactive chat records or
 inherits it: the `/chat` route marks a request as one unless it may be an
 agent's, comes from a paired Station's delegation credential, carries a
@@ -603,7 +604,8 @@ that would exceed its 512 KiB bound drops the oldest entries first.
 
 `GET /api/projects/:slug/chat-defaults` returns the caller's
 `ProjectChatDefaultsView`: both selections, the recorded models (newest first,
-one per Agent), the recorded approval mode, and `approvalMode.resolved`, the
+one per Agent), `lastAgent` (the Agent they last started a chat with there, so
+every device offers the same one), the recorded approval mode, and `approvalMode.resolved`, the
 Project layer resolved for the caller, with `fallback: 'no-history'` or
 `'full-access-not-granted'` when `last-used` could not supply it. A shared
 member admitted to the Project reads it too, with only their own values,
@@ -687,7 +689,11 @@ many of them other people wrote, the chats that began when an agent was asked
 in a channel (they stay, and are part of the chat count), and the people who
 lose access. It names copies on other Stations, which can't be deleted from
 here. `workRecords` says whether there are reviews, proposed changes or Factory
-runs, `keeps.checkout` whether there is a checkout, and `guests` lists folders of
+runs. `keeps.checkout` is `repository`, `folder` for a folder without one, or
+`false`. `keeps.schedules` is how many schedules work in the Project without
+belonging to it. `keeps.olderCopies` says whether a failed update left copies of
+older data that can still contain the Project: `in-updates` when Updates shows
+the asker where they are, `somewhere` when it doesn't, or `false`. `guests` lists folders of
 something else inside the Project's own. Documents of a category kept in a
 repository or a chosen folder stay and are not counted, unless their only text is
 in the search index, which goes. A count that can't be
@@ -928,6 +934,29 @@ and `open_factory_unavailable` (503). Runs are stored in
 `canceled` when canceled. Shapes and parsers are in
 `@kontourai/station-contracts/open-factory-run`; the operator journey is in
 [Factory runs](../user/settings.md#factory-runs-rehearsal).
+
+## Project short names
+
+`POST /api/projects` takes an optional `slug`, the Project's short name. Without
+one, Station makes it from the name and takes the next free one, such as
+`pier-2`. With `slugFromName: true` a given `slug` is treated the same way,
+except that a living Project with it still answers 409. Otherwise a `slug` that is
+used answers 409 with `{ takenSlug, suggestedSlug }`.
+
+A short name is used while a Project has it, or while something that stayed after
+a Project's deletion names it: Tasks, chats, agents, automations, webhooks,
+schedules that work in it, rules, proposed changes, reviews, or files in the work
+folder Station made for it. Upper and lower case are the same. The refusal doesn't
+say what uses it.
+
+If one of these places can't be read, no name is known to be free. A name made
+from the Project's name then ends in random letters, and a given `slug` answers
+409 with the code `project_short_name_unknown`. Station's log says what can't be
+read.
+
+`POST /api/projects/attach` refuses in the same way. A setup bundle reports a
+conflict instead; with `takeBack: true` it brings the Project back under its old
+short name, with everything that still names it.
 
 ## Durable Project creation
 
@@ -1496,7 +1525,9 @@ The run console exposes `display_diagnostics` beside a recorded gate outcome.
 The projection carries expectation identifiers, available reason text and
 bounded gap messages. Historical outcomes can omit diagnostics. A session
 completion check that finds the run already complete emits `not-evaluated`
-instead of claiming a fresh pass.
+instead of claiming a fresh pass. One case differs: if that session was held at
+a gate whose exception was accepted since, it emits the `pass` Flow recorded for
+that gate.
 
 ## Integration capability status and Task write-back
 
@@ -1578,7 +1609,7 @@ this route and the SDK. Station ignores any saved `chat-apps` choice in
 `POST /api/tasks` accepts an optional `shapingSource: { sessionId, turnId }`
 when a person accepts a chat proposal. The normal `title` carries the proposal title; `description`
 carries the Goal sentence, and `proposalBrief` carries the accepted markdown for the shared Task document. Station requires an authorized, normally completed
-assistant turn in the same Project (or a conversation without a Project), parses its `station-task-proposal` block using the shared contract, and requires an exact title, Goal and brief match. Inline edits are not supported; mismatches return 409 before creation. A brief longer than a Task document can hold (about 5,400 characters of plain text, against the 12,000-character proposal limit) returns 413 `task-document-full` before creation. Proposal seeding retains a replaceable revision candidate and does not consume the Station-wide receipt ledger. A full ledger therefore does not prevent Task creation or brief seeding. Missing document authority/runtime availability returns 503 before creation. Station then commits the Task and its `spawned_session` link together. Reaccepting the
+assistant turn in the same Project (or a conversation without a Project), parses its `station-task-proposal` block using the shared contract, and requires an exact title, Goal and brief match. Inline edits are not supported; mismatches return 409 before creation. A brief longer than a Task document can hold (about 5,400 characters of plain text, against the 12,000-character proposal limit) returns 413 `task-document-full` before creation. Proposal seeding retains a replaceable revision candidate and does not consume the Station-wide receipt ledger. A full ledger therefore does not prevent Task creation or brief seeding. Missing document authority/runtime availability returns 503 before creation. Station then commits the Task and its `spawned_session` link together. When the chat belongs to the Task's Project and the person may read it, the same save links it as a work chat, as `POST /api/tasks/:taskId/work-chats` does: `DELETE` on that route takes it out again, a later acceptance of the same source does not restore it, and other readers see it only if they may read the chat. Reaccepting the
 same source returns the existing Task; acceptance leaves `sessionId` and `agentId` unset. The user-sourced link records `shapingTurnId`, and `proposalBriefSaved: true` only after successful seeding. Changing its destination Project is
 refused. This is Station proposal acceptance, not a Builder Kit gate receipt. Seeding uses the room runtime's human edit-plan/batch authority. Station repeats a seed that finds the document unavailable twice, after 0.3 and 1.2 seconds. If it stays unavailable, the response is 503 with a recovery message after the Task and Session link have persisted; retrying the same source reuses that Task and seeds only an empty document. Concurrent accepts that commit the matching brief both succeed. A successful response is returned after seeding. This is recoverable creation across the graph and document stores, not a cross-store transaction.
 
@@ -4979,9 +5010,9 @@ The [route](../../src-server/routes/system/config.ts) records
 `AppConfig.newChatDefault`, the Agent new chats on this Station start with when
 nothing closer names one (`GET /config/app` reports it). The body has exactly
 `agent`, a clean Agent id, and `reason`: `first-signed-in` when Station picks
-the first engine whose sign-in it has verified, in the fixed order Claude Code,
-Codex, other engines by id (never Station's own engine); `chosen` when a
-person picks it. A
+the only engine that is ready, once it has verified its sign-in (never
+Station's own engine); `chosen` when a
+person picks it, in settings or because Station asked. A
 `first-signed-in` record is written only while none exists, checked inside the
 serialized config write: a later one answers 409 with the default that stands
 in `data`, and nothing changes. `chosen` always replaces it. A malformed body
@@ -6855,7 +6886,7 @@ Responses for a producer token:
 | `401` | `authentication_required` | No credential, an unknown or revoked token, or a credential in the query string |
 | `403` | `telemetry_producer_expired` | The token passed its expiry |
 | `403` | `telemetry_producer_remote_not_allowed` | The sender is not on this machine and the token was not created with remote access |
-| `429` | `authentication_rate_limited` | Too many unknown tokens (or query-string credentials) from this address; `Retry-After` says when to try again. A recognized token sent as a bearer is not counted |
+| `429` | `authentication_rate_limited` | Too many unknown tokens (or query-string credentials) from this address; `Retry-After` says when to try again. A recognized token sent as a bearer is not counted. A Device, browser session, delegation or relay alias this Station withdrew (revoked, expired, or signed out by managed policy) has its own allowance of 120 a minute, apart from the address |
 | `413`, `429` | `rate_limited` (429) | The ordinary per-credential body and rate budgets; `429` carries `Retry-After` |
 | `503` | `telemetry_producers_unavailable` | The token file is unsafe or unreadable; no token is admitted. Restore it to an owner-only (`0600`) regular file, or delete `<home>/security/telemetry-producers.json` (all tokens are lost) and create the producers again. A file written by an earlier build of this feature, before tokens recorded an owner, reads as unreadable and needs the same remedy |
 
@@ -8673,7 +8704,11 @@ sees jobs for conversations they can read, plus untargeted jobs. Project jobs
 require a person with current Project `view` or Station operator access.
 The same gate applies to their run records, including SSE and RunService
 projections. A Project run recorded with `runTarget: null` needs only that
-gate. Older runs without a recorded `runTarget` also require owner access. Run-derived fields are withheld if the job has unreadable runs. Provider read failures
+gate. Older runs without a recorded `runTarget` also require owner access. If one of
+the job's own runs is unreadable, `recentOutcomes` gives it as `unknown` (and is
+absent when none is readable), `lastRun` is present only when the newest run is
+readable, and the other run-derived fields are withheld. Runs of a deleted job
+of the same name never count. Provider read failures
 propagate rather than becoming a fabricated empty schedule.
 
 ### Get Scheduler Stats
@@ -9377,6 +9412,16 @@ and has not settled: `pending` ones (retried with backoff, with
 is separate from enforcement state; see
 [Linux service workload budgets](../guides/development.md#linux-service-workload-budgets)
 for platform scope and admission behavior.
+
+### Keep awake
+
+`GET /api/system/keep-awake` returns `KeepAwakeStatus`
+(`@kontourai/station-contracts/system-status`): the `state` (`awake`, `idle`,
+`off`, `battery`, `starting` or `unavailable`), the running `work` as counts of
+`chats`, `automations` and `jobs`, the `batteryFloorPercent`, the computer's
+own `battery` when it has one, and its `platform`. It names no chat. Paired
+devices can read it. Hosted Stations and older hosts answer 404.
+[KeepAwake](../../src-server/services/power/keep-awake.ts) owns it.
 
 ### Workload Budgets
 
@@ -10762,7 +10807,8 @@ endpoint. See [Provider honesty](../decisions/provider-honesty.md).
 `GET|POST|DELETE /api/connections/agent/:id/account-login?profileRef=<ref>` requires
 `engine:login`, a verified operator, or, for the default account only, the person
 at the host (a saved profile is refused for the person at the host in the
-handler, on every method). A saved profile signs in under its own config home. Omit the reference to sign in the default
+handler, on every method). A saved profile signs in under its own config home,
+without any engine credential Station inherited from its shell. Omit the reference to sign in the default
 account of Claude Code or Codex (Muse keeps its own sign-in): the login runs the
 program Station resolves for the engine, under Station's own scrubbed
 environment plus the credential namespace Station derives (the engine's own
@@ -12374,8 +12420,8 @@ require a current operator principal and return the standard
 | Method and path | JSON request | Response data |
 | --- | --- | --- |
 | `POST /api/setup-bundles/export` | `{ name, description?, projects?, agents?, skills?, schedules? }` with arrays of names | Portable v1 bundle |
-| `POST /api/setup-bundles/preview` | `{ bundle, conflictPolicy? }` | `digest`, ordered `entries`, and `warnings` |
-| `POST /api/setup-bundles/import` | `{ bundle, conflictPolicy?, expectedPlanDigest? }` | The current plan, `completed` writes, and `complete` |
+| `POST /api/setup-bundles/preview` | `{ bundle, conflictPolicy?, takeBack? }` | `digest`, ordered `entries`, and `warnings` |
+| `POST /api/setup-bundles/import` | `{ bundle, conflictPolicy?, takeBack?, expectedPlanDigest? }` | The current plan, `completed` writes, and `complete` |
 
 The request limit is 1 MiB. `conflictPolicy` defaults to `skip`. An import
 with plan conflicts, a mismatched expected digest, or an interrupted batch

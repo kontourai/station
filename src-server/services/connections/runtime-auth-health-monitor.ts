@@ -58,7 +58,17 @@ interface RuntimeAuthHealthMonitorOptions {
   persistPath?: string;
   /** The account key a chat recorded when it started (`usageAccountKey`). */
   accountKeyOf?: (threadId: string) => string | undefined;
+  /**
+   * When the engine's own login was last written. A login written after the
+   * refusal is a sign-in made outside Station, so nobody has to tell it.
+   */
+  loginChangedAt?: (engine: EngineId) => Promise<Date | undefined>;
 }
+
+/** How often, at most, a refused engine's own login is looked at. */
+const OUTSIDE_SIGN_IN_LOOK_MS = 10_000;
+/** An engine may rewrite its login as it is refused; a person takes longer. */
+const REFUSAL_REWRITE_MS = 5_000;
 
 class RuntimeAuthHealthTimingError extends Error {
   constructor(message: string) {
@@ -423,6 +433,7 @@ export class RuntimeAuthHealthMonitor {
     RuntimeAuthenticationFailure
   >();
   private readonly workingSince = new Map<AccountKey, string>();
+  private readonly nextOutsideLook = new Map<AccountKey, number>();
   /** Persisted across an expired window; only proven recovery resets it. */
   private readonly failureStreaks = new Map<EngineId, number>();
   private readonly expiryTimers = new Map<
@@ -505,7 +516,39 @@ export class RuntimeAuthHealthMonitor {
     engine: EngineId,
     accountRef?: string | null,
   ): string | undefined {
-    return this.workingSince.get(accountKey(engine, accountRef));
+    const account = accountKey(engine, accountRef);
+    const since = this.workingSince.get(account);
+    if (!since) this.lookForOutsideSignIn(account);
+    return since;
+  }
+
+  /**
+   * Whoever shows a refusal asks here, so the look happens only while somebody
+   * sees it. The answer arrives with the health event.
+   */
+  private lookForOutsideSignIn(engine: AccountKey): void {
+    const { loginChangedAt } = this.options;
+    // A saved account is signed in through Station only.
+    if (!loginChangedAt || engine.includes('#')) return;
+    const refused = this.getFailure(engine);
+    if (!refused || refused.signedInAgainAt) return;
+    const now = this.readMonotonicNow();
+    if (now < (this.nextOutsideLook.get(engine) ?? 0)) return;
+    this.nextOutsideLook.set(engine, now + OUTSIDE_SIGN_IN_LOOK_MS);
+    void loginChangedAt(engine).then(
+      (at) => {
+        const open = this.disposed ? null : this.getFailure(engine);
+        if (
+          at &&
+          open &&
+          !open.signedInAgainAt &&
+          at.getTime() > Date.parse(open.observedAt) + REFUSAL_REWRITE_MS
+        )
+          this.noteSignedInAgain(engine);
+      },
+      (error) =>
+        logger.warn('Could not look for a new sign-in', { engine, error }),
+    );
   }
 
   /**
@@ -632,7 +675,10 @@ export class RuntimeAuthHealthMonitor {
     provider: EngineId;
     threadId: string;
   }): string | undefined {
-    return this.workingSince.get(this.accountOf(chat));
+    const account = this.accountOf(chat);
+    const since = this.workingSince.get(account);
+    if (!since) this.lookForOutsideSignIn(account);
+    return since;
   }
 
   private accountOf({

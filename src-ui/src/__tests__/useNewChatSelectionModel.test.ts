@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest';
 import {
   acpCatalogModelOptions,
   firstStartableAgentSlug,
+  projectAgentOrder,
   resolveProviderManagedAgentConnectionId,
   stationEligibleModels,
 } from '../hooks/useNewChatSelectionModel';
@@ -180,6 +181,26 @@ describe('firstStartableAgentSlug', () => {
     expect(firstStartableAgentSlug(agents, ['muse', undefined, 'claude'])).toBe(
       'claude',
     );
+  });
+
+  test('in a Project its own Agent counts first, then the one used last there', () => {
+    const start = (choices: Parameters<typeof projectAgentOrder>[0]) =>
+      firstStartableAgentSlug(
+        [
+          { slug: 'claude', name: 'Claude', available: true },
+          { slug: 'goose', name: 'Goose', available: true },
+        ] as unknown as Parameters<typeof firstStartableAgentSlug>[0],
+        projectAgentOrder(choices),
+        'claude',
+      );
+    expect(start({ projectDefault: 'claude', lastUsedHere: 'goose' })).toBe(
+      'claude',
+    );
+    expect(start({ lastUsedHere: 'goose', layoutDefault: 'claude' })).toBe(
+      'goose',
+    );
+    // Nobody has worked here yet: the Station's default.
+    expect(start({})).toBe('claude');
   });
 
   test('keeps the first one named when none can start, so it is reported', () => {

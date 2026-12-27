@@ -140,7 +140,7 @@ export function TaskShapingController({
         }
         if (!entry)
           throw new StationUiError(
-            'Open this conversation in chat, then choose New Task from this.',
+            'Open this conversation in chat, then choose Make this a Task.',
           );
         const [key, chat] = entry;
         const agent = chat.agentSlug;

@@ -50,14 +50,17 @@
   list-style: none;
 }
 
-/* Every number ends at one edge, and every name starts at the next. */
 .project-deletion__line {
-  display: grid;
-  grid-template-columns: minmax(4ch, max-content) minmax(0, 1fr);
-  column-gap: var(--k-space-2);
   color: var(--k-text);
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
+}
+
+/* Every number ends at one edge, and every name starts at the next. */
+.project-deletion__line--counted {
+  display: grid;
+  grid-template-columns: minmax(4ch, max-content) minmax(0, 1fr);
+  column-gap: var(--k-space-2);
 }
 
 .project-deletion__count {

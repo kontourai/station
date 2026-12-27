@@ -58,18 +58,56 @@ export function readKeychainSignIn(
   });
 }
 
-async function secureAuthState(
+/**
+ * When a login in the Keychain was last written. It asks for the entry's
+ * attributes only, never for the login itself.
+ */
+export function readKeychainChangedAt(
+  service: string,
+  account: string,
+): Promise<Date | undefined> {
+  return new Promise((complete) => {
+    execFile(
+      '/usr/bin/security',
+      ['find-generic-password', '-a', account, '-s', service],
+      { timeout: 5000, maxBuffer: 65536, encoding: 'utf8', windowsHide: true },
+      (error, stdout) => complete(error ? undefined : keychainDate(stdout)),
+    );
+  });
+}
+
+function keychainDate(attributes: string): Date | undefined {
+  const at = /"mdat"<timedate>=.*"(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)Z/.exec(
+    attributes,
+  );
+  if (!at) return undefined;
+  const [year, month, day, hour, minute, second] = at.slice(1).map(Number);
+  return new Date(Date.UTC(year!, month! - 1, day, hour, minute, second));
+}
+
+export async function fileChangedAt(path: string): Promise<Date | undefined> {
+  return stat(path).then(
+    ({ mtime }) => mtime,
+    () => undefined,
+  );
+}
+
+/** The latest of the places a login may be kept in. */
+export const latest = (dates: readonly (Date | undefined)[]) =>
+  dates.reduce((a, b) => (!a || (b && b > a) ? b : a), undefined);
+
+function keychainEntry(
   env: NodeJS.ProcessEnv,
   configDir: string,
   defaultNamespace: boolean,
-): Promise<CliAuthState | undefined> {
+): { service: string; account: string } | undefined {
   let account: string;
   try {
     account = env.USER || userInfo().username;
   } catch {
-    return 'unknown';
+    return undefined;
   }
-  if (!/^[a-zA-Z0-9._-]+$/.test(account)) return 'unknown';
+  if (!/^[a-zA-Z0-9._-]+$/.test(account)) return undefined;
   const suffix = createHash('sha256')
     .update(configDir.normalize('NFC'))
     .digest('hex')
@@ -77,7 +115,47 @@ async function secureAuthState(
   const service = defaultNamespace
     ? 'Claude Code-credentials'
     : `Claude Code-credentials-${suffix}`;
-  return readKeychainSignIn(service, account, hasOAuthCredential);
+  return { service, account };
+}
+
+/** The folder and the Keychain entry Claude Code keeps its login in. */
+function claudeLoginPlace(env: NodeJS.ProcessEnv, home: string) {
+  const configDir = (env.CLAUDE_CONFIG_DIR ?? join(home, '.claude')).normalize(
+    'NFC',
+  );
+  const storageOverride = env.CLAUDE_SECURESTORAGE_CONFIG_DIR;
+  const loginDir =
+    storageOverride === undefined
+      ? configDir
+      : (storageOverride || join(home, '.claude')).normalize('NFC');
+  return {
+    configDir,
+    loginDir,
+    keychain: () =>
+      keychainEntry(
+        env,
+        loginDir,
+        storageOverride === undefined
+          ? !env.CLAUDE_CONFIG_DIR && home === homedir()
+          : storageOverride.length === 0,
+      ),
+  };
+}
+
+/** When Claude Code's own login was last written, by a sign-in or a renewal. */
+export async function claudeLoginChangedAt(
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = homedir(),
+): Promise<Date | undefined> {
+  if (!engineAllowedByManagedPolicy('claude')) return undefined;
+  const { loginDir, keychain } = claudeLoginPlace(env, home);
+  const entry = platform() === 'darwin' ? keychain() : undefined;
+  return latest(
+    await Promise.all([
+      entry && readKeychainChangedAt(entry.service, entry.account),
+      fileChangedAt(join(loginDir, '.credentials.json')),
+    ]),
+  );
 }
 
 /**
@@ -142,27 +220,21 @@ export async function detectClaudeAuthState(
     return 'authenticated';
   }
 
-  const configDir = (env.CLAUDE_CONFIG_DIR ?? join(home, '.claude')).normalize(
-    'NFC',
-  );
-  const storageOverride = env.CLAUDE_SECURESTORAGE_CONFIG_DIR;
-  const storageDir =
-    storageOverride === undefined
-      ? configDir
-      : (storageOverride || join(home, '.claude')).normalize('NFC');
+  const { configDir, loginDir, keychain } = claudeLoginPlace(env, home);
   if (platform() === 'darwin') {
-    const secure = await secureAuthState(
-      env,
-      storageDir,
-      storageOverride === undefined
-        ? !env.CLAUDE_CONFIG_DIR && home === homedir()
-        : storageOverride.length === 0,
-    );
+    const entry = keychain();
+    const secure = entry
+      ? await readKeychainSignIn(
+          entry.service,
+          entry.account,
+          hasOAuthCredential,
+        )
+      : 'unknown';
     if (secure !== undefined) return secure;
   }
   try {
     const parsed = JSON.parse(
-      await readFile(join(storageDir, '.credentials.json'), 'utf8'),
+      await readFile(join(loginDir, '.credentials.json'), 'utf8'),
     ) as ClaudeCredentials;
     const oauth = parsed.claudeAiOauth;
     if (
@@ -180,8 +252,8 @@ export async function detectClaudeAuthState(
       // would have created it, and a readiness read must create nothing.
       if (
         !probe ||
-        !(await isDirectory(storageDir)) ||
-        (storageDir !== configDir && !(await isDirectory(configDir)))
+        !(await isDirectory(loginDir)) ||
+        (loginDir !== configDir && !(await isDirectory(configDir)))
       )
         return 'unauthenticated';
       return parseClaudeAuthStatus(await probe().catch(() => null));

@@ -1203,8 +1203,9 @@ gh api repos/kontourai/station/rules/branches/main
   because the required `build-ios-verification` job could not acquire a hosted
   macOS runner, landing automation can return the same human-enqueued head to
   the queue. It checks the job record and GitHub's acquisition annotation.
-  An actual failure in another check blocks retry. A still-running required
-  check or one cancelled at or after the removal can run on the next candidate.
+  An actual failure in another check blocks retry. A required check that is still
+  running, that GitHub has not created yet, or that was cancelled at or after the
+  removal can run on the next candidate.
   App-armed (`station-autoland`) PRs receive no automatic iOS retries.
   The dequeue report records each automatic attempt, up to two per head.
   Convert the PR to draft to opt out. If another candidate is still classifying

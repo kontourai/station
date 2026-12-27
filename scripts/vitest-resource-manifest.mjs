@@ -569,6 +569,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #3406: spawns the attached-session path probe's helper child (a FIFO
   // stands in for a hung mount) and a short-lived Node process that must exit.
   'src-server/services/orchestration/__tests__/attached-session-path-probe.test.ts',
+  'src-server/routes/projects/__tests__/project-delete-hung-folder.test.ts',
   // #3406: every poll reads folders through the shared path probe, which
   // spawns one helper child; no direct child_process import.
   'src-server/services/orchestration/__tests__/codex-rollout-follow.test.ts',
@@ -1171,6 +1172,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/connections/__tests__/credential-enrolment.integration.test.ts',
   // #2036: runs a synthetic launcher and a TERM-resistant child in a private profile.
   'src-server/services/connections/__tests__/device-code-login.process.test.ts',
+  // Starts each of Station's own sign-ins as one short-lived Node child.
+  'src-server/services/connections/__tests__/sign-in-program.process.test.ts',
   // #2787: drives the bounded-capture helper against real single-shot
   // children, one of which writes 64 MiB to prove the rejection path. It
   // imports no child_process itself; the helper under test does.
@@ -1865,6 +1868,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // On Windows, starts a short program through the npm launcher reader.
   'src-server/providers/auth/__tests__/windows-cli-invocation.process.test.ts',
   'src-server/services/ssh/__tests__/openssh-worker-probe.test.ts',
+  // Holds the system's own keep-awake request and kills its owner.
+  'src-server/services/power/__tests__/awake-hold.process.test.ts',
   // Timing-sensitive responsive-UI suites: no child_process import, kept out
   // of the ordinary pool so a loaded host cannot turn their waits into flakes.
   'src-ui/src/contexts/__tests__/ApiBaseContext.test.tsx',

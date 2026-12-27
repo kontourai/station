@@ -2,7 +2,7 @@ import {
   useEngineAccountsQuery,
   useEngineAccountUsageQuery,
 } from '@kontourai/station-sdk/engine-accounts';
-import { useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAddFoundEngine } from '../../hooks/useAddFoundEngine';
 import { useNewChatDefaultEngineId } from '../../hooks/useNewChatDefaultEngineId';
@@ -130,16 +130,14 @@ function FoundEngineRow({
             Sign in
           </Button>
         )}
-        {row.step === 'add' && (
-          <Button
-            size="sm"
-            onClick={onAdd}
-            pending={adding}
-            aria-label={`Add ${row.name}`}
-          >
-            Add
-          </Button>
-        )}
+        {row.step === 'add' &&
+          (adding ? (
+            <StatusChip tone="neutral">Adding…</StatusChip>
+          ) : (
+            <Button size="sm" onClick={onAdd} aria-label={`Add ${row.name}`}>
+              Add
+            </Button>
+          ))}
       </div>
     </li>
   );
@@ -152,19 +150,55 @@ function useDefaultRow() {
 
 export function FoundEngineRows({
   found,
-  onSetUpEngine,
+  installedHere,
 }: {
   found: ReturnType<typeof useFoundEngines>;
-  onSetUpEngine: (connectionId: string) => void;
+  /** The engine this page just installed: choosing it was the Add. */
+  installedHere?: string;
 }) {
-  const { add, addingId, addError } = useAddFoundEngine(
+  const firstRun = useFirstRunStart();
+  const { add, addNative, addingId, addError } = useAddFoundEngine(
     found.hostName,
     found.refetch,
+    firstRun
+      ? (id, name) =>
+          firstRun.signIn({
+            id,
+            name,
+            step: 'sign-in-needed',
+            signIn: { kind: 'panel' },
+          })
+      : undefined,
   );
-  const firstRun = useFirstRunStart();
   const isDefault = useDefaultRow();
   const { rows } = found;
   const offerUse = firstRun && installedButNoneSignedIn(rows);
+  const addFound = (row: FoundEngine) =>
+    row.nativeEngineId &&
+    addNative(row.nativeEngineId, row.name, () =>
+      firstRun?.engineAdded(row.nativeEngineId ?? row.id, row.name),
+    );
+  const installed = rows.find(
+    (row) => installedHere && row.nativeEngineId === installedHere,
+  );
+  const addInstalled = useEffectEvent(addFound);
+  const installedId = installed?.id;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for the engine that appeared.
+  useEffect(() => {
+    if (installed) addInstalled(installed);
+  }, [installedId]);
+  const beingAdded =
+    rows.find(
+      (row) =>
+        addingId !== null &&
+        addingId === (row.registryEntryId ?? row.nativeEngineId),
+    ) ?? (addError ? undefined : installed);
+  const adding = beingAdded?.step === 'add' ? beingAdded.name : undefined;
+  const setAdding = firstRun?.setAdding;
+  useEffect(() => {
+    setAdding?.(adding);
+    return () => setAdding?.(undefined);
+  }, [adding, setAdding]);
   return (
     <>
       <ul className="home-found__list">
@@ -177,10 +211,13 @@ export function FoundEngineRows({
             // With nothing verified signed in, an engine Station cannot check
             // is offered as a way to start; otherwise the pill says so.
             onUse={offerUse ? () => firstRun.chooseEngine(row) : undefined}
-            adding={addingId === row.registryEntryId}
+            adding={row === beingAdded}
             onAdd={() => {
-              if (row.addOnEnginePage) return onSetUpEngine(row.id);
-              if (row.registryEntryId) add(row.registryEntryId, row.name);
+              if (row.nativeEngineId) return addFound(row);
+              if (row.registryEntryId)
+                add(row.registryEntryId, row.name, () =>
+                  firstRun?.engineAdded(row.id, row.name),
+                );
             }}
           />
         ))}

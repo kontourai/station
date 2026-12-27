@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   clearOfflineReading,
   offlineReadingBinding,
-} from '../lib/offlineReading';
+} from '../lib/offlineReadingShelf';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { ActionRow } from './ActionRow';
 import { Button } from './Button';

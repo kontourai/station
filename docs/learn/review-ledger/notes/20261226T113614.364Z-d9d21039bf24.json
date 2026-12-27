@@ -1,0 +1,9 @@
+{
+  "revision": "c2f524b624ac6b42c7f329b6fd87c11930a4ed68",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Its one reference says that chats started by a webhook raise no card alerts. That is unchanged: the page it points to only gained that a notice goes away once its chat is opened.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Added that a turn notice goes away when its chat is opened. Read against turnAttentionNotifications.ts and its tests: opening the chat, a full-screen Chat, and coming back to the page with it on screen each take away that chat's notice and leave another chat's.","inputs":["docs/design/notification-delivery.md"]}
+  ]
+}

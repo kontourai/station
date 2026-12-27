@@ -90,6 +90,7 @@ test('an account Claude refused can sign in again although its status says signe
   const onSignedIn = vi.fn();
   const signIn = async (code: string) => {
     await manager.start(dir, () => true, undefined, undefined, undefined, {
+      refused: true,
       onSignedIn,
     });
     await vi.waitFor(() =>

@@ -16,6 +16,7 @@
 }
 
 .agents-list__actions > .inline-link {
+  font-size: var(--k-text-sm);
   display: inline-flex;
   align-items: center;
   min-block-size: var(--touch-target-min, 0px);

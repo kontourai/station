@@ -1,5 +1,6 @@
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -82,6 +83,8 @@ describe('KnowledgeService — namespace management', () => {
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'knowledge-test-'));
+    mkdirSync(join(dir, 'projects', 'test'), { recursive: true });
+    writeFileSync(join(dir, 'projects', 'test', 'project.json'), '{"id":"1"}');
   });
 
   afterEach(() => {
@@ -255,6 +258,8 @@ describe('KnowledgeService — file-first document operations', () => {
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'knowledge-test-'));
+    mkdirSync(join(dir, 'projects', 'test'), { recursive: true });
+    writeFileSync(join(dir, 'projects', 'test', 'project.json'), '{"id":"1"}');
     vectorDb = createMockVectorDb();
     embedding = createMockEmbedding();
   });

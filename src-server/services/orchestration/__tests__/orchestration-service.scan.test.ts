@@ -164,7 +164,11 @@ describe('OrchestrationService', () => {
         source,
         '\n  async shutdown(): Promise<void> {',
       );
-      const set = body.indexOf('.retiringAdapters()');
+      // Shutdown also reads the set earlier, to tell every adapter that it is
+      // about to end. The read that belongs to the drain is this one.
+      const set = body.indexOf(
+        'const retiringAdapters = this.adapterRetirement.retiringAdapters();',
+      );
       const drain = body.indexOf('.shutdownRetirementTasks()');
       expect(set).toBeGreaterThanOrEqual(0);
       expect(drain).toBeGreaterThan(set);

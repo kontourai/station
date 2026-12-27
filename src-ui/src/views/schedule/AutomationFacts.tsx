@@ -103,7 +103,10 @@ export function ToolNotAllowedNotice({
   onUseOwnChat?: () => void;
   onEdit?: () => void;
 }) {
-  const step = onUseOwnChat
+  // Until Station knows, its own chat keeps its place without being offered.
+  const ownChat = finding || onUseOwnChat !== undefined;
+  const whileFinding = finding ? 'automation-page__finding' : undefined;
+  const step = ownChat
     ? { label: 'Use its own chat', take: onUseOwnChat }
     : onEdit && { label: 'Edit', take: onEdit };
   return (
@@ -115,7 +118,7 @@ export function ToolNotAllowedNotice({
       title={paused ? pausedTitle(paused.failures) : reason}
       action={
         step && (
-          <span className={finding ? 'automation-page__finding' : undefined}>
+          <span className={ownChat ? whileFinding : undefined}>
             <Button variant="ghost" tone="link" onClick={step.take}>
               {step.label}
             </Button>
@@ -124,9 +127,9 @@ export function ToolNotAllowedNotice({
       }
     >
       {paused && <p>{reason}</p>}
-      <p className={finding ? 'automation-page__finding' : undefined}>
-        {onUseOwnChat
-          ? 'In its own chat, it can ask you. Or choose Edit in the ⋯ menu.'
+      <p className={whileFinding}>
+        {ownChat
+          ? 'In its own chat, it can ask you.'
           : 'Change what it should do, so that it can work without this.'}
       </p>
     </PageCallout>

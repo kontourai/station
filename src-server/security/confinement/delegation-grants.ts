@@ -5,6 +5,7 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import {
+  existsSync,
   lstatSync,
   mkdirSync,
   readFileSync,
@@ -319,6 +320,27 @@ export class DelegationGrantStore {
     if (revoked) this.logger.info('Delegation grant revoked', { grantId: id });
     return revoked;
   }
+}
+
+/**
+ * The Projects that rules for delegated work name, unless their time is over.
+ * Also from rules this Station wouldn't accept now. Throws when unreadable.
+ */
+export function projectsNamedByDelegationGrants(
+  stationHome: string,
+  now = Date.now(),
+): string[] {
+  const path = join(stationHome, 'config', 'delegation-grants.json');
+  if (!existsSync(path)) return [];
+  return storedGrants
+    .parse(JSON.parse(readFileSync(path, 'utf8')))
+    .flatMap((entry) => {
+      const { grant } = entry as { grant?: Partial<DelegationGrant> };
+      const over =
+        grant?.expiry?.kind === 'duration' &&
+        now >= (grant.createdAt ?? 0) + grant.expiry.seconds * 1000;
+      return over ? [] : (grant?.projects ?? []);
+    });
 }
 
 export interface VerifiedDelegationGrantParent {
