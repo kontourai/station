@@ -124,7 +124,7 @@ test('a handoff keeps its peer identity alongside a direct pairing and reuses th
     })
     .toBe('ok');
   await expect(transcript).toContainText('Step two: switch traffic.');
-  await expect(page.getByPlaceholder(/^Type a message/)).toBeEditable();
+  await expect(page.getByPlaceholder(/^Write a message/)).toBeEditable();
 
   // Continuing with another Agent opens from the composer's `+` (#6559).
   await page
@@ -227,7 +227,7 @@ test('a handoff keeps its peer identity alongside a direct pairing and reuses th
     'Receiver here: starting with step one.',
   );
   await expectChatStation(page, 'Receiver');
-  await expect(page.getByPlaceholder(/^Type a message/)).toBeEditable();
+  await expect(page.getByPlaceholder(/^Write a message/)).toBeEditable();
   await shoot(page, testInfo, 'continued');
 
   // The receiver owns the new conversation: after a reload the dock reads it

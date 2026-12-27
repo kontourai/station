@@ -1110,7 +1110,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
     expect(chatInputPropsMock.current?.sendBlockedReason).toBe(
       "You can read this chat but can't send to it.",
     );
-    // No "Type a message" placeholder on a composer that cannot send.
+    // No "Write a message" placeholder on a composer that cannot send.
     expect(chatInputPropsMock.current?.sendRefused).toBe(true);
     expect(
       screen.getByTestId('chat-dock-session-failure').textContent,
@@ -1171,7 +1171,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
       }),
     });
     expect(await screen.findByText('This chat is empty')).toBeTruthy();
-    expect(screen.queryByText(/Type a message below/)).toBeNull();
+    expect(screen.queryByText(/Write a message below/)).toBeNull();
   });
 
   test('an empty chat still invites typing when the caller may send', async () => {
@@ -1185,7 +1185,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
         conversationOpenState: openState({ continue: true, startChat: true }),
       }),
     });
-    expect(await screen.findByText(/Type a message below/)).toBeTruthy();
+    expect(await screen.findByText(/Write a message below/)).toBeTruthy();
   });
 
   test.each([
@@ -2105,7 +2105,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
     // Nothing invites a message while sending is paused, and the filler that
     // pins the composer to the bottom stays.
     expect(screen.queryByText('Start a chat')).toBeNull();
-    expect(screen.queryByText(/Type a message below/)).toBeNull();
+    expect(screen.queryByText(/Write a message below/)).toBeNull();
     expect(screen.queryByText(/to see available commands/)).toBeNull();
     expect(document.querySelector('.chat-messages--empty')).toBeTruthy();
   });
