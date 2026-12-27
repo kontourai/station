@@ -3,6 +3,7 @@ import { test } from './helpers/fixture-audit';
 import { installMockOrchestrationSse } from './helpers/orchestration';
 import { chatDockShell } from './helpers/region-placement';
 import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
+import { strayPresses } from './helpers/stray-presses';
 import { json, mockTaskFirstHome } from './helpers/task-first-home';
 
 /**
@@ -91,6 +92,15 @@ async function open(page: Page, width: number) {
         }),
       );
     },
+  );
+  // The hover card's read, when the mouse comes to rest on a chat.
+  await page.route(
+    /\/api\/orchestration\/sessions\/c\d\/inventory\?/,
+    (route) =>
+      route.fulfill({
+        status: 503,
+        json: { success: false, error: 'Session inventory unavailable' },
+      }),
   );
   await page.route('**/api/attention', (route) =>
     route.fulfill(
@@ -228,3 +238,49 @@ for (const width of [1440, 390]) {
     });
   });
 }
+
+test('a mouse press in a Project row reaches the button it points at', async ({
+  page,
+}) => {
+  await open(page, 1440);
+  const rows = page
+    .getByRole('navigation', { name: 'Primary navigation' })
+    .locator('.sidebar__project-row-main');
+  // One without and one with a number at its end.
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toContainText('1');
+  const drawn = (row: Locator) =>
+    row.evaluate((node) => {
+      const { backgroundColor, outlineStyle } = getComputedStyle(node);
+      return { fill: backgroundColor, ring: outlineStyle };
+    });
+  for (const row of await rows.all()) {
+    const rest = await drawn(row);
+    await row.getByRole('button').first().hover();
+    const { fill } = await drawn(row);
+    expect(fill).not.toBe(rest.fill);
+    const buttons = await row.getByRole('button').all();
+    expect(buttons).toHaveLength(4);
+    let end = 0;
+    for (const button of buttons) {
+      const box = await button.boundingBox();
+      expect(box?.x).toBeGreaterThanOrEqual(end);
+      end = (box?.x ?? 0) + (box?.width ?? 0);
+      expect(await strayPresses(page, button)).toEqual([]);
+      // The row stays filled wherever in it the mouse is.
+      expect((await drawn(row)).fill).toBe(fill);
+    }
+  }
+  // The ring goes round the whole row, as the fill does.
+  await rows.nth(1).getByRole('button').first().focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  expect((await drawn(rows.nth(1))).ring).toBe('solid');
+  await page.keyboard.press('Tab');
+  expect((await drawn(rows.nth(1))).ring).toBe('none');
+  await page
+    .getByRole('button', { name: 'Billing API actions', exact: true })
+    .click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+});

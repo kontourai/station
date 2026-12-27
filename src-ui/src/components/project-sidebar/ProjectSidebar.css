@@ -264,16 +264,16 @@
   position: relative;
 }
 
-/* With a mouse the name has the whole row. Its buttons lie over the end of it
-   while the row is pointed at or a key is on it, and the name fades out under
-   them, so nothing moves. The touch block below sets the variables: there the
-   name and the buttons stand side by side. */
+/* With a mouse the name is drawn over the whole row. Its buttons lie over the
+   end of it while the row is pointed at or a key is on it, and the name fades
+   out under them, so nothing moves. The touch block below sets the variables:
+   there the name and the buttons stand side by side. */
 .sidebar__project-row-main {
   position: relative;
   display: var(--row-display, grid);
   grid-template-columns: minmax(0, 1fr) repeat(4, auto);
   align-items: center;
-  --row-buttons: 12px;
+  --row-buttons: 24px;
 }
 
 .sidebar__project-row-main:has(.sidebar__project-actions) {
@@ -281,7 +281,7 @@
 }
 
 .sidebar__project-row-main:has(.sidebar__reorder-handle) {
-  --row-buttons: 80px;
+  --row-buttons: 84px;
 }
 
 .sidebar__project-row-main:not(:hover, :has(:focus-visible, .is-active))
@@ -299,14 +299,14 @@
     --row-fade,
     linear-gradient(
       to left,
-      transparent var(--row-buttons),
-      #000 calc(var(--row-buttons) + 16px)
+      transparent calc(var(--row-buttons) - 4px),
+      #000 calc(var(--row-buttons) + 12px)
     )
   );
 }
 
 .sidebar__project-btn {
-  grid-area: 1 / 1 / auto / -1;
+  grid-area: 1 / 1;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -493,6 +493,83 @@
     .skeleton-list[data-compact]
     .skeleton-list__item {
     min-height: 44px;
+  }
+}
+
+/* With a mouse a row's own button ends where its small buttons begin, so every
+   press has one owner. What is drawn belongs to the whole row: the fill, the
+   focus ring, and the name with its number, which never take a press. */
+@media (min-width: 769px) and (not (pointer: coarse)) {
+  .sidebar:not(.sidebar--collapsed)
+    :is(.sidebar__project-row-main, .sidebar__board-row-main) {
+    border-radius: var(--st-radius-control);
+  }
+
+  .sidebar:not(.sidebar--collapsed)
+    :is(.sidebar__project-row-main, .sidebar__board-row-main)
+    > .sidebar__project-btn {
+    background: none;
+    outline: none !important;
+  }
+
+  .sidebar:not(.sidebar--collapsed)
+    :is(.sidebar__project-row-main, .sidebar__board-row-main)
+    > .sidebar__project-btn
+    > * {
+    pointer-events: none;
+  }
+
+  /* Gives the name the width of the buttons back. */
+  .sidebar:not(.sidebar--collapsed)
+    :is(.sidebar__project-row-main, .sidebar__board-row-main)
+    > .sidebar__project-btn::after {
+    content: "";
+    margin-inline-start: calc(-1 * (var(--row-buttons) + var(--k-space-2)));
+  }
+
+  .sidebar:not(.sidebar--collapsed)
+    :is(.sidebar__project-row-main, .sidebar__board-row-main):hover {
+    background: var(--st-hover);
+  }
+
+  .sidebar:not(.sidebar--collapsed)
+    :is(.sidebar__project-row-main, .sidebar__board-row-main):has(
+      > .sidebar__project-btn[aria-current="page"]
+    ) {
+    background: var(--st-selected);
+  }
+
+  .sidebar:not(.sidebar--collapsed)
+    :is(.sidebar__project-row-main, .sidebar__board-row-main):has(
+      > .sidebar__project-btn:focus-visible
+    ) {
+    outline: 2px solid var(--k-focus, var(--k-brand));
+    outline-offset: 2px;
+  }
+
+  /* On the filled row, the one that is pointed at stands out a step more. */
+  :is(.sidebar__project-row-main, .sidebar__board-row-main)
+    :is(
+      .sidebar__project-disclosure,
+      .sidebar__reorder-handle,
+      .sidebar__board-menu-trigger
+    ):hover {
+    background: var(--st-hover);
+  }
+
+  .sidebar__project-row-main > .sidebar__reorder-handle {
+    align-self: stretch;
+    width: 28px;
+    height: auto;
+    margin: 0;
+    border-radius: var(--st-radius-control);
+  }
+
+  .sidebar__board-row-main .sidebar__board-menu-trigger {
+    min-width: 32px;
+    min-height: 32px;
+    margin: 0;
+    border-radius: var(--st-radius-control);
   }
 }
 
@@ -705,7 +782,7 @@
     padding: 1px;
   }
 
-  :is([aria-current="page"], button:hover) & {
+  :is([aria-current="page"], button:hover, .sidebar__board-row-main:hover) & {
     color: var(--st-text);
   }
 }
