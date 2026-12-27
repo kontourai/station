@@ -305,7 +305,8 @@ export const REVIEWED_CAPACITY_REUSABLE_WORKFLOW_REF = `kontourai/.github/.githu
  *
  * Station run 52011528781 spent the job budget fetching history before
  * Gitleaks ran. kontourai/.github#82 lets checkout retry a stalled HTTP
- * fetch while still requiring complete history.
+ * fetch. Its follow-up in kontourai/.github#83 limits checkout to five
+ * minutes within the 20-minute job. Both require complete history.
  *
  * Keep the download retries from kontourai/.github#43 too. A TLS reset
  * from the release CDN can cause curl exit 35, which needs
@@ -313,7 +314,7 @@ export const REVIEWED_CAPACITY_REUSABLE_WORKFLOW_REF = `kontourai/.github/.githu
  *
  * The capacity workflow has its own reviewed revision. */
 export const REVIEWED_SECRET_SCAN_REUSABLE_WORKFLOW_SHA =
-  '79510e42bbb03d08a910b55a48e1fe713656d704';
+  'd5518fde59f5db68a988703927b2c1a8cff5d013';
 const SECRET_SCAN_WORKFLOW = '.github/workflows/secret-scan.yml';
 const AGENT_CONTEXT_BUDGET_WORKFLOW =
   '.github/workflows/agent-context-budget.yml';
@@ -861,7 +862,7 @@ const UNTRUSTED_ACTION_CACHE_POLICY = Object.freeze({
 /**
  * Remote reusable workflows a pull-request or merge-queue job may call. The
  * gate cannot read them offline, so each is reviewed at its pinned SHA:
- * kontourai/.github secret-scan.yml@28deabb uses only actions/checkout, the
+ * The reviewed secret scan uses only actions/checkout, the
  * physical-host-capacity action and run steps (no cache). docs-gate.yml@246be34
  * uses checkout and setup-node with package-manager-cache: false and no
  * `cache` (reviewed above REVIEWED_DOCS_GATE_REUSABLE_WORKFLOW_SHA).
