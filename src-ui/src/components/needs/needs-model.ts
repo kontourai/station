@@ -1,12 +1,14 @@
 import {
   type AttentionItem,
   isNeedsYouAttentionItem,
+  isRequestOf,
   type SessionFailedAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import { signInNeededName } from '../../utils/attention';
 import type { HomeLaneItem } from '../../views/home/home-lane-model';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
 import type { WorkFactsById } from '../../views/home/work-facts';
+import { workRequestIds } from '../../views/home/work-needs-you';
 import {
   attentionWord,
   type WorkStatusRung,
@@ -107,11 +109,8 @@ const ATTENTION_WORDS: Partial<Record<AttentionItem['kind'], string>> = {
   approval: attentionWord('approval'),
   'automation-stopped': 'Paused itself after failures',
   needs_input: 'Needs an answer',
+  'task-question': 'Needs an answer',
 };
-
-const threadOf = (item: AttentionItem) =>
-  item.sessionId ??
-  ('threadId' in item.source ? item.source.threadId : undefined);
 
 /** The request to sign an engine in again; it stands for every chat it stopped. */
 export const isSignInNeeded = (
@@ -153,7 +152,7 @@ function attentionNeed(
     };
   }
   const kind =
-    item.kind === 'needs_input'
+    item.kind === 'needs_input' || item.kind === 'task-question'
       ? 'answer'
       : item.kind === 'automation-stopped'
         ? 'failed'
@@ -194,30 +193,29 @@ export function collectNeeds({
   projectNames: ReadonlyMap<string, string>;
 }): Need[] {
   const { now } = lanes;
-  const chats = [...lanes.needsYou, ...lanes.snoozed].filter(
-    (item) => item.kind !== 'task' && !item.environmentId,
+  const work = [...lanes.needsYou, ...lanes.snoozed].filter(
+    (item) => !item.environmentId,
   );
   if (!attention)
-    return chats
-      .filter((item) => lanes.needsYou.includes(item))
+    return work
+      .filter((item) => item.kind !== 'task' && lanes.needsYou.includes(item))
       .map((item) => workNeed(item, now, workFacts));
   const asks = attention.filter(isNeedsYouAttentionItem);
+  // A question left on a Task stands at the Task, any other at its chat.
+  const isOf = (request: AttentionItem, item: HomeLaneItem) =>
+    // An ended sign-in is about the engine, not about the chat it stopped last.
+    !isSignInNeeded(request) &&
+    (request.kind === 'task-question') === (item.kind === 'task') &&
+    isRequestOf(request, workRequestIds(item, workFacts?.get(item.id)));
   return asks
     .map((item) => {
-      const thread = threadOf(item);
-      // Two requests of one chat are two things, each in its own words.
-      const alone =
-        thread && asks.filter((one) => threadOf(one) === thread).length === 1;
-      const chat =
-        alone &&
-        // It is about the engine, not about the chat it stopped last.
-        !isSignInNeeded(item) &&
-        chats.find((work) =>
-          [work.orchestrationThreadId, work.chatSessionId, work.id].includes(
-            thread,
-          ),
-        );
       const need = attentionNeed(item, projectNames);
+      const owner = work.find((one) => isOf(item, one));
+      // Two requests of one chat are two things, each in its own words.
+      const chat =
+        owner && asks.filter((one) => isOf(one, owner)).length === 1
+          ? owner
+          : undefined;
       return chat
         ? {
             ...need,

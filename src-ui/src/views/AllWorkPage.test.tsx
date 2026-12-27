@@ -1,14 +1,42 @@
 /** @vitest-environment jsdom */
-import type { NeedsYouRead } from '@kontourai/station-contracts/attention';
-import type { TaskListRecord } from '@kontourai/station-sdk';
+import {
+  type NeedsYouRead,
+  needsYou,
+} from '@kontourai/station-contracts/attention';
+import type {
+  OrchestrationSessionSummary,
+  TaskListRecord,
+} from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { PageFrame } from '../components/page-frame';
 import AllWorkPage from './AllWorkPage';
+import { projectTaskRows } from './home/dashboard/home-dashboard-model';
 
 const data = vi.hoisted(() => ({
   tasks: [] as TaskListRecord[],
+  sessions: [
+    {
+      threadId: 'first',
+      currentSessionId: 'next',
+      assignedAgentSlug: 'writer',
+    },
+    {
+      threadId: 'next',
+      assignedAgentSlug: 'reviewer',
+      lifecycleState: 'completed',
+      provider: 'codex',
+    },
+    {
+      threadId: 'editing',
+      conversationId: 'draft',
+      assignedAgentSlug: 'writer',
+      lifecycleState: 'running',
+      hasActiveTurn: true,
+      provider: 'codex',
+    },
+  ],
   attention: { items: [] } as NeedsYouRead | undefined,
   attentionError: null as Error | null,
   previews: new Set<string>(),
@@ -34,29 +62,7 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
     error: data.error,
     refetch: data.refetch,
   }),
-  useOrchestrationSessionsQuery: () => ({
-    data: [
-      {
-        threadId: 'first',
-        currentSessionId: 'next',
-        assignedAgentSlug: 'writer',
-      },
-      {
-        threadId: 'next',
-        assignedAgentSlug: 'reviewer',
-        lifecycleState: 'completed',
-        provider: 'codex',
-      },
-      {
-        threadId: 'editing',
-        conversationId: 'draft',
-        assignedAgentSlug: 'writer',
-        lifecycleState: 'running',
-        hasActiveTurn: true,
-        provider: 'codex',
-      },
-    ],
-  }),
+  useOrchestrationSessionsQuery: () => ({ data: data.sessions }),
 }));
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => [
@@ -404,4 +410,63 @@ test('a refused refresh hides previously cached Task titles', () => {
   rerender(<AllWorkPage />);
   expect(screen.queryByText('Private audit')).toBeNull();
   expect(screen.getByText('Couldn’t load Tasks')).toBeTruthy();
+});
+
+test('Home and All work say the same numbers for the same Tasks', () => {
+  data.tasks = [
+    // Two chats, one of them at work: open, and waiting for nobody.
+    {
+      ...task('Run tests', 'blocked'),
+      workChatConversationIds: ['setup', 'draft'],
+    },
+    task('Check links', 'blocked'),
+    task('Read draft', 'review', 'app'),
+    // Its run asks something, so it needs a person and does not wait.
+    { ...task('Approve changes', 'blocked', 'app'), sessionId: 'first' },
+    task('Update icons'),
+    task('Publish', 'done'),
+    task('Old banner', 'canceled', 'app'),
+  ];
+  data.attention = {
+    items: [
+      {
+        id: 'needs_input:next',
+        kind: 'needs_input',
+        title: 'Can I publish?',
+        createdAt: '2026-12-21T11:00:00.000Z',
+        updatedAt: '2026-12-21T11:00:00.000Z',
+        sessionId: 'next',
+        openHref: '/',
+        source: { threadId: 'next' },
+      },
+    ],
+  };
+  const home = () =>
+    projectTaskRows(
+      data.tasks,
+      data.sessions as unknown as OrchestrationSessionSummary[],
+      needsYou(data.attention),
+      [{ slug: 'web' }, { slug: 'app' }],
+    );
+  const listed = (state: string, project: string) => {
+    history.replaceState({}, '', `/tasks?state=${state}&project=${project}`);
+    const view = render(<AllWorkPage />);
+    const count = screen.queryAllByRole('link').length;
+    view.unmount();
+    return count;
+  };
+  for (const { slug = '', open, waiting } of home()) {
+    expect(listed('open', slug), `${slug} open`).toBe(open);
+    expect(listed('waiting', slug), `${slug} waiting`).toBe(waiting);
+  }
+  expect(
+    home().map(({ slug, open, waiting }) => [slug, open, waiting]),
+  ).toEqual([
+    ['web', 3, 1],
+    ['app', 2, 1],
+  ]);
+
+  // Until the bell has answered nobody says that a Task waits.
+  data.attention = undefined;
+  expect(home().map(({ waiting }) => waiting)).toEqual([0, 0]);
 });

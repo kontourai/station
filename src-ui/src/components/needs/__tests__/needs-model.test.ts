@@ -180,6 +180,38 @@ describe('what needs the person', () => {
     ]);
   });
 
+  test('a question left on a Task stands at the Task, its run’s request at the chat', () => {
+    const lane = lanes([
+      waiting('task', {
+        kind: 'task',
+        title: 'Move the shop',
+        taskSessionId: 'run',
+      }),
+      waiting('run', { title: 'Moving the shop' }),
+    ]);
+    const needs = collectNeeds({
+      lanes: lane,
+      attention: [
+        attention({
+          id: 'task-question:tier',
+          kind: 'task-question',
+          title: 'Which tier?',
+          sessionId: 'run',
+          source: { taskId: 'task', key: 'tier', version: 1 },
+        } as Partial<AttentionItem>),
+        asks('run'),
+      ],
+      projectNames: names,
+    });
+    expect(needs.map(({ title, action }) => [title, action])).toEqual([
+      ['Move the shop', 'Answer'],
+      ['Moving the shop', 'Answer'],
+    ]);
+    expect(
+      needs.map(({ target }) => 'work' in target && target.work.id),
+    ).toEqual(['task', 'run']);
+  });
+
   test('until the bell has answered, the chats that wait stand for it', () => {
     const needs = collectNeeds({
       lanes: lanes([

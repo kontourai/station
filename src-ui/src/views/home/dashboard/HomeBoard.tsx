@@ -58,6 +58,7 @@ export function HomeBoard({
     answered: needsAnswered,
     incomplete: missed,
     stoppedBySignIn,
+    asked,
   } = useNeeds({
     lanes,
     workFacts,
@@ -76,8 +77,8 @@ export function HomeBoard({
   const chatsMissing =
     sessionsFailure?.retryable === true || inventoryFailure?.retryable === true;
   const taskRows = useMemo(
-    () => projectTaskRows(tasks.data ?? [], sessions.data ?? [], projects),
-    [tasks.data, sessions.data, projects],
+    () => projectTaskRows(tasks.data ?? [], sessions.data, asked, projects),
+    [tasks.data, sessions.data, asked, projects],
   );
   const finished = finishedChats(lanes, workFacts, stoppedBySignIn);
   const latest = homeProjects({

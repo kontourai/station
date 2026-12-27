@@ -364,7 +364,6 @@ function useHomeWorkData(): HomeWorkData {
     retryWork: () => void refreshWork.run(true),
     refreshWork,
     workUpdating,
-    apiBase,
     remoteReadError,
     remoteRead: {
       answered: remoteSessionsResult !== undefined,

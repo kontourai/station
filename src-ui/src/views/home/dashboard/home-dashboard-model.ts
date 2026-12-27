@@ -1,10 +1,10 @@
+import type { NeedsYou } from '@kontourai/station-contracts/attention';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
-import { deriveTaskLane } from '@kontourai/station-contracts/task-lane';
 import type {
   OrchestrationSessionSummary,
   TaskListRecord,
 } from '@kontourai/station-sdk';
-import { currentExecution } from '../../project-page/task-run-session';
+import { deriveTaskListActivity } from '../../project-page/task-list-activity';
 
 /** The period every usage figure on Home covers: the Usage page's default. */
 export const DASHBOARD_DAYS = 14;
@@ -15,34 +15,30 @@ export interface ProjectTaskRow {
   name: string;
   open: number;
   done: number;
-  /** Of the open ones: blocked, or ready for review. */
+  /** Of the open ones: blocked or ready for review, with nothing asked. */
   waiting: number;
 }
 
 /**
- * Tasks by Project, by the derivation the Tasks page uses. Pull requests are
- * not read here, so a Task waiting only on its pull request stays where its run
- * and its own status put it.
+ * Tasks by Project, counted by the function behind All work, so both say the
+ * same numbers. Pull requests are not read here, so a Task waiting only on its
+ * pull request stays where its run and its own status put it. None is counted
+ * as waiting until the bell and the chats have answered.
  */
 export function projectTaskRows(
   tasks: readonly TaskListRecord[],
-  sessions: readonly OrchestrationSessionSummary[],
+  sessions: readonly OrchestrationSessionSummary[] | undefined,
+  needs: NeedsYou,
   projects: readonly { slug: string; id?: string; name?: string }[],
 ): ProjectTaskRow[] {
-  const sessionsById = new Map(
-    sessions.map((session) => [session.threadId, session]),
-  );
   const rows = new Map<string, ProjectTaskRow>();
-  for (const task of tasks) {
-    const sessionId = task.sessionId?.trim();
-    const { placement, rung } = deriveTaskLane({
-      task,
-      session: sessionId
-        ? currentExecution(sessionsById, sessionId)
-        : undefined,
-      pullRequests: undefined,
-    });
-    const shelf = placement.kind === 'shelf' ? placement.shelf : undefined;
+  for (const { task, derivation, waiting } of deriveTaskListActivity(
+    tasks,
+    sessions,
+    needs,
+  )) {
+    const { board } = derivation;
+    const shelf = board.kind === 'lane' ? undefined : board.shelf;
     if (shelf === 'canceled') continue;
     const project = projects.find(
       ({ slug, id }) => slug === task.projectId || id === task.projectId,
@@ -62,8 +58,7 @@ export function projectTaskRows(
     if (shelf === 'done') row.done += 1;
     else {
       row.open += 1;
-      // A Task whose agent asks something is a question to a person instead.
-      if (rung === 'markedBlocked' || rung === 'markedReview') row.waiting += 1;
+      if (waiting) row.waiting += 1;
     }
   }
   return [...rows.values()].sort(

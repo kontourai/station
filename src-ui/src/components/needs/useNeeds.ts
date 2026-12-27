@@ -1,3 +1,7 @@
+import {
+  type NeedsYou,
+  needsYou,
+} from '@kontourai/station-contracts/attention';
 import { useMemo } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useKeepTrying } from '../../hooks/useKeepTrying';
@@ -28,6 +32,8 @@ export function useNeeds({
   incomplete: boolean;
   /** Chats an ended sign-in stopped: one request here stands for them all. */
   stoppedBySignIn: ReadonlySet<string>;
+  /** The bell's requests, for what must agree with its number. */
+  asked: NeedsYou;
 } {
   const authority = useHostRequestAuthorityScope();
   const { attention: answer, query } = useScopedAttention(authority);
@@ -46,8 +52,10 @@ export function useNeeds({
     () => signInChats(attention?.items),
     [attention],
   );
+  const asked = useMemo(() => needsYou(attention), [attention]);
   return {
     stoppedBySignIn,
+    asked,
     needs: collectNeeds({
       lanes,
       workFacts,

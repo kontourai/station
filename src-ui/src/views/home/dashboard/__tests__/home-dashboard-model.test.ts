@@ -1,3 +1,4 @@
+import { needsYou } from '@kontourai/station-contracts/attention';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import type {
   OrchestrationSessionSummary,
@@ -51,6 +52,20 @@ describe('Tasks by Project', () => {
           answerability: { answerable: true },
         } as OrchestrationSessionSummary,
       ],
+      needsYou({
+        items: [
+          {
+            id: 'needs_input:asks',
+            kind: 'needs_input',
+            title: 'Which region?',
+            sessionId: 'asks',
+            source: { threadId: 'asks' },
+            openHref: '/',
+            createdAt: '2026-12-20T00:00:00Z',
+            updatedAt: '2026-12-20T00:00:00Z',
+          },
+        ],
+      }),
       [{ slug: 'web', name: 'Web' }],
     );
     expect(rows).toEqual([
