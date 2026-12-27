@@ -393,6 +393,11 @@ const exclusions = {
       'input_binding_unsupported',
       'Delegation input-request binding validation before provider dispatch.',
     ],
+  'src-server/services/scheduling/scheduled-conversation-runs.ts:TOO_OLD_CODE':
+    [
+      'automation_run_too_old',
+      'Queue refusal: an automation run that waited past its limit is taken out and counts as skipped; it never reached a provider.',
+    ],
   'src-server/routes/schemas/schema-definitions/runtime.ts:CONNECTION_ADDRESS_REQUIRED_CODE':
     [
       'connection_address_required',
