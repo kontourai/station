@@ -85,6 +85,13 @@ function runner() {
   return { dir, output, summary };
 }
 
+/** What the composition step leaves for the summary of the capture step. */
+function composedRunner() {
+  const temp = runner();
+  writeFileSync(join(temp.dir, 'gallery-composed.txt'), 'Composed: here\n');
+  return temp;
+}
+
 function runStep(
   script: string,
   cwd: string,
@@ -140,12 +147,17 @@ describe.skipIf(process.platform === 'win32')(
           dir,
           { FULL_GALLERY: full, BASE_SHA: 'a'.repeat(40) },
           dir,
+          composedRunner(),
         );
         expect(capture.status, capture.out).toBe(0);
         expect(capture.output.trim()).toBe(
           expected ? `screens=${expected}` : '',
         );
         expect(capture.out).toContain('run test:e2e:screenshot');
+        expect(capture.summary.split('\n')[0]).toBe(
+          expected ? '## Gallery: 2 screens' : '## Gallery: every screen',
+        );
+        expect(capture.summary).toContain('Composed: here');
         const screens = capture.output.trim().replace(/^screens=/, '');
         expect(capture.output).not.toContain('deferred');
         for (const id of ['diff', 'assertions']) {
@@ -179,10 +191,14 @@ describe.skipIf(process.platform === 'win32')(
         dir,
         { FULL_GALLERY: 'false', BASE_SHA: 'a'.repeat(40) },
         dir,
+        composedRunner(),
       );
       expect(capture.status, capture.out).toBe(0);
       expect(capture.output.trim()).toBe('deferred=true');
       expect(capture.out).not.toContain('test:e2e:screenshot');
+      expect(capture.summary).toMatch(
+        /^## Gallery: no pictures taken\n\nA green check proves nothing about the screens here/,
+      );
       const verdict = (deferred: string) =>
         runStep(
           stepRun((step) => step.name === 'Gallery verdict', 'verdict'),
@@ -196,6 +212,9 @@ describe.skipIf(process.platform === 'win32')(
           },
         );
       expect(verdict('true').status).toBe(0);
+      expect(verdict('true').out).toContain(
+        '::warning title=Gallery: no pictures taken::',
+      );
       // Without the deferral, a comparison that did not run stays red.
       expect(verdict('').status).toBe(1);
     });
@@ -251,7 +270,7 @@ describe('PR Gallery composes the head with the current base (#4898)', () => {
     // Not upstream's moving branch tip.
     expect(existsSync(join(pr.root, 'later.txt'))).toBe(false);
     expect(result.output).toBe(`base=${upstream.base}\nnode=${NODE_ON_PATH}\n`);
-    expect(result.summary).toContain(`merged into main at ${upstream.base}`);
+    expect(result.out).toContain(`merged into main at ${upstream.base}`);
   });
 
   it('keeps a head that already contains the base tip as it is', () => {
