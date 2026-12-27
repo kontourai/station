@@ -165,6 +165,25 @@ const heading = (page: Page) =>
 const rows = (page: Page) => page.locator('.all-work__list > li');
 const row = (page: Page, title: string) =>
   rows(page).getByRole('link', { name: new RegExp(title) });
+const state = (page: Page) =>
+  page.getByRole('button', { name: /^Task state, / });
+async function chooseState(page: Page, name: string) {
+  await state(page).click();
+  await page
+    .getByRole('menu', { name: 'Task state' })
+    .getByRole('menuitemradio', { name, exact: true })
+    .click();
+  await expect(state(page)).toHaveAccessibleName(`Task state, ${name}`);
+}
+async function chooseProject(page: Page, name: string) {
+  const trigger = page.getByRole('button', { name: /^Project, / });
+  await trigger.click();
+  await page
+    .getByRole('dialog', { name: 'Project' })
+    .getByRole('button', { name, exact: true })
+    .click();
+  await expect(trigger).toHaveAccessibleName(`Project, ${name}`);
+}
 const says = (page: Page, count: number) =>
   expect(
     page
@@ -205,31 +224,28 @@ for (const width of [390, 1440]) {
       await expect(heading(page)).toBeVisible();
       await expect(page).toHaveURL(/\/tasks$/);
 
-      const state = page.getByRole('combobox', { name: 'Task state' });
-      await expect(state).toHaveValue('open');
+      await expect(state(page)).toHaveAccessibleName('Task state, Open');
       const all = Object.values(COUNTS);
       await says(
         page,
         all.reduce((sum, { open: count }) => sum + count, 0),
       );
       await expect(row(page, FINISHED)).toHaveCount(0);
-      for (const [slug, { open: count, waiting }] of Object.entries(COUNTS)) {
-        await page
-          .getByRole('combobox', { name: 'Project' })
-          .selectOption(slug);
-        await state.selectOption('open');
+      for (const { name, open: count, waiting } of all) {
+        await chooseProject(page, name);
         await says(page, count);
         await expect(rows(page)).toHaveCount(count);
-        await state.selectOption('waiting');
+        await chooseState(page, 'Waiting');
         await says(page, waiting);
         await expect(rows(page)).toHaveCount(waiting);
+        await chooseState(page, 'Open');
       }
-      await page.getByRole('combobox', { name: 'Project' }).selectOption('');
-      await state.selectOption('done');
+      await chooseProject(page, 'All Projects');
+      await chooseState(page, 'Done');
       await says(page, 2);
       await expect(row(page, FINISHED)).toContainText('Done');
 
-      await state.selectOption('open');
+      await chooseState(page, 'Open');
       await expect(row(page, 'Move the invoices')).toContainText('Needs you');
       expect(
         await page.evaluate(
@@ -269,12 +285,8 @@ for (const width of [390, 1440]) {
       await search.getByRole('option', { name: /^All work/ }).click();
       await expect(heading(page)).toBeVisible();
 
-      await page
-        .getByRole('combobox', { name: 'Project' })
-        .selectOption('station');
-      await page
-        .getByRole('combobox', { name: 'Task state' })
-        .selectOption('all');
+      await chooseProject(page, 'Station');
+      await chooseState(page, 'All states');
       await expect(page).toHaveURL(/\/tasks\?.*state=all/);
       const place = page.url();
       const opened = row(page, OPENED);
@@ -298,9 +310,7 @@ for (const width of [390, 1440]) {
       await page.goBack();
       await expect(heading(page)).toBeVisible();
       await expect(page).toHaveURL(place);
-      await expect(
-        page.getByRole('combobox', { name: 'Task state' }),
-      ).toHaveValue('all');
+      await expect(state(page)).toHaveAccessibleName('Task state, All states');
       await expect
         .poll(async () => Math.abs((await top(opened)) - before))
         .toBeLessThanOrEqual(2);
