@@ -1361,6 +1361,39 @@ test('a press while Station doesn’t answer says so, and sends nothing later', 
   expect(installation.requested('POST')).toEqual([]);
 }, 10_000);
 
+test.each([
+  ['a good end', { exitCode: 0 }, 'Retry installation'],
+  [
+    'a failure',
+    { exitCode: 3, failure: { kind: 'stopped', exitCode: 3 } },
+    'Try again',
+  ],
+])(
+  'after %s, a retry that can’t begin says why, isn’t taken for that one, and can be pressed again',
+  async (_what, failedInstaller, again) => {
+    const { installation } = serve({ failedInstaller });
+    installation.staysPreparing = true;
+    const finished = vi.fn();
+    mount(<EngineInstallTerminal id="antigravity" onFinished={finished} />);
+    fireEvent.click(await screen.findByRole('button', { name: again }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Install' }));
+    await screen.findByText('Preparing the installer…');
+    installation.becomes({ kind: 'not-begun', reason: 'No App Installer.' });
+    expect(
+      await screen.findByText('No App Installer.', undefined, {
+        timeout: 5_000,
+      }),
+    ).toBeTruthy();
+    expect(finished).not.toHaveBeenCalled();
+    expect(screen.queryByText('Installer finished.')).toBeNull();
+    expect(
+      await screen.findByRole('button', {
+        name: 'Install Google Antigravity on Studio Mac',
+      }),
+    ).toBeTruthy();
+  },
+);
+
 test('an installer that stopped to ask something still says why, though Station ended it', async () => {
   serve({
     failedInstaller: {
