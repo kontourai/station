@@ -36,7 +36,9 @@ Nothing is sent until somebody chooses. The daily report goes to Kontour, which 
 
 Like every website, Kontour's receiver sees your network address when a report arrives. It keeps a coded form of it for that day; backups can hold it for up to 30 days.
 
-Kontour's receiver keeps each daily report for up to 90 days, counting the day it arrives. After that it keeps only daily counts for each answer, with no end date. Its storage history can hold a deleted report for up to 30 more days.
+Kontour's receiver keeps each daily report for up to 90 days, counting the day it arrives. After that it keeps only daily counts for each answer and the weekly estimates it publishes, with no end date. Its storage history can hold a deleted report for up to 30 more days.
+
+Kontour publishes weekly estimates made from these reports at https://telemetry.kontourai.io/public/. Each number is changed by chance first, so that single reports don't show.
 
 Detailed adds single events to the daily report. Kontour's official receiver doesn't take them; a receiver of your own can:
 
@@ -50,7 +52,7 @@ Detailed adds single events to the daily report. Kontour's official receiver doe
 
 Each event comes with the minute it happened, Station's version and build, and the kind of computer Station runs on. One code links them; it changes every month.
 
-To stop, choose Send nothing under Settings → Privacy & sharing → Usage numbers. The same page shows the reports that were sent, word for word.
+To stop, choose Send nothing under Settings → Privacy & sharing → Usage numbers. The same page shows the newest reports sent in the last 30 days, word for word.
 
 ## Data inventory
 

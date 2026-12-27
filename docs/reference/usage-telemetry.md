@@ -49,8 +49,8 @@ tool you use keeps them on this computer, as a local model does.
 Everything else is one click further:
 
 - **Usage numbers** has the choice for Kontour, below it what the receiver sees
-  of your network address, **Sent last** with every report
-  word for word, and **Everything a report can hold**. Kontour's official
+  of your network address, **Sent last** with the newest
+  reports of the last 30 days, word for word, and **Everything a report can hold**. Kontour's official
   receiver takes only the daily report, so **Detailed** is not shown there.
 - **Your own monitoring** has the collector's address and key, the choice for
   your own receiver with its address and key, and the delivery counts.
@@ -515,8 +515,8 @@ The contract validator checks every outgoing daily field. Current sources are:
 | safe_mode_entered/plugin_disabled_after_crash | Zero: no safe-mode or crash-disable lifecycle producer exists today. |
 
 Lite and feedback requests send no Full API key or secret-binding credential:
-a per-install authentication key could otherwise join anonymous days. Receivers
-for these bodies need the separate anonymous admission path.
+a per-install authentication key could otherwise link one day to the next. Receivers
+for these bodies need the separate path without a key.
 
 Full adds server-observed plugin install/remove, settings-category changes
 (`privacy` for product tier/destination settings and `other` for remaining app configuration), and the authenticated
@@ -560,10 +560,9 @@ optional reason before the new choice is persisted and applied, including Off.
 Feedback persistence or transport failure never prevents applying the lower tier.
 An unchanged or raised choice sends no reason. A repeated request cannot replay
 the reason. DNT suppresses the signal and does not record a feedback window.
-Settings offers the fixed reasons and Skip when lowering a publisher's choice;
-the comparison uses the saved tier, so editing an unsaved raise back down is not a lowering. The pending tier stays visible in the selector and is named in the reason prompt. The reason is staged until Save. Cancel or Escape closes the Settings prompt, restores the prior draft tier and focus, and sends nothing. Each edited publisher is written independently,
-with its optional reason in that same config request, preserving omitted
-publishers. Successful writes are marked saved even if a later write fails; the error identifies a partial save and retry includes only unsaved changes. In the combined sharing choice (Home's card), Full acknowledgements are staged with the choice and undone if it fails; if that undo fails, no usage is sent until a later choice or the next start completes it; that choice does not offer tier-lowering feedback. The older operator-only compatibility disclosure retains its separate optional feedback and write-then-acknowledge path. Skip sends no feedback, and DNT suppresses feedback. A failed setting write is not reported as saved; an acknowledgement already written is not rolled back by that failure. Feedback is action metadata, not a persisted setting. The Settings reason prompt focuses its heading when opened and returns focus to the tier control after a reason or Skip is chosen. A failed dialog setting write focuses its error so keyboard users can find the retry actions.
+No screen asks for a reason: Settings and Home save a lower choice without one,
+so a reason goes out only when a program adds it to the request. Skip sends no
+feedback. Feedback is action metadata, not a persisted setting.
 
 `POST /api/usage-telemetry/feedback` accepts exactly publisher (`kontour` or
 `operator`), action and a fixed-enum reason. Non-skip reasons require action
