@@ -463,12 +463,10 @@ export function HomeStartComposer({
       viewModel.selectedProject?.defaultEnvironment,
     );
   // Asking for an engine comes first: there is no engine here to sign in to.
-  const pickedAgentNeedsSetup =
-    start.agentSource === 'picked' &&
-    start.agent &&
-    !agentRunnability(start.agent).runnable;
+  const chosenAgentNeedsSetup =
+    start.agent && !agentRunnability(start.agent).runnable;
   const signInCandidate =
-    firstRun && !chooseEngineFirst && (firstSession || pickedAgentNeedsSetup)
+    firstRun && !chooseEngineFirst && (firstSession || chosenAgentNeedsSetup)
       ? signInTargetFor({
           rows: firstRun.found.rows,
           agent: start.agent,
@@ -677,7 +675,8 @@ export function HomeStartComposer({
       };
   const canHandOffSetup =
     allowSetupHandoff && !defaultSelection?.missingPreferredAgentSlug;
-  // Setup shows only for an Agent picked from the menu that cannot start.
+  // Setup shows only for an Agent that was picked or saved as the default and
+  // cannot start.
   // With no Agent to offer, Start hands the dock its automatic start, which
   // prepares an engine; the dock's draft owns the setup card then.
   // The sign-in sheet is the fix for an engine that needs one, so the setup

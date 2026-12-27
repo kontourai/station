@@ -361,6 +361,31 @@ export function useNewChatSelectionModel({
     listedAgents,
     storedNewChatDefaultSlug,
   );
+  // What somebody saved as the default, for the Project or the Station. The
+  // chat starts on nothing else until a person picks it.
+  const savedDefaults = [
+    selectedProjectSlug ? selectedProjectConfig?.defaultAgent : undefined,
+    newChatDefaultSlug,
+  ];
+  const preferredAgentSlug = preferredStartAgentSlug(
+    listedAgents,
+    selectedProjectSlug
+      ? projectAgentOrder({
+          projectDefault: selectedProjectConfig?.defaultAgent,
+          lastUsedHere: projectChatDefaults?.lastAgent,
+          layoutDefault: layout?.defaultAgent,
+        })
+      : [
+          rememberedAgentSlug,
+          ...getRecentAgentSlugsForContext(
+            activeChatsSnapshot,
+            selectedContext,
+            [],
+          ),
+          layout?.defaultAgent,
+        ],
+    savedDefaults,
+  );
   const defaultSelection = resolveNewChatDefaultSelection({
     flatList: viewModel.flatList,
     listedAgents,
@@ -369,26 +394,8 @@ export function useNewChatSelectionModel({
     acpConnections,
     projectDefaultModel: selectedProjectConfig?.defaultModel,
     projectChatDefaults: selectedProjectSlug ? projectChatDefaults : undefined,
-    preferredAgentSlug: firstStartableAgentSlug(
-      listedAgents,
-      selectedProjectSlug
-        ? projectAgentOrder({
-            projectDefault: selectedProjectConfig?.defaultAgent,
-            lastUsedHere: projectChatDefaults?.lastAgent,
-            layoutDefault: layout?.defaultAgent,
-          })
-        : [
-            rememberedAgentSlug,
-            ...getRecentAgentSlugsForContext(
-              activeChatsSnapshot,
-              selectedContext,
-              [],
-            ),
-            layout?.defaultAgent,
-          ],
-      newChatDefaultSlug,
-    ),
-
+    preferredAgentSlug,
+    keepPreferred: savedDefaults.includes(preferredAgentSlug),
     lastChosenModelByBinding,
   });
   const [modelChoices, setModelChoices] = useState<
@@ -596,25 +603,28 @@ export function projectAgentOrder(choices: {
 
 /**
  * The new chat's preferred Agent: the first of the remembered, recent and
- * configured Agents that can start, then the Station's default for new chats
- * if it can start. One that needs setup is passed over, so a stale memory
- * never outranks a working default. When none can start, the first one named
- * is kept, so a missing Agent is still reported as missing; the Station's
- * default never is: a stale record is passed over everywhere, and the fixed
- * order (or quick-start preparation) takes it from there.
+ * configured Agents, then of the saved defaults, that can start. One that was
+ * only used last and needs setup is passed over, so a stale memory never
+ * outranks a working default. A saved default is not: it stays, says what it
+ * needs, and nothing goes to another Agent unless the person picks one.
+ *
+ * With none of these, the first one named is kept, so a missing Agent is still
+ * reported as missing. A saved default this Station no longer has never is:
+ * the fixed order (or quick-start preparation) takes it from there.
  */
-export function firstStartableAgentSlug(
+export function preferredStartAgentSlug(
   agents: readonly AgentData[],
   candidates: readonly (string | undefined)[],
-  stationDefault?: string,
+  savedDefaults: readonly (string | undefined)[] = [],
 ): string | undefined {
   const named = candidates.filter((slug): slug is string => Boolean(slug));
-  const startable = (slug: string) => {
-    const agent = agents.find((candidate) => candidate.slug === slug);
-    return agent !== undefined && agentRunnability(agent).runnable;
-  };
   return (
-    named.find(startable) ??
-    (stationDefault && startable(stationDefault) ? stationDefault : named[0])
+    [...named, ...savedDefaults].find((slug) => {
+      const agent = agents.find((candidate) => candidate.slug === slug);
+      return (
+        agent !== undefined &&
+        (agentRunnability(agent).runnable || savedDefaults.includes(slug))
+      );
+    }) ?? named[0]
   );
 }

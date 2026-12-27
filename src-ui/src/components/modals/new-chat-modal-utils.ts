@@ -632,6 +632,7 @@ export function resolveNewChatDefaultSelection({
   projectChatDefaults,
   lastChosenModelByBinding = {},
   preferredAgentSlug,
+  keepPreferred = false,
 }: {
   flatList: AgentData[];
   /**
@@ -647,12 +648,15 @@ export function resolveNewChatDefaultSelection({
   /** The selected Project's new-chat defaults, when a Project is selected. */
   projectChatDefaults?: ProjectChatDefaultsView;
   preferredAgentSlug?: string;
+  /** It is a saved default: no other Agent takes its place while it can't start. */
+  keepPreferred?: boolean;
   lastChosenModelByBinding?: LastChosenModelMap;
 }) {
   const preferredAgent = preferredAgentSlug
     ? listedAgents.find((candidate) => candidate.slug === preferredAgentSlug)
     : undefined;
-  // Quick-start consumers need a runnable recommendation. The draft can show a preferred Agent needing repair.
+  // Runnable, except a saved default: a quick start checks that itself, and
+  // the draft shows what the default needs.
   // With nothing preferred, only an engine that is the single one ready. Read
   // from every Agent offered here, so typing a search never moves the default.
   const folded = aliasFoldedAway(listedAgents);
@@ -662,8 +666,17 @@ export function resolveNewChatDefaultSelection({
   const onlyOne =
     onlyReadyAgent(listedAgents) ??
     (runnable.length === 1 ? runnable[0] : undefined);
-  const agent =
-    preferredAgent && agentRunnability(preferredAgent).runnable
+  // Nothing for a person to repair: Station is updating its Agents. The start
+  // waits for the saved default, whichever Agent is back first.
+  const defaultUpdating =
+    keepPreferred &&
+    preferredAgent !== undefined &&
+    !agentRunnability(preferredAgent).runnable &&
+    preferredAgent.unavailableFix?.kind === 'none';
+  const agent = defaultUpdating
+    ? undefined
+    : preferredAgent &&
+        (keepPreferred || agentRunnability(preferredAgent).runnable)
       ? preferredAgent
       : onlyOne;
   const runtimeConnection = agentConnections.find(
@@ -695,8 +708,10 @@ export function resolveNewChatDefaultSelection({
   return {
     agent,
     preferredAgent,
+    /** The saved default is back in a moment; nothing starts before it. */
+    defaultUpdating,
     /** Several could start and nothing says which: the person chooses. */
-    needsChoice: !agent && runnable.length > 1,
+    needsChoice: !agent && !defaultUpdating && runnable.length > 1,
     /** Several could start, whether or not something says which. */
     severalReady: !onlyOne && runnable.length > 1,
     missingPreferredAgentSlug:
