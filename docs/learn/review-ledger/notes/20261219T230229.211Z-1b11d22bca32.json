@@ -1,0 +1,7 @@
+{
+  "revision": "c7f83e8fdc5e53c4757f15374cb872c366eb37c7",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The search route now adds a result's provider only with ?include=provider; route ownership and the search module boundaries the map lists are unchanged.","inputs":["docs/architecture/module-map.md","src-server/routes/search.ts"]}
+  ]
+}

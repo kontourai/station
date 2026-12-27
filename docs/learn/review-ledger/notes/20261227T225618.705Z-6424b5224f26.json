@@ -1,0 +1,15 @@
+{
+  "revision": "6e97f36e78bceb0f11b0833a27db55207d58c429",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Train 9 join: #6247 lets the stale-catalog notice be hidden; model choice behaviour unchanged.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Train 9 join: #6247 lets the stale-catalog notice be hidden; model choice behaviour unchanged.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Train 9 join: #6247 lets the stale-catalog notice be hidden; model choice behaviour unchanged.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Train 9 join: #6247 lets the stale-catalog notice be hidden; model choice behaviour unchanged.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Train 9 join: #6247 lets the stale-catalog notice be hidden; model choice behaviour unchanged.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]}
+  ]
+}

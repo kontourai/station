@@ -160,26 +160,11 @@ export class AdapterRetirement {
     );
   }
 
-  /** Stop a session the launch race made obsolete; retire on failure. */
-  async cleanupObsoleteStartedSession(
-    adapter: ProviderAdapterShape,
-    threadId: string,
-  ): Promise<void> {
-    try {
-      await this.runCleanupWithinDeadline(
-        () => adapter.stopSession(threadId),
-        `${adapter.provider} obsolete session cleanup`,
-      );
-    } catch (error) {
-      this.deps.logger.warn('Obsolete provider session cleanup failed', {
-        provider: adapter.provider,
-        threadId,
-        error: errorMessage(error),
-      });
-      this.retireAfterCleanupFailure(adapter);
-    }
-  }
-
+  /**
+   * Retire an adapter after a failed session cleanup (the orchestration
+   * service's failed-start cleanup, for a replaced adapter), chained behind a
+   * retirement already in flight so `retire`'s early return cannot swallow it.
+   */
   retireAfterCleanupFailure(adapter: ProviderAdapterShape): void {
     const currentRetirement = this.adapterRetirementByAdapter.get(adapter);
     if (currentRetirement) {

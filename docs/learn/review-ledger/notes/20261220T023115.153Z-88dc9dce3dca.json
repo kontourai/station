@@ -1,0 +1,7 @@
+{
+  "revision": "89fabee7a50097189075aec91f1d9bea27cf35c6",
+
+  "notes": [
+    {"path":"docs/learn/media/inspect-request.png","note":"AttentionCard changed only to import AnchoredMenuActions directly instead of the deleted RowMenu re-export (same component and items); the captured Inbox approval row, Details and session choices are unchanged.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/components/attention/AttentionCard.tsx"]}
+  ]
+}

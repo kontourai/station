@@ -1,0 +1,7 @@
+{
+  "revision": "82f3e02dd39e30ac30f9ac9da263cadf2f99fc37",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Baseline refresh after merging main; testing.md ratchet guidance unchanged.","inputs":["scripts/source-size-baseline.json"]}
+  ]
+}

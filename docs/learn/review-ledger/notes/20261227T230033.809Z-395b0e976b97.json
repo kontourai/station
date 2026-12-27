@@ -1,0 +1,11 @@
+{
+  "revision": "6e97f36e78bceb0f11b0833a27db55207d58c429",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Train 9 join: merged text from both sides, checked against the joined sources.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Train 9 join: merged text from both sides, checked against the joined sources.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Train 9 join: merged text from both sides, checked against the joined sources.","inputs":["docs/user/settings.md"]}
+  ]
+}

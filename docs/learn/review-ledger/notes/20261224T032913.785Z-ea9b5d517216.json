@@ -1,0 +1,7 @@
+{
+  "revision": "515ff54a558522e0aabfc9bf6b628dfa4571350e",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"sdk.md's search paragraph no longer describes an opt-in; integration guidance unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/cli.md","docs/reference/sdk.md"]}
+  ]
+}

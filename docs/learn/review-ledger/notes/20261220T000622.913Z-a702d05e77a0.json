@@ -1,0 +1,7 @@
+{
+  "revision": "9b5f4c9677108b8bd4314f4a8e336a5f44f55c3d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked: the held-chat test now also asserts the read-only kind line before and after the frame loads; no host Task, rating or trace control appears.","inputs":["src-ui/src/__tests__/MessageBubble.answerSessionIdentity.test.tsx"]}
+  ]
+}

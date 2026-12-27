@@ -1,0 +1,17 @@
+{
+  "revision": "9b5f4c9677108b8bd4314f4a8e336a5f44f55c3d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked against every citing page: the Task proposal card keeps its 'Task proposal · <state>' line above its title through the proposal frame's kind line, then Goal, Done when and Suggested first step; Create Task/Open Task, project choice, issue linking, brief saving and failure copy are unchanged.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked against every citing page: the Task proposal card keeps its 'Task proposal · <state>' line above its title through the proposal frame's kind line, then Goal, Done when and Suggested first step; Create Task/Open Task, project choice, issue linking, brief saving and failure copy are unchanged.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked against every citing page: the Task proposal card keeps its 'Task proposal · <state>' line above its title through the proposal frame's kind line, then Goal, Done when and Suggested first step; Create Task/Open Task, project choice, issue linking, brief saving and failure copy are unchanged.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked against every citing page: the Task proposal card keeps its 'Task proposal · <state>' line above its title through the proposal frame's kind line, then Goal, Done when and Suggested first step; Create Task/Open Task, project choice, issue linking, brief saving and failure copy are unchanged.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked against every citing page: the Task proposal card keeps its 'Task proposal · <state>' line above its title through the proposal frame's kind line, then Goal, Done when and Suggested first step; Create Task/Open Task, project choice, issue linking, brief saving and failure copy are unchanged.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked against every citing page: the Task proposal card keeps its 'Task proposal · <state>' line above its title through the proposal frame's kind line, then Goal, Done when and Suggested first step; Create Task/Open Task, project choice, issue linking, brief saving and failure copy are unchanged.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]}
+  ]
+}
