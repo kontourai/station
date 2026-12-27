@@ -94,7 +94,6 @@ export type HomeViewNavigation = Extract<
 >;
 
 interface HomeWorkData {
-  apiBase: string;
   projects: NonNullable<ReturnType<typeof useScopedProjectsQuery>['data']>;
   /**
    * The agent catalog, exposed because Home's rows draw an agent icon and
