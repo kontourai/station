@@ -2632,6 +2632,14 @@ through local Task dispatch. Station checks the creating credential, the
 group deadline, and the reserved Session and first-turn IDs at dispatch.
 Running a group can spend provider credits. A completed dependency requires
 positive terminal evidence for that member's accepted initial turn.
+If Station cannot record that evidence, the completed member keeps its
+outcome. The group reports `completionIssue` with reason
+`completion-not-recorded`, the affected `seatIds`, and a message that
+identifies the first waiting dependent, if any. A successful HTTP response
+returns the current state even when a member is pending. Station tries to
+record missing results again when another member finishes or you inspect
+the group by ID. Inspection never starts a session. Run the group again
+to start ready members within its original limits.
 `POST /api/orchestration/session-groups/:groupId/cancel` closes further
 admission and requests stops for the group's confirmed initial turns.
 Station rechecks the live request before committing the cancellation.

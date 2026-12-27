@@ -3092,6 +3092,10 @@ station group session-sync <group> --file=sync.json
 Create reads a bounded local JSON file and records the plan under its operation
 ID. Run dispatches ready Tasks through Station and can spend provider credits.
 Ctrl-C requests interruption. Inspect retained state with `session-get`.
+If a completion could not be recorded, the command explains which session
+is waiting. With `--json`, read `completionIssue.message`. Inspection retries
+the record without starting work. Use `session-run` on the same group to
+continue after a successful repair.
 Cancellation closes admission and requests a stop for confirmed initial turns.
 Sync reads a bounded JSON file containing the operation ID, run ID, folded
 context, and deadline. It can spend provider credits on completed retained

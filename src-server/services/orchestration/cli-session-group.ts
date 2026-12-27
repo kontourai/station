@@ -19,6 +19,7 @@ import {
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { verifyWindowsPrivateTree } from '@kontourai/station-shared/windows-file-security';
 import { z } from 'zod/v3';
+import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { buildSyntheticTrustBundle } from '../evidence/trust-bundle.js';
 
 async function awaitWithAbort<T>(
@@ -148,6 +149,46 @@ const digest = (value: unknown) =>
   createHash('sha256').update(canonicalJson(value)).digest('hex');
 const MAX_BYTES = 1024 * 1024;
 
+type FlowRun = Awaited<ReturnType<typeof import('@kontourai/flow').loadRun>>;
+
+function missingCompletions(record: GroupRecord, run: FlowRun) {
+  return record.seats.filter(
+    (seat) =>
+      seat.state === 'terminal' &&
+      seat.outcome === 'completed' &&
+      !run.manifest.evidence.some(
+        (entry: { gate_id?: string; producer?: string }) =>
+          entry.gate_id === `${seat.seatId}-returned` &&
+          entry.producer === `station-session-group:${seat.seatId}`,
+      ),
+  );
+}
+
+function completionIssue(
+  record: GroupRecord,
+  missing: GroupRecord['seats'],
+): CliSessionGroupView['completionIssue'] {
+  const first = missing[0];
+  if (!first) return;
+  const seatIds = missing.map((seat) => seat.seatId);
+  const blocked = record.seats.find(
+    (seat) =>
+      seat.state === 'pending' && seat.needs.some((id) => seatIds.includes(id)),
+  );
+  const stopped = blocked ? `Session ${blocked.seatId} did not start. ` : '';
+  const action =
+    record.cancelled ||
+    record.deadlineAt <= Date.now() ||
+    record.admissionClosed
+      ? 'Check the group again.'
+      : 'Run the group again to continue.';
+  return {
+    reason: 'completion-not-recorded',
+    seatIds,
+    message: `${stopped}Station could not record the result of ${first.seatId}. ${action}`,
+  };
+}
+
 export class CliSessionGroupUnavailable extends Error {
   constructor(
     readonly code: string,
@@ -194,6 +235,7 @@ export interface CliSessionGroupHost<T> {
 export class CliSessionGroups<T> {
   private readonly root: string;
   private readonly active = new Map<string, AbortController>();
+  private readonly completions = createKeyedSerialQueue();
 
   constructor(
     home: string,
@@ -500,12 +542,13 @@ export class CliSessionGroups<T> {
   }
 
   async view(groupId: string, owner: string): Promise<CliSessionGroupView> {
-    return this.project(this.read(groupId, owner));
+    return this.project(this.read(groupId, owner), undefined, true);
   }
 
   private async project(
     record: GroupRecord,
     replayOperationId?: string,
+    repair = false,
   ): Promise<CliSessionGroupView> {
     const { groupId } = record;
     const contextSync =
@@ -517,9 +560,16 @@ export class CliSessionGroups<T> {
     if (replayOperationId !== undefined && !contextSync)
       throw new CliSessionGroupUnavailable('group_sync_unavailable');
     let flow: CliSessionGroupView['flow'] = null;
+    let issue: CliSessionGroupView['completionIssue'];
     if (record.flowReady) {
       const { loadRun, definitionIdentity } = await import('@kontourai/flow');
-      const run = await loadRun(groupId, join(this.root, groupId));
+      let run = await loadRun(groupId, join(this.root, groupId));
+      if (!this.active.has(groupId)) {
+        if (repair && missingCompletions(record, run).length) {
+          run = await this.recordCompletions(record);
+        }
+        issue = completionIssue(record, missingCompletions(record, run));
+      }
       flow = {
         runId: groupId,
         definition: definitionIdentity(run.definition),
@@ -539,6 +589,7 @@ export class CliSessionGroups<T> {
       maxDispatches: record.maxDispatches ?? record.seats.length,
       admissionClosed: record.admissionClosed,
       dispatchCount: record.dispatchCount,
+      ...(issue && { completionIssue: issue }),
       ...(contextSync
         ? {
             contextSync: {
@@ -995,14 +1046,54 @@ ${content}`;
     });
   }
 
+  // The stored terminal event is the receipt. Rebuild missing Flow evidence
+  // from it without sending another turn or starting a Session on inspection.
+  private recordCompletions(record: GroupRecord) {
+    const { groupId } = record;
+    return this.completions.run(groupId, async () => {
+      const { loadRun } = await import('@kontourai/flow');
+      const cwd = join(this.root, groupId);
+      const run = await loadRun(groupId, cwd);
+      const missing = missingCompletions(record, run);
+      if (missing.length === 0) return run;
+      for (const seat of missing) {
+        try {
+          await this.writeCompletion(groupId, seat);
+        } catch (error) {
+          this.logger.warn?.('Session group completion could not be recorded', {
+            groupId,
+            seatId: seat.seatId,
+            error,
+          });
+        }
+      }
+      // A write can have committed even if releasing its lock failed.
+      return loadRun(groupId, cwd);
+    });
+  }
+
   private async recordCompletion(
     groupId: string,
     owner: string,
     seatId: string,
-  ): Promise<void> {
-    const seat = this.read(groupId, owner).seats.find(
-      (s) => s.seatId === seatId,
-    );
+  ) {
+    // Give a concurrent completion its turn before rechecking the manifest.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const record = this.read(groupId, owner);
+      const run = await this.recordCompletions(record);
+      if (
+        !missingCompletions(record, run).some((seat) => seat.seatId === seatId)
+      )
+        return;
+    }
+    throw new CliSessionGroupUnavailable('group_completion_unavailable');
+  }
+
+  private async writeCompletion(
+    groupId: string,
+    seat: GroupRecord['seats'][number],
+  ) {
+    const { seatId } = seat;
     if (
       seat?.state !== 'terminal' ||
       seat.outcome !== 'completed' ||
@@ -1015,15 +1106,7 @@ ${content}`;
     const cwd = join(this.root, groupId);
     const gate = `${seatId}-returned`;
     const producer = `station-session-group:${seatId}`;
-    const { loadRun, attachEvidence } = await import('@kontourai/flow');
-    const run = await loadRun(groupId, cwd);
-    if (
-      run.manifest.evidence.some(
-        (entry: { gate_id?: string; producer?: string }) =>
-          entry.gate_id === gate && entry.producer === producer,
-      )
-    )
-      return;
+    const { attachEvidence } = await import('@kontourai/flow');
     const file = join(cwd, `${digest(seatId)}-completed.json`);
     await publishJsonFileWithOwnedLock(
       file,
