@@ -4,7 +4,10 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { installationsFixture } from '../../../__test-utils__/installations-fixture.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import {
+  bindRuntimeLocalOperator,
+  setRuntimeAuthenticatedRequestPrincipal,
+} from '../../../security/runtime-request-security.js';
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 import type { Installations } from '../../../services/engines/installations.js';
 import type { GitHubTool } from '../../../services/setup/github-tool.js';
@@ -41,16 +44,20 @@ beforeEach(() => {
   );
 });
 
-function app(who: 'operator' | 'agent' | 'nobody' = 'operator') {
+function app(who: 'operator' | 'agent' | 'internal' | 'nobody' = 'operator') {
   const router = new Hono();
   router.use('*', async (c, next) => {
-    if (who !== 'nobody')
-      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
-        kind: 'credential',
+    if (who !== 'nobody') {
+      const principal = {
+        // An agent's tools call Station with its own internal key.
+        kind: who === 'internal' ? 'internal' : 'credential',
         credential: 'fixture-owner',
         authority: 'operator-credential',
         source: 'bearer',
-      });
+      } as const;
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, principal);
+      bindRuntimeLocalOperator(c.req.raw, principal);
+    }
     if (who === 'agent')
       bindStationControlRequestAuthority(c.req.raw, {
         kind: 'caller',
@@ -153,7 +160,7 @@ test('something else is being installed: it says what, and starts nothing', asyn
   expect(tool.fetch).not.toHaveBeenCalled();
 });
 
-test.each(['agent', 'nobody'] as const)(
+test.each(['agent', 'internal', 'nobody'] as const)(
   '%s learns nothing and changes nothing',
   async (who) => {
     const { get, send } = app(who);

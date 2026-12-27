@@ -190,6 +190,8 @@ describe('Station home store registry (#2675 D)', () => {
       // Pinned engine installs, re-acquirable per version (managed-install.ts).
       'engines',
       'media-tools',
+      // GitHub's own tool, re-acquirable per pin (github-tool.ts).
+      'tools',
       'workspaces',
       'browser/chromium',
       'browser/profiles',

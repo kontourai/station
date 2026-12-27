@@ -31,6 +31,16 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => authority.scope,
 }));
 
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
+vi.mock('../hooks/useDevicePresentation', () => ({
+  useDevicePresentation: () => ({
+    hostName: 'Kontour Station',
+    deviceClass: 'host',
+  }),
+}));
+
 const git = vi.hoisted(() => ({ missing: false }));
 vi.mock('../hooks/useGitMissing', () => ({
   useGitMissing: () => git.missing,
@@ -352,9 +362,14 @@ test.each(['github', 'gitlab'] as const)(
     });
     fireEvent.click(tile);
     expect(tile.getAttribute('aria-pressed')).toBe('true');
-    // The repository list is the signed-in account's; no login or timestamp.
+    // The repository list says whose it is, without a timestamp. GitHub's
+    // sign-in has a page of its own.
     await screen.findByLabelText('Clone protocol');
-    expect(screen.queryByText(/Signed in as/)).toBeNull();
+    expect(screen.getByText(/Signed in as operator/)).toBeTruthy();
+    expect(
+      screen.queryByRole('link', { name: 'Manage the GitHub sign-in' }) !==
+        null,
+    ).toBe(provider === 'github');
     expect(screen.queryByText(/2026-10-22/)).toBeNull();
     expect(acquired).toBeUndefined();
     fireEvent.change(screen.getByLabelText('Clone protocol'), {

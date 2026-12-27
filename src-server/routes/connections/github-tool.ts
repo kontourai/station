@@ -7,6 +7,7 @@ import {
   mayRunCommandsOnHost,
 } from '../../security/coding-authority.js';
 import { grantedPairingScope } from '../../security/pairing-route-scopes.js';
+import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import type { Installations } from '../../services/engines/installations.js';
 import {
   GITHUB_TOOL,
@@ -35,6 +36,7 @@ export function createGitHubToolRoutes({
   const app = new Hono();
   const allowed = (c: Context) =>
     current(c.req.raw) &&
+    stationControlRequestAuthority(c.req.raw)?.kind !== 'caller' &&
     isOperatorInPersonNotAgent(c.req.raw) &&
     mayRunCommandsOnHost(c.req.raw, grantedPairingScope(c));
   const refused = (c: Context) =>

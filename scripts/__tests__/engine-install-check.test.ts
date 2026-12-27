@@ -208,7 +208,10 @@ test('the weekly job runs it on all three systems without any secret', () => {
     'fail-fast': false,
     matrix: { os: ['macos-15', 'ubuntu-24.04', 'windows-latest'] },
   });
-  expect(jobs.installs.steps.at(-1)?.run).toBe(
-    'node --import tsx scripts/engine-install-check.ts',
+  expect(jobs.installs.steps.map((step) => step.run)).toEqual(
+    expect.arrayContaining([
+      'node --import tsx scripts/engine-install-check.ts',
+      'node --import tsx scripts/github-tool-check.ts',
+    ]),
   );
 });
