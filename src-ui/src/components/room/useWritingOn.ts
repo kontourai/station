@@ -1,5 +1,5 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
-import { sameDraft } from '../../lib/personalDraft';
+import { draftAwaitsPerson, sameDraft } from '../../lib/personalDraft';
 import { saveWordsSince, wordsSince } from './useRoomDraft';
 
 /** Each text on a line of its own, in the order they were written. */
@@ -45,18 +45,22 @@ export function useWritingOn<Along = undefined>({
   /** `next` was typed before this page opened. */
   const [fromBefore, setFromBefore] = useState(!!next);
   const [writtenBy, setWrittenBy] = useState(writer);
-  if (writer && writer !== writtenBy) {
-    setWrittenBy(writer);
-    if (!writtenBy || !sameDraft(writtenBy, writer)) {
-      const kept = wordsSince(writer);
-      setLine([]);
-      setNext(writtenBy ? kept : inOrder(kept, next));
-      setFromBefore(!!kept);
-    }
-  }
+  /** The key whose saved words are among these, once its writer is known. */
+  const [read, setRead] = useState(writer);
   const outcome = useRef<'sent' | 'not-sent'>(undefined);
   /** Everything written since `draft` was sent. */
   const since = inOrder(...line.map(({ text }) => text), next);
+  if (writer && writer !== writtenBy) {
+    setWrittenBy(writer);
+    const mine = !writtenBy || sameDraft(writtenBy, writer);
+    const kept = read === writer && mine ? '' : wordsSince(writer);
+    if (!mine || kept) {
+      setLine([]);
+      setNext(inOrder(kept, mine ? since : ''));
+      setFromBefore(!!kept);
+    }
+    if (!draftAwaitsPerson(writer)) setRead(writer);
+  }
   useLayoutEffect(() => saveWordsSince(writer, since), [writer, since]);
   const clear = () => {
     setLine([]);
