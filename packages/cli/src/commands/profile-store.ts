@@ -16,6 +16,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  type Stats,
   statSync,
   unlinkSync,
   writeFileSync,
@@ -242,6 +243,18 @@ function profileStoreGenesisMarkerExists(home: string): boolean {
   return true;
 }
 
+/**
+ * Entries of a root that are never saved-Station history: what the system's
+ * file browsers leave, and installed releases and prebuilt-archive lifecycle
+ * state (#2675), which are installer and process bookkeeping.
+ */
+function isBookkeeping(entry: string, info: Stats): boolean {
+  // `lstat`: a link is neither a file nor a directory here.
+  return info.isFile()
+    ? ['.DS_Store', 'Thumbs.db', 'desktop.ini'].includes(entry)
+    : info.isDirectory() && (entry === 'installs' || entry === 'state');
+}
+
 /** A markerless root may be born only before any runtime/cutover state exists. */
 function profileStoreGenesisAdmissible(home: string): boolean {
   if (!existsSync(home)) return true;
@@ -249,20 +262,13 @@ function profileStoreGenesisAdmissible(home: string): boolean {
   if (!root.isDirectory() || root.isSymbolicLink()) return false;
   return readdirSync(home).every((entry) => {
     const candidate = lstatSync(join(home, entry));
-    if (
-      candidate.isFile() &&
-      ['.DS_Store', 'Thumbs.db', 'desktop.ini'].includes(entry)
-    )
-      return true;
+    if (isBookkeeping(entry, candidate)) return true;
     if (!candidate.isDirectory() || candidate.isSymbolicLink()) return false;
     // CLI setup creates an empty config parent before first metadata
     // publication. It is not history by itself; any content is.
     if (entry === 'config') return readdirSync(join(home, entry)).length === 0;
     // Homes in which no Station ever ran are no history either.
-    if (entry === 'instances') return holdsOnlyIdentities(join(home, entry));
-    // Installed releases and prebuilt-archive lifecycle state (#2675) are
-    // installer and process bookkeeping, never saved-Station history.
-    return entry === 'installs' || entry === 'state';
+    return entry === 'instances' && holdsOnlyIdentities(join(home, entry));
   });
 }
 
@@ -434,7 +440,7 @@ function removeGenesisTemporaries(home: string): void {
  * What a first start of an earlier version left when it was ended before its
  * list was there: the marker, `config/`, and in it an unfinished empty list
  * (its temporaries are already gone).
- * Undefined when anything else exists, whatever it is, because then a list
+ * Undefined when anything but bookkeeping exists beside it, because then a list
  * may have been lost and only a person can tell.
  */
 function cutOffGenesisLeftovers(home: string): string[] | undefined {
@@ -457,7 +463,10 @@ function cutOffGenesisLeftovers(home: string): string[] | undefined {
       markerFound = true;
       continue;
     }
-    if (path !== config || !lstatSync(path).isDirectory()) return undefined;
+    const info = lstatSync(path);
+    // Left where it is. An installation puts it there before the first start.
+    if (isBookkeeping(entry, info)) continue;
+    if (path !== config || !info.isDirectory()) return undefined;
     for (const name of readdirSync(config)) {
       const file = join(config, name);
       if (file !== profilesPath(home)) return undefined;

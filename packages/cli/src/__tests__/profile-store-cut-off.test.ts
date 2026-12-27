@@ -4,8 +4,10 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -191,6 +193,25 @@ describe.skipIf(process.platform === 'win32')(
       });
       expect(use().stdout).toBe('stations:0');
       expect(list()).toEqual(FIRST_START);
+    });
+
+    test.each(['installs/1.0.0/station', 'state/lock.json', '.DS_Store'])(
+      '%s, which was there before, neither prevents healing nor goes away',
+      (name) => {
+        lay({ '.station-profile-store-v1': MARKER, [name]: 'mine' });
+        const healed = use();
+        expect(healed.stdout, healed.stderr).toBe('stations:0');
+        expect(healed.stderr).toContain('had been cut off');
+        expect(readFileSync(join(root, name), 'utf8')).toBe('mine');
+      },
+    );
+
+    test('a link under such a name keeps the refusal', () => {
+      lay({ '.station-profile-store-v1': MARKER });
+      mkdirSync(join(place, 'elsewhere'));
+      symlinkSync(join(place, 'elsewhere'), join(root, 'installs'));
+      expect(use().status).toBe(1);
+      expect(list()).toContain('installs');
     });
 
     // Each of these may mean a list was lost, so nothing is touched.
