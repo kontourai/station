@@ -51,7 +51,9 @@ const { createToolRoutes } = await import('../tools.js');
 const { mcpUiToolCallRequestResolved } = await import(
   '../../../telemetry/metrics.js'
 );
-const { MCPService } = await import('../../../services/plugins/mcp-service.js');
+const { MCPService, ToolServerChangedError } = await import(
+  '../../../services/plugins/mcp-service.js'
+);
 const { MCPAppsToolAccessError } = await import(
   '../../../runtime/mcp/mcp-apps-metadata.js'
 );
@@ -651,6 +653,21 @@ describe('Tool Routes', () => {
     expect(rejected.status).toBe(409);
     await expect(loader.loadIntegration('mailbox')).resolves.toMatchObject({
       untrustedContentPermissions: { default: 'deny' },
+    });
+
+    // The write can still find a conflict after the route checked the revision.
+    const conflict = new ToolServerChangedError();
+    conflict.message = 'internal write diagnostic';
+    vi.spyOn(svc, 'saveIntegration').mockRejectedValueOnce(conflict);
+    const raced = await write('/mailbox', 'PUT', {
+      description: 'After',
+      expectedRevision: await revision(),
+    });
+    expect(raced.status).toBe(409);
+    expect(await json(raced)).toEqual({
+      success: false,
+      code: 'tool-server-changed',
+      error: 'This tool server was changed elsewhere. Nothing was saved.',
     });
 
     // The version is never stored or taken as a setting.
