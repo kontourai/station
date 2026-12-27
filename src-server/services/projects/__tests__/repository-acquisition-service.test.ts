@@ -6,6 +6,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -241,6 +242,61 @@ test('a clone whose access ends while it gets its place is not left under a Proj
   await service.reconcileInterrupted();
   expect(readdirSync(parentDirectory)).toEqual([]);
 });
+
+test.each(['moved', 'claimed'])(
+  'a clone whose Station stops while it gets its place is finished or tried again: %s',
+  async (stage) => {
+    const f = fixture();
+    const parentDirectory = makeTempDir('station-clone-place-');
+    const request = {
+      requestId: randomUUID(),
+      sourceUrl: f.source,
+      projectName: 'Harbor map',
+      parentDirectory,
+    };
+    const receipt = join(
+      f.home,
+      'repository-acquisitions',
+      request.requestId,
+      'operation.json',
+    );
+    // What the receipt says from the start of the clone until it is ready.
+    let before = '';
+    const ready = await f.service.acquire(request, false, () => {
+      if (!before && existsSync(receipt))
+        before = readFileSync(receipt, 'utf8');
+    });
+    const attempt = JSON.parse(before).checkoutPath as string;
+    writeFileSync(receipt, before);
+    if (stage === 'claimed') {
+      renameSync(ready.checkoutPath, attempt);
+      // Only where an empty folder claims the name first.
+      if (process.platform !== 'win32') mkdirSync(ready.checkoutPath);
+    } else writeFileSync(join(ready.checkoutPath, 'mine.txt'), 'kept');
+
+    const restarted = new RepositoryAcquisitionService(f.home);
+    expect(restarted.get(request.requestId)?.phase).toBe('acquiring');
+    await restarted.reconcileInterrupted();
+    const after = restarted.get(request.requestId);
+    if (stage === 'moved') {
+      expect(after).toMatchObject({
+        phase: 'ready',
+        checkoutPath: join(parentDirectory, 'harbor-map'),
+        workingDirectory: join(parentDirectory, 'harbor-map'),
+        resolvedCommit: f.commit,
+      });
+      expect(readdirSync(parentDirectory)).toEqual(['harbor-map']);
+      expect(
+        readFileSync(join(parentDirectory, 'harbor-map', 'mine.txt'), 'utf8'),
+      ).toBe('kept');
+    } else {
+      expect(after).toMatchObject({ phase: 'failed', interrupted: true });
+      expect((await restarted.acquire(request, true)).checkoutPath).toBe(
+        join(parentDirectory, 'harbor-map'),
+      );
+    }
+  },
+);
 
 test('failed acquisition is durable and an explicit retry uses a new directory without overwriting prior files', async () => {
   const f = fixture();

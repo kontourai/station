@@ -370,9 +370,14 @@ export class ProjectPlaces {
   /**
    * Gives a finished folder its place under the first free name. Nothing is
    * replaced: the name is claimed by an empty folder first, which only that
-   * rename can take, or on Windows by the rename itself.
+   * rename can take, or on Windows by the rename itself. Tells the name before
+   * the move, for a caller that has to find the folder again.
    */
-  async moveIn(finished: string, projectName: string): Promise<string> {
+  async moveIn(
+    finished: string,
+    projectName: string,
+    announce: (folder: string) => void = () => {},
+  ): Promise<string> {
     const parent = dirname(finished);
     const name = projectFolderName(projectName);
     const isFree = await this.free(parent);
@@ -388,6 +393,7 @@ export class ProjectPlaces {
         throw error;
       }
       try {
+        announce(folder);
         await rename(finished, folder);
         return folder;
       } catch (error) {

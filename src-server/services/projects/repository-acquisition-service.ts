@@ -7,6 +7,7 @@ import {
   realpath,
   rename,
   rm,
+  rmdir,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, isAbsolute, join, resolve } from 'node:path';
@@ -72,6 +73,14 @@ const recordSchema = z
     interrupted: z.literal(true).optional(),
     cleanup: z.literal('pending').optional(),
     updatedAt: z.string().datetime(),
+  })
+  .strict();
+
+const placingSchema = z
+  .object({
+    attempt: z.number().int().positive(),
+    folder: z.string().refine(isAbsolute),
+    commit: z.string().regex(/^[a-f0-9]{40,64}$/),
   })
   .strict();
 
@@ -324,6 +333,63 @@ export class RepositoryAcquisitionService {
     return { ...record, workingDirectory: source.workingDirectory };
   }
 
+  /** Where a finished clone was about to go, for when Station stops there. */
+  private placing(id: string) {
+    z.string().uuid().parse(id);
+    return new JsonFileStore<z.infer<typeof placingSchema> | null>(
+      join(this.root, id, 'placing.json'),
+      null,
+      { onCorruption: 'throw', durableAtomicWrite: true, maxReadBytes: 8192 },
+    );
+  }
+
+  /**
+   * Station stopped after a finished clone got its place and before that was
+   * noted: the clone is good, and the person may have opened it already. So it
+   * is finished here, never removed and never cloned again beside it.
+   */
+  private async finishPlacing(
+    record: RepositoryAcquisition,
+  ): Promise<RepositoryAcquisition | undefined> {
+    const placing = placingSchema
+      .nullable()
+      .parse(this.placing(record.request.requestId).read());
+    if (placing?.attempt !== record.attempt) return undefined;
+    const { folder, commit } = placing;
+    const moved = await lstat(record.checkoutPath).then(
+      () => false,
+      (error: unknown) => {
+        if (missingPath(error)) return true;
+        throw error;
+      },
+    );
+    if (!moved) {
+      // Only the name was claimed, by an empty folder.
+      if (process.platform !== 'win32') await rmdir(folder).catch(() => {});
+      return undefined;
+    }
+    const placed = { ...record, checkoutPath: folder };
+    const selectedDirectory = await workingDirectory(placed);
+    const remotes = await readCheckoutRemotes(folder, { env: OFFLINE_GIT_ENV });
+    if (
+      !record.canonicalRemote ||
+      !remotes.ok ||
+      !remotes.remotes.some(
+        (remote) =>
+          remote.name === 'origin' &&
+          normalizeGitOrigin(remote.url) === record.canonicalRemote,
+      )
+    )
+      return undefined;
+    return {
+      ...placed,
+      phase: 'ready',
+      workingDirectory: selectedDirectory,
+      resolvedCommit: commit,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
   private cancellation(id: string) {
     z.string().uuid().parse(id);
     return new JsonFileStore<{ cancelledAt: string } | null>(
@@ -529,8 +595,11 @@ export class RepositoryAcquisitionService {
         try {
           let record = this.get(id);
           if (record?.phase === 'acquiring') {
+            const placed = await this.finishPlacing(record).catch(
+              () => undefined,
+            );
             record = await this.publish(
-              {
+              placed ?? {
                 ...record,
                 phase: 'failed',
                 interrupted: true,
@@ -880,6 +949,8 @@ export class RepositoryAcquisitionService {
         visible = await this.places.moveIn(
           checkoutPath,
           request.projectName ?? repositoryName(request.sourceUrl),
+          (folder) =>
+            this.placing(request.requestId).write({ attempt, folder, commit }),
         );
         const placed = { ...acquiring, checkoutPath: visible };
         const selectedDirectory = await workingDirectory(placed);
