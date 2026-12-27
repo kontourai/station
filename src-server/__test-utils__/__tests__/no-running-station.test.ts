@@ -1,7 +1,14 @@
 import { once } from 'node:events';
 import { createServer, get } from 'node:http';
 import { type AddressInfo, connect, type Socket } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type TestContext,
+} from 'vitest';
 import { refuseRunningStation } from '../no-running-station.js';
 
 /**
@@ -45,15 +52,106 @@ describe('a Station that runs on this computer', () => {
 });
 
 describe('a server of the test’s own', () => {
-  const server = createServer((_, response) => response.end('mine'));
-  afterEach(() => new Promise((closed) => server.close(closed)));
+  // Usual ports of a Station, least likely in use first.
+  const USUAL = [39143, 18144, 40140, 39140];
+  let server = createServer();
+  beforeEach(() => {
+    server = createServer((_, response) => response.end('mine'));
+  });
+  const close = () => new Promise((closed) => server.close(closed));
+  afterEach(close);
+
+  /** Listens as `listen` says; the system is made to choose `port`. */
+  const chosen = async (port: number, listen: () => unknown) => {
+    const inside = server as unknown as {
+      _listen2: (...args: unknown[]) => void;
+    };
+    const setUp = inside._listen2;
+    inside._listen2 = (address, asked, ...rest) =>
+      setUp.call(server, address, asked === 0 ? port : asked, ...rest);
+    const listening = once(server, 'listening');
+    listen();
+    await listening;
+  };
+  /**
+   * Runs with a usual port nobody has here. Asked on each address by itself:
+   * a server on `::` would get one that a Station holds on `127.0.0.1`.
+   */
+  const onUsualPort = async (
+    context: TestContext,
+    run: (port: number) => Promise<void>,
+  ) => {
+    const free = async (port: number, host: string) => {
+      const probe = createServer().listen(port, host);
+      try {
+        await once(probe, 'listening');
+      } catch (error) {
+        // A computer without IPv6 has nobody there either.
+        return (error as { code?: string }).code !== 'EADDRINUSE';
+      }
+      await new Promise((closed) => probe.close(closed));
+      return true;
+    };
+    for (const port of USUAL)
+      if ((await free(port, '127.0.0.1')) && (await free(port, '::1')))
+        return run(port);
+    context.skip('every usual port of a Station is taken on this computer');
+  };
+  const read = async (port: number, host = '127.0.0.1') =>
+    (await fetch(`http://${host}:${port}/`)).text();
+  const refused = async (port: number, host?: string) =>
+    expect(await read(port, host).catch((error) => error.cause)).toMatchObject({
+      code: 'ECONNREFUSED',
+      message: expect.stringMatching(NEVER),
+    });
 
   it('answers as always', async () => {
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const { port } = server.address() as AddressInfo;
-    expect(await (await fetch(`http://127.0.0.1:${port}/`)).text()).toBe(
-      'mine',
-    );
+    expect(await read(port)).toBe('mine');
+  });
+
+  it.for<[string, () => unknown]>([
+    ['listen(0)', () => server.listen(0)],
+    ['listen(0, host)', () => server.listen(0, '127.0.0.1')],
+    [
+      'listen({ port: 0 })',
+      () => server.listen({ port: 0, host: '127.0.0.1' }),
+    ],
+    ['listen()', () => server.listen()],
+  ])(
+    'answers on a usual port the system gave it, until it closes: %s',
+    async ([, listen], context) => {
+      await onUsualPort(context, async (port) => {
+        await chosen(port, listen);
+        expect((server.address() as AddressInfo).port).toBe(port);
+        expect(await read(port)).toBe('mine');
+        await close();
+        await refused(port);
+      });
+    },
+  );
+
+  it('on ::1 alone opens the port there, and not where localhost may lead', async (context) => {
+    await onUsualPort(context, async (port) => {
+      try {
+        await chosen(port, () => server.listen(0, '::1'));
+      } catch (error) {
+        if ((error as { code?: string }).code !== 'EADDRNOTAVAIL') throw error;
+        context.skip('this computer has no IPv6');
+      }
+      expect(await read(port, '[::1]')).toBe('mine');
+      for (const host of ['localhost', '127.0.0.1', '0.0.0.0'])
+        await refused(port, host);
+    });
+  });
+
+  it('isn’t reached on a usual port it asked for by number', async (context) => {
+    await onUsualPort(context, async (port) => {
+      server.listen(port, '127.0.0.1');
+      await once(server, 'listening');
+      await refused(port);
+    });
   });
 });
