@@ -1,0 +1,7 @@
+{
+  "revision": "1ff753bdcdd69dc4f213780401e910563ad542b8",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Read the new passage against the code: a joined person is told to the owner and to whoever sent the invitation, in their Inbox; ending sharing means revoking people and cancelling invitations, which is what the membership service offers.","inputs":["docs/guides/deployment-authentication.md"]}
+  ]
+}
