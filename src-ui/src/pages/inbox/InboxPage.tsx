@@ -65,6 +65,7 @@ import {
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
+import { toastStore } from '../../contexts/ToastContext';
 import {
   type AttentionInboxController,
   useAttentionInbox,
@@ -162,6 +163,7 @@ function Inbox({
   const middle = useRef<HTMLDivElement>(null);
   const { namespace, observation } = useAuthorityPersistence();
   const [params, setParams] = useState(readParams);
+  useEffect(() => toastStore.settleTurns(() => true), []);
   useEffect(() => {
     const sync = () => setParams(readParams());
     window.addEventListener('popstate', sync);

@@ -192,3 +192,27 @@
     transform: scale(1.9);
   }
 }
+
+/* On a phone the notice about finished or failed chats lies over the top bar
+   for its few seconds, never over the page's first control. */
+@media (max-width: 640px) {
+  :root
+    .notification-container:has(
+      > .toast-stack .toast-card.toast-card--turn
+    ):not(:has(> .notification-approval-queue)) {
+    top: calc(var(--safe-top, 0px) + var(--k-space-1));
+    bottom: auto;
+  }
+  .toast-card.toast-card--turns .toast-card__message {
+    -webkit-line-clamp: 1;
+  }
+}
+/* Several chats are named on one line; Details lists them. */
+.toast-card--turns .toast-card__conversation span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.toast-card--turns .toast-card__conversation {
+  min-width: 0;
+}

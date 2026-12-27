@@ -9,6 +9,12 @@ import {
   useMemo,
   useSyncExternalStore,
 } from 'react';
+import {
+  TURN_NOTICE_MAX_MS,
+  TURN_NOTICE_MS,
+  type TurnNotice,
+  turnNoticeContent,
+} from './turn-notices';
 
 // Provider CLIs (e.g. Codex) emit colorized stderr; piped verbatim into a toast
 // the ANSI escape sequences render as literal `[31m…` garbage. Strip all CSI
@@ -37,7 +43,7 @@ export class ToastActionError extends Error {}
  */
 export type ToastDismissReason = 'closed' | 'scope';
 
-type ToastAction = {
+export type ToastAction = {
   label: string;
   onClick: () => unknown;
   touchTarget?: boolean;
@@ -96,6 +102,10 @@ type Toast = {
   /** Names the menu that holds the `inMenu` actions. */
   actionsMenuLabel?: string;
   onNavigate?: () => void;
+  /** The chats a 'turn-activity' notice speaks for, newest first. */
+  turns?: TurnNotice[];
+  /** Where several of them are listed. */
+  openAll?: () => void;
   /** Opaque metadata from server-side notifications (e.g. navigateTo for cross-project routing) */
   metadata?: Record<string, unknown>;
 };
@@ -117,6 +127,8 @@ export type ToastOptions = {
 
 type Expiration = {
   remaining: number;
+  /** What a notice others keep joining has left in all. */
+  budget?: number;
   started?: number;
   visible: boolean;
   paused: Set<string>;
@@ -174,10 +186,10 @@ class ToastStore {
     const expiration = this.expirations.get(id);
     if (!expiration) return;
     if (expiration.started !== undefined) {
-      expiration.remaining = Math.max(
-        0,
-        expiration.remaining - (Date.now() - expiration.started),
-      );
+      const passed = Date.now() - expiration.started;
+      expiration.remaining = Math.max(0, expiration.remaining - passed);
+      if (expiration.budget !== undefined)
+        expiration.budget = Math.max(0, expiration.budget - passed);
       expiration.started = undefined;
     }
     if (
@@ -195,6 +207,8 @@ class ToastStore {
   }
 
   private resetExpiration(toast: Toast) {
+    // Counts what has passed so far off the budget.
+    this.schedule(toast.id);
     const previous = this.expirations.get(toast.id);
     const timer = this.timeouts.get(toast.id);
     if (timer) clearTimeout(timer);
@@ -202,15 +216,21 @@ class ToastStore {
     this.expirations.delete(toast.id);
     const paused = new Set(previous?.paused);
     paused.delete('action');
+    const budget = toast.turns
+      ? (previous?.budget ?? TURN_NOTICE_MAX_MS)
+      : undefined;
     this.expirations.set(toast.id, {
+      budget,
       remaining:
         !toast.duration || toast.duration <= 0
           ? Infinity
-          : toast.actions?.length ||
-              toast.onNavigate ||
-              toast.metadata?.navigateTo
-            ? Math.max(12000, toast.duration)
-            : toast.duration,
+          : budget !== undefined
+            ? Math.min(budget, toast.duration)
+            : toast.actions?.length ||
+                toast.onNavigate ||
+                toast.metadata?.navigateTo
+              ? Math.max(12000, toast.duration)
+              : toast.duration,
       visible: previous?.visible ?? false,
       paused,
     });
@@ -583,41 +603,80 @@ class ToastStore {
    * this only stores and times it. `Open` and the conversation link both run
    * `onNavigate`.
    */
-  showTurnActivity(options: {
-    sessionId: string;
-    message: string;
-    conversationTitle: string;
-    detail?: string;
-    metadata?: Toast['metadata'];
-    /** A failure stays up longer, as a tool failure does. */
-    failed: boolean;
-    onNavigate: () => void;
-  }) {
-    const id = `turn-${Date.now()}-${Math.random()}`;
-    const duration = options.failed ? 9000 : 7000;
-    const toast: Toast = {
-      id,
-      stationScope: this.stationScope,
-      message: stripAnsi(options.message),
-      sessionId: options.sessionId,
-      type: 'turn-activity',
-      needsAttention: options.failed,
-      conversationTitle: options.conversationTitle,
-      onNavigate: options.onNavigate,
-      actions: [
-        { label: 'Open', variant: 'primary', onClick: options.onNavigate },
-      ],
-      duration,
-      metadata: options.detail ? { detail: options.detail } : options.metadata,
+  showTurnActivity(
+    options: TurnNotice & {
+      failed: boolean;
+      /** Where several chats are listed; else the newest one opens. */
+      openAll?: () => void;
+    },
+  ) {
+    const { failed, openAll = options.onNavigate, ...said } = options;
+    const turn: TurnNotice = {
+      ...said,
+      message: stripAnsi(said.message),
+      ...(said.detail ? { detail: stripAnsi(said.detail) } : {}),
     };
-
-    this.toasts.push(toast);
-    this.history.unshift({ ...toast, timestamp: Date.now(), dismissed: false });
+    const joined = this.toasts.find(
+      (item) => item.turns && item.needsAttention === failed,
+    );
+    const toast: Toast = {
+      id: joined?.id ?? `turn-${randomCorrelationId()}`,
+      stationScope: this.stationScope,
+      type: 'turn-activity',
+      needsAttention: failed,
+      message: '',
+      duration: failed ? TURN_NOTICE_MS.failed : TURN_NOTICE_MS.finished,
+    };
+    this.setTurns(toast, openAll, [
+      turn,
+      // A chat that ends another turn is still one chat.
+      ...(joined?.turns ?? []).filter(
+        ({ sessionId }) => sessionId !== turn.sessionId,
+      ),
+    ]);
     this.resetExpiration(toast);
     this.limitTransients();
+    return toast.id;
+  }
+
+  /** Takes the chats the person has seen since out of the notices about them. */
+  settleTurns(seen: (sessionId: string) => boolean) {
+    for (const toast of [...this.toasts]) {
+      if (!toast.turns || !toast.openAll) continue;
+      const left = toast.turns.filter(({ sessionId }) => !seen(sessionId));
+      if (left.length === toast.turns.length) continue;
+      if (left.length === 0) this.dismiss(toast.id);
+      else this.setTurns({ ...toast }, toast.openAll, left);
+    }
+  }
+
+  /** Whether any notice still speaks for a chat (`settleTurns`). */
+  hasTurns(): boolean {
+    return this.toasts.some((toast) => toast.turns);
+  }
+
+  private setTurns(toast: Toast, openAll: () => void, turns: TurnNotice[]) {
+    Object.assign(
+      toast,
+      { sessionId: undefined, metadata: undefined, turns, openAll },
+      turnNoticeContent(turns, toast.needsAttention === true, openAll),
+    );
+    const { id } = toast;
+    if (this.toasts.some((item) => item.id === id)) {
+      this.toasts = this.toasts.map((item) => (item.id === id ? toast : item));
+      this.history = this.history.map((item) =>
+        item.id === id ? { ...item, ...toast } : item,
+      );
+    } else {
+      this.toasts.push(toast);
+      this.history.unshift({
+        ...toast,
+        timestamp: Date.now(),
+        dismissed: false,
+      });
+    }
     this.notify();
     this.notifyHistory();
-    return id;
   }
 
   // Keep callbacks only in the live Station. Changing display never settles a write.

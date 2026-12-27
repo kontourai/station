@@ -90,6 +90,8 @@ export function planToasts(
     };
   const priority: Notice[] = [];
   const routine: Notice[] = [];
+  // Chats that failed stand above those that finished.
+  const turns: Notice[] = [];
   const undo: Notice[] = [];
   let importantCount = 0;
   for (const item of items) {
@@ -108,6 +110,9 @@ export function planToasts(
     else if (item.presentation === 'grouped') {
       group.push(item);
       if (important) importantCount++;
+    } else if (item.turns) {
+      if (item.needsAttention) turns.unshift(item);
+      else turns.push(item);
     } else if (important) priority.push(item);
     else routine.push(item);
   }
@@ -115,6 +120,11 @@ export function planToasts(
   const overflow = priority.slice(cards.length - undo.length);
   importantCount += overflow.length;
   group.unshift(...overflow);
+  // One that finds no room waits, and its time does not run: on a phone the
+  // second would lie over the page instead of the top bar.
+  cards.push(
+    ...selectToastStackItems([...cards, ...turns], phone).slice(cards.length),
+  );
   if (
     group.length ||
     selectToastStackItems([...cards, ...routine], phone).length <

@@ -4,7 +4,9 @@ import {
   MODEL_PROVIDER_AMBIGUOUS_CLAUSE,
   MODEL_PROVIDER_AMBIGUOUS_CODE,
 } from '@kontourai/station-contracts/model-provider-ambiguous';
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
+import { openBellPanel } from '../../components/notifications/bell-panel';
 import {
   type StationStateScope,
   stationStateKey,
@@ -12,7 +14,7 @@ import {
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { navigationStore } from '../../contexts/NavigationContext';
 import { stripAnsi, toastStore } from '../../contexts/ToastContext';
-import { isChatInForeground } from './chatForeground';
+import { isChatInForeground, subscribeForegroundChat } from './chatForeground';
 import { isReplayThread } from './replay/replay-registry';
 
 /**
@@ -278,6 +280,9 @@ function show(terminal: TurnTerminal & { turnId: string }): void {
     showChatPageOrDock(() => navigationStore.setDockState(true));
   };
   toastStore.showTurnActivity({
+    openAll: () => {
+      if (!openBellPanel()) navigationStore.navigate(INBOX_PATH);
+    },
     sessionId: terminal.threadId,
     message:
       terminal.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
@@ -298,6 +303,27 @@ function show(terminal: TurnTerminal & { turnId: string }): void {
     detail: answered ? plainTextSnippet(terminal.text) : undefined,
     failed: !answered,
     onNavigate: open,
+  });
+  watchForeground();
+}
+
+let stopWatching: (() => void) | undefined;
+
+/** A chat the person opened by themselves has nothing left to say here. */
+function watchForeground(): void {
+  stopWatching ??= subscribeForegroundChat(() => {
+    toastStore.settleTurns((threadId) => {
+      const chatKey =
+        activeChatsStore.getChatKeyForExecutionSession(threadId) ?? threadId;
+      return isChatInForeground({
+        chatKey,
+        threadId,
+        conversationId: activeChatsStore.getSnapshot()[chatKey]?.conversationId,
+      });
+    });
+    if (toastStore.hasTurns()) return;
+    stopWatching?.();
+    stopWatching = undefined;
   });
 }
 

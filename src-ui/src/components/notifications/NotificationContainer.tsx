@@ -51,6 +51,7 @@ import { useStackClearance, useToastActivity } from './ToastActivity';
 import stackStyles from './ToastStack.css?inline';
 import { ToastSummary } from './ToastSummary';
 import { planToasts, type ToastPreferences, toastTarget } from './toast-plan';
+import { useTurnNoticesHeld } from './useTurnNoticesHeld';
 
 // Recover styles with the lazy module. Vite can remember a failed CSS
 // preload and otherwise leave a retried stack unstyled below the workspace.
@@ -143,6 +144,19 @@ function ToastCard({
         restoreReturnFocus(cameFrom.current, card);
     };
   }, []);
+  // Chats join and leave this card while it is read: it never gets shorter.
+  const said = notification.turns ? notification.message : undefined;
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    if (said === undefined || !card || card.querySelector('details[open]'))
+      return;
+    card.style.minHeight = `${card.offsetHeight}px`;
+    const release = () => {
+      card.style.minHeight = '';
+    };
+    window.addEventListener('resize', release);
+    return () => window.removeEventListener('resize', release);
+  }, [said]);
   const swipe = useSwipeToDismiss(swipeToDismiss, () =>
     dismissToast(notification.id),
   );
@@ -395,6 +409,7 @@ function ToastCard({
           : '',
         isApproval ? 'toast-card--approval' : '',
         isTurn ? 'toast-card--turn' : '',
+        (notification.turns?.length ?? 0) > 1 ? 'toast-card--turns' : '',
         providerRefusal ? 'toast-card--provider-refusal' : '',
         clickable ? 'toast-card--clickable' : '',
         swipeToDismiss ? 'toast-card--swipe' : '',
@@ -768,8 +783,14 @@ export function NotificationContainer({
     );
     setQueue('all');
   }, [openRequest]);
+  const turnsHeld = useTurnNoticesHeld(
+    activeNotifications.some((item) => item.turns),
+  );
   const transientNotifications = activeNotifications.filter(
-    (item) => !belongsToApprovalQueue(item) && (!deferAlerts || item.undo),
+    (item) =>
+      !belongsToApprovalQueue(item) &&
+      (!deferAlerts || item.undo) &&
+      !(turnsHeld && item.turns),
   );
   const {
     cards: stackedTransients,

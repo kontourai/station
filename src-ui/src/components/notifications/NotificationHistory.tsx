@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useProjects } from '../../contexts/ProjectsContext';
+import { toastStore } from '../../contexts/ToastContext';
 import {
   type AttentionInboxController,
   useAttentionInbox,
@@ -91,6 +92,11 @@ function NotificationHistoryPanel({
 }: Omit<NotificationHistoryProps, 'isOpen'> & {
   inbox: AttentionInboxController;
 }) {
+  // What this list shows has been seen, so no notice repeats it.
+  useEffect(() => {
+    toastStore.settleTurns(() => true);
+    return () => toastStore.settleTurns(() => true);
+  }, []);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const slots = useRef(
     new Map<string, { item: AttentionItem; receipt?: string }>(),
