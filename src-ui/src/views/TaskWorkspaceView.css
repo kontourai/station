@@ -1251,6 +1251,35 @@
   outline-offset: 2px;
 }
 
+/* High enough for two lines, so the notice covers nothing below it. */
+.task-memory__told {
+  min-block-size: 3rem;
+  margin-block-start: var(--k-space-2);
+}
+
+/* One line: the answer gives way, never who gave it. All of the answer is
+   under "Answered and retired". */
+.task-memory__said {
+  display: flex;
+  gap: var(--k-space-2);
+}
+
+.task-memory__said > :first-child {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-memory__said > :last-child {
+  flex: none;
+}
+
+/* The one thing to do at an open question. */
+.task-memory__ask {
+  margin-block-start: var(--k-space-2);
+}
+
 .task-memory__note,
 .task-memory__hint {
   margin: 0;

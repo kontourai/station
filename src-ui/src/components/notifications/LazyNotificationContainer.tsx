@@ -1,13 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNotificationHistory } from '../../contexts/ToastContext';
 import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { retryableUiChunk } from '../../lib/retryableUiChunk';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
-import { OPEN_APPROVAL_QUEUE_EVENT } from '../status/approvalReveal';
 import './LazyNotificationContainer.css';
 
-// The toast stack and its approval choices draw only once something is in the
-// store, and the store itself is eager (`ToastContext`), so nothing raised
+// The toast stack draws only once something it shows is in the store, and the store itself is eager (`ToastContext`), so nothing raised
 // before this chunk arrives is lost. Keeping the stack out of the entry bundle
 // holds the first-paint budget (`scripts/ui-bundle-budget.json`).
 const stack = retryableUiChunk(
@@ -25,47 +23,43 @@ function loadNotificationContainer() {
 
 export function LazyNotificationContainer() {
   const history = useNotificationHistory();
-  // A chat can ask for the queue while the stack is loading or awaiting Retry.
-  const [openRequest, setOpenRequest] = useState(0);
-  useEffect(() => {
-    const open = () => setOpenRequest((request) => request + 1);
-    window.addEventListener(OPEN_APPROVAL_QUEUE_EVENT, open);
-    return () => window.removeEventListener(OPEN_APPROVAL_QUEUE_EVENT, open);
-  }, []);
   // Stay mounted after the first notice so the last dismissal can animate
   // and return keyboard focus even when the store is empty.
   const [started, setStarted] = useState(false);
+  const newest = history
+    .filter((item) => !item.dismissed && item.type !== 'tool-approval')
+    .at(-1)?.id;
   if (!started) {
-    if (!history.some((item) => !item.dismissed)) return null;
+    if (!newest) return null;
     setStarted(true);
   }
   return (
     <LazyBoundary
       load={loadNotificationContainer}
       pending={null}
-      componentProps={{ openRequest }}
+      componentProps={{}}
       unavailable={(onRetry) => (
-        <NotificationsUnavailable request={openRequest} onRetry={onRetry} />
+        <NotificationsUnavailable newest={newest} onRetry={onRetry} />
       )}
     />
   );
 }
 
-/** Close lasts until the next ask for the queue. */
+/** Close lasts until there is another notice to show. */
 function NotificationsUnavailable({
-  request,
+  newest = '',
   onRetry,
 }: {
-  request: number;
+  newest?: string;
   onRetry: () => void;
 }) {
-  const [closedAt, setClosedAt] = useState<number>();
+  const [closedAt, setClosedAt] = useState<string>();
   const own = useOwnFailure(true);
-  if (closedAt === request || !own) return null;
+  if (closedAt === newest || !own) return null;
   return (
     <LazyBoundaryError
       onRetry={onRetry}
-      onClose={() => setClosedAt(request)}
+      onClose={() => setClosedAt(newest)}
       surface={{ id: 'notifications', label: 'notifications' }}
     />
   );

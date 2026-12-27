@@ -1,4 +1,4 @@
-import { Count } from '../Count';
+import { BarCount } from '../BarCount';
 import { ArrowLeftGlyph } from '../icons/Glyph';
 
 /**
@@ -36,10 +36,7 @@ export function ChatsBackMark({
       {(working > 0 || unread > 0) && (
         <span className="chats-back__behind" aria-hidden="true">
           {working > 0 && <span className="chat-dock__working-glyph" />}
-          {unread > 0 && (
-            // Two characters at most, so the count never takes the title's room.
-            <Count attention value={unread > 9 ? '9+' : unread} />
-          )}
+          {unread > 0 && <BarCount count={unread} />}
         </span>
       )}
       {status && (

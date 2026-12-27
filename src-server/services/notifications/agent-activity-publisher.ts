@@ -53,7 +53,10 @@ import type { NativePushSealedData } from '@kontourai/station-contracts/native-p
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
-import { sessionAttentionDisposition } from '@kontourai/station-contracts/session-attention';
+import {
+  isRecordedInterruption,
+  sessionAttentionDisposition,
+} from '@kontourai/station-contracts/session-attention';
 import { errorMessage } from '../../utils/error-message.js';
 import { KeyedCoalescingWorker } from '../infra/keyed-coalescing-worker.js';
 import type { EventBus } from '../orchestration/event-bus.js';
@@ -263,6 +266,16 @@ export function agentActivityRowFromSummary(
       ? { lifecycleState: summary.lifecycleState }
       : {}),
     status: summary.status,
+    ...(isRecordedInterruption(summary)
+      ? {
+          transitionReason: summary.transitionReason,
+          transitionSource: summary.transitionSource,
+          threadId: summary.threadId,
+          ...(summary.currentSessionId
+            ? { currentSessionId: summary.currentSessionId }
+            : {}),
+        }
+      : {}),
     ...(summary.turnObservationLost
       ? { turnObservationLost: true as const }
       : {}),
@@ -377,6 +390,19 @@ function phaseEntryFromEvents(
     );
     event = latestOf(open, ['request.opened']);
     if (event?.method === 'request.opened') key = `request:${event.requestId}`;
+    else if (wantInput) {
+      // No open question: recovery's own record, so a later restart does not
+      // raise the same interruption again.
+      event = latestOf(
+        events.filter(
+          (candidate) =>
+            candidate.method === 'session.state-changed' &&
+            candidate.interruptedTurnBoundary !== undefined,
+        ),
+        ['session.state-changed'],
+      );
+      if (event) key = `event:${event.eventId}`;
+    }
   } else if (phase === 'running' || phase === 'starting') {
     event = latestOf(events, ['turn.started']);
     if (event) key = `turn:${event.turnId ?? event.eventId}`;
@@ -801,6 +827,9 @@ export function wireAgentActivityPublisher(
           row.finishQuiet === true ||
           (row.finishReleased === true && row.finishRelease?.key !== entryKey))
           ? { quietFinish: true as const }
+          : {}),
+        ...(phase === 'waiting_for_input' && isRecordedInterruption(row)
+          ? { interrupted: true as const }
           : {}),
         ...(phase === 'completed' && row.cutOff === true
           ? { cutOff: true as const }

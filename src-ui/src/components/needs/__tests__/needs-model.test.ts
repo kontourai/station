@@ -2,10 +2,17 @@ import {
   type AttentionItem,
   attentionProjectCounts,
   isNeedsYouAttentionItem,
+  needsYou,
 } from '@kontourai/station-contracts/attention';
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { describe, expect, test } from 'vitest';
 import type { HomeLaneItem } from '../../../views/home/home-lane-model';
-import { collectNeeds, signInChats, waitsElsewhere } from '../needs-model';
+import {
+  attentionNeeds,
+  collectNeeds,
+  signInChats,
+  waitsElsewhere,
+} from '../needs-model';
 
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 const minutes = (count: number) => NOW - count * 60_000;
@@ -28,6 +35,15 @@ const work = (id: string, extra: Partial<HomeLaneItem> = {}): HomeLaneItem =>
   }) as HomeLaneItem;
 const waiting = (id: string, extra: Partial<HomeLaneItem> = {}) =>
   work(id, { lifecycleLabel: 'Needs attention', ...extra });
+const job = (name: string, extra: Partial<SchedulerJob>): SchedulerJob =>
+  ({
+    name,
+    displayName: name,
+    provider: 'built-in',
+    prompt: '',
+    enabled: true,
+    ...extra,
+  }) as SchedulerJob;
 const attention = (extra: Partial<AttentionItem>): AttentionItem =>
   ({
     id: 'a1',
@@ -67,8 +83,13 @@ describe('what needs the person', () => {
         title: 'Morning triage',
         source: { jobName: 'triage' },
       } as Partial<AttentionItem>),
-      // Not asked of anybody, or dealt with.
-      attention({ id: 'f', kind: 'session-failed' } as Partial<AttentionItem>),
+      attention({
+        id: 'session-failed:broken',
+        kind: 'session-failed',
+        title: 'Export the invoices',
+        source: { threadId: 'broken' },
+      } as Partial<AttentionItem>),
+      // Dealt with.
       asks('seen', { acknowledgedAt: 'x' } as Partial<AttentionItem>),
       asks('later', { snoozedUntil: 'x' } as Partial<AttentionItem>),
     ];
@@ -89,6 +110,7 @@ describe('what needs the person', () => {
       ['permission', 'Review'],
       ['question', 'Answer'],
       ['Morning triage', 'See why'],
+      ['Export the invoices', 'See why'],
     ]);
     expect(
       needs.filter(({ target }) => 'work' in target).map(({ place }) => place),
@@ -212,6 +234,57 @@ describe('what needs the person', () => {
     ).toEqual(['task', 'run']);
   });
 
+  test('an automation counts while it fails or paused itself, not when a person turned it off', () => {
+    const titles = collectNeeds({
+      lanes: lanes(),
+      attention: [
+        attention({
+          id: 'automation-stopped:Halted',
+          kind: 'automation-stopped',
+          title: 'Halted needs you',
+          source: { jobName: 'Halted' },
+          // Put off, it is not back as a failed one.
+          snoozedUntil: 'x',
+        } as Partial<AttentionItem>),
+      ],
+      jobs: [
+        job('Halted', { consecutiveFailures: 3 }),
+        job('Once', { consecutiveFailures: 1 }),
+        job('Paused', {
+          enabled: false,
+          pausedItself: { failures: 5, at: new Date(NOW).toISOString() },
+        }),
+        job('Off', { enabled: false, consecutiveFailures: 2 }),
+        job('Fine', { consecutiveFailures: 0 }),
+      ],
+      projectNames: names,
+    }).map(({ title }) => title);
+    expect(titles).toEqual(['Once failed', 'Paused paused itself']);
+  });
+
+  test('chats one restart cut off are one row, as they are one in the number', () => {
+    const cut = (id: string, restart: string) =>
+      asks(id, {
+        restart,
+        interrupted: { conversationId: id },
+      } as Partial<AttentionItem>);
+    const items = [
+      cut('one', 'first'),
+      cut('two', 'first'),
+      cut('alone', 'second'),
+    ];
+    const needs = collectNeeds({
+      lanes: lanes([waiting('one'), waiting('two'), waiting('alone')]),
+      attention: items,
+      projectNames: names,
+    });
+    expect(needs).toHaveLength(needsYou({ items }).requests);
+    expect(needs.map(({ title, action }) => [title, action])).toEqual([
+      ['alone', 'Continue'],
+      ['2 chats were interrupted when Station restarted', 'Open'],
+    ]);
+  });
+
   test('until the bell has answered, the chats that wait stand for it', () => {
     const needs = collectNeeds({
       lanes: lanes([
@@ -236,5 +309,50 @@ test('chats that wait on another Station are counted there, by its name', () => 
   ).toEqual([
     ['Studio Mac', 2],
     ['Build box', 1],
+  ]);
+});
+
+test('a failed chat says when its limit resets and how often it failed, before why', () => {
+  const [need] = attentionNeeds(
+    [
+      attention({
+        id: 'session-failed:chat',
+        kind: 'session-failed',
+        body: 'The usage limit was reached.',
+        source: { threadId: 'chat' },
+        earlierFailureCount: 2,
+        failure: {
+          kind: 'quota_exhausted',
+          retryAfter: new Date(NOW + 3_600_000).toISOString(),
+        },
+      } as Partial<AttentionItem>),
+    ],
+    names,
+    NOW,
+  );
+  expect(need?.place).toMatch(/^Resets .+ · Failed 3 times in this chat · .+/);
+});
+
+test('an entry of an unknown kind says what it can on Home', () => {
+  const notice = (extra: Record<string, unknown>) =>
+    attention({
+      id: 'later:1',
+      kind: 'notice',
+      title: 'Something new',
+      source: { kind: 'later' },
+      ...extra,
+    } as Partial<AttentionItem>);
+  expect(
+    attentionNeeds(
+      [
+        notice({ body: 'It waits for you.', projectSlug: 'web' }),
+        notice({ id: 'later:2', body: undefined }),
+      ],
+      names,
+      NOW,
+    ),
+  ).toMatchObject([
+    { place: 'Web', what: 'It waits for you.', action: 'Open' },
+    { place: 'Waiting for you', action: 'Open' },
   ]);
 });

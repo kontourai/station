@@ -102,7 +102,7 @@ export const HEADER_SCAN_EXTENSIONS = ['.tsx'];
 export const HEADER_PINNED_SCOPE_INVENTORY = [
   'src-ui/src/views/AgentsView.tsx',
   'src-ui/src/views/ScheduleView.tsx',
-  'src-ui/src/pages/NotificationsPage.tsx',
+  'src-ui/src/pages/inbox/InboxPage.tsx',
   'src-ui/src/views/home/HomeSurface.tsx',
 ];
 

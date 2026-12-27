@@ -33,6 +33,7 @@ import type {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { hasCapability } from '../capability';
+import type { ClientRequestOptions } from '../client/http';
 import {
   addPluginLayoutApp,
   addPluginPaneApp,
@@ -312,24 +313,42 @@ export function useUpdatePersonalLayoutMutation(
   });
 }
 
+/**
+ * One Board, and how its write is sent: to the Station it was decided on, and
+ * `keepalive` when the page is closing.
+ */
+export type PersonalLayoutWrite = { layoutSlug: string } & Pick<
+  ClientRequestOptions,
+  'requestScope' | 'keepalive'
+>;
+
+/** Takes a Board's slug, or a `PersonalLayoutWrite` to say how it is sent. */
 export function useDeletePersonalLayoutMutation(
-  options?: MutationOptions<void, string>,
+  options?: MutationOptions<void, string | PersonalLayoutWrite>,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (layoutSlug: string) => {
-      await deletePersonalLayout(await _getApiBase(), layoutSlug);
+    mutationFn: async (board: string | PersonalLayoutWrite) => {
+      const { layoutSlug, ...request }: PersonalLayoutWrite =
+        typeof board === 'string' ? { layoutSlug: board } : board;
+      await deletePersonalLayout(
+        request.requestScope?.apiBase ?? (await _getApiBase()),
+        layoutSlug,
+        request,
+      );
     },
-    onSuccess: (_data, layoutSlug) => {
+    onSuccess: (_data, variables) => {
+      const layoutSlug =
+        typeof variables === 'string' ? variables : variables.layoutSlug;
       queryClient.invalidateQueries({ queryKey: personalLayoutsKey() });
       // The singular entry is REMOVED rather than invalidated: refetching the
       // record of a Board that no longer exists would answer 404 and park an
       // error in the cache for a key nothing should read again.
       queryClient.removeQueries({ queryKey: personalLayoutKey(layoutSlug) });
-      options?.onSuccess?.(undefined, layoutSlug);
+      options?.onSuccess?.(undefined, variables);
     },
-    onError: (error, layoutSlug) => {
-      options?.onError?.(error as Error, layoutSlug);
+    onError: (error, variables) => {
+      options?.onError?.(error as Error, variables);
     },
   });
 }
@@ -337,7 +356,7 @@ export function useDeletePersonalLayoutMutation(
 export function usePromotePersonalLayoutMutation(
   options?: MutationOptions<
     LayoutConfig,
-    { layoutSlug: string; projectSlug: string }
+    PersonalLayoutWrite & { projectSlug: string }
   >,
 ) {
   const queryClient = useQueryClient();
@@ -345,10 +364,14 @@ export function usePromotePersonalLayoutMutation(
     mutationFn: async ({
       layoutSlug,
       projectSlug,
-    }: {
-      layoutSlug: string;
-      projectSlug: string;
-    }) => promotePersonalLayout(await _getApiBase(), layoutSlug, projectSlug),
+      ...request
+    }: PersonalLayoutWrite & { projectSlug: string }) =>
+      promotePersonalLayout(
+        request.requestScope?.apiBase ?? (await _getApiBase()),
+        layoutSlug,
+        projectSlug,
+        request,
+      ),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: personalLayoutsKey() });
       queryClient.removeQueries({

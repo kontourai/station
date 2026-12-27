@@ -22,8 +22,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
  * it, and must say where it is answered — the rule the Activity detail
  * already applies to the same record.
  *
- * Drives the real callers (`NotificationsPage` → `AttentionSection` →
- * `AttentionCard`, and the bell's `NotificationHistory` →
+ * Drives the real callers (`InboxPage` → `AttentionCard`, and the bell's `NotificationHistory` →
  * `AttentionHistoryItem`) with the item shape the projection emits for a peer
  * record: no `inputReference` (the peer's request events never reach this
  * Station), `environmentKind: 'peer'`, and an Activity `openHref`.
@@ -43,6 +42,10 @@ vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [] }),
 }));
 
+// What is running has its own tests (`WorkingNow.test.tsx`).
+vi.mock('../views/home/useHomeViewModel', () => ({
+  useHomeViewModel: () => ({ workItems: [], workFacts: new Map() }),
+}));
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
   // The page's For you section (#4799): this reader has no mentions.
@@ -54,7 +57,13 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   useMarkPersonNotificationReadMutation: () => ({ mutateAsync: vi.fn() }),
   LIVE_NOTIFICATION_STATUSES: ['pending', 'delivered'],
   useNotificationsQuery: () => ({ data: [], error: null, isLoading: false }),
-  useAttentionQuery: () => ({ data: attention, isLoading: false }),
+  useAttentionQuery: () => ({
+    data: attention,
+    isLoading: false,
+    refetch: vi.fn(async () => undefined),
+  }),
+  useSchedulerJobs: () => ({ data: [], isPending: false, isLoading: false }),
+  useConversationInventoryQuery: () => ({ data: [] }),
   useDevicePresentation: () => undefined,
   useFeaturePreviewsQuery: () => ({ data: snoozePreviews }),
   useSnoozeAttentionItemMutation: () => ({
@@ -110,7 +119,7 @@ vi.mock('../contexts/NavigationContext', () => ({
 }));
 
 import NotificationHistory from '../components/notifications/NotificationHistory';
-import { NotificationsPage } from '../pages/NotificationsPage';
+import { InboxPage } from '../pages/inbox/InboxPage';
 
 const now = '2026-10-04T12:00:00.000Z';
 const PEER_THREAD = 'peer-delegation-record-1';
@@ -193,11 +202,11 @@ beforeEach(() => {
   sendTurn.mockReset();
 });
 
-describe('Notifications inbox: a paired-Station item offers no local reply', () => {
+describe('Inbox: a paired-Station item offers no local reply', () => {
   function renderPage() {
     return render(
       <QueryClientProvider client={new QueryClient()}>
-        <NotificationsPage />
+        <InboxPage onNavigate={vi.fn()} />
       </QueryClientProvider>,
     );
   }
@@ -206,11 +215,8 @@ describe('Notifications inbox: a paired-Station item offers no local reply', () 
     renderPage();
     const local = row('attention-item', 'Local task needs input');
     expect(
-      within(local).getByText('Open the session to answer this request.'),
-    ).toBeTruthy();
-    expect(
       within(local)
-        .getByRole('link', { name: 'Open session' })
+        .getByRole('link', { name: 'Open chat' })
         .getAttribute('href'),
     ).toBe(localItem().openHref);
     expect(within(local).queryByRole('textbox')).toBeNull();
@@ -238,7 +244,7 @@ describe('Notifications inbox: a paired-Station item offers no local reply', () 
   });
 });
 
-describe('Notifications inbox: a paired-Station review offers no request inspection', () => {
+describe('Inbox: a paired-Station review offers no request inspection', () => {
   const command = 'npm run test:focused -- report.test.ts';
   const localReview = reviewItem('Local review', 'thread-local-review', false);
   const inspect = vi.fn(async (url: string) => {
@@ -289,7 +295,7 @@ describe('Notifications inbox: a paired-Station review offers no request inspect
   function renderPage() {
     return render(
       <QueryClientProvider client={new QueryClient()}>
-        <NotificationsPage />
+        <InboxPage onNavigate={vi.fn()} />
       </QueryClientProvider>,
     );
   }

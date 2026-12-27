@@ -42,7 +42,7 @@ export function InboxDetailsActions({ identity, chat }: InboxDetailsMenu) {
       {chat?.actions.map((action) =>
         action.kind === 'snooze' && !action.isSnoozed ? (
           <fieldset key={action.id} className="menu-group">
-            <legend className="menu-group__label">Snooze until</legend>
+            <legend className="menu-group__label">{action.heading}</legend>
             {action.choices().map((choice) => (
               <Button
                 key={choice.label}

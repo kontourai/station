@@ -1,0 +1,19 @@
+{
+  "revision": "1ff753bdcdd69dc4f213780401e910563ad542b8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Accepting still commits in one transaction and answers with the scope alone; new is a listener that hears of it afterwards and cannot undo it. The citing claims on acceptance, roles, transfer and delivery checks were read against this and stay true.","inputs":["src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Accepting still commits in one transaction and answers with the scope alone; new is a listener that hears of it afterwards and cannot undo it. The citing claims on acceptance, roles, transfer and delivery checks were read against this and stay true.","inputs":["src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Accepting still commits in one transaction and answers with the scope alone; new is a listener that hears of it afterwards and cannot undo it. The citing claims on acceptance, roles, transfer and delivery checks were read against this and stay true.","inputs":["src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Accepting still commits in one transaction and answers with the scope alone; new is a listener that hears of it afterwards and cannot undo it. The citing claims on acceptance, roles, transfer and delivery checks were read against this and stay true.","inputs":["src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Accepting still commits in one transaction and answers with the scope alone; new is a listener that hears of it afterwards and cannot undo it. The citing claims on acceptance, roles, transfer and delivery checks were read against this and stay true.","inputs":["src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Accepting still commits in one transaction and answers with the scope alone; new is a listener that hears of it afterwards and cannot undo it. The citing claims on acceptance, roles, transfer and delivery checks were read against this and stay true.","inputs":["src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Accepting still commits in one transaction and answers with the scope alone; new is a listener that hears of it afterwards and cannot undo it. The citing claims on acceptance, roles, transfer and delivery checks were read against this and stay true.","inputs":["src-server/services/projects/project-membership-service.ts"]}
+  ]
+}

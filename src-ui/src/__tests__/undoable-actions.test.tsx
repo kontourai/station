@@ -11,8 +11,10 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { UndoneRow } from '../components/needs/UndoneRow';
 import { NotificationContainer } from '../components/notifications/NotificationContainer';
 import { UndoableActionShortcut } from '../components/undo/UndoableActionShortcut';
 import {
@@ -105,9 +107,10 @@ function offer(overrides: Partial<UndoableAction> = {}) {
   act(() =>
     offerUndoableAction({
       key: 'record:a',
+      pendingMessage: 'Deleting Alpha…',
       message: 'Deleted Alpha',
-      restoredMessage: 'Restored Alpha',
-      failureMessage: 'Could not delete Alpha.',
+      restoredMessage: 'Kept Alpha',
+      failureMessage: 'Alpha was not deleted.',
       commit,
       onUndo,
       ...overrides,
@@ -135,7 +138,6 @@ test.each([true, false])(
     fireEvent.click(
       screen.getByRole('button', { name: 'Minimize undo notice' }),
     );
-    act(() => toastStore.clearRecentMessages(true));
     advance(UNDO_WINDOW_MS - 2001);
     expect(commit).not.toHaveBeenCalled();
     const undo = screen.getByRole('button', { name: 'Undo' });
@@ -150,7 +152,9 @@ test.each([true, false])(
 test('the write waits for the window, then commits once when it expires', async () => {
   mount();
   const { commit } = offer();
-  expect(screen.getByText('Deleted Alpha')).toBeTruthy();
+  // Nothing is deleted yet, and the notice must not say so.
+  expect(screen.getByText('Deleting Alpha…')).toBeTruthy();
+  expect(screen.queryByText('Deleted Alpha')).toBeNull();
   expect(pendingUndoKeys().has('record:a')).toBe(true);
   advance(UNDO_WINDOW_MS - 1);
   expect(commit).not.toHaveBeenCalled();
@@ -158,8 +162,9 @@ test('the write waits for the window, then commits once when it expires', async 
   await flush();
   expect(commit).toHaveBeenCalledTimes(1);
   expect(pendingUndoKeys().has('record:a')).toBe(false);
+  expect(screen.getByText('Deleted Alpha')).toBeTruthy();
   advance(PRESENCE_FALLBACK_MS);
-  expect(screen.queryByText('Deleted Alpha')).toBeNull();
+  expect(screen.queryByText('Deleting Alpha…')).toBeNull();
 });
 
 test('Undo cancels the write, restores the record and announces it', async () => {
@@ -170,7 +175,7 @@ test('Undo cancels the write, restores the record and announces it', async () =>
   expect(pendingUndoKeys().has('record:a')).toBe(false);
   // The container is the polite live region the restore is announced in.
   const live = document.querySelector('[aria-live="polite"]');
-  expect(live?.textContent).toContain('Restored Alpha');
+  expect(live?.textContent).toContain('Kept Alpha');
   advance(UNDO_WINDOW_MS * 3);
   await flush();
   expect(commit).not.toHaveBeenCalled();
@@ -207,6 +212,34 @@ test('closing the notice commits rather than discarding the action', async () =>
   mount();
   const { commit } = offer();
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }));
+  await flush();
+  expect(commit).toHaveBeenCalledTimes(1);
+});
+
+test('a row that offers the same Undo holds the window open too, and lets go when it leaves', async () => {
+  mount();
+  const row = render(
+    <ul>
+      <UndoneRow of="finished-row" phase="pending" undoKeys={['record:a']} />
+    </ul>,
+  );
+  const { commit } = offer();
+  const item = within(row.container).getByRole('listitem');
+  advance(UNDO_WINDOW_MS - 1);
+  // Undo can't leave under the pointer, however long the click takes.
+  fireEvent.mouseEnter(item);
+  advance(UNDO_WINDOW_MS * 3);
+  await flush();
+  expect(commit).not.toHaveBeenCalled();
+  // The keyboard alone holds it too, also when the mouse goes.
+  act(() => within(item).getByRole('button', { name: 'Undo' }).focus());
+  fireEvent.mouseLeave(item);
+  advance(UNDO_WINDOW_MS * 3);
+  await flush();
+  expect(commit).not.toHaveBeenCalled();
+  // The panel closes with the keyboard still on the row.
+  row.unmount();
+  advance(1);
   await flush();
   expect(commit).toHaveBeenCalledTimes(1);
 });
@@ -253,11 +286,41 @@ test('a failed write is shown and the record is released back', async () => {
   advance(UNDO_WINDOW_MS);
   await flush();
   expect(pendingUndoKeys().has('record:a')).toBe(false);
-  expect(screen.getByText('Could not delete Alpha.')).toBeTruthy();
+  expect(screen.getByText('Alpha was not deleted.')).toBeTruthy();
   // Error toasts do not expire on their own.
   advance(UNDO_WINDOW_MS * 5);
-  expect(screen.getByText('Could not delete Alpha.')).toBeTruthy();
+  expect(screen.getByText('Alpha was not deleted.')).toBeTruthy();
 });
+
+test.each(['saved', 'refused'])(
+  'an action’s result shows where it was started (%s)',
+  async (result) => {
+    mount();
+    let current = true;
+    let finish!: () => void;
+    const commit = vi.fn(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          finish = () => {
+            if (result === 'saved') resolve();
+            else reject(new Error('Unavailable'));
+          };
+        }),
+    );
+    offer({ commit, isCurrent: () => current });
+    advance(UNDO_WINDOW_MS);
+    expect(commit).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Deleted Alpha')).toBeNull();
+    act(() => {
+      current = false;
+      toastStore.bindScope('station-b');
+    });
+    finish();
+    await flush();
+    expect(toastStore.getHistorySnapshot()).toEqual([]);
+    expect(toastStore.getSnapshot()).toEqual([]);
+  },
+);
 
 test('a Station change drops the pending write instead of sending it there', async () => {
   mount();

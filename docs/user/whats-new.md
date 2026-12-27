@@ -4,6 +4,34 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-27
 
+Nightly desktop `0.2.0-nightly.20261227.1` · Nightly for Android `0.2.0-nightly.20261227.1`
+
+[`dcc0da7`](https://github.com/kontourai/station/commit/dcc0da7708729b441e5e19bf2d3483d22c8ce93b)
+
+### Features
+
+- [#7101](https://github.com/kontourai/station/pull/7101) feat: from the first message to the first answer, a Task card in the chat, and even spacing everywhere
+- [#7079](https://github.com/kontourai/station/pull/7079) feat: a left panel of places and Projects, tools in the chat's own folder, and Projects that are always complete
+
+### Fixes
+
+- [#6926](https://github.com/kontourai/station/pull/6926) fix(ci): photograph the full Gallery in two parallel parts
+- [#7098](https://github.com/kontourai/station/pull/7098) fix(ci): select plugin route and Discover tests for bundled catalog changes
+- [#7099](https://github.com/kontourai/station/pull/7099) fix(ci): space heavy check starts across Mac queues
+- [#7097](https://github.com/kontourai/station/pull/7097) fix(ci): keep heavy checks queued under Mac load or memory pressure
+
+## 2026-12-27
+
+Nightly npm package `0.13.0-nightly.20261227.52069701499`
+
+[`dcc0da7`](https://github.com/kontourai/station/commit/dcc0da7708729b441e5e19bf2d3483d22c8ce93b)
+
+### Features
+
+- [#7101](https://github.com/kontourai/station/pull/7101) feat: from the first message to the first answer, a Task card in the chat, and even spacing everywhere
+
+## 2026-12-27
+
 Nightly npm package `0.13.0-nightly.20261227.52029003497`
 
 [`88eaa43`](https://github.com/kontourai/station/commit/88eaa4313789c6a89cb30d806b8481aedd641c0f)
@@ -94,21 +122,5 @@ Nightly desktop `0.2.0-nightly.20261225.3` · Nightly for Android `0.2.0-nightly
 Nightly npm package `0.13.0-nightly.20261225.51862472238`
 
 [`45c7914`](https://github.com/kontourai/station/commit/45c7914a65b9efc11cc3be6c6c4af2d07b99df10)
-
-This slice records workflow and maintenance changes. The [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md) keeps the full row.
-
-## 2026-12-25
-
-Nightly npm package `0.13.0-nightly.20261225.51825335235`
-
-[`e07e2f7`](https://github.com/kontourai/station/commit/e07e2f7aa93033080666ee033dac4d92188d316a)
-
-This slice records workflow and maintenance changes. The [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md) keeps the full row.
-
-## 2026-12-25
-
-Nightly npm package `0.13.0-nightly.20261225.51794216854`
-
-[`43011ab`](https://github.com/kontourai/station/commit/43011ab6411959fbc61b7677fa07f269c6f9d46d)
 
 This slice records workflow and maintenance changes. The [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md) keeps the full row.

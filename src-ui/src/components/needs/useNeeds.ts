@@ -2,6 +2,7 @@ import {
   type NeedsYou,
   needsYou,
 } from '@kontourai/station-contracts/attention';
+import { useSchedulerJobs } from '@kontourai/station-sdk';
 import { useMemo } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useKeepTrying } from '../../hooks/useKeepTrying';
@@ -40,6 +41,8 @@ export function useNeeds({
   // Requests that are not a list were not read: never "nothing waits".
   const unread = answer !== undefined && !Array.isArray(answer.items);
   const attention = unread ? undefined : answer;
+  // The bell counts the automations that failed; this says which.
+  const jobs = useSchedulerJobs();
   const attentionFailure = useRetainedReadFailure(query, { held: true });
   const projectNames = useMemo(
     () => new Map(projects.map(({ slug, name }) => [slug, name || slug])),
@@ -60,6 +63,7 @@ export function useNeeds({
       lanes,
       workFacts,
       attention: attention?.items,
+      jobs: attention?.automationsNeedingYou ? jobs.data : undefined,
       projectNames,
     }),
     answered: Boolean(answer || attentionFailure),

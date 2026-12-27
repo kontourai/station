@@ -322,7 +322,7 @@ describe('Needs you', () => {
     expect(continueWork).toHaveBeenCalledWith(chat);
   });
 
-  test("putting a chat off puts off the bell's item too, and only where that is offered", () => {
+  test("putting a chat off is one snooze, the bell's, and only where that is offered", () => {
     const chat = work('Which region?', { lifecycleLabel: 'Needs attention' });
     reads.attention = { items: [asks('Which region?')] };
     const snooze = vi.fn();
@@ -338,7 +338,8 @@ describe('Needs you', () => {
     reads.previews = [{ id: 'attention-snooze', enabled: true }];
     mount({ needsYou: [chat], snooze });
     fireEvent.click(later() as HTMLElement);
-    expect(snooze).toHaveBeenCalledWith(chat.id, expect.any(Number));
+    expect(snooze).not.toHaveBeenCalled();
+    expect(reads.snoozeAttention).toHaveBeenCalledOnce();
     expect(reads.snoozeAttention.mock.calls[0]?.[0]).toMatchObject({
       itemId: 'needs_input:Which region?',
     });
@@ -480,20 +481,32 @@ describe('Finished', () => {
     expect(part('Your projects').getByText('one')).toBeTruthy();
   });
 
-  test('a chat that failed says so and why, until it is opened', () => {
+  test('a chat that failed is under "Needs you" with its reason, and not finished', () => {
     const broke = finished('broke', 1, {
       unread: true,
       lifecycleLabel: 'Failed',
       failureNotice: 'The engine is signed out',
     });
+    reads.attention = {
+      items: [
+        {
+          id: 'session-failed:broke',
+          kind: 'session-failed',
+          title: 'broke',
+          body: 'The engine is signed out',
+          source: { threadId: 'broke' },
+          openHref: '/?chat=broke',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ],
+    };
     mount({ recentlyFinished: [broke] });
-    const [row] = part('Finished 1').getAllByRole('listitem');
-    expect(row.querySelector('.need-row__text')?.textContent).toBe(
-      'New: brokeFailed: The engine is signed out · Web',
-    );
-    expect(row.querySelector('[data-kind="failed"]')).toBeTruthy();
-    fireEvent.click(within(row).getByRole('button', { name: /broke/ }));
-    expect(continueWork).toHaveBeenCalledWith(broke);
+    const row = part('Needs you 1').getByRole('listitem');
+    expect(row.textContent).toContain('broke');
+    expect(row.textContent).toContain('The engine is signed out');
+    expect(within(row).getByRole('button', { name: /^See why/ })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: /^Finished/ })).toBeNull();
   });
 
   test('chats an ended sign-in stopped are one request to sign in, and nowhere else', async () => {
@@ -536,9 +549,10 @@ describe('Finished', () => {
     // Somebody else has to sign it in: the chat only says why it failed.
     reads.attention = { items: [refusal] };
     mount(chats);
-    expect(
-      part('Finished 2').getAllByRole('listitem')[0].textContent,
-    ).toContain("Failed: Codex isn't signed in");
+    expect(part('Needs you 1').getByRole('listitem').textContent).toContain(
+      "Codex isn't signed in",
+    );
+    expect(screen.queryByRole('heading', { name: /^Finished/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Sign in/ })).toBeNull();
   });
 

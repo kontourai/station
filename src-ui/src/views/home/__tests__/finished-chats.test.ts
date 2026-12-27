@@ -15,14 +15,14 @@ const chat = (id: string) =>
     unread: true,
   }) as HomeLaneItem;
 
-test('a chat that failed is listed, one a person stopped is not', () => {
+test('a chat that failed or that a person stopped is not listed as finished', () => {
   const items = [
     chat('done'),
     { ...chat('broke'), lifecycleLabel: 'Failed' as const },
     { ...chat('stopped'), lifecycleLabel: 'Stopped' as const },
   ];
   const lanes = { idle: [], recentlyFinished: items, settled: [] };
-  expect(finishedChats(lanes).map(({ id }) => id)).toEqual(['done', 'broke']);
+  expect(finishedChats(lanes).map(({ id }) => id)).toEqual(['done']);
 });
 
 test("an automation's own chat is not listed as finished, by the inventory's word", () => {

@@ -396,9 +396,6 @@
     "src-ui/src/components/attention/AttentionCard.tsx": {
       "literal-alert:p": 2
     },
-    "src-ui/src/components/attention/AttentionSection.tsx": {
-      "literal-alert:p": 1
-    },
     "src-ui/src/components/attention/NeedsInputReply.tsx": {
       "literal-alert:p": 2
     },
@@ -410,6 +407,9 @@
       "legacy-token:--space-2": 2,
       "legacy-token:--text-secondary": 1,
       "legacy-token:--space-3": 1
+    },
+    "src-ui/src/components/attention/UnavailableAttentionSources.tsx": {
+      "literal-alert:p": 1
     },
     "src-ui/src/components/attention/RequestInspectionDialog.tsx": {
       "literal-alert:p": 1
@@ -1807,10 +1807,6 @@
     "src-ui/src/pages/AppearanceStudio.tsx": {
       "raw-checkbox:input": 1,
       "kit-select:Select": 2
-    },
-    "src-ui/src/pages/NotificationsPage.tsx": {
-      "literal-alert:p": 1,
-      "kit-select:Select": 1
     },
     "src-ui/src/pages/PersonalPreferences.tsx": {
       "kit-select:Select": 1

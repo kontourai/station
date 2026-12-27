@@ -1019,9 +1019,8 @@ export class NotificationService {
             // each other, and a stale ttl. This update path never emits an
             // event (see below: `created`/`updated` branch, no
             // `NOTIFICATION_DELIVERED`), so the reachable consumers of this
-            // stale `category` are the persisted row itself, the REST list, the
-            // history facets (pages/notificationHistoryFilters.ts:69,89,92,110),
-            // and the ttl default computed below — not the push pipeline. A
+            // stale `category` are the persisted row itself, the REST list, and
+            // the ttl default computed below — not the push pipeline. A
             // caller-supplied ttl still always wins; otherwise re-derive the
             // default from the NEW category rather than freezing the ttl the
             // record was created with.

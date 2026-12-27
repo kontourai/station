@@ -194,7 +194,7 @@ describe('voice websocket remote authentication', () => {
       JSON.stringify({
         type: 'auth',
         protocolVersion: 1,
-        credential: 'valid-credential',
+        credential: 'invalid-again',
       }),
     );
     const [limitedCode, limitedReason] = await once(limited, 'close');

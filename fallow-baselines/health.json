@@ -20054,11 +20054,6 @@
         "count": 1
       }
     },
-    "src-ui/src/pages/NotificationsPage.tsx": {
-      "complexity_critical": {
-        "count": 1
-      }
-    },
     "src-ui/src/pages/ProfilePage.tsx": {
       "complexity_high": {
         "count": 1
@@ -23468,7 +23463,6 @@
     "src-ui/src/lib/documentVisibility.ts:high impact",
     "src-ui/src/components/coding-layout/CodingTerminalPane.tsx:complexity",
     "packages/shared/src/usage-fold.ts:complexity",
-    "src-ui/src/pages/NotificationsPage.tsx:complexity",
     "src-ui/src/utils/approvalMode.ts:hidden coupling",
     "src-ui/src/views/home/home-lane-model.ts:complexity",
     "src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx:complexity",

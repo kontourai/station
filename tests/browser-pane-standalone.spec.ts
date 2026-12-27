@@ -1,4 +1,3 @@
-import type { Notification } from '@kontourai/station-contracts/notification';
 import {
   type BrowserSessionView,
   parseWorkspaceBrowserPaneState,
@@ -453,51 +452,22 @@ function checkScrollports(width: number) {
       page,
       paneCatalog(WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR, browserInstance),
     );
-    const notifications: Notification[] = Array.from(
-      { length: 40 },
-      (_, index) => ({
-        id: `notification-${index}`,
-        source: 'system',
-        category: 'info',
-        title: `Layout control notification ${index + 1}`,
-        priority: 'normal',
-        status: 'delivered',
-        createdAt: '2026-11-29T10:00:00.000Z',
-        updatedAt: '2026-11-29T10:00:00.000Z',
-      }),
-    );
-    await page.route(
-      (url) => url.pathname === '/notifications',
-      (route) => {
-        if (route.request().isNavigationRequest()) return route.fallback();
-        if (route.request().method() !== 'GET')
-          return rejectUnexpectedFixtureRequest(route);
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: notifications }),
-        });
-      },
-    );
-    await page.goto('/inbox');
+    // A page without a scrollport of its own.
+    await page.goto('/appearance');
     await expect(
-      page.getByRole('heading', { name: 'Updates · 40', exact: true }),
+      page.getByRole('heading', { level: 1, name: 'Appearance', exact: true }),
     ).toBeVisible();
     await settleEntrance(page);
     const scrollport = page.locator('.content-view');
-    expect(
-      await scrollport.evaluate(
-        (node) => node.scrollHeight - node.clientHeight,
-      ),
-    ).toBeGreaterThan(500);
+    const room = await scrollport.evaluate(
+      (node) => node.scrollHeight - node.clientHeight,
+    );
+    expect(room).toBeGreaterThan(100);
     await scrollport.hover();
     await page.mouse.wheel(0, 20_000);
     await expect
       .poll(() => scrollport.evaluate((node) => node.scrollTop))
-      .toBeGreaterThan(500);
-    await expect(
-      page.getByText('Layout control notification 40', { exact: true }),
-    ).toBeInViewport({ ratio: 1 });
+      .toBeGreaterThan(room - 2);
     expect(shell.pageErrors).toEqual([]);
   });
 }

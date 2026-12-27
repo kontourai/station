@@ -1,0 +1,7 @@
+{
+  "revision": "182945861718ae6f87a0c80e9f168e3146eece70",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"One line of a cited test changed: it closes an open question about who is here before each test, so one red test doesn't pull others down. No product behavior changed. Searched this page for a Task's document and unsaved text: what it says still holds.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/TaskRoomEditorPane.test.tsx"]}
+  ]
+}

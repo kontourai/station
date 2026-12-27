@@ -6557,7 +6557,7 @@ function channelNavigationScreens(): Screen[] {
               cleanups.push(conversations.cleanup);
             }
             if (scene === 'rail' || scene === 'attention') {
-              const pattern = '**/api/attention';
+              const pattern = '**/api/attention*';
               const handler = (route: Route) =>
                 route.request().method() !== 'GET'
                   ? rejectUnexpectedFixtureRequest(route)
@@ -7977,20 +7977,18 @@ function personMentionScreens(): Screen[] {
           );
         },
         async afterGoto(page) {
-          const section = page.getByRole('region', { name: 'For you' });
+          const section = page.getByRole('region', { name: /^For you/ });
           await expect(section).toBeVisible();
           await expect(
             section.getByRole('button', {
-              // The visually hidden ", unread" is its own box, so the
-              // accessible name may carry a space before its comma.
-              name: /Priya Natarajan mentioned you in #general\s*, unread/,
+              name: /^New:\s*Priya Natarajan mentioned you in #general/,
             }),
           ).toBeVisible();
-          const read = section.getByRole('button', {
-            name: /^Jonas Berg mentioned you in #design/,
-          });
-          await expect(read).toBeVisible();
-          await expect(read).not.toHaveAccessibleName(/unread/);
+          await expect(
+            section.getByRole('button', {
+              name: /^Jonas Berg mentioned you in #design/,
+            }),
+          ).toBeVisible();
           if (viewport.width === MOBILE.width)
             await expectTouchTarget(
               section.getByRole('button').first(),
@@ -9319,7 +9317,7 @@ function externalHistoryScreens(): Screen[] {
 
 function pairingReviewScreens(): Screen[] {
   const requestId = 'gallery-access-request';
-  const attentionPath = '**/api/attention';
+  const attentionPath = '**/api/attention*';
   const decisionPath = `**/api/pairing/requests/${requestId}/confirm`;
   const deviceName = 'Phone · Safari';
   const states = [
@@ -9879,7 +9877,7 @@ function pairingRequesterScreens(): Screen[] {
 function pairingManagerScreens(): Screen[] {
   const targetId = 'gallery-account-review';
   const requestsPath = '**/api/pairing/requests';
-  const attentionPath = '**/api/attention';
+  const attentionPath = '**/api/attention*';
   const decisionPath = `**/api/pairing/requests/${targetId}/confirm`;
   return [DESKTOP, MOBILE].flatMap((viewport) =>
     (['dark', 'light'] as const).flatMap((theme) =>

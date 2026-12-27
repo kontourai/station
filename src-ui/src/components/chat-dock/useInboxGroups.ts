@@ -30,7 +30,7 @@ export function useInboxGroups(
   workFacts?: WorkFactsById,
   searching = false,
 ): MobileActivityGroup[] {
-  const { pins } = useInboxPins();
+  const { pins } = useInboxPins(items, workFacts);
   const { visible, dismissed } = useInboxDismissals(items, workFacts);
   const state = useConversationWorkState();
   const resolution = useMemo(

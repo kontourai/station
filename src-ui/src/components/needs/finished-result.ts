@@ -3,14 +3,16 @@ import {
   turnFilesChanged,
 } from '@kontourai/station-contracts/notification';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
+import { classifyNotificationCategory } from '@kontourai/station-shared/notification-priority';
 import {
   notificationBody,
   notificationDetail,
+  notificationSessionTitle,
 } from '../../utils/notifications';
 
 /**
  * What came of finished work, in a few words, or `undefined` when nothing
- * recorded it. A finished turn says how many files it changed; "answered"
+ * recorded it. A finished turn says how many files it changed; "Answered"
  * needs an engine that reports file changes and reported none. Other writers
  * say it in their own text.
  */
@@ -20,11 +22,16 @@ export function finishedResult(notification: Notification): string | undefined {
       const files = turnFilesChanged(notification);
       if (files === undefined) return undefined;
       return files === 0
-        ? 'answered'
+        ? 'Answered'
         : `${files.toLocaleString()} ${files === 1 ? 'file' : 'files'} changed`;
     }
     case 'turn-stopped':
-      return 'stopped';
+      return 'Stopped';
+    case 'turn-failed':
+    case 'job-failure':
+      return ['Failed', notificationBody(notification)]
+        .filter(Boolean)
+        .join(': ');
     default:
       return (
         notificationBody(notification) ??
@@ -33,6 +40,25 @@ export function finishedResult(notification: Notification): string | undefined {
       );
   }
 }
+
+/** How it ended, for the sign in the dot's place. */
+export function finishedOutcome(
+  notification: Notification,
+): 'done' | 'stopped' | 'failed' {
+  if (notification.category === 'turn-stopped') return 'stopped';
+  return classifyNotificationCategory(notification.category) === 'failed'
+    ? 'failed'
+    : 'done';
+}
+
+/**
+ * The words of its row. A notice that Station's automations don't run is
+ * listed here once that is over, so it speaks of the past.
+ */
+export const finishedTitle = (notification: Notification): string =>
+  notification.category === 'scheduler-unhealthy'
+    ? 'Automations had stopped running'
+    : (notificationSessionTitle(notification) ?? notification.title);
 
 /** The chat a finished turn belongs to, by the id its notice carries. */
 export function finishedThread(notification: Notification): string | undefined {
@@ -52,6 +78,8 @@ export function isUnreadUpdate(
   notification: Notification,
   unreadChats?: ReadonlyMap<string, boolean>,
 ): boolean {
+  // A person stopped it, or saw it stop: there is no result to look at.
+  if (notification.category === 'turn-stopped') return false;
   const thread = finishedThread(notification);
   const chat = thread === undefined ? undefined : unreadChats?.get(thread);
   if (chat !== undefined) return chat;

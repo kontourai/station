@@ -337,13 +337,14 @@ export async function acknowledgeConversation(
   conversationId: string,
   updatedAt: string,
   readVersion?: number,
+  options?: { keepalive?: boolean },
 ): Promise<void> {
   const apiBase = await _getApiBase();
   await acknowledgeConversationRaw(
     apiBase,
     conversationId,
     updatedAt,
-    undefined,
+    options,
     readVersion,
   );
 }
@@ -561,6 +562,8 @@ export interface AcknowledgeConversationVariables {
   conversationId: string;
   updatedAt: string;
   readVersion?: number;
+  /** Lets the write outlive the page, for one sent while it is closing. */
+  keepalive?: boolean;
 }
 
 export function useAcknowledgeConversationMutation(
@@ -574,8 +577,13 @@ export function useAcknowledgeConversationMutation(
     AcknowledgeConversationVariables,
     InventorySnapshot | undefined
   >({
-    mutationFn: ({ conversationId, updatedAt, readVersion }) =>
-      acknowledgeConversation(conversationId, updatedAt, readVersion),
+    mutationFn: ({ conversationId, updatedAt, readVersion, keepalive }) =>
+      acknowledgeConversation(
+        conversationId,
+        updatedAt,
+        readVersion,
+        keepalive ? { keepalive } : undefined,
+      ),
     // #3075: the row reads as read the moment it is opened, by the server's
     // own rule; a refusal restores it. Only the rendered content version can
     // say what was read; without one the server's answer decides.

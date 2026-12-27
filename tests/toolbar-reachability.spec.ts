@@ -176,7 +176,7 @@ async function driveWideToolbar(page: Page): Promise<void> {
       actions: [],
     })),
   };
-  await page.route('**/api/attention', (route) =>
+  await page.route('**/api/attention*', (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({ json: { success: true, data } })
       : route.fallback(),
@@ -520,8 +520,8 @@ async function measureToolbarControls(page: Page): Promise<ToolbarMeasurement> {
           ?.querySelector<HTMLElement>('.app-toolbar__conn-label')
           ?.getBoundingClientRect().width ?? 0,
       notificationBadgeWidth:
-        toolbar?.querySelector('.count-pill--danger')?.getBoundingClientRect()
-          .width ?? 0,
+        toolbar?.querySelector('.count-pill')?.getBoundingClientRect().width ??
+        0,
       homeLinks: Array.from(
         toolbar?.querySelectorAll<HTMLElement>('[role="link"]') ?? [],
       )

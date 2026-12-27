@@ -451,6 +451,40 @@ choose **Read saved copies**; **Back to workspace** keeps drafts and the existin
 outbox available. Reconnecting leaves the reader, verifies live access and uses
 server data. Local copies never enter the live transcript or authorize actions.
 
+### When a browser loses access
+
+If someone removes this browser's access, its open Station pages close and ask
+you to reconnect. The browser then clears what it saved from that Station:
+Project names, cached lists, offline copies and pane layouts. Other Stations and
+your own settings stay. If no page was open at the time, this happens the next
+time the browser opens that Station.
+
+Text you were typing to a Task or Project room does not come back when you
+reconnect. Station leaves it out of sight in that tab, kept for whoever was
+signed in, so the next person to sign in there never sees it. Close the tab to
+clear it.
+
+A chat draft keeps the words you typed, but anything you had quoted from that
+Station — terminal output with its folder, a comment on a change or part of an
+answer — is removed when its access is removed. A draft that was only such a
+quote goes with it. Files, chats and pull requests you picked into the text
+stay, with their paths and titles. The same goes for **Saved drafts**, which also
+keep the files you attached.
+
+If Station can't yet say whether this browser still has access, the page shows
+**Checking access** and nothing is cleared. When access still holds, the page
+comes back as it was. If the check takes more than a few seconds, choose **Try
+again**, or **Sign in** on a Station with accounts.
+
+If only your account was signed out, the page shows **Sign in again**. **Sign
+in** opens a new tab. Once you are signed in, return to the first tab: the page
+and anything you typed are still there.
+
+If someone else signs in to this browser, every open page of that Station
+reloads for them, whether or not it was asking for a sign-in. What you were
+typing to a Task or Project room stays in its tab for you. If you sign in again
+yourself, your other tabs stay as they are.
+
 After one successful web-worker installation on HTTPS or localhost, the app
 shell can load offline. An initial visit without any cached shell still needs a
 network connection. Only the local text reader bypasses live access verification;
@@ -1481,8 +1515,10 @@ preview** under Settings → Advanced → Developer tools to try pinning and
 copying IDs. Right-click a row or press Shift+F10 on a focused row to open
 its menu. You can pin it, see its details,
 copy its chat, session, or task ID, or close its open chat. The Pinned section
-stays at the top of Chats. Pins are saved on this browser, and pinning a snoozed
-row wakes it.
+stays at the top of Chats. With the Open and Settled inbox preview on, a pin is
+yours on all your devices; pins from this browser move over by themselves. Pins
+of third-party sessions and of work on another Station stay on this device.
+Pinning a snoozed row wakes it.
 
 On mobile, hold a row or choose **Select conversations** from **Actions for
 Chats**. The bottom tray offers **Snooze**, **Mark done**, and **Pin** or
@@ -1509,13 +1545,19 @@ finishes, does not bring it back unless that turn fails, stops or needs you.
 Hidden **Third-party** sessions stay hidden through external updates until you
 reopen them or bring them into Station.
 
-To bring a chat back early, choose **Wake now** in Chats. With **Open and Settled
-inbox** on, the change follows your Station chat across devices. An approval,
-question, failure or stop also wakes the chat. If you lose connection, your
+To bring a chat back early, choose **Wake now** in Chats or in the Inbox. There
+is one snooze: made on
+Home, in Chats or in the Inbox, it takes the chat or Task out of **Needs you**
+everywhere and on all your devices, and waking it anywhere brings it back. An
+approval, question, failure or stop also wakes the chat; a finished answer does
+not. Until then the chat sends nothing to your phone or computer and is off the
+phone's activity card. If you lose connection, your
 choice takes effect here and syncs when you reconnect. A newer choice on
 Station wins.
 
-Tasks, third-party sessions and chats from another Station stay local.
+Snoozes of third-party sessions and of work on another Station stay on this
+device. Their menu says **Snooze on this device until**. Without the Open and
+Settled inbox preview, every snooze stays on the device.
 Other tabs of this browser share local snoozes. If the browser cannot save a
 choice, it still holds for this page session.
 
@@ -1663,7 +1705,7 @@ an unsent next stage. Secret questions and tool approvals use the ordinary
 conversation controls.
 
 
-### Station status, updates, and recent messages
+### Station status, updates, and alerts
 
 Open the Station control in the toolbar, then **Station details**, for connection
 repair, pairing requests, local-service recovery, and recovered-copy information.
@@ -1681,10 +1723,54 @@ The app's download policy is in the panel; server policies remain in Settings.
 Toasts report short outcomes. Hovering, focusing, or opening their details pauses
 the reading time, as does leaving the app. A desktop shows two at a time and a phone
 one; the rest wait behind one row, **{n} more · View all**, with **Dismiss all**.
-**Inbox** includes recent app messages below the Station’s work updates. Only messages explicitly approved for safe
-recall survive a reload, on this device and for the selected Station. Actions and
-raw error details are never saved in that recall. Approvals keep their existing
-durable request flow.
+Station keeps no list of past alerts. What needs you later has its own entry in
+**Inbox**, such as a failed chat or a message that was not sent.
+
+### See what needs you
+
+Open **Inbox** with the bell and **Open inbox**, or search for it. It has three
+parts:
+
+- **Needs you:** approvals and questions first, then what failed or stopped.
+  You answer a request right there. A failed chat, an automation that keeps
+  failing or a message that was not sent is one row with one button. Several
+  chats stopped by one restart are one row, and **Show** lists them. A question
+  an agent left on a Task stands here too, and so do your automations while
+  Station can't run them.
+- **Working now:** what is running, with **Stop**. On a phone it is one line
+  that you can open.
+- **Finished:** what is done and what came of it, such as "6 files changed". What
+  failed and is over is here too, with a warning mark and its time. A
+  dot marks a chat you have not opened yet, on any of your devices.
+
+The number on the bell is the number of things under **Needs you**. A failed
+chat leaves it when you open it, continue it or mark it done. Chats that failed
+before you updated to this version are listed apart and are not counted. A
+question on a Task counts until it is answered.
+
+Right-click a row, or hold it on a touch screen, for **Mark done** and the
+snooze choices. With **Swipe actions** on, a phone also shows them when you
+swipe a row to the left. Marking a finished entry done also marks its chat as
+opened, so it leaves Home and your other devices. **Undo** brings both back.
+
+A snoozed entry waits behind one line, such as **2 snoozed**, and is not
+counted. **Wake now** brings it back early.
+
+Choose a Project beside the heading to see only its entries; Station remembers
+the choice on this device. The search in the top bar finds entries by title,
+text and Project, snoozed ones too.
+
+If something new arrives while you are on a list, its rows stay where they are
+and the heading offers **Show 1 new**. An entry that is over, for example because
+you answered it elsewhere, leaves once you are no longer on the list. On a large
+screen the entry you choose opens between the two lists.
+
+**Notification settings** are behind the gear, on a phone in the **⋯** menu.
+
+If a message could not be sent, its text is kept here. **Send now** sends the
+same message again, so it cannot arrive twice. **Discard message** is in the
+row's menu. While Station is still finding out whether a message arrived, you
+do not have to do anything.
 
 ### Finish setup and return
 
@@ -2585,7 +2671,7 @@ Under the message box, Home answers three questions in order: what needs you,
 where to pick up, and how it has been going. Each thing is listed once.
 
 - **Needs you** lists what asks something of you: questions, approvals, devices
-  that want access, automations that paused themselves, and an engine that must
+  that want access, chats and automations that failed, and an engine that must
   be signed in again. **Sign in** does that right there. Its number is the
   one on the bell, and the numbers beside the Projects and Chats are parts of
   it. Each row has one button that leads there; Home never allows anything
@@ -2595,9 +2681,9 @@ where to pick up, and how it has been going. Each thing is listed once.
 - **Working now** lists what is running and for how long.
 - **Finished** appears when a chat finished something you have not opened yet.
   It names the newest three, with how many files changed where the engine
-  reports that. A chat that failed has a warning mark and says why. Open a chat
-  on any of your devices and its line leaves. Chats you stopped, chats an
-  automation started, and chats that wait for a sign-in are not listed here.
+  reports that. Open a chat on any of your devices and its line leaves. Chats
+  you stopped and chats an automation started are not listed here, and a chat
+  that failed is under **Needs you**.
 - **Your projects** shows, for each Project, the turns recorded on each of the
   last 14 days, its open Tasks and what you last worked on. A Task that is
   blocked or ready for review is **waiting**; the number leads to the Tasks.
@@ -2799,29 +2885,20 @@ promotion or retirement action.
 
 ## Return to a decision
 
-Open the bell to see the work that needs you and the latest updates. The badge
-counts pending decisions you can see on this Station. Choose **Open inbox** for
-the full list. Filter by Project or search, and switch between **All**,
-**Needs you** and **Snoozed**. The Snoozed tab appears when the Attention
-snooze preview is on.
+Open the bell to see what needs you and what finished last. **Open inbox** opens
+the [full list](#see-what-needs-you).
 
 For an approval that Station can verify, the row shows the command before
 **Allow once**. Expand a clipped command with **Show all** before allowing it.
 When the engine and your access allow it, **Allow for this session** offers the
 session grants. **Deny** remains available for a verified request that can be
 declined. **Open chat** takes you to requests requiring fuller review. A
-confirmed answer stays in place in the list until it refreshes. Answer a local
+confirmed answer stays in its place while you are on the list. Answer a local
 question by writing in its row.
 
 With **Notification inbox** enabled in **Settings → Advanced → Feature previews**,
-Inbox opens on **Needs attention**. Select a row to review it beside
-the list. On a phone, use **Back to list** to return. **All** includes your
-mentions and activity. Choose **Group by Project** to keep related rows
-together. Opening a mention in its room marks it read.
-
-With this preview, choose **Settings → Notifications → Show alerts** on each
-device. **Important only** keeps requests and failures. **Quiet** keeps
-approvals and Undo. Sound settings are separate. Choose **Try an alert** to
+choose **Settings → Notifications → Show alerts** on each device. **Important only** keeps requests and failures. **Quiet** keeps
+approvals, Undo and anything you did that failed. Sound settings are separate. Choose **Try an alert** to
 see the default animation. Use **Change motion settings** to reduce motion
 throughout Station or choose **Expressive** for a more playful success
 checkmark; Expressive also animates page changes, dialogs and menus. Your device’s reduced-motion setting always takes priority.
@@ -2829,20 +2906,19 @@ checkmark; Expressive also animates page changes, dialogs and menus. Your device
 Select an alert to open its destination or details. Use its button for actions
 such as **Retry**. Choose **Review** to see a burst of updates together. Swipe
 sideways or choose **×** to hide an alert. This minimizes Undo for the time
-left. Find quiet and grouped updates under **Recent app messages** in the
-Inbox while the Station is open.
+left. News of your chats and automations stays in the **Inbox**.
 
 If a chat fails again in a new Session, its row shows the latest cause and
 how many times the chat failed. For a usage or rate limit, it shows the reset
 time when the provider reports one. **Mark done** clears the related failure
 notifications together.
 
-Use **Mark all done** on the Inbox’s Updates group or **Mark updates done** on
-the bell’s visible updates. You can also mark a single update done from its
-row menu. **Undo** or **⌘Z** cancels a completion while its notice is open.
-Reloading, closing the tab, or changing Stations or accounts during the hold
-cancels the write. A failed chat and its matching failed turn share a row,
-while a general automation notice keeps its own **Open Automations** action.
+Use **Mark all done** beside **Finished** in the Inbox, or **Mark these done** in
+the bell for the entries it shows. You can also mark a single entry done from its
+row menu. The row says **Marking done…** while **Undo** or **⌘Z** can still take it
+back. Reloading or closing the tab finishes it at once; what can't reach Station
+then stays as it was. Changing Stations or accounts during that time cancels it. A failed chat and its matching failed turn
+share a row, and an automation whose runs fail is one row that opens it.
 
 A conversation’s Chats row also shows the request on one line when Station
 can inspect one exact request and you can answer it. **Review** unfolds the
@@ -2851,7 +2927,7 @@ grants; answering keeps you where you are. Open the chat from its row to
 review an approval when those controls are unavailable.
 
 On a phone, the bell opens a sheet. Use the × to close it. With the Swipe
-actions preview, swipe an update row to reveal its available actions. Use
+actions preview, swipe a row to reveal its available actions. Use
 **Snooze** with the Attention snooze preview to set work aside until later.
 
 With **Station Fleet** enabled, look in **Updates** for the outcome of a

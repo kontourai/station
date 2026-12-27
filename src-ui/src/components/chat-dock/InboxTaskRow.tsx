@@ -29,6 +29,7 @@ import {
   isContextMenuKey,
   loadChatInboxDetailsSheet,
 } from './ChatDockInboxRows';
+import { useSnoozeOnlyHere } from './useWorkSnoozes';
 
 // Home's open chats share the row primitives. Only the Inbox and its
 // storyboard need the Task controls, so keep them with those consumers.
@@ -105,6 +106,7 @@ export function InboxTaskRow({
     },
   });
   const status = useObservedWorkStatus(item, now, facts);
+  const snoozeOnlyHere = useSnoozeOnlyHere(item, facts);
   const actions = inboxRowActions({
     title: item.title,
     now,
@@ -116,6 +118,7 @@ export function InboxTaskRow({
     snooze: onSnoozeWake
       ? {
           isSnoozed: Boolean(isSnoozed),
+          onlyHere: snoozeOnlyHere,
           choose: (wakeAt, trigger) => onSnoozeWake(item, wakeAt, trigger),
         }
       : undefined,

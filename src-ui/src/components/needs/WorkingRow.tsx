@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { HomeLaneItem } from '../../views/home/home-lane-model';
 import { useObservedWorkStatus } from '../../views/home/useObservedWorkStatus';
 import type { WorkFacts } from '../../views/home/work-facts';
+import { TimeGlyph } from '../icons/Glyph';
 import { WorkRunDuration } from '../inbox-row/WorkRunDuration';
 import { LazyBoundary, LazyBoundaryPlacementProvider } from '../LazyBoundary';
 import { LiveStatusGlyph } from '../status/LiveStatusGlyph';
@@ -40,7 +41,17 @@ export function WorkingRow({
     item.kind === 'remote-session' ? undefined : item.orchestrationThreadId;
   return (
     <li className="need-row">
-      <LiveStatusGlyph kind="working" animate={status.tone === 'active'} />
+      <span
+        className="need-row__state"
+        data-tone={status.tone}
+        aria-hidden="true"
+      >
+        {status.rung === 'quiet' ? (
+          <TimeGlyph />
+        ) : (
+          <LiveStatusGlyph kind="working" animate={status.tone === 'active'} />
+        )}
+      </span>
       <WorkEntry
         item={item}
         facts={facts}

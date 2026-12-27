@@ -100,9 +100,9 @@ const AppearancePage = routeLazy(() =>
     default: module.AppearancePage,
   })),
 );
-const NotificationsPage = routeLazy(() =>
-  import('../pages/NotificationsPage').then((module) => ({
-    default: module.NotificationsPage,
+const InboxPage = routeLazy(() =>
+  import('../pages/inbox/InboxPage').then((module) => ({
+    default: module.InboxPage,
   })),
 );
 const SkillsPage = routeLazy(() =>
@@ -555,7 +555,7 @@ function AppViewContentBody({
     return <AppearancePage />;
   }
   if (currentView.type === 'notifications') {
-    return <NotificationsPage />;
+    return <InboxPage onNavigate={onNavigate} />;
   }
   if (currentView.type === 'developer') {
     return <DeveloperView tab={currentView.tab} apiBase={apiBase} />;

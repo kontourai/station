@@ -126,4 +126,45 @@ describe('local UI bootstrap capability (station#2093)', () => {
       },
     );
   });
+
+  test.each([401, 429])(
+    'an ended account session (%i) opens the covered workspace instead of asking to pair again',
+    async (status) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          async () =>
+            new Response('{}', {
+              status,
+              headers: { 'X-Station-Authentication-Failure': 'account' },
+            }),
+        ),
+      );
+      expect(await resolveLocalUiSession('http://station.test')).toEqual({
+        kind: 'authenticated',
+      });
+    },
+  );
+
+  test('a Station too busy to check sign-ins is asked again, never paired again', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(
+          Response.json(
+            { error: { code: 'authentication_unavailable' } },
+            { status: 503 },
+          ),
+        )
+        .mockResolvedValue(new Response('{}', { status: 200 }));
+      vi.stubGlobal('fetch', fetchMock);
+      const resolution = resolveLocalUiSession('http://station.test');
+      await vi.runAllTimersAsync();
+      expect(await resolution).toEqual({ kind: 'authenticated' });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -4,6 +4,7 @@ import { setClientOriginResolver } from '@kontourai/station-sdk/client-origin';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { buildInfo } from './build-info';
+import { AccessDoubtGate } from './components/AccessDoubtGate';
 import { BrandingThemeBridge } from './components/BrandingThemeBridge';
 import { LazyBoundary } from './components/LazyBoundary';
 import { BrowserAccessRecovery } from './components/LocalUiSessionGate';
@@ -255,7 +256,11 @@ function WorkspaceAccess({ children }: { children: React.ReactNode }) {
   if (accessRequired && refused) {
     return <BrowserAccessRecovery />;
   }
-  return <ManagedPolicyProvider>{children}</ManagedPolicyProvider>;
+  return (
+    <AccessDoubtGate>
+      <ManagedPolicyProvider>{children}</ManagedPolicyProvider>
+    </AccessDoubtGate>
+  );
 }
 
 function ClientOriginProfileBridge() {

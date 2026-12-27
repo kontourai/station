@@ -1,6 +1,11 @@
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { expect, test } from 'vitest';
-import { finishedAt, finishedResult, isUnreadUpdate } from '../finished-result';
+import {
+  finishedAt,
+  finishedOutcome,
+  finishedResult,
+  isUnreadUpdate,
+} from '../finished-result';
 
 const finished = (overrides: Partial<Notification> = {}): Notification => ({
   id: 'n1',
@@ -18,7 +23,7 @@ const finished = (overrides: Partial<Notification> = {}): Notification => ({
 test.each([
   [6, '6 files changed'],
   [1, '1 file changed'],
-  [0, 'answered'],
+  [0, 'Answered'],
 ])('%i changed files reads "%s"', (filesChanged, expected) => {
   expect(finishedResult(finished({ metadata: { filesChanged } }))).toBe(
     expected,
@@ -39,7 +44,20 @@ test('a stopped turn says so, whatever it changed', () => {
     finishedResult(
       finished({ category: 'turn-stopped', metadata: { filesChanged: 3 } }),
     ),
-  ).toBe('stopped');
+  ).toBe('Stopped');
+});
+
+test('a failure among finished work says so, with its reason and its sign', () => {
+  const broke = finished({
+    category: 'turn-failed',
+    body: 'The engine is overloaded.',
+  });
+  expect(finishedResult(broke)).toBe('Failed: The engine is overloaded.');
+  expect(finishedOutcome(broke)).toBe('failed');
+  expect(finishedOutcome(finished({ category: 'turn-stopped' }))).toBe(
+    'stopped',
+  );
+  expect(finishedOutcome(finished())).toBe('done');
 });
 
 test("another writer's update keeps its own words", () => {

@@ -21,6 +21,8 @@ export interface InboxRowSnoozeAction extends ActionLabel {
   kind: 'snooze';
   id: 'snooze';
   isSnoozed: boolean;
+  /** Above the choices. It says so where only this device will know of it. */
+  heading: string;
   choices: () => { label: string; hint: string; wakeAt: number }[];
   choose: (wakeAt: number | null, trigger: HTMLButtonElement) => void;
 }
@@ -61,6 +63,8 @@ export function inboxRowActions({
   done?: { done: boolean; pending?: boolean; select: SelectAction };
   snooze?: {
     isSnoozed: boolean;
+    /** Work of another Station or app, which this Station keeps nothing for. */
+    onlyHere?: boolean;
     choose: InboxRowSnoozeAction['choose'];
   };
   /** This device's unsent composer text for the row's chat. */
@@ -100,6 +104,7 @@ export function inboxRowActions({
         ? `Wake ${title} now`
         : `Snooze ${title}`,
       isSnoozed: snooze.isSnoozed,
+      heading: snooze.onlyHere ? 'Snooze on this device until' : 'Snooze until',
       choices: () => snoozeChoices(now),
       choose: snooze.choose,
     });

@@ -13,13 +13,14 @@ import {
   PULL_REQUEST_FEEDBACK_READER_REMEDY,
   usePullRequestFeedbackChange,
 } from '../attention/usePullRequestFeedbackChange';
-import { Button } from '../Button';
 import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { ErrorState } from '../state';
-import { undoPendingAction } from '../undo/undoable-actions';
 import { InboxDeliveryFlag } from './InboxDeliveryFlag';
-import type { InboxUpdate, useInboxUpdateCompletion } from './inbox-updates';
+import {
+  type InboxUpdate,
+  type useInboxUpdateCompletion,
+} from './inbox-updates';
 import {
   InboxContextLine,
   type InboxContextPart,
@@ -43,14 +44,12 @@ export function InboxUpdateRows({
   rows,
   inbox,
   completion,
-  inlineUndo = false,
   onOpen,
   onManagementStart,
 }: {
   rows: readonly InboxUpdate[];
   inbox: AttentionInboxController;
   completion: ReturnType<typeof useInboxUpdateCompletion>;
-  inlineUndo?: boolean;
   onOpen?: () => void;
   onManagementStart?: () => void;
 }) {
@@ -61,29 +60,7 @@ export function InboxUpdateRows({
   if (!authority?.isCurrent()) return null;
   return rows.map((row) => {
     const key = completion.key(row);
-    const phase = completion.phase(row);
-    if (phase) {
-      return inlineUndo ? (
-        <div className="notification-history__done" key={key}>
-          <span className="notification-history__done-label" role="status">
-            {phase === 'pending' ? 'Marked done' : 'Saving…'}
-          </span>
-          {phase === 'pending' && (
-            <Button
-              variant="ghost"
-              tone="link"
-              size="sm"
-              onClick={() => {
-                onManagementStart?.();
-                undoPendingAction(key);
-              }}
-            >
-              Undo
-            </Button>
-          )}
-        </div>
-      ) : null;
-    }
+    if (completion.phase(row)) return null;
     const menuItems: RowMenuItem[] = [];
     if (completion.eligible(row)) {
       menuItems.push({
@@ -170,24 +147,26 @@ export function InboxUpdateRows({
           label:
             item.kind === 'setup-incomplete'
               ? 'Open providers'
-              : 'environmentKind' in item && item.environmentKind === 'peer'
-                ? 'Open task'
-                : isFlowGateKind(item.kind)
-                  ? 'Open run'
-                  : 'Open chat',
+              : ['follow-up-due', 'notice'].includes(item.kind)
+                ? 'Open'
+                : 'environmentKind' in item && item.environmentKind === 'peer'
+                  ? 'Open task'
+                  : isFlowGateKind(item.kind)
+                    ? 'Open run'
+                    : 'Open chat',
         }
       : undefined;
     const next = action ? (
       <UpdateLink {...action} authority={authority} onOpen={onOpen} />
     ) : undefined;
-    const mark = attentionKindMark(item.kind);
+    const mark = attentionKindMark(item);
     return (
       <NotificationHistoryRow
         key={key}
         items={menuItems}
         onManagementStart={onManagementStart}
         title={item.title}
-        label={attentionKindLabel(item.kind)}
+        label={attentionKindLabel(item)}
         mark={
           item.kind === 'session-failed'
             ? withEngineMark(mark, item.engine)
@@ -302,8 +281,8 @@ function PullRequestFeedbackUpdate({
     <NotificationHistoryRow
       items={items}
       title={item.title}
-      label={attentionKindLabel(item.kind)}
-      mark={attentionKindMark(item.kind)}
+      label={attentionKindLabel(item)}
+      mark={attentionKindMark(item)}
       updatedAt={item.updatedAt}
       onManagementStart={onManagementStart}
       openAction={

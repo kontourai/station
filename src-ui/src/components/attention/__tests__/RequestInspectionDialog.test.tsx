@@ -133,7 +133,7 @@ test.each([
     await screen.findByText(/fixture command shown in the inspector/);
     expect(approve.disabled).toBe(false);
     if (changesBeforeClick) {
-      actualDigest = 'sha256-' + '0'.repeat(64);
+      actualDigest = `sha256-${'0'.repeat(64)}`;
       await act(async () => {
         // The response is in the inspection cache before React has painted
         // its disabled state. This click still reaches the mounted handler.

@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 
 import type { ProjectTaskRoomBrowserLiveSnapshot } from '@kontourai/station-contracts/project-task-room-browser';
-import { setSseRelease } from '@kontourai/station-sdk/client';
+import { StationHttpError, setSseRelease } from '@kontourai/station-sdk/client';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode, useLayoutEffect, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -15,6 +15,11 @@ const mocks = vi.hoisted(() => ({
   },
   command: vi.fn(),
   restart: vi.fn(),
+  refetchDiscovery: vi.fn(
+    async (): Promise<{ error: Error | null }> => ({
+      error: null,
+    }),
+  ),
   streamGeneration: 0,
   stream: undefined as
     | {
@@ -39,6 +44,7 @@ vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
   parseProjectTaskRoomDocumentResponse: (value: unknown) => value,
   useProjectTaskRoomDiscoveryQuery: () => ({
     data: { kind: 'existing', capabilities: { live: true } },
+    refetch: mocks.refetchDiscovery,
   }),
   useCommandProjectTaskRoomLiveMutation: () => ({
     mutateAsync: mocks.command,
@@ -56,6 +62,8 @@ vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
 }));
 
 import { CLIENT_DOCUMENT_SESSION_ID } from '../hooks/clientDocumentSession';
+import { accessDoubt, settleAccessDoubt } from '../lib/accessDoubt';
+import { onAccountChange } from '../lib/accountChange';
 import {
   INTERACTIVE_WORKSPACE_STREAM_RESTART_EVENT,
   subscribeInteractiveWorkspacePerformanceMarks,
@@ -142,6 +150,7 @@ beforeEach(() => {
     },
   }));
   mocks.restart.mockReset();
+  mocks.refetchDiscovery.mockReset().mockResolvedValue({ error: null });
   mocks.stream = undefined;
   mocks.streamGeneration = 0;
 });
@@ -412,6 +421,52 @@ test.each([
     );
     expect(screen.getByText('live')).toBeTruthy();
     expect(screen.getByText('again')).toBeTruthy();
+  },
+);
+
+test.each([
+  ['the Task still answers', async () => ({ error: null }), false],
+  [
+    'the Station refuses',
+    async () => ({ error: new StationHttpError(401, 'refused') }),
+    false,
+  ],
+  [
+    'the network fails',
+    async () => ({ error: new TypeError('fetch failed') }),
+    true,
+  ],
+  ['nothing answers', () => new Promise<never>(() => {}), true],
+] as const)(
+  'a closed room asks once, and is in doubt only without an answer: %s',
+  async (_name, answer, doubted) => {
+    vi.useFakeTimers();
+    try {
+      mocks.refetchDiscovery.mockImplementation(
+        answer as typeof mocks.refetchDiscovery,
+      );
+      render(
+        <ProjectTaskRoomProvider taskId="task-1">
+          <Consumer />
+        </ProjectTaskRoomProvider>,
+      );
+      await act(async () => {});
+      act(() => mocks.stream?.onRoom?.(snapshot('live')));
+      expect(mocks.refetchDiscovery).not.toHaveBeenCalled();
+      mocks.command.mockClear();
+
+      await act(async () => mocks.stream?.onTerminal?.());
+      expect(screen.getByText('terminal')).toBeTruthy();
+      expect(accessDoubt('this-station') !== undefined).toBe(false);
+      await act(() => vi.advanceTimersByTimeAsync(3_000));
+      expect(accessDoubt('this-station') !== undefined).toBe(doubted);
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(mocks.refetchDiscovery).toHaveBeenCalledTimes(1);
+      expect(mocks.command).not.toHaveBeenCalled();
+    } finally {
+      settleAccessDoubt('this-station');
+      vi.useRealTimers();
+    }
   },
 );
 
@@ -697,4 +752,31 @@ test('StrictMode teardown cannot depart a replacement viewer before its announce
   });
   expect(joined).toBe(true);
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('a stream that comes back for somebody else makes every page ask who is here', async () => {
+  const asked = vi.fn();
+  const stop = onAccountChange(asked);
+  try {
+    render(
+      <ProjectTaskRoomProvider taskId="task-1">
+        <Consumer />
+      </ProjectTaskRoomProvider>,
+    );
+    act(() => {
+      mocks.stream?.onRoom?.(snapshot('self'));
+      mocks.stream?.onRoom?.(snapshot('self', 'generation-2'));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(asked).not.toHaveBeenCalled();
+    act(() =>
+      mocks.stream?.onRoom?.({
+        ...snapshot('self', 'generation-3'),
+        viewerActorId: 'other-viewer',
+      }),
+    );
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(1));
+  } finally {
+    stop();
+  }
 });

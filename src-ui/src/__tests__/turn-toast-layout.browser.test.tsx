@@ -22,7 +22,7 @@ function Raise() {
       onNavigate: () => {},
     });
     // Held open, as a reader holding it would: measuring both themes at two
-    // widths outlasts its seven seconds on a loaded runner.
+    // widths outlasts its five seconds on a loaded runner.
     toastStore.pause(id, 'focus', true);
   }, []);
   return null;
@@ -32,7 +32,7 @@ createRoot(document.getElementById('root')).render(
 `;
 
 // #4396: at 412px the card was 392x176 at the top of the screen.
-test('an agent-turn toast is a compact snackbar on a phone and a full card on desktop', async () => {
+test('a finished chat is one short notice at every width, over the top bar on a phone', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(fixture);
   try {
     await page.addStyleTag({
@@ -55,6 +55,7 @@ test('an agent-turn toast is a compact snackbar on a phone and a full card on de
         const message = element.querySelector('.toast-card__message');
         if (!message) throw new Error('Missing turn outcome');
         return {
+          top: box.top,
           width: box.width,
           height: box.height,
           eyebrow: visible('.toast-card__eyebrow'),
@@ -86,8 +87,12 @@ test('an agent-turn toast is a compact snackbar on a phone and a full card on de
       expect(phone.dismissWidth, theme).toBeGreaterThanOrEqual(44);
 
       const desktop = await measure(1280);
-      expect(desktop.eyebrow, theme).toBe(true);
-      expect(desktop.height, theme).toBeGreaterThan(phone.height);
+      expect(desktop.message && desktop.title, theme).toBe(true);
+      expect(desktop.eyebrow, theme).toBe(false);
+      expect(desktop.height, theme).toBeLessThanOrEqual(56);
+      // Under the desktop's top bar, on the phone's.
+      expect(desktop.top, theme).toBeGreaterThanOrEqual(46);
+      expect(phone.top, theme).toBeLessThan(10);
     }
     expect(errors).toEqual([]);
   } finally {

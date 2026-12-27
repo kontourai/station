@@ -1,0 +1,32 @@
+---
+'@kontourai/station-contracts': minor
+'@kontourai/station-sdk': minor
+---
+
+The Inbox is one page: what needs you, what is running, and what finished with
+its result. Every "Needs you" number now also counts chats and automations that
+failed, until you open, continue or finish them on any device. Failures from
+before the update do not count. Tasks that are blocked or up for review do not
+count: Home and the Project show them. A follow-up that is due appears there while the
+Work map preview is on.
+
+The floating "Needs approval" button is gone: it lay on top of the page, and the
+bell already says the same number. That number now pulses once when something new
+needs you. It is red only when something that failed is among it.
+
+Everything under **Needs you** is counted. Automations that Station can't run count
+while that is so. A failure that is over stands under **Finished** with its time.
+
+When somebody joins a Project with an invitation, its owner and the person who sent
+the invitation see it under **For you**. It never interrupts.
+
+The list of recent pop-up messages is gone. With quiet alerts, Station still tells
+you when something you did failed.
+
+Adds `AUTOMATIONS_NOT_RUNNING`, `isAttentionRequest`, `readAttentionItem`, `NoticeAttentionItem`,
+`AttentionItemBase.earlier`, `FollowUpDueAttentionItem`,
+`automationsNeedingPerson`,
+`AttentionProjection.automationsNeedingYou`, `automationNeedsPerson`,
+`isFollowUpDue` and `turnFilesChanged` to the contracts, and
+`@kontourai/station-sdk/session-digest`. `isNeedsYouAttentionItem` now decides
+what counts; use `isAttentionRequest` for entries that wait for an answer.

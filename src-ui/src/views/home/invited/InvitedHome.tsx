@@ -1,7 +1,7 @@
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
 import { useState } from 'react';
 import { Button } from '../../../components/Button';
-import { usePersonMentions } from '../../../components/notifications/PersonMentionsSection';
+import { usePersonMentions } from '../../../components/notifications/person-mentions';
 import { SharedProjects } from '../../../components/shared-with-you/SharedProjects';
 import { SkeletonBlock } from '../../../components/state';
 import { useNavigationActions } from '../../../contexts/NavigationContext';

@@ -495,39 +495,31 @@ test.describe('Orchestration Chat Flow', () => {
         description: 'Needs network access',
         payload: {
           toolName: 'shell_exec',
+          toolCallId: 'tool-1',
         },
       },
     });
 
     // The chat pane presents its own pending approval in its floating status
-    // pill, so the app-wide queue does not float a second "1 pending
-    // approval" trigger over the pane. This request is bound to no transcript
-    // row, so the pill has no card to reveal and opens the queue instead.
-    const approvalQueue = page.getByRole('button', {
+    // pill, and nothing floats a second copy over the page. The pill leads to
+    // the request's own card.
+    const review = page.getByRole('button', {
       name: 'Needs approval · Review',
       exact: true,
     });
-    await expect(approvalQueue).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: '1 pending approval' }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByText('Approval request', { exact: true }),
-    ).toBeHidden();
+    await expect(review).toBeVisible();
+    await expect(page.locator('.notification-container')).toHaveCount(0);
     // The pill floats in with a scale transform; measure the settled box.
-    await approvalQueue.evaluate((pill) =>
+    await review.evaluate((pill) =>
       Promise.all(pill.getAnimations().map((animation) => animation.finished)),
     );
-    const queueBox = await approvalQueue.boundingBox();
-    expect(queueBox).not.toBeNull();
-    expect(queueBox!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-    expect(queueBox!.x).toBeGreaterThanOrEqual(0);
-    expect(queueBox!.x + queueBox!.width).toBeLessThanOrEqual(390);
+    const reviewBox = await review.boundingBox();
+    expect(reviewBox).not.toBeNull();
+    expect(reviewBox!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    expect(reviewBox!.x).toBeGreaterThanOrEqual(0);
+    expect(reviewBox!.x + reviewBox!.width).toBeLessThanOrEqual(390);
 
-    await approvalQueue.click();
-    await expect(
-      page.getByText('Approval request', { exact: true }),
-    ).toBeVisible();
+    await review.click();
     await expect(
       page.getByRole('button', { name: 'Allow once' }),
     ).toBeVisible();
@@ -542,7 +534,7 @@ test.describe('Orchestration Chat Flow', () => {
       ),
     ).toBe(true);
     await page.getByRole('button', { name: 'Allow once' }).click();
-    await expect(approvalQueue).toBeHidden();
+    await expect(review).toBeHidden();
     await expect
       .poll(() =>
         commandBodies.some((body) => body.type === 'respondToRequest'),

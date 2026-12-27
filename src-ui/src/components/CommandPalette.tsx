@@ -108,6 +108,7 @@ import {
 import { LayoutIcon } from './icons/LayoutIcon';
 import { ProjectIcon } from './icons/ProjectIcon';
 import { LazyBoundary } from './LazyBoundary';
+import { useInboxSearchCommands } from './notifications/inbox-search-commands';
 import {
   type InstalledPluginCommandSource,
   projectPluginPaletteCommands,
@@ -1091,12 +1092,13 @@ export default function CommandPalette({
 
     return list;
   }, [searchesMessages, messageMatches]);
+  const inboxCommands = useInboxSearchCommands();
   const commands = useMemo(
     () =>
-      messageCommands.length > 0
-        ? [...registryCommands, ...messageCommands]
+      messageCommands.length + inboxCommands.length > 0
+        ? [...registryCommands, ...inboxCommands, ...messageCommands]
         : registryCommands,
-    [registryCommands, messageCommands],
+    [registryCommands, inboxCommands, messageCommands],
   );
 
   // A leading `>` narrows the search to the Actions.

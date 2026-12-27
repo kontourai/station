@@ -689,9 +689,6 @@
     "src-ui/src/pages/AppearancePage.css": {
       "literal-spacing": 7
     },
-    "src-ui/src/pages/NotificationsPage.css": {
-      "literal-spacing": 1
-    },
     "src-ui/src/views/EngineAccountOverview.css": {
       "literal-spacing": 9
     },

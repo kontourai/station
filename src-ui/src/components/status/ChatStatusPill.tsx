@@ -119,7 +119,6 @@ export function ChatStatusPill({
   onResync,
   onRecoveryFocus,
   onOpenAgents,
-  onHost,
 }: {
   status: ChatStatus | undefined;
   checkBack?: ContextType<typeof ScheduledCheckBackContext>;
@@ -138,20 +137,11 @@ export function ChatStatusPill({
    * than its own popover, so there is one list of agent work.
    */
   onOpenAgents?: () => void;
-  /** Receives the pill's host element, so its owner can tell whether it is on screen. */
-  onHost?: (element: HTMLElement | null) => void;
 }) {
   useEffect(trackPageVisibilityForStatusMotion, []);
   const covered = useIsChildChatCovered();
   const detailsId = useId();
   const hostRef = useRef<HTMLElement>(null);
-  const setHost = useCallback(
-    (element: HTMLElement | null) => {
-      hostRef.current = element;
-      onHost?.(element);
-    },
-    [onHost],
-  );
   const resyncControl = useRef<HTMLButtonElement | null>(null);
   const recoveryPending = useRef(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
@@ -425,7 +415,7 @@ export function ChatStatusPill({
       )}
       <section
         className="chat-status-pill-host"
-        ref={setHost}
+        ref={hostRef}
         tabIndex={-1}
         aria-label="Conversation status"
       >

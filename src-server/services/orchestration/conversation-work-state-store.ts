@@ -1,10 +1,30 @@
 import { join } from 'node:path';
+import { taskWorkKey } from '@kontourai/station-contracts/attention';
 import { JsonFileStore } from '../infra/json-store.js';
+import { FileAttentionSnoozeStore } from '../projects/attention-snooze-store.js';
 
 /** Hidden third-party sessions kept per person; the oldest beyond this are dropped. */
 export const MAX_HIDDEN_SESSIONS_PER_PERSON = 1000;
 
-type Snooze = { until: number | null; revision: number };
+export interface WorkSnooze {
+  /** Epoch ms, or null once woken. */
+  until: number | null;
+  revision: number;
+  /** When it was put off. Absent on records from before this was kept. */
+  at?: number;
+}
+/** Pinned chats and Tasks kept per person, with what they have unpinned. */
+export const MAX_PINS_PER_PERSON = 1000;
+interface WorkPin {
+  /** Epoch ms, or null once unpinned. */
+  pinnedAt: number | null;
+  /** When the person last chose. A device that was away can't undo it. */
+  at: number;
+}
+
+/** Inbox entries that are neither a chat nor a Task, such as a device request. */
+export const INBOX_ENTRY_SNOOZE_PREFIX = 'inbox:';
+
 type PersonMaps = Record<string, Record<string, string>>;
 
 /**
@@ -51,7 +71,8 @@ export class ConversationWorkStateStore {
     version: 1;
     settled: PersonMaps;
     autoSettled?: PersonMaps;
-    snoozes?: Record<string, Record<string, Snooze>>;
+    snoozes?: Record<string, Record<string, WorkSnooze>>;
+    pins?: Record<string, Record<string, WorkPin>>;
   }>;
   /**
    * Third-party sessions a person hid from their inbox, keyed by Session
@@ -62,7 +83,10 @@ export class ConversationWorkStateStore {
     version: 1;
     hidden: Record<string, Record<string, string>>;
   }>;
+  /** Read here only to forget: `PersonalSnoozes` takes the rest over. */
+  private readonly formerInboxSnoozes: FileAttentionSnoozeStore;
   constructor(dataDir: string) {
+    this.formerInboxSnoozes = new FileAttentionSnoozeStore(dataDir);
     this.store = new JsonFileStore(
       join(dataDir, 'conversation-work-state.json'),
       { version: 1, settled: {} },
@@ -102,8 +126,12 @@ export class ConversationWorkStateStore {
    * Drops every person's settled and hidden records for `ids` (a deleted
    * conversation and its aliases), so the per-person maps do not outlive
    * what they describe. Writes only a map that held one of them.
+   *
+   * `taskIds` are the Tasks the conversation belonged to that stay. They shared
+   * its snooze, so each keeps it under its own name. A pin is not shared: the
+   * chat's goes with it.
    */
-  forget(ids: readonly string[]): void {
+  forget(ids: readonly string[], taskIds: readonly string[] = []): void {
     const prune = <T>(map: Record<string, Record<string, T>>) => {
       let changed = false;
       const next: Record<string, Record<string, T>> = {};
@@ -121,17 +149,32 @@ export class ConversationWorkStateStore {
     const settledData = this.store.read();
     const settled = prune(settledData.settled);
     const snoozes = prune(settledData.snoozes ?? {});
+    for (const [person, entries] of Object.entries(snoozes ?? {})) {
+      const before = settledData.snoozes?.[person] ?? {};
+      const shared = ids.map((id) => before[id]).find((entry) => entry?.until);
+      if (shared)
+        for (const taskId of taskIds) {
+          const key = taskWorkKey(taskId);
+          entries[key] = {
+            ...shared,
+            revision: (before[key]?.revision ?? 0) + 1,
+          };
+        }
+    }
     const autoSettled = prune(settledData.autoSettled ?? {});
-    if (settled || snoozes || autoSettled)
+    const pins = prune(settledData.pins ?? {});
+    if (settled || snoozes || autoSettled || pins)
       this.store.write({
         ...settledData,
         ...(settled && { settled }),
         ...(snoozes && { snoozes }),
         ...(autoSettled && { autoSettled }),
+        ...(pins && { pins }),
       });
     const hiddenData = this.hiddenStore.read();
     const hidden = prune(hiddenData.hidden);
     if (hidden) this.hiddenStore.write({ ...hiddenData, hidden });
+    this.formerInboxSnoozes.forget(ids);
   }
   // An offline first snooze has no persisted record to invalidate. Remember
   // recent wake events without writing to disk for every unsnoozed request.
@@ -157,7 +200,7 @@ export class ConversationWorkStateStore {
       }
     }
   }
-  readSnoozes(person: string): Record<string, Snooze> {
+  readSnoozes(person: string): Record<string, WorkSnooze> {
     return { ...this.store.read().snoozes?.[person] };
   }
   // Compare only this chat. A phone reconnecting after a wake must not
@@ -177,17 +220,89 @@ export class ConversationWorkStateStore {
     const data = this.store.read();
     const entries = data.snoozes?.[person] ?? {};
     if ((entries[id]?.revision ?? 0) !== expectedRevision) return false;
+    const now = Date.now();
+    this.writeSnoozes(data, person, new Map([[id, { until, at: now }]]), now);
+    return true;
+  }
+  /**
+   * Changes made on the Station itself, in one write. Each takes the next
+   * revision, so a device that was away can't replay an older choice over it.
+   */
+  changeSnoozes(
+    person: string,
+    changes: ReadonlyMap<string, { until: number | null; at: number }>,
+    now: number,
+  ): void {
+    this.writeSnoozes(this.store.read(), person, changes, now);
+  }
+  private readonly snoozeListeners = new Set<() => void>();
+  /** Told after a snooze was made, changed or ended early. */
+  onSnoozesChanged(listener: () => void): () => void {
+    this.snoozeListeners.add(listener);
+    return () => this.snoozeListeners.delete(listener);
+  }
+  private tellSnoozesChanged(): void {
+    for (const listener of this.snoozeListeners) listener();
+  }
+  /** The one place a snooze is written or woken for one person. */
+  private writeSnoozes(
+    data: ReturnType<typeof this.store.read>,
+    person: string,
+    changes: ReadonlyMap<string, { until: number | null; at: number }>,
+    now: number,
+  ): void {
+    const entries = Object.fromEntries(
+      Object.entries(data.snoozes?.[person] ?? {}).filter(
+        // No device replays these, so an ended one has nothing left to say.
+        ([id, { until }]) =>
+          !id.startsWith(INBOX_ENTRY_SNOOZE_PREFIX) || (until ?? 0) > now,
+      ),
+    );
+    for (const [id, { until, at }] of changes) {
+      if (until === null && id.startsWith(INBOX_ENTRY_SNOOZE_PREFIX))
+        delete entries[id];
+      else
+        entries[id] = { until, at, revision: (entries[id]?.revision ?? 0) + 1 };
+    }
     this.store.write({
       ...data,
-      snoozes: {
-        ...data.snoozes,
-        [person]: {
-          ...entries,
-          [id]: { until, revision: expectedRevision + 1 },
-        },
-      },
+      snoozes: { ...data.snoozes, [person]: entries },
     });
-    return true;
+    this.tellSnoozesChanged();
+  }
+  /** What `person` has pinned, each with when. */
+  readPins(person: string): Record<string, number> {
+    return Object.fromEntries(
+      Object.entries(this.store.read().pins?.[person] ?? {}).flatMap(
+        ([id, { pinnedAt }]) => (pinnedAt === null ? [] : [[id, pinnedAt]]),
+      ),
+    );
+  }
+  /**
+   * The one place a pin is written. `at` is when the person chose it: of two
+   * devices the later choice stands, so a pin a browser still remembers can't
+   * undo an unpin made since.
+   */
+  setPin(person: string, id: string, pinned: boolean, at: number): void {
+    const data = this.store.read();
+    const entries = data.pins?.[person] ?? {};
+    const before = entries[id];
+    if (before && before.at >= at) return;
+    const next = {
+      ...entries,
+      [id]: { pinnedAt: pinned ? (before?.pinnedAt ?? at) : null, at },
+    };
+    const kept = Object.entries(next)
+      .sort(
+        ([, a], [, b]) =>
+          Number(b.pinnedAt !== null) - Number(a.pinnedAt !== null) ||
+          b.at - a.at,
+      )
+      .slice(0, MAX_PINS_PER_PERSON);
+    this.store.write({
+      ...data,
+      pins: { ...data.pins, [person]: Object.fromEntries(kept) },
+    });
   }
   read(person: string): Record<string, string> {
     return { ...this.store.read().settled[person] };
@@ -280,6 +395,7 @@ export class ConversationWorkStateStore {
     // send reopens only its sender's settlement and leaves snoozes alone.
     if (person === undefined) this.recordWake(conversationIds);
     const snoozes = data.snoozes;
+    let woken = false;
     if (person === undefined && snoozes) {
       for (const entries of Object.values(snoozes)) {
         for (const id of conversationIds) {
@@ -287,6 +403,7 @@ export class ConversationWorkStateStore {
           if (entry?.until == null) continue;
           entries[id] = { until: null, revision: entry.revision + 1 };
           changed = true;
+          woken = true;
         }
       }
     }
@@ -298,6 +415,7 @@ export class ConversationWorkStateStore {
         settled,
         autoSettled,
       });
+    if (woken) this.tellSnoozesChanged();
     return changed;
   }
 }

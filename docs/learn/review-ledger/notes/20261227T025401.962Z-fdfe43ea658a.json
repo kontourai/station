@@ -1,0 +1,13 @@
+{
+  "revision": "5d08fdd72580fc3e8652e703431e0ab5fe6271b8",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reread the anchored menu ratchet and the surface inventory sections after one action surface entry was added for the access check. Both describe the lists as they are, and the entry follows them.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Reread after one action surface entry was added. No theme token or rule changed.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reread after one action surface entry was added. No server pattern changed.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reread the shared surface and inventory passages after one action surface entry was added. The requirements hold unchanged.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

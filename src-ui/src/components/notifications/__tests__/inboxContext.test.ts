@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import { describe, expect, test } from 'vitest';
-import { inboxContextParts } from '../inboxContext';
+import { inboxContextParts, requestHeading } from '../inboxContext';
 
 function session(
   extra: Partial<OrchestrationSessionSummary>,
@@ -126,3 +128,39 @@ test.each([
     expect(result.station).toBe(expected);
   },
 );
+
+describe('requestHeading', () => {
+  const ask = (kind: string) =>
+    ({
+      id: 'r',
+      kind,
+      title: 'Tool call awaiting approval: Bash',
+      source: { threadId: 't' },
+    }) as AttentionItem;
+  const chat = { kind: 'chat', label: 'Chat', value: 'Fix the login' } as const;
+  const project = { kind: 'project', label: 'Project', value: 'Docs' } as const;
+
+  test.each(['approval', 'review_pending'])(
+    '%s is headed with the chat’s name, then what it asks',
+    (kind) => {
+      expect(requestHeading(ask(kind), [project, chat])).toEqual({
+        title: 'Fix the login',
+        ask: 'Tool call awaiting approval: Bash',
+        context: [project],
+      });
+    },
+  );
+
+  test('a chat this page does not know leaves the request’s own words', () => {
+    expect(requestHeading(ask('approval'), [project])).toEqual({
+      title: 'Tool call awaiting approval: Bash',
+      context: [project],
+    });
+  });
+
+  test('a question stays its own heading', () => {
+    expect(requestHeading(ask('needs_input'), [chat]).title).toBe(
+      'Tool call awaiting approval: Bash',
+    );
+  });
+});

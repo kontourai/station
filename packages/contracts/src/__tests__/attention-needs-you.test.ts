@@ -3,44 +3,14 @@ import {
   type AttentionItem,
   attentionCountForProject,
   attentionProjectCounts,
+  canMarkAttentionItemDone,
+  isAttentionRequest,
   isNeedsYouAttentionItem,
   isTaskWaiting,
   needsYou,
+  readAttentionItem,
 } from '../attention';
 import type { TaskStatus } from '../task-graph';
-
-const classified = {
-  approval: true,
-  'automation-stopped': true,
-  'device-pairing': true,
-  'gate-blocked': false,
-  'gate-exception': true,
-  'gate-review': true,
-  'gate-route-back': false,
-  needs_input: true,
-  'plugin-lifecycle-proposal': true,
-  'proposed-change': true,
-  'pull-request-feedback': false,
-  review_pending: true,
-  'session-failed': false,
-  'setup-incomplete': false,
-  'task-question': true,
-  'tool-request': true,
-} satisfies Record<AttentionItem['kind'], boolean>;
-
-test('every attention kind is classified once as Needs you or an update', () => {
-  for (const kind of Object.keys(classified) as AttentionItem['kind'][]) {
-    expect(isNeedsYouAttentionItem({ kind }), kind).toBe(classified[kind]);
-    expect(
-      isNeedsYouAttentionItem({ kind, acknowledgedAt: '2026-12-08T00:00:00Z' }),
-      kind,
-    ).toBe(false);
-    expect(
-      isNeedsYouAttentionItem({ kind, snoozedUntil: '2026-12-09T00:00:00Z' }),
-      kind,
-    ).toBe(false);
-  }
-});
 
 test('an engine that needs a sign-in counts for the person, not for a Project', () => {
   const item = {
@@ -63,6 +33,12 @@ test('an engine that needs a sign-in counts for the person, not for a Project', 
   ).toBe(false);
   expect(attentionCountForProject([item], 'alpha')).toBe(0);
   expect(attentionProjectCounts([item]).size).toBe(0);
+  // The row stands for the engine, so the chat it was found in isn't asking.
+  const needs = needsYou({ items: [{ ...item, sessionId: 't' }] });
+  expect(needs).toMatchObject({ requests: 1, chats: 0 });
+  expect(needs.requestsOf(['t'])).toBe(0);
+  expect(needs.chatsOf(['t'])).toBe(0);
+  expect(needs.requestsByProject.size).toBe(0);
 });
 
 const at = '2026-12-26T00:00:00Z';
@@ -81,7 +57,7 @@ const question = (
     ...extra,
   }) as AttentionItem;
 
-/** One chat asks three things, a second asks one, and a device wants in. */
+/** One chat asks three things, a second asks one, a third failed, and a device wants in. */
 const items = [
   question('a1', { sessionId: 'first', projectSlug: 'ferry' }),
   question('a2', { sessionId: 'first', projectSlug: 'ferry' }),
@@ -96,13 +72,13 @@ const items = [
 test('requests, chats and one chat are answered from the same open requests', () => {
   const needs = needsYou({ items });
 
-  expect(needs.requests).toBe(5);
-  expect(needs.chats).toBe(2);
+  expect(needs.requests).toBe(6);
+  expect(needs.chats).toBe(3);
   expect([...needs.requestsByProject]).toEqual([['ferry', 2]]);
   expect(needs.requestsOf(['first'])).toBe(3);
   expect(needs.requestsOf(['later'])).toBe(1);
   expect(needs.requestsOf(['second'])).toBe(1);
-  expect(needs.requestsOf(['third'])).toBe(0);
+  expect(needs.requestsOf(['third'])).toBe(1);
 });
 
 test('a heading counts the chats of its own rows as the total does', () => {
@@ -121,10 +97,10 @@ test('a heading counts the chats of its own rows as the total does', () => {
   // A Task and its own chat are one. Two chats folded into a row stay two.
   expect(needs.chatsOf(['task', 'run'])).toBe(1);
   expect(needs.chatsOf(['first', 'second'])).toBe(2);
-  expect(needs.chatsOf(['first', 'third'])).toBe(1);
-  expect(needs.chatsOf(['first', 'later', 'second', 'task', 'run'])).toBe(
-    needs.chats,
-  );
+  expect(needs.chatsOf(['first', 'third'])).toBe(2);
+  expect(
+    needs.chatsOf(['first', 'later', 'second', 'third', 'task', 'run']),
+  ).toBe(needs.chats);
 });
 
 test('a chat without a known id is never given the requests that have no chat', () => {
@@ -193,4 +169,194 @@ test('a Task waits when blocked or ready for review, unless it asks or its agent
       false,
     );
   }
+});
+
+/** Whether each kind counts, and whether it asks for an answer. */
+const rules = {
+  approval: { counts: true, asks: true },
+  'automation-stopped': { counts: true, asks: true },
+  'device-pairing': { counts: true, asks: true },
+  // Counts until it is done or moved; opening it is not enough.
+  'follow-up-due': { counts: true, asks: false },
+  'gate-blocked': { counts: true, asks: false },
+  'gate-exception': { counts: true, asks: true },
+  'task-question': { counts: true, asks: true },
+  'gate-review': { counts: true, asks: true },
+  'gate-route-back': { counts: true, asks: false },
+  needs_input: { counts: true, asks: true },
+  notice: { counts: true, asks: false },
+  'plugin-lifecycle-proposal': { counts: true, asks: true },
+  'proposed-change': { counts: true, asks: true },
+  'pull-request-feedback': { counts: true, asks: false },
+  review_pending: { counts: true, asks: true },
+  'session-failed': { counts: true, asks: false },
+  // Still true after any press here, so it would never leave the number.
+  'setup-incomplete': { counts: false, asks: false },
+  // Counts until the Task is answered, moved on or finished.
+  'tool-request': { counts: true, asks: true },
+} satisfies Record<AttentionItem['kind'], { counts: boolean; asks: boolean }>;
+
+const kinds = Object.keys(rules) as AttentionItem['kind'][];
+const item = (
+  kind: AttentionItem['kind'],
+  extra: Record<string, unknown> = {},
+) => ({ kind, ...extra }) as AttentionItem;
+
+test.each(kinds)('%s counts and asks as listed', (kind) => {
+  expect(isNeedsYouAttentionItem(item(kind))).toBe(rules[kind].counts);
+  expect(isAttentionRequest(item(kind))).toBe(rules[kind].asks);
+});
+
+test.each([
+  { acknowledgedAt: '2026-12-08T00:00:00Z' },
+  { snoozedUntil: '2026-12-09T00:00:00Z' },
+])('nothing counts or asks once it is dealt with: %j', (state) => {
+  for (const kind of kinds) {
+    expect(isNeedsYouAttentionItem(item(kind, state)), kind).toBe(false);
+    expect(isAttentionRequest(item(kind, state)), kind).toBe(false);
+  }
+});
+
+test('a failure from before the counting began is listed but not counted', () => {
+  const earlier = item('session-failed', { earlier: true });
+  expect(isNeedsYouAttentionItem(earlier)).toBe(false);
+  expect(canMarkAttentionItemDone(earlier)).toBe(true);
+});
+
+test('what failed or was cut off can be marked done; a request cannot', () => {
+  const cutOff = item('needs_input', { interrupted: { conversationId: 'c' } });
+  expect(isNeedsYouAttentionItem(cutOff)).toBe(true);
+  expect(isAttentionRequest(cutOff)).toBe(false);
+  expect(canMarkAttentionItemDone(cutOff)).toBe(true);
+  expect(canMarkAttentionItemDone(item('session-failed'))).toBe(true);
+  for (const kind of kinds.filter((kind) => rules[kind].asks))
+    expect(canMarkAttentionItemDone(item(kind)), kind).toBe(false);
+});
+
+test('a due follow-up or a waiting Task cannot be marked done from a list', () => {
+  expect(canMarkAttentionItemDone(item('follow-up-due'))).toBe(false);
+});
+
+const fromNewerStation = (extra: Record<string, unknown> = {}) =>
+  readAttentionItem({
+    id: 'later:1',
+    kind: 'from-a-newer-station',
+    title: 'Three automations are held',
+    body: 'They run again once you decide.',
+    createdAt: '2026-12-23T10:00:00.000Z',
+    updatedAt: '2026-12-23T11:00:00.000Z',
+    projectSlug: 'web',
+    source: { secret: 'not shown' },
+    openHref: '/automations',
+    ...extra,
+  } as never);
+
+test('a kind this build does not know is a notice that counts', () => {
+  const notice = fromNewerStation();
+  expect(notice).toEqual({
+    id: 'later:1',
+    kind: 'notice',
+    title: 'Three automations are held',
+    body: 'They run again once you decide.',
+    createdAt: '2026-12-23T10:00:00.000Z',
+    updatedAt: '2026-12-23T11:00:00.000Z',
+    projectSlug: 'web',
+    source: { kind: 'from-a-newer-station' },
+    openHref: '/automations',
+  });
+  expect(isNeedsYouAttentionItem(notice)).toBe(true);
+  expect([...attentionProjectCounts([notice])]).toEqual([['web', 1]]);
+  // Nobody here knows what finishing it means, so no list offers it.
+  expect(canMarkAttentionItemDone(notice)).toBe(false);
+  expect(
+    isNeedsYouAttentionItem(
+      fromNewerStation({ snoozedUntil: '2099-01-01T00:00:00.000Z' }),
+    ),
+  ).toBe(false);
+});
+
+test.each(['toString', '__proto__', 7, undefined])(
+  'an unreadable kind (%s) still becomes a notice',
+  (kind) => {
+    expect(fromNewerStation({ kind }).kind).toBe('notice');
+  },
+);
+
+test('a notice shows even without the usual fields', () => {
+  expect(
+    fromNewerStation({
+      title: ' ',
+      body: { a: 1 },
+      createdAt: undefined,
+      updatedAt: 'soon',
+      projectSlug: 7,
+    }),
+  ).toEqual({
+    id: 'later:1',
+    kind: 'notice',
+    title: 'Something needs you',
+    createdAt: '1970-01-01T00:00:00.000Z',
+    updatedAt: '1970-01-01T00:00:00.000Z',
+    source: { kind: 'from-a-newer-station' },
+    openHref: '/automations',
+  });
+});
+
+test.each([
+  'https://elsewhere.test',
+  '//elsewhere.test',
+  '/\\elsewhere.test',
+  'javascript:alert(1)',
+])('a notice never leads out of the app (%s)', (openHref) => {
+  expect(fromNewerStation({ openHref })).not.toHaveProperty('openHref');
+});
+
+test('a known kind is passed on as it is', () => {
+  const known = item('session-failed', { title: 'Export' });
+  expect(readAttentionItem(known)).toBe(known);
+});
+
+test('a Project counts its failures with its requests, one per thing', () => {
+  const counts = attentionProjectCounts([
+    item('approval', { id: 'a', projectSlug: 'web' }),
+    item('session-failed', { id: 'b', projectSlug: 'web' }),
+    item('session-failed', { id: 'c', projectSlug: 'web' }),
+    item('session-failed', { id: 'd', projectSlug: 'web', earlier: true }),
+    item('session-failed', { id: 'e', projectSlug: 'docs' }),
+  ]);
+  expect([...counts]).toEqual([
+    ['web', 3],
+    ['docs', 1],
+  ]);
+});
+
+test('chats one restart cut off are one thing to deal with, and still that many chats', () => {
+  const cut = (id: string, restart: string, projectSlug?: string) =>
+    question(id, {
+      sessionId: id,
+      restart,
+      projectSlug,
+      interrupted: { conversationId: id },
+    } as Partial<AttentionItem>);
+  const needs = needsYou({
+    items: [
+      cut('one', 'first', 'web'),
+      cut('two', 'first', 'web'),
+      cut('three', 'second', 'docs'),
+      question('asks', { sessionId: 'four' }),
+    ],
+  });
+  expect(needs).toMatchObject({ requests: 3, chats: 4 });
+  expect(needs.requestsOf(['two'])).toBe(1);
+  expect([...needs.requestsByProject]).toEqual([
+    ['web', 1],
+    ['docs', 1],
+  ]);
+});
+
+test('automations that failed are in the one number, beside no other', () => {
+  expect(needsYou({ items, automationsNeedingYou: 2 }).requests).toBe(8);
+  expect(
+    needsYou({ items, needsYouCount: 9, automationsNeedingYou: 2 }).requests,
+  ).toBe(11);
 });

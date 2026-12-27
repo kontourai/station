@@ -1,6 +1,6 @@
 import { useNotificationsQuery } from '@kontourai/station-sdk';
 import { InlineLink } from '../../../components/InlineLink';
-import { CheckGlyph, WarningGlyph } from '../../../components/icons/Glyph';
+import { CheckGlyph } from '../../../components/icons/Glyph';
 import { FinishedLine } from '../../../components/needs/FinishedLine';
 import {
   finishedAt,
@@ -12,12 +12,9 @@ import { WorkDraft } from '../../../components/needs/WorkDraft';
 import { WorkEntry } from '../../../components/needs/WorkEntry';
 import { SkeletonBlock } from '../../../components/state';
 import { useHostRequestAuthorityScope } from '../../../contexts/ApiBaseContext';
-import { useScopedAttention } from '../../../hooks/useScopedAttention';
 import { listRead } from '../../../lib/list-read';
-import { explainSessionFailure } from '../../../utils/attention';
 import { type RowLimit, roomFor } from '../home-card-sizes';
 import { finishedAtOf, type HomeLaneItem } from '../home-lane-model';
-import { workStatus } from '../work-status';
 import type { HomeBoardProps } from './HomeBoard';
 import { HomeHeading } from './HomeListCard';
 
@@ -59,18 +56,6 @@ export function HomeFinished({
       scope ?? undefined,
     ),
   );
-  const { attention } = useScopedAttention(scope);
-  /** Why it failed, in plain words. */
-  const failureOf = (item: HomeLaneItem) => {
-    const known = (Array.isArray(attention?.items) ? attention.items : []).find(
-      (one) =>
-        one.kind === 'session-failed' &&
-        idsOf(item).includes(one.source.threadId),
-    );
-    return known?.kind === 'session-failed'
-      ? explainSessionFailure(known)
-      : undefined;
-  };
   const resultOf = (item: HomeLaneItem) => {
     const ids = idsOf(item);
     const [latest] = notices
@@ -129,15 +114,7 @@ export function HomeFinished({
               ))}
             <ul>
               {chats.slice(0, shown).map((item) => {
-                const status = workStatus(
-                  item,
-                  lanes.now,
-                  model.workFacts?.get(item.id),
-                );
-                const failed = status.rung === 'failed';
-                const failure = failed ? failureOf(item) : undefined;
-                const cause = failure?.cause.replace(/\.$/, '');
-                const result = failed ? undefined : resultOf(item);
+                const result = resultOf(item);
                 return (
                   <li key={item.stableId} className="finished-row">
                     <WorkEntry
@@ -149,29 +126,13 @@ export function HomeFinished({
                     >
                       <FinishedLine
                         mark={
-                          <span
-                            className="need-row__mark"
-                            data-kind={failed ? 'failed' : 'calm'}
-                          >
-                            {failed ? <WarningGlyph /> : <CheckGlyph />}
+                          <span className="need-row__mark" data-kind="calm">
+                            <CheckGlyph />
                           </span>
                         }
                         title={item.title}
                         detail={
                           <>
-                            {/* Why it failed comes first: a narrow row ends in
-                            an ellipsis. */}
-                            {failed && (
-                              <>
-                                <span className={cause && 'sr-only'}>
-                                  {status.word}
-                                </span>
-                                {cause && <span className="sr-only">: </span>}
-                                {cause ??
-                                  (status.detail && `: ${status.detail}`)}
-                                {' · '}
-                              </>
-                            )}
                             {workPlace(item)}
                             <WorkDraft item={item} />
                             {result && ` · ${result}`}

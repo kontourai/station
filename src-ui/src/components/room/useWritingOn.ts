@@ -1,4 +1,5 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { sameDraftWriter } from '../../lib/personalDraft';
 
 /** Each text on a line of its own, in the order they were written. */
 const inOrder = (...texts: string[]) => texts.filter(Boolean).join('\n');
@@ -15,12 +16,15 @@ const inOrder = (...texts: string[]) => texts.filter(Boolean).join('\n');
  * That file is part of Home's first load and must have no second importer.
  */
 export function useWritingOn<Along = undefined>({
+  writer,
   sending,
   held,
   draft,
   fill,
   send,
 }: {
+  /** The box's `personalDraftKey`: these words are its writer's only. */
+  writer: string | undefined;
   sending: boolean;
   /** What became of `draft` is unknown: nothing later may go or show yet. */
   held: boolean;
@@ -33,6 +37,14 @@ export function useWritingOn<Along = undefined>({
   const [next, setNext] = useState('');
   const [line, setLine] = useState<{ text: string; along: Along }[]>([]);
   const [goOn, setGoOn] = useState(false);
+  const [writtenBy, setWrittenBy] = useState(writer);
+  if (writer && writer !== writtenBy) {
+    setWrittenBy(writer);
+    if (writtenBy && !sameDraftWriter(writtenBy, writer)) {
+      setLine([]);
+      setNext('');
+    }
+  }
   const outcome = useRef<'sent' | 'not-sent'>(undefined);
   /** Everything written since `draft` was sent. */
   const since = inOrder(...line.map(({ text }) => text), next);

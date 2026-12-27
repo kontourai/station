@@ -35,8 +35,8 @@ const exactReplace = (source, before, after) => {
 export function removeEmptyRender(source) {
   return exactReplace(
     source,
-    'showEmpty && !narrowed && !snoozedCount ? (',
-    'false ? (',
+    '<NothingNeedsYou waiting={needs.waiting} onShow={needs.showNew} />',
+    'null',
   );
 }
 export const MUTATIONS = [
@@ -1615,11 +1615,11 @@ export const MUTATIONS = [
 
   {
     id: 'empty-render',
-    test: 'src-ui/src/__tests__/NotificationsPage.test.tsx',
+    test: 'src-ui/src/__tests__/InboxPage.test.tsx',
     failure: 'an empty inbox says Nothing needs you',
     files: [
       {
-        path: 'src-ui/src/pages/NotificationsPage.tsx',
+        path: 'src-ui/src/pages/inbox/InboxPage.tsx',
         change: removeEmptyRender,
       },
     ],

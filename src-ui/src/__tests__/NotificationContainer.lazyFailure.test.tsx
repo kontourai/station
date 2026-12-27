@@ -87,10 +87,6 @@ import { failedLazyBoundaries } from '../components/LazyBoundary';
 import { LazyNotificationContainer } from '../components/notifications/LazyNotificationContainer';
 import { PageCallout } from '../components/PageCallout';
 import { recoverLazyBoundaries } from '../components/recoverLazyBoundaries';
-import {
-  claimApprovalThreads,
-  OPEN_APPROVAL_QUEUE_EVENT,
-} from '../components/status/approvalReveal';
 import { publishStationReachability } from '../hooks/useOwnFailure';
 
 afterEach(() => {
@@ -131,75 +127,42 @@ describe('a failed load of the toast stack', () => {
     expect(chunk.attempts).toBeGreaterThan(0);
   });
 
-  test('a chat can open its claimed approval while the stack is waiting for Retry', async () => {
-    const release = claimApprovalThreads(['thread-7']);
+  test('a request alone never loads the stack', async () => {
     const original = notifications[0];
-    notifications[0] = {
-      ...original,
-      type: 'tool-approval',
-      sessionId: 'thread-7',
-      approvalRequestId: 'req-7',
-      actions: [],
-    };
+    notifications[0] = { ...original, type: 'tool-approval', actions: [] };
     try {
       render(<LazyNotificationContainer />);
-      const retry = await screen.findByRole('button', { name: 'Retry' });
-      fireEvent(window, new Event(OPEN_APPROVAL_QUEUE_EVENT));
-      chunk.fail = false;
-      fireEvent.click(retry);
-      const trigger = await screen.findByRole('button', {
-        name: '1 pending approval',
-      });
-      expect(trigger.getAttribute('aria-expanded')).toBe('true');
-      fireEvent.click(trigger);
-      expect(
-        screen.queryByRole('button', { name: '1 pending approval' }),
-      ).toBeNull();
-      fireEvent(window, new Event(OPEN_APPROVAL_QUEUE_EVENT));
-      expect(
-        screen
-          .getByRole('button', { name: '1 pending approval' })
-          .getAttribute('aria-expanded'),
-      ).toBe('true');
+      await vi.dynamicImportSettled();
+      expect(chunk.attempts).toBe(0);
     } finally {
       cleanup();
       notifications[0] = original;
-      release();
     }
   });
 
-  test('an approval raised during an outage appears once Station is back, without a press', async () => {
-    const original = notifications[0];
-    notifications[0] = {
-      ...original,
-      type: 'tool-approval',
-      sessionId: 'thread-9',
-      approvalRequestId: 'req-9',
-      actions: [],
-    };
+  test('a notice raised during an outage appears once Station is back, without a press', async () => {
     act(() => publishStationReachability(false));
+    const text = 'Raised while the stack was unavailable';
     try {
       render(<LazyNotificationContainer />);
       await waitFor(() => expect(failedLazyBoundaries.size).toBe(1));
-      const approval = { name: '1 pending approval' };
-      expect(screen.queryByRole('button', approval)).toBeNull();
+      expect(screen.queryByText(text)).toBeNull();
       chunk.fail = false;
       await act(async () => {
         publishStationReachability(true);
         await recoverLazyBoundaries();
       });
-      expect(await screen.findByRole('button', approval)).toBeTruthy();
+      expect(await screen.findByText(text)).toBeTruthy();
       expect(screen.queryByText("Couldn't load notifications.")).toBeNull();
     } finally {
       act(() => publishStationReachability(true));
-      cleanup();
-      notifications[0] = original;
     }
   });
 
-  test('stays quiet through an outage, and Close puts the message away until the queue is asked for', async () => {
+  test('stays quiet through an outage, and Close puts the message away until there is another notice', async () => {
     act(() => publishStationReachability(false));
     const view = render(<LazyNotificationContainer />);
+    const original = notifications[0];
     try {
       await waitFor(() => expect(failedLazyBoundaries.size).toBe(1));
       expect(screen.queryByRole('alert')).toBeNull();
@@ -207,11 +170,11 @@ describe('a failed load of the toast stack', () => {
       await screen.findByRole('alert');
       fireEvent.click(screen.getByRole('button', { name: 'Close' }));
       expect(screen.queryByRole('alert')).toBeNull();
-      act(() => {
-        window.dispatchEvent(new Event(OPEN_APPROVAL_QUEUE_EVENT));
-      });
+      notifications[0] = { ...original, id: 'later' };
+      view.rerender(<LazyNotificationContainer />);
       expect(await screen.findByRole('alert')).toBeTruthy();
     } finally {
+      notifications[0] = original;
       act(() => publishStationReachability(true));
       view.unmount();
     }

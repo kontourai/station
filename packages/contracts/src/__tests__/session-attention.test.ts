@@ -97,6 +97,69 @@ describe('sessionAttentionDisposition ordering (station#3227 B1)', () => {
     },
   );
 
+  // Only recovery writes this triple. An orderly Station stop also closes the
+  // connection, which used to file the cut-off work under finished.
+  describe('work recovery recorded as cut off', () => {
+    const cutOff = {
+      lifecycleState: 'needs_input',
+      transitionReason: 'runtime_exit',
+      transitionSource: 'system_recovery',
+      threadId: 'session',
+    } as const;
+
+    test.each(['ready', 'closed'] as const)(
+      'still needs the person when the connection is %s',
+      (status) => {
+        const at = '2026-12-23T00:00:00.000Z';
+        const session: OrchestrationSessionSummary = {
+          ...cutOff,
+          status,
+          provider: 'acp',
+          controlMode: 'station-owned',
+          createdAt: at,
+          updatedAt: at,
+          isLoaded: false,
+          isPersisted: true,
+          eventCount: 3,
+          answerability: { answerable: true },
+        };
+        expect(sessionAttentionDisposition(session)).toEqual({
+          state: 'awaiting',
+          via: 'needs_input',
+        });
+        expect(orchestrationLifecycleLabel(session)).toBe('Needs attention');
+        expect(sessionLadderWord(session)).toBe('Interrupted');
+      },
+    );
+
+    test('is dealt with once a newer session carries the chat on', () => {
+      for (const status of ['ready', 'closed'] as const)
+        expect(
+          sessionAttentionDisposition({
+            ...cutOff,
+            status,
+            currentSessionId: 'session:next',
+          }),
+        ).toEqual({ state: 'finished' });
+    });
+
+    test('is not read into a session that finished, was stopped or waited for an answer', () => {
+      for (const other of [
+        { ...cutOff, lifecycleState: 'idle' as const },
+        {
+          ...cutOff,
+          lifecycleState: 'canceled' as const,
+          transitionSource: 'runtime' as const,
+        },
+        { ...cutOff, transitionSource: 'runtime' as const },
+        { ...cutOff, transitionReason: 'input_requested' as const },
+      ])
+        expect(
+          sessionAttentionDisposition({ ...other, status: 'closed' }),
+        ).toEqual({ state: 'finished' });
+    });
+  });
+
   test('`failed` outranks everything — including a closed transport status and a sticky pendingReview (#1296)', () => {
     for (const subject of allSubjects()) {
       if (subject.lifecycleState !== 'failed') continue;

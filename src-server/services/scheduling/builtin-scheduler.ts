@@ -527,6 +527,8 @@ export class BuiltinScheduler implements ISchedulerProvider {
   /** At most one armed re-sweep for a run another claimant still holds. */
   private owedAnnouncementRetry: ReturnType<typeof setTimeout> | null = null;
   private lastTickAt = 0;
+  /** Set by the watchdog, never by a clock alone: a computer that wakes is fine. */
+  private standsStill = false;
   private stopping = false;
   private closed = false;
   private readonly stopController = new AbortController();
@@ -1053,7 +1055,10 @@ export class BuiltinScheduler implements ISchedulerProvider {
       }
       return;
     }
-    if (!onlyOneShot) this.lastTickAt = Date.now();
+    if (!onlyOneShot) {
+      this.lastTickAt = Date.now();
+      this.standsStill = false;
+    }
     for (const receipt of receipts) this.executeInBackground(receipt);
     this.armOneShot(now);
   }
@@ -2074,6 +2079,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (!this.lastTickAt) return;
     const age = Date.now() - this.lastTickAt;
     if (age > HEALTH_WINDOW_MS) {
+      this.standsStill = true;
       this.notificationService?.dispatch('scheduler-health', () =>
         this.notificationService!.schedule('scheduler', {
           category: 'scheduler-unhealthy',
@@ -2090,6 +2096,18 @@ export class BuiltinScheduler implements ISchedulerProvider {
         }),
       );
     }
+  }
+
+  /**
+   * When it last ran, while it does not run and an automation waits for it.
+   * Answers without the storage too, which may be what keeps it from running.
+   */
+  standsStillSince(): string | undefined {
+    if (!this.standsStill) return undefined;
+    const jobs = this.ledger.list();
+    if (jobs.kind === 'available' && !jobs.value.some(({ enabled }) => enabled))
+      return undefined;
+    return new Date(this.lastTickAt).toISOString();
   }
 
   // ── ISchedulerProvider ──

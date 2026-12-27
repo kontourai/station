@@ -192,7 +192,6 @@ export function presentPaneUnavailable(
     dedupeKey: `${presentation.bannerId}:${projectSlug}`,
     message: presentation.notice,
     tone: 'info',
-    recallText: presentation.notice,
   });
   return { kind: 'project-workspace', projectSlug };
 }

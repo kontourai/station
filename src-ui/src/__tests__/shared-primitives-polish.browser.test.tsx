@@ -508,7 +508,7 @@ describe.each(DEVICES)('shared primitives on a $name', (device) => {
     }
   });
 
-  test('a toast’s × ends on the card’s edge and its link starts under the message', async () => {
+  test('a toast’s × ends on the card’s edge and a finished chat’s link stands beside its text', async () => {
     const adverse = await page.addStyleTag({
       // The shared button's sheet after every other: its own side padding
       // for a small ghost button must not come back.
@@ -560,10 +560,15 @@ describe.each(DEVICES)('shared primitives on a $name', (device) => {
           } else if (kind === 'turn') {
             const message = await box('.toast-card__message');
             const action = await box('.toast-card__action');
-            expect(action.top, where).toBeGreaterThan(message.bottom);
+            expect(action.left, where).toBeGreaterThanOrEqual(message.right);
+            expect(dismiss.left, where).toBeGreaterThanOrEqual(action.right);
             expect(
-              Math.abs(action.textLeft - message.textLeft),
-              `link under the message ${where}`,
+              Math.abs(action.middle - card.middle),
+              `link on the card’s centre line ${where}`,
+            ).toBeLessThanOrEqual(1);
+            expect(
+              Math.abs(action.textLeft - action.left),
+              `no side padding on the link ${where}`,
             ).toBeLessThanOrEqual(0.5);
           }
         }

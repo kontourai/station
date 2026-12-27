@@ -1,4 +1,5 @@
 import type { AttentionItem } from '@kontourai/station-contracts/attention';
+import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
 
 /**
  * Human labels for notification categories and attention kinds.  Categories
@@ -8,7 +9,7 @@ import type { AttentionItem } from '@kontourai/station-contracts/attention';
 const NOTIFICATION_LABELS: Readonly<Record<string, string>> = {
   approval: 'Needs approval',
   'approval-request': 'Needs approval',
-  needs_input: 'Needs input',
+  needs_input: 'Question',
   review_pending: 'Waiting on you',
   'turn-completed': 'Done',
   'turn-failed': 'Failed',
@@ -35,6 +36,8 @@ const NOTIFICATION_LABELS: Readonly<Record<string, string>> = {
   'automation-stopped': 'Needs a decision',
   // An agent left a question on a Task.
   'task-question': 'Question',
+  'follow-up-due': 'Follow-up due',
+  notice: 'Notice',
   // The attention kind and the notification category for the same fact:
   // pull request feedback paused, or its chat's agent stopped with it
   // waiting.
@@ -54,6 +57,12 @@ export function notificationCategoryLabel(category: string): string {
   );
 }
 
-export function attentionKindLabel(kind: AttentionItem['kind']): string {
-  return notificationCategoryLabel(kind);
+/** The part of an item its label and mark read. */
+export type AttentionKindFacts = Pick<AttentionItem, 'kind'> & {
+  interrupted?: unknown;
+};
+
+export function attentionKindLabel(item: AttentionKindFacts): string {
+  if (item.interrupted) return SESSION_STATUS_WORDS.interrupted;
+  return notificationCategoryLabel(item.kind);
 }
