@@ -390,6 +390,8 @@ export function describeFailedAction(
   return failure.unexplained ? outcome : `${outcome} ${failure.body}`;
 }
 
+export const CREATE_TASK_LABEL = 'Create Task';
+
 export function describeTaskProposalFailure(error: unknown): string {
   if (error instanceof StationHttpError) {
     if (error.status === 409)
@@ -402,7 +404,7 @@ export function describeTaskProposalFailure(error: unknown): string {
     )
       return error.message;
   }
-  return "The Task wasn't saved completely. Press Create Task again and it won't be created twice.";
+  return `The Task wasn't saved completely. Press ${CREATE_TASK_LABEL} again and it won't be created twice.`;
 }
 
 const READ: StationFailureAction = { kind: 'read' };
