@@ -12,6 +12,7 @@ import { json, mockTaskFirstHome } from './helpers/task-first-home';
 /** All that Home itself asks Station for: what it answers such a person. */
 const THEIRS =
   /^\/api\/(me\/notifications|read-markers\/summary|projects(\/[^/]+\/(channels|shared-work))?)$/;
+const THEIRS_ANYWHERE = (url: URL) => THEIRS.test(url.pathname);
 const now = Date.now();
 const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
 const member = (slug: string, name: string) => ({
@@ -92,7 +93,12 @@ async function openHome(
   options: {
     width: number;
     projects?: () => readonly unknown[];
-    mentions?: readonly unknown[];
+    mentions?: () => readonly unknown[];
+    tasks?: () => typeof TASKS;
+    /** The channels with something unread, by Project. */
+    unread?: () => readonly string[];
+    /** Every read of Home is answered with this instead. */
+    refusal?: () => number | undefined;
     /** Holds the shared Tasks back until it settles. */
     tasksWait?: Promise<void>;
     /** Projects that are refused although they were listed. */
@@ -123,6 +129,8 @@ async function openHome(
   await page.route('**/api/projects', (route) =>
     route.fulfill(json(options.projects?.() ?? PROJECTS)),
   );
+  const unread = (slug: string) =>
+    (options.unread?.() ?? ['station']).includes(slug);
   const slugOf = (url: string) => new URL(url).pathname.split('/')[3];
   await page.route(/\/api\/projects\/[^/]+\/shared-work$/, async (route) => {
     const slug = slugOf(route.request().url());
@@ -132,7 +140,7 @@ async function openHome(
           status: 403,
           json: { success: false, error: 'Not shared' },
         })
-      : route.fulfill(json(TASKS[slug] ?? []));
+      : route.fulfill(json((options.tasks?.() ?? TASKS)[slug] ?? []));
   });
   await page.route(/\/api\/projects\/[^/]+\/channels$/, (route) =>
     route.fulfill(
@@ -156,16 +164,25 @@ async function openHome(
           .targets.map((target: { projectSlug: string }) => ({
             target,
             version: 4,
-            seenVersion: target.projectSlug === 'station' ? 1 : 4,
-            unread: target.projectSlug === 'station',
-            unreadCount: target.projectSlug === 'station' ? 3 : 0,
+            seenVersion: unread(target.projectSlug) ? 1 : 4,
+            unread: unread(target.projectSlug),
+            unreadCount: unread(target.projectSlug) ? 3 : 0,
           })),
       }),
     ),
   );
   await page.route('**/api/me/notifications**', (route) =>
-    route.fulfill(json(options.mentions ?? [MENTION])),
+    route.fulfill(json(options.mentions?.() ?? [MENTION])),
   );
+  await page.route(THEIRS_ANYWHERE, (route) => {
+    const status = options.refusal?.();
+    return status
+      ? route.fulfill({
+          status,
+          json: { success: false, error: 'Sign in again' },
+        })
+      : route.fallback();
+  });
   await enableChatWorkspacePreview(page);
   await page.goto(options.path ?? '/');
   return asked;
@@ -233,7 +250,11 @@ for (const width of [390, 1440]) {
   }) => {
     let projects: readonly unknown[] = [];
     await page.clock.install();
-    await openHome(page, { width, projects: () => projects, mentions: [] });
+    await openHome(page, {
+      width,
+      projects: () => projects,
+      mentions: () => [],
+    });
     await expect(
       home(page).getByRole('heading', {
         name: 'Nothing is shared with you here yet',
@@ -296,4 +317,101 @@ test('a Project that is no longer shared leaves without an error', async ({
   ).toBeVisible();
   await expect(home(page).getByText('Docs site')).toHaveCount(0);
   await expect(home(page)).not.toContainText(/Couldn't|refused|Retry/);
+});
+
+for (const width of [390, 1440])
+  test(`what is new appears on the open Home and moves nothing, at ${width}px`, async ({
+    page,
+  }) => {
+    let later = false;
+    await page.clock.install();
+    await openHome(page, {
+      width,
+      unread: () => (later ? ['station', 'docs'] : ['station']),
+      mentions: () =>
+        later
+          ? [
+              {
+                ...MENTION,
+                id: 'c2000000-0000-4000-8000-000000000002',
+                title: 'Noor mentioned you in #general',
+                createdAt: ago(1),
+                deliveredAt: ago(1),
+              },
+              MENTION,
+            ]
+          : [MENTION],
+      tasks: () =>
+        later
+          ? {
+              ...TASKS,
+              station: [
+                shared('station', 'Translate the menu', 'in_progress', 1),
+                ...TASKS.station.map((one) =>
+                  one.task.title === 'Dark theme'
+                    ? { ...one, task: { ...one.task, status: 'done' as const } }
+                    : one,
+                ),
+              ],
+            }
+          : TASKS,
+    });
+    const forYou = home(page).getByRole('region', { name: /^For you/ });
+    const mine = home(page).getByRole('region', { name: 'Shared with you' });
+    await expect(mine.getByText('Dark theme')).toBeVisible();
+    await expect(mine.getByText('New in #general')).toHaveCount(1);
+    // Every button that can be pressed, and where it is.
+    const places = () =>
+      home(page)
+        .locator('li button')
+        .evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const { x, y, width: wide, height } = node.getBoundingClientRect();
+            return [x, y, wide, height].map(Math.round).join(' ');
+          }),
+        );
+    const before = await places();
+
+    later = true;
+    await page.clock.fastForward(31_000);
+    await expect(
+      mine.getByText('New in #general · 1 new Task', { exact: true }),
+    ).toBeVisible();
+    await expect(mine.getByText('New in #general')).toHaveCount(2);
+    await expect(
+      mine.getByRole('button', { name: /^Dark theme\s+Done$/ }),
+    ).toBeVisible();
+    await expect(forYou.getByRole('heading')).toHaveText('For you 2');
+    expect(await places()).toEqual(before);
+
+    await forYou.getByRole('button', { name: 'Show all 2' }).click();
+    await expect(
+      forYou.getByText('Noor mentioned you in #general'),
+    ).toBeVisible();
+
+    // Opening Home again is the next look: each thing in its usual place.
+    await page.reload();
+    await expect(
+      mine.getByRole('list', { name: 'Shared Tasks in Acme Web' }),
+    ).toHaveText(/^Translate the menu.*Ship the new cart.*Audit the images/s);
+  });
+
+test('a sign-in that ran out empties nothing', async ({ page }) => {
+  let status: number | undefined;
+  await page.clock.install();
+  const asked = await openHome(page, { width: 1440, refusal: () => status });
+  const rows = [
+    home(page).getByText('Lin mentioned you in #general'),
+    home(page).getByRole('button', { name: 'Open Acme Web' }),
+    home(page).getByRole('button', { name: 'Open Docs site' }),
+  ];
+  for (const row of rows) await expect(row).toBeVisible();
+  status = 401;
+  asked.length = 0;
+  await page.clock.fastForward(31_000);
+  await expect
+    .poll(() => asked.filter((path) => THEIRS.test(path)).length)
+    .toBeGreaterThanOrEqual(6);
+  await page.clock.fastForward(1_000);
+  for (const row of rows) await expect(row).toBeVisible();
 });
