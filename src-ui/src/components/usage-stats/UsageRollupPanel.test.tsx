@@ -318,6 +318,30 @@ describe('UsageRollupPanel (station#4135)', () => {
     }
   });
 
+  test('a model row gives its exact ID on request, and only where the name hides it', () => {
+    const originalRows = result.data.rows;
+    result.data.rows = ['acme-large', 'vendor/plain.v2', 'unattributed'].map(
+      (id) => ({ ...originalRows[0], key: `model:${id}` }),
+    );
+    try {
+      render(<UsageRollupPanel />);
+      fireEvent.click(screen.getByRole('button', { name: 'Group, Provider' }));
+      fireEvent.click(screen.getByRole('menuitemradio', { name: 'Model' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Tokens & costs' }));
+      expect(
+        screen.getAllByRole('button', { name: /^More about/ }),
+      ).toHaveLength(1);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'More about Acme Large' }),
+      );
+      expect(screen.getByRole('tooltip').textContent).toBe(
+        'Model ID: acme-large',
+      );
+    } finally {
+      result.data.rows = originalRows;
+    }
+  });
+
   test('keeps small reported amounts distinct from zero across groups, Tasks and retail receipts', () => {
     const saved = result.data;
     const data = structuredClone(saved);

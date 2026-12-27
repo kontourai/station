@@ -27,6 +27,7 @@ import { DelegatedRuns, useDelegatedRunsEnabled } from './DelegatedRuns';
 import { EstimatedCostsSetting } from './EstimatedCostsSetting';
 import { OutsideEngineUsage, usageCostSource } from './OutsideEngineUsage';
 import { UsagePeriod } from './UsagePeriod';
+import { UsageRowName } from './UsageRowName';
 import { UsageTable } from './UsageTable';
 import { UsageViewChart } from './UsageViewChart';
 import {
@@ -517,7 +518,13 @@ function UsageViewResults({
           rowKey={({ row, part }) => JSON.stringify([row.key, part.provider])}
           heading={{
             label: grouping,
-            cell: ({ row }) => labelOf(row),
+            cell: ({ row }) => (
+              <UsageRowName
+                row={row}
+                group={config.groupBy}
+                name={labelOf(row)}
+              />
+            ),
           }}
           columns={[
             {
