@@ -383,6 +383,8 @@ describe('Task memory panel', () => {
         );
         await screen.findByText('Answer: Yes');
         await screen.findByText('This question is answered.');
+        // Whoever comes from the bell reads what was said.
+        expect(screen.getByText('“Yes”')).toBeTruthy();
         expect(screen.queryByText(/changed or closed/)).toBeNull();
         expect(
           store.listOpenQuestions(TASK).map(({ record }) => record.key),

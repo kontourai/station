@@ -94,8 +94,8 @@ export function TaskMemoryPanel({
       : undefined;
   // Answering adds one version to the question the link names.
   const answered =
-    target !== undefined &&
-    records.some(
+    target &&
+    records.find(
       (record) =>
         record.kind === 'question' &&
         record.state === 'answered' &&
@@ -123,11 +123,20 @@ export function TaskMemoryPanel({
             Task memory
           </h3>
           <AttachedNotice
+            className="task-memory__told"
             notice={
               !gone
                 ? null
                 : answered
-                  ? { tone: 'success', text: 'This question is answered.' }
+                  ? {
+                      tone: 'success',
+                      text: 'This question is answered.',
+                      detail: answered.answer && (
+                        <span className="task-memory__said">
+                          {`“${answered.answer}”`}
+                        </span>
+                      ),
+                    }
                   : {
                       tone: 'info',
                       text: 'That question changed or closed.',
@@ -562,7 +571,8 @@ function AnswerForm({
         />
       </label>
       <p className="task-memory__hint" aria-live="polite">
-        {text.length}/{TASK_MEMORY_LIMITS.recordTextChars}
+        {text.length >= TASK_MEMORY_LIMITS.recordTextChars - 100 &&
+          `${text.length}/${TASK_MEMORY_LIMITS.recordTextChars}`}
       </p>
       {canKeepAnswer && (
         <label>

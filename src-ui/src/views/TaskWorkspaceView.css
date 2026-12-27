@@ -1223,6 +1223,18 @@
   outline-offset: 2px;
 }
 
+.task-memory__told {
+  margin-block-start: var(--k-space-2);
+}
+
+/* One line of the answer; all of it is under "Answered and retired". */
+.task-memory__said {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .task-memory__note,
 .task-memory__hint {
   margin: 0;
