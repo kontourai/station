@@ -651,9 +651,9 @@ test('Usage shows the local summary and cost provenance for each engine', async 
   expect(screen.getByText('Show estimates')).toBeTruthy();
   expect(
     screen
-      .getByRole('link', { name: 'Privacy & sharing › Usage sharing' })
+      .getByRole('link', { name: 'Privacy & sharing › Usage numbers' })
       .getAttribute('href'),
-  ).toBe('/settings?view=telemetry&highlight=usage-telemetry');
+  ).toBe('/settings?view=usage-numbers&highlight=usage-telemetry');
   expect(screen.getByRole('button', { name: 'Split by, None' })).toBeTruthy();
   change('Split by', 'Engine');
   expect(

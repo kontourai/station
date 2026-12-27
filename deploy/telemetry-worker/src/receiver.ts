@@ -1,5 +1,5 @@
 // The Lite receiver's state: one SQLite-backed Durable Object owns every
-// source, ping, salt, marginal and publication, which gives the Worker the
+// source, ping, marginal and publication, which gives the Worker the
 // same single-writer semantics the Node receiver gets from running one
 // process. Each request runs its SQL synchronously inside one
 // `transactionSync`, so a refused write leaves nothing behind.
@@ -19,7 +19,6 @@ import {
   addUtcDays,
   admitLiteObservation,
   brokerErrorStatus,
-  dailyClientKeys,
   exactLiteView,
   finalizationFailureCode,
   isoWeekStart,
@@ -27,7 +26,6 @@ import {
   LITE_PAGE_CELLS,
   LITE_PUBLISHER_CATALOG_LIMIT,
   LITE_SOURCE_LIMIT,
-  LiteDailyBudget,
   type LiteFinalizationFailure,
   parseLiteSource,
   parsePublicationCursor,
@@ -63,13 +61,22 @@ export interface ReceiverLimits {
   maxBytes: number;
   /** UTC days kept, including today. */
   retentionDays: number;
+  /** Reports taken in one UTC day, from everybody together. */
+  maxReportsPerDay: number;
+  /** Feedback taken in one UTC hour, from everybody together. */
+  maxFeedbackPerHour: number;
 }
 
 const DEFAULT_LIMITS: ReceiverLimits = {
   maxRows: 1_000_000,
   maxBytes: 1_073_741_824,
   retentionDays: 90,
+  maxReportsPerDay: 14_000,
+  maxFeedbackPerHour: 60,
 };
+
+/** Feedback is three fixed words; anything longer is something else. */
+const FEEDBACK_LIMIT_BYTES = 512;
 
 const SCHEMA_VERSION = 1;
 const SCHEMA = [
@@ -79,8 +86,9 @@ const SCHEMA = [
     registry_ids TEXT NOT NULL, release_versions TEXT NOT NULL,
     version_policy TEXT NOT NULL CHECK (version_policy IN ('catalog','semver')),
     enabled INTEGER NOT NULL DEFAULT 1)`,
-  // `day` is the UTC arrival day. `client_hash` and `contributions` exist
-  // only until the day is finalized; erasure sets both to NULL.
+  // `day` is the UTC arrival day. `contributions` exist only until the day is
+  // finalized. `client_hash` held a coded client address once; it is always
+  // NULL now and stays only so that the table keeps its shape.
   `CREATE TABLE IF NOT EXISTS lite_pings (
     source_id TEXT NOT NULL REFERENCES lite_sources(id), event_id TEXT NOT NULL,
     day TEXT NOT NULL, ping TEXT NOT NULL, client_hash TEXT, contributions TEXT,
@@ -95,9 +103,8 @@ const SCHEMA = [
     day TEXT NOT NULL, publisher TEXT NOT NULL, dimension TEXT NOT NULL, value TEXT NOT NULL,
     pings INTEGER NOT NULL CHECK (pings > 0), clients INTEGER NOT NULL CHECK (clients > 0),
     PRIMARY KEY (day, publisher, dimension, value))`,
-  // One random salt per UTC arrival day. Deleted as soon as the day closes:
-  // without it nobody, including the operator, can recompute a client key.
-  `CREATE TABLE IF NOT EXISTS lite_salts (day TEXT PRIMARY KEY, salt TEXT NOT NULL)`,
+  // The days that had arrivals and are not closed yet.
+  `CREATE TABLE IF NOT EXISTS lite_open_days (day TEXT PRIMARY KEY)`,
   `CREATE TABLE IF NOT EXISTS lite_noise_key (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), secret TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS lite_capacity (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), rows INTEGER NOT NULL CHECK (rows >= 0))`,
   `CREATE TABLE IF NOT EXISTS lite_publications (week TEXT NOT NULL, publisher TEXT NOT NULL, PRIMARY KEY (week, publisher))`,
@@ -106,7 +113,7 @@ const SCHEMA = [
     estimate INTEGER NOT NULL CHECK (estimate >= 0), PRIMARY KEY (week, publisher, dimension, value))`,
   // `closed_through`: every UTC day at or before it refuses arrivals.
   `CREATE TABLE IF NOT EXISTS lite_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
-  // Days whose salt was erased: days that really had arrivals. Their pending
+  // Closed days that really had arrivals. Their pending
   // pings are finalized even if a clock fault left them ahead of today. Like
   // lite_finalized (one row per publisher per day), this is about one row per
   // day and is never pruned: pruning would let an old day reopen after a
@@ -124,7 +131,6 @@ const integer = (value: unknown) => Number(value ?? 0);
 
 /** The receiver's logic over SQL, independent of the Durable Object runtime. */
 export class LiteReceiverStore {
-  private readonly budget = new LiteDailyBudget();
   private invalidClientIpHeaders = 0;
 
   constructor(
@@ -143,7 +149,32 @@ export class LiteReceiverStore {
         randomBytes(32).toString('hex'),
       );
       this.exec(`INSERT OR IGNORE INTO lite_capacity VALUES (1, 0)`);
+      this.forgetStoredAddresses();
     });
+  }
+
+  /**
+   * Earlier versions stored a coded client address with each report of the open
+   * day, and the day's key. Both go at the first start of this one; the day
+   * and its reports stay.
+   */
+  private forgetStoredAddresses(): void {
+    if (
+      one(
+        this.exec(
+          `SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'lite_salts'`,
+        ),
+      )
+    ) {
+      this.exec(
+        `INSERT OR IGNORE INTO lite_open_days SELECT day FROM lite_salts`,
+      );
+      this.exec(`DROP TABLE lite_salts`);
+    }
+    for (const table of ['lite_pings', 'lite_feedback'])
+      this.exec(
+        `UPDATE ${table} SET client_hash = NULL WHERE client_hash IS NOT NULL`,
+      );
   }
 
   private exec(query: string, ...bindings: Binding[]): Row[] {
@@ -186,44 +217,57 @@ export class LiteReceiverStore {
     );
   }
 
-  /** Erases the salts the predicate selects, recording their days as closed. */
-  private eraseSalts(where: string, day: string): void {
+  /** Closes the open days the predicate selects. */
+  private closeDays(where: string, day: string): void {
     this.exec(
-      `INSERT OR IGNORE INTO lite_closed_days SELECT day FROM lite_salts WHERE ${where}`,
+      `INSERT OR IGNORE INTO lite_closed_days SELECT day FROM lite_open_days WHERE ${where}`,
       day,
     );
-    this.exec(`DELETE FROM lite_salts WHERE ${where}`, day);
+    this.exec(`DELETE FROM lite_open_days WHERE ${where}`, day);
   }
 
   /**
-   * Today's salt, created on the day's first arrival. Any other day's salt
-   * is deleted in the same step, so a closed day's salt is gone by the
-   * next day's first request even if the maintenance alarm has not run.
+   * Opens `day` on its first arrival and closes every other one in the same
+   * step, even if the maintenance alarm has not run.
    *
    * The Worker trusts the platform clock. A day closes once a later day has
    * begun or maintenance has passed it (the `closed_through` watermark), or
    * once it is finalized. An arrival for a closed day is refused with
-   * `day_closed`: accepting it could mint a second salt for that day, giving
-   * one network two contributor keys after its marginals were final. A
-   * clock fault therefore costs refused pings, never corrupted counts.
+   * `day_closed`: its marginals are final. A clock fault therefore costs
+   * refused pings, never corrupted counts.
    */
-  private saltFor(day: string): Buffer {
+  private openDay(day: string): void {
     if (this.isClosed(day)) throw new BrokerError('day_closed');
-    const existing = one(
-      this.exec(`SELECT salt FROM lite_salts WHERE day = ?`, day),
-    );
-    if (existing) return Buffer.from(text(existing.salt), 'hex');
-    const salt = randomBytes(32);
+    if (one(this.exec(`SELECT 1 FROM lite_open_days WHERE day = ?`, day)))
+      return;
     this.storage.transactionSync(() => {
       this.closeThrough(addUtcDays(day, -1));
-      this.eraseSalts('day <> ?', day);
-      this.exec(
-        `INSERT INTO lite_salts VALUES (?, ?)`,
-        day,
-        salt.toString('hex'),
-      );
+      this.closeDays('day <> ?', day);
+      this.exec(`INSERT INTO lite_open_days VALUES (?)`, day);
     });
-    return salt;
+  }
+
+  /**
+   * Counts one more of `kind` in `window`, or says no. The limit is one for
+   * everybody: nothing here knows who sends. So one sender can use it up for
+   * the others, which is accepted; the numbers are not worth recognizing
+   * anybody for.
+   */
+  private take(kind: string, window: string, limit: number): boolean {
+    const key = `taken:${kind}`;
+    const [last, count] = text(
+      one(this.exec(`SELECT value FROM lite_meta WHERE key = ?`, key))?.value ??
+        '',
+    ).split(' ');
+    const taken = last === window ? integer(count) : 0;
+    if (taken >= limit) return false;
+    this.exec(
+      `INSERT INTO lite_meta VALUES (?, ?)
+       ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+      key,
+      `${window} ${taken + 1}`,
+    );
+    return true;
   }
 
   private addRows(delta: number): void {
@@ -236,13 +280,12 @@ export class LiteReceiverStore {
   }
 
   /**
-   * `POST /v1/lite/:source`. `address` is the transient client address; only
-   * its two daily HMACs are used, and only the contributor HMAC is stored.
+   * `POST /v1/lite/:source`. The Worker does not hand the client's address on,
+   * so nothing here can hold any form of it, not even in memory.
    */
   ingest(
     sourceId: string,
     body: unknown,
-    address: string,
     addressValid: boolean,
     now: number,
   ): { status: number; body: unknown; headers?: Record<string, string> } {
@@ -252,15 +295,22 @@ export class LiteReceiverStore {
         this.invalidClientIpHeaders + 1,
       );
     const day = utcDay(now);
-    // The salt commits on its own: a refused body must not roll it back,
-    // or the day's next request would key the same network differently.
-    const keys = dailyClientKeys(this.saltFor(day), address);
-    if (!this.budget.admit(day, keys.rate))
-      return {
-        status: 429,
-        body: { error: 'lite_rate_limit' },
-        headers: { 'Retry-After': '86400' },
-      };
+    // Opening the day commits on its own: a refused body must not reopen it.
+    this.openDay(day);
+    if (
+      typeof body === 'object' &&
+      body !== null &&
+      'action' in body &&
+      Buffer.byteLength(JSON.stringify(body)) > FEEDBACK_LIMIT_BYTES
+    )
+      return { status: 413, body: { error: 'body_too_large' } };
+    const refused = (windowMs: number) => ({
+      status: 429,
+      body: { error: 'lite_rate_limit' },
+      headers: {
+        'Retry-After': String(Math.ceil((windowMs - (now % windowMs)) / 1000)),
+      },
+    });
     return this.storage.transactionSync(() => {
       this.assertStorageRoom();
       const source = one(
@@ -280,19 +330,19 @@ export class LiteReceiverStore {
           source.version_policy === 'semver' ? 'semver' : 'catalog',
       });
       if (observation.kind === 'feedback') {
-        // The first feedback per publisher/action/day/network wins, across
-        // source aliases and changed reasons; retries answer the same 202.
-        const inserted = this.exec(
-          `INSERT INTO lite_feedback VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT DO NOTHING RETURNING 1`,
+        const hour = new Date(now).toISOString().slice(0, 13);
+        if (!this.take('feedback', hour, this.limits.maxFeedbackPerHour))
+          return refused(3_600_000);
+        const { publisher, action, reason } = observation.feedback;
+        this.addRows(1);
+        this.exec(
+          `INSERT INTO lite_feedback VALUES (?, ?, ?, ?, ?, NULL)`,
           sourceId,
-          observation.feedback.publisher,
-          observation.feedback.action,
-          observation.feedback.reason,
+          publisher,
+          action,
+          reason,
           day,
-          keys.contributor,
         );
-        if (inserted.length) this.addRows(1);
         return { status: 202, body: { accepted: true } };
       }
       const prior = one(
@@ -307,14 +357,15 @@ export class LiteReceiverStore {
           throw new BrokerError('event_conflict');
         return { status: 202, body: { accepted: true } };
       }
+      if (!this.take('reports', day, this.limits.maxReportsPerDay))
+        return refused(86_400_000);
       this.addRows(1);
       this.exec(
-        `INSERT INTO lite_pings VALUES (?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO lite_pings VALUES (?, ?, ?, ?, NULL, ?)`,
         sourceId,
         observation.ping.event_id,
         day,
         observation.json,
-        keys.contributor,
         JSON.stringify(observation.contributions),
       );
       return { status: 202, body: { accepted: true } };
@@ -369,9 +420,8 @@ export class LiteReceiverStore {
   }
 
   /**
-   * The maintenance pass the alarm runs: erase closed days' salts, finalize
-   * closed days, erase their contributor hashes, publish closed weeks and
-   * apply retention. Each publisher/day and publisher/week commits on its
+   * The maintenance pass the alarm runs: close past days, finalize them,
+   * erase their contributions, publish closed weeks and apply retention. Each publisher/day and publisher/week commits on its
    * own, so one failure never blocks the others; failures are recorded as
    * content-free codes for the operator view.
    */
@@ -380,15 +430,14 @@ export class LiteReceiverStore {
     const failures: LiteFinalizationFailure[] = [];
     this.storage.transactionSync(() => {
       this.closeThrough(addUtcDays(today, -1));
-      this.eraseSalts('day < ?', today);
+      this.closeDays('day < ?', today);
     });
-    // Any day whose salt is gone is finalized, even one ahead of today after
-    // a clock fault, so its contributor keys are not kept waiting.
+    // Any closed day is finalized, even one ahead of today after a clock fault.
     const pending = this.exec(
       `SELECT DISTINCT p.day AS day, s.publisher AS publisher
        FROM lite_pings p JOIN lite_sources s ON s.id = p.source_id
        WHERE (p.day < ? OR p.day IN (SELECT day FROM lite_closed_days))
-       AND p.client_hash IS NOT NULL ORDER BY day, publisher`,
+       AND p.contributions IS NOT NULL ORDER BY day, publisher`,
       today,
     );
     for (const job of pending) {
@@ -403,9 +452,11 @@ export class LiteReceiverStore {
           ),
         );
         if (finalized) {
-          // Marginals are final once written. Late keys are erased, never
+          // Marginals are final once written. Late reports are erased, never
           // counted, and the operator sees that it happened.
-          this.storage.transactionSync(() => this.eraseKeys(day, publisher));
+          this.storage.transactionSync(() =>
+            this.eraseContributions(day, publisher),
+          );
           failures.push({
             period: day,
             publisher,
@@ -424,10 +475,6 @@ export class LiteReceiverStore {
         });
       }
     }
-    this.exec(
-      `UPDATE lite_feedback SET client_hash = NULL WHERE day < ? AND client_hash IS NOT NULL`,
-      today,
-    );
     this.publishWeeks(today, failures);
     this.retain(today);
     this.storage.transactionSync(() => {
@@ -445,26 +492,30 @@ export class LiteReceiverStore {
   }
   private omittedFailures = 0;
 
-  /** Exact marginals for one closed publisher/day, then erasure of its keys. */
+  /**
+   * Exact marginals for one closed publisher/day, then erasure of what they
+   * were counted from. A report counts once: an installation sends at most one
+   * a day, and the receiver keeps nothing that could tell its sender.
+   */
   private finalizeDay(day: string, publisher: string): void {
     this.exec(`INSERT INTO lite_finalized VALUES (?, ?)`, day, publisher);
     this.exec(
       `INSERT INTO lite_marginals
-       SELECT p.day, s.publisher, d.key, v.value, count(*), count(DISTINCT p.client_hash)
+       SELECT p.day, s.publisher, d.key, v.value, count(*), count(*)
        FROM lite_pings p JOIN lite_sources s ON s.id = p.source_id,
          json_each(p.contributions) d, json_each(d.value) v
-       WHERE p.day = ? AND s.publisher = ? AND p.client_hash IS NOT NULL
+       WHERE p.day = ? AND s.publisher = ? AND p.contributions IS NOT NULL
        GROUP BY d.key, v.value`,
       day,
       publisher,
     );
-    this.eraseKeys(day, publisher);
+    this.eraseContributions(day, publisher);
   }
 
-  private eraseKeys(day: string, publisher: string): void {
+  private eraseContributions(day: string, publisher: string): void {
     this.exec(
-      `UPDATE lite_pings SET client_hash = NULL, contributions = NULL
-       WHERE day = ? AND client_hash IS NOT NULL
+      `UPDATE lite_pings SET contributions = NULL
+       WHERE day = ? AND contributions IS NOT NULL
        AND source_id IN (SELECT id FROM lite_sources WHERE publisher = ?)`,
       day,
       publisher,
@@ -503,7 +554,7 @@ export class LiteReceiverStore {
             const unfinished = one(
               this.exec(
                 `SELECT 1 FROM lite_pings p JOIN lite_sources s ON s.id = p.source_id
-                 WHERE s.publisher = ? AND p.day >= ? AND p.day < ? AND p.client_hash IS NOT NULL LIMIT 1`,
+                 WHERE s.publisher = ? AND p.day >= ? AND p.day < ? AND p.contributions IS NOT NULL LIMIT 1`,
                 publisher,
                 week,
                 end,
@@ -513,7 +564,7 @@ export class LiteReceiverStore {
             // Every closed week is published whether or not it had traffic,
             // as in the Node receiver: publication depends only on the clock
             // and configuration. Gating it on arrivals would release an
-            // unnoised bit that one network's ping could flip.
+            // unnoised bit that one report could flip.
             this.exec(
               `INSERT INTO lite_publications VALUES (?, ?)`,
               week,
@@ -635,6 +686,7 @@ export class LiteReceiverStore {
       rows,
       maximumCoordinates: integer(bound?.n),
       sign,
+      unit: 'reports',
     });
   }
 
@@ -674,6 +726,7 @@ export class LiteReceiverStore {
       ) as unknown as LiteFinalizationFailure[],
       omittedFailures: this.omittedFailures,
       lifetime: 'latest-maintenance-pass',
+      unit: 'reports',
     });
   }
 
@@ -681,9 +734,9 @@ export class LiteReceiverStore {
    * The owner dashboard's data: exact pings per day for every dimension and
    * value, from the first day of the month three months back through today.
    * Closed, finalized days come from the marginals; days still holding
-   * contributor keys (today, or a closed day the alarm has not finalized
-   * yet) are counted live from raw pings. A ping is in exactly one of the
-   * two, because finalization writes marginals and erases its key in one
+   * contributions (today, or a closed day the alarm has not finalized yet)
+   * are counted live from raw pings. A ping is in exactly one of the two,
+   * because finalization writes marginals and erases its contributions in one
    * transaction. Pings approximate active installs: one per install per day.
    */
   insights(now: number) {
@@ -722,7 +775,7 @@ export class LiteReceiverStore {
     const live = this.exec(
       `SELECT p.day AS day, d.key AS dimension, v.value AS value, count(*) AS pings
        FROM lite_pings p, json_each(p.contributions) d, json_each(d.value) v
-       WHERE p.day >= ? AND p.client_hash IS NOT NULL GROUP BY 1, 2, 3`,
+       WHERE p.day >= ? AND p.contributions IS NOT NULL GROUP BY 1, 2, 3`,
       from,
     );
     for (const row of live)
@@ -787,7 +840,6 @@ export type ReceiverOperation =
       op: 'ingest';
       source: string;
       body: unknown;
-      address: string;
       addressValid: boolean;
     }
   | { op: 'createSource'; source: unknown }
@@ -820,6 +872,8 @@ export class LiteReceiver {
         | 'LITE_MAX_ROWS'
         | 'LITE_MAX_BYTES'
         | 'LITE_RETENTION_DAYS'
+        | 'LITE_MAX_REPORTS_PER_DAY'
+        | 'LITE_MAX_FEEDBACK_PER_HOUR'
         | 'DISTRIBUTION_HISTORY_ENABLED',
         string
       >
@@ -847,7 +901,6 @@ export class LiteReceiver {
           const result = this.store.ingest(
             String(operation.source),
             operation.body,
-            String(operation.address),
             operation.addressValid === true,
             now,
           );
@@ -916,7 +969,7 @@ export class LiteReceiver {
           return Response.json({ error: 'invalid_operation' }, { status: 400 });
       }
     } catch (error) {
-      // Never a storage message: those can carry contributor or rejected data.
+      // Never a storage message: those can carry rejected data.
       if (error instanceof BrokerError)
         return Response.json(
           { error: error.code },
@@ -941,7 +994,14 @@ export class LiteReceiver {
 
 function limitsFrom(
   env?: Partial<
-    Record<'LITE_MAX_ROWS' | 'LITE_MAX_BYTES' | 'LITE_RETENTION_DAYS', string>
+    Record<
+      | 'LITE_MAX_ROWS'
+      | 'LITE_MAX_BYTES'
+      | 'LITE_RETENTION_DAYS'
+      | 'LITE_MAX_REPORTS_PER_DAY'
+      | 'LITE_MAX_FEEDBACK_PER_HOUR',
+      string
+    >
   >,
 ): ReceiverLimits {
   const read = (
@@ -969,6 +1029,18 @@ function limitsFrom(
       DEFAULT_LIMITS.retentionDays,
       1,
       90,
+    ),
+    maxReportsPerDay: read(
+      env?.LITE_MAX_REPORTS_PER_DAY,
+      DEFAULT_LIMITS.maxReportsPerDay,
+      1,
+      10_000_000,
+    ),
+    maxFeedbackPerHour: read(
+      env?.LITE_MAX_FEEDBACK_PER_HOUR,
+      DEFAULT_LIMITS.maxFeedbackPerHour,
+      1,
+      100_000,
     ),
   };
 }

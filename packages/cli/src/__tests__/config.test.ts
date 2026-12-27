@@ -128,7 +128,7 @@ describe('telemetry commands', () => {
       '--api-base=http://127.0.0.1:43129',
     ]);
     expect(consoleLog).toHaveBeenCalledWith(
-      'Kontour: Anonymous usage counts (anonymous); This build has no Station usage destination, so nothing is sent to Kontour',
+      'Kontour: Daily report (daily); this build has no address at Kontour, so nothing is sent',
     );
     expect(consoleLog.mock.calls.flat().join(' ')).not.toContain(
       'waiting for your review',
@@ -149,12 +149,10 @@ describe('telemetry commands', () => {
     );
     const { runTelemetryCommand } = await import('../commands/telemetry.js');
     await runTelemetryCommand(['status', '--api-base=http://127.0.0.1:43129']);
-    expect(consoleLog).toHaveBeenCalledWith(
-      'Kontour: Anonymous usage counts (anonymous)',
-    );
+    expect(consoleLog).toHaveBeenCalledWith('Kontour: Daily report (daily)');
     expect(consoleLog).toHaveBeenCalledTimes(2);
     expect(consoleLog).toHaveBeenCalledWith(
-      'Additional destination: Anonymous usage counts (anonymous); environment defaults cannot enable detailed sharing. Choose Detailed usage to help improve Station in Privacy & sharing to review and save your choice.',
+      'Additional destination: Daily report (daily); the environment cannot turn on Detailed. Choose it in Settings › Privacy & sharing.',
     );
   });
 
@@ -176,10 +174,10 @@ describe('telemetry commands', () => {
       'http://127.0.0.1:43129/api/usage-telemetry/status',
     );
     expect(consoleLog).toHaveBeenCalledWith(
-      "Kontour: Don't share (off); Do Not Track is on, so nothing is shared",
+      'Kontour: Send nothing (off); Do Not Track is on, so nothing is sent',
     );
     expect(consoleLog).toHaveBeenCalledWith(
-      'Additional destination: Anonymous usage counts (anonymous); Detailed sharing is waiting for your review in Privacy & sharing',
+      'Additional destination: Daily report (daily); Detailed waits for you to confirm it in Settings › Privacy & sharing, so only the daily report is sent',
     );
   });
   test.each(['operator', 'kontour', 'publisher:writer'] as const)(
@@ -219,7 +217,7 @@ describe('telemetry commands', () => {
       expect(consoleLog).toHaveBeenCalledWith(
         publisher === 'publisher:writer'
           ? "writer: Plugin usage counts (lite); Detailed plugin sharing is waiting for this publisher's confirmation"
-          : `${publisher === 'kontour' ? 'Kontour' : 'Additional destination'}: Anonymous usage counts (anonymous); Detailed sharing is waiting for your review in Privacy & sharing`,
+          : `${publisher === 'kontour' ? 'Kontour' : 'Additional destination'}: Daily report (daily); Detailed waits for you to confirm it in Settings › Privacy & sharing, so only the daily report is sent`,
       );
     },
   );

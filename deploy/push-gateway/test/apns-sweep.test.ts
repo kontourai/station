@@ -322,7 +322,15 @@ test('one failing scope does not stop the others', async () => {
   const report = await run();
   assert.deepEqual(report.skipped, [`sandbox:${IOS_BUNDLE}`]);
   assert.deepEqual(deletes, [ORPHAN_B], 'the healthy scope was still swept');
-  assert.ok(errors.some((line) => line.includes('ledger unreachable')));
+  // The log names the scope and the kind of error, never the error's own text.
+  const skipped = `apns channel sweep skipped sandbox:${IOS_BUNDLE}:`;
+  assert.ok(
+    errors.some(
+      (line) =>
+        line.includes(skipped) && line.includes('unexpected error (other)'),
+    ),
+  );
+  assert.ok(!errors.some((line) => line.includes('ledger unreachable')));
 });
 
 test('deletes nothing when the ledger cannot be read', async () => {
