@@ -1,0 +1,21 @@
+{
+  "revision": "ee69b85dc515cd28281c783280d4776a5e118b1d",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Read the sentence on giving way against waitingJobs in browser-specs-by-hand.mjs: Linux machines, or any kind once all 20 places are taken. The rest of the paragraph is as reviewed before.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"One sentence on giving way in the paragraph about browser specs started by hand changed. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"One sentence on giving way in the paragraph about browser specs started by hand changed. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"One sentence on giving way in the paragraph about browser specs started by hand changed. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"One sentence on giving way in the paragraph about browser specs started by hand changed. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"One sentence on giving way in the paragraph about browser specs started by hand changed. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"One sentence on giving way in the paragraph about browser specs started by hand changed. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"One sentence on giving way in the paragraph about browser specs started by hand changed. The sections the citing pages link are unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}
