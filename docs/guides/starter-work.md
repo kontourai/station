@@ -30,7 +30,7 @@ See the [application walkthrough](../learn/walkthroughs.md#projects-and-tasks) f
 
 Choose **New task** from the Project sidebar menu or the Tasks tab. A title
 is enough to **Create** a Task. Choose **More** to add a Plan, select a Project
-agent or [plan in chat](../reference/station-docs.md#tasks-and-the-task-workspace).
+agent or open **Task options** (⋯) to [plan in chat](../reference/station-docs.md#tasks-and-the-task-workspace).
 **Plan in chat** expands the Chat dock or shows Chat in the center of a Coding layout.
 The chat waits for proposal acceptance before creating a Task.
 While Chat is opening for a request, Station keeps that first request and
