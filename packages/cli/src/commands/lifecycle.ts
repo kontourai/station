@@ -766,7 +766,9 @@ function createUiRequestHandler(
     try {
       const { update } = JSON.parse(fs.readFileSync(updateRecord.file, 'utf8'));
       // Only the version that runs is ever stopped for an update, so while one
-      // is `stopping` it is this one's, whatever its id.
+      // is `stopping` it is this one's, whatever its id. A record left behind
+      // can't mislead: the launcher takes such an update on before it starts
+      // any version (`recover` in station-launcher.mjs).
       if (
         update.status !== 'pending' ||
         (update.id !== updateRecord.id && update.phase !== 'stopping')

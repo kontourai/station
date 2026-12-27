@@ -1285,7 +1285,9 @@ class Launcher {
       return;
     }
     if (update.phase === 'stopping') {
-      update = { ...update, phase: 'backing-up' };
+      // `at` can be there after a launcher that died while it stopped a
+      // version that didn't answer.
+      update = { ...update, phase: 'backing-up', at: undefined };
       this.persist({ ...this.state, update });
     }
     try {

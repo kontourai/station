@@ -631,6 +631,40 @@ describe('a launcher killed after each durable write finishes the update (#2675 
     return { install, recovered, update, crashed, schemaBefore, servingAgain };
   }
 
+  it('starts no earlier version again beside a record that says it is being stopped', async () => {
+    const { install, launcher } = await runningV1(
+      { trial: 'prepare' },
+      {},
+      { STATION_LAUNCHER_TEST_CRASH_AFTER: 'pending' },
+    );
+    writeServiceUpdateRequest(install.installRoot, '1.1.0');
+    expect((await launcher.exited).signal).toBe('SIGKILL');
+    // It died while the version it stopped didn't answer.
+    const { state: path } = serviceUpdatePaths(install.installRoot);
+    const left = readState(install)!;
+    expect(left.update).toMatchObject({ status: 'pending', phase: 'stopping' });
+    writeFileSync(
+      path,
+      JSON.stringify({
+        ...left,
+        update: { ...left.update, at: { step: 'silent' } },
+      }),
+    );
+    const before = fixtureLog(install).length;
+    const recovered = launch(install);
+    const update = await waitFor(
+      'the recovered update to finish',
+      () => finished(install),
+      60_000,
+      diagnostics(install, recovered),
+    );
+    expect(update).toMatchObject({ status: 'committed' });
+    expect(update.at).toBeUndefined();
+    const after = fixtureLog(install).slice(before);
+    expect(after).toContain('1.1.0 run trial');
+    expect(after).not.toContain('1.0.0 run active');
+  });
+
   it.each(['pending', 'backup', 'attempt', 'committed', 'current'])(
     'killed after %s: the trial is committed',
     async (point) => {
