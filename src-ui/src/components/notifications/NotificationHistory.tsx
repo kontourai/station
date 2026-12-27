@@ -136,9 +136,12 @@ function NotificationHistoryPanel({
   // the panel says it is loading: a list shown early would look like nothing
   // needs the person, and then move down under their finger.
   const asking = inbox.attentionQuery.isLoading;
-  const aboveLoading = asking || jobs.isLoading;
+  // A read that fails holds nothing back: it goes on trying by itself.
+  const aboveLoading = asking || (jobs.isLoading && jobs.failureCount === 0);
   // As on the page: while the person is in here, no row comes, goes or moves.
-  const inPanel = useOnList(dropdownRef);
+  // A phone's sheet covers everything else, so an open one is being read.
+  const onPanel = useOnList(dropdownRef);
+  const inPanel = () => sheet || onPanel();
   const needs = useHeldRows(
     lists.needsYou,
     inbox.attentionComplete && !jobs.isPending,

@@ -49,8 +49,7 @@ export function FinishedLine({
       )}
       <span className="need-row__text">
         <span className="need-row__title">
-          {unread && <span className="sr-only">New: </span>}
-          {title}
+          {unread && <span className="sr-only">New:</span>} {title}
         </span>
         {detail && <span className="need-row__detail">{detail}</span>}
       </span>

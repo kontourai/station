@@ -149,6 +149,8 @@
 }
 
 .attention-open-link {
+  /* A link drawn as a button, so it takes the button's face. */
+  font-family: var(--k-font-ui);
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;

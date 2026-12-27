@@ -48,6 +48,7 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   LIVE_NOTIFICATION_STATUSES: ['pending', 'delivered'],
   useNotificationsQuery: () => ({ data: notifications, isLoading: false }),
   useAttentionQuery: () => ({ data: attention, isLoading: false }),
+  useSchedulerJobs: () => ({ data: [], isPending: false, isLoading: false }),
   useDevicePresentation: () => undefined,
   useFeaturePreviewsQuery: () => ({ data: snoozePreviews }),
   useSnoozeAttentionItemMutation: () => ({

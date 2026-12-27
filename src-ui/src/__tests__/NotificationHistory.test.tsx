@@ -61,6 +61,7 @@ let updatesLoading: boolean;
 let loading: boolean;
 let requestsLoading: boolean;
 let jobsLoading: boolean;
+let jobsFailures: number;
 let mobile: boolean;
 let jobs: SchedulerJob[];
 const close = vi.fn();
@@ -126,6 +127,7 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
     data: jobsLoading ? undefined : jobs,
     isPending: jobsLoading,
     isLoading: jobsLoading,
+    failureCount: jobsFailures,
   }),
   useNotificationActionMutation: () => ({ mutate: genericAction }),
   completeInboxUpdate: (...args: unknown[]) => complete(...args),
@@ -315,6 +317,7 @@ beforeEach(() => {
   updatesLoading = false;
   requestsLoading = false;
   jobsLoading = false;
+  jobsFailures = 0;
   loading = false;
   mobile = false;
   jobs = [];
@@ -462,6 +465,26 @@ test('the bell shows it is loading until what stands above is read, and never pu
   expect(screen.queryByLabelText('Loading inbox')).toBeNull();
   expect(finished()).toBeTruthy();
   expect(screen.getByText('Report 0 done')).toBeTruthy();
+});
+
+test('automations that cannot be read hold no finished work back', () => {
+  notifications = updates();
+  jobsLoading = true;
+  jobsFailures = 1;
+  mount();
+  expect(screen.getByText('Report 0 done')).toBeTruthy();
+});
+
+test('on a phone nothing slips into the open sheet, wherever the focus is', () => {
+  mobile = true;
+  attention.items = [question()];
+  const view = mount();
+  (document.activeElement as HTMLElement | null)?.blur();
+  attention = { ...attention, items: [approval(), question()] };
+  view.setOpen(true);
+  expect(screen.queryByText('Review the build')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Show 1 new' }));
+  expect(screen.getByText('Review the build')).toBeTruthy();
 });
 
 test('the bell waits for Updates before claiming it is empty', () => {

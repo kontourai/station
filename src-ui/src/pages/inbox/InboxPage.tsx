@@ -225,7 +225,9 @@ function Inbox({
   // In one column what finished stands below what needs the person, so it
   // comes after it and never moves down.
   const aboveLoading =
-    columns === 1 && (inbox.attentionQuery.isLoading || jobs.isLoading);
+    columns === 1 &&
+    (inbox.attentionQuery.isLoading ||
+      (jobs.isLoading && jobs.failureCount === 0));
   const done = useHeldRows(
     lists.finished,
     inbox.notificationsComplete && !aboveLoading,
