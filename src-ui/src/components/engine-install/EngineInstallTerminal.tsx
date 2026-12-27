@@ -160,17 +160,30 @@ function ScopedInstaller({
   const hostName = hostLabel(useDevicePresentation());
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
-  const activeTerminal = useRef<string | null>(null);
+  /** The installation this page has seen at work, by its number. */
+  const watched = useRef<string | null>(null);
   const view = query.data;
-  // Until the present one has its terminal, there is only an earlier one's.
+  // It is over: what it printed is read once more, and until that is here the
+  // page still has the reading from before.
+  const over = result ? record?.number : undefined;
+  const end = useRef({ over, at: 0 });
+  if (end.current.over !== over) end.current = { over, at: Date.now() };
+  const isSettling =
+    over !== undefined &&
+    over === watched.current &&
+    query.dataUpdatedAt < end.current.at;
+  const atWork = running || isSettling;
+  // What the record is about has this terminal or none; another one is of an
+  // earlier attempt.
   const terminal =
-    running && view?.terminal?.terminalId !== record?.terminalId
+    (running || over !== undefined) &&
+    view?.terminal?.terminalId !== record?.terminalId
       ? null
       : view?.terminal;
   // The installer ended well, or badly but with its program there and starting.
   // A good exit code with a failure beside it is a download that never came.
   const finishedWell =
-    !running &&
+    !atWork &&
     ((terminal?.status === 'exited' &&
       terminal.exitCode === 0 &&
       !view?.failure) ||
@@ -189,24 +202,19 @@ function ScopedInstaller({
   const reviewAgain =
     reviewedAfter !== null && reviewedAfter.attempt === shownAttempt;
   useEffect(() => {
-    onRunningChange?.(query.isPending || running);
+    onRunningChange?.(query.isPending || atWork);
     return () => onRunningChange?.(false);
-  }, [query.isPending, running, onRunningChange]);
+  }, [query.isPending, atWork, onRunningChange]);
   useEffect(() => {
-    if (running && record?.terminalId)
-      activeTerminal.current = record.terminalId;
-    if (
-      terminal &&
-      finishedWell &&
-      activeTerminal.current === terminal.terminalId
-    ) {
-      activeTerminal.current = null;
+    if (running && record) watched.current = record.number;
+    if (finishedWell && over !== undefined && watched.current === over) {
+      watched.current = null;
       onFinished?.();
     }
-  }, [terminal, running, record?.terminalId, finishedWell, onFinished]);
+  }, [running, record, over, finishedWell, onFinished]);
   const attempt = Boolean(lookup) && finishedWell && installNeeded;
   useInstallStepMode(
-    !query.isError && (running || attempt) ? 'managed' : 'offer',
+    !query.isError && (atWork || attempt) ? 'managed' : 'offer',
   );
   // An engine that is already installed shows nothing while it loads.
   if (query.isPending || installation.isAsking)
@@ -222,11 +230,11 @@ function ScopedInstaller({
   // or has no installer for this engine), so there is nothing to show.
   if (!view) return <>{fallback ?? null}</>;
   // An installed engine keeps only what its last installer printed.
-  if (!installNeeded && !running && !terminal) return null;
+  if (!installNeeded && !atWork && !terminal) return null;
   // The installer's own end, said in words. A host that does not classify
   // what the installer printed sends nothing here, and the old line stands.
   const failure =
-    !running && !finishedWell && !installation.stopped
+    terminal && !atWork && !finishedWell && !installation.stopped
       ? view.failure
       : undefined;
   const explained = Boolean(failure) && view.allowed;
@@ -243,7 +251,7 @@ function ScopedInstaller({
     inDialog &&
     view.allowed &&
     engineOn &&
-    !running &&
+    !atWork &&
     (!terminal || reviewAgain);
   // The installer ended well and the program is still not found. Until the
   // look for it has ended the line says so, and only then the notice: a
@@ -252,7 +260,7 @@ function ScopedInstaller({
   const looking =
     attempt &&
     (lookup?.looking === true ||
-      activeTerminal.current === terminal?.terminalId);
+      (over !== undefined && watched.current === over));
   const couldNotCheck = attempt && !looking && lookup?.couldNotCheck === true;
   const notFound = attempt && !looking && !couldNotCheck;
 
@@ -289,7 +297,7 @@ function ScopedInstaller({
           setConfirmation(null);
         }}
       />
-      {!installNeeded && !running && terminal ? (
+      {!installNeeded && !atWork && terminal ? (
         <>
           {installedButFailing && finishedWell ? (
             <InstalledButFailing
@@ -322,11 +330,11 @@ function ScopedInstaller({
           {/* A dialog opened to install already says what it is for; once an
               attempt has run, the notice and the output below say the rest. */}
           {(inDialog && terminal && !reviewedHere) ||
-          (named && !reviewedHere && (engineOn || running)) ? null : (
+          (named && !reviewedHere && (engineOn || atWork)) ? null : (
             <p className="editor-help">
               {reviewedHere
                 ? `Station will download and run ${view.name}’s official installer on ${hostName}:`
-                : engineOn || running
+                : engineOn || atWork
                   ? `Review and run this installer on ${hostName}.`
                   : `Turn this engine on to install it on ${hostName}.`}
             </p>
@@ -334,18 +342,21 @@ function ScopedInstaller({
           {reviewedHere ? (
             <code className="engine-install-hint__command">{view.command}</code>
           ) : null}
-          {running ? (
+          {atWork ? (
             <InstallationNow
               says={doing}
               startedElsewhere={record?.startedElsewhere}
               stop={
-                view.canStop && !record?.unclear && !record?.cannotStop
+                running &&
+                view.canStop &&
+                !record?.unclear &&
+                !record?.cannotStop
                   ? stopButton
                   : null
               }
             />
           ) : view.allowed &&
-            !running &&
+            !atWork &&
             (!explained || reviewedHere) &&
             engineOn &&
             !looking &&
@@ -411,7 +422,7 @@ function ScopedInstaller({
                   docsUrl={view.docsUrl}
                   onCheckAgain={lookup?.checkAgain ?? (() => undefined)}
                 />
-              ) : running ? null : (
+              ) : atWork ? null : (
                 <p role="status">
                   {finishedWell
                     ? 'Installer finished.'

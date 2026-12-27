@@ -203,7 +203,7 @@ test.skipIf(process.platform === 'win32')(
     const sudo = join(mine, 'sudo');
     writeFileSync(
       sudo,
-      `#!/bin/sh\n{ echo "$@"; /usr/bin/env; } > '${seen}'\n`,
+      `#!/bin/sh\n{ printf '%s\\n' "$*"; /usr/bin/env; } > '${seen}'\n`,
       { mode: 0o755 },
     );
     vi.stubEnv('STATION_FIXTURE_TOKEN', 'fixture-secret');

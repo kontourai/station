@@ -125,7 +125,9 @@ function InstallBlock({
       </div>
       {mutation.error && (
         <small role="alert">
-          {describeStationFailure(mutation.error).body}
+          {other
+            ? `${other} is being installed. Wait for it to finish.`
+            : describeStationFailure(mutation.error).body}
         </small>
       )}
     </div>

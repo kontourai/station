@@ -21,12 +21,15 @@ const json = (data: unknown) => ({
 
 /** Kept with the run, and beside it where somebody asked for the pictures. */
 async function capture(page: Page, testInfo: TestInfo, name: string) {
-  const path = testInfo.outputPath(name);
-  await page.screenshot({ path, fullPage: true, animations: 'disabled' });
+  await page.screenshot({
+    path: testInfo.outputPath(name),
+    fullPage: true,
+    animations: 'disabled',
+  });
   const directory = process.env.STATION_GUIDED_SETUP_CAPTURE_DIR;
   if (!directory) return;
   await mkdir(directory, { recursive: true });
-  await copyFile(path, join(directory, name));
+  await copyFile(testInfo.outputPath(name), join(directory, name));
 }
 
 const noSidewaysScroll = (page: Page) =>

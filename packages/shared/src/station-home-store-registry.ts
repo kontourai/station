@@ -166,6 +166,8 @@ export const STATION_HOME_ROOTS: Readonly<
   'terminal-journals': 'state',
   'installation.json': 'state',
   'terminal-sessions.json': 'state',
+  // Which histories Station made itself, so that only those can be undone.
+  'track-changes': 'state',
   'turn-checkpoints': 'state',
   'turn-checkpoints-evicted': 'state',
   'turn-patch-comments': 'state',

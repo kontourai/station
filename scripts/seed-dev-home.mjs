@@ -145,6 +145,7 @@ export const ROOT_DECISIONS = Object.freeze({
   runtime: 'live-state',
   'installation.json': 'live-state',
   'terminal-sessions.json': 'live-state',
+  'track-changes': 'live-state',
   'terminal-journals': 'live-state',
   'terminal-history': 'live-state',
   'instances.json': 'live-state',

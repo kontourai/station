@@ -162,16 +162,7 @@ function timedOut(error: unknown): boolean {
 
 /** The route answer for a git call that failed: 504 on a deadline. */
 function gitFailure(c: Context, error: unknown): Response {
-  if (timedOut(error)) {
-    return c.json(
-      {
-        success: false,
-        error: GIT_TIMEOUT_MESSAGE,
-        code: 'git-timeout',
-      },
-      504,
-    );
-  }
+  // Before the time limit: Git is ended for this one, too.
   if (
     (error as { code?: unknown } | null)?.code ===
     'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
@@ -185,6 +176,16 @@ function gitFailure(c: Context, error: unknown): Response {
       },
       400,
     );
+  if (timedOut(error)) {
+    return c.json(
+      {
+        success: false,
+        error: GIT_TIMEOUT_MESSAGE,
+        code: 'git-timeout',
+      },
+      504,
+    );
+  }
   if (objectNotFetched(error)) {
     return c.json(
       {

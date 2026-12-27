@@ -586,8 +586,7 @@ export function createEngineSetupActionsRoutes(deps: {
     c.json({ success: false, code, error, record: await shown(c) }, 409);
   const outOfDate = (c: Context) =>
     refuse(c, 'installation-changed', 'This is how it stands by now.');
-  const record = '/installation';
-  app.get(record, async (c) => {
+  app.get('/installation', async (c) => {
     const refused = guard(c);
     if (refused) return refused;
     if (!mayWatch(c)) return c.json({ success: true, data: null });
@@ -670,7 +669,7 @@ export function createEngineSetupActionsRoutes(deps: {
       },
       403,
     );
-  app.post(record, async (c) => {
+  app.post('/installation', async (c) => {
     const refused = guard(c);
     if (refused) return refused;
     if (!mayStart(c)) return terminalScope(c);
@@ -741,15 +740,15 @@ export function createEngineSetupActionsRoutes(deps: {
   // Stopping never asks the managed policy: ending what runs must stay
   // possible when the policy no longer lets a new one start.
   app.delete(
-    record,
+    '/installation',
     change((number, allowed) => installations.stop(number, allowed)),
   );
   app.post(
-    `${record}/check`,
+    '/installation/check',
     change((number) => installations.checkAgain(number)),
   );
   app.post(
-    `${record}/clear`,
+    '/installation/clear',
     change((number, allowed) => installations.clear(number, allowed)),
   );
   // Signing in is no installation and waits for none, except for the one of
