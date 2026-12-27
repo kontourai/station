@@ -156,8 +156,12 @@ describe('built UI asset delivery', () => {
     expect(timeout ?? 0).toBe(0);
   });
   it('media response deadlines survive the UI proxy while ordinary wedged requests stay bounded', async () => {
+    // Slow, but there. From `wedged` on it answers nobody, not even whether
+    // it is still there, so waiting for it any longer helps nobody.
+    let wedged = false;
     const upstream = http.createServer((req, res) => {
       req.resume();
+      if (wedged) return;
       req.once('end', () => {
         const timer = setTimeout(
           () => {
@@ -188,6 +192,18 @@ describe('built UI asset delivery', () => {
         return client;
       },
     };
+    // The silence it allows and the pause between two questions, 100 times as
+    // short, like the idle time above, on a clock that runs as much faster.
+    const shortened = (ms: number) => {
+      if (ms >= 299_000 && ms <= 300_000) return 120;
+      return ms === 30_000 || ms === 10_000 ? ms / 100 : ms;
+    };
+    const began = Date.now();
+    class FastDate extends Date {
+      static override now() {
+        return began + (Date.now() - began) * 100;
+      }
+    }
     let proxy!: http.Server;
     runInNewContext(
       buildUiServerScript({
@@ -202,8 +218,9 @@ describe('built UI asset delivery', () => {
           fn: (...args: unknown[]) => void,
           ms: number,
           ...args: unknown[]
-        ) => setTimeout(fn, ms >= 299_000 && ms <= 300_000 ? 120 : ms, ...args),
+        ) => setTimeout(fn, shortened(ms), ...args),
         clearTimeout,
+        Date: FastDate,
         require(name: string) {
           if (name !== 'http') return createRequire(import.meta.url)(name);
           return {
@@ -257,14 +274,21 @@ describe('built UI asset delivery', () => {
           )
         ).status,
       ).toBe(200);
-      expect(
-        (
-          await fetch(`http://127.0.0.1:${port}/api/ordinary`, {
-            method: 'POST',
-            body: 'json',
-          })
-        ).status,
-      ).toBe(504);
+      wedged = true;
+      const asked = performance.now();
+      const ordinary = await fetch(`http://127.0.0.1:${port}/api/ordinary`, {
+        method: 'POST',
+        body: 'json',
+      });
+      expect(ordinary.status).toBe(504);
+      // Station's own words, not some proxy's; it answered before, so it isn't
+      // called "starting".
+      expect(await ordinary.json()).toEqual({
+        ready: false,
+        status: 'unavailable',
+      });
+      // Long before the longest wait for a Station that does answer.
+      expect(performance.now() - asked).toBeLessThan(2_500);
       const ordinaryTotal = await new Promise<string>((resolve, reject) => {
         const socket = net.connect(port, '127.0.0.1');
         let reply = '';
