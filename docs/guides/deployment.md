@@ -302,6 +302,8 @@ that the published client can restore a server home:
 ```
 
 The archive contains sensitive home files and is not an encrypted transport.
+It doesn't hold the files of Projects whose folder lies elsewhere, such as
+`~/Station`; the command names one at its end. Copy those folders as well.
 Use a v2-capable CLI for newly written home archives; it preserves empty
 directories and can also read older v1 archives. A v1 archive cannot recover
 empty directories it never recorded. This format compatibility does not

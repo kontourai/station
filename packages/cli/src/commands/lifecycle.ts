@@ -202,6 +202,10 @@ import {
   readCliHostCredential,
 } from './profile-credentials.js';
 import { readProfileStore } from './profile-store.js';
+import {
+  type ProjectOutsideHome,
+  projectsOutsideHome,
+} from './projects-outside-home.js';
 import { refuseStrandsRuntimeEnvironment } from './retired-features-option.js';
 import type { CommandRunner } from './service.js';
 import {
@@ -6499,18 +6503,19 @@ export function homeRecoveryPlan(projectHome: string) {
 
 export function homeBackup(
   options: HomeBackupOptions = {},
-): StationHomeBackupResult {
+): StationHomeBackupResult & { projectsOutside: ProjectOutsideHome[] } {
   const projectHome = resolveHomeCommandTarget(options);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const outputDir = resolve(
     options.outputDir ?? `${projectHome}.backup.${stamp}`,
   );
   assertStationHomeInactive(projectHome, 'backup');
-  return createStationHomeBackup({
+  const backup = createStationHomeBackup({
     homeDir: projectHome,
     outputDir,
     assertInactive: () => assertStationHomeInactive(projectHome, 'backup'),
   });
+  return { ...backup, projectsOutside: projectsOutsideHome(projectHome) };
 }
 
 export function homeRestore(
