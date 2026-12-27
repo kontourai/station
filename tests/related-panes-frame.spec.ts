@@ -467,6 +467,35 @@ test.describe('related panes from a plugin in the sandboxed frame', () => {
       await off;
       await expect(draft).toHaveValue('half a form');
 
+      // Station answers slowly: the list is held back until the panel is gone.
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let asked = false;
+      const appList = (url: URL) => url.pathname === '/api/plugins';
+      await page.route(appList, async (route) => {
+        asked = true;
+        await held;
+        await route.continue();
+      });
+      // Noted in the page itself, so that no polling adds to the time.
+      const gone = page
+        .evaluate(
+          () =>
+            new Promise<number>((resolve) => {
+              const shown = () =>
+                document.querySelector('iframe[title="Plugin: reports"]');
+              const watch = new MutationObserver(() => {
+                if (shown()) return;
+                watch.disconnect();
+                resolve(Date.now());
+              });
+              watch.observe(document.body, { childList: true, subtree: true });
+            }),
+        )
+        .catch(() => Number.NaN);
+      const switched = Date.now();
       const turnedOff = await authenticatedE2EFetch(
         `${api}/api/plugins/safe-mode`,
         {
@@ -477,10 +506,30 @@ test.describe('related panes from a plugin in the sandboxed frame', () => {
         stationEnv,
       );
       expect(turnedOff.status, await turnedOff.text()).toBe(200);
-      await expect(page.locator('iframe[title="Plugin: reports"]')).toHaveCount(
-        0,
-        { timeout: 30_000 },
+      const panel = page.locator('iframe[title="Plugin: reports"]');
+      const reason = page.getByText('You can turn it on in Apps › Library.');
+      await expect(panel).toHaveCount(0, { timeout: 10_000 });
+      await expect(reason).toBeVisible();
+      console.log(
+        `PROBE panel gone ${(await gone) - switched} ms after the switch, list held back`,
       );
+      await page.screenshot({
+        path: testInfo.outputPath('turned-off-computer.png'),
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(reason).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath('turned-off-phone.png'),
+      });
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await expect.poll(() => asked).toBe(true);
+      // The same once the list is there.
+      const answered = listRead();
+      release();
+      await answered;
+      await page.unroute(appList);
+      await expect(reason).toBeVisible();
+      await expect(panel).toHaveCount(0);
       passed = true;
     } finally {
       if (!passed)

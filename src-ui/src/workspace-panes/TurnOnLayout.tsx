@@ -1,5 +1,6 @@
 import { useRegistryLayoutActionMutation } from '@kontourai/station-sdk';
 import { Button } from '../components/Button';
+import { InlineLink } from '../components/InlineLink';
 import { ResponsiveSurfaceActions } from '../components/ResponsiveDialogSurface';
 import { userFacingErrorMessage } from '../utils/errorText';
 import { usePluginManagementAuthority } from '../views/plugin-management/usePluginManagementAuthority';
@@ -32,6 +33,27 @@ export function TurnOnLayout({
       {action.error && (
         <p role="status">{userFacingErrorMessage(action.error)}</p>
       )}
+    </>
+  );
+}
+
+/** Why a pane is off, with the way to its app for whoever can turn it on. */
+export function TurnedOffReason({
+  reasonLabel,
+  turnedOff,
+}: {
+  reasonLabel: string;
+  turnedOff?: { app?: string };
+}) {
+  const canManage = usePluginManagementAuthority() === true;
+  if (!turnedOff?.app || !canManage) return <>{reasonLabel}</>;
+  return (
+    <>
+      You can turn it on in{' '}
+      <InlineLink to={`/apps/library/${encodeURIComponent(turnedOff.app)}`}>
+        Apps › Library
+      </InlineLink>
+      .
     </>
   );
 }

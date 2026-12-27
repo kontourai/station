@@ -154,6 +154,29 @@ describe('the right of an isolated app that is running', () => {
     },
   );
 
+  test('an app stopped by its switch is known to be off before the list says so', async () => {
+    list(app('notes'), app('board'));
+    const { registry } = newRegistry('isolated');
+    await registry.reload();
+    const off = () =>
+      ['notes', 'board'].filter((name) => registry.turnOff?.isOff(name));
+    const answer = hold(app('notes', { browserDisabled: true }), app('board'));
+    const settled = registry.reload(['notes'], true);
+    expect(off()).toEqual(['notes']);
+    answer();
+    await settled;
+    expect(off()).toEqual(['notes']);
+
+    // Switched on again: it was not running, so that says nothing yet.
+    list(app('notes'), app('board'));
+    await registry.reload(['notes'], true);
+    expect(off()).toEqual([]);
+    // Removed is not turned off.
+    list(app('board'));
+    await registry.reload(['notes']);
+    expect(off()).toEqual([]);
+  });
+
   test('ends without a word about it, once the list says so', async () => {
     list(app('notes'));
     const { registry, panel } = newRegistry('isolated');

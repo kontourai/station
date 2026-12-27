@@ -747,6 +747,41 @@ describe('direct plugin Pane occurrences (station#3543)', () => {
       });
     });
 
+    test.each([true, false])(
+      'says that its app is turned off, while the list is read (%s) and after',
+      (pending) => {
+        const isOff = vi.fn((name: string) => name === 'review');
+        const { turnOff } = pluginRegistry;
+        pluginRegistry.turnOff = { isOff } as any;
+        try {
+          const [entry] = resolveWorkspacePaneCatalogPresentation(
+            snapshot([plugin]),
+            profile,
+            undefined,
+            true,
+            false,
+            null,
+            pending,
+          ).entries;
+          expect(
+            presentWorkspacePaneAvailability(
+              entry!.availability,
+              entry!.rendererGate,
+              entry!.rendererResolution,
+              entry!.layout,
+              entry!.app,
+            ),
+          ).toMatchObject({
+            stateLabel: 'Turned off',
+            reasonLabel: 'The operator of this Station can turn it on.',
+            turnedOff: { app: 'review' },
+          });
+        } finally {
+          pluginRegistry.turnOff = turnOff;
+        }
+      },
+    );
+
     test('claims nothing pending once those facts have settled', () => {
       const result = resolveWorkspacePaneCatalogPresentation(
         snapshot([plugin]),

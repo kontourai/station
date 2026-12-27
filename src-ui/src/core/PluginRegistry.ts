@@ -1144,12 +1144,13 @@ export class PluginRegistry {
    */
   reload(
     changed: readonly string[] | null = [],
+    switched = false,
   ): Promise<PluginRegistrySettledLoadState> {
     if (!this.admitsBundles()) {
       this.setLoadStatus('paused');
       return Promise.resolve('paused');
     }
-    if (this.turnOff?.stop(changed)) {
+    if (this.turnOff?.stop(changed, switched)) {
       this.loadStatus = { ...this.loadStatus };
       for (const listener of this.loadListeners) listener();
     }

@@ -248,7 +248,13 @@ export function resolveWorkspacePaneCatalogPresentation(
       // of archive#2640).
       ...(rendererGate && descriptor.renderer.kind === 'plugin-component'
         ? { rendererGate }
-        : {}),
+        : descriptor.provenance.origin === 'plugin' &&
+            pluginRegistry.turnOff?.isOff(descriptor.provenance.pluginId)
+          ? {
+              rendererGate: 'app-off' as const,
+              app: descriptor.provenance.pluginId,
+            }
+          : {}),
       // Only where the renderer is not selected AND its selection actually
       // depends on a fact still arriving. A descriptor whose renderer resolved
       // does not become "pending" because some OTHER pane's bundle is slow, and

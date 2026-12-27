@@ -110,6 +110,11 @@ test('turning a plugin off or on rebuilds the loaded registry and re-reads the l
   );
   expect(invalidations).toHaveBeenCalledWith({ queryKey: ['plugins'] });
   expect(reload).toHaveBeenCalledOnce();
+  // Only this event is an app's switch; its panel says so from then on.
+  expect(reload.mock.calls[0]?.[1]).toBe(true);
+  reload.mockClear();
+  await dispatch(SERVER_EVENTS.PLUGINS_REMOVED);
+  expect(reload.mock.calls[0]?.[1]).toBe(false);
 });
 
 /**

@@ -35,12 +35,13 @@ type EventHandler = (data: Record<string, unknown>) => void;
 function refreshPluginRegistry(
   onlyIfAdmissionChanged?: boolean,
   changed: readonly string[] | null = null,
+  switched = false,
 ): void {
   void import('../core/PluginRegistry')
     .then(({ pluginRegistry }) =>
       onlyIfAdmissionChanged
         ? pluginRegistry.turnOff?.reconcile()
-        : pluginRegistry.reload(changed),
+        : pluginRegistry.reload(changed, switched),
     )
     .catch(() => {});
 }
@@ -355,7 +356,11 @@ export function invalidateQueriesForServerEvent(
 ) {
   EVENT_HANDLERS[event]?.(queryClient);
   if (PLUGIN_REGISTRY_RELOAD_EVENTS.has(event))
-    refreshPluginRegistry(false, changedPlugins(data));
+    refreshPluginRegistry(
+      false,
+      changedPlugins(data),
+      event === SERVER_EVENTS.PLUGINS_BROWSER_ADMISSION_CHANGED,
+    );
 }
 
 /** The app a plugin event is about, or null when the event does not say. */

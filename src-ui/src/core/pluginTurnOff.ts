@@ -119,6 +119,8 @@ export class PluginTurnOff {
     | Promise<'unchanged' | 'reloaded' | 'unavailable'>
     | undefined;
 
+  /** Apps somebody turned off, as far as this window knows. */
+  private off = new Set<string>();
   /** Every loaded app, in the listed order, which decides a shared name. */
   private running = new Map<string, RunningPlugin>();
 
@@ -199,12 +201,18 @@ export class PluginTurnOff {
     });
   }
 
-  /** Stops the named apps, or every app for null; whether one was running. */
-  stop(names: readonly string[] | null): boolean {
+  /**
+   * Stops the named apps, or every app for null; whether one was running.
+   * One that ran when its switch was used is off, before any list says so.
+   */
+  stop(names: readonly string[] | null, switched = false): boolean {
     const stopping = [...this.running.keys()].filter(
       (name) => names?.includes(name) ?? true,
     );
-    for (const name of stopping) this.takeDown(name);
+    for (const name of stopping) {
+      this.takeDown(name);
+      if (switched) this.off.add(name);
+    }
     return stopping.length > 0;
   }
 
@@ -248,6 +256,9 @@ export class PluginTurnOff {
   /** Each registry pass, with the inventory it read successfully. */
   listed(plugins: readonly any[], apiBase: string, signal: AbortSignal): void {
     this.admission = admissions(plugins);
+    this.off = new Set(
+      plugins.filter((it) => it?.browserDisabled === true).map((it) => it.name),
+    );
     this.apiBase = apiBase;
     this.signal = signal;
     // A full pass read the inventory itself, so no older check is owed.
@@ -301,6 +312,11 @@ export class PluginTurnOff {
         return displayName;
     }
     return null;
+  }
+
+  /** Whether somebody turned this app off, so its views can say so. */
+  isOff(name: string): boolean {
+    return this.off.has(name);
   }
 
   /** Withdrawn plugins whose code may have run in this window. */

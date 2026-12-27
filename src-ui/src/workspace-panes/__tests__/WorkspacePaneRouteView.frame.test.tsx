@@ -217,6 +217,9 @@ vi.mock('../WorkspacePaneStandardDataView', () => ({
 }));
 
 vi.mock('../TurnOnLayout', () => ({
+  TurnedOffReason: ({ reasonLabel }: { reasonLabel: string }) => (
+    <>{reasonLabel}</>
+  ),
   TurnOnLayout: ({ layout }: { layout: { name: string } }) => (
     <button type="button" data-testid="turn-on-layout">
       Turn on {layout.name}
@@ -460,7 +463,7 @@ describe('the workspace pane route owns the frame it renders (#1636)', () => {
     const name = catalogMock.entries[0].descriptor.name;
     expect(
       container.querySelector('[data-workspace-pane-route]')?.textContent,
-    ).toBe(`${name} is turned offIts layout, Flow, is turned off.Turn on Flow`);
+    ).toBe(`${name} is turned offIt comes with the layout Flow.Turn on Flow`);
     expect(container.querySelectorAll('h2')).toHaveLength(1);
   });
 });
