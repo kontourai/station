@@ -188,6 +188,7 @@ const fixtures = vi.hoisted(() => ({
   tasksError: false,
   tasksLoading: false,
   defaultAgent: { slug: 'codex-agent', name: 'Codex' } as any,
+  engines: [] as unknown[],
   defaultModelLabel: 'gpt-5.3-codex',
   /** The dock's remembered project binding (device setting). */
   chatDockProjectSlug: null as string | null,
@@ -538,7 +539,7 @@ vi.mock('../hooks/useNewChatSelectionModel', () => ({
         effectiveModel: { label: fixtures.defaultModelLabel },
       },
       acpConnections: [],
-      agentConnections: [],
+      agentConnections: fixtures.engines,
       modelConnections: [],
       runtimeLoading: false,
       modelsLoading: false,
@@ -567,6 +568,13 @@ vi.mock('../hooks/useNewChatSelectionModel', () => ({
 vi.mock('../views/home/useWorkspaceHomeRole', () => ({
   useWorkspaceHomeRoleStatus: () => undefined,
   useRevokeWorkspaceHomeRole: () => vi.fn(),
+}));
+
+// The line itself is covered in `EngineSignInLine.test.tsx`.
+vi.mock('../components/engine-sign-in/EngineSignInLine', () => ({
+  EngineSignInLine: ({ engineName }: { engineName: string }) => (
+    <span>{engineName} needs you to sign in.</span>
+  ),
 }));
 
 /**
@@ -738,6 +746,7 @@ describe('HomeView', () => {
     fixtures.tasksError = false;
     fixtures.tasksLoading = false;
     fixtures.defaultAgent = { slug: 'codex-agent', name: 'Codex' };
+    fixtures.engines = [];
     fixtures.defaultModelLabel = 'gpt-5.3-codex';
     fixtures.sessionsRefetch.mockClear();
     fixtures.discardDraft.mockClear();
@@ -746,6 +755,29 @@ describe('HomeView', () => {
     fixtures.remoteSessionsResult = undefined;
     fixtures.setupError = null;
     fixtures.refreshSetup.mockClear();
+  });
+
+  test('the box says that the Agent’s engine needs a sign-in, and stops once it is there', async () => {
+    fixtures.defaultAgent = {
+      slug: 'codex-agent',
+      name: 'Codex',
+      execution: { agentConnectionId: 'codex' },
+    };
+    const codex = {
+      id: 'codex',
+      name: 'Codex',
+      enabled: true,
+      config: { signInNeeded: true },
+      prerequisites: [],
+    };
+    fixtures.engines = [codex];
+    const props = { continuation: null, onNavigate: vi.fn() };
+    const { unmount } = await renderHomeView(props);
+    expect(await screen.findByText('Codex needs you to sign in.')).toBeTruthy();
+    unmount();
+    fixtures.engines = [{ ...codex, config: {} }];
+    await renderHomeView(props);
+    expect(screen.queryByText('Codex needs you to sign in.')).toBeNull();
   });
 
   test('a failed setup read says what happened in plain words and retries', async () => {

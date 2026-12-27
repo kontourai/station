@@ -143,6 +143,7 @@ import {
   type CodingChatContextDraft,
   composeStartMessage,
 } from '../coding-layout/chatContextDraft';
+import { engineSignInLine } from '../engine-sign-in/engine-sign-in-line';
 import { LazyBoundary } from '../LazyBoundary';
 import '../chat-start/ChatStart.css';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
@@ -1996,6 +1997,18 @@ export function NewChatModal({
     ),
   );
   const worktreeBaseNote = worktreeBaseNoteForEnvironment(startEnvironmentId);
+  // An Agent that can't start says what it needs above the box.
+  const signInLine =
+    !targetStart.active &&
+    draftAgent &&
+    agentRunnability(draftAgent).runnable &&
+    stationIdForEnvironment(startEnvironmentId) === 'current'
+      ? engineSignInLine(
+          agentConnections,
+          draftAgent.execution?.agentConnectionId,
+          Boolean(prompt.trim()),
+        )
+      : undefined;
   useWorktreeBaseRefresh(
     showStart && historyActive && Boolean(worktreeBaseNote),
     selectionModel.refetchProjectChatDefaults,
@@ -2959,7 +2972,9 @@ export function NewChatModal({
               submitting && sendingAnother.current ? undefined : startVoice
             }
             note={
-              worktreeBaseNote ? undefined : startSeveral && draftAgent ? (
+              // Nothing else can happen before the sign-in, so it comes first.
+              signInLine ??
+              (worktreeBaseNote ? undefined : startSeveral && draftAgent ? (
                 <SeveralModelStartNote
                   blocked={addedModelBlocked}
                   hasPrompt={Boolean(prompt.trim())}
@@ -2977,7 +2992,7 @@ export function NewChatModal({
                 />
               ) : !prompt.trim() && contextSelected && !experience ? (
                 'With no message, Start puts this context in the new chat’s composer for you to send.'
-              ) : undefined
+              ) : undefined)
             }
           >
             {(skillsOpen || experience) && (

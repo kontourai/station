@@ -19,14 +19,18 @@ export function EngineSignInButton({
   engineId,
   engineName = engineDisplayLabel(engineId) ?? engineId,
   fallback = null,
+  messageKept = false,
   variant,
+  tone,
   size,
 }: {
   engineId: string;
   engineName?: string;
   /** Shown to a person who may not sign the engine in on this device. */
   fallback?: ReactNode;
-} & Pick<ComponentProps<typeof Button>, 'variant' | 'size'>) {
+  /** A message waits where this is pressed; the sign-in says that it stays. */
+  messageKept?: boolean;
+} & Pick<ComponentProps<typeof Button>, 'variant' | 'tone' | 'size'>) {
   const { navigate } = useNavigationActions();
   const queryClient = useQueryClient();
   const mayNot = useMayNotSignIn(engineId, true);
@@ -36,6 +40,7 @@ export function EngineSignInButton({
     <>
       <Button
         variant={variant}
+        tone={tone}
         size={size}
         aria-label={`Sign in to ${engineName}`}
         onClick={() =>
@@ -52,14 +57,17 @@ export function EngineSignInButton({
           componentProps={{
             engineId,
             engineName,
-            messageKept: false,
+            messageKept,
             onClose: () => setOpen(false),
             onSignedIn: () => {
               setOpen(false);
-              void queryClient.invalidateQueries({
-                queryKey: ['engine-connections'],
-              });
-              void queryClient.invalidateQueries({ queryKey: ['attention'] });
+              for (const queryKey of [
+                ['connections'],
+                ['model-picker-catalog'],
+                ['agents'],
+                ['attention'],
+              ])
+                void queryClient.invalidateQueries({ queryKey });
             },
           }}
           pending={null}

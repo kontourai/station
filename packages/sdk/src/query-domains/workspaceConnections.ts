@@ -5,15 +5,16 @@ import {
   type CanonicalModelIdentityReference,
   describeConnectionInventoryFailures,
 } from '@kontourai/station-contracts/model-inventory';
-import type {
-  AgentConnectionView,
-  ConnectionConfig,
-  ConnectionPreSaveCheck,
-  ConnectionReadinessEvidence,
-  ModelConnectionConfig,
-  ModelOption,
-  ProviderApiFormat,
-  ProviderFormatAnswer,
+import {
+  type AgentConnectionView,
+  type ConnectionConfig,
+  type ConnectionPreSaveCheck,
+  type ConnectionReadinessEvidence,
+  engineAsksForSignIn,
+  type ModelConnectionConfig,
+  type ModelOption,
+  type ProviderApiFormat,
+  type ProviderFormatAnswer,
 } from '@kontourai/station-contracts/tool';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
@@ -406,6 +407,13 @@ export function useModelPickerCatalogQuery(
             ...baseProjection(connection),
             id: connection.id,
             kind: 'agent' as const,
+            config: {
+              ...safeConfig(connection),
+              ...(engineAsksForSignIn(connection) &&
+              connection.config.signInRefused !== true
+                ? { signInNeeded: true }
+                : {}),
+            },
             setup: {
               state: connection.setup.state,
               detected: connection.setup.detected,

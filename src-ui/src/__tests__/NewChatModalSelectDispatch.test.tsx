@@ -171,6 +171,13 @@ vi.mock('@kontourai/station-sdk/engine-accounts', async (importOriginal) => ({
   },
 }));
 
+// The line itself is covered in `EngineSignInLine.test.tsx`.
+vi.mock('../components/engine-sign-in/EngineSignInLine', () => ({
+  EngineSignInLine: ({ engineName }: { engineName: string }) => (
+    <span>{engineName} needs you to sign in.</span>
+  ),
+}));
+
 // Undefined except where a test needs the task launcher's authority scope.
 const hostScope = vi.hoisted(() => ({
   current: undefined as
@@ -421,6 +428,52 @@ function clickAgent(slug: string) {
   fireEvent.click(row);
   return row;
 }
+
+test('the box says first of all that the Agent’s engine needs a sign-in', async () => {
+  const codex = {
+    id: 'codex',
+    name: 'Codex',
+    enabled: true,
+    config: { signInNeeded: true },
+    prerequisites: [],
+  };
+  selectionModelState.agents = [AUTHORED_CODEX];
+  selectionModelState.recommendedAgent = AUTHORED_CODEX;
+  selectionModelState.agentConnections = [codex];
+  const box = () => (
+    <NewChatModal
+      startSurface
+      projectIconBySlug={new Map()}
+      agents={selectionModelState.agents}
+      projects={[]}
+      draftContext={{
+        title: 'Prepared request',
+        description: 'From the plugin primer',
+        framing: 'verbatim',
+        items: [
+          {
+            id: 'composer-draft',
+            label: 'Request',
+            detail: 'Build a plugin',
+            messageLine: 'Build a plugin that lists my tasks.',
+          },
+        ],
+      }}
+      onSelect={vi.fn()}
+      onClose={vi.fn()}
+    />
+  );
+  const needs = 'Codex needs you to sign in.';
+  const context = /With no message, Start puts this context/;
+  render(box());
+  expect(await screen.findByText(needs)).toBeTruthy();
+  expect(screen.queryByText(context)).toBeNull();
+  cleanup();
+  selectionModelState.agentConnections = [{ ...codex, config: {} }];
+  render(box());
+  expect(await screen.findByText(context)).toBeTruthy();
+  expect(screen.queryByText(needs)).toBeNull();
+});
 
 describe('NewChatModal select dispatch invariant (#3013)', () => {
   test('global context dispatches', () => {
