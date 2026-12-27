@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import type { NeedsYouRead } from '@kontourai/station-contracts/attention';
 import type { TaskListRecord } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -8,6 +9,8 @@ import AllWorkPage from './AllWorkPage';
 
 const data = vi.hoisted(() => ({
   tasks: [] as TaskListRecord[],
+  attention: { items: [] } as NeedsYouRead | undefined,
+  attentionError: null as Error | null,
   previews: new Set<string>(),
   error: null as Error | null,
   refetch: vi.fn(),
@@ -15,8 +18,17 @@ const data = vi.hoisted(() => ({
   setLayout: vi.fn(),
 }));
 
+vi.mock('../contexts/ApiBaseContext', async (load) => ({
+  ...(await load<typeof import('../contexts/ApiBaseContext')>()),
+  useHostRequestAuthorityScope: () => ({ isCurrent: () => true }),
+}));
 vi.mock('@kontourai/station-sdk', async (load) => ({
   ...(await load<typeof import('@kontourai/station-sdk')>()),
+  useAttentionQuery: () => ({
+    data: data.attention,
+    error: data.attentionError,
+    refetch: data.refetch,
+  }),
   useTasksQuery: () => ({
     data: data.tasks,
     error: data.error,
@@ -120,19 +132,33 @@ function task(
 
 afterEach(() => {
   data.error = null;
+  data.attention = { items: [] };
+  data.attentionError = null;
   data.previews.clear();
   history.replaceState({}, '', '/');
   vi.clearAllMocks();
 });
 
 test('open Tasks start with questions across Projects and each link opens that Task', () => {
+  data.attention = {
+    items: [
+      {
+        id: 'task-question:date',
+        kind: 'task-question',
+        title: 'Which day?',
+        createdAt: '2026-12-21T11:00:00.000Z',
+        updatedAt: '2026-12-21T11:00:00.000Z',
+        openHref: '/',
+        source: { taskId: 'Choose a date', key: 'date', version: 1 },
+      },
+    ],
+  };
   data.tasks = [
     task('Check links', 'blocked'),
     task('Update icons', 'done'),
     task('Remove banner', 'canceled'),
     {
       ...task('Choose a date', 'todo', 'app'),
-      openQuestionCount: 1,
       updatedAt: '2026-12-21T11:00:00.000Z',
     },
   ];
@@ -156,6 +182,59 @@ test('open Tasks start with questions across Projects and each link opens that T
   });
   expect(screen.getAllByRole('link')).toHaveLength(1);
   expect(screen.getByText('Choose a date')).toBeTruthy();
+});
+
+test('Waiting excludes active chats and requests in a continued run, even when a Task is blocked', () => {
+  data.tasks = [
+    {
+      ...task('Run tests', 'blocked'),
+      workChatConversationIds: ['setup', 'draft'],
+    },
+    { ...task('Approve changes', 'blocked'), sessionId: 'first' },
+    { ...task('Read draft', 'review'), openQuestionCount: 1 },
+    task('Check links', 'blocked'),
+    task('Canceled', 'canceled'),
+  ];
+  const request = {
+    id: 'needs_input:next',
+    kind: 'needs_input',
+    title: 'Can I publish?',
+    createdAt: '2026-12-21T11:00:00.000Z',
+    updatedAt: '2026-12-21T11:00:00.000Z',
+    sessionId: 'next',
+    openHref: '/',
+    source: { threadId: 'next' },
+  } as const;
+  data.attention = { items: [request] };
+  const { rerender } = render(<AllWorkPage />);
+  fireEvent.change(screen.getByLabelText('Task state'), {
+    target: { value: 'waiting' },
+  });
+  expect(screen.getAllByRole('link')).toHaveLength(2);
+  expect(screen.getByText('Read draft')).toBeTruthy();
+  expect(screen.getByText('Check links')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Needs you' }));
+  expect(screen.getAllByRole('link')).toHaveLength(1);
+  expect(screen.getByText('Approve changes')).toBeTruthy();
+  expect(screen.queryByText('Read draft')).toBeNull();
+  data.attention = {
+    items: [{ ...request, snoozedUntil: '2027-01-01T00:00:00.000Z' }],
+  };
+  rerender(<AllWorkPage />);
+  expect(screen.getByText('No matching Tasks')).toBeTruthy();
+});
+
+test('a missing or refused request read cannot report an empty Needs you list', () => {
+  data.tasks = [task('Review costs', 'review')];
+  data.attention = undefined;
+  const { rerender } = render(<AllWorkPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Needs you' }));
+  expect(screen.queryByText('No matching Tasks')).toBeNull();
+  data.attention = { items: [] };
+  data.attentionError = new StationHttpError(403, 'Access denied');
+  rerender(<AllWorkPage />);
+  expect(screen.getByText('Couldn’t refresh requests')).toBeTruthy();
+  expect(screen.queryByText('No matching Tasks')).toBeNull();
 });
 
 test('300 Tasks are searched before paging, including older finished Tasks', () => {
@@ -240,11 +319,28 @@ test('a second chat identifies the working agent only while it belongs to one Ta
     within(screen.getByRole('link', { name: /Review draft/ }));
   expect(review().getByRole('img', { name: 'Writer' })).toBeTruthy();
 
+  data.attention = {
+    items: [
+      {
+        id: 'needs_input:editing',
+        kind: 'needs_input',
+        title: 'Use this headline?',
+        createdAt: '2026-12-21T11:00:00.000Z',
+        updatedAt: '2026-12-21T11:00:00.000Z',
+        sessionId: 'editing',
+        openHref: '/',
+        source: { threadId: 'editing' },
+      },
+    ],
+  };
+  rerender(<AllWorkPage />);
+  expect(review().getByText('Needs you')).toBeTruthy();
   data.tasks = [
     entry,
     { ...task('Check sources'), workChatConversationIds: ['draft'] },
   ];
   rerender(<AllWorkPage />);
+  expect(review().getByText('Blocked')).toBeTruthy();
   expect(review().queryByRole('img')).toBeNull();
   expect(
     within(screen.getByRole('link', { name: /Check sources/ })).queryByRole(

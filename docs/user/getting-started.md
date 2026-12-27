@@ -865,8 +865,11 @@ Search to include older local chats. For results in one Project, choose
 When several pull requests are linked, the matching one appears first.
 
 Choose **All work** on Home or in command search to see open Tasks across
-Projects. Tasks that need you come first. Search by title or filter by
-Project and state. **All states** includes done and canceled Tasks. The
+Projects. **Needs you** shows Tasks with an open request for you in the
+bell. Those Tasks come first. Choose **Waiting** for blocked Tasks and
+Tasks ready for review when no agent is working and nobody has asked
+you to act. Search by title or filter by Project and state.
+**All states** includes done and canceled Tasks. The
 count includes every matching Task, even before you choose **Show more**.
 Select a title to open the Task. If you have no Tasks yet, **Choose a Project**
 opens the new Task form in the Project you select. If there are no Projects

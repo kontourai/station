@@ -1,4 +1,8 @@
 import {
+  type NeedsYou,
+  needsYou as readNeedsYou,
+} from '@kontourai/station-contracts/attention';
+import {
   TASK_BOARD_LANES,
   TASK_BOARD_SHELVES,
   taskBoardGroupLabel,
@@ -26,9 +30,11 @@ import {
   SkeletonList,
 } from '../components/state';
 import { useAgents } from '../contexts/AgentsContext';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import { useCoarseNow } from '../hooks/useCoarseNow';
+import { useScopedAttention } from '../hooks/useScopedAttention';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { isStationReadAccessRefusal } from '../lib/queryDefaults';
 import { relativeTimeFromIso } from '../utils/relativeTime';
@@ -42,11 +48,12 @@ const pageSize = 50;
 
 function workRows(
   tasks: TaskListRecord[],
-  sessions?: OrchestrationSessionSummary[],
+  sessions: OrchestrationSessionSummary[] | undefined,
+  needs: NeedsYou,
 ) {
-  return deriveTaskListActivity(tasks, sessions)
-    .map(({ task, session, derivation }) => {
-      const { board, waitingOnYou, rung, now } = derivation;
+  return deriveTaskListActivity(tasks, sessions, needs)
+    .map(({ task, session, derivation, requests, waiting }) => {
+      const { board, now } = derivation;
       const agent =
         now && 'run' in now
           ? now.run.assignedAgentSlug
@@ -62,8 +69,8 @@ function workRows(
       return {
         task,
         group: board.kind === 'lane' ? board.lane : board.shelf,
-        // A manually blocked Task alone asks the reader for nothing.
-        needsYou: waitingOnYou && rung !== 'markedBlocked',
+        needsYou: requests > 0,
+        waiting,
         agentId: agent ?? assigned ?? task.agentId,
       };
     })
@@ -82,6 +89,16 @@ export default function AllWorkPage() {
   });
   const projects = useScopedProjectsQuery();
   const sessions = useOrchestrationSessionsQuery();
+  const { attention, query: requests } = useScopedAttention(
+    useHostRequestAuthorityScope(),
+  );
+  const needs = useMemo(
+    () =>
+      readNeedsYou(
+        isStationReadAccessRefusal(requests.error) ? undefined : attention,
+      ),
+    [attention, requests.error],
+  );
   const agents = useAgents();
   const flags = useSurfaceVisibilityFlags();
   const { updateParams, navigate, setLayout } = useNavigation();
@@ -92,6 +109,7 @@ export default function AllWorkPage() {
   const state =
     requestedState &&
     (requestedState === 'all' ||
+      requestedState === 'waiting' ||
       groups.some((group) => group === requestedState))
       ? requestedState
       : 'open';
@@ -106,8 +124,9 @@ export default function AllWorkPage() {
       workRows(
         isStationReadAccessRefusal(tasks.error) ? [] : (tasks.data ?? []),
         isStationReadAccessRefusal(sessions.error) ? undefined : sessions.data,
+        needs,
       ),
-    [tasks.data, tasks.error, sessions.data, sessions.error],
+    [tasks.data, tasks.error, sessions.data, sessions.error, needs],
   );
   const projectsById = new Map<string, string>();
   const names = new Map<string, string>();
@@ -126,17 +145,25 @@ export default function AllWorkPage() {
   );
   const needle = query.trim().toLocaleLowerCase();
   const matching = rows.filter(
-    ({ task, group }) =>
+    ({ task, group, waiting }) =>
       (!project || project === projectSlug(task)) &&
       (state === 'all' ||
         (state === 'open'
           ? group !== 'done' && group !== 'canceled'
-          : group === state)) &&
+          : state === 'waiting'
+            ? waiting
+            : group === state)) &&
       (!needle || task.title.toLocaleLowerCase().includes(needle)),
   );
-  const waiting = matching.filter((row) => row.needsYou);
-  const visible = needsYou ? waiting : matching;
-  const count = tasks.data?.length && !tasks.error ? visible.length : undefined;
+  const asked = matching.filter((row) => row.needsYou);
+  const visible = needsYou ? asked : matching;
+  const unknown =
+    (needsYou || state === 'waiting') &&
+    (!needs.known ||
+      !sessions.data ||
+      isStationReadAccessRefusal(sessions.error));
+  const count =
+    tasks.data?.length && !tasks.error && !unknown ? visible.length : undefined;
   const title = useMemo(
     () => (
       <>
@@ -212,6 +239,13 @@ export default function AllWorkPage() {
           onRetry={() => void sessions.refetch()}
         />
       )}
+      {requests.error && (
+        <ErrorState
+          variant="compact"
+          title="Couldn’t refresh requests"
+          onRetry={() => void requests.refetch()}
+        />
+      )}
 
       {rows.length > 0 && (
         <div className="all-work__filters">
@@ -232,10 +266,12 @@ export default function AllWorkPage() {
             onChange={(e) =>
               filter({
                 state: e.target.value === 'open' ? null : e.target.value,
+                ...(e.target.value === 'waiting' && { filter: null }),
               })
             }
           >
             <option value="open">Open</option>
+            <option value="waiting">Waiting</option>
             <option value="all">All states</option>
             {groups.map((group) => (
               <option key={group} value={group}>
@@ -246,11 +282,16 @@ export default function AllWorkPage() {
           <Button
             active={needsYou}
             aria-pressed={needsYou}
-            onClick={() => filter({ filter: needsYou ? null : 'needs-you' })}
+            onClick={() =>
+              filter({
+                filter: needsYou ? null : 'needs-you',
+                ...(state === 'waiting' && { state: null }),
+              })
+            }
           >
             Needs you{' '}
-            {sessions.data && !sessions.error && (
-              <Count quiet value={waiting.length} />
+            {asked.length > 0 && (
+              <span className="nav-row__dot" aria-hidden="true" />
             )}
           </Button>
         </div>
@@ -277,6 +318,10 @@ export default function AllWorkPage() {
             ) : undefined
           }
         />
+      ) : unknown ? (
+        requests.error || sessions.error ? null : (
+          <SkeletonList label="Checking Task activity" count={4} />
+        )
       ) : !visible.length ? (
         <FilteredEmpty
           query={query}
