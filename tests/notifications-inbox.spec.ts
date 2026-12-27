@@ -19,6 +19,12 @@ import { seedDeveloperPreview } from './helpers/developer-previews';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
+  LAZY_BOUNDARY_ERROR_SELECTOR,
+  ROUTE_PENDING_STATUS_NAME,
+  SETTLED_ERROR_STATE_SELECTOR,
+  waitForRouteViewTarget,
+} from './helpers/route-view-readiness';
+import {
   SHELL_FIXTURE_ENVIRONMENT_ID,
   shellAuthorityObservation,
 } from './helpers/station-shell-fixtures';
@@ -410,9 +416,41 @@ function holdFixtureResponse() {
   return { promise, release };
 }
 
+const STARTUP = '.station-startup-frame';
+
+/**
+ * Opens an address and waits until the app has started and drawn it. The start
+ * is no part of what these cases check, and takes longer than one expectation
+ * may on a busy computer. An error the page draws ends the wait at once.
+ */
+async function openPage(
+  page: Page,
+  address: string,
+  target = page.locator('.inbox-page'),
+) {
+  await page.goto(address);
+  await waitForRouteViewTarget(
+    {
+      viewName: address,
+      target,
+      failures: [
+        page.getByRole('main').locator(SETTLED_ERROR_STATE_SELECTOR),
+        page.locator(LAZY_BOUNDARY_ERROR_SELECTOR),
+      ],
+      pending: [
+        page.locator(STARTUP),
+        page.getByRole('status', { name: ROUTE_PENDING_STATUS_NAME }),
+      ],
+    },
+    // A share of the case's own time, so this wait can say what it saw.
+    test.info().timeout / 2,
+  );
+  await page.locator(STARTUP).waitFor({ state: 'detached' });
+}
+
 async function capture(page: Page, testInfo: TestInfo, name: string) {
   const directory = process.env.STATION_INBOX_SCREENSHOT_DIR;
-  await expect(page.locator('.station-startup-frame')).toHaveCount(0);
+  await expect(page.locator(STARTUP)).toHaveCount(0);
   await page.screenshot({
     path: testInfo.outputPath(`${name}.png`),
     animations: 'disabled',
@@ -447,7 +485,7 @@ for (const width of [1440, 390]) {
         const { decisions, replies } = await fixture(page, {
           settleApproval: true,
         });
-        await page.goto('/notifications?category=approval-request');
+        await openPage(page, '/notifications?category=approval-request');
         await expect(page).toHaveURL(/\/inbox$/);
         const inbox = page.locator('.inbox-page');
         await expect(
@@ -639,7 +677,7 @@ for (const width of [1440, 390]) {
         page,
       }, testInfo) => {
         await fixture(page, { empty: true });
-        await page.goto('/inbox');
+        await openPage(page, '/inbox');
         await expect(page.getByText('Nothing needs you')).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await capture(page, testInfo, `inbox-empty-${width}-${theme}`);
@@ -688,7 +726,7 @@ for (const width of [1440, 390]) {
               },
             }),
         );
-        await page.goto('/inbox');
+        await openPage(page, '/inbox');
         const needs = page.getByRole('region', { name: 'Needs you 1' });
         const finished = page.getByRole('region', { name: /^Finished/ });
         await expect(
@@ -706,6 +744,8 @@ for (const width of [1440, 390]) {
         await expect(finished.getByText('Report outline')).toHaveCount(0);
         const notices = page.getByTestId('toast-stack');
         await expect(notices.getByText('Marking 1 update done…')).toBeVisible();
+        // Its time stops while the pointer is on it, however slow the rest is.
+        await notices.getByText('Marking 1 update done…').hover();
         const undo = notices.getByRole('button', { name: 'Undo', exact: true });
         // The offer covers nothing that can be pressed.
         await needs
@@ -721,6 +761,7 @@ for (const width of [1440, 390]) {
         await expect(
           bell.getByText('Marking done…', { exact: true }),
         ).toHaveCount(1);
+        await bell.getByText('Marking done…', { exact: true }).hover();
         await capture(page, testInfo, `bell-undo-${width}-${theme}`);
         await bell.getByRole('button', { name: 'Undo', exact: true }).click();
         await expect(bell.getByText('Report outline')).toBeVisible();
@@ -733,7 +774,7 @@ for (const width of [1440, 390]) {
         page,
       }, testInfo) => {
         await fixture(page, { command: longCommand });
-        await page.goto('/inbox');
+        await openPage(page, '/inbox');
         const inbox = page.locator('.inbox-page');
         await expect(
           inbox.getByRole('button', { name: 'Show all', exact: true }),
@@ -760,7 +801,7 @@ for (const width of [1440, 390]) {
           empty: true,
           additionalItems: [pausedFeedback(true)],
         });
-        await page.goto('/inbox');
+        await openPage(page, '/inbox');
         const updates = page.getByRole('region', { name: 'Needs you 1' });
         await expect(updates.getByText('Report checks paused')).toBeVisible();
         await expect(
@@ -789,7 +830,7 @@ for (const width of [1440, 390]) {
             empty: true,
             additionalItems: [pausedFeedback(false)],
           });
-          await page.goto('/inbox');
+          await openPage(page, '/inbox');
           const updates = page.getByRole('region', { name: 'Needs you 1' });
           await expect(
             updates.getByRole('link', { name: 'Open chat' }),
@@ -825,7 +866,7 @@ for (const width of [1440, 390]) {
               : route.fulfill({ json: { success: true, data: [] } });
           },
         );
-        await page.goto('/inbox');
+        await openPage(page, '/inbox');
         const inbox = page.locator('.inbox-page');
         const bell = page.locator('.notification-history');
         try {
@@ -881,13 +922,13 @@ for (const width of [1440, 390]) {
             },
           ],
         });
-        await page.goto('/inbox');
+        await openPage(page, '/inbox');
         await page.getByRole('button', { name: 'Inbox, 5 need you' }).click();
         const bell = page.locator('.notification-history');
         await expect(bell.getByText('Showing 3 of 5')).toBeInViewport();
         await capture(page, testInfo, `bell-overflow-${width}-${theme}`);
         await bell.getByRole('button', { name: 'Close inbox' }).click();
-        await page.goto('/inbox?project=sample');
+        await openPage(page, '/inbox?project=sample');
         await expect(
           page.getByText('Nothing in this project needs you'),
         ).toBeVisible();
@@ -986,7 +1027,7 @@ test.describe('phone Inbox swipe actions', () => {
         },
       ],
     });
-    await page.goto('/inbox');
+    await openPage(page, '/inbox');
     const detail = page.getByRole('region', { name: /^Finished/ });
     const heading = detail.getByText(title);
     await heading.tap({ trial: true });
@@ -1080,7 +1121,7 @@ test('phone: a snoozed approval link focuses its row, wakes the request and keep
   });
 
   const link = '/inbox?approval=digest-5';
-  await page.goto(link);
+  await openPage(page, link);
   const row = page
     .locator('.inbox-page__folded')
     .getByRole('listitem')
@@ -1090,13 +1131,13 @@ test('phone: a snoozed approval link focuses its row, wakes the request and keep
   await expect(page.getByText(copyTitle, { exact: true })).toHaveCount(0);
 
   // Without the link the entry waits behind its line, and is nowhere else.
-  await page.goto('/inbox');
+  await openPage(page, '/inbox');
   await expect(page.getByText('Report outline')).toBeVisible();
   await expect(page.getByRole('button', { name: '1 snoozed' })).toBeVisible();
   await expect(page.getByText(copyTitle, { exact: true })).toHaveCount(0);
   await expect(page.getByText(title, { exact: true })).toHaveCount(0);
 
-  await page.goto(link);
+  await openPage(page, link);
   await expect(row).toBeFocused();
   await row.getByRole('button', { name: 'Wake now' }).click();
   const awake = page.getByTestId('attention-item').filter({ hasText: title });
@@ -1133,7 +1174,7 @@ test('phone: a cold live approval link focuses the matching row after startup', 
     ],
   });
 
-  await page.goto('/inbox?approval=digest-5');
+  await openPage(page, '/inbox?approval=digest-5');
   await expect(
     page.getByTestId('attention-item').filter({ hasText: title }),
   ).toBeFocused();
@@ -1180,7 +1221,7 @@ test('phone: an expired approval stays out of Finished and its link reports unav
     });
   });
 
-  await page.goto('/inbox');
+  await openPage(page, '/inbox');
   const inbox = page.locator('.inbox-page');
   await expect(inbox.getByText('Report outline')).toBeVisible();
   await expect(inbox.getByText(expiredApproval.title)).toHaveCount(0);
@@ -1194,7 +1235,7 @@ test('phone: an expired approval stays out of Finished and its link reports unav
   await expect(bell.getByText('Report outline')).toBeVisible();
   await expect(bell.getByText(expiredApproval.title)).toHaveCount(0);
 
-  await page.goto('/inbox?approval=expired-approval');
+  await openPage(page, '/inbox?approval=expired-approval');
   await expect(
     inbox.getByText('That approval request is no longer available.'),
   ).toBeVisible();
@@ -1246,7 +1287,7 @@ test('the closed bell counts from attention and an expired mirror never controls
     if (request.url().endsWith('/notifications?inbox=1'))
       inboxReads.push(request.url());
   });
-  await page.goto('/automations');
+  await openPage(page, '/automations', page.getByRole('banner'));
   await expect(page.locator('.notification-history')).toHaveCount(0);
   const badge = page.getByRole('button', { name: 'Inbox, 1 needs you' });
   await expect(badge).toBeVisible();
@@ -1287,7 +1328,7 @@ test('the first bell open suppresses a request that disappeared before the store
     ],
   });
 
-  await page.goto('/automations');
+  await openPage(page, '/automations', page.getByRole('banner'));
   await expect(page.getByRole('button', { name: /^Inbox,/ })).toBeVisible();
   items.splice(0, 1);
   const bell = page.getByRole('button', { name: 'Inbox', exact: true });
@@ -1307,7 +1348,7 @@ test('phone: a clipped exact command must be expanded before Allow once', async 
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { decisions } = await fixture(page, { command: longCommand });
-  await page.goto('/inbox');
+  await openPage(page, '/inbox');
   const approval = page
     .locator('.inbox-page article')
     .filter({ hasText: 'Check the report changes' });
@@ -1331,7 +1372,7 @@ test('the Inbox question row sends one exact answer and stays on the page', asyn
   page,
 }) => {
   const { replies } = await fixture(page);
-  await page.goto('/inbox');
+  await openPage(page, '/inbox');
   const reply = page.getByRole('textbox', { name: 'Message' });
   await reply.fill('Compare the weekly report.');
   await page.getByRole('button', { name: 'Send answer' }).click();
@@ -1350,7 +1391,7 @@ test('an answer beside the lists replaces Snooze and Send with the receipt while
 }) => {
   await page.setViewportSize({ width: 2560, height: 1200 });
   const { replies } = await fixture(page);
-  await page.goto('/inbox');
+  await openPage(page, '/inbox');
   await page
     .getByRole('article')
     .filter({ hasText: 'Which report should I compare?' })
@@ -1380,7 +1421,7 @@ test('phone: a long failure title and cause stay inside the Inbox and bell', asy
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixture(page, { longFailure: true });
-  await page.goto('/inbox');
+  await openPage(page, '/inbox');
   for (const surface of ['.inbox-page', '.notification-history']) {
     if (surface === '.notification-history') {
       await page.getByRole('button', { name: BELL_3 }).click();
@@ -1407,7 +1448,7 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await fixture(page);
-    await page.goto('/inbox');
+    await openPage(page, '/inbox');
     const inbox = page.locator('.inbox-page');
     await inbox.getByRole('button', { name: 'Allow once' }).waitFor();
     const pageAction = (await inbox
@@ -1525,7 +1566,7 @@ test('Inbox and bell offer one scoped Send again for a paused pull request write
       json: { success: true, data: { conversationId: 'writer-chat' } },
     });
   });
-  await page.goto('/inbox');
+  await openPage(page, '/inbox');
   const menu = page.getByRole('menu', { name: 'More actions', exact: true });
   for (const surface of ['.inbox-page', '.notification-history']) {
     if (surface === '.notification-history')

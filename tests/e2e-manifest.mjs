@@ -347,6 +347,8 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
         'tests/helpers/developer-previews.ts',
         'tests/helpers/execution-receipt.ts',
         'tests/helpers/fixture-audit.ts',
+        'tests/helpers/lazy-surface-readiness.ts',
+        'tests/helpers/route-view-readiness.ts',
         'tests/helpers/station-shell-fixtures.ts',
         'src-ui/src/components/attention/',
         'src-ui/src/components/notifications/',

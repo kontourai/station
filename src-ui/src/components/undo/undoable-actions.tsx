@@ -256,6 +256,19 @@ export function undoPendingAction(key: string): void {
   toastStore.dismiss(entry.toastId);
 }
 
+/**
+ * Stops the time of the pending offers for `keys` while somebody is at a second
+ * control for them, as the notice does for itself.
+ */
+export function holdPendingActions(keys: readonly string[], held: boolean) {
+  for (const { key, relatedKeys = [], state, toastId } of entries)
+    if (
+      state === 'pending' &&
+      [key, ...relatedKeys].some((one) => keys.includes(one))
+    )
+      toastStore.pause(toastId, 'row', held);
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {

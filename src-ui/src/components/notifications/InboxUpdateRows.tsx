@@ -13,14 +13,11 @@ import {
   PULL_REQUEST_FEEDBACK_READER_REMEDY,
   usePullRequestFeedbackChange,
 } from '../attention/usePullRequestFeedbackChange';
-import { Button } from '../Button';
 import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { ErrorState } from '../state';
-import { undoPendingAction } from '../undo/undoable-actions';
 import { InboxDeliveryFlag } from './InboxDeliveryFlag';
 import {
-  COMPLETION_WORDS,
   type InboxUpdate,
   type useInboxUpdateCompletion,
 } from './inbox-updates';
@@ -47,14 +44,12 @@ export function InboxUpdateRows({
   rows,
   inbox,
   completion,
-  inlineUndo = false,
   onOpen,
   onManagementStart,
 }: {
   rows: readonly InboxUpdate[];
   inbox: AttentionInboxController;
   completion: ReturnType<typeof useInboxUpdateCompletion>;
-  inlineUndo?: boolean;
   onOpen?: () => void;
   onManagementStart?: () => void;
 }) {
@@ -65,29 +60,7 @@ export function InboxUpdateRows({
   if (!authority?.isCurrent()) return null;
   return rows.map((row) => {
     const key = completion.key(row);
-    const phase = completion.phase(row);
-    if (phase) {
-      return inlineUndo ? (
-        <div className="notification-history__done" key={key}>
-          <span className="notification-history__done-label" role="status">
-            {COMPLETION_WORDS[phase]}
-          </span>
-          {phase === 'pending' && (
-            <Button
-              variant="ghost"
-              tone="link"
-              size="sm"
-              onClick={() => {
-                onManagementStart?.();
-                undoPendingAction(key);
-              }}
-            >
-              Undo
-            </Button>
-          )}
-        </div>
-      ) : null;
-    }
+    if (completion.phase(row)) return null;
     const menuItems: RowMenuItem[] = [];
     if (completion.eligible(row)) {
       menuItems.push({

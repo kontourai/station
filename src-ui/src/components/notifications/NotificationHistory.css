@@ -309,7 +309,6 @@
   font-size: var(--k-text-sm);
 }
 
-.notification-history__done,
 .notification-history__updates-heading {
   display: flex;
   align-items: center;
@@ -325,10 +324,6 @@
   padding: var(--k-space-2) var(--k-space-4);
   border-top: 1px solid var(--k-line);
   font-size: var(--k-text-sm);
-}
-
-.notification-history__done {
-  color: var(--k-text-muted);
 }
 
 .notification-history__updates-heading h3 {
@@ -428,9 +423,4 @@
   :is(button, summary, a:not(.notification-row-title-link), input, textarea) {
   position: relative;
   z-index: 1;
-}
-
-.notification-history__done .button {
-  min-width: var(--touch-target-min, 44px);
-  min-height: var(--touch-target-min, 44px);
 }
