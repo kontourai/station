@@ -454,3 +454,14 @@ describe('detect-only readiness on a POSIX host', () => {
     expect(execFileMock).toHaveBeenCalled();
   });
 });
+
+test('Windows’ reg is started from System32, with only what it needs', async () => {
+  const { registryProgram } = await import('../cli-auth.js');
+  const { file, env } = registryProgram({
+    SystemRoot: 'C:\\Windows',
+    Path: 'C:\\Tools',
+    STATION_FIXTURE_TOKEN: 'fixture-secret',
+  });
+  expect(file).toBe('C:\\Windows\\System32\\reg.exe');
+  expect(env).toEqual({ SystemRoot: 'C:\\Windows' });
+});

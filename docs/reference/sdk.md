@@ -8248,11 +8248,21 @@ the picker catalog and the connection reads), as the engine status event does.
 
 ## Engine setup queries
 
+`@kontourai/station-sdk/engine-setup` also exposes `useGitReadiness(scope)`,
+whether Git works on the computer Station runs on and, when it is missing, a
+`GitInstallPlan` with how to get it, and `readGitReady(scope)`, the short read to
+repeat while it is being installed. Git itself is installed through
+`useEngineInstallTerminal('git', scope)`. A start sends the view's `operation`,
+the number the host hands out for it; `stop` takes that `operationId`, and
+without a `terminalId` it also ends a start that hasn't been answered. With
+`{ follow: true }` the hook keeps asking while nothing runs yet.
+
 `@kontourai/station-sdk/engine-setup` exposes `useEngineInstallTerminal` and
 `useEngineStationTools`. Both take an engine id and captured
 `ApiRequestScope`; cache keys partition host and credential authority. Both
 read at once; neither waits on a preview. The installer hook finds and stops a
-retained installation after a reload. An older host's 404 reads as unsupported,
+retained installation after a reload, and keeps reading one that runs when a
+read fails. An older host's 404 reads as unsupported,
 and the `operator_only` refusal reads as nothing to show, since the setup
 belongs to the Station operator. A failure kind this client does not know reads
 as the installer stopping, with its exit code and output. The installer read

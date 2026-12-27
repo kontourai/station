@@ -1,5 +1,22 @@
+import { execFileSync } from 'node:child_process';
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
-import { gitCommand, MISSING_GIT, readGitHeadSha } from '../git.js';
+import {
+  gitCommand,
+  gitProgram,
+  MISSING_GIT,
+  programAt,
+  readGitHeadSha,
+} from '../git.js';
 
 const LINK = '/var/db/xcode_select_link';
 const XCODE = '/Applications/Xcode.app/Contents/Developer';
@@ -7,12 +24,19 @@ const CLT = '/Library/Developer/CommandLineTools';
 const APPLE = '/usr/bin/git';
 const git = (directory: string) => `${directory}/usr/bin/git`;
 
-function mac(files: string[], selected?: string) {
+/** `programs` says what a path starts, where that is not the path itself. */
+function mac(
+  files: string[],
+  selected?: string,
+  programs: Record<string, string | undefined> = {},
+) {
   const present = new Set(files);
   return {
     present,
     platform: 'darwin' as const,
     exists: (path: string) => present.has(path),
+    program: (path: string) =>
+      path in programs ? programs[path] : present.has(path) ? path : undefined,
     developerDir: vi.fn(() => selected),
   };
 }
@@ -44,6 +68,89 @@ describe('gitCommand', () => {
       MISSING_GIT,
     );
   });
+
+  test('goes by the program that would start, not by the first file', () => {
+    const PATH = '/me/bin:/usr/bin';
+    // A link to the stand-in is the stand-in.
+    const link = mac([APPLE, '/me/bin/git'], undefined, {
+      '/me/bin/git': APPLE,
+    });
+    expect(gitCommand({ PATH }, link)).toBe(MISSING_GIT);
+    // A file or folder that can't be started is passed over.
+    const unusable = mac([APPLE, '/me/bin/git'], undefined, {
+      '/me/bin/git': undefined,
+    });
+    expect(gitCommand({ PATH }, unusable)).toBe(MISSING_GIT);
+  });
+
+  test('a relative folder on the PATH says nothing: git is started elsewhere', () => {
+    const PATH = 'tools:.:/usr/bin';
+    expect(gitCommand({ PATH }, mac([APPLE, 'tools/git', './git']))).toBe(
+      MISSING_GIT,
+    );
+  });
+
+  test.skipIf(process.platform === 'win32')(
+    'names one program by its full path, from whatever folder it is started',
+    () => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'git-program-')));
+      const shell = '#!/bin/sh\necho "$0"\n';
+      try {
+        for (const name of ['near', 'plain', 'far', 'elsewhere'])
+          mkdirSync(join(root, name));
+        writeFileSync(join(root, 'near', 'git'), shell, { mode: 0o755 });
+        writeFileSync(join(root, 'plain', 'git'), shell, { mode: 0o644 });
+        writeFileSync(join(root, 'far', 'git'), shell, { mode: 0o755 });
+        const PATH = [
+          relative(process.cwd(), join(root, 'near')),
+          join(root, 'plain'),
+          join(root, 'far'),
+        ].join(':');
+        const program = gitProgram({ PATH });
+        expect(program).toBe(join(root, 'far', 'git'));
+        expect(
+          execFileSync(program ?? '', [], {
+            cwd: join(root, 'elsewhere'),
+            encoding: 'utf8',
+          }).trim(),
+        ).toBe(program);
+        expect(gitProgram({ PATH: join(root, 'plain') })).toBeUndefined();
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  test.skipIf(process.platform === 'win32')(
+    'reads links, folders and rights from the disk',
+    () => {
+      const root = mkdtempSync(join(tmpdir(), 'git-command-'));
+      try {
+        const at = (name: string) => {
+          mkdirSync(join(root, name));
+          return join(root, name);
+        };
+        const [linked, folder, plain, real] = [
+          at('linked'),
+          at('folder'),
+          at('plain'),
+          at('real'),
+        ];
+        writeFileSync(join(real, 'git'), '#!/bin/sh\n', { mode: 0o755 });
+        symlinkSync(join(real, 'git'), join(linked, 'git'));
+        mkdirSync(join(folder, 'git'));
+        writeFileSync(join(plain, 'git'), '', { mode: 0o644 });
+        expect(programAt(join(linked, 'git'))).toBe(
+          realpathSync(join(real, 'git')),
+        );
+        expect(programAt(join(folder, 'git'))).toBeUndefined();
+        expect(programAt(join(plain, 'git'))).toBeUndefined();
+        expect(programAt(join(root, 'git'))).toBeUndefined();
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 
   test('believes the selected folder only when git is in it', () => {
     expect(gitCommand(env, mac([APPLE], '/gone'))).toBe(MISSING_GIT);

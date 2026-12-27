@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { copyFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
+import type { GitInstallPlan } from '@kontourai/station-contracts/acp';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import {
   parseManagedPolicyDocument,
@@ -31,6 +32,8 @@ import { TerminalSessions } from '../../../services/terminal/terminal-sessions.j
 import { createEngineSetupActionsRoutes } from '../engine-setup-actions.js';
 
 const temp = trackTempDirs();
+/** A number as Station hands it out, of this start of the server. */
+const number = () => `fixture.${randomUUID()}`;
 function installPolicy(engines: Record<string, unknown>) {
   const parsed = parseManagedPolicyDocument({
     schemaVersion: 1,
@@ -55,9 +58,9 @@ let current = true;
 let http = true;
 let changed = vi.fn();
 let home: string;
-function createSessions() {
+function createSessions(at = home) {
   return new TerminalSessions<Request>(
-    home,
+    at,
     new InProcessShellHost(new NodePtyAdapter(), () =>
       process.platform === 'win32' ? 'cmd.exe' : '/bin/sh',
     ),
@@ -100,6 +103,7 @@ function app(
       current: () => current,
       changed,
       advertisedHttp: () => http,
+      serverStart: 'fixture',
       reconnect: async () => true,
       ...extra,
     }),
@@ -172,6 +176,140 @@ afterEach(async () => {
 });
 
 describe('person-owned engine setup actions', () => {
+  describe('one number starts at most one installer', () => {
+    const path = '/registry/fixture-engine/install-terminal';
+    const stop = (router: Hono, operationId: string) =>
+      router.request(path, {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ operationId }),
+      });
+
+    test('Station hands out a new one with every answer', async () => {
+      const router = app();
+      const read = async () =>
+        (await json(await router.request(path))).data.operation;
+      const [first, second] = [await read(), await read()];
+      expect(first).toMatch(/^fixture\.[0-9a-f-]{36}$/);
+      expect(second).not.toBe(first);
+      const expectExit = observeInstaller(router);
+      const { data } = await json(await start(router, first));
+      await expectExit(data.terminal.terminalId);
+    });
+
+    test.each(['stopped before it arrived', 'never seen'])(
+      'a number of an earlier server start: %s',
+      async (what) => {
+        const operationId = number();
+        if (what !== 'never seen')
+          expect((await stop(app(), operationId)).status).toBe(200);
+        const open = vi.spyOn(sessions, 'openInternal');
+        // The server has started again, and the late start arrives now.
+        const again = app(false, { serverStart: 'again' });
+        for (const _ of [1, 2]) {
+          const late = await start(again, operationId);
+          expect(late.status).toBe(409);
+          expect(await json(late)).toMatchObject({
+            code: 'engine-install-look-again',
+          });
+        }
+        expect(await json(await stop(again, operationId))).toMatchObject({
+          code: 'engine-install-look-again',
+        });
+        expect(open).not.toHaveBeenCalled();
+      },
+    );
+
+    test('an installer from before is still named, answered for and stopped', async () => {
+      installCommand =
+        process.platform === 'win32' ? 'Start-Sleep -Seconds 60' : 'sleep 60';
+      const operationId = number();
+      await start(app(), operationId, installCommand);
+      const open = vi.spyOn(sessions, 'openInternal');
+      const again = app(false, { serverStart: 'again' });
+      const repeated = await json(
+        await start(again, operationId, installCommand),
+      );
+      expect(repeated.data.terminal).toMatchObject({
+        operationId,
+        status: 'running',
+      });
+      expect(open).not.toHaveBeenCalled();
+      expect((await stop(again, operationId)).status).toBe(200);
+      expect((await json(await again.request(path))).data.terminal.status).toBe(
+        'exited',
+      );
+    });
+
+    test('a finished one whose terminal is gone by now', async () => {
+      const router = app();
+      const expectExit = observeInstaller(router);
+      const operationId = number();
+      const { data } = await json(await start(router, operationId));
+      await expectExit(data.terminal.terminalId);
+      // Retired: Station keeps only so many terminals.
+      const retained = sessions;
+      sessions = createSessions(temp('another-home-'));
+      const open = vi.spyOn(sessions, 'openInternal');
+      try {
+        expect(await json(await start(router, operationId))).toMatchObject({
+          code: 'engine-install-look-again',
+        });
+        expect(open).not.toHaveBeenCalled();
+      } finally {
+        await retained.dispose();
+      }
+    });
+  });
+
+  test('called stopped only when it is: a record can say failed while its process lives', async () => {
+    const terminalId = randomUUID();
+    const operationId = number();
+    let alive = true;
+    let ends = false;
+    const record = {
+      projectId: '.engine-install',
+      bindingKey: 'install:fixture-engine',
+      terminalId,
+      operationId,
+      status: 'failed',
+      exitCode: null,
+    };
+    const closeInternal = vi.fn(async () => {
+      if (ends) alive = false;
+    });
+    sessions = {
+      list: async () => [record],
+      listInternal: async () => [{ ...record, active: alive }],
+      readInternal: async () => {
+        throw new Error('no journal');
+      },
+      closeInternal,
+      dispose: async () => undefined,
+    } as unknown as TerminalSessions<Request>;
+    const router = app();
+    const path = '/registry/fixture-engine/install-terminal';
+    const status = async () =>
+      (await json(await router.request(path))).data.terminal.status;
+    const stop = () =>
+      router.request(path, {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ terminalId, operationId }),
+      });
+    expect(await status()).toBe('running');
+    const refused = await stop();
+    expect(refused.status).toBe(409);
+    expect(await json(refused)).toMatchObject({
+      code: 'engine-install-still-running',
+    });
+    expect(await status()).toBe('running');
+    ends = true;
+    expect((await stop()).status).toBe(200);
+    expect(closeInternal).toHaveBeenCalledTimes(2);
+    expect(await status()).toBe('failed');
+  });
+
   test('an installer runs in the system’s own shell, whatever the search path holds', async () => {
     const mine = temp('same-names-');
     for (const name of ['sh', 'powershell.exe'])
@@ -181,7 +319,7 @@ describe('person-owned engine setup actions', () => {
       const router = app();
       const expectExit = observeInstaller(router);
       const open = vi.mocked(sessions.openInternal);
-      const response = await start(router, randomUUID());
+      const response = await start(router, number());
       expect(response.status).toBe(200);
       const { terminalId } = (await json(response)).data.terminal;
       const file = open.mock.calls[0][1].launch?.file ?? '';
@@ -216,11 +354,12 @@ describe('person-owned engine setup actions', () => {
     expect((await read()).command).toBe(installCommand);
     expect(winget).not.toHaveBeenCalled();
 
-    const pending = start(router, randomUUID(), installCommand);
+    const pending = start(router, number(), installCommand);
     await expect.poll(() => winget.mock.calls.length).toBe(1);
     expect(await read()).toMatchObject({
       command: installCommand,
       terminal: null,
+      preparing: expect.stringMatching(/^fixture\./),
     });
     answer(null);
     const refused = await pending;
@@ -232,10 +371,28 @@ describe('person-owned engine setup actions', () => {
     expect(open).not.toHaveBeenCalled();
     expect((await read()).terminal).toBeNull();
 
+    // Stopped while it still looks: found or not, nothing starts.
+    const operationId = number();
+    const early = start(router, operationId, installCommand);
+    await expect.poll(() => winget.mock.calls.length).toBe(2);
+    const stop = router.request('/registry/fixture-engine/install-terminal', {
+      method: 'DELETE',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ operationId }),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    answer('C:\\Apps\\winget.exe');
+    expect((await stop).status).toBe(200);
+    expect(await json(await early)).toMatchObject({
+      code: 'engine-install-stopped',
+    });
+    expect((await read()).terminal).toBeNull();
+    open.mockClear();
+
     // The next press asks again, and starts what it finds by its full path.
     open.mockRejectedValue(new Error('far enough'));
-    const next = start(router, randomUUID(), installCommand);
-    await expect.poll(() => winget.mock.calls.length).toBe(2);
+    const next = start(router, number(), installCommand);
+    await expect.poll(() => winget.mock.calls.length).toBe(3);
     answer('C:\\Apps\\winget.exe');
     await next;
     expect(open.mock.calls[0][1].launch?.args.at(-1)).toBe(
@@ -246,7 +403,7 @@ describe('person-owned engine setup actions', () => {
   test('a reviewed installer runs in a durable terminal and response-loss retries never launch it twice', async () => {
     const router = app();
     const expectExit = observeInstaller(router);
-    const operationId = randomUUID();
+    const operationId = number();
     const [a, b] = await Promise.all([
       start(router, operationId),
       start(router, operationId),
@@ -277,9 +434,7 @@ describe('person-owned engine setup actions', () => {
     installCommand =
       process.platform === 'win32' ? 'Start-Sleep -Seconds 60' : 'sleep 60';
     const router = app();
-    const launched = await json(
-      await start(router, randomUUID(), installCommand),
-    );
+    const launched = await json(await start(router, number(), installCommand));
     const target = {
       terminalId: launched.data.terminal.terminalId,
       operationId: launched.data.terminal.operationId,
@@ -294,7 +449,7 @@ describe('person-owned engine setup actions', () => {
         canStop: true,
         terminal: { status: 'running' },
       });
-      const refused = await start(router, randomUUID(), installCommand);
+      const refused = await start(router, number(), installCommand);
       expect(refused.status).toBe(403);
       expect(await json(refused)).toMatchObject({
         code: MANAGED_POLICY_ENGINE_REFUSED_CODE,
@@ -321,6 +476,181 @@ describe('person-owned engine setup actions', () => {
     ).toMatchObject({
       terminal: { status: 'exited', exitCode: null },
       failure: { kind: 'stopped', exitCode: null },
+    });
+  });
+
+  describe('Git, a tool beside the engines', () => {
+    const path = '/registry/git/install-terminal';
+    test('installs through the same terminal, and no engine policy stops it', async () => {
+      installPolicy({ allowed: ['claude'] });
+      try {
+        const router = app(false, {
+          gitInstall: async () => ({ how: 'run', command, asks: 'linux' }),
+        });
+        expect((await json(await router.request(path))).data).toMatchObject({
+          name: 'Git',
+          command,
+          allowed: true,
+          terminal: null,
+        });
+        const started = await router.request(path, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ command, operationId: number() }),
+        });
+        expect(started.status).toBe(200);
+        expect((await json(started)).data.terminal.bindingKey).toBe(
+          'install:git',
+        );
+        await vi.waitFor(
+          async () =>
+            expect(
+              (await json(await router.request(path))).data.terminal,
+            ).toMatchObject({ status: 'exited', exitCode: 0 }),
+          { timeout: 20_000, interval: 100 },
+        );
+      } finally {
+        installManagedEngineLimits(null);
+      }
+    });
+
+    test('it can be stopped also when Git would be installed another way by now', async () => {
+      const slow =
+        process.platform === 'win32' ? 'Start-Sleep -Seconds 60' : 'sleep 60';
+      const plan: { now: GitInstallPlan } = {
+        now: { how: 'run', command: slow },
+      };
+      const router = app(false, { gitInstall: async () => plan.now });
+      const operationId = number();
+      const send = (method: string, body: object) =>
+        router.request(path, {
+          method,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+      const started = await json(
+        await send('POST', { command: slow, operationId }),
+      );
+      plan.now = { how: 'copy', command: 'sudo apt-get install -y git' };
+      const stopped = await send('DELETE', {
+        terminalId: started.data.terminal.terminalId,
+        operationId,
+      });
+      expect(stopped.status).toBe(200);
+    });
+
+    describe('Stop names only what this person started', () => {
+      const slow =
+        process.platform === 'win32' ? 'Start-Sleep -Seconds 60' : 'sleep 60';
+      const setup = () => {
+        const router = app(false, {
+          gitInstall: async () => ({ how: 'run', command: slow }),
+        });
+        const send = (method: string, body: object) =>
+          router.request(path, {
+            method,
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+        const now = async () =>
+          (await json(await router.request(path))).data.terminal;
+        return { send, now };
+      };
+
+      test('while its start is still on the way', async () => {
+        const { send, now } = setup();
+        const operationId = number();
+        const [, stopped] = await Promise.all([
+          send('POST', { command: slow, operationId }),
+          send('DELETE', { operationId }),
+        ]);
+        expect(stopped.status).toBe(200);
+        await vi.waitFor(async () => {
+          const terminal = await now();
+          expect(['running', 'starting']).not.toContain(terminal?.status);
+        });
+      });
+
+      test('when it arrives before its start: that one starts nothing', async () => {
+        const { send, now } = setup();
+        const operationId = number();
+        expect((await send('DELETE', { operationId })).status).toBe(200);
+        // However often it is sent again.
+        for (const _ of [1, 2, 3]) {
+          const late = await send('POST', { command: slow, operationId });
+          expect(late.status).toBe(409);
+          expect(await json(late)).toMatchObject({
+            code: 'engine-install-stopped',
+          });
+        }
+        expect(await now()).toBeNull();
+      });
+
+      test('and leaves another device’s installer running', async () => {
+        const { send, now } = setup();
+        const theirs = number();
+        await send('POST', { command: slow, operationId: theirs });
+        const mine = number();
+        const refused = await send('POST', {
+          command: slow,
+          operationId: mine,
+        });
+        expect(refused.status).toBe(409);
+        expect(await json(refused)).toMatchObject({
+          code: 'engine-install-running',
+        });
+        await send('DELETE', { operationId: mine });
+        expect(await now()).toMatchObject({
+          operationId: theirs,
+          status: 'running',
+        });
+        await send('DELETE', { operationId: theirs });
+      });
+    });
+
+    test.skipIf(process.platform === 'win32')(
+      'its command finds only the system’s own programs',
+      async () => {
+        const open = vi.spyOn(sessions, 'openInternal');
+        const router = app(false, {
+          gitInstall: async () => ({ how: 'run', command }),
+        });
+        await router.request(path, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ command, operationId: number() }),
+        });
+        expect(open.mock.calls[0]?.[1].launch?.env?.PATH).toBe(
+          '/usr/sbin:/usr/bin:/sbin:/bin',
+        );
+        // A command that is just ending can't be cleared away.
+        await vi.waitFor(async () =>
+          expect(
+            (await json(await router.request(path))).data.terminal,
+          ).toMatchObject({ status: 'exited' }),
+        );
+      },
+    );
+
+    test('a command for a person to copy never starts here, and an agent starts none', async () => {
+      const copy = 'sudo apt-get install -y git';
+      const open = vi.spyOn(sessions, 'openInternal');
+      const post = (router: Hono, text: string) =>
+        router.request(path, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ command: text, operationId: number() }),
+        });
+      const copied = app(false, {
+        gitInstall: async () => ({ how: 'copy', command: copy }),
+      });
+      expect((await copied.request(path)).status).toBe(404);
+      expect((await post(copied, copy)).status).toBe(404);
+      const agent = app(true, {
+        gitInstall: async () => ({ how: 'run', command }),
+      });
+      expect((await post(agent, command)).status).toBe(403);
+      expect(open).not.toHaveBeenCalled();
     });
   });
 
@@ -358,7 +688,7 @@ describe('person-owned engine setup actions', () => {
     test('is stopped, and the read says it asked', async () => {
       const starts = vi.fn(async () => false);
       const router = app(false, { attempts: soon(), programStarts: starts });
-      const data = await endOf(router, randomUUID());
+      const data = await endOf(router, number());
       expect(data.failure).toEqual({ kind: 'needs-answer', exitCode: null });
       expect(data).not.toHaveProperty('installed');
       expect(starts).toHaveBeenCalledWith('fixture-engine');
@@ -372,7 +702,7 @@ describe('person-owned engine setup actions', () => {
     test('counts as installed when its program is there and starts', async () => {
       const data = await endOf(
         app(false, { attempts: soon(), programStarts: async () => true }),
-        randomUUID(),
+        number(),
       );
       expect(data.installed).toBe(true);
       expect(data).not.toHaveProperty('failure');
@@ -387,15 +717,18 @@ describe('person-owned engine setup actions', () => {
     function installerEnded(
       record: { status: string; exitCode: number | null },
       journal: () => Promise<string>,
+      options: Parameters<typeof app>[1] = {},
     ) {
       const terminalId = randomUUID();
       const stub = {
+        // Its process is gone.
+        listInternal: async () => [],
         list: async () => [
           {
             projectId: '.engine-install',
             bindingKey: 'install:fixture-engine',
             terminalId,
-            operationId: randomUUID(),
+            operationId: number(),
             ...record,
           },
         ],
@@ -412,7 +745,7 @@ describe('person-owned engine setup actions', () => {
         dispose: async () => undefined,
       };
       sessions = stub as unknown as TerminalSessions<Request>;
-      return app();
+      return app(false, options);
     }
     async function read(router: Hono) {
       const response = await router.request(
@@ -445,15 +778,63 @@ describe('person-owned engine setup actions', () => {
       expect(data.failure).toEqual({ kind: 'stopped', exitCode: null });
     });
 
-    test('says nothing after an installer that succeeded', async () => {
+    // `curl … | bash` without a network: bash gets nothing and ends well.
+    const noNetwork = 'curl: (6) Could not resolve host: example.test\r\n';
+    test.each([
+      ['no download and no program', noNetwork, false, 'network'],
+      ['no download, but the program is there', noNetwork, true, undefined],
+      ['an installer that ran', `Installing\r\n${noNetwork}`, false, undefined],
+    ])('after a good exit code: %s', async (_case, printed, there, kind) => {
       const data = await read(
-        installerEnded(
-          { status: 'exited', exitCode: 0 },
-          async () => missingNpm,
-        ),
+        installerEnded({ status: 'exited', exitCode: 0 }, async () => printed, {
+          programStarts: async () => there,
+        }),
       );
-      expect(data).not.toHaveProperty('failure');
+      expect(data.failure).toEqual(kind && { kind, exitCode: 0 });
+      expect(data).not.toHaveProperty('installed');
     });
+
+    test.each([
+      ['after a bad end', 1, missingNpm],
+      ['after a good end without a download', 0, noNetwork],
+    ])(
+      'the program that is there is asked with a small environment: %s',
+      async (_case, exitCode, printed) => {
+        const mine = temp('installed-engine-');
+        const seen = join(mine, 'seen');
+        const windows = process.platform === 'win32';
+        writeFileSync(
+          join(mine, windows ? 'fixture-engine.cmd' : 'fixture-engine'),
+          windows
+            ? `@set > "${seen}"\r\n@echo 1.0.0\r\n`
+            : `#!/bin/sh\n/usr/bin/env > '${seen}'\necho 1.0.0\n`,
+          { mode: 0o755 },
+        );
+        vi.stubEnv('PATH', `${mine}${delimiter}${process.env.PATH}`);
+        vi.stubEnv('STATION_FIXTURE_TOKEN', 'fixture-secret');
+        try {
+          await read(
+            installerEnded(
+              { status: 'exited', exitCode },
+              async () => printed,
+              {
+                attempts: {
+                  ...createInstallerAttempts(),
+                  // Began without the program, as a first installation does.
+                  installedAnyway: (_terminalId, starts) => starts(),
+                },
+              },
+            ),
+          );
+          const env = readFileSync(seen, 'utf8');
+          expect(env).toMatch(/^PATH=/im);
+          expect(env).not.toContain('fixture-secret');
+        } finally {
+          vi.unstubAllEnvs();
+        }
+      },
+      30_000,
+    );
 
     test('says nothing while the installer is still running', async () => {
       const data = await read(
@@ -479,6 +860,7 @@ describe('person-owned engine setup actions', () => {
       }[],
     ) {
       const stub = {
+        listInternal: async () => [],
         list: async (_request: unknown, scope: { bindingKey: string }) =>
           attempts
             .filter((attempt) => attempt.bindingKey === scope.bindingKey)
@@ -486,7 +868,7 @@ describe('person-owned engine setup actions', () => {
               projectId: '.engine-install',
               bindingKey: attempt.bindingKey,
               terminalId: attempt.terminalId,
-              operationId: randomUUID(),
+              operationId: number(),
               status: 'exited',
               exitCode: attempt.exitCode,
             })),
@@ -619,13 +1001,12 @@ describe('person-owned engine setup actions', () => {
   test('a delayed Stop for an ended installer cannot stop its successor', async () => {
     const router = app();
     const expectExit = observeInstaller(router);
-    const first = (await json(await start(router, randomUUID()))).data.terminal;
+    const first = (await json(await start(router, number()))).data.terminal;
     await expectExit(first.terminalId);
     installCommand =
       process.platform === 'win32' ? 'Start-Sleep -Seconds 60' : 'sleep 60';
-    const second = (
-      await json(await start(router, randomUUID(), installCommand))
-    ).data.terminal;
+    const second = (await json(await start(router, number(), installCommand)))
+      .data.terminal;
     const stop = (terminal: { terminalId: string; operationId: string }) =>
       router.request('/registry/fixture-engine/install-terminal', {
         method: 'DELETE',
@@ -648,12 +1029,12 @@ describe('person-owned engine setup actions', () => {
 
   test('an agent, a changed command and withdrawn authority refuse before launch', async () => {
     const open = vi.spyOn(sessions, 'openInternal');
-    expect((await start(app(true), randomUUID())).status).toBe(403);
-    expect((await start(app(), randomUUID(), 'different command')).status).toBe(
+    expect((await start(app(true), number())).status).toBe(403);
+    expect((await start(app(), number(), 'different command')).status).toBe(
       409,
     );
     current = false;
-    expect((await start(app(), randomUUID())).status).toBe(403);
+    expect((await start(app(), number())).status).toBe(403);
     expect(open).not.toHaveBeenCalled();
   });
 

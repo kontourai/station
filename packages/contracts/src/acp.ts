@@ -84,8 +84,20 @@ export interface EngineInstallTerminalSetup {
   canStop: boolean;
   terminal: EngineInstallTerminalView | null;
   /**
-   * Set when the latest installer ended badly. Absent on a host that does not
-   * classify installer output, and while the installer runs or succeeded.
+   * The number of a start that is on its way to its terminal. Absent on an
+   * older host.
+   */
+  preparing?: string | null;
+  /**
+   * The number for the next start, a new one with every read. One number
+   * starts at most one installer, and none after the server has started again.
+   * Absent on an older host, which takes the caller's own.
+   */
+  operation?: string;
+  /**
+   * Set when the latest installer ended badly, or ended with exit code 0 but
+   * downloaded nothing and its program is not there. Absent on a host that does
+   * not classify installer output, and while the installer runs or succeeded.
    */
   failure?: EngineInstallFailure;
   /**
@@ -897,6 +909,35 @@ export function engineSupportsPlatform(
     !entry.platforms ||
     (entry.platforms as readonly string[]).includes(platform)
   );
+}
+
+/** How Git, a tool beside the engines, gets onto the computer Station runs on. */
+export type GitInstallPlan =
+  /** Station runs it. `asks` names the window that may ask on that computer. */
+  | {
+      how: 'run';
+      command: string;
+      asks?: 'apple' | 'windows' | 'linux';
+      /** The same by hand, for a person who isn't at that computer. */
+      byHand?: string;
+      /** Station runs in a container: what it installs goes with it. */
+      container?: true;
+    }
+  /** A person runs it on that computer; Station notices when Git is there. */
+  | {
+      how: 'copy';
+      command: string;
+      /** Git is there, but Apple's licence for its tools isn't accepted. */
+      why?: 'apple-licence';
+    }
+  /** No known way here: only Git's own download page helps. */
+  | { how: 'guide' };
+
+/** Whether Git works on that computer. */
+export interface GitReadiness {
+  ready: boolean;
+  /** Only when it was asked for and Git is missing. */
+  install?: GitInstallPlan;
 }
 
 /** The install recipe for one host platform (`process.platform` values). */

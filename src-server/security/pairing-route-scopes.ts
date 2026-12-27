@@ -5042,6 +5042,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/coding/git/diff' },
     { method: 'GET', path: '/api/coding/git/log' },
     { method: 'POST', path: '/api/coding/git/push' },
+    { method: 'GET', path: '/api/coding/git/ready' },
     { method: 'GET', path: '/api/coding/git/status' },
     { method: 'GET', path: '/api/coding/repos' },
     { method: 'GET', path: '/api/connections' },

@@ -804,6 +804,19 @@ station-control `get_project` tool adds this answer as `checkoutFreshness`
 when the route returns one; it leaves the field out otherwise and never fails
 the Project read for it.
 
+## Git on the computer Station runs on
+
+`GET /api/coding/git/ready` answers `{ ready }`: whether Git answers when it is
+started. It never opens Apple's install window. With `?install` it adds, when Git
+is missing, `install`: `run` with the command Station would start, `copy` with
+one for a person, or `guide`. Only the Station operator in person may ask; anyone
+else, an Agent included, is refused.
+
+`GET /api/coding/repos` says `gitMissing: true` for a Project folder with
+repositories in it, or inside one, on a computer without Git. It never names
+the folder above. Git is installed through the engines'
+installer, as `/acp/registry/git/install-terminal`.
+
 ## Project Open Factory
 
 `GET /api/projects/:slug/open-factory` reports what the Project's Open Factory
@@ -5360,9 +5373,9 @@ cannot perform them, and launch repair requires command authority.
 
 | Route | Request and result |
 | --- | --- |
-| `GET /acp/registry/:id/install-terminal` | Read the reviewed installer command and retained attempt. |
-| `POST /acp/registry/:id/install-terminal` | Confirm `{ command, operationId }`; return the server-owned terminal. Reusing the operation id returns the retained attempt. |
-| `DELETE /acp/registry/:id/install-terminal` | Stop the exact `{ terminalId, operationId }` attempt. |
+| `GET /acp/registry/:id/install-terminal` | Read the reviewed installer command and retained attempt. `operation` is the number for the next start, a new one with every read, and `preparing` the number of a start that has no terminal yet. An attempt whose process is still there reads as `running`, whatever its record says. |
+| `POST /acp/registry/:id/install-terminal` | Confirm `{ command, operationId }`; return the server-owned terminal. `operationId` is the `operation` of a read. One number starts at most one installer: sent again it returns the retained attempt, 409 `engine-install-stopped` after a stop, and 409 `engine-install-look-again` when the attempt is no longer retained or the server has started again since. 503 `engine-installer-unavailable`: PowerShell or App Installer isn't on this computer, and nothing was started. |
+| `DELETE /acp/registry/:id/install-terminal` | Stop the attempt `{ operationId, terminalId? }`. One that arrives before its start keeps it from running. It succeeds only when the process has ended; otherwise 409 `engine-install-still-running`. |
 | `GET /acp/connections/:id/station-tools` | Read the canonical Agent's selection, observed HTTP support and any unambiguous recommended launch. |
 | `POST /acp/connections/:id/station-tools` | Explicitly add Station Control, Knowledge and Docs while preserving existing authored fields and restrictions. |
 | `POST /acp/connections/:id/recommended-setup` | Confirm `{ id, command, args }` from the reviewed recommendation; preserve the saved connection identity and check it again. |

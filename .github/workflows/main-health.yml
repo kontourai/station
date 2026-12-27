@@ -10,6 +10,8 @@ on:
       - "Main: Container smoke"
       - "Main: Daily-driver baseline"
       - "Main: Engine compatibility"
+      # Red when a vendor changed its installer, not when main is broken.
+      - "Weekly: Engine installers"
       - "PR: Secret scan"
       - "Repo: Dependency advisory"
       # Its PR and merge-group runs are not on main and are filtered out by

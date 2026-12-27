@@ -178,6 +178,7 @@ function appFor(
   app.route(
     '/',
     createEngineSetupActionsRoutes({
+      serverStart: 'fixture',
       configLoader,
       personalHost: true,
       terminals: () => terminals,
@@ -202,7 +203,7 @@ function post(
   app: Hono,
   id: string,
   command: string,
-  operationId = randomUUID(),
+  operationId = `fixture.${randomUUID()}`,
 ) {
   return app.request(url(id), {
     method: 'POST',
@@ -283,7 +284,7 @@ describe('who may start an installer', () => {
       expect(await json(start)).toMatchObject({ code: 'operator_only' });
       const stop = await del(app, 'claude', {
         terminalId: randomUUID(),
-        operationId: randomUUID(),
+        operationId: `fixture.${randomUUID()}`,
       });
       expect(stop.status).toBe(403);
       expect(calls.opened).toEqual([]);
@@ -305,7 +306,7 @@ describe('who may start an installer', () => {
 
   test('the operator’s phone sees the terminal and the reason, and can stop it', async () => {
     const terminalId = randomUUID();
-    const operationId = randomUUID();
+    const operationId = `fixture.${randomUUID()}`;
     const calls: Calls = { opened: [], closed: [] };
     const record = {
       projectId: '.engine-install',
@@ -328,7 +329,7 @@ describe('who may start an installer', () => {
 
   test('Stop: a credential withdrawn while the close waits in the service queue stops nothing', async () => {
     const terminalId = randomUUID();
-    const operationId = randomUUID();
+    const operationId = `fixture.${randomUUID()}`;
     const calls: Calls = { opened: [], closed: [] };
     const app = appFor(
       'operator',
@@ -358,7 +359,7 @@ describe('who may start an installer', () => {
 
   test('Stop: a terminal scope withdrawn while the close waits in the service queue stops nothing', async () => {
     const terminalId = randomUUID();
-    const operationId = randomUUID();
+    const operationId = `fixture.${randomUUID()}`;
     const calls: Calls = { opened: [], closed: [] };
     const app = appFor(
       'own-device',
@@ -390,7 +391,7 @@ describe('who may start an installer', () => {
       projectId: '.engine-install',
       bindingKey: 'install:codex',
       terminalId,
-      operationId: randomUUID(),
+      operationId: `fixture.${randomUUID()}`,
       status: 'running',
       exitCode: null,
     };
@@ -527,7 +528,7 @@ describe('managed policy names the engine being installed', () => {
 
   test('once the policy denies the engine, a running attempt can still be watched and stopped', async () => {
     const terminalId = randomUUID();
-    const operationId = randomUUID();
+    const operationId = `fixture.${randomUUID()}`;
     const calls: Calls = { opened: [], closed: [] };
     const app = appFor(
       'operator',
@@ -558,7 +559,7 @@ describe('managed policy names the engine being installed', () => {
 describe('Stop matches the attempt', () => {
   test('both ids must name one attempt in the engine’s own binding', async () => {
     const terminalId = randomUUID();
-    const operationId = randomUUID();
+    const operationId = `fixture.${randomUUID()}`;
     const calls: Calls = { opened: [], closed: [] };
     const app = appFor(
       'operator',
@@ -576,7 +577,10 @@ describe('Stop matches the attempt', () => {
       }),
     );
     // The right terminal with another attempt's operation id, and the other way.
-    await del(app, 'codex', { terminalId, operationId: randomUUID() });
+    await del(app, 'codex', {
+      terminalId,
+      operationId: `fixture.${randomUUID()}`,
+    });
     await del(app, 'codex', { terminalId: randomUUID(), operationId });
     // Another engine's route cannot name this engine's attempt.
     await del(app, 'claude', { terminalId, operationId });
@@ -591,7 +595,7 @@ describe('npm installs run one at a time', () => {
     projectId: '.engine-install',
     bindingKey,
     terminalId: randomUUID(),
-    operationId: randomUUID(),
+    operationId: `fixture.${randomUUID()}`,
     status,
     exitCode: status === 'exited' ? 0 : null,
   });
@@ -795,7 +799,7 @@ describe('a client that does not know a failure kind', () => {
       projectId: '.engine-install',
       bindingKey: 'install:codex',
       terminalId: randomUUID(),
-      operationId: randomUUID(),
+      operationId: `fixture.${randomUUID()}`,
       status: 'exited',
       exitCode: 1,
     },

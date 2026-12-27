@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
-import { basename, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { execFileChildWorkload as execFile } from '@kontourai/station-shared/child-workload';
 import { type Context, Hono, type Next } from 'hono';
 import { z } from 'zod';
@@ -47,6 +47,10 @@ import {
 } from '../../services/projects/git-read-repository.js';
 import { listVerifiedWorktrees } from '../../services/projects/verified-worktrees.js';
 import { readWorkspaceDiff } from '../../services/projects/workspace-diff-service.js';
+import {
+  gitIsReady,
+  readGitReadiness,
+} from '../../services/setup/git-install.js';
 import { codingOps } from '../../telemetry/metrics.js';
 import { mapWithConcurrency } from '../../utils/bounded-async.js';
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
@@ -245,6 +249,14 @@ async function discoverRepos(
   return roots;
 }
 
+/** Whether a folder above this one holds a repository's marker. */
+function isInsideMarkedFolder(folder: string): boolean {
+  for (let at = dirname(folder); ; at = dirname(at)) {
+    if (existsSync(join(at, '.git'))) return true;
+    if (at === dirname(at)) return false;
+  }
+}
+
 /** The `/repos` answer body for one workspace. */
 async function scanWorkspaceRepos(
   projectRoot: string,
@@ -304,10 +316,19 @@ async function scanWorkspaceRepos(
     !projectScoped && workspaceHasMarker
       ? await readWorkspaceStatus(projectRoot, workspace, worktrees)
       : undefined;
+  // Asked only when no repository could be read at all.
+  // Without Git nothing names the repository the folder is inside of either:
+  // then its marker further up is enough to offer Git, and stays unnamed.
+  const gitMissing =
+    projectScoped &&
+    (repos.length > 0 || isInsideMarkedFolder(workspace)) &&
+    repos.every(({ branch }) => branch === '') &&
+    !(await gitIsReady());
   return {
     workspace,
     workspaceIsRepo: workspaceHasMarker || !!enclosing,
     repos,
+    ...(gitMissing ? { gitMissing } : {}),
     ...(workspaceStatus ? { workspaceStatus } : {}),
   };
 }
@@ -1517,6 +1538,20 @@ export function createCodingRoutes(
       return gitFailure(c, e);
     }
   });
+
+  /**
+   * Whether Git works here, and with `?install` how to get it. Without, it is
+   * asked again and again while a person or a window installs it.
+   */
+  app.get('/git/ready', requireOperator('look for Git'), async (c) =>
+    c.json({
+      success: true,
+      data:
+        c.req.query('install') === undefined
+          ? { ready: await gitIsReady() }
+          : await readGitReadiness(),
+    }),
+  );
 
   app.post(
     '/git/commit',

@@ -3,8 +3,11 @@ import {
   ENGINE_INSTALL_TOOLS,
   type EngineInstallTerminalSetup,
   type EngineStationToolsSetup,
+  type GitInstallPlan,
+  type GitReadiness,
 } from '@kontourai/station-contracts/acp';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import { z } from 'zod';
 import {
   type ApiRequestScope,
@@ -12,6 +15,8 @@ import {
   mutateJson,
   readEnvelopeOrThrow,
 } from './client/http';
+
+export type { GitInstallPlan };
 
 const terminalSchema = z.object({
   projectSlug: z.string(),
@@ -39,6 +44,8 @@ const installSchema: z.ZodType<EngineInstallTerminalSetup> = z.object({
   allowed: z.boolean(),
   canStop: z.boolean(),
   terminal: terminalSchema.nullable(),
+  preparing: z.string().nullable().optional(),
+  operation: z.string().optional(),
   failure: failureSchema.optional(),
   installed: z.boolean().optional(),
   output: z
@@ -104,7 +111,16 @@ const base = (scope: ApiRequestScope, id: string) =>
  */
 const START_TIMEOUT_MS = 4 * 60_000;
 
-export function useEngineInstallTerminal(id: string, scope: ApiRequestScope) {
+/**
+ * An installer and what became of it, as the host says. Its view hands out the
+ * number (`operation`) for the next start; a host too old to do so gets one
+ * from the caller. `follow` keeps asking, also when nothing runs yet.
+ */
+export function useEngineInstallTerminal(
+  id: string,
+  scope: ApiRequestScope,
+  { follow = false }: { follow?: boolean } = {},
+) {
   const queryClient = useQueryClient();
   const queryKey = key(scope, id, 'installer');
   const query = useQuery({
@@ -117,11 +133,16 @@ export function useEngineInstallTerminal(id: string, scope: ApiRequestScope) {
       ),
     retry: false,
     gcTime: 0,
-    refetchInterval: (value) =>
-      value.state.status !== 'error' &&
-      ['running', 'starting'].includes(value.state.data?.terminal?.status ?? '')
-        ? 1000
-        : false,
+    // What a view remembers of an installer is old when it opens.
+    refetchOnMount: 'always',
+    // One failed read is no news about the installer: it is asked again.
+    refetchInterval: ({ state: { data, status } }) => {
+      const active =
+        Boolean(data?.preparing) ||
+        ['running', 'starting'].includes(data?.terminal?.status ?? '');
+      if (!active && !follow) return false;
+      return active && status !== 'error' ? 1000 : 3000;
+    },
   });
   const start = useMutation({
     mutationFn: ({
@@ -143,7 +164,8 @@ export function useEngineInstallTerminal(id: string, scope: ApiRequestScope) {
     retry: false,
   });
   const stop = useMutation({
-    mutationFn: (target: { terminalId: string; operationId: string }) =>
+    // Without a terminal: what this person started, before Station answered.
+    mutationFn: (target: { terminalId?: string; operationId: string }) =>
       mutateJson(
         base(scope, id),
         'DELETE',
@@ -154,6 +176,48 @@ export function useEngineInstallTerminal(id: string, scope: ApiRequestScope) {
     retry: false,
   });
   return { query, start, stop };
+}
+const readGit = async (scope: ApiRequestScope, search = '') =>
+  readEnvelopeOrThrow<GitReadiness>(
+    await getJson(`${scope.apiBase}/api/coding/git/ready${search}`, {
+      requestScope: scope,
+    }),
+  );
+
+/** Whether Git has arrived on the computer Station runs on; opens nothing. */
+export async function readGitReady(scope: ApiRequestScope): Promise<boolean> {
+  return (await readGit(scope))?.ready === true;
+}
+
+/** The queries that ask about a Project's folder or its repository. */
+const FOLDER_READS = [
+  'projects',
+  'coding-repos',
+  'git-status',
+  'git-branches',
+  'git-log',
+  'coding-diff',
+  'coding-changes',
+];
+
+/** Whether Git works on the computer Station runs on, and how to get it. */
+export function useGitReadiness(scope: ApiRequestScope) {
+  const client = useQueryClient();
+  const query = useQuery({
+    queryKey: key(scope, 'git', 'ready'),
+    queryFn: async () => (await readGit(scope, '?install')) ?? null,
+    retry: false,
+    gcTime: 0,
+    refetchOnMount: 'always',
+  });
+  return {
+    query,
+    /** Git is there now: every read of a folder has another answer. */
+    arrived: useCallback(() => {
+      for (const read of FOLDER_READS)
+        void client.invalidateQueries({ queryKey: [read] });
+    }, [client]),
+  };
 }
 export function useEngineStationTools(id: string, scope: ApiRequestScope) {
   const client = useQueryClient();

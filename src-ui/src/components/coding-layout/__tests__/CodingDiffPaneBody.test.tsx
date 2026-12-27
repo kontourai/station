@@ -12,7 +12,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 const repos = vi.hoisted(() => ({
   asked: [] as unknown[],
-  data: undefined as { folderMissing?: true } | undefined,
+  data: undefined as { folderMissing?: true; gitMissing?: true } | undefined,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useReposQuery: (location: unknown) => {
@@ -37,6 +37,9 @@ vi.mock('../BranchToolbar', () => ({
       </button>
     </div>
   ),
+}));
+vi.mock('../../git-install/GitMissingCard', () => ({
+  GitMissingCard: () => <p data-testid="git-missing" />,
 }));
 vi.mock('../DiffPanel', () => ({
   DiffPanel: ({ workingDir }: { workingDir: string }) => (
@@ -117,6 +120,17 @@ describe('CodingDiffPaneBody', () => {
         />,
       );
       expect(onFolderMissing).toHaveBeenCalledTimes(1);
+    } finally {
+      repos.data = undefined;
+    }
+  });
+
+  test('repositories on a computer without Git offer to get it, not an empty diff', async () => {
+    repos.data = { gitMissing: true };
+    try {
+      mount();
+      expect(await screen.findByTestId('git-missing')).toBeTruthy();
+      expect(screen.queryByTestId('diff')).toBeNull();
     } finally {
       repos.data = undefined;
     }

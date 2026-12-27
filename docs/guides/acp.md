@@ -76,14 +76,25 @@ files. Installer requests are serialized per engine (npm installs run one at a
 time across engines, until the installing process and its children are gone), carry a durable
 operation id in the terminal record, and reuse that record after a lost
 response. Stop names the exact attempt, and checks who is asking again just
-before it ends the process.
+before it ends the process; it succeeds only once the process is gone. Station
+hands out the number of each start with the installer’s state. A number starts at
+most one installer, and none after it was stopped or after Station has started
+again, so nothing a page repeats can install a second time.
 Station’s own recipes tell an installer not to ask where it has a way to.
 One whose last line is a question, and that prints nothing for 20 seconds, is
 stopped, since the terminal is read only. On Windows the installer doesn’t get
 the `PSModulePath` of the PowerShell that started Station: PowerShell 7’s
 folders keep Windows PowerShell from loading the command most installers check
 their download with.
-The terminal host enforces a 15-minute lifetime even while no core is attached;
+Git is installed the same way, as the id `git`, when **Changes** needs it and
+the computer has none: Apple's own window on a Mac, winget for the person's
+account on Windows, and on Linux the distribution's command behind the system's
+password window. The card says beforehand what else comes with it. Where Linux
+has no such window Station shows the command to copy and starts nothing. The
+command finds only the system's own programs. Git counts as
+there only when it answers, asked with the same small environment: on a Mac whose licence for Apple's tools isn't
+accepted, Station shows the command that accepts it.
+The terminal host enforces a 30-minute lifetime even while no core is attached;
 an older host that cannot negotiate that bound refuses before the installer
 starts.
 The catalog is an owner-scoped projection, not a dump of commands,

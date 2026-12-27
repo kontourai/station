@@ -183,6 +183,11 @@ choose **Up to Files** to return to the selected file. On a phone, **Back**
 leaves the docked file browser. If the tree stays visible, you can hide the
 preview alongside it.
 
+If the computer has no Git, **Changes** offers **Install Git** and goes on by
+itself once it is there. It says beforehand what else is downloaded or accepted.
+It never asks for your computer's password: the system's own window does, or you
+run the command yourself.
+
 Use **Changes** to inspect a Git diff and **Terminal** for a shell. Open
 either from **Files → Add a pane** or the dock’s pane chooser. In a Coding
 layout on a phone, the picker at the start of the header lists its panes.

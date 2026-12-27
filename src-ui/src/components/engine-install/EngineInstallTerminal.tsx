@@ -175,9 +175,12 @@ function ScopedInstaller({
   const running =
     terminal?.status === 'running' || terminal?.status === 'starting';
   // The installer ended well, or badly but with its program there and starting.
+  // A good exit code with a failure beside it is a download that never came.
   const finishedWell =
     !running &&
-    ((terminal?.status === 'exited' && terminal.exitCode === 0) ||
+    ((terminal?.status === 'exited' &&
+      terminal.exitCode === 0 &&
+      !view?.failure) ||
       (Boolean(terminal) && view?.installed === true));
   // Try again in the dialog returns to its review instead of stacking a second
   // dialog. It remembers which attempt was on screen when it was pressed, and
@@ -261,16 +264,20 @@ function ScopedInstaller({
   const explained = Boolean(failure) && view.allowed;
   const chooseAnother =
     onChooseAnother ?? (() => navigate('/customize/engines'));
-  // One operation per attempt: a request that was lost is repeated with the
-  // same id, and only an attempt that has ended gets a new one.
+  // One number per attempt, from the host: a request that was lost is pressed
+  // again with the same one, and only an attempt that has ended, or that the
+  // host knows nothing of any more, gets a new one.
   const operation = () => {
     if (
       !request.current ||
+      (start.error &&
+        'code' in start.error &&
+        start.error.code === 'engine-install-look-again') ||
       (terminal &&
         terminal.operationId === request.current &&
         (terminal.status === 'exited' || terminal.status === 'failed'))
     )
-      request.current = randomCorrelationId();
+      request.current = view.operation ?? randomCorrelationId();
     return { command: view.command, operationId: request.current };
   };
   // In a dialog the review is the dialog itself: the command is on screen and
@@ -298,11 +305,14 @@ function ScopedInstaller({
   const couldNotCheck = attempt && !looking && lookup?.couldNotCheck === true;
   const notFound = attempt && !looking && !couldNotCheck;
 
+  /** Started from another view, or from this one before it was opened again. */
+  const onTheWay = !running && !start.isPending ? view.preparing : null;
   const stopButton = (
     <Button
       pending={stop.isPending}
       onClick={() => {
-        if (terminal?.operationId)
+        if (onTheWay) stop.mutate({ operationId: onTheWay });
+        else if (terminal?.operationId)
           stop.mutate({
             terminalId: terminal.terminalId,
             operationId: terminal.operationId,
@@ -384,10 +394,16 @@ function ScopedInstaller({
           {reviewedHere ? (
             <code className="engine-install-hint__command">{view.command}</code>
           ) : null}
-          {running && view.canStop && !showsRunning ? (
+          {onTheWay ? (
+            <p className="editor-help" role="status">
+              Preparing the installer…
+            </p>
+          ) : null}
+          {(onTheWay || (running && !showsRunning)) && view.canStop ? (
             stopButton
           ) : view.allowed &&
             !running &&
+            !onTheWay &&
             (!explained || reviewedHere) &&
             engineOn &&
             !looking &&
@@ -442,11 +458,8 @@ function ScopedInstaller({
                 />
               ) : showsRunning && view.canStop ? (
                 <div className="engine-install-running">
-                  <ActionRow
-                    status={<span role="status">Installing…</span>}
-                    primary={stopButton}
-                    overflowLabel="More installer actions"
-                  />
+                  <span role="status">Installing…</span>
+                  {stopButton}
                 </div>
               ) : (
                 <p role="status">

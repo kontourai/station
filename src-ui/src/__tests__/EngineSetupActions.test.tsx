@@ -126,9 +126,15 @@ function serve({
   refuseStart = false,
   noInstaller = false,
   answersAfterMs = 0,
+  preparing,
+  lookAgainOnce = false,
 }: {
   /** Once an install has been started, the installer exits with this code. */
   endsWith?: number;
+  /** A start from another view is on its way under this number. */
+  preparing?: string;
+  /** The host has started again since: the first number is an old one. */
+  lookAgainOnce?: boolean;
   /** How long the host takes to answer a start. */
   answersAfterMs?: number;
   /** With `refuseStart`: what the installer needs isn't there. */
@@ -220,6 +226,23 @@ function serve({
           }),
           { status: 409, headers: { 'content-type': 'application/json' } },
         );
+      if (
+        path.endsWith('/install-terminal') &&
+        method === 'POST' &&
+        lookAgainOnce
+      ) {
+        lookAgainOnce = false;
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: {
+              code: 'engine-install-look-again',
+              message: 'Look again.',
+            },
+          }),
+          { status: 409, headers: { 'content-type': 'application/json' } },
+        );
+      }
       if (path.endsWith('/install-terminal')) {
         if (method === 'POST' && answersAfterMs)
           await new Promise((resolve, reject) => {
@@ -260,6 +283,8 @@ function serve({
             ? {
                 name: 'Google Antigravity',
                 command: 'reviewed-installer',
+                operation: `now.${calls.length}`,
+                ...(preparing ? { preparing } : {}),
                 ...(docsUrl ? { docsUrl } : {}),
                 ...(output ? { output } : {}),
                 allowed: true,
@@ -432,7 +457,9 @@ test('a fresh pane discovers a running installer and offers Stop', async () => {
     }),
   ).toBeNull();
   // What happens stands first, then the way to end it, in one row.
-  const row = screen.getByText('Installing…').closest('.action-row');
+  const row = screen
+    .getByText('Installing…')
+    .closest('.engine-install-running');
   expect(row?.textContent).toBe('Installing…Stop installation');
 });
 
@@ -702,6 +729,31 @@ test('an installer that failed says why, offers three ways forward and keeps wha
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByText(/reviewed-installer/)).toBeTruthy();
   expect(calls.some((call) => call.method === 'POST')).toBe(false);
+});
+
+test('an installer that ended well without a download says so, and Station does not look for the engine', async () => {
+  const failure = { kind: 'network', exitCode: 0 } as const;
+  serve({ startEnds: { exitCode: 0, failure } });
+  const finished = vi.fn();
+  mount(
+    <EngineInstallTerminal
+      id="antigravity"
+      onFinished={finished}
+      lookup={{ looking: true, checkAgain: vi.fn() }}
+    />,
+  );
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: 'Install Google Antigravity on Studio Mac',
+    }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Install' }));
+  expect(await screen.findByText(/couldn’t reach the download/)).toBeTruthy();
+  expect(screen.queryByText(/Looking for|exit code|Installer finished/)).toBe(
+    null,
+  );
+  expect(finished).not.toHaveBeenCalled();
 });
 
 test('an installer that ended badly but installed its program counts as installed', async () => {
@@ -1178,6 +1230,49 @@ test('a start may take longer than any other request: the button says so, and th
   } finally {
     setClientRequestTimeout();
   }
+});
+
+test('every start carries the number the host handed out, and an old one is not used again', async () => {
+  const calls = serve({ lookAgainOnce: true });
+  homeDialog();
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Install Google Antigravity',
+  });
+  const install = () =>
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Install' }));
+  await within(dialog).findByRole('button', { name: 'Install' });
+  install();
+  await within(dialog).findByText('Look again.');
+  await within(dialog).findByRole('button', { name: 'Install' });
+  install();
+  await within(dialog).findByRole('button', { name: 'Stop installation' });
+  const numbers = calls
+    .filter((call) => call.method === 'POST')
+    .map((call) => JSON.parse(call.body ?? '{}').operationId);
+  expect(numbers).toHaveLength(2);
+  expect(numbers[0]).toMatch(/^now\./);
+  expect(numbers[1]).toMatch(/^now\./);
+  expect(numbers[1]).not.toBe(numbers[0]);
+});
+
+test('an installer that is being prepared elsewhere shows here, and can be stopped', async () => {
+  const calls = serve({ preparing: 'now.elsewhere' });
+  homeDialog();
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Install Google Antigravity',
+  });
+  expect(
+    await within(dialog).findByText('Preparing the installer…'),
+  ).toBeTruthy();
+  expect(within(dialog).queryByRole('button', { name: 'Install' })).toBeNull();
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Stop installation' }),
+  );
+  await waitFor(() =>
+    expect(calls.filter((call) => call.method === 'DELETE')).toMatchObject([
+      { body: JSON.stringify({ operationId: 'now.elsewhere' }) },
+    ]),
+  );
 });
 
 test('a computer without the installer’s program says so at the button and offers the guide', async () => {

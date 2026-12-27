@@ -1415,6 +1415,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/station-agent-smoke.test.ts',
   'scripts/__tests__/engine-delivery-probes.test.ts',
   'scripts/__tests__/engine-delivery-routes.test.ts',
+  // Starts the check's own script once, to see it refuse.
+  'scripts/__tests__/engine-install-check.test.ts',
   // Matrix CLI refusals and sends use real routes, SQLite and a fake adapter.
   'src-server/routes/orchestration/__tests__/engine-matrix.integration.test.ts',
   // Drives the deploy-ledger commit-back's

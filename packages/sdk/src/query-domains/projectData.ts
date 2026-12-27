@@ -135,6 +135,8 @@ export interface ReposResult {
    * `answered: false`.
    */
   folderMissing?: boolean;
+  /** Repositories are here, but no Git to read them with. */
+  gitMissing?: true;
 }
 
 /** Server answer to a branch checkout: the branch HEAD now names. */

@@ -3,6 +3,8 @@ import { homedir, platform } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import type { Prerequisite } from '@kontourai/station-contracts/tool';
 import { execFileChildWorkload as execFile } from '@kontourai/station-shared/child-workload';
+import { windowsSystemUtilityPath } from '@kontourai/station-shared/windows-system-utility';
+import { allowedEnvironment } from '../../services/engines/installer-environment.js';
 import { ensureEngineSpawnTmpDir } from '../../services/infra/engine-spawn-tmpdir.js';
 import {
   defaultTerminalShell,
@@ -340,9 +342,22 @@ const REGISTRY_PATH_KEYS: readonly { key: string; user: boolean }[] = [
 /** The text `reg query` prints for a key and value, or throws as it failed. */
 type RegistryQuery = (key: string) => Promise<string>;
 
+/** Windows' own `reg`, by its fixed place, with only what it needs to start. */
+export function registryProgram(env: NodeJS.ProcessEnv = process.env): {
+  file: string;
+  env: NodeJS.ProcessEnv;
+} {
+  return {
+    file: windowsSystemUtilityPath('reg', env),
+    env: allowedEnvironment('win32', env),
+  };
+}
+
 const queryWindowsRegistry: RegistryQuery = async (key) => {
-  const { stdout } = await execFile('reg', ['query', key, '/v', 'Path'], {
+  const { file, env } = registryProgram();
+  const { stdout } = await execFile(file, ['query', key, '/v', 'Path'], {
     encoding: 'utf-8',
+    env,
     timeout: LOGIN_PATH_RESOLVE_TIMEOUT_MS,
     killSignal: 'SIGKILL',
     windowsHide: true,
@@ -667,10 +682,12 @@ export async function runCliCommand(
      * mask one with an empty value), e.g. an ambient key a profile run drops.
      */
     omitEnv?: readonly string[];
+    /** All the child sees, in place of the inherited variables. */
+    onlyEnv?: Readonly<Record<string, string>>;
   },
 ): Promise<CliCommandResult | null> {
   try {
-    const augmented = await augmentedSpawnEnv();
+    const augmented = await augmentedSpawnEnv(bounds?.onlyEnv);
     const env = envOverlay
       ? scrubBootInternalSecrets({
           ...augmented,
