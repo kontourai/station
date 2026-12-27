@@ -1,0 +1,15 @@
+{
+  "revision": "cf65a36155bba2cc46c859e900bdb0030d4441a7",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched for claims about an automation's recent runs and who may read them; nothing else is affected","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Searched for claims about an automation's recent runs and who may read them; nothing else is affected","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Searched for claims about an automation's recent runs and who may read them; nothing else is affected","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Searched for claims about an automation's recent runs and who may read them; nothing else is affected","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Searched for claims about an automation's recent runs and who may read them; nothing else is affected","inputs":["src-server/routes/operations/scheduler.ts"]}
+  ]
+}

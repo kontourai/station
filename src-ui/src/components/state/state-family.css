@@ -28,7 +28,7 @@
   align-items: center;
   justify-content: stretch;
   gap: 0;
-  padding: var(--st-row-y) var(--st-row-x);
+  padding: var(--st-row-y) var(--empty-inset, var(--st-row-x));
   text-align: left;
 }
 
@@ -130,10 +130,16 @@
   margin: 0;
   justify-self: start;
 }
-/* Its words start where the label's do. */
+/* Its words start where the label's do. The focus ring keeps all four sides,
+   with the label far enough above it. The slot keeps that room, so whatever
+   stands beside the link (a failed chunk's overflow) stays on its line. */
+.empty.empty--compact.empty--glyph > .empty__action:has(.button--link) {
+  margin-block-start: var(--k-space-2);
+}
 .empty.empty--compact.empty--glyph > .empty__action .button--link {
-  border-inline-start-width: 0;
-  padding-inline-start: 0;
+  justify-content: flex-start;
+  padding-inline: 0;
+  border-width: 0;
 }
 
 .empty.empty--glyph > .empty__icon {

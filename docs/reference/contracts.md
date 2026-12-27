@@ -638,7 +638,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/project-deletion` | Delete for a Project: the `GET /api/projects/:slug/deletion-preview` counts (`ProjectDeletionPreview`), the lines the question shows (`describeProjectDeletion`), why Delete is refused (`projectDeletionRefusal`) and its answer (`ProjectDeleted`) |
 | `@kontourai/station-contracts/project-lifecycle` | Pause and Archive for a Project: the `ProjectConfig.lifecycle` state, the `POST /api/projects/:slug/lifecycle` request and result (turns interrupted, still running after `PROJECT_LIFECYCLE_STOP_WAIT_MS`), `projectLifecycleHoldsWork` and the held-turn refusal |
 | `@kontourai/station-contracts/project-session-context` | What a new Session in a Project starts from (#5062, #5065): the brief and memory note shapes and limits, their parsers, `composeProjectSessionContext` (the one composer of the brief and memory index, labelled as background) and the per-turn `ProjectSessionContextComposed` receipt. |
-| `@kontourai/station-contracts/project-chat-defaults` | How a Project's new chat picks its model and approval mode (`fixed` or `last-used`), the `GET /api/projects/:slug/chat-defaults` view, and `resolveProjectChatApprovalDefault`, the one resolution the session start and that view share. `ProjectChatDefaultsView.worktreeBase` is present for the Project owner in worktree mode and reports whether HEAD resolves to a commit (`commit` or `no-commits`), or `unchecked` if there is no repository or the read is refused, fails, stays busy, or reaches its deadline. |
+| `@kontourai/station-contracts/project-chat-defaults` | How a Project's new chat picks its model and approval mode (`fixed` or `last-used`), the `GET /api/projects/:slug/chat-defaults` view, and `resolveProjectChatApprovalDefault`, the one resolution the session start and that view share. `ProjectChatDefaultsView.lastAgent` is the Agent the caller last used there. `ProjectChatDefaultsView.worktreeBase` is present for the Project owner in worktree mode and reports whether HEAD resolves to a commit (`commit` or `no-commits`), or `unchecked` if there is no repository or the read is refused, fails, stays busy, or reaches its deadline. |
 | `@kontourai/station-contracts/project-setup` | What keeps Station from finishing a Project's setup (`ProjectSetupObstacle`), with a sentence for each (`PROJECT_SETUP_OBSTACLES`). Comes with `project_setup_unfinished` from `project-identity`. |
 | `@kontourai/station-contracts/project-worktree-sizes` | Size results by kept chat conversation ID and the completeness flag for the [worktree sizes route](api.md#kept-project-worktrees). |
 | `@kontourai/station-contracts/project-membership` | Exact Station/local/portable Project scope, member roles/actions including Commenter (view and discuss), invitations, administration projections, sharing enablement and refusal details |
@@ -1322,7 +1322,7 @@ advertised separately as `proposal-approval-replay`. The list read's run summari
 last `SCHEDULER_RECENT_OUTCOMES_LIMIT` finished runs, each a
 `SchedulerRunOutcome`) and `SchedulerJob.pausedItself` (`failures`, `at`, the shared failure `reason` and `reasonsDiffered`,
 which turning the job back on clears from the read); both are absent when
-unknown to the reader.
+unknown to the reader, and one run they may not read is `unknown`.
 
 `SchedulerJob.projectHold` is a read-only reason a built-in Project schedule
 cannot run. It is independent of the stored `enabled` choice and is absent
@@ -2561,7 +2561,10 @@ request, and `viewerMayChange` says whether the reader could send again or
 turn it off. `client-origin`'s `pull-request-feedback` sender labels the
 delivered message as Station's. `ProjectPullRequestFeedbackDefaults` is a
 Project's defaults as a reader sees them (`canChange`, and `stillOn`: open pull
-requests they turned on that still send, in chats the reader may read). The optional
+requests they turned on that still send, in chats the reader may read).
+A `SessionFailedAttentionItem` with `signInNeeded` stands for an engine that refuses
+its sign-in (`engine`, and `engineName` for one the person connected): it counts as
+needing the person who runs the Station, once per engine and for no Project. The optional
 `IPullRequestProvider.findOpenPullRequestsByHead` lists open pull requests by
 exact head branch name (`PullRequestByHead`, with where each head lives),
 answering `PullRequestsByHeadResult`. See
@@ -3037,6 +3040,11 @@ machine's clock.
 `StationMachineFacts` (also `system-status`) is the `GET /api/system/machine`
 answer: platform, architecture, total memory and logical CPU count. Read another
 host's answer through `parseStationMachineFacts`, which keeps only known values.
+
+`KeepAwakeStatus` (also `system-status`) is the `GET /api/system/keep-awake`
+answer: whether Station keeps its computer awake now, the running work as counts
+(`KeepAwakeWork`), the battery floor, the computer's own battery when it has one
+and its platform.
 
 `WorkloadBudgetStatus` (also `system-status`) is the `GET /api/system/workload`
 read: enforcement state and reason, host memory, effective limits, each memory

@@ -241,7 +241,8 @@ export interface SessionFailureExplanation {
 export function explainSessionFailure(
   item: SessionFailedAttentionItem,
 ): SessionFailureExplanation {
-  const engine = item.engine && engineDisplayLabel(item.engine);
+  const engine =
+    item.engineName ?? (item.engine && engineDisplayLabel(item.engine));
   if (
     item.failureCode === ENGINE_SIGN_IN_REQUIRED_CODE &&
     item.engine &&

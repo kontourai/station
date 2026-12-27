@@ -186,7 +186,7 @@ Adapter mappings, same Station event:
 
 | Engine | Mechanism |
 | --- | --- |
-| Claude | `Query.streamInput` (additive) |
+| Claude | `Query.streamInput` (additive). Claude reads it at its next tool-round boundary. A command or subagent that has blocked the turn for 3 seconds while the steer is unread is moved to the background with the SDK's `backgroundTasks`, so the round ends; the work goes on and reports back when it finishes ([claude-steer-background](../../src-server/providers/adapters/claude-steer-background.ts)) |
 | Codex | app-server `turn/steer` `{ threadId, input, expectedTurnId }` (additive; does not emit a Codex `turn/started`) |
 | Copilot SDK (preview) | SDK `send({ mode: 'immediate' })`, which joins the running turn (`steerTurn`) |
 | Any ACP declaring a native method | The declared ACP extension **method** (`_session/steer` or `_x.ai/interject`) named in its `initialize` capability `_meta` `extensionMethods` list |

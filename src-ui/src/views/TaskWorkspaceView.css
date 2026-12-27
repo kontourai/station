@@ -229,6 +229,10 @@
   padding: 1rem;
 }
 
+.task-room-panel > .task-workspace__section + .task-workspace__section {
+  margin-block-start: var(--k-space-4);
+}
+
 .task-workspace__section-heading {
   display: flex;
   align-items: flex-start;
@@ -2275,7 +2279,7 @@
 }
 
 .task-room-header-notices {
-  padding-inline: var(--k-space-3);
+  padding-inline: var(--k-space-4);
 }
 
 .task-room-header-notices:empty {
@@ -2304,10 +2308,6 @@
 .task-room-status-reason p {
   margin: var(--k-space-1) 0 0;
   font-size: var(--k-text-sm);
-}
-
-.task-overview > .page-columns__main {
-  gap: var(--k-space-4);
 }
 
 .task-room-rail-content [data-phone] .task-room-checklist label {

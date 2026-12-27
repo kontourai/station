@@ -23,6 +23,17 @@ describe('schedule utils', () => {
     );
   });
 
+  test('a schedule reads as a sentence, whatever its pattern', () => {
+    for (const [expr, sentence] of [
+      ['* * * * *', /^Every minute/],
+      ['5 * * * *', /^Every hour at :05/],
+      ['5 * * * 1', /^Every hour at :05 on Monday/],
+    ] as const)
+      expect(
+        scheduleSentence({ kind: 'cron', expr, timezone: 'UTC' }, 'UTC'),
+      ).toMatch(sentence);
+  });
+
   // Templates promised email and calendar work no connector backs. A
   // template may only ask for what an agent with a workspace can do.
   test('no starter template asks for email or calendar work', () => {

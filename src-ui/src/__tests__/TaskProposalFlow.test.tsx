@@ -69,6 +69,7 @@ const acceptedTask: TaskRecord = {
 };
 let remoteCatalog: TaskRecord[] = [];
 beforeEach(() => {
+  localStorage.clear();
   host.source = undefined;
   host.links = [];
   remoteCatalog = [];
@@ -86,12 +87,7 @@ beforeEach(() => {
   });
 });
 
-test('a proposal stays provisional until Create Task, then submits its brief and exact source and opens the Task', async () => {
-  host.navigate.mockImplementation(() => {
-    expect(
-      queryClient.getQueryData(taskQueries.list('alpha').queryKey),
-    ).toEqual([acceptedTask]);
-  });
+test('a proposal stays provisional until Create Task, then submits its brief and exact source and stays in the chat', async () => {
   activeChatsStore.initChat('shape-session', {
     agentSlug: 'station',
     agentName: 'Station',
@@ -108,7 +104,17 @@ test('a proposal stays provisional until Create Task, then submits its brief and
   );
   expect(host.create).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
-  await waitFor(() => expect(host.navigate).toHaveBeenCalledTimes(1));
+  const open = await screen.findByRole('button', { name: 'Open Task' });
+  expect(screen.getByRole('status').textContent).toBe(
+    'Task created: Show installer progress',
+  );
+  expect(document.activeElement).toBe(open);
+  expect(screen.queryByRole('button', { name: /Create Task|Not now/ })).toBe(
+    null,
+  );
+  expect(host.navigate).not.toHaveBeenCalled();
+  fireEvent.click(open);
+  expect(host.create).toHaveBeenCalledTimes(1);
   expect(host.create).toHaveBeenCalledWith({
     projectId: 'alpha',
     title: 'Show installer progress',
@@ -122,9 +128,63 @@ test('a proposal stays provisional until Create Task, then submits its brief and
     false,
   );
   activeChatsStore.removeChat('shape-session');
-  expect(queryClient.getQueryData(taskQueries.list('alpha').queryKey)).toEqual([
-    acceptedTask,
-  ]);
+  await waitFor(() =>
+    expect(
+      queryClient.getQueryData(taskQueries.list('alpha').queryKey),
+    ).toEqual([acceptedTask]),
+  );
+});
+
+test('Not now folds the card, also after a reload, and it can be shown again', () => {
+  const card = (turnId: string) => (
+    <TaskProposalCard
+      proposal={proposal}
+      sessionId="shape-session"
+      turnId={turnId}
+      projectId="alpha"
+    />
+  );
+  const first = render(card('shape-turn'));
+  fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+  expect(host.create).not.toHaveBeenCalled();
+  expect(screen.queryByText(proposal.goal)).toBeNull();
+  expect(document.activeElement?.textContent).toBe('Show again');
+  first.unmount();
+
+  const again = render(card('shape-turn'));
+  expect(screen.queryByRole('button', { name: 'Create Task' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Show again' }));
+  expect(screen.getByRole('button', { name: 'Create Task' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+  again.unmount();
+
+  // Another Task offered in the same chat has its own answer.
+  render(card('later-turn'));
+  expect(screen.getByRole('button', { name: 'Create Task' })).toBeTruthy();
+});
+
+test('the card promises a link only where the chat belongs to the Project', () => {
+  const { unmount } = render(
+    <TaskProposalCard
+      proposal={proposal}
+      sessionId="shape-session"
+      turnId="shape-turn"
+      projectId="alpha"
+    />,
+  );
+  expect(screen.getByText(/is linked to the Task/)).toBeTruthy();
+  unmount();
+  render(
+    <TaskProposalCard
+      proposal={proposal}
+      sessionId="shape-session"
+      turnId="shape-turn"
+    />,
+  );
+  fireEvent.change(screen.getByLabelText('Task project'), {
+    target: { value: 'alpha' },
+  });
+  expect(screen.getByText('This chat goes on.')).toBeTruthy();
 });
 
 test('failed acceptance retains the proposal and does not navigate', async () => {
@@ -143,7 +203,7 @@ test('failed acceptance retains the proposal and does not navigate', async () =>
   expect(host.navigate).not.toHaveBeenCalled();
 });
 
-test('the proposal card shows the goal, Done when checklist and first step', () => {
+test('the proposal card shows the goal and the Done when checklist', () => {
   render(
     <TaskProposalCard
       proposal={proposal}
@@ -158,9 +218,44 @@ test('the proposal card shows the goal, Done when checklist and first step', () 
   expect(
     screen.getByText('People can see which step is running.'),
   ).toBeTruthy();
-  expect(
-    screen.getByRole('heading', { name: 'Suggested first step' }),
-  ).toBeTruthy();
+});
+
+test('a proposal shows everything that goes into the Task, and that a first step goes on', () => {
+  const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get');
+  try {
+    const card = (firstStep: string) => (
+      <TaskProposalCard
+        proposal={{ ...proposal, firstStep }}
+        sessionId="session"
+        turnId="turn"
+        projectId="alpha"
+      />
+    );
+    const region = () => screen.getByRole('region', { name: 'Task proposal' });
+    const view = render(card(proposal.firstStep));
+    for (const part of [
+      proposal.title,
+      proposal.goal,
+      ...proposal.doneWhen,
+      `Starts with:${proposal.firstStep}`,
+    ])
+      expect(region().textContent).toContain(part);
+    expect(screen.queryByRole('button', { name: 'Show all' })).toBeNull();
+
+    // More than its two lines hold: the beginning stays, and says there is more.
+    height.mockReturnValue(90);
+    const long = 'Read the installer first. '.repeat(20).trim();
+    view.rerender(card(long));
+    expect(region().textContent).toContain(`Starts with:${long}`);
+    const all = screen.getByRole('button', { name: 'Show all' });
+    expect(all.getAttribute('aria-expanded')).toBe('false');
+    expect(region().querySelector('[data-folded]')).toBeTruthy();
+    fireEvent.click(all);
+    expect(region().querySelector('[data-folded]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeTruthy();
+  } finally {
+    height.mockRestore();
+  }
 });
 
 test('opening a proposal creates no Task before acceptance', () => {
@@ -196,7 +291,7 @@ test('a reloaded accepted card opens its linked Task without accepting again', (
       projectId="alpha"
     />,
   );
-  expect(screen.getByText('Task proposal · Accepted')).toBeTruthy();
+  expect(screen.getByText(/Task created:/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Create Task' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Open Task' }));
   expect(host.navigate).toHaveBeenCalledWith('/tasks/accepted-task');
@@ -233,9 +328,7 @@ test('acceptance clears shaping mode after the conversation moves to a new Sessi
     />,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
-  await waitFor(() =>
-    expect(host.navigate).toHaveBeenCalledWith('/tasks/accepted-task'),
-  );
+  await screen.findByRole('button', { name: 'Open Task' });
   expect(activeChatsStore.getSnapshot()['conversation-tab'].taskShaping).toBe(
     false,
   );
@@ -364,7 +457,7 @@ test('the reviewed source can be linked or explicitly left out on approval', asy
     screen.getByLabelText('Link this Task to acme/widgets#42'),
   ).toBeTruthy();
   fireEvent.click(screen.getByText('Create Task'));
-  await waitFor(() => expect(host.navigate).toHaveBeenCalledTimes(1));
+  await screen.findByRole('button', { name: 'Open Task' });
   expect(host.create).toHaveBeenCalledWith(
     expect.objectContaining({
       workItemRef: 'github:acme/widgets#42',
@@ -375,7 +468,7 @@ test('the reviewed source can be linked or explicitly left out on approval', asy
   render(card('turn-two'));
   fireEvent.click(screen.getByLabelText('Link this Task to acme/widgets#42'));
   fireEvent.click(screen.getByText('Create Task'));
-  await waitFor(() => expect(host.navigate).toHaveBeenCalledTimes(2));
+  await screen.findByRole('button', { name: 'Open Task' });
   expect(host.create.mock.calls[1][0]).not.toHaveProperty('workItemRef');
 });
 
@@ -427,7 +520,6 @@ test('formats a proposal but submits the original Markdown after acceptance', as
     expect(container.querySelector('strong')?.textContent).toBe('progress'),
   );
   expect(container.querySelector('li strong')?.textContent).toBe('retry');
-  expect(screen.getByText('logs').tagName).toBe('CODE');
   expect(host.create).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
   await waitFor(() =>

@@ -137,7 +137,7 @@ function AttemptView({
     <div className="engine-sign-in__attempt" role="status" aria-live="polite">
       {attempt.kind === 'terminal' && attempt.terminal ? (
         <>
-          <span>Finish signing in in the terminal below.</span>
+          <span>Finish in the terminal below.</span>
           <div className="engine-sign-in__terminal">
             {attempt.terminal.projectId && attempt.terminal.bindingKey ? (
               // The server started this session; the view attaches by id.

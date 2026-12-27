@@ -530,8 +530,8 @@
 
 .project-page__ns-tabs {
   display: flex;
-  gap: 4px;
-  margin-bottom: 12px;
+  gap: var(--k-space-2);
+  margin-block: var(--k-space-3);
   flex-wrap: wrap;
 }
 

@@ -56,6 +56,7 @@ import {
   type NotificationEnvelopeV1,
   TURN_COMPLETION_NOTIFICATION_SOURCE,
 } from '@kontourai/station-contracts/notification';
+import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import {
   type CanonicalRuntimeEvent,
   describeAcpTurnStopFailure,
@@ -308,7 +309,9 @@ async function deliverTurnCompletionPush(input: {
   threadId: string;
   turnId: string;
   outcome: TurnOutcome;
-  failureCode?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE;
+  failureCode?:
+    | typeof MODEL_PROVIDER_AMBIGUOUS_CODE
+    | typeof ENGINE_SIGN_IN_REQUIRED_CODE;
   /**
    * See {@link turnTerminalOnActivityCard}. Absent leaves the notification
    * unmarked, so it alerts: the internal-stop redispatch failure below is
@@ -365,6 +368,7 @@ async function deliverTurnCompletionPush(input: {
   const failed = outcome === 'failed' || outcome === 'reply-failed';
   const ambiguous =
     failed && input.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE;
+  const signIn = failed && input.failureCode === ENGINE_SIGN_IN_REQUIRED_CODE;
   // System source, not `agent`: Station observed this terminal; no agent
   // sent it, and an agent source claims a verified station-control caller
   // (`assurance`) that does not exist here. It also keeps the per-agent
@@ -393,20 +397,24 @@ async function deliverTurnCompletionPush(input: {
           : 'turn-completed',
       title: ambiguous
         ? 'Your agent couldn’t start'
-        : outcome === 'failed'
-          ? 'Your agent needs attention'
-          : outcome === 'reply-failed'
-            ? "Your agent's reply failed"
-            : outcome === 'stopped'
-              ? 'Your agent stopped'
-              : cutOff
-                ? "Your agent's reply was cut off"
-                : outcome === 'replied'
-                  ? 'Your agent replied'
-                  : 'Your agent finished',
+        : signIn
+          ? 'Your agent needs a new sign-in'
+          : outcome === 'failed'
+            ? 'Your agent needs attention'
+            : outcome === 'reply-failed'
+              ? "Your agent's reply failed"
+              : outcome === 'stopped'
+                ? 'Your agent stopped'
+                : cutOff
+                  ? "Your agent's reply was cut off"
+                  : outcome === 'replied'
+                    ? 'Your agent replied'
+                    : 'Your agent finished',
       body: ambiguous
         ? MODEL_PROVIDER_AMBIGUOUS_SENTENCE
-        : `Open ${chat} to ${cutOff ? 'see where the reply stopped' : next}.`,
+        : signIn
+          ? `Its engine's sign-in has expired. Open ${chat} to sign in and go on.`
+          : `Open ${chat} to ${cutOff ? 'see where the reply stopped' : next}.`,
       priority:
         outcome === 'failed' || outcome === 'reply-failed' ? 'high' : 'normal',
       dedupeTag: `turn-completion:${threadId}:${turnId}`,
@@ -415,7 +423,7 @@ async function deliverTurnCompletionPush(input: {
         sessionKind: SESSION_KIND,
         threadId,
         turnId,
-        ...(ambiguous ? { failureCode: MODEL_PROVIDER_AMBIGUOUS_CODE } : {}),
+        ...(ambiguous || signIn ? { failureCode: input.failureCode } : {}),
         ...(chatTitle ? { chatTitle } : {}),
         ...(onActivityCard ? { [ON_ACTIVITY_CARD_METADATA_KEY]: true } : {}),
       },
@@ -1512,7 +1520,8 @@ export function wireTurnCompletionNotifications(
             turnId: event.turnId,
             outcome,
             ...(event.method === 'runtime.error' &&
-            event.code === MODEL_PROVIDER_AMBIGUOUS_CODE
+            (event.code === MODEL_PROVIDER_AMBIGUOUS_CODE ||
+              event.code === ENGINE_SIGN_IN_REQUIRED_CODE)
               ? { failureCode: event.code }
               : {}),
             onActivityCard: turnTerminalOnActivityCard(

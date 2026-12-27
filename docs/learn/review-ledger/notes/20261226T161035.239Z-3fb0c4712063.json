@@ -1,0 +1,7 @@
+{
+  "revision": "3ec730c09f86b58e0edd9cf390532662debb9aa2",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed the bundled catalog selection after #7088. Replaying the nine changed paths now selects the plugin route and Discover alongside the registration suite. Supplemental entries preserve the existing examples scan and deferral policy. The testing guide still describes these dynamic dependencies accurately. No changes to runtime, UI contracts, plugin trust, hook behavior or qualification policy.","inputs":["scripts/test-impact-manifest.mjs"]}
+  ]
+}

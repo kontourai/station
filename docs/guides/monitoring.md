@@ -1432,6 +1432,7 @@ list itself before a record leaves, so every collector gets the same:
 | A request Station sends | Method, status, and the host and port it went to. For an AWS call, the service and operation names. |
 | A chat turn | The Agent's name, the names of the tools it called, and token counts. |
 | An error | Its kind, such as `TypeError`, not its text. |
+| A step the Agent framework records itself | The framework's name, how it ended and the kind of an error. |
 
 The path as it was called, its query, the caller's address, the name Station was
 called by and the browser's name are not sent. Agent and tool names are names you

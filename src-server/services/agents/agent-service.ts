@@ -109,6 +109,13 @@ export interface EnrichedAgent {
   audience?: AgentSpec['audience'];
 }
 
+/** The engines Station knows by their own program, without a saved command. */
+const NATIVE_ENGINE_IDS: ReadonlySet<string> = new Set([
+  'claude',
+  'codex',
+  'muse',
+]);
+
 /** `POST /agents/materialize-engine` was handed an id no registry identity claims. */
 export class UnknownEngineIdentityError extends Error {
   readonly code = 'UNKNOWN_ENGINE_IDENTITY';
@@ -647,7 +654,17 @@ export class AgentService {
     engineId: string,
     options: { explicitAdd?: boolean } = {},
   ): Promise<{ slug: string; created: boolean; spec: AgentSpec }> {
-    const registry = await this.getAgentRegistry?.();
+    let registry = await this.getAgentRegistry?.();
+    // Found on this computer and never added: a person adding it is the add.
+    if (
+      options.explicitAdd &&
+      registry &&
+      NATIVE_ENGINE_IDS.has(engineId) &&
+      !registry.engineConnections.some(({ id }) => id === engineId)
+    )
+      registry = await registerEngineConnection(this.configLoader, engineId, {
+        kind: 'native',
+      });
     const defaults = await this.registryDefaults(registry);
     const identity = defaults.find(
       (agent) =>

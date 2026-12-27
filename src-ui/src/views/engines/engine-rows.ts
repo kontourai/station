@@ -70,6 +70,8 @@ export interface EngineRowModel {
   name: string;
   builtIn: boolean;
   status: { label: string; tone: PillTone };
+  /** A saved engine that only waits for its sign-in. */
+  signInNeeded?: boolean;
   /** Why an engine needs attention, in words. */
   reason?: string;
   /**
@@ -103,6 +105,8 @@ export interface NotConnectedRow {
   id: string;
   name: string;
   slow: boolean;
+  /** Its first contact ended at its sign-in. */
+  signInNeeded?: boolean;
   /** The saved Enabled switch; an engine that is turned off is not a problem. */
   enabled?: boolean;
   /** The registry entry it was added from, when it was added from one. */
@@ -466,11 +470,16 @@ export function buildEngineRows({
       models: null,
       status: engine.slow
         ? { label: ACP_SLOW_LABEL, tone: 'caution' }
-        : { label: 'Not connected', tone: 'caution' },
+        : engine.signInNeeded
+          ? { label: 'Sign in required', tone: 'caution' }
+          : { label: 'Not connected', tone: 'caution' },
       reason: engine.slow
         ? 'Station will check again automatically.'
-        : 'It was saved but never connected.',
-      attention: { retry: 'acp' },
+        : engine.signInNeeded
+          ? 'It connects by itself once you sign in.'
+          : 'It was saved but never connected.',
+      attention: { retry: engine.signInNeeded ? null : 'acp' },
+      ...(engine.signInNeeded ? { signInNeeded: true } : {}),
     });
   }
   const known = new Set(rows.map((row) => row.id));

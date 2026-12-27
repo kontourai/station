@@ -427,6 +427,10 @@ stand above the composer and hold the page's heading, so the composer has none
 of its own (no heading, no lede, no Agent or model choice). Its Start is disabled
 and says why beside itself ("Choose an engine above to start", tied to Start by
 `aria-describedby`); the text field stays editable and keeps what is typed.
+The dock's New chat, open beside those cards, does not ask a second time: it
+leaves out its setup card and says "Choose an engine on Home to start". Where the
+dock covers Home (a phone, full screen), or an Agent was picked in it, it keeps
+the card.
 Other drafts put the selected Project in **What would you like to do?**
 and keep **No project** available. The message box starts compact while recent
 work loads, then stays that size on established Home. While Home cannot yet
@@ -574,7 +578,8 @@ runtime can offer Standard, Fast, Ultrafast or another supported tier.
 Reviewed canonical model identities still own grouping across provider routes;
 similar names do not establish equivalence.
 
-Agent choices are grouped as **Station**, **Coding apps**, and **My agents**;
+Agent choices are grouped as **Station**, **Coding apps** (with “Work on code in a
+folder” once beside that heading), and **My agents**;
 recent use orders rows inside their group. Bundled engine and model marks identify
 known brands. Selecting a model closes the picker; runtime changes keep it open.
 Home and New Chat share its menu
@@ -961,7 +966,7 @@ Personal Board proposal tools, and the person previews and applies the result
 in the Board. See [Personal Boards](../user/personal-boards.md).
 
 The Project page’s **New Task** action opens task shaping in the chat dock for
-that Project. **New Task from this** sends a shaping request in the source
+that Project. **Make this a Task** sends a shaping request in the source
 conversation without consuming its unsent draft or staged files. If a turn
 is running, the shaping request waits as a follow-up rather than steering that
 turn. The entry captures the selected Station before loading its controller;
@@ -1122,8 +1127,10 @@ explicit replacement. Only an Agent that can start is remembered or chosen by
 default: a remembered, recent or configured Agent that cannot start yields to
 the next one that can, then to the Station's
 [default for new chats](../reference/api.md#default-for-new-chats), then to the
-first Agent in the fixed order (Claude Code, Codex, other engines by id,
-Station's own) that can start; a default that cannot start or is not offered
+only engine that is ready; with several ready, none is chosen and **Start** opens
+the Agent menu instead, keeping the message. In a Project the remembered Agent is the
+one Station recorded for that person there, after the Project's default, so it is the
+same on every device. A default that cannot start or is not offered
 here is passed over. The menu tags that default's row **Default for new chats**.
 An engine's own row is folded away only when another of that engine's own
 Agents stands in for it, or when it cannot start beside an Agent someone wrote
@@ -1879,7 +1886,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
 
 ### 3.1 Provider and model picker
 
-- In replies, the **Agent & model** chip shows the Agent and engine marks, model
+- In replies, the **Agent & model** chip shows the Agent and engine marks (one
+  mark when both are the same picture), model
   and reported effort. Its accessible description names the active binding
   and any refusal. Full access and pending or refused approval changes add a
   warning mark to the chip. Open the picker to browse agents and provider
@@ -2541,23 +2549,24 @@ the original draft and asks the person to try again. Repeating the same
 request opens a single draft.
 
 A completed answer with a valid proposal and a known source Session displays
-the brief while Station loads its controls. If loading fails, the title, goal,
-checklist and first step remain readable. **Retry** loads the controls again
+the brief while Station loads its controls. If loading fails, the title, goal
+and checklist remain readable. **Retry** loads the controls again
 without creating a Task. In a paired chat or a conversation record, the brief
 is read-only. Open the original chat on its Station to create the Task.
 While an automation rule holds the original chat, the brief stays readable
 and explains why **Create Task** is unavailable.
 
-Chat actions offers **New Task from this** for a writable Station conversation,
+Chat actions offers **Make this a Task** for a writable Station conversation,
 sending shaping instructions in the same conversation after its tools and
 history are ready. Navigating away or changing Station during preparation
 cancels the request. A running turn keeps its work; the shaping request queues
 as a follow-up. Unsent text and staged files remain in the composer, where
 further focus can be typed as the next message. The
-agent shapes a proposal; only **Create Task** on its card accepts the brief
-and links the source Session without assigning an Agent or execution Session. The Goal sentence is the description; the complete accepted markdown seeds the shared Task document through its authorized human edit path. Acceptance also clears shaping mode when the conversation has moved to another Session. A mismatched proposal asks for a fresh proposal; an oversized brief asks for a shorter one, including a brief over the 12,000-character proposal limit and one the Task document cannot hold (413, about 5,400 characters of plain text). The accepted brief is a replaceable revision candidate; a full immutable revision ledger no longer prevents seeding ([freeze policy](../decisions/revision-evidence-freeze-policy.md)). When the Task was created without its brief, the card offers **Open Task**. A transient seed failure retains the Task and shows a recoverable acceptance error; retry reuses the source identity and never overwrites a populated document. Shaping instructions use model context, leaving
+agent shapes a proposal, and its card shows everything that goes into the Task; a
+long first step shows two lines and **Show all**. Only **Create Task** on the card accepts the brief
+and links the chat without assigning an Agent or execution Session. The person stays in the chat and the card becomes **Task created** with **Open Task**. **Not now** folds it to one line, remembered on that device; nothing is sent to the agent. The Goal sentence is the description; the complete accepted markdown seeds the shared Task document through its authorized human edit path. Acceptance also clears shaping mode when the conversation has moved to another Session. A mismatched proposal asks for a fresh proposal; an oversized brief asks for a shorter one, including a brief over the 12,000-character proposal limit and one the Task document cannot hold (413, about 5,400 characters of plain text). The accepted brief is a replaceable revision candidate; a full immutable revision ledger no longer prevents seeding ([freeze policy](../decisions/revision-evidence-freeze-policy.md)). When the Task was created without its brief, the card offers **Open Task**. A transient seed failure retains the Task and shows a recoverable acceptance error; retry reuses the source identity and never overwrites a populated document. Shaping instructions use model context, leaving
 the person's idea as the visible message. The answer/input **Add to Task**
-picker offers **New Task from this** even with an empty Task catalog.
+picker offers **Make this a Task** even with an empty Task catalog.
 
 In a chat, **Browse all conversations** opens the saved conversation list
 with rename and delete actions. Choose a saved chat to open its transcript

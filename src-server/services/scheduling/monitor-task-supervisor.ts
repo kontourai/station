@@ -25,6 +25,8 @@ type MonitorSession = {
   initialTurnId?: string;
   /** Pre-existing turns on a persistent thread excluded from this run's budget. */
   ignoreTurnIds?: ReadonlySet<string>;
+  /** In a chat that was there before, only what follows the run's own turn. */
+  ownTurnOnly?: boolean;
   /** Latest canonical terminal event for this Task's observed turns. */
   terminalAt?: number;
   terminalTurnId?: string;
@@ -37,7 +39,7 @@ type MonitorSession = {
 
 type TaskBudget = Pick<
   MonitorSession,
-  'sessionId' | 'initialTurnId' | 'deadlineAt' | 'limits'
+  'sessionId' | 'initialTurnId' | 'deadlineAt' | 'limits' | 'ownTurnOnly'
 >;
 
 /** Why the supervisor interrupted a turn. */
@@ -97,6 +99,7 @@ export class MonitorTaskTurnSupervisor {
     signal: AbortSignal;
     initialTurnId?: string;
     ignoreTurnIds?: ReadonlySet<string>;
+    ownTurnOnly?: boolean;
     onInitialTurnStarted: MonitorSession['onInitialTurnStarted'];
   }): void {
     const current = this.sessions.get(input.sessionId);
@@ -145,9 +148,26 @@ export class MonitorTaskTurnSupervisor {
    * pauses for it and supervises the Session; otherwise undefined.
    */
   personWait(sessionId: string, now = Date.now()): PersonWait | undefined {
-    if (!this.options.personWait || !this.sessions.has(sessionId))
-      return undefined;
-    return foldPersonWait(this.options.listEvents(sessionId), now);
+    const session = this.sessions.get(sessionId);
+    if (!this.options.personWait || !session) return undefined;
+    return foldPersonWait(this.runEvents(session), now);
+  }
+
+  /** A chat's own earlier waits are not the run's. */
+  private runEvents(
+    session: Pick<
+      MonitorSession,
+      'sessionId' | 'initialTurnId' | 'ownTurnOnly'
+    >,
+  ): readonly CanonicalRuntimeEvent[] {
+    const events = this.options.listEvents(session.sessionId);
+    if (!session.ownTurnOnly) return events;
+    const first = events.findIndex(
+      (event) =>
+        event.method === 'turn.started' &&
+        event.turnId === session.initialTurnId,
+    );
+    return first < 0 ? [] : events.slice(first);
   }
 
   /**
@@ -338,11 +358,11 @@ export class MonitorTaskTurnSupervisor {
 
   /** A waiting step has no armed Session. Its working clock stopped when the wait opened. */
   budgetReached(session: TaskBudget, at: number): boolean {
-    const events = this.options.listEvents(session.sessionId);
+    const events = this.runEvents(session);
     const wait = this.options.personWait
       ? foldPersonWait(events, at)
       : undefined;
-    const usage = foldUsageEvents(this.taskEvents(session, events));
+    const usage = foldUsageEvents(this.taskEvents(session, [...events]));
     return (
       (wait?.waitingSince === undefined &&
         at >= session.deadlineAt + (wait?.waitedMs ?? 0)) ||

@@ -1541,6 +1541,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     keptNewChatTextFor,
     reserveNewChatText,
     takeNewChatBoundStart,
+    onDraftFirstSend,
     reportNewChatDraft,
     newChatDraftHasContent,
     setShowNewChatModal,
@@ -5301,7 +5302,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             group: 'chat' as const,
             label: activeSession?.taskShaping
               ? 'Stop shaping this Task'
-              : 'New Task from this',
+              : 'Make this a Task',
             onSelect: turnIntoTask,
           },
         ]
@@ -5310,7 +5311,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             {
               key: 'turn-into-task',
               group: 'chat' as const,
-              label: 'New Task from this',
+              label: 'Make this a Task',
               disabled: true,
               disabledReason: automationHeldReason,
               onSelect: () => {},
@@ -7247,7 +7248,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       onTurnIntoTask: turnIntoTask,
                       turnIntoTaskLabel: activeSession?.taskShaping
                         ? 'Stop shaping this Task'
-                        : 'New Task from this',
+                        : 'Make this a Task',
                       onOpenConversation: requestOpenConversation,
                       onOpenInbox: mobileInboxShown
                         ? undefined
@@ -7669,6 +7670,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   startBindingInvalid:
                                     newChatRequest?.bindingInvalid === true,
                                   onBoundStart: newChatRequest?.onBoundStart,
+                                  onFirstSend: onDraftFirstSend,
                                   startRefusal: newChatRequest?.startRefusal,
                                   onDraftChange: reportNewChatDraft,
                                   onProjectChosen: moveDraftToProject,
@@ -7693,9 +7695,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     // A start held for a sign-in: the first send carries the
                                     // account (and namespace) that was signed in to, and the
                                     // runtime refuses it if its own selection differs.
-                                    const boundVerdict = newChatRequest?.binding
-                                      ? takeNewChatBoundStart()
-                                      : undefined;
+                                    const boundVerdict =
+                                      takeNewChatBoundStart();
                                     if (sessionId && newChatRequest?.binding)
                                       updateChat(sessionId, {
                                         expectedCredential: {

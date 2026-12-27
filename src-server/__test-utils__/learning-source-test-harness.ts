@@ -130,6 +130,7 @@ export async function createLearningSourceFixture(
       bootstrapVoiceAgent: async () => {},
       resolveVectorDbProvider: noop,
       resolveEmbeddingProvider: noop,
+      tasks: () => [],
     },
     {
       createStorageAdapter: () => persistence,

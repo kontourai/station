@@ -65,6 +65,27 @@ function copyFileCapped(
   }
 }
 
+/**
+ * Whether GitHub shows that no Stable release has come out: its latest release
+ * is one of Station (v1.2.3) from the first Stable on, and a package before.
+ * No answer, or an odd one, proves nothing and is false.
+ */
+export async function stableNeverReleased(
+  releasesPage: string,
+  timeoutMs = 30_000,
+): Promise<boolean> {
+  try {
+    const { status, url } = await fetch(`${releasesPage}/latest`, {
+      method: 'HEAD',
+      redirect: 'follow',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return status === 200 && !/\/releases\/tag\/v\d/.test(url);
+  } catch {
+    return false;
+  }
+}
+
 /** No complete answer arrived: the connection failed or broke off. */
 export class DownloadConnectionFailed extends Error {}
 

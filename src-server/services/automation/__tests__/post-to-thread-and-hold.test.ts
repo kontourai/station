@@ -8,6 +8,7 @@ import { createAutomationActionsRuntime } from '../../../runtime/automation-acti
 import type { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
+import type { ThreadInboxDelivery } from '../../orchestration/thread-inbox.js';
 import {
   type AutomationChatHoldPorts,
   createAutomationChatHold,
@@ -621,6 +622,7 @@ describe('post-to-thread action + closeOn + human-promoted hold lift', () => {
     });
     const eventBus = new EventBus();
     const interruptedSessions: string[] = [];
+    const submitted: Parameters<ThreadInboxDelivery['submit']>[0][] = [];
     const askRecordedSessions: string[] = [];
     const markedUntrusted: string[] = [];
     const eventsByThread = new Map<
@@ -748,7 +750,10 @@ describe('post-to-thread action + closeOn + human-promoted hold lift', () => {
       },
       eventBus,
       inbox: () => ({
-        submit: () => ({ outcome: 'queued' as const, entry: {} as never }),
+        submit: (entry) => {
+          submitted.push(entry);
+          return { outcome: 'queued' as const, entry: {} as never };
+        },
         entry: () => ({ state: 'queued' }) as never,
       }),
       logger: { warn: () => undefined } as never,
@@ -822,7 +827,7 @@ describe('post-to-thread action + closeOn + human-promoted hold lift', () => {
     expect(interruptedSessions).toEqual([]);
     expect(askRecordedSessions).toContain('thread-budget');
 
-    // Now the NEW post-to-thread turn starts and spends 1,500 tokens (> 1,000 maxTokens)
+    // Now the chat gives it its turn, which spends 1,500 tokens (> 1,000 maxTokens)
     const startedEvent = {
       method: 'turn.started',
       threadId: 'thread-budget',
@@ -839,10 +844,23 @@ describe('post-to-thread action + closeOn + human-promoted hold lift', () => {
       totalTokens: 1500,
       createdAt: new Date(NOW + 2_000).toISOString(),
     };
-    eventsByThread
-      .get('thread-budget')!
-      .push({ payload: startedEvent }, { payload: usageEvent });
-    eventBus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, { event: startedEvent });
+    await runtime.runPlacement(
+      { ...submitted.at(-1)!, threadId: 'thread-budget' },
+      async () => {
+        eventsByThread
+          .get('thread-budget')!
+          .push({ payload: startedEvent }, { payload: usageEvent });
+        eventBus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, {
+          event: startedEvent,
+        });
+        return {
+          outcome: 'started',
+          conversationId: 'thread-budget',
+          sessionId: 'thread-budget',
+          turnId: 'turn-post-1',
+        };
+      },
+    );
     eventBus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, { event: usageEvent });
     expect(interruptedSessions).toEqual(['thread-budget']);
 

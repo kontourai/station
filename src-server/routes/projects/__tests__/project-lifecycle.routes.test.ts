@@ -362,6 +362,19 @@ describe('Delete', () => {
     );
   });
 
+  test('says when a failed update left a copy, without its place', async () => {
+    const { app, home } = await harness();
+    const olderCopies = async () =>
+      (await json(await app.request('/atlas/deletion-preview'))).data.keeps
+        .olderCopies;
+    const kept = join(home, 'service', 'kept-data', 'an-update');
+    await mkdir(kept, { recursive: true });
+    await writeFile(join(kept, 'record.json'), '{}');
+    expect(await olderCopies()).toBe(false);
+    await mkdir(join(kept, 'earlier'));
+    expect(await olderCopies()).toBe('somewhere');
+  });
+
   test.each([
     ['its own checkout', 'atlas'],
     ['the checkout of another Project', 'pier'],
@@ -622,6 +635,7 @@ describe('Delete', () => {
         automations: null,
         agents: 0,
         checkout: false,
+        olderCopies: false,
         knowledgeLibraries: [],
       },
       guests: [],

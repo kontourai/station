@@ -98,6 +98,7 @@ import { ProjectService } from '../../projects/project-service.js';
 import { createTaskBriefSource } from '../../projects/task-brief-source.js';
 import { composeTaskDispatcher } from '../../projects/task-dispatch-composition.js';
 import { TaskGraphService } from '../../projects/task-graph-service.js';
+import { AUTOMATION_PERSON_WAIT_CEILING_MS } from '../../scheduling/person-wait.js';
 import { GitHubWorkItemObserver } from '../../work-item-providers/github-work-item-observer.js';
 import {
   automationEpisodeKey,
@@ -453,7 +454,7 @@ async function world(
         {
           projectId: options.grantProject ?? projects.listProjects()[0]!.id,
           agentId: FIXTURE_TASK_AGENT,
-          actions: ['dispatch-task'],
+          actions: ['dispatch-task', 'post-to-thread'],
         },
       ],
     })
@@ -7917,4 +7918,188 @@ test('the operator can assign a team only behind the steps preview and cannot en
       return { action };
     }),
   ).rejects.toThrow(/Keep the team assignment/);
+});
+
+/** A chat somebody works in, and a rule that writes into it. */
+async function chatWithRule(
+  options: { working?: boolean; maxWallRuntimeMs?: number } = {},
+) {
+  const w = await world();
+  const chat = 'somebodys-chat';
+  await w.service.dispatch({
+    type: 'startSession',
+    input: { threadId: chat, provider: w.adapter.provider, cwd: w.home },
+  });
+  if (options.working) {
+    await say(w, chat, 'a long piece of my own work');
+    await vi.waitFor(() => expect(w.service.hasActiveTurn(chat)).toBe(true));
+  }
+  const rule = await w.store.createRule({
+    ...QUALIFICATION_RULE,
+    episode: undefined,
+    name: 'writes in my chat',
+    sourceId: w.source.id,
+    action: {
+      kind: 'post-to-thread',
+      projectId: 'project',
+      agentId: FIXTURE_TASK_AGENT,
+      threadId: chat,
+      instructions: 'Look at the failure.',
+      budget: {
+        maxTurns: 1,
+        maxTokens: 20000,
+        maxWallRuntimeMs: options.maxWallRuntimeMs ?? MINUTE,
+      },
+    },
+  });
+  await setRuleMode(w, rule.id, 'live');
+  await setRuleMode(w, w.rule.id, 'off');
+  await w.previews.setEnabled('github-automation-actions', true);
+  const interrupts = vi.spyOn(w.service, 'interruptTurn');
+  w.intake(laterFailure(w));
+  await w.runtime.tick();
+  const { intentId } = w.ledger
+    .listActionIntents({ actionKinds: ['post-to-thread'] })
+    .find((intent) => intent.ruleId === rule.id)!;
+  const run = () => w.ledger.readIntent(intentId);
+  const sent = () => w.adapter.sends.map(({ input }) => input.split('\n')[0]);
+  const end = async (n: number) => {
+    w.adapter.events.push({
+      method: 'turn.completed',
+      eventId: `chat-end-${n}`,
+      provider: w.adapter.provider,
+      threadId: chat,
+      turnId: `turn-${n}`,
+      createdAt: new Date().toISOString(),
+      finishReason: 'stop',
+      invocationId: w.adapter.sends[n - 1]?.invocationId,
+    } as CanonicalRuntimeEvent);
+    await vi.waitFor(() =>
+      expect(
+        w.eventStore
+          .listEvents(chat)
+          .some(({ payload }) => payload.eventId === `chat-end-${n}`),
+      ).toBe(true),
+    );
+  };
+  return { w, chat, rule, interrupts, run, sent, end };
+}
+const say = (w: World, threadId: string, input: string) =>
+  w.service.dispatch(
+    { type: 'sendTurn', input: { threadId, input } },
+    { clientOrigin: PERSON_ORIGIN },
+  );
+function slowClock() {
+  vi.useFakeTimers({
+    shouldAdvanceTime: true,
+    toFake: ['Date', 'setTimeout', 'clearTimeout'],
+  });
+  cleanup.unshift(async () => {
+    vi.useRealTimers();
+  });
+}
+
+test('a rule that writes in a chat never stops what somebody does there: its time starts with its own turn', async () => {
+  slowClock();
+  const { w, chat, interrupts, run, sent, end } = await chatWithRule({
+    working: true,
+  });
+  for (let minute = 0; minute < 5; minute += 1) {
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    await w.runtime.tick();
+  }
+  expect(interrupts).not.toHaveBeenCalled();
+  expect(sent()).toEqual(['a long piece of my own work']);
+
+  await end(1);
+  await vi.waitFor(() => expect(sent()).toHaveLength(2));
+  expect(sent()[1]).toBe('Look at the failure.');
+  await w.runtime.tick();
+  await vi.advanceTimersByTimeAsync(MINUTE / 2);
+  expect(interrupts).not.toHaveBeenCalled();
+  // Its own turn has the rule's limit, from when it began.
+  await vi.advanceTimersByTimeAsync(MINUTE);
+  expect(interrupts).toHaveBeenCalledWith(chat);
+  expect(run()?.state).toBe('running');
+});
+
+test.each(['off', 'deleted'] as const)(
+  'a rule %s while it waits for its turn touches nothing in the chat',
+  async (how) => {
+    const { w, chat, rule, interrupts, run, sent, end } = await chatWithRule({
+      working: true,
+    });
+    if (how === 'off') await setRuleMode(w, rule.id, 'off');
+    else {
+      const stored = JSON.parse(readFileSync(w.store.path, 'utf8'));
+      stored.rules = stored.rules.filter(
+        ({ id }: { id: string }) => id !== rule.id,
+      );
+      writeFileSync(w.store.path, JSON.stringify(stored), { mode: 0o600 });
+    }
+    await w.runtime.tick();
+    expect(run()).toMatchObject({ state: 'refused', reason: 'policy_changed' });
+    await end(1);
+    await say(w, chat, 'and on I go');
+    expect(sent()).toEqual(['a long piece of my own work', 'and on I go']);
+    expect(interrupts).not.toHaveBeenCalled();
+    expect(
+      w.eventStore
+        .listEvents(chat)
+        .filter(({ payload }) => JSON.stringify(payload).includes('blocked')),
+    ).toEqual([]);
+  },
+);
+
+test('a rule that never got its turn says so once what it is about is old', async () => {
+  slowClock();
+  const { w, interrupts, run, sent } = await chatWithRule({ working: true });
+  await vi.advanceTimersByTimeAsync(73 * 60 * MINUTE);
+  await w.runtime.tick();
+  expect(run()).toMatchObject({ state: 'refused', reason: 'no_turn' });
+  expect(sent()).toHaveLength(1);
+  expect(interrupts).not.toHaveBeenCalled();
+});
+
+test('what the chat does after the rule’s turn is not the rule’s, also before the next tick', async () => {
+  const { w, chat, rule, interrupts, run, sent, end } = await chatWithRule();
+  await vi.waitFor(() => expect(sent()).toHaveLength(1));
+  await end(1);
+  // A result somebody waited for, delivered by Station itself.
+  await w.service.dispatch(
+    { type: 'sendTurn', input: { threadId: chat, input: 'your result' } },
+    { clientOrigin: INTERNAL_ORIGIN },
+  );
+  await setRuleMode(w, rule.id, 'off');
+  await w.runtime.tick();
+  expect(sent()).toEqual(['Look at the failure.', 'your result']);
+  expect(interrupts).not.toHaveBeenCalled();
+  expect(run()?.state).toBe('completed');
+});
+
+test('the hours a person waited in their chat before don’t count for the rule', async () => {
+  slowClock();
+  const { w, chat, interrupts, run, sent, end } = await chatWithRule({
+    working: true,
+  });
+  const asks = (method: string, more: object) =>
+    w.adapter.events.push({
+      method,
+      eventId: `${method}-early`,
+      provider: w.adapter.provider,
+      threadId: chat,
+      turnId: 'turn-1',
+      requestId: 'early',
+      createdAt: new Date().toISOString(),
+      ...more,
+    } as unknown as CanonicalRuntimeEvent);
+  asks('request.opened', { requestType: 'approval', title: 'Run a command' });
+  await vi.advanceTimersByTimeAsync(AUTOMATION_PERSON_WAIT_CEILING_MS + MINUTE);
+  asks('request.resolved', { status: 'approved' });
+  await end(1);
+  await vi.waitFor(() => expect(sent()).toHaveLength(2));
+  await w.runtime.tick();
+  expect(interrupts).not.toHaveBeenCalled();
+  expect(run()).toMatchObject({ state: 'running' });
+  expect(run()?.reason).toBeUndefined();
 });

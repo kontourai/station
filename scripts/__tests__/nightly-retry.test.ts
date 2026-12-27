@@ -248,28 +248,70 @@ describe('the Nightly job that decides', () => {
     );
   });
 
-  it('never runs after a person cancelled, nor on a night without trouble', () => {
+  it('never runs after a person cancelled, and decides every other night', () => {
     const runs = (
       results: string[],
       attempt = '1',
       cancelled = false,
       gate = 'success',
+      ref = 'refs/heads/main',
     ) =>
       evaluate(job.if, {
         results,
         needs: { 'test-gate': { result: gate } },
-        github: { ref: 'refs/heads/main', run_attempt: attempt },
+        github: { ref, run_attempt: attempt },
         cancelled: () => cancelled,
       });
     expect(runs(['success', 'cancelled'])).toBe(true);
     expect(runs(['success', 'failure', 'skipped'])).toBe(true);
+    expect(runs(['success', 'cancelled'], '2')).toBe(true);
+    // A quiet night decides too, and the script answers "no job was lost".
+    expect(runs(['success', 'skipped'])).toBe(true);
     expect(runs(['success', 'cancelled'], '1', true)).toBe(false);
     expect(runs(['success', 'cancelled'], '2', true)).toBe(false);
-    expect(runs(['success', 'skipped'])).toBe(false);
-    expect(runs(['success', 'skipped'], '2')).toBe(true);
+    expect(
+      runs(['success', 'cancelled'], '1', false, 'success', 'refs/heads/x'),
+    ).toBe(false);
     // Without a passed source gate no build was started, so none was lost.
     for (const gate of ['failure', 'cancelled', 'skipped'])
       expect(runs([gate, 'skipped'], '1', false, gate)).toBe(false);
+  });
+
+  it('decides a first attempt whose callers report nothing wrong', () => {
+    // Runs 51775184807 and 51794216854 (2026-12-25) each lost the macOS, the
+    // iOS and the darwin-arm64 server jobs to runners GitHub never provided.
+    // The jobs that call those workflows reported neither a failure nor a
+    // cancellation, so a condition on their results skipped this job.
+    const lostNight = [ran(CLI), lost(MAC), lost(IOS), lost(SERVER_MAC), self];
+    expect(
+      evaluate(job.if, {
+        results: lostNight.map(() => 'success'),
+        needs: { 'test-gate': { result: 'success' } },
+        github: { ref: 'refs/heads/main', run_attempt: '1' },
+        cancelled: () => false,
+      }),
+    ).toBe(true);
+    const withoutStage = (name: string) => name.replace(/^\d · /, '');
+    expect(
+      decideNightlyRetry({ jobs: lostNight, attempt: 1, paused: false }),
+    ).toEqual({
+      retry: true,
+      reason: `Retrying once: GitHub never started ${[MAC, IOS, SERVER_MAC].map(withoutStage).join(', ')}.`,
+    });
+  });
+
+  it('writes what the callers concluded before it decides', () => {
+    const step = job.steps?.find((candidate) => candidate.id === 'decide');
+    expect(step?.env?.CALLER_RESULTS).toBe(
+      `\${{ format('native-stage={0} portable-nightly={1} native-cohort={2} nightly-cli={3}', needs['native-stage'].result, needs['portable-nightly'].result, needs['native-cohort'].result, needs['nightly-cli'].result) }}`,
+    );
+    const run = step?.run ?? '';
+    const summary = run.indexOf(
+      'echo "Jobs that call other workflows concluded: $CALLER_RESULTS" >> "$GITHUB_STEP_SUMMARY"',
+    );
+    const decision = run.lastIndexOf('node scripts/nightly-retry.mjs');
+    expect(summary).toBeGreaterThan(0);
+    expect(summary).toBeLessThan(decision);
   });
 
   it('leaves the artifact only when it asks for a retry', () => {

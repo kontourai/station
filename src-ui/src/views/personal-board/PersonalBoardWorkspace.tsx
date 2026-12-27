@@ -213,6 +213,7 @@ function BoardWorkspace({
         {(edit || (!document.definition && !document.proposal)) &&
           (projects.isError ? (
             <ErrorState
+              className="page-frame__body-inset"
               variant="compact"
               title="Could not load Projects"
               action={

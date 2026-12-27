@@ -1,0 +1,7 @@
+{
+  "revision": "f0796ede1eb096530f3a21cc93cc3ed4f499b3a4",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"schedule.spec.ts now finds the way back to the list in the top bar, where a computer shows it. What the matrix says it covers (saves, time zone, add, edit, duplicate, run, pause and resume from the row menu, list order) is unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule.spec.ts"]}
+  ]
+}

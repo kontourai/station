@@ -63,6 +63,7 @@ import { execFileSyncBounded } from './bounded-capture.mjs';
 import {
   acquireTypecheckSlot,
   liveSlotClaim,
+  prepareSlotDirectory,
 } from './typecheck-host-slots.mjs';
 
 export const HEAVY_CHECK_HELD_ENV = 'STATION_HEAVY_CHECK_SLOT_HELD';
@@ -143,6 +144,16 @@ function resolveHeavyCheckSlotDirectory({
   if (env[DIR_ENV]) return env[DIR_ENV];
   if (platform === 'win32') return join(tmpdir, 'station-heavy-check-slots');
   return `/tmp/station-heavy-check-slots-${uid}`;
+}
+
+// The default and named sibling queues coordinate starts, even when they
+// have different caps. Private fixture directories form independent pools.
+function startPacing(dir, host) {
+  if ((host?.platform ?? process.platform) !== 'darwin') return undefined;
+  const base = host?.sharedRoot ?? resolveHeavyCheckSlotDirectory({ env: {} });
+  if (dir !== base && !dir.startsWith(`${base}-`)) return undefined;
+  prepareSlotDirectory(base, { pool: HEAVY_CHECK_POOL });
+  return { dir: join(base, 'starts'), gapMs: 20_000 };
 }
 
 // macOS reports NORMAL=1, WARN=2 and CRITICAL=4. Free bytes alone
@@ -405,7 +416,7 @@ function admittedWithoutSlot({
  *   lookupBirth?: (pid: number) => string | null,
  *   log?: (message: string) => void,
  *   announceBypass?: boolean,
- *   host?: { platform?: NodeJS.Platform, cpus?: number, load?: () => number, memoryPressure?: () => number },
+ *   host?: { platform?: NodeJS.Platform, sharedRoot?: string, cpus?: number, load?: () => number, memoryPressure?: () => number },
  * } & Record<string, unknown>} [options] Remaining options pass through to `acquireTypecheckSlot` (test seams).
  * @returns {Promise<{ index: number, dir: string, slots: number, reentrant: boolean, skipped: boolean, release: () => void }>}
  */
@@ -452,6 +463,7 @@ export async function acquireHeavyCheckSlot({
     pool: HEAVY_CHECK_POOL,
     observeAtLeast: MAX_DEFAULT_SLOTS,
     admissionBlock: pressureCheck(env, host),
+    pacing: startPacing(dir, host),
     fifo: true,
     arrival: resolveArrival(env),
     log,
