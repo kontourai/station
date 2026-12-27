@@ -47,6 +47,24 @@ export function isStationAgentIdentity(slug?: string | null): boolean {
   return slug === STATION_AGENT_ID;
 }
 
+interface AgentOrigin {
+  engineDefault?: boolean;
+  provenance?: { origin: string };
+}
+
+/** Detection marks an engine row even once the registry has written its file. */
+export function isEngineProvenanceAgent(agent: AgentOrigin): boolean {
+  return (
+    agent.engineDefault === true ||
+    agent.provenance?.origin === 'engine-detection'
+  );
+}
+
+/** An authored agent can share an app’s name or be its execution default. */
+export function isCodingApp(agent: AgentOrigin & { slug: string }): boolean {
+  return !isStationAgentIdentity(agent.slug) && isEngineProvenanceAgent(agent);
+}
+
 export class ReservedStationIdentityError extends Error {
   readonly code = 'STATION_ID_RESERVED';
 

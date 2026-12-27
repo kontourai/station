@@ -17,6 +17,12 @@ An absent Codex tier leaves the session's speed unchanged on continuation;
 `serviceTier: null` explicitly clears it. Legacy `fastMode: false` supplies no
 override. Catalog defaults describe the model, not local CLI configuration.
 
+`isCodingApp` in [agent-identity.ts](../../packages/contracts/src/agent-identity.ts)
+identifies detected coding apps before and after Station writes an agent
+file. An authored agent can share an app’s name or serve as the default
+for an engine. Neither makes it a coding app. Station’s own agent is
+always separate.
+
 A `ModelOption` can carry `catalogRoute` when the engine reports separate
 provider and model IDs. Compact labels use the route's display name or model ID
 and can show the provider as secondary detail. Selection uses the exact

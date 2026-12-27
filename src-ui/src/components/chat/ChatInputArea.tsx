@@ -1,6 +1,7 @@
 import type { ChatSendMode } from '@kontourai/station-contracts/account-preferences';
 import {
   type EngineId,
+  isCodingApp,
   parseEngineId,
 } from '@kontourai/station-contracts/agent-identity';
 import type {
@@ -2309,6 +2310,9 @@ function ChatInputAreaContent({
       models: baseModels,
     },
   ];
+  const currentEntry = entries.find((entry) => entry.slug === currentAgentSlug);
+  const commandEntries =
+    currentEntry && isCodingApp(currentEntry) ? [currentEntry] : entries;
   const selectedModel = baseModels.find(
     (entry) =>
       entry.id === (currentModel || agentDefaultModel) &&
@@ -2891,7 +2895,7 @@ function ChatInputAreaContent({
                 listboxId={menuListboxId}
                 keyboardController={menuKeyboardController}
                 onActiveDescendantChange={setMenuActiveDescendant}
-                models={entries.flatMap((entry) =>
+                models={commandEntries.flatMap((entry) =>
                   entry.models.map((route) => ({
                     ...route,
                     agentSlug: entry.slug,
