@@ -24,7 +24,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
  * at any other mutation — reject instead of approve, a diff-comment delete,
  * a hand-rolled `useMutation` — fails here.
  *
- * It drives the real `NotificationsPage`, not `AttentionCard` in isolation:
+ * It drives the real `InboxPage`, not `AttentionCard` in isolation:
  * the item has to survive the page's pending filter and its section
  * rendering to reach a button at all.
  */
@@ -45,7 +45,12 @@ vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [] }),
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
+// What is running has its own tests (`WorkingNow.test.tsx`).
+vi.mock('../views/home/useHomeViewModel', () => ({
+  useHomeViewModel: () => ({ workItems: [], workFacts: new Map() }),
+}));
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk')>()),
   // The page's For you section (#4799): this reader has no mentions.
   usePersonNotificationsQuery: () => ({
     data: [],
@@ -54,7 +59,13 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useMarkPersonNotificationReadMutation: () => ({ mutateAsync: vi.fn() }),
   useNotificationsQuery: () => ({ data: [], error: null, isLoading: false }),
-  useAttentionQuery: () => ({ data: attention, isLoading: false }),
+  useAttentionQuery: () => ({
+    data: attention,
+    isLoading: false,
+    refetch: vi.fn(async () => undefined),
+  }),
+  useSchedulerJobs: () => ({ data: [], isPending: false, isLoading: false }),
+  useConversationInventoryQuery: () => ({ data: [] }),
   useDevicePresentation: () => undefined,
   useFeaturePreviewsQuery: () => ({ data: snoozePreviews }),
   useSnoozeAttentionItemMutation: () => ({
@@ -124,7 +135,7 @@ vi.mock('../contexts/NavigationContext', () => ({
 }));
 
 import { ACKNOWLEDGE_ATTENTION_ACTION } from '../components/attention/notificationRowActions';
-import { NotificationsPage } from '../pages/NotificationsPage';
+import { InboxPage } from '../pages/inbox/InboxPage';
 
 const now = '2026-09-13T12:00:00.000Z';
 
@@ -167,7 +178,7 @@ function gateReviewItem(): GateReviewAttentionItem {
 function renderPage() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <NotificationsPage />
+      <InboxPage onNavigate={vi.fn()} />
     </QueryClientProvider>,
   );
 }

@@ -143,7 +143,6 @@ export function AttentionCard({
   pendingPairingCount = 1,
   context = [],
   menuItems,
-  onMarkDone,
   onOpen,
   confirmedDecision,
   onDecisionConfirmed,
@@ -163,12 +162,6 @@ export function AttentionCard({
    * visible dismiss exactly as it was.
    */
   menuItems?: readonly RowMenuItem[];
-  /**
-   * The inbox page's Mark done, which holds the write behind an Undo and
-   * also marks done the notifications this row stands for. Absent, the menu
-   * writes at once.
-   */
-  onMarkDone?: (item: AttentionItem) => void;
   onOpen?: () => void;
   confirmedDecision?: string;
   onDecisionConfirmed?: (
@@ -217,8 +210,7 @@ export function AttentionCard({
             id: 'dismiss',
             label: ACKNOWLEDGE_ATTENTION_ACTION.label,
             disabled: acknowledge.isPending,
-            onSelect: () =>
-              onMarkDone ? onMarkDone(item) : acknowledge.mutate(item.id),
+            onSelect: () => acknowledge.mutate(item.id),
           },
         ]
       : [];

@@ -4,9 +4,10 @@ import {
   readAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { expect, test } from 'vitest';
 import { inboxColumns } from '../../../pages/inbox/useInboxColumns';
-import { inboxLists, linkedRequest } from '../inbox-lists';
+import { countNeeds, inboxLists, linkedRequest } from '../inbox-lists';
 
 const at = (minute: number) =>
   `2026-12-23T10:${String(minute).padStart(2, '0')}:00.000Z`;
@@ -70,6 +71,50 @@ test('requests lead, then what failed; finished work is apart', () => {
     'done',
     'stopped',
   ]);
+});
+
+test('an automation with an entry of its own is not listed a second time', () => {
+  const job = (name: string) =>
+    ({
+      id: name,
+      name,
+      provider: 'builtin',
+      enabled: true,
+      lastRun: at(1),
+      lastStatus: 'failed',
+    }) as unknown as SchedulerJob;
+  const stopped = {
+    ...failedChat,
+    id: 'automation-stopped:1',
+    kind: 'automation-stopped',
+    source: { jobName: 'nightly', jobId: '1' },
+  } as AttentionItem;
+  const lists = inboxLists([stopped], [], true, [
+    job('nightly'),
+    job('weekly'),
+  ]);
+  expect(needs(lists)).toEqual([
+    'automation-stopped:1',
+    'automation:builtin:weekly',
+  ]);
+  expect(countNeeds(lists.needsYou)).toBe(2);
+});
+
+test('the heading counts like the bell: one restart is one, a stored notice none', () => {
+  const cutOff = (id: string) =>
+    ({
+      ...failedChat,
+      id,
+      source: { threadId: id },
+      restart: 'r1',
+    }) as AttentionItem;
+  const lists = inboxLists(
+    [cutOff('a'), cutOff('b'), approval('a1')],
+    [update('old', 'turn-failed', { metadata: { threadId: 'gone' } })],
+    true,
+  );
+  expect(lists.needsYou).toHaveLength(4);
+  expect(countNeeds(lists.needsYou)).toBe(2);
 });
 
 test('an entry of an unknown kind stands with what needs the person', () => {

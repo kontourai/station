@@ -1131,24 +1131,24 @@
       "src-ui/src/views/project-page/ProjectRoomCoordinator.css"
     ],
     "notifications-for-you-dark-desktop": [
-      "src-ui/src/pages/NotificationsPage.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.css"
+      "src-ui/src/pages/inbox/InboxPage.tsx",
+      "src-ui/src/pages/inbox/InboxExtras.tsx",
+      "src-ui/src/pages/inbox/InboxPage.css"
     ],
     "notifications-for-you-dark-mobile": [
-      "src-ui/src/pages/NotificationsPage.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.css"
+      "src-ui/src/pages/inbox/InboxPage.tsx",
+      "src-ui/src/pages/inbox/InboxExtras.tsx",
+      "src-ui/src/pages/inbox/InboxPage.css"
     ],
     "notifications-for-you-light-desktop": [
-      "src-ui/src/pages/NotificationsPage.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.css"
+      "src-ui/src/pages/inbox/InboxPage.tsx",
+      "src-ui/src/pages/inbox/InboxExtras.tsx",
+      "src-ui/src/pages/inbox/InboxPage.css"
     ],
     "notifications-for-you-light-mobile": [
-      "src-ui/src/pages/NotificationsPage.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.css"
+      "src-ui/src/pages/inbox/InboxPage.tsx",
+      "src-ui/src/pages/inbox/InboxExtras.tsx",
+      "src-ui/src/pages/inbox/InboxPage.css"
     ],
     "room-keyboard-dark-desktop": [
       "src-ui/src/views/project-page/ProjectRoom.tsx"

@@ -1,5 +1,6 @@
 import {
   type AttentionItem,
+  automationsNeedingPerson,
   isAttentionRequest,
   isNeedsYouAttentionItem,
   isPendingAttentionItem,
@@ -7,10 +8,7 @@ import {
 } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type { Notification } from '@kontourai/station-contracts/notification';
-import {
-  automationNeedsPerson,
-  type SchedulerJob,
-} from '@kontourai/station-contracts/scheduler';
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { finishedAt } from '../needs/finished-result';
 import { failedTurnPairs } from './failed-turn-pairs';
 import { type InboxUpdate, inboxUpdates } from './inbox-updates';
@@ -101,7 +99,7 @@ export function inboxLists(
         key: `${update.kind}:${update.id}`,
         item: { kind: 'update' as const, update },
       })),
-      ...(jobs ?? []).filter(automationNeedsPerson).map((job) => ({
+      ...automationsNeedingPerson(jobs ?? [], items).map((job) => ({
         key: `automation:${job.provider}:${job.name}`,
         item: { kind: 'automation' as const, job },
       })),
@@ -130,6 +128,21 @@ export function inboxLists(
       : [],
     snoozedNotifications: stored.filter(deferred),
   };
+}
+
+/**
+ * How many things these rows are, as the bell counts them: all that one
+ * restart cut off is one, and a stored notice stands in the list uncounted.
+ */
+export function countNeeds(rows: readonly KeyedRow<NeedsYouEntry>[]): number {
+  return new Set(
+    rows.flatMap(({ key, item }) => {
+      if (item.kind !== 'update') return [key];
+      return item.update.kind === 'attention'
+        ? [item.update.item.restart ?? key]
+        : [];
+    }),
+  ).size;
 }
 
 const metadataSlug = (item: Notification) => {

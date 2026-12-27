@@ -350,12 +350,7 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
         'tests/helpers/station-shell-fixtures.ts',
         'src-ui/src/components/attention/',
         'src-ui/src/components/notifications/',
-        'src-ui/src/pages/NotificationInbox.css',
-        'src-ui/src/pages/NotificationInbox.tsx',
-        'src-ui/src/pages/NotificationsPage.css',
-        'src-ui/src/pages/NotificationsPage.tsx',
-        'src-ui/src/pages/notificationHistoryFilters.ts',
-        'src-ui/src/pages/notificationRows.ts',
+        'src-ui/src/pages/inbox/',
         // Shared approval and alert parts these surfaces draw.
         'src-ui/src/components/ActionOverflowMenu.css',
         'src-ui/src/components/ActionOverflowMenu.tsx',

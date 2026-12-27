@@ -231,9 +231,6 @@
       "shadow-literal": 3,
       "heavy-weight": 1
     },
-    "src-ui/src/components/notifications/PersonMentionsSection.css": {
-      "heavy-weight": 2
-    },
     "src-ui/src/components/page-frame/page-frame.css": {
       "radius-literal": 2
     },
@@ -322,9 +319,6 @@
     "src-ui/src/pages/AppearancePage.css": {
       "shadow-literal": 9,
       "radius-literal": 6
-    },
-    "src-ui/src/pages/NotificationsPage.css": {
-      "radius-literal": 1
     },
     "src-ui/src/pages/ProfilePage.css": {
       "radius-literal": 3

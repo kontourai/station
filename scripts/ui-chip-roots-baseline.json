@@ -176,10 +176,6 @@
     "src-ui/src/live-surface/LiveSurfaceCanvas.css": {
       "live-surface-controls__chip": 1
     },
-    "src-ui/src/pages/NotificationsPage.css": {
-      "notifications-page__category-chip": 1,
-      "notifications-page__chip-row": 1
-    },
     "src-ui/src/pages/ProfilePage.css": {
       "profile-badge": 1,
       "profile-badge-primary": 1,

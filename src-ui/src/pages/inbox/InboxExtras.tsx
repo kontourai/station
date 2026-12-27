@@ -16,7 +16,7 @@ import type {
   InboxUpdate,
   useInboxUpdateCompletion,
 } from '../../components/notifications/inbox-updates';
-import { usePersonMentions } from '../../components/notifications/PersonMentionsSection';
+import { usePersonMentions } from '../../components/notifications/person-mentions';
 import {
   formatSnoozeUntil,
   type useInboxSnooze,

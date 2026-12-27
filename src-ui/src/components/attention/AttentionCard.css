@@ -8,7 +8,7 @@
  * at the mercy of unrelated cross-chunk CSS load order). Co-located with the
  * component so its styling loads wherever `<AttentionCard>` is used, not
  * only when the Notifications page's own lazy-loaded chunk has been visited
- * (archive#1170: SessionsView renders this without a NotificationsPage
+ * (archive#1170: SessionsView renders this without an Inbox page
  * visit first).
  */
 .attention-item {

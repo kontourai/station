@@ -2,8 +2,8 @@ import { type AttentionItem } from '@kontourai/station-contracts/attention';
 import { useSchedulerJobs } from '@kontourai/station-sdk';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AttentionCard } from '../../components/attention/AttentionCard';
-import { unavailableSourcesNotice } from '../../components/attention/AttentionSection';
 import { PluginProposalAttentionActions } from '../../components/attention/PluginProposalAttentionActions';
+import { unavailableSourcesNotice } from '../../components/attention/UnavailableAttentionSources';
 import {
   AttentionDraftContext,
   type AttentionEditState,
@@ -32,6 +32,7 @@ import {
 } from '../../components/notifications/held-rows';
 import { InboxUpdateRows } from '../../components/notifications/InboxUpdateRows';
 import {
+  countNeeds,
   entryProject,
   finishedProject,
   inboxLists,
@@ -69,13 +70,11 @@ import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useKeepTrying } from '../../hooks/useKeepTrying';
 import { useOutboundQueueSnapshot } from '../../hooks/useOutboundQueueSnapshot';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { rowBelongsToStation } from '../../lib/outboundQueue';
 import type { NavigationView } from '../../types';
 import { isPendingPairingRequest } from '../../utils/attention';
 import { useHomeViewModel } from '../../views/home/useHomeViewModel';
-import { LazyWorkMap } from '../../views/work-follow-up/LazyWorkMap';
 import { type DetailEntry, InboxDetail } from './InboxDetail';
 import { EarlierFailures, ForYou, SnoozedEntries } from './InboxExtras';
 import { readRememberedProject, rememberProject } from './remembered-project';
@@ -144,7 +143,6 @@ function Inbox({
   const { projects } = useProjects();
   const mobile = useIsMobile();
   const contextFor = useInboxContext();
-  const flags = useSurfaceVisibilityFlags();
   const snooze = useInboxSnooze();
   const completion = useInboxUpdateCompletion(inbox, useMarkChatOpened());
   const { ref, columns } = useInboxColumns();
@@ -239,14 +237,14 @@ function Inbox({
   ]);
   const inProject = (slug: string | undefined) =>
     !project || (slug ?? NO_PROJECT) === project;
-  const needsRows = needs.rows.filter(
+  const listed = (row: (typeof lists.needsYou)[number]) =>
     // An exact link shows its request whatever the filter hides.
-    (row) => row.key === linked || inProject(entryProject(row.item)),
-  );
+    (row.key === linked || inProject(entryProject(row.item))) &&
+    // Mark done is the person's own press, so that row leaves at once.
+    !(row.item.kind === 'update' && completion.phase(row.item.update));
+  const needsRows = needs.rows.filter(listed);
   const trouble = needsRows.flatMap(({ item }) =>
-    item.kind === 'update' && !completion.phase(item.update)
-      ? [item.update]
-      : [],
+    item.kind === 'update' ? [item.update] : [],
   );
   // Sent or discarded here, so it leaves at once.
   const unsent = needsRows.flatMap(({ item, gone }) =>
@@ -279,11 +277,7 @@ function Inbox({
   // needs the person. A choice stays while its row does, whatever arrives.
   const beside = columns === 3;
   const selectable = new Map<string, DetailEntry>([
-    ...needsRows
-      .filter(
-        ({ item }) => item.kind !== 'update' || !completion.phase(item.update),
-      )
-      .map(({ key, item }) => [key, item] as const),
+    ...needsRows.map(({ key, item }) => [key, item] as const),
     ...finishedRows.map(
       ({ key, item }) => [key, { kind: 'finished', item }] as const,
     ),
@@ -318,9 +312,12 @@ function Inbox({
       name="needs"
       title="Needs you"
       count={
-        needsRows.filter(
-          ({ gone, key }) => !gone && !(link.revived && key === linked),
-        ).length + needs.waiting || undefined
+        // The bell's number, with what waits behind "Show new" in it.
+        countNeeds(
+          lists.needsYou.filter(
+            (row) => listed(row) && !(link.revived && row.key === linked),
+          ),
+        ) || undefined
       }
       waiting={needs.waiting}
       onShowNew={needs.showNew}
@@ -586,8 +583,6 @@ function Inbox({
       <DiscardModal />
       <div className="inbox-page__column" ref={finishedColumn}>
         {finished}
-        {/* Until "All work" has a page of its own, the map stays reachable. */}
-        {flags.has('work-follow-up') && <LazyWorkMap />}
       </div>
     </div>
   );
