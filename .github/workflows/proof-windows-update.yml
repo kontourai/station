@@ -80,6 +80,35 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: cargo test --manifest-path src-desktop/Cargo.toml --lib -- --test-threads=4
+  rust-main:
+    name: The same tests on main, once
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, ref: b30ed8eb478759876881153c27d6c809dc16a09f }
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: { install: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
+      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { workspaces: src-desktop, key: windows-nightly-x64, save-if: false }
+      - run: npm run dependencies:ci
+      - name: Compile
+        shell: pwsh
+        run: |
+          node scripts/prepare-desktop-rust-resources.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'staging failed' }
+          New-Item -ItemType Directory -Force dist-ui | Out-Null
+          if (-not (Test-Path dist-ui/index.html)) { Set-Content dist-ui/index.html '<!doctype html><title>stub</title>' }
+          cargo test --manifest-path src-desktop/Cargo.toml --lib --no-run
+          if ($LASTEXITCODE -ne 0) { throw 'does not compile' }
+      - name: Everything else, for comparison
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: cargo test --manifest-path src-desktop/Cargo.toml --lib -- --test-threads=4
   first-start:
     name: First start, ${{ matrix.part }}
     needs: build
