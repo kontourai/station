@@ -378,6 +378,12 @@
 
     "scripts/__tests__/selection-accuracy.test.ts",
 
+    "scripts/gallery-shards.mjs",
+
+    "scripts/__tests__/gallery-shards.test.ts",
+
+    "scripts/gallery-ui-findings.mjs",
+
     ".github/workflows/main-guardian.yml",
 
     "scripts/main-guardian-incident.mjs"

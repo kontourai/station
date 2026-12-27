@@ -1,0 +1,89 @@
+{
+  "revision": "42f72bb6e82320def2161f4b3e1b09289038baaf",
+
+  "notes": [
+    {"path":"README.md","note":"Read its telemetry and privacy links. The linked policy now says that measurements carry no Project name.","inputs":["README.md","docs/privacy-policy.md","src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/architecture.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reread the monitoring review passage: registration, delayed identity and refused export did not change.","inputs":["docs/architecture/abstraction-review.md","docs/guides/monitoring.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name; the skill discovery measurements say project or global instead of a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/architecture/module-map.md","src-server/services/agents/skill-service.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Only measurement labels changed: the skill discovery measurements say project or global instead of a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/architecture/modules/plugins.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/design/channel-home-authority.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/design/connections-onboarding.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/design/event-content-spill.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/design/harness-conduit-alignment.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/design/notification-delivery.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/design/orchestration-decomposition-map.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/design/portable-project-identity.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name; the skill discovery measurements say project or global instead of a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/guides/agent-configuration.md","src-server/services/agents/skill-service.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name; the skill discovery measurements say project or global instead of a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/guides/connections.md","src-server/services/agents/skill-service.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reread the request record section and the Project and skill rows against every call site that names a Project in a measurement. The rest of the guide was not reread.","inputs":["docs/guides/monitoring.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Only measurement labels changed: the skill discovery measurements say project or global instead of a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/guides/plugins.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name; the skill discovery measurements say project or global instead of a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/guides/self-configuring-agent.md","src-server/services/agents/skill-service.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/learn/walkthroughs.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Regenerated from the inventory. Reread the OpenTelemetry row against the measurement call sites.","inputs":["docs/privacy-policy.md","src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Only measurement labels changed: the skill discovery measurements say project or global instead of a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/reference/agent-plugins.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name; the skill discovery measurements say project or global instead of a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/agents/skill-service.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name; the skill discovery measurements say project or global instead of a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/reference/api.md","src-server/services/agents/skill-service.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/reference/config.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/reference/contracts.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/reference/env-vars.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Regenerated from the inventory. Reread the OpenTelemetry row; its store classification was not reassessed.","inputs":["docs/reference/play-data-safety.md","src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name; the skill discovery measurements say project or global instead of a Project name; the Project measurements no longer carry a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/reference/sdk.md","src-server/services/agents/skill-service.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/projects/project-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/reference/session-api.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Only measurement labels changed: the skill discovery measurements say project or global instead of a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/reference/skill-experiences.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name; the skill discovery measurements say project or global instead of a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/reference/station-docs.md","src-server/services/agents/skill-service.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/reference/usage-telemetry.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Read its privacy policy reference. It still holds.","inputs":["docs/user/concepts.md","docs/privacy-policy.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name; the Project measurements no longer carry a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/user/getting-started.md","src-server/services/orchestration/orchestration-service.ts","src-server/services/projects/project-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Only measurement labels changed: the time measurement of the session list no longer carries a Project name. Searched this page for those measurements: none is described here.","inputs":["docs/user/workspace-checkpoints.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Only measurement labels changed: the skill discovery measurements say project or global instead of a Project name. Searched this page for those measurements: none is described here.","inputs":["examples/self-configuring-agent/README.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"This change adds no visible output: the time measurement of the session list no longer carries a Project name. The picture still holds; it was not taken again.","inputs":["docs/learn/media/inspect-request.png","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"This change adds no visible output: the time measurement of the session list no longer carries a Project name. The picture still holds; it was not taken again.","inputs":["docs/learn/media/inspect-request.webm","src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

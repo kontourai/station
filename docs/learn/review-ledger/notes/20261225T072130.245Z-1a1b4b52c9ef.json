@@ -1,0 +1,7 @@
+{
+  "revision": "059cb3ee9823dea742e69c20a30e0ceae332266e",
+
+  "notes": [
+    {"path":"docs/design/acp-chat-architecture.md","note":"A historical proposal that sends the reader to the current ACP guide. The guide gained one paragraph about starting npm's programs on Windows; the pointer still holds.","inputs":["docs/design/acp-chat-architecture.md","docs/guides/acp.md"]}
+  ]
+}

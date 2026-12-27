@@ -14,8 +14,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useCodingChangesQuery: () => mocks.changes,
-  useGitCommitMutation: () => ({
-    mutate: mocks.mutate,
+  useGitCommitMutation: (
+    _location: unknown,
+    config: { onSuccess: () => void },
+  ) => ({
+    mutate: (commit: unknown, answer: unknown) =>
+      mocks.mutate(commit, answer, config),
     isPending: false,
     error: null,
     ...mocks.commit,
@@ -38,14 +42,18 @@ const FILES: CodingChangedFile[] = [
   { path: '.env', change: 'new', staged: false, concern: 'environment file' },
 ];
 
-function show(files = FILES, revision: string | null = REVISION) {
+function show(
+  files = FILES,
+  revision: string | null = REVISION,
+  workingDir = '/repo',
+) {
   mocks.changes = {
     data: { diff: '', files, revision },
     isLoading: false,
     isError: false,
   };
   const props = {
-    location: { projectSlug: 'acme', workingDir: '/repo' },
+    location: { projectSlug: 'acme', workingDir },
     disabled: false,
     onStart: vi.fn(),
     onEdit: vi.fn(),
@@ -120,6 +128,8 @@ describe('CommitChooser', () => {
         revision: REVISION,
         paths: ['src/api/bookings.ts', 'docs/reply.md'],
       },
+      // What this view does with the answer, and what still happens without it.
+      expect.anything(),
       expect.anything(),
     );
   });
@@ -334,6 +344,42 @@ describe('CommitChooser', () => {
     again();
     expect(box(/bookings/).checked).toBe(false);
     expect(box(/weather/).checked).toBe(true);
+  });
+
+  test('a half-written message and the ticks belong to their folder, and are there again on the way back', () => {
+    const main = show();
+    write('Round the tides');
+    fireEvent.click(box(/bookings/));
+    main.unmount();
+    const message = () =>
+      (screen.getByLabelText('Commit message') as HTMLInputElement).value;
+    const copy = show(FILES, REVISION, '/copies/chat-1');
+    expect(message()).toBe('');
+    expect(box(/bookings/).checked).toBe(true);
+    write('Fix page two');
+    copy.unmount();
+    show();
+    expect(message()).toBe('Round the tides');
+    expect(box(/bookings/).checked).toBe(false);
+  });
+
+  test('a commit that finishes after the person went to another folder still clears its own message, and only that', () => {
+    const copy = show(FILES, REVISION, '/copies/chat-1');
+    write('Fix page two');
+    fireEvent.click(commitButton());
+    const { onSuccess } = mocks.mutate.mock.calls[0]![2] as {
+      onSuccess: () => void;
+    };
+    copy.unmount();
+    const main = show();
+    write('Round the tides');
+    act(() => onSuccess());
+    const message = () =>
+      (screen.getByLabelText('Commit message') as HTMLInputElement).value;
+    expect(message()).toBe('Round the tides');
+    main.unmount();
+    show(FILES, REVISION, '/copies/chat-1');
+    expect(message()).toBe('');
   });
 
   test('a secret ticked for one commit starts unticked for the next', () => {

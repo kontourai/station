@@ -1,0 +1,19 @@
+{
+  "revision": "eaadbebc4970ffc5ddde0f7b0adfd28c7d2b1e13",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the new queue limits against the hook sequence, test commands, qualification guidance and scoped agent instructions. Admission may pause before claiming a slot. The covered checks, labels, evidence and caller responsibilities remain the same.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Reviewed the new queue limits against the hook sequence, test commands, qualification guidance and scoped agent instructions. Admission may pause before claiming a slot. The covered checks, labels, evidence and caller responsibilities remain the same.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the new queue limits against the hook sequence, test commands, qualification guidance and scoped agent instructions. Admission may pause before claiming a slot. The covered checks, labels, evidence and caller responsibilities remain the same.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Reviewed the new queue limits against the hook sequence, test commands, qualification guidance and scoped agent instructions. Admission may pause before claiming a slot. The covered checks, labels, evidence and caller responsibilities remain the same.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the new queue limits against the hook sequence, test commands, qualification guidance and scoped agent instructions. Admission may pause before claiming a slot. The covered checks, labels, evidence and caller responsibilities remain the same.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the new queue limits against the hook sequence, test commands, qualification guidance and scoped agent instructions. Admission may pause before claiming a slot. The covered checks, labels, evidence and caller responsibilities remain the same.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the new queue limits against the hook sequence, test commands, qualification guidance and scoped agent instructions. Admission may pause before claiming a slot. The covered checks, labels, evidence and caller responsibilities remain the same.","inputs":["docs/guides/testing.md"]}
+  ]
+}

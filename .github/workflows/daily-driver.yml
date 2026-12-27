@@ -91,6 +91,7 @@ jobs:
           --spec=tests/monitoring-and-chrome.spec.ts
           --spec=tests/orchestration-recovery.spec.ts
           --spec=tests/chat-history-reopen.spec.ts
+          --spec=tests/left-panel.spec.ts
           --spec=tests/connect-reconnect-banner.spec.ts
           --spec=tests/paired-device-presentation.spec.ts
       - name: Check message delivery, draft recovery and Task restart
