@@ -141,8 +141,9 @@ without adding a model API key:
    engine** opens **Customize → Engines** when no agent is runnable. On Home, open the Agent/model control beside **Start**. Choose
    **Agent**, then **Codex**, write a request, and choose **Start**. You can start without a Project. The detected Codex Agent is
    enough; creating a custom Agent is optional.
-4. Choose **New Project** on Home. **Start empty** creates an empty
-   Station-managed directory when your workspace mode allows it. Choose
+4. Choose **New Project** on Home. **Start empty** makes an empty folder called
+   like the Project in **Station**, a folder in your home folder. The line under
+   **Name** shows where it goes, and **Change** picks another place. Choose
    **A folder** to use one already on the Station host: Station fills the name
    from the folder and says when it is a Git repository, on which branch and how
    many changes are uncommitted. Choose **Clone from Git** to clone a repository:

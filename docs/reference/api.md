@@ -691,7 +691,7 @@ in a channel (they stay, and are part of the chat count), and the people who
 lose access. It names copies on other Stations, which can't be deleted from
 here. `workRecords` says whether there are reviews, proposed changes or Factory
 runs. `keeps.checkout` is `repository`, `folder` for a folder without one, or
-`false`. `keeps.schedules` is how many schedules work in the Project without
+`false`, and `keeps.folder` says where that is. `keeps.schedules` is how many schedules work in the Project without
 belonging to it. `keeps.olderCopies` says whether a failed update left copies of
 older data that can still contain the Project: `in-updates` when Updates shows
 the asker where they are, `somewhere` when it doesn't, or `false`. `guests` lists folders of
@@ -986,7 +986,7 @@ with the operation in `data`.
 An attempt keeps a mark (`attempt.json`) from before the Project is made until it
 exists. If Station stops in between, the next start finishes that Project under
 its reserved ID, without a repeat. When a Project can't be made, at that start or
-in the first request, Station removes the empty workspace folder the attempt made
+in the first request, Station removes the empty folder the attempt made
 and then the request. It never removes a folder that was there before or that has
 something in it. The request then reads as absent (404): nothing was made, and
 the same UUID can be sent again.
@@ -1023,6 +1023,36 @@ also cover a selected starter when `starterLayoutId` (or explicit `null`) is
 retained with the creation request. That selection is metadata, not Project
 configuration. `GET /api/projects/creation-requests` reports `{available}` for
 the current caller, so other callers retain the ordinary creation path.
+
+### Where a new Project goes
+
+A Project that names no `workingDirectory` gets a new folder called like the
+Project, outside Station's own data. Station makes it in `parentDirectory`, or
+where the last one went, or in its own folder:
+
+| Station | Folder for Projects |
+| --- | --- |
+| The installed app, Nightly or service | `~/Station`, or `~/station-projects` when `~/Station` is somebody's repository |
+| Another instance on the same computer | `~/Station-<instance>` |
+| Station's container image | `<Station home>/workspaces`, on the data volume |
+| A data folder elsewhere | `<data folder>-projects` beside it, or `<Station home>/workspaces` when the data folder is a volume of its own |
+
+A name that is taken there gets a number (`harbor-map-2`); nothing is replaced.
+`copies` is kept for separate copies of repositories in Station's own folder.
+When Station makes its own folder, only its owner can open it; a folder that is
+there already, or that you choose, keeps its rights.
+
+`GET /api/projects/creation-requests?name=<name>&parent=<folder>` tells the
+operator in person beforehand, and makes nothing. An empty `parent` asks about
+Station's own folder. `data.folder` has `parent` and `folder`, `usual` with
+Station's own folder when `parent` is another one, `taken` when a folder with the plain name is already there, and
+`problem` when it can't be made: `missing-parent`, `not-writable` or
+`inside-station`. Another caller gets `{available: false}` and no paths. Creation
+decides again, so a name taken in between still gets the next free one.
+
+`parentDirectory` needs the same permission as `workingDirectory` (403 with
+`working-directory-not-granted`). It isn't stored on the Project. A place that
+can't be used is 400 and creates nothing.
 
 `POST /api/projects/:slug/layouts/apply` optionally accepts
 `{layoutId, creationRequestId, retryUncertain?}`. The creation request must name
@@ -1069,8 +1099,13 @@ authorize or perform a clone. Current operator admission is rechecked after
 provider calls and at response-body release.
 
 `POST /api/projects/repository-acquisitions` accepts
-`{requestId, sourceUrl, sourceRef?, subdirectory?}`. Retain the UUID `requestId` across uncertain
-responses. This host-local operation uses the operator's Git configuration;
+`{requestId, sourceUrl, sourceRef?, subdirectory?, projectName?, parentDirectory?}`. Retain the UUID `requestId` across uncertain
+responses. The clone lies in `parentDirectory`, or in
+[Station's folder for Projects](#where-a-new-project-goes), and is called like
+`projectName`, or else like the repository. Until it is ready it has the name
+`.station-clone-<requestId>-<attempt>` there; then it gets the first free name in
+one step, which never replaces anything. A place that can't be used is 400 and
+starts nothing. This host-local operation uses the operator's Git configuration;
 operator authority is required for every read and write. The operator can start,
 cancel, or retry from their own paired device or tailnet browser. Project route
 admission returns 404 to members. Agent-originated internal requests that reach
@@ -1137,18 +1172,21 @@ restart. `cleanup: 'pending'` records work for the next startup sweep.
 Cancellation and terminal publication share a cross-process lock.
 
 At startup an abandoned `acquiring` receipt becomes `failed` with
-`interrupted: true` and a fixed restart message. The sweep tries partial
+`interrupted: true` and a fixed restart message. If its clone was finished and
+already lay in its place, the receipt becomes `ready` instead and names that
+folder. The sweep tries partial
 checkout cleanup, pending cleanup, and unclaimed checkouts from older cancelled
 acquisitions. A verified checkout, a corrupt
 receipt and a record locked by a live process are kept.
 
 The request retains an explicit clone transport rather than deriving one from a
-canonical identity. Clone, remote read, commit resolution and detached checkout
-are bounded. The shared Git runner disables hooks. Before checkout, acquisition
+canonical identity. Clone, remote read, commit resolution and checkout
+are bounded. The checkout is on `sourceRef` when that is a branch, or on the
+default branch, and follows the remote's. A tag is checked out without a branch. The shared Git runner disables hooks. Before checkout, acquisition
 refuses unsafe repository-local configuration and excludes system/global Git
 configuration so repository attributes cannot select installed filters. Clone
 transport still uses the operator's configured authentication.
-Ordinary failures retain their directories for diagnosis. Receipt publication failure
+A clone that fails is removed at once. Receipt publication failure
 preserves uncertainty; inspect the operation before retrying. These endpoints do
 not create a Project, install dependencies, authorize setup or promise that a
 previously acquired directory remains unchanged.

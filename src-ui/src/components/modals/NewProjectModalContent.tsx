@@ -26,6 +26,7 @@ import {
   NewProjectEnvironmentPicker,
   NewProjectIdentityField,
 } from './NewProjectFormFields';
+import { NewProjectPlace } from './NewProjectPlace';
 import { NewProjectSourceChoice } from './NewProjectSourceChoice';
 import { NewProjectSteps } from './NewProjectSteps';
 
@@ -64,16 +65,37 @@ function NewProjectModalHeader({
   );
 }
 
+const NAME_NOTICE_ID = 'new-project-name-notice';
+
+/** A Project has this name: known beforehand, or said by the Station. */
+function nameIsTaken({ namesake, submission }: NewProjectModalState) {
+  return (
+    !submission.hasCreatedProject &&
+    !submission.hasRecoveryIntent &&
+    (namesake !== undefined || Boolean(submission.nameConflict))
+  );
+}
+
+/** Certain, so that Create could only fail. */
+function nameIsRefused(state: NewProjectModalState) {
+  return (
+    nameIsTaken(state) &&
+    (state.namesakeConfirmed || Boolean(state.submission.nameConflict))
+  );
+}
+
 function NewProjectIdentityInput({
   state,
   inputRef,
   hint,
+  onUseFolder,
 }: {
   state: NewProjectModalState;
   inputRef: RefObject<HTMLInputElement | null>;
   hint: string;
+  onUseFolder?: (path: string) => void;
 }) {
-  const { draft, iconCandidates, nameAdvisory, submission } = state;
+  const { draft, iconCandidates, place, submission } = state;
   return (
     <NewProjectIdentityField
       inputRef={inputRef}
@@ -82,13 +104,9 @@ function NewProjectIdentityInput({
       iconDisabled={draft.iconDisabled}
       name={draft.name}
       derivedName={draft.derivedName}
-      derived={draft.source !== 'empty' && !draft.nameTouched}
       nameConflict={submission.nameConflict}
-      nameAdvisory={
-        submission.hasCreatedProject || submission.hasRecoveryIntent
-          ? undefined
-          : nameAdvisory
-      }
+      nameNoticeId={nameIsTaken(state) ? NAME_NOTICE_ID : undefined}
+      nameRefused={nameIsRefused(state)}
       showIconChoices={draft.showIconChoices}
       iconCandidatesFetching={iconCandidates.isFetching}
       onIconChange={(icon, disabled) => {
@@ -102,8 +120,17 @@ function NewProjectIdentityInput({
       onToggleIconChoices={() =>
         draft.setShowIconChoices(!draft.showIconChoices)
       }
-      hint={hint}
-    />
+      hint={place ? undefined : hint}
+    >
+      {place && (
+        <NewProjectPlace
+          state={state}
+          place={place}
+          nameTaken={nameIsTaken(state)}
+          onUseFolder={onUseFolder}
+        />
+      )}
+    </NewProjectIdentityField>
   );
 }
 
@@ -225,13 +252,24 @@ function NewProjectDetails({
   offerFolder: boolean;
   nameRef: RefObject<HTMLInputElement | null>;
 }) {
-  const { draft, submission } = state;
-  // A phone shrinks the choices to icon tiles once the person has chosen one.
-  const [picked, setPicked] = useState(false);
+  const { draft } = state;
   const source = draft.source;
   const hint = draft.nameTouched ? NAME_HINTS.empty : NAME_HINTS[source];
   const identity = (
-    <NewProjectIdentityInput state={state} inputRef={nameRef} hint={hint} />
+    <NewProjectIdentityInput
+      state={state}
+      inputRef={nameRef}
+      hint={hint}
+      onUseFolder={
+        offerFolder
+          ? (path) => {
+              choose('folder');
+              draft.setFolderPath(path);
+              draft.setDirectory(path);
+            }
+          : undefined
+      }
+    />
   );
 
   // A source this client cannot use is not the source: a restored or
@@ -254,20 +292,17 @@ function NewProjectDetails({
       (next === 'clone' && !cloneUsable)
     )
       return;
-    setPicked(true);
     moveTo(state, clone, next);
   }
 
   return (
     <>
-      {source === 'empty' && identity}
       {(folderUsable || cloneUsable) && (
         <NewProjectSourceChoice
           value={source}
           stationName={stationName}
           offerFolder={folderUsable}
           offerClone={cloneUsable}
-          compact={picked}
           onChange={choose}
         />
       )}
@@ -282,15 +317,12 @@ function NewProjectDetails({
           onUseFolder={folderUsable ? () => choose('folder') : undefined}
         />
       )}
-      {source !== 'empty' && identity}
+      {identity}
       <NewProjectMoreOptions
         state={state}
         clone={clone}
         stationName={stationName}
       />
-      {submission.error && (
-        <div className="new-project-modal__error">{submission.error}</div>
-      )}
     </>
   );
 }
@@ -323,6 +355,14 @@ function NewProjectForm({
     (!draft.normalizedDirectory || draft.folder.state === 'missing');
   const needsUrl = cloning && !draft.cloneUrl.trim();
   const confirmedFailure = clone?.failure?.nothingCreated;
+  // Whatever kept the Project from being made is said at the button; only a
+  // folder that was typed says it at its own field.
+  const problem =
+    sourceError ??
+    submission.error ??
+    (draft.source === 'folder'
+      ? null
+      : (submission.directoryError ?? submission.directoryNotice));
 
   const hint =
     clone?.notice ||
@@ -336,28 +376,49 @@ function NewProjectForm({
           ? ''
           : 'Opens ready to chat, with a Tasks board');
 
+  // Create was pressed before the Station said where the Project goes: it goes
+  // on by itself with the answer, or stays when that place can't be used.
+  const [pressed, setPressed] = useState(false);
+  const [silent, setSilent] = useState(false);
+  function create() {
+    if (cloning && clone) clone.create();
+    else void submit({ preventDefault() {} });
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one press goes on once, when the answer is there.
+  useEffect(() => {
+    if (!state.placeUnanswered) setSilent(false);
+    if (!pressed) return;
+    if (!state.placeUnanswered) {
+      setPressed(false);
+      if (canSubmit) create();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setPressed(false);
+      setSilent(true);
+    }, ANSWER_MS);
+    return () => window.clearTimeout(timer);
+  }, [pressed, state.placeUnanswered]);
+  const busy = submission.submitting || pressed;
+
   return (
     <form
       className="new-project-modal__form"
       noValidate
       onSubmit={(event) => {
-        if (needsFolder || needsUrl || submission.submitting) {
-          event.preventDefault();
+        event.preventDefault();
+        if (needsFolder || needsUrl || busy) return;
+        // A malformed address is said at once, without asking anything.
+        if (state.placeUnanswered && !(cloning && clone?.malformedUrl)) {
+          setSilent(false);
+          setPressed(true);
           return;
         }
-        if (cloning && clone) {
-          event.preventDefault();
-          clone.create();
-          return;
-        }
-        void submit(event);
+        create();
       }}
     >
       <div className="new-project-modal__draft-scroll">
-        <fieldset
-          className="new-project-modal__draft-fields"
-          disabled={submission.submitting}
-        >
+        <fieldset className="new-project-modal__draft-fields" disabled={busy}>
           <NewProjectDetails
             nameRef={nameRef}
             state={state}
@@ -367,17 +428,42 @@ function NewProjectForm({
             offerFolder={offerFolder}
           />
         </fieldset>
-        {sourceError && (
-          <ErrorState variant="compact" mark="glyph" title={sourceError} />
-        )}
       </div>
+      {problem && <ErrorState variant="compact" mark="glyph" title={problem} />}
       <ResponsiveSurfaceActions className="new-project-modal__actions">
-        {hint && (
+        {silent ? (
+          <p
+            className="new-project-modal__hint new-project-modal__hint--failed"
+            role="alert"
+          >
+            Station didn't answer. Try again.
+          </p>
+        ) : nameIsTaken(state) && !clone?.notice && !clone?.failure ? (
+          <p
+            className={`new-project-modal__hint new-project-modal__namesake${
+              nameIsRefused(state) ? ' new-project-modal__hint--failed' : ''
+            }`}
+            id={NAME_NOTICE_ID}
+            role="status"
+          >
+            {/* The name stands in its field: said again only if it's written differently. */}
+            {state.namesake === undefined ||
+            state.namesake.toLowerCase() ===
+              draft.resolvedName.toLowerCase() ? (
+              'You already have a Project with this name.'
+            ) : (
+              <>
+                You already have a Project called{' '}
+                <span title={state.namesake}>{state.namesake}.</span>
+              </>
+            )}
+          </p>
+        ) : (
           <p
             className="new-project-modal__hint"
             role={clone?.notice ? 'status' : undefined}
           >
-            {!clone?.notice && !clone?.failure && (
+            {hint && !clone?.notice && !clone?.failure && (
               <InfoGlyph aria-hidden="true" />
             )}
             {hint}
@@ -391,7 +477,7 @@ function NewProjectForm({
         <Button
           type="submit"
           variant="primary"
-          pending={submission.submitting}
+          pending={busy}
           disabled={
             !(canSubmit || (cloning && clone?.malformedUrl)) ||
             needsFolder ||
@@ -405,6 +491,8 @@ function NewProjectForm({
   );
 }
 
+/** How long Create waits for where the Project goes before it says so. */
+const ANSWER_MS = 5_000;
 const KEEP_OPEN =
   'Keep this window open until setup finishes. If it closes early, New project offers to finish the setup next time.';
 const UNCONFIRMED = "Station couldn't confirm the project was created.";
@@ -436,10 +524,22 @@ function NewProjectFrame({
   const offerFolder = hasLocalStationForProfile(profile);
   const { draft, opensProject, submission } = state;
   const creationRecovery =
-    submission.hasRecoveryIntent || submission.hasCreatedProject;
-  const cloneRecovery = clone?.recovering && !creationRecovery;
-  const recovering = creationRecovery || cloneRecovery;
+    !submission.creating &&
+    (submission.hasRecoveryIntent || submission.hasCreatedProject);
   const record = clone?.acquisition.record;
+  // Another Project got the name meanwhile: back to the form, where it can be
+  // changed and the finished clone is used. It stays there while it is typed.
+  const [needsName, setNeedsName] = useState(false);
+  const nameLost =
+    clone?.recovering === true &&
+    record?.phase === 'ready' &&
+    nameIsRefused(state);
+  useEffect(() => {
+    if (nameLost) setNeedsName(true);
+  }, [nameLost]);
+  const cloneRecovery =
+    clone?.recovering && !creationRecovery && !nameLost && !needsName;
+  const recovering = creationRecovery || cloneRecovery;
   const recoveredName =
     submission.recovery.pending?.draft.name ??
     clone?.acquisition.restored.setup?.name;
@@ -454,8 +554,7 @@ function NewProjectFrame({
     !recovering &&
     (clone?.cloning || clone?.interrupted || creatingCloneProject);
   // A retained creation record can appear while the live clone is publishing its project.
-  const showLiveSteps =
-    liveSteps || (creatingCloneProject && !submission.hasCreatedProject);
+  const showLiveSteps = liveSteps || creatingCloneProject;
   const showRecovery = recovering && !showLiveSteps;
   const title = showRecovery
     ? recoveredName
@@ -622,12 +721,14 @@ function NewProjectFrame({
                 state={
                   submission.hasCreatedProject
                     ? 'done'
-                    : unavailable
-                      ? 'failed'
-                      : 'unknown'
+                    : submission.submitting
+                      ? 'running'
+                      : unavailable
+                        ? 'failed'
+                        : 'unknown'
                 }
                 detail={
-                  submission.hasCreatedProject
+                  submission.hasCreatedProject || submission.submitting
                     ? undefined
                     : unavailable
                       ? 'The original project is no longer available.'

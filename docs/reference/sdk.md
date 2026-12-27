@@ -3339,6 +3339,9 @@ Project. The returned `ProjectConfig.repositorySource` is historical,
 server-owned provenance. It does not authorize execution or replace the
 workspace checks when an Agent starts. See [repository acquisition](api.md#repository-acquisition).
 
+Without a `workingDirectory`, Station makes the folder. `parentDirectory` says where;
+it is not stored on the Project. See [where a new Project goes](api.md#where-a-new-project-goes).
+
 Operator callers may additionally supply `creationRequestId` and
 `starterLayoutId` (or `null`) to retain one exact create/setup intent. Query
 `GET /api/projects/creation-requests` for caller availability, then inspect the

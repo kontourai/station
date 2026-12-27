@@ -1,0 +1,13 @@
+{
+  "revision": "75bb287fdaa586d2ceb4ece22b9dfa3f399fe618",
+
+  "notes": [
+    {"path":"docs/design/portable-project-identity.md","note":"Finish setup keeps the name that was chosen before the window closed, and returns to the form when another Project has it by then. Read this page's words on Finish setup: it checks the retained clone and goes on with it, which is still so; none says the name is taken from the repository again.","inputs":["docs/design/portable-project-identity.md","src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Finish setup keeps the name that was chosen before the window closed, and returns to the form when another Project has it by then. Read this page's words on Finish setup: it checks the retained clone and goes on with it, which is still so; none says the name is taken from the repository again.","inputs":["docs/guides/connections.md","src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Finish setup keeps the name that was chosen before the window closed, and returns to the form when another Project has it by then. Read this page's words on Finish setup: it checks the retained clone and goes on with it, which is still so; none says the name is taken from the repository again.","inputs":["docs/guides/starter-work.md","src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Finish setup keeps the name that was chosen before the window closed, and returns to the form when another Project has it by then. Read this page's words on Finish setup: it checks the retained clone and goes on with it, which is still so; none says the name is taken from the repository again.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewProjectModalContent.tsx"]}
+  ]
+}
