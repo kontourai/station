@@ -1594,8 +1594,11 @@ gh workflow run browser-specs.yml -f branch=<branch> -f specs="task-first-home s
   **Not run, others needed the machines**, and is red so that it never looks like a
   pass: use **Re-run failed jobs** later.
 - **Result:** one line for each file: passed, failed with the first failure, skipped,
-  or did not finish. Pictures and traces of the failures are its artifacts for seven
-  days. It informs; nothing waits for it.
+  or did not finish. A part with a red file is red too, and the run's page names the
+  red files. Pictures and traces of the failures are its artifacts for seven days.
+  It informs; nothing waits for it.
+- **Title:** the branch and whether you selected specs. The names appear once the
+  plan has left out the private ones.
 - **Left out and only counted**, because the log is public: specs about access,
   sign-in or devices, those that pair two Stations, and those that need an account.
 
