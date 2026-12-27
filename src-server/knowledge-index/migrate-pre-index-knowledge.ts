@@ -21,6 +21,7 @@ import type {
   KnowledgeStoreProvider,
   KnowledgeStoreRoot,
 } from '@kontourai/station-contracts/knowledge-store';
+import { ProjectNotFoundError } from '../domain/project-file-transactions.js';
 import { knowledgeStoreRootPathForNamespace } from '../knowledge-store/namespace-compat.js';
 import {
   defaultKnowledgeStorageDir,
@@ -433,6 +434,10 @@ async function migratePreIndexKnowledgeUnguarded(
         chunksIndexed: outcome.chunksIndexed,
       });
     } catch (error) {
+      // Asked for one Project that was deleted: that is the answer, not a
+      // migration that failed.
+      if (options.projectSlug && error instanceof ProjectNotFoundError)
+        throw error;
       // Per-namespace try/catch (code-review MED-3): one namespace's failure must not
       // discard the report of namespaces that already migrated successfully earlier in
       // this same run.
