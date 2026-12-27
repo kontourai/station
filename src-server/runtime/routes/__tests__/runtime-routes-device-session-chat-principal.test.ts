@@ -52,11 +52,14 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PUBLIC_ANSWER_SHARE_VIEW_PATH } from '@kontourai/station-contracts/answer-share';
 import { ACCOUNT_AUTHENTICATION_FAILURE_HEADER } from '@kontourai/station-contracts/application-session';
@@ -1320,6 +1323,13 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       ownerDeviceStanding: true,
     });
     const id = randomUUID();
+    const place = realpathSync(mkdtempSync(join(tmpdir(), 'clone-place-')));
+    directories.push(place);
+    const attempt = (number: number) =>
+      join(place, `.station-clone-${id}-${number}`);
+    // Somebody's own folder that has just the name the next attempt would take.
+    mkdirSync(attempt(2));
+    writeFileSync(join(attempt(2), 'notes'), 'theirs');
     const folder = join(h.roomHomeDir, 'repository-acquisitions', id);
     const checkoutPath = join(folder, 'checkout-1');
     mkdirSync(checkoutPath, { recursive: true });
@@ -1330,6 +1340,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         request: {
           requestId: id,
           sourceUrl: join(h.roomHomeDir, 'missing-mirror'),
+          parentDirectory: place,
         },
         phase: 'failed',
         attempt: 1,
@@ -1365,18 +1376,21 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       const retried = await control('retry', operator);
       expect(retried.status, await retried.clone().text()).toBe(200);
       expect(await retried.json()).toMatchObject({
-        data: { phase: 'failed', attempt: 2 },
+        data: { phase: 'failed', attempt: 3, checkoutPath: attempt(3) },
       });
+      // A clone that failed leaves nothing where people look.
+      expect(readdirSync(place)).toEqual([basename(attempt(2))]);
 
-      const retryCheckout = join(folder, 'checkout-2');
-      mkdirSync(retryCheckout, { recursive: true });
-      writeFileSync(join(retryCheckout, 'partial'), 'fixture');
+      // One that Station couldn't remove then goes when it is canceled.
+      mkdirSync(attempt(3));
+      writeFileSync(join(attempt(3), 'partial'), 'fixture');
       const cancelled = await control('cancel', operator);
       expect(cancelled.status, await cancelled.clone().text()).toBe(200);
       expect(await cancelled.json()).toMatchObject({
-        data: { phase: 'cancelled', attempt: 2 },
+        data: { phase: 'cancelled', attempt: 3 },
       });
-      expect(existsSync(retryCheckout)).toBe(false);
+      expect(readdirSync(place)).toEqual([basename(attempt(2))]);
+      expect(readFileSync(join(attempt(2), 'notes'), 'utf8')).toBe('theirs');
     } finally {
       cancel.mockRestore();
       acquire.mockRestore();
