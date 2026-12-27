@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   type ACPEngineInstallRecipe,
   type EngineInstallOutputState,
+  type EngineInstallTerminalSetup,
   installRecipeForPlatform,
 } from '@kontourai/station-contracts/acp';
 import { BUILTIN_STATION_AGENT_MCP_SERVER_IDS } from '@kontourai/station-contracts/agent';
@@ -13,7 +14,9 @@ import { findEngineAgent } from '../../domain/agent-registry.js';
 import type { ConfigLoader } from '../../domain/config-loader.js';
 import {
   findCliBinaryAsync,
+  recaptureLoginShellPath,
   resolveAugmentedPath,
+  runCliCommand,
 } from '../../providers/auth/cli-auth.js';
 import { readNpmPrefix } from '../../providers/auth/npm-prefix.js';
 import { NATIVE_ENGINE_INSTALLS } from '../../providers/llm/native-engine-installs.js';
@@ -35,6 +38,10 @@ import {
   namesSameExecutable,
 } from '../../services/acp/acp-engine-descriptors.js';
 import { classifyInstallFailure } from '../../services/engines/install-failure.js';
+import {
+  createInstallerAttempts,
+  type InstallerAttempts,
+} from '../../services/engines/installer-attempts.js';
 import { buildInstallerEnvironment } from '../../services/engines/installer-environment.js';
 import {
   ENGINE_INSTALL_PROJECT_ID,
@@ -95,6 +102,49 @@ type InstallerRecord = Awaited<
   ReturnType<TerminalSessions<Request>['list']>
 >[number];
 
+/** What the read says about an installer that has ended. */
+type InstallerEnd = Pick<
+  EngineInstallTerminalSetup,
+  'failure' | 'installed' | 'output'
+>;
+
+/** The end of an installer's journal, and where the journal stands. */
+async function readInstallerTail(
+  terminals: TerminalSessions<Request>,
+  record: InstallerRecord,
+) {
+  const scope = {
+    projectId: record.projectId,
+    bindingKey: record.bindingKey,
+  };
+  const head = await terminals.readInternal(scope, record.terminalId, 0, 2048);
+  const tail = await terminals.readInternal(
+    scope,
+    record.terminalId,
+    Math.max(0, head.journal.lastSeq - INSTALLER_TAIL_RECORDS),
+    INSTALLER_TAIL_BYTES,
+  );
+  return { head: head.journal, tail: tail.journal };
+}
+
+/** How long a program gets to answer after an installer that ended badly. */
+const PROGRAM_ANSWER_MS = 15_000;
+
+/** The program is on this computer now, and answers when it is started. */
+async function programStarts(command: string): Promise<boolean> {
+  await recaptureLoginShellPath(undefined, { fresh: true });
+  const program = await findCliBinaryAsync(command);
+  if (!program) return false;
+  const answer = await runCliCommand(
+    program,
+    ['--version'],
+    undefined,
+    undefined,
+    { timeoutMs: PROGRAM_ANSWER_MS, killSignal: 'SIGKILL' },
+  );
+  return answer?.code === 0;
+}
+
 /**
  * What the installer printed that Station still holds, and why it ended badly
  * when it did. The text is read from the end of the terminal's journal. A
@@ -105,7 +155,7 @@ type InstallerRecord = Awaited<
 async function readInstallerOutput(
   terminals: TerminalSessions<Request>,
   record: InstallerRecord,
-) {
+): Promise<InstallerEnd> {
   if (record.status === 'starting' || record.status === 'running') return {};
   const ended =
     record.status === 'exited' && record.exitCode === 0 ? 'succeeded' : 'bad';
@@ -115,26 +165,11 @@ async function readInstallerOutput(
   let complete = true;
   let kept: EngineInstallOutputState = 'complete';
   try {
-    const scope = {
-      projectId: record.projectId,
-      bindingKey: record.bindingKey,
-    };
-    const head = await terminals.readInternal(
-      scope,
-      record.terminalId,
-      0,
-      2048,
-    );
-    if (head.journal.firstSeq > 1 || head.journal.reset) kept = 'truncated';
+    const { head, tail } = await readInstallerTail(terminals, record);
+    if (head.firstSeq > 1 || head.reset) kept = 'truncated';
     if (ended === 'bad') {
-      const tail = await terminals.readInternal(
-        scope,
-        record.terminalId,
-        Math.max(0, head.journal.lastSeq - INSTALLER_TAIL_RECORDS),
-        INSTALLER_TAIL_BYTES,
-      );
-      output = tail.journal.records.map((entry) => entry.data).join('');
-      complete = (tail.journal.records[0]?.seq ?? 1) === 1;
+      output = tail.records.map((entry) => entry.data).join('');
+      complete = (tail.records[0]?.seq ?? 1) === 1;
     }
   } catch {
     kept = 'unavailable';
@@ -230,8 +265,43 @@ export function createEngineSetupActionsRoutes(deps: {
   ) => Promise<boolean>;
   /** Where the installer's empty npm config lives. Default: under the home. */
   installerConfigDirectory?: string;
+  /** Watches installers and knows which began without their program. */
+  attempts?: InstallerAttempts;
+  /** Whether an engine's program is there and starts. */
+  programStarts?: (command: string) => Promise<boolean>;
 }) {
   const app = new Hono();
+  const attempts = deps.attempts ?? createInstallerAttempts();
+  const starts = deps.programStarts ?? programStarts;
+  /** Stops this installer if it comes to wait for an answer. */
+  function watchInstaller(
+    terminals: TerminalSessions<Request>,
+    record: InstallerRecord,
+  ) {
+    const { terminalId, operationId } = record;
+    if (!operationId) return;
+    const scope = {
+      projectId: record.projectId,
+      bindingKey: record.bindingKey,
+    };
+    attempts.watch({
+      terminalId,
+      progress: async () => {
+        const now = (await terminals.listInternal(record.projectId)).find(
+          (item) => item.terminalId === terminalId,
+        );
+        if (now?.status !== 'running' && now?.status !== 'starting')
+          return null;
+        const { head, tail } = await readInstallerTail(terminals, record);
+        return {
+          lastSeq: head.lastSeq,
+          tail: tail.records.map((entry) => entry.data).join(''),
+        };
+      },
+      stop: () =>
+        terminals.closeInternal(scope, terminalId, undefined, { operationId }),
+    });
+  }
   const queue = createKeyedSerialQueue();
   /** The Station operator: their own credential or one of their own devices. */
   function isOperator(c: Context) {
@@ -284,7 +354,19 @@ export function createEngineSetupActionsRoutes(deps: {
       return false;
     }
   }
-  function terminalView(record: InstallerRecord | undefined) {
+  /**
+   * A stopped installer has no exit code of its own: a terminal records one
+   * ended by a signal with code 0 beside the signal, and Windows has no
+   * signals. Read as it stands, that would be a good install.
+   */
+  function asEnded<T extends InstallerRecord | undefined>(record: T): T {
+    return record &&
+      (record.exitSignal || attempts.wasStopped(record.terminalId))
+      ? { ...record, exitCode: null }
+      : record;
+  }
+  function terminalView(retained: InstallerRecord | undefined) {
+    const record = asEnded(retained);
     return record
       ? {
           projectSlug: ENGINE_INSTALL_PROJECT_ID,
@@ -321,9 +403,20 @@ export function createEngineSetupActionsRoutes(deps: {
     const records = watching
       ? await terminals!.list(c.req.raw, installScope(found.entry.command))
       : [];
-    const latest = records.at(-1);
-    const read =
-      watching && latest ? await readInstallerOutput(terminals!, latest) : {};
+    const latest = asEnded(records.at(-1));
+    let read: InstallerEnd = {};
+    if (watching && latest) {
+      read = await readInstallerOutput(terminals!, latest);
+      if (latest.status === 'running' || latest.status === 'starting')
+        watchInstaller(terminals!, latest);
+      else if (
+        read.failure &&
+        (await attempts.installedAnyway(latest.terminalId, () =>
+          starts(found.entry.command),
+        ))
+      )
+        read = { output: read.output, installed: true };
+    }
     return c.json({
       success: true,
       data: {
@@ -494,6 +587,7 @@ export function createEngineSetupActionsRoutes(deps: {
           nodeExecutable: (await findCliBinaryAsync('npm')) ?? process.execPath,
         }),
       });
+      const absent = !(await findCliBinaryAsync(found.entry.command));
       let opened: Awaited<ReturnType<typeof terminals.openInternal>>;
       try {
         opened = await terminals.openInternal(
@@ -567,6 +661,8 @@ export function createEngineSetupActionsRoutes(deps: {
       const current = (await terminals.list(c.req.raw, scope)).find(
         (record) => record.terminalId === opened.terminalId,
       );
+      if (absent) attempts.startedWithoutProgram(opened.terminalId);
+      if (current) watchInstaller(terminals, current);
       return c.json({
         success: true,
         data: { terminal: terminalView(current) },
@@ -645,6 +741,7 @@ export function createEngineSetupActionsRoutes(deps: {
             },
             { operationId: target.data.operationId },
           );
+          attempts.noteStopped(selected.terminalId);
         } catch (error) {
           if (
             error instanceof Error &&

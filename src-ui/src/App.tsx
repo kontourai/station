@@ -53,7 +53,6 @@ import {
   StationDetailsHost,
   WorkspaceStationState,
 } from './components/notifications/StationConditions';
-import { ChatSidebarSlotsProvider } from './components/project-sidebar/chat-sidebar-slots';
 import { ProjectSidebar } from './components/project-sidebar/ProjectSidebar';
 import { Empty, ErrorState, useRetainedReadFailure } from './components/state';
 import { StationConnectionsProvider } from './connections/StationConnectionsContext';
@@ -1052,11 +1051,9 @@ function HomeRouteError({ onRetry }: { onRetry: () => void }) {
 function AppWithStationConnections(props: Parameters<typeof App>[0]) {
   return (
     <StationConnectionsProvider>
-      <ChatSidebarSlotsProvider>
-        <PluginWorkLanesHost>
-          <App {...props} />
-        </PluginWorkLanesHost>
-      </ChatSidebarSlotsProvider>
+      <PluginWorkLanesHost>
+        <App {...props} />
+      </PluginWorkLanesHost>
     </StationConnectionsProvider>
   );
 }

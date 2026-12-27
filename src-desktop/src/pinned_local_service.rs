@@ -2,11 +2,11 @@
 //! the pinned local listener (#6019, `docs/design/local-host-trust.md`).
 //!
 //! The app offers a running Station only when two things hold. The home's
-//! instance registry names exactly one service whose process is proven to be
-//! the one that registered (the birth check fails closed here, unlike the
-//! writer fence). And a TLS handshake pinned to the home's identity key
-//! succeeds, so a stale or reused entry, or a listener that is not this
-//! Station, is never offered.
+//! instance registry names exactly one running Station, a service or one that
+//! `station start` runs, whose process is proven to be the one that registered
+//! (the birth check fails closed here, unlike the writer fence). And a TLS
+//! handshake pinned to the home's identity key succeeds, so a stale or reused
+//! entry, or a listener that is not this Station, is never offered.
 //!
 //! Connecting is a person's action. It enrolls through [`pinned_host::enroll`],
 //! keeps the credential in the keychain with its pin and home beside it, and
@@ -85,11 +85,19 @@ impl NotOffered {
     }
 }
 
+/// A service, or what `station start` runs. Not this app's own sidecar.
+fn can_be_offered(entry: &RegistryInstanceEntry) -> bool {
+    matches!(
+        entry.instance_type.as_str(),
+        "service" | "inline" | "worktree"
+    )
+}
+
 fn live_services(entries: &[RegistryInstanceEntry]) -> Vec<&RegistryInstanceEntry> {
     entries
         .iter()
         .filter(|entry| {
-            entry.instance_type == "service" && entry.pid.is_some() && entry.pid_alive == Some(true)
+            can_be_offered(entry) && entry.pid.is_some() && entry.pid_alive == Some(true)
         })
         .collect()
 }
@@ -108,6 +116,10 @@ pub(crate) struct RefusalSubject {
     /// The services this home's registry names: the running ones, or when
     /// none runs, the installed ones.
     pub(crate) services: Vec<String>,
+    /// All of them were started with `station start`, so that is also the
+    /// command that stops and starts them.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) by_hand: bool,
 }
 
 pub(crate) fn refusal_subject(
@@ -125,6 +137,7 @@ pub(crate) fn refusal_subject(
         live
     };
     RefusalSubject {
+        by_hand: !named.is_empty() && named.iter().all(|entry| entry.instance_type != "service"),
         folder: home.display().to_string(),
         address: (reason == NotOffered::Host(PinnedHostFailure::IdentityMismatch))
             .then(|| pinned_host::resolve(home, None).ok())
@@ -826,6 +839,16 @@ mod tests {
         );
         let dead = [entry("service", Some(false), Some(false))];
         assert_eq!(assess_registry(Some(Ok(&dead))), Err(NotOffered::NoService));
+        // What `station start` runs, by the same proof.
+        for started in ["inline", "worktree"] {
+            let verified = [entry(started, Some(true), Some(true))];
+            assert_eq!(assess_registry(Some(Ok(&verified))), Ok(()));
+            let unproven = [entry(started, Some(true), Some(false))];
+            assert_eq!(
+                assess_registry(Some(Ok(&unproven))),
+                Err(NotOffered::UnverifiedService)
+            );
+        }
         let sidecar = [entry("sidecar", Some(true), Some(true))];
         assert_eq!(
             assess_registry(Some(Ok(&sidecar))),
@@ -868,6 +891,14 @@ mod tests {
         );
         // With none running, the installed one is the one to start.
         assert_eq!(services(&[named("nightly", false)]), ["nightly"]);
+
+        let by_hand = |entries: &[RegistryInstanceEntry]| {
+            refusal_subject(NotOffered::UnverifiedService, home.path(), entries).by_hand
+        };
+        let started = entry("inline", Some(true), Some(false));
+        assert!(by_hand(std::slice::from_ref(&started)));
+        assert!(!by_hand(&[started, named("nightly", true)]));
+        assert!(!by_hand(&[]));
 
         assert_eq!(
             refusal_subject(NotOffered::NoService, home.path(), &[]).folder,

@@ -37,6 +37,11 @@ function withFeedback<T>(
   }
 }
 
+/** The short name of its Project, for each review of a pull request. */
+export function reviewedProjects(home: string): string[] {
+  return withFeedback(home, (store) => store.reviewedProjects()) ?? [];
+}
+
 /** Whether there are reviews, proposed changes or Factory runs of a Project. */
 export function hasWorkRecords(
   home: string,

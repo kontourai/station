@@ -1,6 +1,8 @@
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type {
   ConversationOpenExecution,
   OrchestrationConversationEventWindow,
+  OrchestrationSessionSummary,
 } from '@kontourai/station-contracts/orchestration';
 import type { WorkspacePaneHostActionCatalog } from '@kontourai/station-contracts/workspace-pane-host-contribution';
 import { expect, type Page } from '@playwright/test';
@@ -1179,4 +1181,46 @@ export async function seedOrchestrationRoutes(
       }),
     ),
   ]);
+}
+
+/**
+ * Started chats as Station lists them, with the folder they work in: the
+ * sample Project's own unless a chat names another. Tools beside a chat wait
+ * for this. Call it after `seedOrchestrationRoutes`.
+ */
+export async function seedListedChats(
+  page: Page,
+  chats: ReadonlyArray<{
+    sessionId: string;
+    conversationId: string;
+    title?: string;
+    folder?: string;
+  }>,
+): Promise<void> {
+  const data = chats.map(
+    (chat): OrchestrationSessionSummary => ({
+      threadId: chat.sessionId,
+      conversationId: chat.conversationId,
+      provider: 'codex',
+      model: 'claude-sonnet',
+      projectSlug: 'dev',
+      assignedAgentSlug: agentId('dev-agent'),
+      cwd: chat.folder ?? '/tmp/test',
+      status: 'ready',
+      lifecycleState: 'idle',
+      controlMode: 'station-owned',
+      answerability: { answerable: true },
+      isLoaded: true,
+      isPersisted: true,
+      eventCount: 0,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      ...(chat.title ? { displayTitle: chat.title } : {}),
+    }),
+  );
+  await page.route('**/api/orchestration/sessions/read-model', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { success: true, data } })
+      : rejectUnexpectedFixtureRequest(route),
+  );
 }

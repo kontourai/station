@@ -111,7 +111,10 @@ import {
   TERMINAL_RETENTION_KEYS,
   terminalRetentionProblem,
 } from '../../services/terminal/terminal-retention.js';
-import { defaultTerminalShell } from '../../services/terminal/terminal-shells.js';
+import {
+  defaultTerminalShell,
+  terminalShellInstalled,
+} from '../../services/terminal/terminal-shells.js';
 import {
   type TelemetryConsentOperation,
   TelemetryConsentRecoveryPendingError,
@@ -588,6 +591,7 @@ export function createConfigRoutes(
       const terminalShellDefault = defaultTerminalShell({
         platform: process.platform,
         env: process.env,
+        installed: (shell) => terminalShellInstalled(shell),
       });
       const injected: Record<string, string> = {};
       if (frameOrigin) injected.mcpUiFrameOrigin = 'MCP_UI_FRAME_PORT';

@@ -622,6 +622,8 @@ class EngineDidNotConnectError extends Error {
   constructor(
     readonly engineName: string,
     readonly lastError: { message: string; phase: string; code?: string },
+    /** The saved connection, for the step that repairs it. */
+    readonly connectionId?: string,
   ) {
     super(
       `${engineName} did not connect. ${lastError.phase}: ${lastError.message}`,
@@ -660,7 +662,11 @@ export async function connectAndMaterializeACPRegistryEngine(
     // registered no Agent, and its `data` carries the probe's reason.
     const failure = result.data?.lastError;
     if (failure) {
-      throw new EngineDidNotConnectError(result.data?.name ?? id, failure);
+      throw new EngineDidNotConnectError(
+        result.data?.name ?? id,
+        failure,
+        result.data?.id ?? id,
+      );
     }
     throw new Error(
       'Engine connection was saved, but no Agent receipt was returned.',

@@ -199,7 +199,9 @@ const ANNOUNCEMENT_SKIPPED_LATE_OCCURRENCE =
 const CONSECUTIVE_FAILURE_SCAN_LIMIT = 50;
 
 /** The occurrence a run row belongs to: its id without the attempt suffix. */
-function runOccurrenceId(run: SchedulerLogEntry): string {
+export function runOccurrenceId(
+  run: Pick<SchedulerLogEntry, 'id' | 'attempt'>,
+): string {
   const suffix = `-${run.attempt ?? 1}`;
   return run.id.endsWith(suffix) ? run.id.slice(0, -suffix.length) : run.id;
 }
@@ -1042,6 +1044,32 @@ export function createSchedulerLedger(
   options: SchedulerLedgerOptions = {},
 ): SchedulerLedger {
   return new SqliteSchedulerLedger(options);
+}
+
+/**
+ * The Projects that schedules work in by short name, without belonging to
+ * them. Paused ones too. Read beside the open ledger, and never changes it.
+ */
+export function workspacesOfSchedules(directory: string): string[] {
+  const path = join(directory, 'scheduler.sqlite');
+  if (!existsSync(path)) return [];
+  const db = new DatabaseSync(path, { timeout: SQLITE_BUSY_TIMEOUT_MS });
+  try {
+    return (
+      db.prepare('SELECT data FROM scheduler_jobs').all() as { data: string }[]
+    ).flatMap(({ data }) => workspaceOfSchedule(JSON.parse(data)) ?? []);
+  } finally {
+    db.close();
+  }
+}
+
+/** The Project a schedule works in by short name, whoever it belongs to. */
+export function workspaceOfSchedule(job: {
+  target?: SchedulerAutomationTarget;
+}): string | undefined {
+  return job.target?.kind === 'dedicated'
+    ? job.target.workspace?.projectSlug
+    : undefined;
 }
 
 class SqliteSchedulerLedger implements SchedulerLedger {
@@ -2726,7 +2754,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       // Every occurrence skipped since the cursor, the latest included.
       missedCount: lateMissedCount(job, scheduledForMs),
       manual: false,
-      error: `Missed: Station was not running when this was due (${lateMinutes} minutes late), so it did not run late.`,
+      error: `Missed: Station was not running, or its computer was asleep, when this was due (${lateMinutes} minutes late), so it did not run late.`,
       attempt: 1,
       maxAttempts: 1,
       state: 'failed',

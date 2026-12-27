@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import { INDEPENDENT_GATES } from '../independent-gates.mjs';
 import { execFileSyncBounded } from '../lib/bounded-capture.mjs';
 import { incompleteDiagnosticReasons } from '../lib/changed-verification-diagnostics.mjs';
 import { directUiComponentImporterTests } from '../lib/dependency-change-scan.mjs';
@@ -128,6 +129,7 @@ const EXPECTED_GOVERNED_READERS = {
     'scripts/__tests__/android-network-policy.test.ts',
     'scripts/__tests__/backlog-priority-policy.test.ts',
     'scripts/__tests__/ci-event-environment.test.ts',
+    'scripts/__tests__/ci-fast-checks-job-graph.test.ts',
     'scripts/__tests__/ci-workflow-contract.test.ts',
     'scripts/__tests__/ci-workflow-governance.test.ts',
     'scripts/__tests__/container-release.test.ts',
@@ -137,6 +139,7 @@ const EXPECTED_GOVERNED_READERS = {
     'scripts/__tests__/node-runtime-contract.test.ts',
     'scripts/__tests__/promotion-full-regression-workflow.test.ts',
     'scripts/__tests__/publish-oidc-exchange-status.test.ts',
+    'scripts/__tests__/publish-package-releases.test.ts',
     'scripts/__tests__/release-cargo-producer.test.ts',
     'scripts/__tests__/release-ring-workflow.test.ts',
     'scripts/__tests__/release-workflow.test.ts',
@@ -2265,9 +2268,14 @@ setInterval(() => {}, 1000);`,
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
       scripts: Record<string, string>;
     };
-    expect(pkg.scripts['verification:policy:gate']).toContain(
-      'node scripts/product-law-gate.mjs',
+    expect(pkg.scripts['verification:policy:gate']).toBe(
+      'node scripts/independent-gates.mjs verification:policy:gate',
     );
+    expect(
+      INDEPENDENT_GATES['verification:policy:gate'].map(
+        (script) => pkg.scripts[script],
+      ),
+    ).toContain('node scripts/product-law-gate.mjs');
     expect(
       FAST_STATIC_COMMANDS.some(
         ([command, args]) =>

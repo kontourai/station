@@ -725,7 +725,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     const start = form.getByRole('button', { name: 'Start', exact: true });
     const advertised = await runSetupControl(form, (panel) =>
       panel.getByRole('button', {
-        name: 'Agent: Codex · gpt-5.3-codex',
+        name: 'Agent: Codex · GPT 5.3 Codex',
         exact: true,
       }),
     );
@@ -790,7 +790,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(form, (panel) =>
         panel.getByRole('button', {
-          name: 'Agent: Codex · gpt-5.3-codex',
+          name: 'Agent: Codex · GPT 5.3 Codex',
           exact: true,
         }),
       ),
@@ -816,7 +816,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
       (sent?.input as { target?: { workspace?: unknown } } | undefined)?.target
         ?.workspace,
     ).toBeUndefined();
-    await expectStartedChatRuns(page, prompt, 'Codex', 'gpt-5.3-codex');
+    await expectStartedChatRuns(page, prompt, 'Codex', 'GPT 5.3 Codex');
   });
 
   // The project the person picks on Home's chip is where Start goes, with
@@ -838,7 +838,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(form, (panel) =>
         panel.getByRole('button', {
-          name: 'Agent: Codex · gpt-5.4',
+          name: 'Agent: Codex · GPT 5.4',
           exact: true,
         }),
       ),
@@ -864,7 +864,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
         workspace: { kind: 'project', projectSlug: 'station' },
       },
     });
-    await expectStartedChatRuns(page, prompt, 'Codex', 'gpt-5.4');
+    await expectStartedChatRuns(page, prompt, 'Codex', 'GPT 5.4');
   });
 
   test('keeps sidebar, project-chat, help launch, and explicit maximize transitions connected', async ({
@@ -887,10 +887,11 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       page.getByRole('button', { name: 'Expand workspace map' }),
     ).toBeVisible();
-    // The quiet sidebar keeps every row on the rail as an icon: Automations,
-    // Customize and Settings are rows of their own, with no utilities button.
+    // The quiet sidebar keeps every row on the rail as an icon: Chats,
+    // Automations, Customize and Settings are rows of their own, with no utilities button.
     const rail = page.getByRole('navigation', { name: 'Primary navigation' });
     for (const name of [
+      /^Chats/,
       /^Automations$/,
       /^Customize(, needs attention)?$/,
       /^Settings$/,
@@ -1142,7 +1143,6 @@ test.describe('Task-first Home (#332, mocked)', () => {
     // still names it after the picker closed.
     await expect(agentChip).toBeVisible();
     await sendDraft(opened, 'Send with the chosen model.');
-    await page.getByRole('button', { name: 'Show Chat', exact: true }).click();
     await expect
       .poll(() =>
         commands.some((command) => command.type === 'sendExecutionMessage'),
@@ -1171,7 +1171,6 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await mockStationModelProviders(page);
     await page.goto('/');
     await startProjectTask(page);
-    await page.getByRole('button', { name: 'Show Chat', exact: true }).click();
     await completeStartedTurn(page, 'Start the project task.', 'station-agent');
 
     // The reply trigger opens the shared Agent & model picker (#6559),
@@ -1181,7 +1180,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
       page,
       'Station Agent, Codex · Work, Shared model',
     );
-    await modelButton.click();
+    // By keyboard, from the trigger: a press while the message box has the
+    // focus leaves it there.
+    await modelButton.press('Enter');
     const picker = modelPicker(page);
     await expect(picker).toBeVisible();
     await expect(
@@ -1356,7 +1357,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(homeComposer).toHaveClass(/start-composer--compact/);
     const advertised = await runSetupControl(homeComposer, (panel) =>
       panel.getByRole('button', {
-        name: 'Agent: Codex · gpt-5.3-codex',
+        name: 'Agent: Codex · GPT 5.3 Codex',
         exact: true,
       }),
     );
@@ -1420,7 +1421,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(draft, (panel) =>
         panel.getByRole('button', {
-          name: 'Agent: Codex · gpt-5.3-codex',
+          name: 'Agent: Codex · GPT 5.3 Codex',
           exact: true,
         }),
       ),
@@ -1452,7 +1453,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(homeAgain, (panel) =>
         panel.getByRole('button', {
-          name: 'Agent: Codex · gpt-5.3-codex',
+          name: 'Agent: Codex · GPT 5.3 Codex',
           exact: true,
         }),
       ),
@@ -1703,7 +1704,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     const preview = launcher.getByRole('region', { name: 'Command preview' });
     await expect(preview).toContainText('Station');
     await expect(preview).toContainText('Codex');
-    await expect(preview).toContainText('gpt-5.3-codex');
+    await expect(preview).toContainText('GPT 5.3 Codex');
     await expect(preview).toContainText('bottom');
     await expect(preview).toContainText('1: launcher-context.md');
 
@@ -1779,7 +1780,6 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await mockTaskFirstHome(page);
     await page.goto('/');
     await startProjectTask(page);
-    await page.getByRole('button', { name: 'Show Chat', exact: true }).click();
     await completeStartedTurn(page, 'Start the project task.');
 
     await profileJourney(
@@ -2224,7 +2224,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     });
 
     // #2059 (design record D3), as the quiet sidebar draws it (#5412): the
-    // mobile drawer lists PLACES (New chat, Home, Automations), and the
+    // mobile drawer lists PLACES (New chat, Home, Chats, Automations), and the
     // configuration destinations it used to group under `Customize`/`System`
     // are the labelled Customize and Settings rows at its foot, with the
     // account menu beside Settings. This is the same accessibility contract as
@@ -2244,12 +2244,12 @@ test.describe('Task-first Home (#332, mocked)', () => {
         navigation.getByRole('button', { name: 'Advanced' }),
       ).toHaveCount(0);
 
-      // The panel's places: New chat, Home and Automations (the old drawer
+      // The panel's places: New chat, Home, Chats and Automations (the old drawer
       // listed Activity and Schedule, which the quiet sidebar no longer has
       // as rows; Automations is Schedule's current name), all at the touch
       // floor. `exact` because the drawer header's own control is "Station
       // home", which a substring match also resolves.
-      for (const label of ['New chat', 'Home', 'Automations']) {
+      for (const label of ['New chat', 'Home', /^Chats/, 'Automations']) {
         const item = navigation.getByRole('button', {
           name: label,
           exact: true,
@@ -2636,7 +2636,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
         launcher.getByRole('textbox', { name: 'Task', exact: true }),
       ).toBeFocused();
       await expect(launcher).toContainText('Codex');
-      await expect(launcher).toContainText('gpt-5.3-codex · This Station');
+      await expect(launcher).toContainText('GPT 5.3 Codex · This Station');
       await expect(launcher.getByLabel('Worker')).toHaveCount(0);
       const changeRouting = launcher.getByRole('button', {
         name: 'Change routing',

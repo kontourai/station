@@ -152,7 +152,9 @@ export function validateGitRemoteUrl(raw: string): GitRemoteVerdict {
   }
 
   // Anything else that is not scp-style is a local path, which git would
-  // happily push to; refused as a transport.
+  // happily push to; refused as a transport. `C:\…` looks like a host named C.
+  if (/^[A-Za-z]:[\\/]/.test(url))
+    return { ok: false, code: 'unsupported-transport' };
   const scp = SCP_LIKE.exec(url);
   if (!scp) return { ok: false, code: 'unsupported-transport' };
   const [, user, host, path] = scp;

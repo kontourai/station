@@ -17,6 +17,7 @@ import {
   subscribeBrowserRelayAccountScope,
 } from '../lib/browserRelayAccountScope';
 import { captureBrowserRelayRoute } from '../lib/browserRelayRouteBinding';
+import { clearAfterRefusal, keepSavedData } from '../lib/clearAfterRefusal';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { localManagementDestination } from '../lib/local-management-destination';
 import {
@@ -38,6 +39,7 @@ import {
 } from './notifications/StationConditions';
 import { StartupHandoff } from './StartupHandoff';
 import { StartupScreen } from './StartupScreen';
+import { StationStarting } from './StationStarting';
 import { StatusChipFrame } from './StatusChipFrame';
 import { SkeletonBlock } from './state';
 import './LocalUiSessionGate.css';
@@ -163,6 +165,8 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
     authenticated: boolean;
     /** The Station refused this account (not merely unreachable or unknown). */
     refused: boolean;
+    /** It refused this browser itself, whatever the account. */
+    revoked: boolean;
   } | null>(null);
   const [relayOnboardingOpen, setRelayOnboardingOpen] = useState(false);
   const sessionCheck = useRef<{ reason: SessionCheckReason } | null>(null);
@@ -255,6 +259,7 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
     void (async () => {
       let authenticated = false;
       let refused = false;
+      let revoked = false;
       try {
         const result = await probeServerConnection(
           connection.url,
@@ -269,13 +274,18 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
           result.ok &&
           typeof result.bootId === 'string' &&
           result.bootId.length > 0;
-        refused =
-          typeof result === 'object' &&
-          result !== null &&
-          !result.ok &&
-          result.evidence?.kind === 'http' &&
-          result.evidence.phase === 'authenticated' &&
-          result.evidence.status === 401;
+        const evidence =
+          typeof result === 'object' && result !== null && !result.ok
+            ? result.evidence
+            : undefined;
+        if (
+          evidence?.kind === 'http' &&
+          evidence.phase === 'authenticated' &&
+          evidence.status === 401
+        ) {
+          refused = true;
+          revoked = evidence.code === 'authentication_required';
+        }
       } catch {
         // Missing or rejected account/Device authority keeps the access
         // screen visible. It is not evidence that the broker route is offline.
@@ -295,6 +305,7 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
           scopeKey: scope.scopeKey,
           authenticated,
           refused,
+          revoked,
         });
     })();
     return () => {
@@ -419,6 +430,32 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
           verifiedRelay.scopeKey === relayScope.scopeKey &&
           verifiedRelay.refused)),
   );
+  // A refused browser never mounts the app, so this screen is where what it
+  // saved from the Station goes.
+  const refusedAt = relayRoute
+    ? relayRefused && verifiedRelay?.revoked
+      ? activeConnection?.url
+      : undefined
+    : resolution?.kind === 'access-required' && resolution.refused
+      ? (identityReadBase.current ?? apiBase)
+      : undefined;
+  useEffect(() => {
+    if (!refusedAt) return;
+    return clearAfterRefusal({
+      apiBase: refusedAt,
+      saved: liveConnections.current.connections,
+      brokerRoute: relayRoute,
+    });
+  }, [refusedAt, relayRoute]);
+  const acceptedAt =
+    effectiveResolution?.kind === 'authenticated'
+      ? relayRoute
+        ? activeConnection?.url
+        : (identityReadBase.current ?? apiBase)
+      : undefined;
+  useEffect(() => {
+    if (acceptedAt) keepSavedData(acceptedAt);
+  }, [acceptedAt]);
   const noSession = relayRoute
     ? relayRefused
     : resolution?.kind === 'access-required';
@@ -482,6 +519,10 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
               'notice' in effectiveResolution
                 ? effectiveResolution.notice
                 : undefined,
+            // Over a relay this screen also shows while it still asks.
+            stationAnswered:
+              effectiveResolution.kind === 'access-required' &&
+              (!relayRoute || relayRefused),
             onSessionEstablished: handleSessionEstablished,
             onRelayOnboardingChange: setRelayOnboardingOpen,
           }}
@@ -492,6 +533,11 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
       </section>
     );
   }
+  if (
+    effectiveResolution.kind === 'host-unavailable' &&
+    'starting' in effectiveResolution
+  )
+    return <StationStarting failedStarts={effectiveResolution.failedStarts} />;
   if (effectiveResolution.kind === 'host-unavailable') {
     return (
       // `local-ui-session-recovery` carries no styling: it is the hook the

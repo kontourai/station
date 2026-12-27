@@ -1,0 +1,25 @@
+{
+  "revision": "42ed26add09d86d9cd4910a06ba46ab366ef1283",
+
+  "notes": [
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Only the script sweep:src-ui was removed; nothing calls it any more, and no statement on this page names it.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Only the script sweep:src-ui was removed; nothing calls it any more, and no statement on this page names it.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Only the script sweep:src-ui was removed; nothing calls it any more, and no statement on this page names it.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Only the script sweep:src-ui was removed; nothing calls it any more, and no statement on this page names it.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/development.md","note":"Only the script sweep:src-ui was removed; nothing calls it any more, and no statement on this page names it.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"Only the script sweep:src-ui was removed; nothing calls it any more, and no statement on this page names it.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/testing.md","note":"Only the script sweep:src-ui was removed; nothing calls it any more, and no statement on this page names it.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Only the script sweep:src-ui was removed; nothing calls it any more, and no statement on this page names it.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Only the script sweep:src-ui was removed; nothing calls it any more, and no statement on this page names it.","inputs":["package.json#/scripts"]},
+
+    {"path":"scripts/evals/README.md","note":"Only the script sweep:src-ui was removed; nothing calls it any more, and no statement on this page names it.","inputs":["package.json#/scripts"]}
+  ]
+}

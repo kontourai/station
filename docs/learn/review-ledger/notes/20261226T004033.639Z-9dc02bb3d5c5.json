@@ -1,0 +1,7 @@
+{
+  "revision": "02f01f6214247e15e3e928cbba9a2d8ede790d28",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Verified published Plumb label discovery, bounded index reads, intake release and strict current-tip recovery against caller tests and a hosted GitHub incident. A successful job does not prove every test ran.","inputs":["docs/guides/testing.md",".github/workflows/main-guardian.yml","scripts/main-guardian-incident.mjs"]}
+  ]
+}

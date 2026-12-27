@@ -54,8 +54,8 @@ const JUST_LEFT_MS = 700;
 const NOTHING_BEGAN_MS = 400;
 const pendingMic = <Skeleton variant="circle" width="44px" height="44px" />;
 const WORKSPACE_LABELS: Record<WorkspaceIsolationMode, string> = {
-  shared: 'Current checkout',
-  worktree: 'New worktree',
+  shared: 'The folder',
+  worktree: 'Separate copy',
 };
 
 export function RemovableStartChip({
@@ -204,7 +204,10 @@ export type StartAgentChip =
        * The models this Agent offers, so a `route/model` label keeps its
        * route when another of them has the same name.
        */
-      offeredModels?: readonly Pick<SelectableModel, 'name' | 'catalogRoute'>[];
+      offeredModels?: readonly Pick<
+        SelectableModel,
+        'id' | 'originalId' | 'name' | 'catalogRoute'
+      >[];
       /** The reasoning effort this start requests; absent for the engine default. */
       effortLabel?: string;
       executionAgentId?: string;
@@ -396,6 +399,8 @@ export function StartComposer({
     mode: WorkspaceIsolationMode;
     lockedReason?: string;
     unavailableReason?: string;
+    /** The reason in a few words, for the menu beside the choice. */
+    unavailableHint?: string;
     onChange: (mode: WorkspaceIsolationMode) => void;
   };
   project: StartProjectChip;
@@ -416,7 +421,8 @@ export function StartComposer({
   canStart: boolean;
   pending: boolean;
   promptReadOnly?: boolean;
-  onStart: () => void;
+  /** `button` is where a question about the start can hang. */
+  onStart: (button?: HTMLButtonElement | null) => void;
   startAction?: ReactNode;
   /**
    * The chosen engine is installed but not signed in: Start becomes "Sign in
@@ -568,6 +574,7 @@ export function StartComposer({
   const offeredModelLabels = agentModel?.includes('/')
     ? readyAgent?.offeredModels?.map((model) => modelOptionLabel(model))
     : undefined;
+  const startButton = useRef<HTMLButtonElement>(null);
   const folderTip =
     project.status === 'ready' && project.folder && project.folderIsHelp ? (
       <InfoTip label="this chat’s folder">{project.folder}</InfoTip>
@@ -578,8 +585,14 @@ export function StartComposer({
   const blockedReasonId = useId();
   const pendingReasonId = useId();
   const workspaceReasonId = useId();
+  // Said under the box only where a separate copy is what would start; until
+  // then the menu says it beside the choice. Never beside the same words above.
+  const copyWanted = workspace?.mode === 'worktree';
   const workspaceReason =
-    workspace?.lockedReason ?? workspace?.unavailableReason;
+    workspace?.lockedReason ??
+    (copyWanted && !startUnavailableReason
+      ? workspace.unavailableReason
+      : undefined);
   const projectControl = (
     <>
       {project.status === 'ready' && (
@@ -655,7 +668,7 @@ export function StartComposer({
           Date.now() - leftFieldAt.current < JUST_LEFT_MS;
         if (promptReadOnly === undefined && (writing || !coarsePointer))
           holdTyping();
-        onStart();
+        onStart(startButton.current);
       }}
     >
       {!hideHeading && (
@@ -983,6 +996,7 @@ export function StartComposer({
               )}
               {startAction}
               <Button
+                ref={startButton}
                 type="submit"
                 variant="primary"
                 className="start-composer__start"
@@ -1052,20 +1066,22 @@ export function StartComposer({
                       value="worktree"
                       disabled={Boolean(workspace.unavailableReason)}
                     >
-                      {WORKSPACE_LABELS.worktree}
+                      {workspace.unavailableHint
+                        ? `${WORKSPACE_LABELS.worktree} (${workspace.unavailableHint})`
+                        : WORKSPACE_LABELS.worktree}
                     </option>
                   </Select>
                 </span>
               )}
               {workspaceReason ? (
-                <span id={workspaceReasonId} className="start-composer__folder">
+                <span
+                  id={workspaceReasonId}
+                  className="start-composer__folder start-composer__reason"
+                >
                   {workspaceReason}
                 </span>
-              ) : workspace?.mode === 'worktree' ? (
-                <span className="start-composer__folder">
-                  Runs in a new worktree
-                </span>
               ) : (
+                !copyWanted &&
                 project.status === 'ready' &&
                 project.folder &&
                 (project.folderIsHelp ? (
@@ -1075,7 +1091,10 @@ export function StartComposer({
                     className="start-composer__folder"
                     title={project.folderTitle ?? project.folder}
                   >
-                    {project.folder}
+                    {/* Beside "The folder" its name is enough. */}
+                    {workspace
+                      ? project.folder.replace(/^Runs in /, '')
+                      : project.folder}
                   </span>
                 ))
               )}

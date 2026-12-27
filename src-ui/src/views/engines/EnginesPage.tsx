@@ -1,4 +1,5 @@
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
+import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import {
   useEngineConnectionsQuery,
   useModelConnectionsQuery,
@@ -12,6 +13,8 @@ import {
 import { useId, useMemo } from 'react';
 import { AllowanceMeter } from '../../components/AllowanceMeter';
 import { Button } from '../../components/Button';
+import { asksForSignIn } from '../../components/engine-sign-in/account-sign-in-engine';
+import { EngineSignInButton } from '../../components/engine-sign-in/EngineSignInButton';
 import { InlineLink } from '../../components/InlineLink';
 import { BrandIcon } from '../../components/icons/BrandIcon';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
@@ -40,6 +43,7 @@ import { useNewChatDefaultEngineId } from '../../hooks/useNewChatDefaultEngineId
 import { useSetEngineEnabled } from '../../hooks/useSetEngineEnabled';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
 import { allowancePercent } from '../../lib/accountAllowance';
+import { computerName } from '../../utils/computerName';
 import { connectionEngineId } from '../../utils/execution';
 import { joinNames } from '../../utils/joinNames';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -253,6 +257,9 @@ function EngineRow({
         ? row.reason
         : engineFacts(row);
   const retry = row.attention?.retry;
+  const signIn = row.connection
+    ? asksForSignIn(row.connection)
+    : row.signInNeeded === true;
   return (
     <PageRow
       {...(found ? {} : { to: engineRoute(row.id) })}
@@ -304,7 +311,14 @@ function EngineRow({
           </Button>
         ) : (
           <span className="engines-page__fixes">
-            {row.attention?.fix && (
+            {signIn && (
+              <EngineSignInButton
+                size="sm"
+                engineId={row.id}
+                engineName={row.name}
+              />
+            )}
+            {!signIn && row.attention?.fix && (
               <InlineLink
                 to={row.attention.fix.to}
                 className="engines-page__why"
@@ -313,7 +327,7 @@ function EngineRow({
                 {row.attention.fix.label}
               </InlineLink>
             )}
-            {retry && (
+            {!signIn && retry && (
               <Button
                 size="sm"
                 disabled={pending || !scope}
@@ -394,7 +408,7 @@ export function EnginesPage() {
   const { data: unregistered = [] } = useUnregisteredACPConnections();
   const managedStateFor = useManagedEngineStateFor();
   const defaultEngineId = useNewChatDefaultEngineId();
-  const hostName = useDevicePresentation()?.hostName;
+  const hostName = computerName(useDevicePresentation());
   const { add, addingId, addError } = useAddFoundEngine(hostName, () => {
     void connections.refetch();
     void status.refetch();
@@ -409,6 +423,8 @@ export function EnginesPage() {
           id: connection.id,
           name: connection.name,
           slow: connection.status === 'slow',
+          signInNeeded:
+            connection.lastError?.code === ENGINE_SIGN_IN_REQUIRED_CODE,
           enabled: connection.enabled,
           ...(connection.registryId
             ? { registryId: connection.registryId }

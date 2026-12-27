@@ -138,7 +138,7 @@ export interface VoiceWebSocketAuthOptions {
   }) => void;
   limiter?: Pick<
     RuntimeAuthFailureLimiter,
-    'retryAfterSeconds' | 'recordFailure' | 'clear'
+    'retryAfterSeconds' | 'recordFailure'
   >;
   /** Test seam; production uses the central external-surface table. */
   resolveCapability?: (
@@ -272,16 +272,17 @@ function authenticateRemoteVoiceSession(
       return;
     }
 
-    if (limiter.retryAfterSeconds(limiterKey) !== undefined) {
-      auditVoiceFailure(auth, peerClass, 'too_many_failures', true);
-      closeBeforeAuthentication(...WEBSOCKET_AUTH_CLOSE.rateLimited);
-      return;
-    }
-
+    // Verified before the peer's failures are considered, as over HTTP: people
+    // can share an address, and only a credential that fails is a guess.
     const valid =
       decoded.ok && (await auth.verifyCredential(decoded.credential));
     if (settled) return;
     if (!valid) {
+      if (limiter.retryAfterSeconds(limiterKey) !== undefined) {
+        auditVoiceFailure(auth, peerClass, 'too_many_failures', true);
+        closeBeforeAuthentication(...WEBSOCKET_AUTH_CLOSE.rateLimited);
+        return;
+      }
       auditVoiceFailure(auth, peerClass, 'invalid_credential');
       failures += 1;
       limiter.recordFailure(limiterKey);
@@ -302,7 +303,6 @@ function authenticateRemoteVoiceSession(
     clearAuthTimeout();
     ws.off('message', onAuthMessage);
     releaseAdmission();
-    limiter.clear(limiterKey);
     ws.send(authenticatedWebSocketAck());
     acceptVoiceSession(ws, url, voiceService, principalId);
   };
@@ -404,16 +404,6 @@ export function attachVoiceWebSocket(
           loopbackAuth.recognizesDeviceCredential,
         )
       : undefined;
-    // A peer over its failure budget is refused before any verification,
-    // exactly as an auth frame is: a cookie is a credential guess too.
-    if (
-      credential &&
-      failureLimiter.retryAfterSeconds(limiterKey) !== undefined
-    ) {
-      auditVoiceFailure(loopbackAuth, peerClass, 'too_many_failures', true);
-      ws.close(...WEBSOCKET_AUTH_CLOSE.rateLimited);
-      return;
-    }
     let verified = false;
     try {
       verified =
@@ -421,15 +411,18 @@ export function attachVoiceWebSocket(
     } catch {
       verified = false;
     }
-    // A cookie that fails verification counts and is audited exactly as a
-    // failed auth frame is, then the session falls back to speech only.
+    // A cookie that fails verification counts, is limited and is audited
+    // exactly as a failed auth frame is. Within the limit the session falls
+    // back to speech only.
     if (credential && !verified) {
+      if (failureLimiter.retryAfterSeconds(limiterKey) !== undefined) {
+        auditVoiceFailure(loopbackAuth, peerClass, 'too_many_failures', true);
+        ws.close(...WEBSOCKET_AUTH_CLOSE.rateLimited);
+        return;
+      }
       auditVoiceFailure(loopbackAuth, peerClass, 'invalid_credential');
       failureLimiter.recordFailure(limiterKey);
     }
-    // A verified cookie clears the peer's failures, as a verified auth frame
-    // does.
-    if (credential && verified) failureLimiter.clear(limiterKey);
     const principalId =
       credential && verified
         ? loopbackAuth.resolvePrincipal?.(credential)

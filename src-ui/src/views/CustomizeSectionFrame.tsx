@@ -174,6 +174,15 @@ function CustomizeSectionFrameInner({
     ),
     [navigate, named, focusProviderBreadcrumb, section.title, section.path],
   );
+  // On a computer the top bar shows the way instead of the eyebrow, and its
+  // last link is the one back to this list.
+  useLayoutEffect(() => {
+    if (!focusProviderBreadcrumb) return;
+    const links = document.querySelectorAll<HTMLElement>(
+      '.app-toolbar__breadcrumb-link',
+    );
+    links[links.length - 1]?.focus({ preventScroll: true });
+  }, [focusProviderBreadcrumb]);
   usePageHeader({
     eyebrow,
     title: published

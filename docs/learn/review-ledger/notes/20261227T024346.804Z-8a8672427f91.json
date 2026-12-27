@@ -1,0 +1,7 @@
+{
+  "revision": "1d42736f35c4d273784ae43e48cca0f06c042786",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"No term changed: routes, the one in use and choosing keep their meaning.","inputs":["docs/glossary.md","docs/reference/connect.md"]}
+  ]
+}

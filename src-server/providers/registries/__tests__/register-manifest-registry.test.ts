@@ -63,6 +63,18 @@ describe('registerManifestRegistryProvider', () => {
         ]),
       },
     });
+    expect(
+      items.find((item) => item.catalog?.itemId === 'ci-guardian'),
+    ).toMatchObject({
+      source:
+        'https://github.com/kontourai/station-plugins.git#ci-guardian-v1.2.0',
+      installed: false,
+      showcase: {
+        steps: expect.arrayContaining([
+          expect.objectContaining({ title: 'See what broke' }),
+        ]),
+      },
+    });
     manager.setEnabled(source!.id, false);
     const reopened = new RegistrySourceManager(home);
     const ids = (await reopened.catalog('plugins')).map(
@@ -72,6 +84,7 @@ describe('registerManifestRegistryProvider', () => {
     expect(ids).not.toContain('meeting-notes');
     expect(ids).not.toContain('drops');
     expect(ids).not.toContain('project-board');
+    expect(ids).not.toContain('ci-guardian');
     expect(ids).not.toContain('product-workshop');
     expect(ids).not.toContain('knowledge-library');
     expect(ids).not.toContain('matt-pocock-engineering');

@@ -608,12 +608,14 @@ function ProjectSettingsEditor({
     ) : (
       <Empty
         label={
-          git.data?.isRepo === false || !project.workingDirectory
+          (git.data?.isRepo === false && !git.data.folderMissing) ||
+          !project.workingDirectory
             ? 'This folder has no Git repository'
             : 'No remote'
         }
         description={
-          git.data?.isRepo === false || !project.workingDirectory
+          (git.data?.isRepo === false && !git.data.folderMissing) ||
+          !project.workingDirectory
             ? 'Pull requests need a Git folder with a GitHub or GitLab remote.'
             : 'Push this repo to GitHub or GitLab to use pull requests.'
         }
@@ -888,7 +890,7 @@ function ProjectSettingsEditor({
             )}
             {unavailable ?? (
               <fieldset
-                className="project-settings__fields"
+                className="project-settings__fields card-stack"
                 aria-labelledby={headingId}
                 disabled={write.pending}
               >

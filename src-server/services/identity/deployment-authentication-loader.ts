@@ -48,6 +48,11 @@ export interface LoadedDeploymentAuthentication {
   service: DeploymentAuthenticationService;
   publicOrigin: string;
   allowedBrowserOrigins?: readonly string[];
+  /**
+   * The name its owner gave this Station, told only to somebody who is signed
+   * in. Never the computer's name, which may name a person.
+   */
+  stationName?: () => string | undefined;
 }
 
 /** The one public-origin rule: HTTPS, or HTTP on loopback; a bare origin. */

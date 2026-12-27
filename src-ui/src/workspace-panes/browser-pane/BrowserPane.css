@@ -6,11 +6,11 @@
 .browser-pane {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
   height: 100%;
   min-height: 0;
   overflow: auto;
-  padding: var(--space-2, 8px);
+  padding: var(--k-space-2);
 }
 
 [data-workspace-pane-route]:has(.browser-pane) {
@@ -43,7 +43,7 @@
   display: flex;
   flex: 0 0 auto;
   flex-wrap: wrap;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
 }
 
 .browser-pane__control,
@@ -61,13 +61,13 @@
   font: inherit;
   min-height: 44px;
   min-width: 0;
-  padding: 0 var(--space-2, 8px);
+  padding: 0 var(--k-space-2);
 }
 
 .browser-pane__viewport {
   align-items: center;
   display: flex;
-  gap: var(--space-1, 4px);
+  gap: var(--k-space-1);
 }
 
 .browser-pane__viewport {
@@ -79,27 +79,27 @@
 .browser-pane__select {
   appearance: none;
   min-height: 44px;
-  padding-right: calc(var(--space-4, 16px) + 14px);
+  padding-right: calc(var(--k-space-4) + 14px);
 }
 
 .browser-pane__caret {
   pointer-events: none;
   position: absolute;
-  right: var(--space-2, 8px);
+  right: var(--k-space-2);
   top: 50%;
   transform: translateY(-50%);
 }
 
 .browser-pane__notices {
-  bottom: var(--space-2, 8px);
+  bottom: var(--k-space-2);
   display: flex;
   flex-direction: column;
-  gap: var(--space-2, 8px);
-  left: var(--space-2, 8px);
+  gap: var(--k-space-2);
+  left: var(--k-space-2);
   position: absolute;
   /* Clear of the live view's 44px Full screen button in the bottom-right
      corner (LiveSurfaceCanvas.css), so a notice never sits under it. */
-  right: calc(var(--k-space-1) + 44px + var(--space-2, 8px));
+  right: calc(var(--k-space-1) + 44px + var(--k-space-2));
   z-index: 1;
 }
 
@@ -111,8 +111,8 @@
   box-shadow: var(--shadow-md, 0 2px 8px rgb(0 0 0 / 0.2));
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2, 8px);
-  padding: var(--space-2, 8px);
+  gap: var(--k-space-2);
+  padding: var(--k-space-2);
 }
 
 .browser-pane__overlay-notice .browser-pane__notice {
@@ -163,13 +163,13 @@
      track (Toggle.css). A narrow panel wraps that switch onto its last row,
      and this scroll container clips at its padding edge, so the bottom
      padding leaves room for the overhang instead of cutting the target. */
-  padding: var(--space-2, 8px) var(--space-2, 8px) var(--space-6, 12px);
+  padding: var(--k-space-2) var(--k-space-2) var(--space-6, 12px);
 }
 
 .browser-pane__panel h3,
 .browser-pane__panel h4 {
   font-size: var(--st-prose);
-  margin: 0 0 var(--space-2, 8px);
+  margin: 0 0 var(--k-space-2);
 }
 
 .browser-pane__hint {
@@ -182,9 +182,9 @@
 .browser-pane__list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
   list-style: none;
-  margin: 0 0 var(--space-2, 8px);
+  margin: 0 0 var(--k-space-2);
   padding: 0;
 }
 
@@ -192,7 +192,7 @@
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
   justify-content: space-between;
 }
 
@@ -201,8 +201,8 @@
   border-top: 1px solid var(--border-primary);
   display: flex;
   flex-direction: column;
-  gap: var(--space-1, 4px);
-  padding-top: var(--space-2, 8px);
+  gap: var(--k-space-1);
+  padding-top: var(--k-space-2);
 }
 
 .browser-pane__session-url {
@@ -214,8 +214,8 @@
   border: 1px solid var(--border-primary);
   border-radius: 999px;
   font-size: var(--st-meta);
-  margin-left: var(--space-1, 4px);
-  padding: 0 var(--space-1, 4px);
+  margin-left: var(--k-space-1);
+  padding: 0 var(--k-space-1);
 }
 
 .browser-pane__history {
@@ -231,7 +231,7 @@
 .browser-pane__acquisition {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
 }
 
 .browser-pane__acquisition p {
@@ -296,6 +296,71 @@
   flex-wrap: nowrap;
   gap: 6px;
   min-width: 0;
+}
+
+/* Who may use this Browser: one line, always there, so a press moves nothing. */
+.browser-pane__access {
+  align-items: center;
+  color: var(--k-text-muted);
+  display: flex;
+  flex: 0 0 auto;
+  font-size: var(--k-text-sm);
+  gap: var(--k-space-2);
+  justify-content: space-between;
+  min-height: var(--k-space-6);
+  min-width: 0;
+}
+
+/* Something is not right yet: the tone of a callout, in the line's own height. */
+.browser-pane__access-notice {
+  align-items: center;
+  background: var(--st-warning-soft);
+  border-radius: var(--k-radius-sm);
+  color: var(--st-on-soft);
+  display: flex;
+  gap: var(--k-space-2);
+  padding: var(--k-space-1) var(--k-space-2);
+}
+
+.browser-pane__access-notice > svg {
+  flex: none;
+}
+
+/* A chat's name gives way, the words around it stay. */
+.browser-pane__access > * {
+  min-width: 0;
+}
+
+.browser-pane__access > button {
+  flex: none;
+  max-width: 45%;
+  white-space: nowrap;
+}
+
+.browser-pane__named {
+  display: flex;
+  min-width: 0;
+  position: relative;
+  white-space: pre;
+}
+
+.browser-pane__named-full {
+  display: flex;
+  min-width: 0;
+}
+
+.browser-pane__named-full > span:nth-child(2) {
+  overflow: hidden;
+}
+
+/* Drawn over the full words, which keep their place and stay readable aloud. */
+.browser-pane__named[data-cut] > .browser-pane__named-full {
+  opacity: 0;
+}
+
+.browser-pane__named-cut {
+  inset-inline-start: 0;
+  position: absolute;
 }
 
 /* The omnibox: lock, host, path, then back / forward / reload inside it. */
@@ -495,9 +560,10 @@
 
 /* The chip that opens a menu is a 44px target; the tint stays 24px. */
 .browser-pane:is([data-coarse], [data-narrow]) .browser-pane__chip--button {
-  background-clip: content-box;
+  /* 44px to touch, while the pill keeps its own height and its edge. */
+  background-clip: padding-box;
+  border-block: 10px solid transparent;
   height: 44px;
-  padding: 10px;
 }
 
 .browser-pane__chip-menu {
@@ -559,7 +625,7 @@
   max-height: 45%;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
   min-height: 6rem;
   overflow: hidden;
 }
@@ -594,8 +660,8 @@
   border-top: 1px solid var(--border-primary);
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--space-2, 8px);
-  padding: var(--space-1, 4px) 0;
+  gap: 0 var(--k-space-2);
+  padding: var(--k-space-1) 0;
 }
 
 .browser-pane__console-entry[data-level="error"] {
@@ -632,10 +698,10 @@
 .browser-pane__dialog-layer {
   display: flex;
   justify-content: center;
-  left: var(--space-2, 8px);
+  left: var(--k-space-2);
   position: absolute;
-  right: var(--space-2, 8px);
-  top: var(--space-2, 8px);
+  right: var(--k-space-2);
+  top: var(--k-space-2);
   z-index: 2;
 }
 
@@ -808,4 +874,10 @@
   letter-spacing: 0.04em;
   margin: 0;
   text-transform: uppercase;
+}
+
+/* There only while the page is another size than this screen. */
+.browser-pane__fit {
+  flex: none;
+  gap: var(--k-space-1);
 }

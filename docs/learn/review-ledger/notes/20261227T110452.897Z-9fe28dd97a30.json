@@ -1,0 +1,15 @@
+{
+  "revision": "10ae6d622479d7034cff71759a86b9ef106d7f0e",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Added the 19 codes that had no row, each with the kind and retryable value of PROVIDER_FAILURE_KINDS and PROVIDER_FAILURE_RETRYABLE. Compared all 161 rows with the mapping in both directions: equal, each code once. The new sentence matches the new test, which reads this table and compares it with the mapping.","inputs":["docs/reference/contracts.md","scripts/__tests__/provider-failure-inventory.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The page points to engine-neutral failures for kinds and retry eligibility. That section keeps its heading and its rules; only the table is complete now and the guard compares it. No sentence here changes.","inputs":["docs/reference/sdk.md","scripts/__tests__/provider-failure-inventory.test.ts"]},
+
+    {"path":"docs/glossary.md","note":"The contracts page only gained table rows and one sentence about its guard. No term defined here is touched.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"This page only links the contracts page as a reference. The link and what it promises stay right; the failure-code table there is complete now.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"It tells the reader to read the contracts reference. The page keeps its place and structure and gained table rows only.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

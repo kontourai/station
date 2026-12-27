@@ -19,9 +19,9 @@
 
 /* The live stage takes the whole pane; the canvas owns its scrolling. */
 .device-pane--live {
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
   overflow: hidden;
-  padding: var(--space-2, 8px);
+  padding: var(--k-space-2);
 }
 
 .device-pane__picker-header {
@@ -120,7 +120,7 @@
 .device-pane__loading {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
 }
 
 .device-pane__loading-stage {
@@ -133,7 +133,7 @@
   display: flex;
   flex: 0 0 auto;
   flex-wrap: wrap;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
   min-height: 36px;
 }
 
@@ -141,7 +141,7 @@
   display: flex;
   flex: 1 1 8rem;
   flex-wrap: wrap;
-  gap: 0 var(--space-2, 8px);
+  gap: 0 var(--k-space-2);
   margin: 0;
   min-width: 0;
 }
@@ -181,7 +181,7 @@
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1, 4px);
+  gap: var(--k-space-1);
 }
 
 .device-pane__icon-button {

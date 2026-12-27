@@ -1,0 +1,15 @@
+{
+  "revision": "f9ac30bac10e5d0c01f851c9958d2d7b63b90eaa",
+
+  "notes": [
+    {"path":"README.md","note":"The CLI reference changed in its Windows service rows: start at one's own sign-in, no administrator, a task an administrator made, and SSH into Windows. The citing pages link to it for commands and none repeats those claims.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The CLI reference changed in its Windows service rows: start at one's own sign-in, no administrator, a task an administrator made, and SSH into Windows. The citing pages link to it for commands and none repeats those claims.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"The CLI reference changed in its Windows service rows: start at one's own sign-in, no administrator, a task an administrator made, and SSH into Windows. The citing pages link to it for commands and none repeats those claims.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The CLI reference changed in its Windows service rows: start at one's own sign-in, no administrator, a task an administrator made, and SSH into Windows. The citing pages link to it for commands and none repeats those claims.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"The CLI reference changed in its Windows service rows: start at one's own sign-in, no administrator, a task an administrator made, and SSH into Windows. The citing pages link to it for commands and none repeats those claims.","inputs":["docs/reference/cli.md"]}
+  ]
+}

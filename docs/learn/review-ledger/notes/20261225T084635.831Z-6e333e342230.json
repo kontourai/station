@@ -1,0 +1,15 @@
+{
+  "revision": "d611e252ac3a4466407a2fe944313a53bb73f864",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Only the concurrency groups for train/ branches were added, with their pin and tests. The page names no slot count for them, or its count was updated in this change; its commands, gates and other claims are unaffected.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]}
+  ]
+}

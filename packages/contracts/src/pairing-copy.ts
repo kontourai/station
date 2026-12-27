@@ -159,8 +159,8 @@ const PAIRING_STATE_COPY: Record<
     message: `Waiting for the code to be approved on ${objectSubject(label)}\u2026`,
   }),
   'expired-access-request': (label) => ({
-    title: 'Access request expired',
-    message: `The request to ${objectSubject(label)} expired before pairing finished. Request access again.`,
+    title: 'This request has expired',
+    message: `The request to ${objectSubject(label)} wasn’t finished in time. Ask again to connect.`,
   }),
   'expired-pairing-code': (label) => ({
     title: 'Pairing code expired',

@@ -1,15 +1,24 @@
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   chmodSync,
+  closeSync,
   existsSync,
+  fsyncSync,
   lstatSync,
+  openSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
 import { basename, delimiter, dirname, join } from 'node:path';
+import {
+  fsyncDirectorySync,
+  renamePathSyncRetrying,
+} from '@kontourai/station-shared/fs-windows-compat';
 import {
   compareStationReleaseVersions,
   installerInheritedEnv,
@@ -28,6 +37,7 @@ import {
   writeJsonAtomically,
   writeServiceStageProgress,
 } from '@kontourai/station-shared/service-launcher-protocol';
+import type { StartStep } from '@kontourai/station-supervisor/protocol';
 import {
   installedManagedUpdates,
   launcherUpdateRing,
@@ -427,6 +437,12 @@ export interface ServiceLauncherLink {
   readonly context: ServiceLauncherContext;
   /** The server proved its identity. */
   onReady(): void;
+  /** A trial's first start moved on: it isn't standing still. */
+  onProgress?(limitMs: number | undefined, at?: StartStep): void;
+  /** A start of a trial's server failed; it says why for a person. */
+  onFailedStart?(says: string): void;
+  /** Its Station doesn't answer while an update waits for it to stop. */
+  onSilentStop?(): void;
   /** One supervisor check: picks up a queued update request. */
   tick(): void;
 }
@@ -497,6 +513,41 @@ export function createServiceLauncherLink(
     pendingRequestId = undefined;
   };
 
+  const bringLauncher = (committed: boolean): void => {
+    try {
+      replaceServiceLauncher(
+        context.installRoot,
+        join(context.installRoot, 'versions', context.version),
+        { committed, env: dependencies.env },
+      );
+    } catch (error) {
+      // This version stands; the launcher that runs it stays.
+      log(
+        `Station could not bring its service launcher: ${(error as Error).message}`,
+      );
+    }
+  };
+
+  // The launcher is ended after an hour unless this is noted, so a disk that
+  // was full for a moment must not be the last word.
+  /** The update that this Station is being stopped for. */
+  let acceptedUpdateId: string | undefined;
+  let serves = false;
+  let noted = false;
+  let said = false;
+  const noteThatItWorks = (): void => {
+    try {
+      proveServiceLauncher(context.installRoot, dependencies.env);
+      noted = true;
+    } catch (error) {
+      if (!said)
+        log(
+          `Station could not note that its service launcher works: ${(error as Error).message}`,
+        );
+      said = true;
+    }
+  };
+
   dependencies.onMessage((raw) => {
     const message = raw as LauncherMessage | null;
     if (!message || typeof message !== 'object') return;
@@ -510,6 +561,7 @@ export function createServiceLauncherLink(
       }
       // The launcher owns the request from here; its state records the rest.
       rmSync(paths.processing, { force: true });
+      acceptedUpdateId = message.updateId;
       send({ type: 'handoff-ready', updateId: message.updateId });
       return;
     }
@@ -523,7 +575,10 @@ export function createServiceLauncherLink(
         });
       return;
     }
-    if (message.type === 'committed') role = 'active';
+    if (message.type === 'committed') {
+      role = 'active';
+      bringLauncher(true);
+    }
   });
   dependencies.onDisconnect(() => {
     log('Station service launcher went away; stopping');
@@ -535,8 +590,32 @@ export function createServiceLauncherLink(
     onReady() {
       if (role === 'trial' && context.updateId)
         send({ type: 'prepared', updateId: context.updateId });
+      if (role !== 'active') return;
+      serves = true;
+      noteThatItWorks();
+      // An update cut off right after its commit, or one an installer made
+      // while the service stood still, told nobody to bring it.
+      bringLauncher(false);
+    },
+    onProgress(limitMs, at) {
+      if (role === 'trial' && context.updateId)
+        send({
+          type: 'progress',
+          updateId: context.updateId,
+          ...(limitMs === undefined ? {} : { limitMs }),
+          ...(at ? { at } : {}),
+        });
+    },
+    onFailedStart(says) {
+      if (role === 'trial' && context.updateId)
+        send({ type: 'start-failed', updateId: context.updateId, says });
+    },
+    onSilentStop() {
+      if (acceptedUpdateId)
+        send({ type: 'stop-silent', updateId: acceptedUpdateId });
     },
     tick() {
+      if (serves && !noted) noteThatItWorks();
       if (role !== 'active' || busy || !existsSync(paths.request)) return;
       busy = true;
       let request: ServiceUpdateRequest | null = null;
@@ -687,13 +766,12 @@ export function processServiceLauncherLink(
 }
 
 /**
- * Places the fixed launcher an installer-owned archive's unit runs (#2675 D),
- * copied from the version being installed. `service install` is the only
- * writer: an update never replaces it, which is what makes it fixed. On
- * Windows the version's node.exe is frozen beside it too (#2675 W3, decision
- * D4 option a; see `windowsServiceLauncherNode`), so the caller must have
- * stopped a service that runs them: Windows cannot replace a running
- * program's file.
+ * Places the launcher an installer-owned archive's unit runs (#2675 D),
+ * copied from the version being installed, and forgets any that updates
+ * brought (`replaceServiceLauncher`). On Windows the version's node.exe is
+ * frozen beside it too (#2675 W3, decision D4 option a; see
+ * `windowsServiceLauncherNode`), so the caller must have stopped a service
+ * that runs them: Windows cannot replace a running program's file.
  */
 export function installServiceLauncher(
   fs: Pick<
@@ -722,7 +800,171 @@ export function installServiceLauncher(
       0o755,
     );
   placeFrozenFile(fs, source, target, 0o644);
+  // Read only by the file that this one just replaced.
+  rmSync(join(installRoot, 'runtime', LAUNCHER_CHOICE_FILE), { force: true });
   return target;
+}
+
+/** See packaging/portable-server/bin/station-launcher-select.mjs. */
+const LAUNCHER_CHOICE_FILE = 'station-launcher.json';
+const LAUNCHER_FILE_ENV = 'STATION_SERVICE_LAUNCHER_FILE';
+const LAUNCHER_NAME = /^station-launcher-[0-9a-f]{16}\.mjs$/;
+
+interface LauncherChoice {
+  schema: 1;
+  /** Of the version that was updated to last. */
+  current: string;
+  /** The last one under which a Station came to serve. */
+  previous: string | null;
+  proven: boolean;
+  tries: number;
+}
+
+function readLauncherChoice(runtime: string): LauncherChoice | null {
+  try {
+    const value = JSON.parse(
+      readFileSync(join(runtime, LAUNCHER_CHOICE_FILE), 'utf8'),
+    ) as LauncherChoice;
+    return value.schema === 1 && LAUNCHER_NAME.test(value.current)
+      ? value
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+const launcherName = (bytes: Buffer): string =>
+  `station-launcher-${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}.mjs`;
+
+/** The launchers beside the entry, the newest first. */
+function launchersBeside(runtime: string): string[] {
+  return readdirSync(runtime)
+    .filter((name) => LAUNCHER_NAME.test(name))
+    .map((name) => ({ name, at: statSync(join(runtime, name)).mtimeMs }))
+    .sort((a, b) => b.at - a.at)
+    .map(({ name }) => name);
+}
+
+/**
+ * Brings the launcher of the version that serves: the launcher is the only
+ * part that an update did not replace, so a fix to it reached nobody who only
+ * updates. The running launcher is not touched; the new one runs from the
+ * service's next start, and the one that runs now, under which this version
+ * came to serve, stays beside it for when the new one does not work.
+ *
+ * Only a commit gives a launcher that was given up its starts again: they can
+ * have been used up by a slow computer or two restarts, and without a commit
+ * between it would come back at every start.
+ *
+ * Every file is written whole and to the disk before the one step that makes
+ * it count, so a power cut leaves the launcher from before or the new one.
+ */
+export function replaceServiceLauncher(
+  installRoot: string,
+  versionRoot: string,
+  {
+    committed = true,
+    env = process.env,
+  }: { committed?: boolean; env?: NodeJS.ProcessEnv } = {},
+): void {
+  const runtime = join(installRoot, 'runtime');
+  const entry = join(runtime, 'station-launcher.mjs');
+  const place = (bytes: Buffer): string => {
+    const name = launcherName(bytes);
+    writeFileDurably(join(runtime, name), bytes, 0o644);
+    return name;
+  };
+  const bytes = readFileSync(join(versionRoot, 'bin', 'station-launcher.mjs'));
+  const current = launcherName(bytes);
+  // Until the entry chooses, it is a launcher itself, and the one that runs;
+  // a choice beside it is what a power cut left.
+  const entryBytes = readFileSync(entry);
+  const chooses = entryBytes.includes(LAUNCHER_CHOICE_FILE);
+  if (!chooses && launcherName(entryBytes) === current) return;
+  const before = chooses ? readLauncherChoice(runtime) : null;
+  const running = chooses
+    ? runningLauncher(runtime, before, env)
+    : place(entryBytes);
+
+  const choice: LauncherChoice =
+    running === current
+      ? {
+          schema: 1,
+          current,
+          previous: before?.current === current ? before.previous : null,
+          proven: true,
+          tries: 0,
+        }
+      : {
+          schema: 1,
+          current,
+          previous: running,
+          proven: false,
+          tries: 0,
+        };
+  if (before?.current === current && (before.proven || !committed)) return;
+  place(bytes);
+  writeFileDurably(
+    join(runtime, LAUNCHER_CHOICE_FILE),
+    Buffer.from(JSON.stringify(choice)),
+    0o600,
+  );
+  // From here on it never changes, so that no update can break the way back.
+  if (!chooses)
+    writeFileDurably(
+      entry,
+      readFileSync(join(versionRoot, 'bin', 'station-launcher-select.mjs')),
+      0o644,
+    );
+  // The one that runs starts its own file again while a home copy goes on.
+  const kept = [current, choice.previous, running];
+  for (const name of launchersBeside(runtime))
+    if (!kept.includes(name)) rmSync(join(runtime, name), { force: true });
+}
+
+/** Which launcher Station serves under now, once the entry only chooses. */
+function runningLauncher(
+  runtime: string,
+  choice: LauncherChoice | null,
+  env: NodeJS.ProcessEnv,
+): string | null {
+  const named = env[LAUNCHER_FILE_ENV];
+  if (named && LAUNCHER_NAME.test(named) && existsSync(join(runtime, named)))
+    return named;
+  // Not named: the first one still runs, from before the entry chose.
+  if (choice) return choice.proven ? choice.current : choice.previous;
+  return launchersBeside(runtime)[0] ?? null;
+}
+
+/** A Station serves under the launcher that runs: it may stay. */
+export function proveServiceLauncher(
+  installRoot: string,
+  env: NodeJS.ProcessEnv = process.env,
+): void {
+  const runtime = join(installRoot, 'runtime');
+  const choice = readLauncherChoice(runtime);
+  if (!choice || choice.proven || env[LAUNCHER_FILE_ENV] !== choice.current)
+    return;
+  writeFileDurably(
+    join(runtime, LAUNCHER_CHOICE_FILE),
+    Buffer.from(JSON.stringify({ ...choice, proven: true })),
+    0o600,
+  );
+}
+
+/** Whole and on the disk, or not there: a rename is what makes it count. */
+function writeFileDurably(target: string, bytes: Buffer, mode: number): void {
+  const temp = `${target}.${process.pid}.tmp`;
+  const handle = openSync(temp, 'w', mode);
+  try {
+    writeFileSync(handle, bytes);
+    fsyncSync(handle);
+  } finally {
+    closeSync(handle);
+  }
+  // Windows refuses it for a moment while a virus scanner reads either file.
+  renamePathSyncRetrying(temp, target);
+  fsyncDirectorySync(dirname(target));
 }
 
 /** Copies `source` to `target` unless it already holds the same bytes. */

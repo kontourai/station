@@ -2,7 +2,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
 import ts from 'typescript-api';
 import { describe, expect, it } from 'vitest';
-import { PROVIDER_FAILURE_KINDS } from '../../packages/contracts/src/provider-failure.js';
+import {
+  PROVIDER_FAILURE_KINDS,
+  PROVIDER_FAILURE_RETRYABLE,
+} from '../../packages/contracts/src/provider-failure.js';
 
 const root = resolve(import.meta.dirname, '../..');
 const exclusions = {
@@ -14,6 +17,11 @@ const exclusions = {
     'skill-changed',
     'Request refusal (#7013): saving a skill answers 409 with this code when a newer version was saved in the meantime; no turn, start or engine failure.',
   ],
+  'packages/contracts/src/application-session.ts:WRITTEN_FOR_SOMEBODY_ELSE_CODE':
+    [
+      'written_for_somebody_else',
+      'Request refusal: a write from a page opened for another person answers 409 with this code before any route, and nothing is done; no turn, start or engine failure.',
+    ],
   'src-server/routes/chat/conversation-work-state.ts:CONVERSATION_NEEDS_YOU_CODE':
     [
       'conversation_needs_you',
@@ -570,6 +578,25 @@ describe('provider failure source boundaries', () => {
     expect(writers).toBeGreaterThan(0);
     expect([...seenReaders].sort()).toEqual(
       [...readerObjects].sort().map((id) => [id, 1]),
+    );
+  });
+
+  it('lists every code once in the contracts reference, with its kind and retryability', () => {
+    const page = readFileSync(
+      resolve(root, 'docs/reference/contracts.md'),
+      'utf8',
+    );
+    const [, table] = page.split(
+      '| Diagnostic code | Kind | Retryable |\n| --- | --- | --- |\n',
+    );
+    const rows = table?.split('\n\n', 1)[0].split('\n') ?? [];
+    expect(rows.sort()).toEqual(
+      Object.entries(PROVIDER_FAILURE_KINDS)
+        .map(
+          ([code, kind]) =>
+            `| \`${code}\` | \`${kind}\` | \`${PROVIDER_FAILURE_RETRYABLE[kind]}\` |`,
+        )
+        .sort(),
     );
   });
 

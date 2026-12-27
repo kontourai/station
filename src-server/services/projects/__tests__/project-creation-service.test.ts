@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -16,6 +17,11 @@ import {
   requestedProjectPublisher,
 } from '../project-creation-service.js';
 import {
+  type DeletionStep,
+  ProjectDeletionCleanup,
+} from '../project-deletion-cleanup.js';
+import { ProjectManifestStore } from '../project-manifest-store.js';
+import {
   defaultedProjectWorkingDirectory,
   ProjectService,
 } from '../project-service.js';
@@ -26,14 +32,16 @@ function fixture() {
   const workspace = join(home, 'workspace');
   mkdirSync(workspace);
   const storage = new FileStorageAdapter(home);
-  const projects = new ProjectService(storage, undefined, async () => 'shared');
+  const manifests = new ProjectManifestStore(home, storage);
+  const projects = new ProjectService(storage, manifests, async () => 'shared');
+  const complete = (slug: string) => projects.completeProject(slug);
   const service = new ProjectCreationService(home, storage);
   const request = {
     name: 'Research',
     slug: 'research',
     workingDirectory: workspace,
   };
-  return { home, storage, projects, service, request };
+  return { home, storage, manifests, projects, complete, service, request };
 }
 
 test('concurrent creation joins one reserved Project identity and restart returns the retained result', async () => {
@@ -103,7 +111,7 @@ test('publication before a lost response is recovered without recreating, and de
   await restarted.finishInterrupted(async (projectId) => {
     publications += 1;
     return f.projects.createProject(f.request, projectId);
-  });
+  }, f.complete);
   expect(publications).toBe(1);
   const receipt = join(f.home, 'project-creation-requests', id);
   for (const name of ['operation.json', 'operation.json.previous'])
@@ -143,6 +151,90 @@ test('an attempt that failed leaves nothing behind, and the same request can the
   expect(existsSync(files(f, id).attempt)).toBe(false);
 });
 
+const identityFile = (f: ReturnType<typeof fixture>, slug: string) =>
+  join(f.home, 'projects', slug, 'manifest.json');
+
+test('a new Project appears with both of its files or not at all', async () => {
+  const f = fixture();
+  const folder = join(f.home, 'projects', 'research');
+  const seen: string[][] = [];
+  const list = () =>
+    seen.push(existsSync(folder) ? readdirSync(folder).sort() : []);
+  const storage = new FileStorageAdapter(f.home, {
+    afterProjectCreatePrepared: async () => void list(),
+    afterProjectCreateCommit: () => void list(),
+  });
+  await new ProjectService(
+    storage,
+    f.manifests,
+    async () => 'shared',
+  ).createProject(f.request);
+  expect(seen).toEqual([[], ['manifest.json', 'project.json']]);
+});
+
+test('a Project that an earlier Station counted as finished without its identity gets it at the next start', async () => {
+  const f = fixture();
+  const id = randomUUID();
+  await f.service.create(id, f.request, (projectId) =>
+    f.projects.createProject(f.request, projectId),
+  );
+  rmSync(identityFile(f, 'research'));
+  expect(f.service.get(id)?.phase).toBe('created');
+  const never = async () => {
+    throw new Error('must not make it again');
+  };
+  const start = () =>
+    new ProjectCreationService(f.home, f.storage).finishInterrupted(
+      never,
+      f.complete,
+    );
+  await start();
+  const repaired = f.manifests.readRecord('research');
+  expect(repaired?.id).toMatch(/^prj_/);
+  // Its identity never changes again.
+  await start();
+  expect(f.manifests.readRecord('research')).toEqual(repaired);
+});
+
+test.each([
+  ['its folder is not there now', 'folder'],
+  ['a source is anchored to a repository', 'anchor'],
+] as const)(
+  'a missing identity is not guessed when %s, and the start goes on',
+  async (_, why) => {
+    const f = fixture();
+    const id = randomUUID();
+    await f.service.create(id, f.request, (projectId) =>
+      f.projects.createProject(f.request, projectId),
+    );
+    rmSync(identityFile(f, 'research'));
+    if (why === 'folder')
+      rmSync(f.request.workingDirectory, { recursive: true });
+    else {
+      const path = join(f.home, 'projects', 'research', 'project.json');
+      const project = JSON.parse(readFileSync(path, 'utf8'));
+      project.knowledgeNamespaces.push({
+        id: 'docs',
+        label: 'Docs',
+        behavior: 'rag',
+        repoRoot: { repoId: 'github.com/acme/docs', path: 'docs' },
+      });
+      writeFileSync(path, JSON.stringify(project, null, 2));
+    }
+    await expect(f.complete('research')).resolves.toMatchObject({
+      state: 'incomplete',
+    });
+    await new ProjectCreationService(f.home, f.storage).finishInterrupted(
+      async () => {
+        throw new Error('must not make it again');
+      },
+      f.complete,
+    );
+    expect(existsSync(identityFile(f, 'research'))).toBe(false);
+    expect(f.storage.getProject('research').name).toBe('Research');
+  },
+);
+
 /** What is on disk when Station stops while it makes the Project. */
 async function cutOff(
   f: ReturnType<typeof fixture>,
@@ -174,7 +266,7 @@ test('the next start finishes an interrupted creation once, without being asked'
     return f.projects.createProject(f.request, projectId);
   };
   const restarted = new ProjectCreationService(f.home, f.storage);
-  await restarted.finishInterrupted(publish);
+  await restarted.finishInterrupted(publish, f.complete);
   expect(restarted.get(id)).toMatchObject({
     phase: 'created',
     projectId: reserved,
@@ -184,15 +276,50 @@ test('the next start finishes an interrupted creation once, without being asked'
   expect((await restarted.create(id, f.request, publish)).projectId).toBe(
     reserved,
   );
-  await restarted.finishInterrupted(publish);
+  await restarted.finishInterrupted(publish, f.complete);
   expect(published).toBe(1);
   expect(f.storage.listProjects()).toHaveLength(1);
+});
+
+test('a start between Delete and its cleanup never makes the deleted Project again', async () => {
+  const f = fixture();
+  const id = randomUUID();
+  // The Project was made, but the mark of its creation could not be removed.
+  const reserved = await cutOff(f, id, f.request);
+  await f.projects.createProject(f.request, reserved);
+  const cleanup = (steps: DeletionStep[]) =>
+    new ProjectDeletionCleanup(f.home, { steps, report: () => {} });
+  const deletion = cleanup([]);
+  await deletion.begin({ id: reserved, slug: 'research' });
+  await f.projects.deleteProject('research');
+  await deletion.removed(reserved);
+  // Station stops here: the note is there, and nothing is cleaned up.
+
+  const restarted = new ProjectCreationService(f.home, f.storage);
+  const publish = vi.fn((projectId: string) =>
+    f.projects.createProject(f.request, projectId),
+  );
+  await restarted.finishInterrupted(publish, f.complete);
+  // Nor does the page's own repeat.
+  await restarted.create(id, f.request, publish);
+  expect(publish).not.toHaveBeenCalled();
+
+  const forget: DeletionStep = {
+    name: 'creation request',
+    run: (project) => restarted.forgetProject(project.id),
+  };
+  await cleanup([forget]).finishAll();
+  expect(existsSync(files(f, id).attempt)).toBe(false);
+  await restarted.finishInterrupted(publish, f.complete);
+  expect(publish).not.toHaveBeenCalled();
+  expect(f.storage.listProjects()).toHaveLength(0);
 });
 
 test.each([
   ['the mark was written', 'attempt'],
   ['the request was saved', 'request'],
   ['the folder was made', 'folder'],
+  ['only the first of its files was written', 'half'],
   ['the Project was made', 'project'],
   ['the mark was removed', 'unmarked'],
 ] as const)(
@@ -207,9 +334,10 @@ test.each([
         f.projects.createProject(request, projectId);
       const folder = defaultedProjectWorkingDirectory('research', f.home);
       const reserved = await cutOff(f, id, request, async (projectId) => {
-        if (stoppedAfter === 'project' || stoppedAfter === 'unmarked')
+        if (['half', 'project', 'unmarked'].includes(stoppedAfter))
           await make(projectId);
       });
+      if (stoppedAfter === 'half') rmSync(identityFile(f, 'research'));
       const { receipt, attempt } = files(f, id);
       if (stoppedAfter === 'attempt') rmSync(receipt);
       if (stoppedAfter === 'folder') mkdirSync(folder, { recursive: true });
@@ -217,7 +345,10 @@ test.each([
 
       // The start leaves what a repeat is already working on.
       const [, first, second] = await Promise.all([
-        new ProjectCreationService(f.home, f.storage).finishInterrupted(make),
+        new ProjectCreationService(f.home, f.storage).finishInterrupted(
+          make,
+          f.complete,
+        ),
         new ProjectCreationService(f.home, f.storage).create(id, request, make),
         f.service.create(id, request, make),
       ]);
@@ -227,6 +358,12 @@ test.each([
       expect(f.storage.listProjects()).toHaveLength(1);
       expect(existsSync(folder)).toBe(true);
       expect(existsSync(attempt)).toBe(false);
+      // The page's repeat can win against the start; the next one completes it.
+      await new ProjectCreationService(f.home, f.storage).finishInterrupted(
+        make,
+        f.complete,
+      );
+      expect(f.manifests.readRecord('research')?.id).toMatch(/^prj_/);
     } finally {
       vi.unstubAllEnvs();
     }
@@ -243,11 +380,13 @@ test('a Project that was made before Station stopped is found, and deleting it i
     throw new Error('must not make it again');
   };
   const restarted = new ProjectCreationService(f.home, f.storage);
-  await restarted.finishInterrupted(never);
+  await restarted.finishInterrupted(never, f.complete);
   expect(restarted.get(id)?.phase).toBe('created');
   await f.projects.deleteProject('research');
-  await restarted.finishInterrupted(never);
+  await restarted.finishInterrupted(never, f.complete);
   expect(f.storage.listProjects()).toHaveLength(0);
+  // Nothing is repaired into the place of a deleted Project.
+  expect(existsSync(join(f.home, 'projects', 'research'))).toBe(false);
   expect((await restarted.create(id, f.request, never)).phase).toBe(
     'unavailable',
   );
@@ -269,6 +408,7 @@ test('a start that cannot finish removes the empty folder it made, and nothing e
     mkdirSync(made, { recursive: true });
     await new ProjectCreationService(f.home, f.storage).finishInterrupted(
       refuse,
+      f.complete,
     );
     expect(existsSync(made)).toBe(false);
     expect(f.service.get(id)).toBeNull();
@@ -280,6 +420,7 @@ test('a start that cannot finish removes the empty folder it made, and nothing e
     writeFileSync(join(made, 'notes.md'), 'mine');
     await new ProjectCreationService(f.home, f.storage).finishInterrupted(
       refuse,
+      f.complete,
     );
     expect(readFileSync(join(made, 'notes.md'), 'utf8')).toBe('mine');
 
@@ -305,13 +446,13 @@ test('an unclear request from an older Station is never made by itself, and a br
   const never = async () => {
     throw new Error('must not make it');
   };
-  await f.service.finishInterrupted(never);
+  await f.service.finishInterrupted(never, f.complete);
   expect((await f.service.create(id, f.request, never)).phase).toBe(
     'uncertain',
   );
   writeFileSync(receipt, '{broken');
   writeFileSync(attempt, '{}');
-  await f.service.finishInterrupted(never);
+  await f.service.finishInterrupted(never, f.complete);
   await expect(f.service.create(id, f.request, never)).rejects.toThrow();
   expect(readFileSync(receipt, 'utf8')).toBe('{broken');
 });
@@ -322,7 +463,7 @@ test('a file in place of the saved requests never stops a start', async () => {
   writeFileSync(requests, 'not a folder');
   await f.service.finishInterrupted(async () => {
     throw new Error('must not make it');
-  });
+  }, f.complete);
   expect(readFileSync(requests, 'utf8')).toBe('not a folder');
 });
 
@@ -463,6 +604,7 @@ test('a cloned repository named with ~ is found by its real folder', async () =>
   expect(createProject).toHaveBeenCalledWith(
     expect.objectContaining({ workingDirectory: folder }),
     'reserved',
+    'chosen',
   );
 
   await publish('reserved', {

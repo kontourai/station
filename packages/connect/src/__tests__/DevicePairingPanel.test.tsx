@@ -1845,13 +1845,8 @@ describe('device pairing panels', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
 
-    expect(
-      // station#3849's shared expiry copy, which names the Station and the
-      // recovery instead of a bare "Try again."
-      await screen.findByText(
-        'The request to this Station expired before pairing finished. Request access again.',
-      ),
-    ).toBeTruthy();
+    expect(await screen.findByText('This request has expired')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ask again' })).toBeTruthy();
   });
 
   test('shows request expiry and lets an owner deny from the host inbox', async () => {
@@ -5281,4 +5276,38 @@ describe('pairing by code without a camera', () => {
       screen.queryByText(/Camera scanning requires HTTPS or localhost\.$/),
     ).toBeNull();
   });
+});
+
+test('an ordinary device is told later that its request ran out, and asks again', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}));
+  savePendingExchange({
+    matchNumber: MATCH_NUMBER,
+    endpoint: window.location.origin,
+    offerId: 'late-offer',
+    proof: 'late-proof',
+    requestId: 'late-request',
+    expiresAt: Date.now() - 1,
+    browserSession: true,
+    requestKind: 'direct',
+  });
+  const open = () =>
+    render(
+      <JoinDevicePairingPanel
+        initialMode="direct"
+        directLabel="Default"
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+  open().unmount();
+  // Nothing that could still be used stays behind, and it is said again.
+  expect(JSON.stringify({ ...localStorage })).not.toContain('late-');
+  const view = open();
+  expect(screen.getByText('This request has expired')).toBeTruthy();
+  expect(screen.queryByText(/Default/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Ask again' }));
+  await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+  view.unmount();
+  open();
+  expect(screen.queryByText('This request has expired')).toBeNull();
 });

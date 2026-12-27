@@ -1,6 +1,7 @@
 import './runtime/bootstrap/server-compile-cache.js';
 import { assertSupportedNodeVersion } from '@kontourai/station-shared/node-runtime';
 import { sweepStationTempRoot } from '@kontourai/station-shared/temp-dir';
+import { homeAtBoot } from './runtime/bootstrap/home-at-boot.js';
 import './telemetry.js';
 
 /**
@@ -11,7 +12,10 @@ import './telemetry.js';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { LifecycleShutdownReason } from '@kontourai/station-shared/lifecycle-events';
+import {
+  type LifecycleShutdownReason,
+  OwnStartTimeUnknownError,
+} from '@kontourai/station-shared/lifecycle-events';
 import type { LoadedManagedPolicy } from '@kontourai/station-shared/managed-policy';
 import { installNodeHttpCompatibility } from '@kontourai/station-shared/node-http-compat';
 import {
@@ -19,6 +23,7 @@ import {
   StationHomeUpdateUnfinishedError,
 } from '@kontourai/station-shared/station-home-update-hold';
 import {
+  CORE_PORT_TAKEN_EXIT_CODE,
   CORE_STARTUP_REFUSED_EXIT_CODE,
   HANDOFF_DEFAULTS,
 } from '@kontourai/station-supervisor/protocol';
@@ -273,6 +278,9 @@ async function main() {
     console.error(error.message);
     process.exit(CORE_STARTUP_REFUSED_EXIT_CODE);
   }
+
+  // A restore or an update may have replaced the home as a whole just now.
+  homeAtBoot?.();
 
   // Root logger + durable NDJSON sink, wired as early as possible — before
   // the runtime (and every module-scope logger it transitively imports)
@@ -595,7 +603,10 @@ async function main() {
     // A listener refused by admission is the same one-line managed refusal.
     if (error instanceof ManagedNetworkExposureError) refuseStartup(error);
     processLifecycle.observeShutdown('startup_failure');
-    processLifecycle.observeExit(1);
+    // Its supervisor tells this apart from a version that crashes.
+    const code =
+      supervisorLink && portIsTaken(error) ? CORE_PORT_TAKEN_EXIT_CODE : 1;
+    processLifecycle.observeExit(code);
     console.error('Failed to start Station:', error);
     logFatalAndFlush(
       logger,
@@ -604,8 +615,21 @@ async function main() {
       flushLogSink,
       buildProvenanceSnapshot,
     );
-    process.exit(1);
+    process.exit(code);
   }
 }
 
-main();
+function portIsTaken(error: unknown): boolean {
+  for (let at = error; at instanceof Error; at = at.cause)
+    if ((at as NodeJS.ErrnoException).code === 'EADDRINUSE') return true;
+  return false;
+}
+
+main().catch((error: unknown) => {
+  // What failed before Station had a log of its own: one line for a person,
+  // then what is behind it.
+  if (error instanceof OwnStartTimeUnknownError)
+    console.error(`${error.message}\n`, error.cause);
+  else console.error('Failed to start Station:', error);
+  process.exit(1);
+});

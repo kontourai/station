@@ -363,6 +363,8 @@ export interface BrowserSessionView {
   principalKey: string;
   reach: 'operator' | 'project';
   threadId?: string;
+  /** The last change of `threadId` is in force but not stored yet. */
+  chatUnsaved?: true;
   url: string;
   /** Observed page title, when available from the host. */
   title?: string;
@@ -370,6 +372,10 @@ export interface BrowserSessionView {
   favicon?: string;
   openerBrowserSessionId?: string;
   viewport: BrowserViewportView;
+  /** Who chose this size on purpose; absent, it fits whoever is in control. */
+  fixedSize?: 'person' | 'agent';
+  /** The pane the page follows now, by the id that pane gave itself. */
+  followedPane?: string;
   zoomFactor?: number;
   colorScheme?: 'system' | 'light' | 'dark';
   generation: number;

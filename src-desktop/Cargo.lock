@@ -4345,6 +4345,7 @@ dependencies = [
  "objc2-web-kit",
  "plist",
  "reqwest",
+ "rfd",
  "ring",
  "rustls",
  "security-framework",

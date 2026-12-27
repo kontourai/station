@@ -100,7 +100,7 @@ describe('Task attachment affordances follow the Task catalog', () => {
   });
 
   test.each(['answer', 'input'])(
-    'an empty catalog offers New Task from this for an exact %s',
+    'an empty catalog offers Make this a Task for an exact %s',
     async (kind) => {
       tasksQuery.state = { data: [], isSuccess: true };
       const listener = vi.fn();
@@ -120,7 +120,7 @@ describe('Task attachment affordances follow the Task catalog', () => {
       ).toBeTruthy();
       expect(screen.queryByText('Tasks are not available')).toBeNull();
       fireEvent.click(
-        await screen.findByRole('button', { name: 'New Task from this' }),
+        await screen.findByRole('button', { name: 'Make this a Task' }),
       );
       expect(listener).toHaveBeenCalledTimes(1);
       expect(listener.mock.calls[0][0].detail.source).toEqual(

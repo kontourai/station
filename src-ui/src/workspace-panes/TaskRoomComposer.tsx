@@ -20,6 +20,7 @@ import { applyReturnFocus } from '@kontourai/station-shared/return-focus';
 import {
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -51,12 +52,14 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import { whenSendingAllowed, whoIsHere } from '../lib/accessDoubt';
+import { draftAwaitsPerson, usePersonalDraftKey } from '../lib/personalDraft';
 import { describeStationFailure } from '../utils/stationFailure';
 import { useConfirmTerminalStatus } from '../views/task-workspace/useConfirmTerminalStatus';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
 import { TaskRoomBriefPreview } from './TaskRoomBriefPreview';
 import {
-  readTaskRoomDraft,
+  openTaskRoomDraft,
   removeTaskRoomDraft,
   saveTaskRoomDraft,
   type TaskRoomDraftRecovery,
@@ -265,6 +268,14 @@ function doubt({
     : 'Station isn’t answering yet. It keeps trying to send your message.';
 }
 
+interface Recovery {
+  owner: string | undefined;
+  saved: TaskRoomDraftRecovery | undefined;
+  error: boolean;
+  /** Typed on this page, so it goes back in the composer without asking. */
+  onPage?: boolean;
+}
+
 /** Ends what a page that was left still prepares, waits with or sends. */
 function stopLeftPage(saved?: TaskRoomDraftRecovery) {
   const operationId =
@@ -272,11 +283,13 @@ function stopLeftPage(saved?: TaskRoomDraftRecovery) {
   if (operationId) stopSendingRequest(operationId);
 }
 
-function recoveryAt(owner?: string) {
+function recoveryAt(owner?: string): Recovery {
   try {
+    const opened = owner ? openTaskRoomDraft(owner) : undefined;
     return {
       owner,
-      saved: owner ? readTaskRoomDraft(owner) : undefined,
+      saved: opened?.saved,
+      onPage: opened?.onPage,
       error: false,
     };
   } catch {
@@ -306,15 +319,14 @@ export function TaskRoomComposer({
   const compact = useIsMobile();
   const statusMutation = useUpdateTaskStatusMutation();
   const terminal = useConfirmTerminalStatus();
-  const recoveryOwner = scope?.draftRecoveryKey
-    ? JSON.stringify([
-        scope.apiBase,
-        scope.draftRecoveryKey,
-        projectSlug,
-        taskId,
-        taskCreatedAt,
-      ])
-    : undefined;
+  // Its writer's own, so the next person to use this browser never sees it.
+  const recoveryOwner = usePersonalDraftKey(
+    scope?.draftRecoveryKey,
+    scope?.apiBase,
+    projectSlug,
+    taskId,
+    taskCreatedAt,
+  );
   const [recovery, setRecovery] = useState(() => recoveryAt(recoveryOwner));
   const recoveryBaseline = useRef({
     owner: recovery.owner,
@@ -335,7 +347,8 @@ export function TaskRoomComposer({
   /** The number of this text's request, kept until Station has answered it. */
   const [number, setNumber] = useState<TaskRoomDraftRecovery['request']>();
   const mounted = useRef(true);
-  useEffect(() => {
+  // Before `AccessDoubtGate` lifts the hold as it leaves, so nothing slips out.
+  useLayoutEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
@@ -386,7 +399,7 @@ export function TaskRoomComposer({
   const [preparing, setPreparing] = useState(false);
   const [noAnswerYet, setNoAnswerYet] = useState(false);
   const stopSending = useRef<AbortController>(undefined);
-  useEffect(
+  useLayoutEffect(
     () => () => {
       // A request that has yet to go out still does; nothing is tried twice.
       if (!sendingNow.current) stopSending.current?.abort();
@@ -458,6 +471,26 @@ export function TaskRoomComposer({
     recovery.owner === recoveryOwner && !recovery.error
       ? recovery.saved
       : undefined;
+  /** The saved copy goes back into the box, to be read and sent again. */
+  const fillFrom = useCallback(
+    (
+      copy: TaskRoomDraftRecovery,
+      recipient: TaskRoomDraftRecovery['recipient'],
+    ) => {
+      setDraft(copy.draft);
+      setRecipient(recipient);
+      setLeadingPerson(copy.leadingPerson);
+      setIncludeBrief(copy.includeBrief);
+      setReviewedBriefDigest(copy.reviewedBriefDigest);
+      setUnconfirmed(copy.unconfirmed);
+      setUnconfirmedMessage(copy.unconfirmedMessage);
+      setKeptFiles(copy.attachments);
+      setNumber(copy.request && { ...copy.request, going: undefined });
+      setDraftOwner(owner);
+      setRecovery({ owner: recoveryOwner, saved: undefined, error: false });
+    },
+    [owner, recoveryOwner],
+  );
   const discardRecovery = () => {
     if (
       !recoveryOwner ||
@@ -493,9 +526,16 @@ export function TaskRoomComposer({
     }
   };
   const sending = preparing;
+  const recoveryHeld =
+    !!recovery.saved || recovery.error || recovery.owner !== recoveryOwner;
   const writing = useWritingOn<typeof recipient>({
+    writer: recoveryOwner,
     sending,
-    held: !!unconfirmed || !!unconfirmedMessage || connectionChanged,
+    held:
+      !!unconfirmed ||
+      !!unconfirmedMessage ||
+      connectionChanged ||
+      recoveryHeld,
     draft,
     fill: (text, to) => {
       setDraftOwner(owner);
@@ -507,25 +547,17 @@ export function TaskRoomComposer({
       return sendInFlight.current;
     },
   });
-  /** The saved copy goes back into the box, to be read and sent again. */
-  const restore = (copy: TaskRoomDraftRecovery) => {
-    setDraft(copy.draft);
-    setLeadingPerson(copy.leadingPerson);
-    setIncludeBrief(copy.includeBrief);
-    setReviewedBriefDigest(copy.reviewedBriefDigest);
-    setNumber(copy.request && { ...copy.request, going: undefined });
-    setDraftOwner(owner);
-    setRecovery({ owner: recoveryOwner, saved: undefined, error: false });
-  };
+  const open = useCallback((next: Recovery) => {
+    recoveryBaseline.current = { owner: next.owner, saved: next.saved };
+    setRecovery(next);
+  }, []);
   const { checking, personDecides } = useSavedRequest({
     saved,
     enabled: readable && !!recoveryOwner,
     readSaved: () => recoveryAt(recoveryOwner).saved,
     readRequests: () => requests.refetch(),
     onChanged: () => {
-      const now = recoveryAt(recoveryOwner);
-      recoveryBaseline.current = { owner: now.owner, saved: now.saved };
-      setRecovery(now);
+      open(recoveryAt(recoveryOwner));
     },
     onEnd: (end) => {
       if (!saved) return;
@@ -537,8 +569,7 @@ export function TaskRoomComposer({
       const text = saved.draft.trim();
       const to =
         asked && text && text !== asked.prompt ? undefined : saved.recipient;
-      restore(saved);
-      setRecipient(to);
+      fillFrom({ ...saved, unconfirmed: undefined }, to);
       if (asked)
         // Station has used up the number of a request it refused.
         setNumber(
@@ -570,13 +601,36 @@ export function TaskRoomComposer({
     // when they open another page, and found again when they come back.
     () => !!sendingNow.current && !writing.since,
   );
+  const noMessage =
+    !draft &&
+    !recipient &&
+    !unconfirmed &&
+    !unconfirmedMessage &&
+    !keptFiles?.length;
+  // What was typed while a message is on its way is in the box as well.
+  const empty = noMessage && !writing.since;
   useLayoutEffect(() => {
     if (recovery.owner !== recoveryOwner) {
-      if (!draft && !recipient && !unconfirmed && !unconfirmedMessage) {
-        const next = recoveryAt(recoveryOwner);
-        recoveryBaseline.current = { owner: next.owner, saved: next.saved };
-        setRecovery(next);
-      }
+      // Confirming who is here moves what they typed under their own key, so
+      // it opens again from there. Any other change keeps the words in place.
+      const typedHere = draftAwaitsPerson(recovery.owner);
+      if (!noMessage && !typedHere) return;
+      const next = recoveryAt(recoveryOwner);
+      open(next);
+      // Typed by someone else than the person now confirmed.
+      if (!empty && !next.saved && !next.error)
+        fillFrom({ owner: '', draft: '', includeBrief: true }, undefined);
+      return;
+    }
+    if (
+      recovery.saved &&
+      recovery.onPage &&
+      scope?.isCurrent() &&
+      // What became of a request whose page was left is looked up first.
+      (sendingNow.current ||
+        !(recovery.saved.unconfirmed || recovery.saved.request?.going))
+    ) {
+      fillFrom(recovery.saved, recovery.saved.recipient);
       return;
     }
     if (
@@ -607,6 +661,11 @@ export function TaskRoomComposer({
         ),
       };
       setRecoveryError(false);
+      // Done with this one: another of this person's may have been waiting.
+      if (empty) {
+        const next = recoveryAt(recoveryOwner);
+        if (next.saved) open(next);
+      }
     } catch {
       setRecoveryError(true);
     }
@@ -625,6 +684,10 @@ export function TaskRoomComposer({
     scope,
     draftOwner,
     owner,
+    empty,
+    noMessage,
+    fillFrom,
+    open,
   ]);
   const pending = sending || attachments.busy;
   const inDoubt = !!unconfirmed || !!unconfirmedMessage;
@@ -637,8 +700,6 @@ export function TaskRoomComposer({
     );
     return () => window.clearTimeout(timer);
   }, [sending, inDoubt, number?.going]);
-  const recoveryHeld =
-    !!recovery.saved || recovery.error || recovery.owner !== recoveryOwner;
   const recoveryLocked =
     !!unconfirmed || !!unconfirmedMessage || connectionChanged || recoveryHeld;
   const locked = pending || checkingBrief || recoveryLocked;
@@ -901,9 +962,16 @@ export function TaskRoomComposer({
     let numbered = '';
     let reused = false;
     let handedOver = false;
+    const pressedBy = whoIsHere();
+    // It would go under the name of whoever is signed in, and while nobody is
+    // confirmed it carries no name that Station could check. On an open page,
+    // words from before anybody was confirmed are the confirmed person's.
+    const samePerson = () =>
+      whoIsHere() === pressedBy || (mounted.current && !pressedBy);
     const stillMeant = () =>
       !stop.signal.aborted &&
       (mounted.current || (!!sent && !handedOver)) &&
+      samePerson() &&
       currentOwner.current === owner &&
       ownerGeneration.current === sendGeneration &&
       scope.isCurrent();
@@ -933,6 +1001,9 @@ export function TaskRoomComposer({
           });
           return;
         }
+        // From the line of messages, a command goes out by itself like any other.
+        await whenSendingAllowed();
+        if (!stillMeant()) return;
         try {
           await statusMutation.mutateAsync({
             taskId,
@@ -1056,7 +1127,7 @@ export function TaskRoomComposer({
         }
       }
       const uploaded =
-        unconfirmed || unconfirmedMessage
+        unconfirmed || unconfirmedMessage || !stillMeant()
           ? []
           : await Promise.race([
               attachments.prepare(undefined, !!selectedRecipient),
@@ -1347,11 +1418,7 @@ export function TaskRoomComposer({
                   return;
                 }
                 stopLeftPage(saved);
-                restore(saved);
-                setRecipient(saved.recipient);
-                setUnconfirmed(saved.unconfirmed);
-                setUnconfirmedMessage(saved.unconfirmedMessage);
-                setKeptFiles(saved.attachments);
+                fillFrom(saved, saved.recipient);
                 if (saved.request?.going === 'files')
                   setNotSent(PAGE_LEFT_FILES);
               }}

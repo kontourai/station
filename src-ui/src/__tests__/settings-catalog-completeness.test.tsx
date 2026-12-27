@@ -461,6 +461,8 @@ vi.mock('@kontourai/station-sdk', async () => {
       isPending: false,
       error: null,
     }),
+    // A host that cannot say, so the switch stands without its live line.
+    useKeepAwakeQuery: () => ({ data: null }),
     useWorkloadBudgetsQuery: () => ({
       isLoading: false,
       error: null,

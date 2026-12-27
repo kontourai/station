@@ -4,6 +4,7 @@ import { setClientOriginResolver } from '@kontourai/station-sdk/client-origin';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { buildInfo } from './build-info';
+import { AccessDoubtGate } from './components/AccessDoubtGate';
 import { BrandingThemeBridge } from './components/BrandingThemeBridge';
 import { LazyBoundary } from './components/LazyBoundary';
 import { BrowserAccessRecovery } from './components/LocalUiSessionGate';
@@ -114,6 +115,7 @@ import {
   BRANDING_THEME_STORAGE_KEY,
   resolveCachedBrandingTheme,
 } from './lib/branding-theme';
+import { finishTidyingUp } from './lib/clearAfterRefusal';
 import {
   bindColorThemeToSettings,
   renderWhenColorThemeSettled,
@@ -253,7 +255,11 @@ function WorkspaceAccess({ children }: { children: React.ReactNode }) {
   if (accessRequired && refused) {
     return <BrowserAccessRecovery />;
   }
-  return <ManagedPolicyProvider>{children}</ManagedPolicyProvider>;
+  return (
+    <AccessDoubtGate>
+      <ManagedPolicyProvider>{children}</ManagedPolicyProvider>
+    </AccessDoubtGate>
+  );
 }
 
 function ClientOriginProfileBridge() {
@@ -374,6 +380,9 @@ function renderApp(): void {
     holdColdNotificationLink(window.location, (params) =>
       navigationStore.updateParams(params),
     );
+  } else {
+    // The workspace's own access screen does this for every other page.
+    finishTidyingUp();
   }
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>

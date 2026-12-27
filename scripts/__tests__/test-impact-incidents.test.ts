@@ -450,6 +450,30 @@ describe('#4935, #4999: a new Station home root and the dev-home seed', () => {
   });
 });
 
+describe('bundled registry changes (#7088)', () => {
+  const route =
+    'src-server/routes/plugins/__tests__/registry-app-facts.routes.test.ts';
+  const registration =
+    'src-server/providers/registries/__tests__/register-manifest-registry.test.ts';
+  const discover = 'src-ui/src/views/apps/__tests__/DiscoverView.test.tsx';
+
+  test('the hosted selection runs the route test on the original diff', () => {
+    expect(executed(select(incidents['7088'].paths, head, true))).toContain(
+      route,
+    );
+  });
+
+  test('each shipped catalog selects its readers without expanding other examples', () => {
+    for (const file of ['kontour.json', 'default.json']) {
+      const tests = executed(select([`examples/registry/${file}`], head, true));
+      expect(tests).toEqual(expect.arrayContaining([route, registration]));
+      if (file === 'kontour.json') expect(tests).toContain(discover);
+    }
+    const other = executed(select(['examples/registry/README.md'], head, true));
+    expect(other).not.toContain(route);
+  });
+});
+
 describe('#5010: an escalated diff runs the suites near its escalated files', () => {
   // #5010 changed thirteen modules under packages/shared and packages/contracts
   // and reached main with these suites failing (main qualification run

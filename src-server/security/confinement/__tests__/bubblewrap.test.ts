@@ -28,6 +28,7 @@ import {
   createBubblewrapConfinementProvider,
   MAX_SHADOWED_ENTRIES,
   observeBubblewrapPosture,
+  probeBubblewrap,
 } from '../bubblewrap.js';
 import {
   type ConfinementProvider,
@@ -207,6 +208,65 @@ describe('bubblewrap availability', () => {
       probe: () => ({ ok: false, reason }),
     });
     expect(provider.availability()).toEqual({ available: false, reason });
+  });
+
+  test.skipIf(process.platform === 'win32')(
+    'a start that takes too long is tried once more before the answer is no',
+    () => {
+      const dir = makeTempDir('bubblewrap-slow-');
+      // Stands in for bwrap: slow as often as told, then runs the command
+      // without any sandbox, which the check notices.
+      const slow = (times: number) => {
+        const path = join(dir, `bwrap-${times}`);
+        writeFileSync(
+          path,
+          `#!/bin/sh
+[ "$1" = --version ] && { echo 'bubblewrap 0.11.0'; exit 0; }
+echo x >> '${path}.runs'
+[ "$(wc -l < '${path}.runs')" -le ${times} ] && exec sleep 20
+while [ "$1" != -- ]; do shift; done
+shift
+exec "$@"
+`,
+          { mode: 0o755 },
+        );
+        return path;
+      };
+      expect(probeBubblewrap(slow(1), 1_500)).toEqual({
+        ok: false,
+        reason: expect.stringContaining('content was readable'),
+      });
+      expect(probeBubblewrap(slow(2), 1_500)).toEqual({
+        ok: false,
+        timedOut: true,
+        reason: expect.stringContaining('twice'),
+      });
+    },
+  );
+
+  test('a check that ran out of time is asked again later, and any other answer is kept', () => {
+    let now = 1_000_000;
+    const answers = [
+      { ok: false, timedOut: true, reason: 'too busy' },
+      { ok: true, reason: 'applies' },
+    ];
+    const probe = vi.fn(() => answers.shift()!);
+    const provider = createBubblewrapConfinementProvider({
+      platform: () => 'linux',
+      bwrap: process.execPath,
+      probe,
+      now: () => now,
+    });
+    expect(provider.availability().available).toBe(false);
+    now += 60_000;
+    // A check holds the server up: not again at once.
+    expect(provider.availability().available).toBe(false);
+    expect(probe).toHaveBeenCalledTimes(1);
+    now += 5 * 60_000;
+    expect(provider.availability().available).toBe(true);
+    now += 60 * 60_000;
+    expect(provider.availability().available).toBe(true);
+    expect(probe).toHaveBeenCalledTimes(2);
   });
 
   test('follows the production-sandbox probe, run once', () => {
@@ -492,9 +552,14 @@ describe('bubblewrap arguments', () => {
       '/opt/claude/bin/claude',
       '--print',
     ]);
-    expect(confineWithBubblewrap(specFor(where))).toMatchObject({
+    // Only the fixture's own folders: the host's `/run` changes meanwhile.
+    const own = specFor(where, {
+      ...grantsFor(where),
+      hidden: [join(where.home, '.ssh')],
+    });
+    expect(confineWithBubblewrap(own)).toMatchObject({
       command: BUBBLEWRAP,
-      args,
+      args: bubblewrapArgs(own),
     });
   });
 
@@ -579,26 +644,85 @@ describe('bubblewrap arguments', () => {
     expect(at(args, '--ro-bind-try', settings, settings)).toBeGreaterThan(0);
   });
 
-  test('more entries than the shadows may mount back is refused by name', () => {
-    const crowded = join(where.home, 'crowded');
-    mkdirSync(crowded);
-    for (let index = 0; index <= MAX_SHADOWED_ENTRIES; index += 1)
-      writeFileSync(join(crowded, `f${index}`), '');
-    expect(MAX_SHADOWED_ENTRIES).toBe(1_000);
+  describe('more entries than the shadows may mount back', () => {
     // Only these two hidden paths, so only the fixture's directories are
-    // shadowed: the home folder mounts back .netrc, .station and crowded
-    // (3), and crowded its 1,001 files.
-    const spec = () =>
+    // shadowed: the home folder and `crowded`.
+    const crowdedSpec = (crowded: string) =>
       specFor(where, {
         ...grantsFor(where),
         hidden: [join(where.home, '.ssh'), join(crowded, 'secret')],
       });
-    expect(() => bubblewrapArgs(spec())).toThrow(
-      `too many entries to shadow: 1004 (at most 1000); ${crowded} holds 1001`,
-    );
-    // At the limit it is built: 3 + 997.
-    for (const index of [0, 1, 2, 3]) rmSync(join(crowded, `f${index}`));
-    expect(() => bubblewrapArgs(spec())).not.toThrow();
+    const crowd = (make: (path: string) => void, count: number) => {
+      const crowded = join(where.home, 'crowded');
+      mkdirSync(crowded);
+      for (let index = 0; index < count; index += 1)
+        make(join(crowded, `x${String(index).padStart(4, '0')}`));
+      return crowded;
+    };
+    const provider = (home = where.home) =>
+      createBubblewrapConfinementProvider({
+        platform: () => 'linux',
+        bwrap: process.execPath,
+        probe: () => ({ ok: true, reason: 'applies' }),
+        home,
+      });
+
+    test('single files stay out past the limit; folders, links and dot files come back', () => {
+      expect(MAX_SHADOWED_ENTRIES).toBe(1_000);
+      const crowded = crowd((path) => writeFileSync(path, ''), 1_200);
+      const last = (name: string) => join(crowded, `zz-${name}`);
+      mkdirSync(last('folder'));
+      symlinkSync('elsewhere', last('link'));
+      writeFileSync(join(crowded, '.zz-tool-settings'), '');
+      writeFileSync(join(crowded, 'secret'), 'hidden');
+      const args = bubblewrapArgs(crowdedSpec(crowded));
+      const back = args.filter(
+        (value) => value === '--ro-bind-try' || value === '--symlink',
+      ).length;
+      // `crowded` itself is a shadow, not a mount of the host's folder.
+      expect(back + 1).toBe(MAX_SHADOWED_ENTRIES);
+      expect(
+        at(args, '--ro-bind-try', last('folder'), last('folder')),
+      ).toBeGreaterThan(0);
+      expect(at(args, '--symlink', 'elsewhere', last('link'))).toBeGreaterThan(
+        0,
+      );
+      expect(args).toContain(join(crowded, '.zz-tool-settings'));
+      expect(args).toContain(join(crowded, 'x0000'));
+      expect(args).not.toContain(join(crowded, 'x1199'));
+      expect(args).not.toContain(join(crowded, 'secret'));
+
+      const visible = new Set(
+        args.filter((value) => value.startsWith(crowded)),
+      );
+      const loose = Array.from({ length: 1_200 }, (_, index) =>
+        join(crowded, `x${String(index).padStart(4, '0')}`),
+      ).filter((path) => !visible.has(path)).length;
+      expect(
+        provider().confine(crowdedSpec(crowded)).pending.leftOutFiles?.(),
+      ).toBe(loose);
+      expect(loose).toBeGreaterThan(200);
+      // Files that aren't in the person's home are nothing to tell them.
+      expect(
+        provider(join(where.home, 'elsewhere'))
+          .confine(crowdedSpec(crowded))
+          .pending.leftOutFiles?.(),
+      ).toBe(0);
+    });
+
+    test('nothing stays out below it', () => {
+      const crowded = crowd((path) => writeFileSync(path, ''), 900);
+      const confined = provider().confine(crowdedSpec(crowded));
+      expect(confined.pending.leftOutFiles?.()).toBe(0);
+      expect(confined.spec.args).toContain(join(crowded, 'x0899'));
+    });
+
+    test('only that many folders are refused, naming where they are', () => {
+      const crowded = crowd((path) => mkdirSync(path), 1_001);
+      expect(() => bubblewrapArgs(crowdedSpec(crowded))).toThrow(
+        /^too many folders and links to shadow: \d+ \(at most 1000\); .*crowded holds 1001$/,
+      );
+    });
   });
 
   test('a hidden path under /tmp needs no mount: the sandbox has its own /tmp', () => {

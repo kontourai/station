@@ -2,6 +2,7 @@ import { surfaceDeepLink } from '@kontourai/station-contracts/surface-deep-link'
 import { idleAfterFirstView } from '../../app-shell/after-home-paint';
 import {
   requestCenterChatPage,
+  subscribeChatListRequests,
   useLayoutChatPlacement,
 } from '../../app-shell/chat-placement';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
@@ -113,6 +114,8 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import {
   type ComponentProps,
+  type ContextType,
+  type ReactNode,
   useCallback,
   useContext,
   useEffect,
@@ -150,6 +153,7 @@ import {
   setShortcutContext,
   useKeyboardShortcuts,
 } from '../../contexts/KeyboardShortcutsContext';
+import { ModelNameContext } from '../../contexts/ModelNameContext';
 import { useModelsCatalog } from '../../contexts/ModelsContext';
 import {
   navigationStore,
@@ -179,6 +183,7 @@ import {
   resyncOrchestrationEventStream,
 } from '../../hooks/orchestration/ensureOrchestrationEventStream';
 import { useConversationActivityFeed } from '../../hooks/orchestration/useConversationActivityFeed';
+import { useOpenTurnCheck } from '../../hooks/orchestration/useOpenTurnCheck';
 import { TranscriptPrefetchTargetProvider } from '../../hooks/orchestration/useSessionEventWindow';
 import { useACPConnections } from '../../hooks/useACPConnections';
 import { useSendMessage } from '../../hooks/useActiveChatSessionMessaging';
@@ -578,6 +583,25 @@ function HandoffConfirm(
       pending={<SkeletonBlock label="Loading agent switch" />}
       componentProps={props}
     />
+  );
+}
+
+/** What the chat's lines read from the chat they stand in. */
+function ChatLineContexts({
+  links,
+  modelName,
+  children,
+}: {
+  links: ContextType<typeof MarkdownLinkContext>;
+  modelName: ContextType<typeof ModelNameContext>;
+  children: ReactNode;
+}) {
+  return (
+    <ModelNameContext.Provider value={modelName}>
+      <MarkdownLinkContext.Provider value={links}>
+        {children}
+      </MarkdownLinkContext.Provider>
+    </ModelNameContext.Provider>
   );
 }
 
@@ -1094,7 +1118,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // `isFetching` is read only when the view model needs it: the list is read
   // again about once a second while any session runs, and reading the flag
   // here re-rendered the whole dock as each of those reads started and ended.
-  const orchestrationSessionsQuery = useOrchestrationSessionsQuery();
+  const orchestrationSessionsQuery = useOrchestrationSessionsQuery(
+    useOpenTurnCheck(allSessions),
+  );
   const {
     data: orchestrationSessions = [],
     status: orchestrationSessionsStatus,
@@ -1557,6 +1583,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     keptNewChatTextFor,
     reserveNewChatText,
     takeNewChatBoundStart,
+    onDraftFirstSend,
     reportNewChatDraft,
     newChatDraftHasContent,
     setShowNewChatModal,
@@ -1673,6 +1700,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     mobileInboxShown,
     closeMobileInbox,
   ]);
+  // A phone's sidebar asks for what this bar's Chats control does.
+  useEffect(
+    () =>
+      subscribeChatListRequests(() => {
+        if (!mobileInboxShown) toggleMobileInbox();
+      }),
+    [mobileInboxShown, toggleMobileInbox],
+  );
   useEffect(
     () =>
       fullscreenOnScreen && !readerCovered
@@ -1727,7 +1762,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const inspectorInline = inChatsRoute && !isMobile && workspaceWidth >= 800;
   const chatViewInputs = {
     activeSessionId,
-    readSessionGit: chatWorkspace,
     availableModels,
     globalModelsLoading,
     globalModelsLiveConfirmed,
@@ -1768,6 +1802,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     conversationConnection,
     conversationAgents,
   } = chatView;
+  // One model has one name in this chat: its bar, its message box and the lines
+  // under its answers read the same list. An earlier answer's model, from
+  // another engine, is looked up in all of them.
+  const modelName = useCallback(
+    (modelId: string | null | undefined) =>
+      effectiveModels.some(
+        ({ id, originalId }) => id === modelId || originalId === modelId,
+      )
+        ? shortModelLabel(
+            modelIdentityLabel(modelId, effectiveModels),
+            effectiveModels.map((model) => modelOptionLabel(model)),
+          )
+        : resolveModelLabel(modelId),
+    [effectiveModels, resolveModelLabel],
+  );
   // The person asked to go to an approval's chat (the queue card): when it
   // is this dock's chat, covered by the phone's Chats list, uncover it.
   useEffect(() => {
@@ -3297,24 +3346,25 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           contextBoundaryStatus: contextBoundaryLabel,
         }
       : undefined;
+  const commandLauncherModelId =
+    chatInput.currentModel ?? activeSession?.model ?? agentDefaultModelId;
   const commandLauncherContext = useMemo(
     () => ({
       project: sessionProjectName,
       agent:
         activeSession?.agentName ||
         agents.find((agent) => agent.slug === activeSession?.agentSlug)?.name,
-      model:
-        chatInput.currentModel ?? activeSession?.model ?? agentDefaultModelId,
+      model: commandLauncherModelId && modelName(commandLauncherModelId),
       mode: effectiveDockSlotPlacement,
       attachments: chatInput.attachments.map((attachment) => attachment.name),
     }),
     [
       activeSession,
-      agentDefaultModelId,
       agents,
       chatInput.attachments,
-      chatInput.currentModel,
+      commandLauncherModelId,
       effectiveDockSlotPlacement,
+      modelName,
       sessionProjectName,
     ],
   );
@@ -5369,7 +5419,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             group: 'chat' as const,
             label: activeSession?.taskShaping
               ? 'Stop shaping this Task'
-              : 'New Task from this',
+              : 'Make this a Task',
             onSelect: turnIntoTask,
           },
         ]
@@ -5378,7 +5428,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             {
               key: 'turn-into-task',
               group: 'chat' as const,
-              label: 'New Task from this',
+              label: 'Make this a Task',
               disabled: true,
               disabledReason: automationHeldReason,
               onSelect: () => {},
@@ -6931,7 +6981,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           pending={null}
           componentProps={{
             ...desktopInboxPanelProps,
-            status: workspaceStatus,
             sideChatInventory: sideChatsEnabled ? inventoryById : undefined,
             paletteId,
             paletteOpen,
@@ -6948,9 +6997,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               paletteProjectSlug && projectName
                 ? { slug: paletteProjectSlug, name: projectName }
                 : undefined,
-            onShowPalette: openChatPalette,
             onClosePalette: closeChatPalette,
-            onActivated: revealCenterChat,
             onSelectChat: (item: (typeof taskItems)[number]) => {
               revealCenterChat();
               return focusPaletteChatComposer(item);
@@ -7036,7 +7083,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             intentToken: readerSurfaceIntent?.token,
           }}
         >
-          <MarkdownLinkContext.Provider value={markdownLinkContext}>
+          <ChatLineContexts links={markdownLinkContext} modelName={modelName}>
             <SkillShortcutRegistrar
               hasContext={Boolean(
                 !importedSessionId && activeSessionId && activeSessionForHook,
@@ -7318,7 +7365,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       onTurnIntoTask: turnIntoTask,
                       turnIntoTaskLabel: activeSession?.taskShaping
                         ? 'Stop shaping this Task'
-                        : 'New Task from this',
+                        : 'Make this a Task',
                       onOpenConversation: requestOpenConversation,
                       onOpenInbox: mobileInboxShown
                         ? undefined
@@ -7660,7 +7707,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               session: activeSession,
                               gitStatus,
                               link: markdownLinkContext,
-                              readsSessionDirectory: chatWorkspace,
                               onClose: () => setActiveWorkPanel(null),
                               onOpenProjectContext: () =>
                                 setProject(activeSession.projectSlug!),
@@ -7676,6 +7722,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             shareAcrossMounts
                             componentProps={{
                               ...desktopInboxPanelProps,
+                              status: workspaceStatus,
                               onNewChat: openNewChatFromDesktopInbox,
                             }}
                             pending={<SkeletonBlock label="Loading chats" />}
@@ -7740,6 +7787,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   startBindingInvalid:
                                     newChatRequest?.bindingInvalid === true,
                                   onBoundStart: newChatRequest?.onBoundStart,
+                                  onFirstSend: onDraftFirstSend,
                                   startRefusal: newChatRequest?.startRefusal,
                                   onDraftChange: reportNewChatDraft,
                                   onProjectChosen: moveDraftToProject,
@@ -7764,9 +7812,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     // A start held for a sign-in: the first send carries the
                                     // account (and namespace) that was signed in to, and the
                                     // runtime refuses it if its own selection differs.
-                                    const boundVerdict = newChatRequest?.binding
-                                      ? takeNewChatBoundStart()
-                                      : undefined;
+                                    const boundVerdict =
+                                      takeNewChatBoundStart();
                                     if (sessionId && newChatRequest?.binding)
                                       updateChat(sessionId, {
                                         expectedCredential: {
@@ -8328,7 +8375,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     session: activeSession,
                     gitStatus,
                     link: markdownLinkContext,
-                    readsSessionDirectory: chatWorkspace,
                     returnFocusTarget: mobileChatActionsTrigger(
                       activeWorkPanelTriggerRef.current ??
                         composerMenuTriggerRef.current,
@@ -8630,7 +8676,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 pending={null}
               />
             )}
-          </MarkdownLinkContext.Provider>
+          </ChatLineContexts>
         </SessionReaderBindingProvider>
       </ChildChatNavigation>
     </TranscriptPrefetchTargetProvider>
@@ -8691,4 +8737,9 @@ export function ChatDock({
 
 import { useConnections } from '@kontourai/station-connect';
 import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
-import { effortLabel } from '../../utils/modelCapabilities';
+import {
+  effortLabel,
+  modelIdentityLabel,
+  modelOptionLabel,
+  shortModelLabel,
+} from '../../utils/modelCapabilities';

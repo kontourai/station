@@ -52,6 +52,32 @@ describe('component and style policy', () => {
     ).toEqual([]);
   });
 
+  it('refuses a native button in a row, wherever it stands in the control', () => {
+    const row = (control: string) =>
+      `const view = <PageRow label="A" control={${control}} />;`;
+    const inspect = (control: string, file = 'src-ui/src/views/view.tsx') =>
+      inspectComponentStyle(file, row(control));
+    const found = [{ kind: 'raw-row-button', key: 'button' }];
+    expect(inspect('<button type="button">Change</button>')).toEqual(found);
+    expect(
+      inspect('open && <div><button className="mine">Change</button></div>'),
+    ).toEqual(found);
+    for (const control of [
+      '<Button variant="secondary" size="sm">Change</Button>',
+      '<button role="switch" aria-checked={on} />',
+      '<div className="segmented"><button className="segmented__option">On</button></div>',
+      '<Toggle checked={on} />',
+    ])
+      expect(inspect(control)).toEqual([]);
+    // Only a row's control: its text may hold a disclosure of its own.
+    expect(
+      inspectComponentStyle(
+        'src-ui/src/views/view.tsx',
+        'const view = <PageRow label="A"><button>More</button></PageRow>;',
+      ),
+    ).toEqual([]);
+  });
+
   it('allows only the SDK package dialog panel in the frame file', () => {
     const file = 'packages/sdk/src/components/PackageDialog.tsx';
     const panel =

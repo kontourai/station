@@ -217,14 +217,6 @@
 }
 
 /* A refused duplicate name: the chip, then the free name to take instead. */
-.new-project-modal__name-taken {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-space-2);
-  margin: var(--k-space-1) 0 0;
-}
-
 /* The cached duplicate suspicion (4-HOME-007 review): a warning the user can
    proceed past, not the red refusal above. */
 .new-project-modal__field-advisory {
@@ -427,6 +419,8 @@
 /* A failed clone is a block of its own beside the URL: left-aligned, with its
    icon beside the title, in the error tokens. */
 .new-project-modal__clone-failure {
+  /* It has a ground of its own, so its words keep off the edge. */
+  --empty-inset: var(--st-row-x);
   border: 1px solid var(--st-danger-ink);
   border-radius: var(--k-radius-md);
   background: var(--k-negative-soft);

@@ -162,8 +162,10 @@
   gap: var(--k-space-1);
 }
 
+/* A quiet count, as large as the engine's name beside the title. */
 .chat-workspace-header .chat-workspace-header__changes {
   gap: var(--k-space-1);
+  font-size: var(--k-text-sm);
   padding-inline: var(--k-space-2);
 }
 

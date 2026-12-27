@@ -193,6 +193,31 @@ export function browserPaneApi(apiBase: string, fetcher: BrowserFetch) {
             generation === undefined ? { viewport } : { viewport, generation },
         },
       ),
+    /**
+     * How big this pane is. `fit` takes control and fits the page to it,
+     * `opened` fits a page this pane has just opened, and `using` says that
+     * control is being taken here.
+     */
+    pane: (
+      browserSessionId: string,
+      size: {
+        pane: string;
+        viewport: BrowserViewportView;
+        intent?: 'fit' | 'opened' | 'using';
+      },
+    ) =>
+      call<BrowserSessionView>(
+        fetcher,
+        `${root}/sessions/${enc(browserSessionId)}/pane`,
+        { method: 'PUT', body: size },
+      ),
+    /** This pane is gone; its size counts for nothing any more. */
+    paneClosed: (browserSessionId: string, pane: string) =>
+      call<BrowserSessionView>(
+        fetcher,
+        `${root}/sessions/${enc(browserSessionId)}/pane`,
+        { method: 'PUT', body: { pane, closed: true } },
+      ),
     zoom: (browserSessionId: string, factor: number, generation?: number) =>
       call<BrowserSessionView>(
         fetcher,
@@ -214,6 +239,13 @@ export function browserPaneApi(apiBase: string, fetcher: BrowserFetch) {
           method: 'POST',
           body: generation === undefined ? { scheme } : { scheme, generation },
         },
+      ),
+    /** Let one chat's agents use the session, or take it back with null. */
+    setChat: (browserSessionId: string, conversationId: string | null) =>
+      call<BrowserSessionView>(
+        fetcher,
+        `${root}/sessions/${enc(browserSessionId)}/chat`,
+        { method: 'PUT', body: { conversationId } },
       ),
     /** A person's answer to the dialog the page holds for them. */
     answerDialog: (

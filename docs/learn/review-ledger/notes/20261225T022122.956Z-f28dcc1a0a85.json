@@ -1,0 +1,7 @@
+{
+  "revision": "4f7b083e569124378b0b2de24d763bc49d8b9aaa",
+
+  "notes": [
+    {"path":"packages/sdk/AGENTS.md","note":"Checked: AGENTS.md only names sdk.md as the reference; its rules don't concern the paragraph about a refused identity preparation.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

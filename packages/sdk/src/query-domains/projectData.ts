@@ -20,9 +20,16 @@ import {
   updateKnowledgeDoc,
   uploadKnowledge,
 } from '../api';
-import { type QueryConfig, useApiQuery } from '../query-core';
+import {
+  type QueryConfig,
+  useApiQuery,
+  useApiQueryRefetchingInvalidatedOnMount,
+} from '../query-core';
 import { knowledgeQueries } from '../queryFactories';
-import { readCodingWriteResponse } from './coding-write-response';
+import {
+  readCodingWriteResponse,
+  refreshWrittenFolder,
+} from './coding-write-response';
 
 import {
   type GitReadLocation,
@@ -43,7 +50,7 @@ export function useGitLogQuery(
   count = 5,
   config?: QueryConfig<any>,
 ) {
-  return useApiQuery<
+  return useApiQueryRefetchingInvalidatedOnMount<
     Array<{
       sha: string;
       author: string;
@@ -101,6 +108,8 @@ export interface DiscoveredRepo {
    * `.git` is not the Project's own (the server lists it but reads nothing).
    */
   branch: string;
+  /** `jj` where the repository is worked with jj; absent for git. */
+  versionControl?: 'jj';
 }
 
 /** Result of `GET /api/coding/repos`. */
@@ -115,7 +124,11 @@ export interface ReposResult {
    * for a folder named without a Project; absent for a Project read, for a
    * folder that is not a repository root, and when git could not be read.
    */
-  workspaceStatus?: { branch: string; uncommittedChanges: number };
+  workspaceStatus?: {
+    branch: string;
+    versionControl?: 'jj';
+    uncommittedChanges: number;
+  };
   /**
    * `false` when this is the empty stand-in for a read that did not succeed,
    * so "no repositories" can be told from "could not read". Absent on a real
@@ -161,7 +174,7 @@ export function useGitBranchesQuery(
   location: GitReadLocation | null | undefined,
   config?: QueryConfig<GitBranch[]>,
 ) {
-  return useApiQuery<GitBranch[]>(
+  return useApiQueryRefetchingInvalidatedOnMount<GitBranch[]>(
     ['git-branches', location?.workingDir ?? ''],
     async () => {
       if (!isGitReadLocation(location)) return [];
@@ -207,7 +220,7 @@ export function useReposQuery(
 ) {
   const workspace = location?.workingDir || null;
   const projectSlug = location?.projectSlug || null;
-  return useApiQuery<ReposResult>(
+  return useApiQueryRefetchingInvalidatedOnMount<ReposResult>(
     ['coding-repos', projectSlug ?? '', workspace ?? ''],
     async () => {
       const empty: ReposResult = {
@@ -284,18 +297,11 @@ async function postGitWrite<T>(
  * Refresh the git reads of one folder after a write,
  * so every surface reading that folder shows the new repository state.
  */
-function useRefreshGitReads(
-  location: GitReadLocation | null | undefined,
-  operation: 'commit' | 'checkout' | 'push',
-) {
+function useRefreshGitReads(location: GitReadLocation | null | undefined) {
   const queryClient = useQueryClient();
-  const workingDir = location?.workingDir ?? '';
   return () => {
-    for (const read of ['git-status', 'git-branches', 'git-log']) {
-      queryClient.invalidateQueries({ queryKey: [read, workingDir] });
-    }
-    if (operation !== 'push')
-      queryClient.invalidateQueries({ queryKey: ['coding-diff', workingDir] });
+    if (location?.workingDir)
+      void refreshWrittenFolder(queryClient, location.workingDir);
   };
 }
 
@@ -303,7 +309,7 @@ function useRefreshGitReads(
 export function useGitCheckoutMutation(
   location: GitReadLocation | null | undefined,
 ) {
-  const refresh = useRefreshGitReads(location, 'checkout');
+  const refresh = useRefreshGitReads(location);
   return useMutation({
     mutationFn: ({ branch, create }: { branch: string; create?: boolean }) =>
       postGitWrite<GitCheckoutResult>('checkout', location, { branch, create }),
@@ -326,14 +332,17 @@ export function useGitCheckoutMutation(
  */
 export function useGitCommitMutation(
   location: GitReadLocation | null | undefined,
+  /** Called for a recorded commit, also after this view has left. */
+  config?: { onSuccess?: () => void },
 ) {
-  const refresh = useRefreshGitReads(location, 'commit');
+  const refresh = useRefreshGitReads(location);
   return useMutation({
     mutationFn: (commit: {
       message: string;
       revision: string;
       paths: readonly string[];
     }) => postGitWrite<GitCommitResult>('commit', location, commit),
+    onSuccess: () => config?.onSuccess?.(),
     // A refusal can mean the folder changed: show what it holds now.
     onSettled: refresh,
   });
@@ -343,7 +352,7 @@ export function useGitCommitMutation(
 export function useGitPushMutation(
   location: GitReadLocation | null | undefined,
 ) {
-  const refresh = useRefreshGitReads(location, 'push');
+  const refresh = useRefreshGitReads(location);
   return useMutation({
     mutationFn: (
       args: { remote?: string; branch?: string; setUpstream?: boolean } = {},

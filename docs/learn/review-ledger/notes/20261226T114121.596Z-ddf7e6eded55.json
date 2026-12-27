@@ -1,0 +1,9 @@
+{
+  "revision": "7ab3c7a8d552c9ecc54b7f941b14ff43a57bdfde",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Compared the row that lists coding-layout-plan-panel.spec.ts: it covers the same panes and flows. Only its sample changed, which now lists the chat with its folder.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/coding-layout-plan-panel.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The shared chat helper gained seedListedChats and nothing else changed in it. Searched the guide for that helper file and its seeds; what it says about shared fixtures still holds.","inputs":["docs/guides/testing.md","tests/helpers/orchestration.ts"]}
+  ]
+}

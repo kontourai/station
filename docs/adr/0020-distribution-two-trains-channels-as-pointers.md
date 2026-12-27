@@ -71,8 +71,9 @@ Two compatibility contracts exist.
 - The value is declared separately in four places: `install.sh`,
   [`service-launcher-protocol.ts`](../../packages/shared/src/service-launcher-protocol.ts),
   the portable `station-launcher.mjs`, and the Nightly publisher.
-- The fixed service launcher persists across updates and declares its own
-  protocol.
+- The service launcher that runs an update stays until the service's next start
+  and declares its own protocol. (Since December 2026 a committed update brings
+  the launcher for that next start; see the [CLI reference](../reference/cli.md).)
 
 **Client API protocol.** How clients talk to a host.
 
@@ -182,6 +183,10 @@ fetched anonymously over HTTPS. Anonymous is not unsigned: the pinned-key
 signature and per-artifact SHA-256 checks are unchanged, and an unsigned or
 mismatched archive is refused. The authenticated `gh` path and its
 source-release branch are removed (#2960).
+
+There is no maximum age on a manifest. A Stable release is often months old and
+still the newest one, so a limit would need the release key in a scheduled job,
+and installs would stop when that job does.
 
 Manifest URLs derive from one `BASE_URL` constant shared by the installer and
 the docs. It points at GitHub release assets now; a later `kontourai.io`

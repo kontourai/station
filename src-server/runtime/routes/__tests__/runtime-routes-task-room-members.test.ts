@@ -14,6 +14,10 @@ import {
   AGENT_SHARED_TURNS_VERSION,
 } from '@kontourai/station-contracts/agent';
 import {
+  WRITTEN_FOR_HEADER,
+  WRITTEN_FOR_SOMEBODY_ELSE_CODE,
+} from '@kontourai/station-contracts/application-session';
+import {
   humanPrincipal,
   type PrincipalRef,
 } from '@kontourai/station-contracts/principal';
@@ -2113,7 +2117,10 @@ test('two paired contributors publish and refine an approved agent answer throug
   expect(sent).toHaveLength(3);
 }, 60000);
 
-test('a signed-in Project member can open a published lesson until membership or source sharing ends', async () => {
+test('a signed-in Project member can open a published lesson until membership or source sharing ends', async ({
+  skip,
+}) => {
+  skip(process.platform === 'win32', 'Station offers no lessons on Windows');
   const f = await fixture({ learning: true });
   const [alice, bob] = f.people;
   if (!alice || !bob || !f.learningReview)
@@ -2367,3 +2374,163 @@ test('shared Task presence starts hidden, requires each guest’s consent and dr
   expect((await read(bob)).people).toEqual([]);
   expect((await presence(alice)).status).toBe(404);
 }, 60000);
+
+test('a page’s write reaches only the person it was written for', async () => {
+  const f = await fixture();
+  const pairing = f.security.devicePairing;
+  const offer = pairing.createOffer({
+    endpoint: origin,
+    scope: 'orchestration:read orchestration:operate',
+  });
+  const pending = pairing.requestPairing({
+    offerId: offer.offerId,
+    proof: offer.challenge,
+    deviceName: 'Shared browser',
+    requesterPosition: 'unproven',
+    source: 'same-origin',
+  });
+  pairing.confirmRequest(
+    pending.requestId,
+    { kind: 'presented-credential' },
+    undefined,
+    { matchNumber: pending.matchNumber, mayDeny: true },
+  );
+  const browser = pairing.exchange({
+    offerId: offer.offerId,
+    proof: offer.challenge,
+    requestId: pending.requestId,
+  }).credential;
+  const [alice, bob] = f.people;
+  const send = (
+    credential: string,
+    cookie: string | undefined,
+    path: string,
+    init: { method?: string; writtenFor?: string; body?: unknown } = {},
+  ) =>
+    f.app.request(`${origin}${path}`, {
+      method: init.method ?? 'GET',
+      headers: {
+        Authorization: `Bearer ${credential}`,
+        Origin: origin,
+        ...(cookie ? { Cookie: cookie } : {}),
+        ...(init.writtenFor
+          ? { [WRITTEN_FOR_HEADER]: encodeURIComponent(init.writtenFor) }
+          : {}),
+        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(init.body ? { body: JSON.stringify(init.body) } : {}),
+    });
+  /** Whom the page is told, and so names. */
+  const told = async (credential: string, cookie?: string) => {
+    const seen = await send(credential, cookie, '/api/auth/authority');
+    expect(seen.status, await seen.clone().text()).toBe(200);
+    const body = (await seen.json()) as {
+      data?: { principal: { id: string } };
+      principal?: { id: string };
+    };
+    return (body.data ?? body).principal!.id;
+  };
+  const codeOf = async (response: Response) => {
+    const text = await response.text();
+    return text.startsWith('{')
+      ? (JSON.parse(text) as { code?: string }).code
+      : undefined;
+  };
+  const room = `/api/tasks/${f.task.id}/room`;
+  // Open, so that a message let through would be found in its history.
+  expect((await f.request(alice!, room)).status).toBe(200);
+  // Chat (sent, queued and kept offline), a steer, the Task's chat, its brief
+  // and the preferences.
+  const writes = [
+    ['POST', '/api/orchestration/chat', { message: 'Alice’s words' }],
+    ['POST', '/api/orchestration/chat/chat-1/continue', { message: 'x' }],
+    [
+      'POST',
+      '/api/orchestration/conversations/chat-1/inbox',
+      { kind: 'steer' },
+    ],
+    ['POST', `${room}/messages`, { proposalId: 'p-1', text: 'Let through' }],
+    ['POST', `${room}/edit-plan`, { intentId: 'i-1', desiredText: 'x' }],
+    ['PATCH', '/api/me/preferences', { theme: 'dark' }],
+  ] as const;
+  let sent = 0;
+  // Another account, and the operator beside an account of their own.
+  for (const [credential, first, then] of [
+    [browser, alice!.cookie, bob!.cookie],
+    [browser, undefined, alice!.cookie],
+    [browser, alice!.cookie, undefined],
+    [f.operatorCredential, undefined, alice!.cookie],
+  ] as const) {
+    const writtenFor = await told(credential, first);
+    // The operator's own key can stay the operator beside an account.
+    const samePerson = (await told(credential, then)) === writtenFor;
+    expect(samePerson && credential === browser).toBe(false);
+    for (const [method, path, body] of writes) {
+      const elsewhere = await send(credential, then, path, {
+        method,
+        writtenFor,
+        // Its own words and number, to be looked for afterwards.
+        body:
+          !samePerson && path.endsWith('/messages')
+            ? { proposalId: `refused-${sent++}`, text: 'Refused words' }
+            : body,
+      });
+      const refused =
+        (await codeOf(elsewhere)) === WRITTEN_FOR_SOMEBODY_ELSE_CODE;
+      expect(refused, path).toBe(!samePerson);
+      if (refused) expect(elsewhere.status, path).toBe(409);
+      for (const accepted of [
+        await send(credential, first, path, { method, writtenFor, body }),
+        await send(credential, then, path, { method, body }),
+      ])
+        expect(await codeOf(accepted), path).not.toBe(
+          WRITTEN_FOR_SOMEBODY_ELSE_CODE,
+        );
+    }
+  }
+  // Signed in again, on a new session: still the same person.
+  const again = await f.app.request(
+    `${origin}/api/account-auth/sign-in/username`,
+    {
+      method: 'POST',
+      headers: { Origin: origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'roomalice',
+        password: 'Room fixture password 12345',
+      }),
+    },
+  );
+  expect(again.status, await again.clone().text()).toBe(200);
+  const renewed = again.headers
+    .getSetCookie()
+    .map((value) => value.split(';')[0])
+    .join('; ');
+  expect(await told(browser, renewed)).toBe(await told(browser, alice!.cookie));
+  // Refused words are nowhere; the ones for the present person are.
+  const text = 'Only as Alice';
+  const post = (cookie: string, proposalId: string) =>
+    f.request({ ...alice!, cookie }, `${room}/messages`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        [WRITTEN_FOR_HEADER]: encodeURIComponent(alice!.principal.id),
+      },
+      body: JSON.stringify({
+        proposalId,
+        text,
+        expectedMember: {
+          principalId: alice!.principal.id,
+          shareId: f.publication.shareId,
+        },
+      }),
+    });
+  const history = async () => {
+    const read = await f.request(alice!, `${room}/history`);
+    expect(read.status, await read.clone().text()).toBe(200);
+    return read.text();
+  };
+  const posted = await post(renewed, 'as-alice');
+  expect(posted.status, await posted.clone().text()).toBe(200);
+  expect(await history()).toContain(text);
+  expect(await history()).not.toContain('Refused words');
+});

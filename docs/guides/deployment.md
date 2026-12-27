@@ -87,8 +87,9 @@ Recovery waits for a live replacement service even at the same registry id.
 Retraction clears only the supervisor's own PID and birth. Existing Dockerfile
 and Compose commands need no policy-registration step.
 
-Direct `command-station.js` launches remain unfenced and can serve the same
-writable home as a registry claimant. When bound to `0.0.0.0`, they are reachable
+Direct `command-station.js` launches make no such claim, but take the home's one
+lock, so none of them serves a home beside another Station. When bound to
+`0.0.0.0`, they are reachable
 through container networking and any published or proxied ports. The recipes
 and historical qualifications below are not current image or cloud proof.
 
@@ -100,7 +101,16 @@ forwarded through this proxy to the API listener. The dedicated voice listener
 is separate; this proxy has no upgrade bridge to it, and the default mapping
 does not publish its port.
 The image runs as Node's unprivileged UID/GID `1000` and persists its home
-in the `station-data` volume.
+in the `station-data` volume. One Station runs per data volume. A second
+container on it waits until the first one ends, and then goes on by itself, so
+an update to a new container needs nothing else. After a crash or a power cut
+the container starts again by itself. Using the same data folder from two
+computers, or from a Mac and a container at once, is not supported.
+
+While Station starts, its address says "Station is starting" and opens Station
+by itself when it is ready. After three failed starts in a row the page also
+says at which step they ended; the log and `station doctor` say the same. The
+container keeps trying, with longer pauses, and leaves your data as it is.
 
 ```bash
 docker compose pull

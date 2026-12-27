@@ -48,6 +48,7 @@ import { isTurnInFlight } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { conversationOpenPhase } from '../../contexts/conversation-open-policy';
 import { useMessageContextContext } from '../../contexts/MessageContextContext';
+import { useModelName } from '../../contexts/ModelNameContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useScopedProjectChatDefaultsQuery } from '../../contexts/ProjectsContext';
 import { useWorkObservation } from '../../contexts/work-observation';
@@ -173,10 +174,7 @@ import { useChatStatusPill } from '../chat-dock/useChatStatusPill';
 import { useSessionWorktreeFacts } from '../chat-dock/useSessionWorktree';
 import { ContextPercentage } from '../conversation-stats/ContextPercentage';
 import { canShowContextCache } from '../conversation-stats/canShowContextCache';
-import {
-  type AccountSignInEngine,
-  isAccountSignInEngine,
-} from '../engine-sign-in/account-sign-in-engine';
+import { signsInHere } from '../engine-sign-in/account-sign-in-engine';
 import {
   ChatSignInNotice,
   type ResendAfterSignIn,
@@ -316,13 +314,13 @@ const loadSourceQuoteDrafts = () =>
 
 const loadChatVoiceCall = () => import('../voice/ChatVoiceCall');
 
-// #90 D9: a live Browser session an agent in this conversation drives
-// floats over the transcript. Its own chunk, loaded only for a Project chat.
 const loadChatSignIn = () =>
   import('../engine-sign-in/ChatSignIn').then(({ ChatSignIn }) => ({
     default: ChatSignIn,
   }));
 
+// #90 D9: a live Browser session an agent in this conversation drives
+// floats over the transcript. Its own chunk, loaded only for a Project chat.
 const loadFloatOverChat = () => import('../../float-over-chat/FloatOverChat');
 
 // station#3706: lazy because most sessions
@@ -1196,7 +1194,7 @@ function LiveConversationBody({
   // D3: the long-wait line joins the stage only once a load has run long; a load
   // that lands in the ordinary second or two shows only its step.
   const engineId = activeSession.agentConnectionId;
-  const [signingIn, setSigningIn] = useState<AccountSignInEngine | null>(null);
+  const [signingIn, setSigningIn] = useState<string | null>(null);
   /** When the person signed in again here; other chats hear it from Station. */
   const [signedInAt, setSignedInAt] = useState(0);
   const signInWorkingSince = useSignInWorkingSince(engineId);
@@ -1206,7 +1204,7 @@ function LiveConversationBody({
   }, [signInWorkingSince]);
   const signInTo = useCallback(
     (id: string) =>
-      isAccountSignInEngine(id)
+      signsInHere(id)
         ? setSigningIn(id)
         : navigate(`/customize/engines/${encodeURIComponent(id)}`),
     [navigate],
@@ -1537,6 +1535,7 @@ function LiveConversationBody({
   });
 
   const stagedSelection = stagedAgentChange?.selection;
+  const modelName = useModelName();
   const stagedIdentity = useAgentModelLabel({
     agent: stagedSelection?.agent.name,
     engine:
@@ -1544,7 +1543,9 @@ function LiveConversationBody({
       stagedSelection?.agent.engineDisplayName ??
       stagedSelection?.connectionId ??
       'Station',
-    model: stagedSelection?.modelId ?? 'Agent default',
+    model: stagedSelection?.modelId
+      ? modelName(stagedSelection.modelId)
+      : 'Agent default',
   });
   const handleSendWithContext = useCallback(
     (intent?: 'steer', suggestedText?: string): Promise<void> => {
@@ -2157,7 +2158,11 @@ function LiveConversationBody({
         const messageId = msg.id || `ephemeral-${idx}`;
         if (staleSendFailures.has(messageId) && 'action' in msg && msg.action) {
           // The message stays readable; only its Retry goes (#4400).
-          const settled = { ...msg, action: undefined };
+          const settled = {
+            ...msg,
+            action: undefined,
+            secondAction: undefined,
+          };
           return (
             <EphemeralMessage
               key={messageId}
@@ -2201,6 +2206,14 @@ function LiveConversationBody({
                       msg.action?.handler();
                       clearEphemeralMessages(activeSession.id);
                     }
+                  }
+                : undefined
+            }
+            onSecondAction={
+              msg.secondAction
+                ? () => {
+                    msg.secondAction?.handler();
+                    clearEphemeralMessages(activeSession.id);
                   }
                 : undefined
             }

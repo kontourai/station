@@ -50,11 +50,21 @@ import {
   readActiveLocalStation,
 } from '@kontourai/station-shared/active-local-station';
 import { readExistingEnvironmentSecurityRecord } from '@kontourai/station-shared/environment-security-record';
+import { homeIsLocked } from '@kontourai/station-supervisor/home-lock';
+import {
+  lastFailedStart,
+  START_FAILED_ADVICE,
+} from '@kontourai/station-supervisor/start-record';
 import {
   ENVIRONMENT_ACCESS_ACTIONS,
   environmentAccessRoute,
 } from '../environment-access-actions.js';
-import { normalizeEnvironmentArgsForParsing } from './cli-runtime-state.js';
+import {
+  LOCAL_FILES_HOME_ADVICE,
+  normalizeEnvironmentArgsForParsing,
+  refuseRuntimeSelectors,
+  STATION_TARGET_ADVICE,
+} from './cli-runtime-state.js';
 import {
   type ApiBaseSource,
   configureApiCredential,
@@ -324,6 +334,15 @@ export async function runEnvironmentCommand(
   // Keep stderr injectable as part of the command's explicit no-secret I/O
   // boundary even though expected command paths currently do not write to it.
   void stderr;
+
+  const local = parseCoreArgs(args);
+  const [verb, detail] = local.positionals;
+  const usesFiles =
+    verb === 'credential' || verb === 'reset' || (verb === 'show' && !detail);
+  refuseRuntimeSelectors(
+    local.flags,
+    usesFiles ? LOCAL_FILES_HOME_ADVICE : STATION_TARGET_ADVICE,
+  );
 
   if (args.length === 1 && args[0] === 'show') {
     const snapshot = await readOwnRecord(dependencies);
@@ -1899,7 +1918,10 @@ async function openLocalOperatorChannel(
               targetProfile.name,
               targetProfile.localService.baseDir,
             )
-          : readOwnRecord({ ...dependencies, projectHome: serviceProjectHome });
+          : readOwnRecord(
+              { ...dependencies, projectHome: serviceProjectHome },
+              resolved.source === 'api-base-flag' ? apiBase : undefined,
+            );
       })()
     : readExistingEnvironmentSecurityRecord(serviceProjectHome);
   const handshake = await request(apiBase, '/.well-known/station/v1');
@@ -2742,17 +2764,52 @@ function requireSecurityService(
  */
 async function readOwnRecord(
   dependencies: EnvironmentCommandDependencies,
+  /** The address the person named: a Station may well run there. */
+  namedAddress?: string,
 ): Promise<EnvironmentSecuritySnapshot> {
   const service = requireSecurityService(dependencies);
+  const home = dependencies.projectHome;
+  const recorded = () => existsSync(join(home, 'security', 'environment.json'));
   try {
     return await service.readExistingRecord();
   } catch (error) {
-    const home = dependencies.projectHome;
-    if (existsSync(join(home, 'security', 'environment.json'))) throw error;
+    if (recorded()) throw error;
+    // One that is starting on this home makes it in a moment.
+    const start = await waitForStart(home, recorded, dependencies.stderr);
+    if (start === 'ready') return await service.readExistingRecord();
     throw new Error(
-      `This Station has no identity yet: it gets one when it first starts. Start it, then run this again. (Home: ${terminalSafeText(home)})`,
+      start === 'long'
+        ? `Station is starting, but after ${START_WAIT_MS / 1_000} seconds it still has no identity. ${terminalSafeText(lastFailedStart(home)?.says ?? '')} ${START_FAILED_ADVICE} (Home: ${terminalSafeText(home)})`.replace(
+            / {2,}/g,
+            ' ',
+          )
+        : namedAddress
+          ? `This command proves itself to ${terminalSafeText(namedAddress)} with the identity in that Station's data folder, and ${terminalSafeText(home)} has none. If the Station there uses another folder, name it: STATION_HOME=<folder> station … If it has never run, start it first.`
+          : `This Station has no identity yet: it gets one when it first starts. Start it, then run this again. (Home: ${terminalSafeText(home)})`,
       { cause: error },
     );
+  }
+}
+
+const START_WAIT_MS = 90_000;
+
+/**
+ * Waits while a Station is on its way up on this home. The lock says so, which
+ * ends with its process: a start that died costs no wait.
+ */
+async function waitForStart(
+  home: string,
+  recorded: () => boolean,
+  stderr: EnvironmentCommandDependencies['stderr'] = console.error,
+): Promise<'ready' | 'long' | 'none'> {
+  const deadline = Date.now() + START_WAIT_MS;
+  for (let said = false; ; said = true) {
+    if (!homeIsLocked(home)) return recorded() ? 'ready' : 'none';
+    if (recorded()) return 'ready';
+    if (Date.now() >= deadline) return 'long';
+    // On stderr: what this command prints may be read by a script.
+    if (!said) stderr('Waiting for Station to start…');
+    await new Promise((resolve) => setTimeout(resolve, 500));
   }
 }
 

@@ -826,8 +826,10 @@ function KeyStep({
 }
 
 /** "GLM 5.3 and GLM 5.3 Air": up to two names, then "and N more". */
-function modelNames(models: ReadonlyArray<{ name: string }>): string {
-  const shown = models.slice(0, 2).map((model) => model.name);
+function modelNames(
+  models: ReadonlyArray<{ id: string; name: string }>,
+): string {
+  const shown = models.slice(0, 2).map((model) => modelOptionLabel(model));
   const rest = models.length - shown.length;
   return joinNames(rest > 0 ? [...shown, `${rest} more`] : shown);
 }

@@ -19,8 +19,13 @@
  * `packages/sdk/src/__tests__/client-entry-portability.test.ts`.
  */
 
-import { ACCOUNT_AUTHENTICATION_FAILURE_HEADER } from '@kontourai/station-contracts/application-session';
 import {
+  ACCOUNT_AUTHENTICATION_FAILURE_HEADER,
+  WRITTEN_FOR_HEADER,
+  WRITTEN_FOR_SOMEBODY_ELSE_CODE,
+} from '@kontourai/station-contracts/application-session';
+import {
+  AUTH_RATE_LIMITED_ERROR_CODE,
   type ConnectionRetryClassification,
   isTerminalConnectionStatus,
 } from '@kontourai/station-contracts/http';
@@ -558,7 +563,20 @@ export type ClientCredential = {
    * is synchronous returns nothing and nothing changes.
    */
   onUnauthorized?: () => void | Promise<void>;
-  /** Account-session refusal does not revoke or erase the independently approved Device credential. */
+  /**
+   * Records that this Station refused the credential without judging it: the
+   * address has too many failed attempts (429 `authentication_rate_limited`).
+   * Only a request whose credential was not accepted can get that answer, so
+   * access is in doubt until another read settles it. Also called when it
+   * refused a write because somebody else is signed in now (`writtenFor`).
+   * Never called for an ordinary rate limit, an outage or a public request.
+   */
+  onAccessUnsettled?: () => void;
+  /**
+   * Records that this Station refused the account session: a 401, or a 429 it
+   * marks as the account's. That does not revoke or erase the independently
+   * approved Device credential.
+   */
   onAccountUnauthorized?: () => void | Promise<void>;
   /**
    * Records that this Station accepted an authenticated request, and names the
@@ -568,6 +586,11 @@ export type ClientCredential = {
    * "THIS ADDRESS accepted us" are different facts.
    */
   onAuthenticated?: (url: string) => void | Promise<void>;
+  /**
+   * The person this Station last confirmed to the host, which every write then
+   * names. The Station refuses it once somebody else is signed in.
+   */
+  writtenFor?: string;
   /** Fail closed for mutations while a remote environment is stale. */
   mutationAllowed?: () => boolean;
 };
@@ -1159,13 +1182,64 @@ async function awaitCredentialReport(
   }
 }
 
+/** Reads a copy, so the caller still gets the whole response. */
+const hasCode = async (response: Response, code: string) =>
+  envelopeCode(await readJsonBody(response.clone())) === code;
+
+/** Names whom a write is for, where the host knows it. */
+function withWrittenFor(
+  headers: Record<string, string> | undefined,
+  method: string,
+  url: string,
+  configured: ClientCredential | undefined,
+): Record<string, string> | undefined {
+  return configured?.writtenFor &&
+    !SAFE_HTTP_METHODS.has(method.toUpperCase()) &&
+    sameOrigin(url, configured.origin)
+    ? {
+        ...headers,
+        [WRITTEN_FOR_HEADER]: encodeURIComponent(configured.writtenFor),
+      }
+    : headers;
+}
+
+function isAccountFailure(response: Response): boolean {
+  return (
+    response.headers.get(ACCOUNT_AUTHENTICATION_FAILURE_HEADER) === 'account'
+  );
+}
+
 async function reportUnauthorized(
   url: string,
   response: Response,
   configured: ClientCredential | undefined,
   opts?: ClientRequestOptions,
 ): Promise<void> {
-  if (response.status !== 401 || opts?.authentication === 'omit') return;
+  if (opts?.authentication === 'omit') return;
+  if (response.status === 429) {
+    if (
+      configured &&
+      sameOrigin(url, configured.origin) &&
+      (await hasCode(response, AUTH_RATE_LIMITED_ERROR_CODE))
+    ) {
+      // The account session was judged before the limit applied, so this says
+      // as much as its 401 does.
+      if (isAccountFailure(response))
+        await awaitCredentialReport(configured.onAccountUnauthorized?.());
+      else configured.onAccessUnsettled?.();
+    }
+    return;
+  }
+  if (response.status === 409) {
+    if (
+      configured?.writtenFor &&
+      sameOrigin(url, configured.origin) &&
+      (await hasCode(response, WRITTEN_FOR_SOMEBODY_ELSE_CODE))
+    )
+      configured.onAccessUnsettled?.();
+    return;
+  }
+  if (response.status !== 401) return;
   if (configured && sameOrigin(url, configured.origin)) {
     // Awaited so the response boundary is ordered after the transition this
     // report causes. A store that serializes writes across documents (Web
@@ -1175,7 +1249,7 @@ async function reportUnauthorized(
     // moment the accepted response resolves") held only where the store
     // happened to be synchronous. Bounded — see `awaitCredentialReport`.
     await awaitCredentialReport(
-      response.headers.get(ACCOUNT_AUTHENTICATION_FAILURE_HEADER) === 'account'
+      isAccountFailure(response)
         ? configured.onAccountUnauthorized?.()
         : configured.onUnauthorized?.(),
     );
@@ -1381,10 +1455,15 @@ async function dispatchAuthenticatedFetch(
     throw new StationCredentialConflictError(url);
   }
   const requestInit = { ...(init ?? {}) };
-  const originHeaders = withClientProtocolHeader(
-    withClientOriginHeaders(headerRecord, true),
+  const originHeaders = withWrittenFor(
+    withClientProtocolHeader(
+      withClientOriginHeaders(headerRecord, true),
+      url,
+      request !== fetch,
+    ),
+    method,
     url,
-    request !== fetch,
+    configured,
   );
   if (originHeaders) requestInit.headers = originHeaders;
   const transportInit = nativeTransportInit(
@@ -1537,10 +1616,15 @@ async function sendWithResolvedCredential(
     configured?.transport && sameOrigin(url, configured.origin)
       ? configured.transport
       : fetch;
-  const protocolHeaders = withClientProtocolHeader(
-    init.headers as Record<string, string> | undefined,
+  const protocolHeaders = withWrittenFor(
+    withClientProtocolHeader(
+      init.headers as Record<string, string> | undefined,
+      url,
+      request !== fetch,
+    ),
+    method,
     url,
-    request !== fetch,
+    configured,
   );
   if (protocolHeaders) init.headers = protocolHeaders;
   const dispatchInit = nativeTransportInit(
@@ -1684,10 +1768,15 @@ async function mutateBody(
     configured?.transport && sameOrigin(url, configured.origin)
       ? configured.transport
       : fetch;
-  const protocolHeaders = withClientProtocolHeader(
-    init.headers as Record<string, string> | undefined,
+  const protocolHeaders = withWrittenFor(
+    withClientProtocolHeader(
+      init.headers as Record<string, string> | undefined,
+      url,
+      request !== fetch,
+    ),
+    method,
     url,
-    request !== fetch,
+    configured,
   );
   if (protocolHeaders) init.headers = protocolHeaders;
   const dispatchInit = nativeTransportInit(
@@ -2288,6 +2377,7 @@ export function fetchSSE(
       let attemptMessages = 0;
       let attemptOpenedAt: number | undefined;
       let classification: ConnectionRetryClassification | null = null;
+      let accountEnded = false;
       try {
         const headers = { ...(opts.headers ?? {}) };
         headers.Accept = 'text/event-stream';
@@ -2343,6 +2433,8 @@ export function fetchSSE(
         // predicate `consumeSseResponse` uses to decide whether to consume
         // the body, so the callback's name is true for every caller.
         if (response.ok) opts.onOpen?.(response);
+        // Signing in again brings this stream back, so it is not terminal.
+        else accountEnded = isAccountFailure(response);
         await consumeSseResponse(
           response,
           attemptSignal,
@@ -2379,7 +2471,9 @@ export function fetchSSE(
           continue;
         }
         if (!controller.signal.aborted) {
-          classification = classifySseFailure(error);
+          classification = accountEnded
+            ? 'transient'
+            : classifySseFailure(error);
           if (classification === 'transient') {
             // station#1848: the DELAY has to restart with the budget, not just
             // the count — without it the ladder only ever climbs for the
@@ -2490,9 +2584,11 @@ export function fetchSSE(
         baseRetryDelay,
       );
       wake = backoff.wake;
+      addCredentialChangeListener(origin, backoff.wake);
       try {
         await backoff.promise;
       } finally {
+        removeCredentialChangeListener(origin, backoff.wake);
         wake = null;
       }
       if (restartPending) {

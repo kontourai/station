@@ -844,6 +844,13 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['chatServerLogApproval'],
   },
   {
+    id: 'keep-awake',
+    title: 'Keep this computer awake while agents work',
+    section: 'agent-runs',
+    configKeys: ['keepAwakeWhileAgentsWork'],
+    keywords: ['sleep', 'awake', 'battery', 'energy', 'lid', 'overnight'],
+  },
+  {
     id: 'default-model',
     title: 'Default model',
     section: 'agent-runs',
