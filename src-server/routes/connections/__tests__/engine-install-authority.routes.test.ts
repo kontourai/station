@@ -35,11 +35,13 @@ import {
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 import type { ShellHost } from '../../../services/terminal/shell-host.js';
 import {
-  ENGINE_INSTALL_PROJECT_ID,
   TerminalSessions as RealTerminalSessions,
   type TerminalSessions,
 } from '../../../services/terminal/terminal-sessions.js';
-import { createEngineSetupActionsRoutes } from '../engine-setup-actions.js';
+import {
+  createEngineSetupActionsRoutes,
+  createInstalling,
+} from '../engine-setup-actions.js';
 
 const temp = trackTempDirs();
 
@@ -87,17 +89,15 @@ const REFUSED: Who[] = ['other-device', 'internal', 'agent'];
 interface Calls {
   opened: { input: Record<string, any>; scope: Record<string, string> }[];
   closed: string[];
+  running: Record<string, unknown>[];
 }
 
 function stubTerminals(
   calls: Calls,
   options: {
     records?: () => Record<string, unknown>[];
-    all?: () => Record<string, unknown>[];
     beforeAuthorize?: () => void | Promise<void>;
     holdOpen?: Promise<void>;
-    /** Runs inside the stand-in's close, where the real service's queue is. */
-    beforeClose?: () => void | Promise<void>;
     /** What the installer printed, for the failure it is read into. */
     output?: string;
   } = {},
@@ -107,7 +107,15 @@ function stubTerminals(
       (options.records?.() ?? []).filter(
         (record) => record.bindingKey === scope.bindingKey,
       ),
-    listInternal: async () => options.all?.() ?? options.records?.() ?? [],
+    listInternal: async () => [
+      ...(options.records?.() ?? []).map((record) => ({
+        live: record.status === 'running',
+        active: record.status === 'running',
+        ...record,
+      })),
+      ...calls.running,
+    ],
+    isGoneInternal: async () => false,
     readInternal: async () => ({
       journal: {
         firstSeq: 1,
@@ -125,24 +133,30 @@ function stubTerminals(
       await authorize?.();
       await options.holdOpen;
       calls.opened.push({ input, scope });
-      return { terminalId: randomUUID(), exited: new Promise(() => undefined) };
+      const terminalId = randomUUID();
+      // From here on the service knows it, as the real one does.
+      calls.running.push({
+        projectId: '.engine-install',
+        ...scope,
+        terminalId,
+        operationId: input.operationId,
+        status: 'running',
+        exitCode: null,
+        live: true,
+        active: true,
+      });
+      return { terminalId, exited: new Promise(() => undefined) };
     },
-    // Like the service: wait in its queue, then run the caller's last look
-    // and the attempt check against the selected record, then stop it.
-    closeInternal: async (
-      _scope: unknown,
-      terminalId: string,
-      authorize?: () => void | Promise<void>,
-      attempt?: { operationId: string },
-    ) => {
-      await options.beforeClose?.();
-      const record = (options.records?.() ?? []).find(
-        (entry) => entry.terminalId === terminalId,
-      );
-      if (attempt && record?.operationId !== attempt.operationId)
-        throw new Error('Terminal not found');
-      await authorize?.();
+    closeInternal: async (_scope: unknown, terminalId: string) => {
       calls.closed.push(terminalId);
+      for (const record of calls.running)
+        if (record.terminalId === terminalId)
+          Object.assign(record, {
+            status: 'exited',
+            exitCode: null,
+            live: false,
+            active: false,
+          });
     },
     dispose: async () => undefined,
   };
@@ -160,7 +174,10 @@ let state: {
 function appFor(
   who: Who,
   terminals: TerminalSessions<Request> | undefined,
-  extra: { installerConfigDirectory?: string } = {},
+  extra: {
+    installerConfigDirectory?: string;
+    installing?: ReturnType<typeof createInstalling>;
+  } = {},
 ) {
   const app = new Hono();
   app.use('*', async (c, next) => {
@@ -178,7 +195,15 @@ function appFor(
   app.route(
     '/',
     createEngineSetupActionsRoutes({
-      serverStart: 'fixture',
+      installing:
+        extra.installing ??
+        createInstalling({
+          home,
+          terminals: () => terminals,
+          serverStart: 'fixture',
+          followMs: 10,
+          starts: async () => false,
+        }),
       configLoader,
       personalHost: true,
       terminals: () => terminals,
@@ -199,25 +224,32 @@ const url = (id: string) => `/registry/${id}/install-terminal`;
 async function served(app: Hono, id: string) {
   return (await json(await app.request(url(id)))).data;
 }
-function post(
-  app: Hono,
-  id: string,
-  command: string,
-  operationId = `fixture.${randomUUID()}`,
-) {
-  return app.request(url(id), {
-    method: 'POST',
+const INSTALLATION = '/installation';
+const record = async (app: Hono) =>
+  (await json(await app.request(INSTALLATION))).data;
+const send = (app: Hono, method: string, body: object, path = INSTALLATION) =>
+  app.request(path, {
+    method,
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ command, operationId }),
+    body: JSON.stringify(body),
+  });
+/** Reads the record, and presses Install with its number. */
+async function post(app: Hono, id: string, command: string, number?: string) {
+  return send(app, 'POST', {
+    id,
+    command,
+    number: number ?? (await record(app))?.number ?? 'fixture.1',
   });
 }
-function del(app: Hono, id: string, target: Record<string, string>) {
-  return app.request(url(id), {
-    method: 'DELETE',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(target),
+const del = async (app: Hono, number?: string) =>
+  send(app, 'DELETE', {
+    number: number ?? (await record(app))?.number ?? 'fixture.1',
   });
-}
+/** Until it stands as said; what is accepted is carried out after the answer. */
+const until = (app: Hono, state: string, more: object = {}) =>
+  vi.waitFor(async () =>
+    expect(await record(app)).toMatchObject({ state, ...more }),
+  );
 
 beforeEach(async () => {
   home = temp('engine-install-authority-');
@@ -261,12 +293,13 @@ afterEach(() => {
 describe('who may start an installer', () => {
   test.each(ADMITTED)('%s starts Claude Code and Codex', async (who) => {
     for (const id of ['claude', 'codex']) {
-      const calls: Calls = { opened: [], closed: [] };
+      const calls: Calls = { opened: [], closed: [], running: [] };
       const app = appFor(who, stubTerminals(calls));
       const view = await served(app, id);
       expect(view).toMatchObject({ allowed: true, canStop: true });
       const response = await post(app, id, view.command);
       expect(response.status).toBe(200);
+      await until(app, 'running', { tool: { id } });
       expect(calls.opened).toHaveLength(1);
     }
   });
@@ -274,7 +307,7 @@ describe('who may start an installer', () => {
   test.each(REFUSED)(
     '%s is refused with a code, and nothing launches',
     async (who) => {
-      const calls: Calls = { opened: [], closed: [] };
+      const calls: Calls = { opened: [], closed: [], running: [] };
       const app = appFor(who, stubTerminals(calls));
       const read = await app.request(url('claude'));
       expect(read.status).toBe(403);
@@ -282,11 +315,19 @@ describe('who may start an installer', () => {
       const start = await post(app, 'claude', 'anything');
       expect(start.status).toBe(403);
       expect(await json(start)).toMatchObject({ code: 'operator_only' });
-      const stop = await del(app, 'claude', {
-        terminalId: randomUUID(),
-        operationId: `fixture.${randomUUID()}`,
-      });
-      expect(stop.status).toBe(403);
+      for (const [method, path] of [
+        ['GET', INSTALLATION],
+        ['DELETE', INSTALLATION],
+        ['POST', `${INSTALLATION}/check`],
+        ['POST', `${INSTALLATION}/clear`],
+      ] as const) {
+        const response =
+          method === 'GET'
+            ? await app.request(path)
+            : await send(app, method, { number: 'fixture.1' }, path);
+        expect(response.status).toBe(403);
+        expect(await json(response)).toMatchObject({ code: 'operator_only' });
+      }
       expect(calls.opened).toEqual([]);
       expect(calls.closed).toEqual([]);
     },
@@ -294,7 +335,7 @@ describe('who may start an installer', () => {
 
   test('an operator device without terminal operate scope can watch but neither start nor stop', async () => {
     state.terminalAllows = (operation) => operation === 'observe';
-    const calls: Calls = { opened: [], closed: [] };
+    const calls: Calls = { opened: [], closed: [], running: [] };
     const app = appFor('own-device', stubTerminals(calls));
     const view = await served(app, 'codex');
     expect(view).toMatchObject({ allowed: false, canStop: false });
@@ -304,88 +345,53 @@ describe('who may start an installer', () => {
     expect(calls.opened).toEqual([]);
   });
 
-  test('the operator’s phone sees the terminal and the reason, and can stop it', async () => {
-    const terminalId = randomUUID();
-    const operationId = `fixture.${randomUUID()}`;
-    const calls: Calls = { opened: [], closed: [] };
-    const record = {
-      projectId: '.engine-install',
-      bindingKey: 'install:codex',
-      terminalId,
-      operationId,
-      status: 'running',
-      exitCode: null,
-    };
-    const app = appFor(
-      'own-device',
-      stubTerminals(calls, { records: () => [record] }),
-    );
-    expect((await served(app, 'codex')).terminal).toMatchObject({ terminalId });
-    expect((await del(app, 'codex', { terminalId, operationId })).status).toBe(
-      200,
-    );
-    expect(calls.closed).toEqual([terminalId]);
+  test('the operator’s phone sees what the computer started, and that it was started elsewhere, and can stop it', async () => {
+    const calls: Calls = { opened: [], closed: [], running: [] };
+    const terminals = stubTerminals(calls);
+    const installing = createInstalling({
+      home,
+      terminals: () => terminals,
+      serverStart: 'fixture',
+      followMs: 10,
+      starts: async () => false,
+    });
+    const computer = appFor('operator', terminals, { installing });
+    const phone = appFor('own-device', terminals, { installing });
+    await post(computer, 'codex', (await served(computer, 'codex')).command);
+    await until(phone, 'running', { startedElsewhere: true });
+    expect(await record(computer)).not.toHaveProperty('startedElsewhere');
+    // Nobody learns which device it was.
+    expect(JSON.stringify(await record(phone))).not.toContain('startedFrom');
+    expect((await del(phone)).status).toBe(200);
+    await until(phone, 'ended', { result: { stopped: true } });
+    expect(calls.closed).toEqual([calls.running[0]?.terminalId]);
   });
 
-  test('Stop: a credential withdrawn while the close waits in the service queue stops nothing', async () => {
-    const terminalId = randomUUID();
-    const operationId = `fixture.${randomUUID()}`;
-    const calls: Calls = { opened: [], closed: [] };
-    const app = appFor(
-      'operator',
-      stubTerminals(calls, {
-        records: () => [
-          {
-            projectId: '.engine-install',
-            bindingKey: 'install:codex',
-            terminalId,
-            operationId,
-            status: 'running',
-            exitCode: null,
-          },
-        ],
-        // The route has already admitted the request and selected the attempt;
-        // while the close waits behind other terminal work the credential goes.
-        beforeClose: () => {
-          state.current = () => false;
-        },
-      }),
-    );
-    const response = await del(app, 'codex', { terminalId, operationId });
-    expect(response.status).toBe(403);
-    expect(await json(response)).toMatchObject({ code: 'operator_only' });
-    expect(calls.closed).toEqual([]);
-  });
-
-  test('Stop: a terminal scope withdrawn while the close waits in the service queue stops nothing', async () => {
-    const terminalId = randomUUID();
-    const operationId = `fixture.${randomUUID()}`;
-    const calls: Calls = { opened: [], closed: [] };
-    const app = appFor(
-      'own-device',
-      stubTerminals(calls, {
-        records: () => [
-          {
-            projectId: '.engine-install',
-            bindingKey: 'install:codex',
-            terminalId,
-            operationId,
-            status: 'running',
-            exitCode: null,
-          },
-        ],
-        beforeClose: () => {
-          state.terminalAllows = (operation) => operation === 'observe';
-        },
-      }),
-    );
-    const response = await del(app, 'codex', { terminalId, operationId });
-    expect(response.status).toBe(403);
-    expect(calls.closed).toEqual([]);
-  });
+  test.each(['credential', 'terminal scope'])(
+    'Stop asks for the %s right before the record changes',
+    async (what) => {
+      const calls: Calls = { opened: [], closed: [], running: [] };
+      const app = appFor('operator', stubTerminals(calls));
+      await post(app, 'codex', (await served(app, 'codex')).command);
+      await until(app, 'running');
+      const { number } = await record(app);
+      // Good when the request is admitted, gone at the next question.
+      let asked = 0;
+      if (what === 'credential') state.current = () => ++asked < 4;
+      else
+        state.terminalAllows = (operation) =>
+          operation === 'observe' || ++asked < 2;
+      const response = await del(app, number);
+      expect(response.status).not.toBe(200);
+      state.current = () => true;
+      state.terminalAllows = () => true;
+      expect(await record(app)).toMatchObject({ state: 'running', number });
+      expect(calls.closed).toEqual([]);
+    },
+  );
 
   test('the read never offers a Start or Stop the pairing boundary will refuse', async () => {
-    const calls: Calls = { opened: [], closed: [] };
+    const calls: Calls = { opened: [], closed: [], running: [] };
     const terminalId = randomUUID();
     const record = {
       projectId: '.engine-install',
@@ -420,48 +426,33 @@ describe('who may start an installer', () => {
     });
   });
 
-  test('a credential that loses its standing while the request waits in the queue launches nothing', async () => {
-    let release: () => void = () => undefined;
-    const hold = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const calls: Calls = { opened: [], closed: [] };
-    const app = appFor('operator', stubTerminals(calls, { holdOpen: hold }));
-    const command = (await served(app, 'codex')).command;
-    const first = post(app, 'codex', command);
-    const second = post(app, 'codex', command);
-    // The second request is queued behind the first. Its credential is
-    // withdrawn before the queue reaches it.
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    state.current = () => false;
-    release();
-    expect((await first).status).toBe(200);
-    const refused = await second;
-    expect(refused.status).toBe(403);
-    expect(calls.opened).toHaveLength(1);
-  });
-
-  test('a scope withdrawn after admission and before the spawn launches nothing', async () => {
-    const calls: Calls = { opened: [], closed: [] };
-    const app = appFor(
-      'operator',
-      stubTerminals(calls, {
-        beforeAuthorize: () => {
-          state.terminalAllows = () => false;
-        },
-      }),
-    );
-    const response = await post(
-      app,
-      'codex',
-      (await served(app, 'codex')).command,
-    );
-    expect(response.status).toBe(403);
-    expect(calls.opened).toEqual([]);
-  });
+  test.each(['credential', 'terminal scope'])(
+    'a %s withdrawn after the start was accepted and before the process launches nothing',
+    async (what) => {
+      const calls: Calls = { opened: [], closed: [], running: [] };
+      const app = appFor(
+        'operator',
+        stubTerminals(calls, {
+          beforeAuthorize: () => {
+            if (what === 'credential') state.current = () => false;
+            else state.terminalAllows = () => false;
+          },
+        }),
+      );
+      const { command } = await served(app, 'codex');
+      expect((await post(app, 'codex', command)).status).toBe(200);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      state.current = () => true;
+      state.terminalAllows = () => true;
+      await until(app, 'ended', {
+        result: { exitCode: null, reason: expect.stringContaining('access') },
+      });
+      expect(calls.opened).toEqual([]);
+    },
+  );
 
   test('the command must be the reviewed one', async () => {
-    const calls: Calls = { opened: [], closed: [] };
+    const calls: Calls = { opened: [], closed: [], running: [] };
     const app = appFor('operator', stubTerminals(calls));
     const response = await post(app, 'codex', 'npm install -g something-else');
     expect(response.status).toBe(409);
@@ -485,7 +476,7 @@ describe('managed policy names the engine being installed', () => {
 
   test('claude denied while acp is allowed: Claude Code is refused, and its Start is off', async () => {
     policy({ allowed: ['acp', 'codex'] });
-    const calls: Calls = { opened: [], closed: [] };
+    const calls: Calls = { opened: [], closed: [], running: [] };
     const app = appFor('operator', stubTerminals(calls));
     const view = await served(app, 'claude');
     expect(view.allowed).toBe(false);
@@ -501,15 +492,15 @@ describe('managed policy names the engine being installed', () => {
 
   test('acp denied while claude is allowed: Claude Code installs', async () => {
     policy({ allowed: ['claude'] });
-    const calls: Calls = { opened: [], closed: [] };
+    const calls: Calls = { opened: [], closed: [], running: [] };
     const app = appFor('operator', stubTerminals(calls));
     const view = await served(app, 'claude');
     expect(view.allowed).toBe(true);
     expect((await post(app, 'claude', view.command)).status).toBe(200);
   });
 
-  test('a policy that changes after admission refuses at the spawn with the typed code, not a generic failure', async () => {
-    const calls: Calls = { opened: [], closed: [] };
+  test('a policy that changes after the start was accepted: nothing launches, and it says why', async () => {
+    const calls: Calls = { opened: [], closed: [], running: [] };
     const app = appFor(
       'operator',
       stubTerminals(calls, {
@@ -518,147 +509,100 @@ describe('managed policy names the engine being installed', () => {
     );
     const view = await served(app, 'claude');
     expect(view.allowed).toBe(true);
-    const response = await post(app, 'claude', view.command);
-    expect(response.status).toBe(403);
-    expect(await json(response)).toMatchObject({
-      code: MANAGED_POLICY_ENGINE_REFUSED_CODE,
-    });
+    expect((await post(app, 'claude', view.command)).status).toBe(200);
+    await until(app, 'ended', { result: { exitCode: null } });
+    expect((await record(app)).result.reason).toBeTruthy();
     expect(calls.opened).toEqual([]);
   });
 
   test('once the policy denies the engine, a running attempt can still be watched and stopped', async () => {
-    const terminalId = randomUUID();
-    const operationId = `fixture.${randomUUID()}`;
-    const calls: Calls = { opened: [], closed: [] };
-    const app = appFor(
-      'operator',
-      stubTerminals(calls, {
-        records: () => [
-          {
-            projectId: '.engine-install',
-            bindingKey: 'install:claude',
-            terminalId,
-            operationId,
-            status: 'running',
-            exitCode: null,
-          },
-        ],
-      }),
-    );
+    const calls: Calls = { opened: [], closed: [], running: [] };
+    const app = appFor('operator', stubTerminals(calls));
+    await post(app, 'claude', (await served(app, 'claude')).command);
+    await until(app, 'running');
     policy({ allowed: ['acp'] });
-    const view = await served(app, 'claude');
-    expect(view).toMatchObject({ allowed: false, canStop: true });
-    expect(view.terminal).toMatchObject({ terminalId });
-    expect((await del(app, 'claude', { terminalId, operationId })).status).toBe(
-      200,
-    );
-    expect(calls.closed).toEqual([terminalId]);
-  });
-});
-
-describe('Stop matches the attempt', () => {
-  test('both ids must name one attempt in the engine’s own binding', async () => {
-    const terminalId = randomUUID();
-    const operationId = `fixture.${randomUUID()}`;
-    const calls: Calls = { opened: [], closed: [] };
-    const app = appFor(
-      'operator',
-      stubTerminals(calls, {
-        records: () => [
-          {
-            projectId: '.engine-install',
-            bindingKey: 'install:codex',
-            terminalId,
-            operationId,
-            status: 'running',
-            exitCode: null,
-          },
-        ],
-      }),
-    );
-    // The right terminal with another attempt's operation id, and the other way.
-    await del(app, 'codex', {
-      terminalId,
-      operationId: `fixture.${randomUUID()}`,
+    expect(await served(app, 'claude')).toMatchObject({
+      allowed: false,
+      canStop: true,
     });
-    await del(app, 'codex', { terminalId: randomUUID(), operationId });
-    // Another engine's route cannot name this engine's attempt.
-    await del(app, 'claude', { terminalId, operationId });
-    expect(calls.closed).toEqual([]);
-    await del(app, 'codex', { terminalId, operationId });
-    expect(calls.closed).toEqual([terminalId]);
+    expect((await del(app)).status).toBe(200);
+    await until(app, 'ended', { result: { stopped: true } });
   });
 });
 
-describe('npm installs run one at a time', () => {
-  const running = (bindingKey: string, status = 'running') => ({
-    projectId: '.engine-install',
-    bindingKey,
-    terminalId: randomUUID(),
-    operationId: `fixture.${randomUUID()}`,
-    status,
-    exitCode: status === 'exited' ? 0 : null,
-  });
-
-  test('Codex waits for a running npm install of another engine, then starts', async () => {
-    let other = running('install:fixture-npm');
-    const calls: Calls = { opened: [], closed: [] };
-    const app = appFor(
-      'operator',
-      stubTerminals(calls, { all: () => [other] }),
-    );
-    const command = (await served(app, 'codex')).command;
+describe('one installation at a time, whatever is installed', () => {
+  test('the second press says what is being installed, and is free once that is over', async () => {
+    const calls: Calls = { opened: [], closed: [], running: [] };
+    const app = appFor('operator', stubTerminals(calls));
+    // Neither writes where the other does, and still only one runs.
+    await post(app, 'fixture-script', 'echo install fixture-script');
+    await until(app, 'running');
+    const { command } = await served(app, 'codex');
     const busy = await post(app, 'codex', command);
     expect(busy.status).toBe(409);
-    expect(await json(busy)).toMatchObject({ code: 'engine-install-busy' });
-    expect(calls.opened).toEqual([]);
-    other = running('install:fixture-npm', 'exited');
+    expect(await json(busy)).toMatchObject({
+      code: 'installation-running',
+      error: 'Fixture script engine is being installed. Wait for it to finish.',
+      record: { state: 'running', tool: { id: 'fixture-script' } },
+    });
+    expect(calls.opened).toHaveLength(1);
+    await del(app);
+    await until(app, 'ended');
     expect((await post(app, 'codex', command)).status).toBe(200);
+    await until(app, 'running', { tool: { id: 'codex' } });
   });
 
-  test('a record marked failed whose process is still alive keeps the npm slot until it exits', async () => {
-    const calls: Calls = { opened: [], closed: [] };
-    let other = { ...running('install:fixture-npm', 'failed'), active: true };
-    const app = appFor(
-      'operator',
-      stubTerminals(calls, { all: () => [other] }),
-    );
-    const command = (await served(app, 'codex')).command;
-    const held = await post(app, 'codex', command);
+  test('a number that isn’t the present one starts and stops nothing, and is answered with the record', async () => {
+    const calls: Calls = { opened: [], closed: [], running: [] };
+    const app = appFor('operator', stubTerminals(calls));
+    const { command } = await served(app, 'codex');
+    const { number } = await record(app);
+    for (const wrong of ['fixture.0', 'fixture.2', 'other.1']) {
+      const refused = await post(app, 'codex', command, wrong);
+      expect(refused.status).toBe(409);
+      expect(await json(refused)).toMatchObject({
+        code: 'installation-changed',
+        record: { state: 'none', number },
+      });
+    }
+    await post(app, 'codex', command, number);
+    await until(app, 'running');
+    const wrong = await del(app, number);
+    expect(wrong.status).toBe(409);
+    expect(await json(wrong)).toMatchObject({ record: { state: 'running' } });
+    expect(calls.closed).toEqual([]);
+    expect(calls.opened).toHaveLength(1);
+  });
+
+  test('Stop of nothing answers with the record, and what was sent before it starts nothing', async () => {
+    const calls: Calls = { opened: [], closed: [], running: [] };
+    const app = appFor('operator', stubTerminals(calls));
+    const { command } = await served(app, 'codex');
+    const { number } = await record(app);
+    const stopped = await del(app, number);
+    expect(stopped.status).toBe(200);
+    expect((await json(stopped)).data).toMatchObject({ state: 'none' });
+    expect((await post(app, 'codex', command, number)).status).toBe(409);
+    expect(calls.opened).toEqual([]);
+  });
+
+  test('signing in waits only for the same engine', async () => {
+    const calls: Calls = { opened: [], closed: [], running: [] };
+    const app = appFor('operator', stubTerminals(calls));
+    app.post('/connections/:id/sign-in/start', (c) => c.text('signing in'));
+    const signIn = (id: string) =>
+      send(app, 'POST', {}, `/connections/${id}/sign-in/start`);
+    await post(app, 'codex', (await served(app, 'codex')).command);
+    await until(app, 'running');
+    const held = await signIn('codex');
     expect(held.status).toBe(409);
-    expect(await json(held)).toMatchObject({ code: 'engine-install-busy' });
-    expect(calls.opened).toEqual([]);
-    // Once the process is gone the slot is free, though the record is the same.
-    other = { ...other, active: false };
-    expect((await post(app, 'codex', command)).status).toBe(200);
-  });
-
-  test('the same engine is not started over a failed record whose process is alive', async () => {
-    const calls: Calls = { opened: [], closed: [] };
-    const app = appFor(
-      'operator',
-      stubTerminals(calls, {
-        all: () => [{ ...running('install:codex', 'failed'), active: true }],
-      }),
-    );
-    const response = await post(
-      app,
-      'codex',
-      (await served(app, 'codex')).command,
-    );
-    expect(response.status).toBe(409);
-    expect(calls.opened).toEqual([]);
-  });
-
-  test('a running installer that is not npm does not hold Codex back', async () => {
-    const calls: Calls = { opened: [], closed: [] };
-    const app = appFor(
-      'operator',
-      stubTerminals(calls, { all: () => [running('install:fixture-script')] }),
-    );
-    expect(
-      (await post(app, 'codex', (await served(app, 'codex')).command)).status,
-    ).toBe(200);
+    expect(await json(held)).toMatchObject({
+      error: 'Codex is being installed. Wait for it to finish.',
+    });
+    expect((await signIn('claude')).status).toBe(200);
+    await del(app);
+    await until(app, 'ended');
+    expect((await signIn('codex')).status).toBe(200);
   });
 });
 
@@ -667,7 +611,7 @@ describe('npm installs run one at a time', () => {
  * termination of its process tree is still pending (a native PTY announces the
  * shell's exit and cleans up the tree separately).
  */
-describe('the npm slot through termination', () => {
+describe('over only when its process tree is gone', () => {
   class Tree implements IPtyProcess {
     pid = 7000 + Math.floor(Math.random() * 1000);
     private exits = new Set<
@@ -724,70 +668,63 @@ describe('the npm slot through termination', () => {
       (await served(app, 'fixture-npm')).command,
     );
     expect(first.status).toBe(200);
-    const terminalId = (await json(first)).data.terminal.terminalId as string;
-    return { app, sessions, trees, terminalId };
+    await until(app, 'running');
+    return { app, sessions, trees };
   }
-  const scope = {
-    projectId: ENGINE_INSTALL_PROJECT_ID,
-    bindingKey: 'install:fixture-npm',
-  };
-  const codexCommand = async (app: Hono) =>
-    (await served(app, 'codex')).command as string;
-
-  test('stays busy after the shell exits until the process tree is confirmed gone', async () => {
-    const { app, sessions, trees, terminalId } = await started();
-    // Cleanup starts (as the deadline or a failed journal write starts it),
-    // outside the route's own queue.
-    const closing = sessions.closeInternal(scope, terminalId);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    trees[0].exitShell();
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    // The shell is gone and the record says so; the tree is still being stopped.
-    expect(
-      (await sessions.list(new Request('http://localhost/'), scope)).map(
-        (record) => record.status,
-      ),
-    ).toEqual(['exited']);
-    const busy = await post(app, 'codex', await codexCommand(app));
-    expect(busy.status).toBe(409);
-    expect(await json(busy)).toMatchObject({ code: 'engine-install-busy' });
-    // The same engine's own binding is held too.
-    expect(
-      (
-        await post(
-          app,
-          'fixture-npm',
-          (
-            await served(app, 'fixture-npm')
-          ).command,
-        )
-      ).status,
-    ).toBe(409);
-    trees[0].release();
-    await closing;
-    expect(trees).toHaveLength(1);
-    expect((await post(app, 'codex', await codexCommand(app))).status).toBe(
-      200,
-    );
-    // The second installer's own tree goes too, so the service can shut down.
+  test('it is being ended until then, also when its shell has gone', async () => {
+    const { app, trees } = await started();
+    expect((await del(app)).status).toBe(200);
+    trees[0]?.exitShell();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await record(app)).toMatchObject({ state: 'ending' });
+    expect(await record(app)).not.toHaveProperty('unclear');
+    const { command } = await served(app, 'codex');
+    expect((await post(app, 'codex', command)).status).toBe(409);
+    trees[0]?.release();
+    await until(app, 'ended', { result: { stopped: true } });
+    expect((await post(app, 'codex', command)).status).toBe(200);
+    await until(app, 'running');
     for (const tree of trees) {
       tree.exitShell();
       tree.release();
     }
   });
 
-  test('a cleanup that ended in an error does not release the slot', async () => {
-    const { app, sessions, trees, terminalId } = await started();
-    const closing = sessions
-      .closeInternal(scope, terminalId)
-      .catch(() => 'cleanup failed');
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    trees[0].exitShell();
-    trees[0].fail(new Error('Terminal process-group cleanup did not settle'));
-    expect(await closing).toBe('cleanup failed');
-    const busy = await post(app, 'codex', await codexCommand(app));
-    expect(busy.status).toBe(409);
-    expect(await json(busy)).toMatchObject({ code: 'engine-install-busy' });
+  test('an ending that went wrong: nobody can tell, until a new look or a person can', async () => {
+    const { app, trees } = await started();
+    await del(app);
+    trees[0]?.exitShell();
+    trees[0]?.fail(new Error('Terminal process-group cleanup did not settle'));
+    await until(app, 'ending', { unclear: true });
+    const { number } = await record(app);
+    const again = () => send(app, 'POST', { number }, `${INSTALLATION}/check`);
+    expect((await json(await again())).data).toMatchObject({
+      state: 'ending',
+      unclear: true,
+    });
+    const tree = trees[0] as Tree & { isGone?: () => Promise<boolean> };
+    tree.isGone = async () => true;
+    expect((await json(await again())).data).toMatchObject({
+      state: 'ended',
+      result: { stopped: true },
+    });
+    // Another one, and this time a person says it.
+    await post(app, 'fixture-npm', 'npm install -g fixture-npm');
+    await until(app, 'running');
+    await del(app);
+    trees[1]?.exitShell();
+    trees[1]?.fail(new Error('Terminal process-group cleanup did not settle'));
+    await until(app, 'ending', { unclear: true });
+    const cleared = await send(
+      app,
+      'POST',
+      { number: (await record(app)).number },
+      `${INSTALLATION}/clear`,
+    );
+    expect((await json(cleared)).data).toMatchObject({
+      state: 'ended',
+      result: { cleared: true },
+    });
   });
 });
 
@@ -806,7 +743,7 @@ describe('a client that does not know a failure kind', () => {
   ];
 
   test('a client from before script-blocked reads the installer stopping, with its exit code', async () => {
-    const calls: Calls = { opened: [], closed: [] };
+    const calls: Calls = { opened: [], closed: [], running: [] };
     const app = appFor(
       'operator',
       stubTerminals(calls, { records: ended, output: BLOCKED }),
@@ -818,7 +755,7 @@ describe('a client that does not know a failure kind', () => {
   });
 
   test('a client that names the kind receives it', async () => {
-    const calls: Calls = { opened: [], closed: [] };
+    const calls: Calls = { opened: [], closed: [], running: [] };
     const app = appFor(
       'operator',
       stubTerminals(calls, { records: ended, output: BLOCKED }),
@@ -834,7 +771,7 @@ describe('a client that does not know a failure kind', () => {
   });
 
   test('the kinds every released client knows are sent as they are', async () => {
-    const calls: Calls = { opened: [], closed: [] };
+    const calls: Calls = { opened: [], closed: [], running: [] };
     const app = appFor(
       'operator',
       stubTerminals(calls, {
@@ -882,9 +819,10 @@ describe('what the start hands the installer', () => {
   });
 
   test('a replacement environment with controlled npm config, run as the shell’s whole environment', async () => {
-    const calls: Calls = { opened: [], closed: [] };
+    const calls: Calls = { opened: [], closed: [], running: [] };
     const app = appFor('operator', stubTerminals(calls));
     await post(app, 'codex', (await served(app, 'codex')).command);
+    await until(app, 'running');
     const launch = calls.opened[0]?.input.launch;
     expect(launch.environment).toBe('replace');
     const env = launch.env as Record<string, string>;
@@ -914,9 +852,10 @@ describe('what the start hands the installer', () => {
     process.env.HOME = profile;
     process.env.USERPROFILE = profile;
     try {
-      const calls: Calls = { opened: [], closed: [] };
+      const calls: Calls = { opened: [], closed: [], running: [] };
       const app = appFor('operator', stubTerminals(calls));
       await post(app, 'codex', (await served(app, 'codex')).command);
+      await until(app, 'running');
       const env = calls.opened[0]?.input.launch.env as Record<string, string>;
       expect(env.npm_config_prefix).toBe(prefix);
       expect(JSON.stringify(env)).not.toMatch(

@@ -686,6 +686,14 @@ export function createEngineSetupActionsRoutes(deps: {
         400,
       );
     const { number, id, command } = parsed.data;
+    // First what runs: the plan can have changed because of it.
+    const now = await installations.read();
+    if (installations.isActive() && now.tool)
+      return refuse(
+        c,
+        'installation-running',
+        `${now.tool.name} is being installed. Wait for it to finish.`,
+      );
     const found = await recipe(id);
     if (!found)
       return c.json(
@@ -705,13 +713,6 @@ export function createEngineSetupActionsRoutes(deps: {
         c,
         'engine-installer-changed',
         'The installer changed. Review its command again.',
-      );
-    const now = await installations.read();
-    if (installations.isActive() && now.tool)
-      return refuse(
-        c,
-        'installation-running',
-        `${now.tool.name} is being installed. Wait for it to finish.`,
       );
     const { name } = found.entry;
     const accepted = await installations.start(number, {
