@@ -464,6 +464,7 @@ const STATION_CREDENTIAL_SERVICE: &str = "io.kontourai.station";
 const HELPER_FAILURE: &str = "Station’s local helper returned an answer this app does not know.";
 const PROFILE_STORE_BUSY: &str =
     "saved Station metadata is busy in another CLI or Desktop process; retry the explicit change.";
+#[cfg(not(mobile))]
 const NODE_BRIDGE_TIMEOUT: &str = "Station’s local helper did not respond in time. Exit and try again; if this continues, review the desktop logs.";
 #[cfg(not(mobile))]
 const DESKTOP_PROCESS_IDENTITY_FAILURE: &str = "Station could not verify its desktop process identity. Review the desktop logs, then relaunch Station. Your Station folder should be kept intact.";
@@ -2867,7 +2868,8 @@ fn remove_genesis_temporaries(root: &std::path::Path) {
 /// list was there: the marker, `config/`, and in it an unfinished empty list.
 /// None when anything but bookkeeping exists beside it, because then a list may
 /// have been lost and only a person can tell. The same rule as
-/// `cutOffGenesisLeftovers` in the CLI's profile-store.ts.
+/// `cutOffGenesisLeftovers` in the CLI's profile-store.ts, except that only
+/// here a home may be its own root, with its schema file written before the list.
 #[cfg(not(mobile))]
 fn cut_off_genesis_leftovers(root: &std::path::Path) -> Option<Vec<std::path::PathBuf>> {
     let beginning_of = |whole: &str, path: &std::path::Path| -> Option<String> {
@@ -2903,7 +2905,6 @@ fn cut_off_genesis_leftovers(root: &std::path::Path) -> Option<Vec<std::path::Pa
                 leftovers.push(child);
             }
         } else if !is_root_bookkeeping(path.file_name()?, kind)
-            // A home that is its own root gets its schema file before the list.
             && !(path == root.join(".station-home-schema.json") && kind.is_file())
         {
             return None;
@@ -14236,7 +14237,10 @@ fn desktop_home_preparation_failure_copy(detail: &str) -> (&'static str, &'stati
     } else if detail.contains(NODE_BRIDGE_TIMEOUT) {
         ("Station’s local helper timed out", NODE_BRIDGE_TIMEOUT)
     } else if detail.contains(HELPER_FAILURE) {
-        ("Station couldn’t start its helper", "Start Station again. If this happens again, look at the desktop logs. Your data was not changed.")
+        (
+            "Station couldn’t start its helper",
+            "Start Station again. If this happens again, look at the desktop logs.",
+        )
     } else if detail.contains(DESKTOP_PROCESS_IDENTITY_FAILURE) {
         (
             "Station could not verify its desktop process",
@@ -14259,9 +14263,83 @@ fn profile_lock_no_longer_blocks(lock_path: &Path) -> bool {
     }
 }
 
+/// After this many automatic restarts in a row the waiting dialog only asks.
+#[cfg(not(mobile))]
+const BUSY_STORE_RESTARTS: u32 = 3;
+/// Longer than one start needs to find the store busy again.
+#[cfg(not(mobile))]
+const BUSY_STORE_RESTART_WINDOW: Duration = Duration::from_secs(2 * 60);
+
+/// How often Station just restarted by itself because of a busy store, kept as
+/// `<count> <unix seconds>` beside the logs. A file, because a restart on macOS
+/// goes through `open`, which passes no environment on, and one more argument
+/// would hide the link the app may have been opened with.
+#[cfg(not(mobile))]
+fn recent_busy_store_restarts(record: &Path, now: SystemTime) -> u32 {
+    let Ok(contents) = std::fs::read_to_string(record) else {
+        return 0;
+    };
+    let mut fields = contents.split_whitespace();
+    let count = fields.next().and_then(|field| field.parse().ok());
+    let at = fields.next().and_then(|field| field.parse().ok());
+    let (Some(count), Some(at)) = (count, at) else {
+        return 0;
+    };
+    UNIX_EPOCH
+        .checked_add(Duration::from_secs(at))
+        .and_then(|at| now.duration_since(at).ok())
+        .filter(|age| *age < BUSY_STORE_RESTART_WINDOW)
+        .map_or(0, |_| count)
+}
+
+#[cfg(not(mobile))]
+fn record_busy_store_restarts(record: &Path, count: u32, now: SystemTime) -> std::io::Result<()> {
+    let at = now
+        .duration_since(UNIX_EPOCH)
+        .map_err(std::io::Error::other)?
+        .as_secs();
+    if let Some(directory) = record.parent() {
+        std::fs::create_dir_all(directory)?;
+    }
+    std::fs::write(record, format!("{count} {at}"))
+}
+
+/// The automatic restarts so far, or None when there may be no further one:
+/// this start could not clear a lock although it was old enough, so the next
+/// could not either; the limit is reached; or they could not be counted.
+#[cfg(not(mobile))]
+fn busy_store_restarts_before_another(
+    locks: &[PathBuf],
+    record: Option<&Path>,
+    now: SystemTime,
+) -> Option<u32> {
+    if locks
+        .iter()
+        .any(|lock| lock.symlink_metadata().is_ok() && profile_lock_no_longer_blocks(lock))
+    {
+        return None;
+    }
+    let record = record?;
+    let count = recent_busy_store_restarts(record, now);
+    (count < BUSY_STORE_RESTARTS && record_busy_store_restarts(record, count, now).is_ok())
+        .then_some(count)
+}
+
+/// The holder may be a start that was cut off, another Station app that waits
+/// for the Keychain, or a command, so the sentence blames none of them.
+#[cfg(not(mobile))]
+fn busy_store_message(restarts_by_itself: bool) -> &'static str {
+    if restarts_by_itself {
+        "Your saved Stations are still locked, by an earlier start or by another Station program. Station goes on by itself when they are free."
+    } else {
+        "Your saved Stations are still in use by another program. Close other Station windows or commands, then try again."
+    }
+}
+
 /// The saved Stations are held by a process that is still running, or by one
 /// that ended before it could say who it was. Both pass by themselves, so tell
 /// the person, look every few seconds, and start again when the way is free.
+/// When that did not help a few times, only the person starts it again.
 #[cfg(not(mobile))]
 fn wait_for_busy_profile_store(app: &AppHandle, root: &Path) {
     use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
@@ -14271,20 +14349,39 @@ fn wait_for_busy_profile_store(app: &AppHandle, root: &Path) {
     if let Ok(genesis) = station_profile_store_genesis_lock_target(root) {
         locks.push(genesis.with_extension("json.lock"));
     }
-    let watcher = app.clone();
-    let _ = thread::Builder::new()
-        .name("station-busy-profile-store".into())
-        .spawn(move || loop {
-            thread::sleep(Duration::from_secs(3));
-            if locks.iter().all(|lock| profile_lock_no_longer_blocks(lock)) {
-                log::info!("the saved Stations are free again; starting again");
-                watcher.restart();
-            }
-        });
+    let record = app
+        .path()
+        .app_log_dir()
+        .ok()
+        .map(|directory| directory.join("busy-store-restarts"));
+    let restarts = busy_store_restarts_before_another(&locks, record.as_deref(), SystemTime::now());
+    if let (Some(record), Some(count)) = (record, restarts) {
+        let watcher = app.clone();
+        let _ = thread::Builder::new()
+            .name("station-busy-profile-store".into())
+            .spawn(move || loop {
+                thread::sleep(Duration::from_secs(3));
+                if !locks.iter().all(|lock| profile_lock_no_longer_blocks(lock)) {
+                    continue;
+                }
+                // Never restart uncounted: that could go on for ever.
+                match record_busy_store_restarts(&record, count + 1, SystemTime::now()) {
+                    Ok(()) => {
+                        log::info!("the saved Stations are free again; starting again");
+                        watcher.restart();
+                    }
+                    Err(error) => log::warn!("cannot count an automatic restart: {error}"),
+                }
+            });
+    }
     let handle = app.clone();
     app.dialog()
-        .message("Station is still finishing its last start. It tries again by itself.")
-        .title("Station is almost ready")
+        .message(busy_store_message(restarts.is_some()))
+        .title(if restarts.is_some() {
+            "Station is almost ready"
+        } else {
+            "Station cannot start yet"
+        })
         .kind(MessageDialogKind::Info)
         .buttons(MessageDialogButtons::OkCancelCustom(
             "Try again".into(),
@@ -26461,6 +26558,84 @@ mod tests {
                 extra.1
             );
         }
+    }
+
+    #[cfg(not(mobile))]
+    #[test]
+    fn a_store_that_stays_busy_restarts_the_app_three_times_and_then_asks() {
+        let temp = tempfile::tempdir().unwrap();
+        let record = temp.path().join("logs").join("busy-store-restarts");
+        let mut now = SystemTime::now();
+        // One round is what the app does: ask, restart, find it busy again.
+        let mut rounds = |now: &mut SystemTime| {
+            let mut restarts = 0;
+            while let Some(count) = busy_store_restarts_before_another(&[], Some(&record), *now) {
+                record_busy_store_restarts(&record, count + 1, *now).unwrap();
+                restarts += 1;
+                assert!(restarts <= 20, "the app restarts for ever");
+                *now += Duration::from_secs(40);
+            }
+            restarts
+        };
+        assert_eq!(rounds(&mut now), 3);
+        // Trying again by hand soon after does not start the series anew.
+        assert_eq!(rounds(&mut now), 0);
+        // Another time it does.
+        now += BUSY_STORE_RESTART_WINDOW;
+        assert_eq!(rounds(&mut now), 3);
+        // What cannot be counted must not happen by itself.
+        assert_eq!(busy_store_restarts_before_another(&[], None, now), None);
+        let blocked = temp.path().join("file");
+        std::fs::write(&blocked, "").unwrap();
+        assert_eq!(
+            busy_store_restarts_before_another(&[], Some(&blocked.join("record")), now),
+            None
+        );
+        // An old empty lock that this start could not clear, because a living
+        // process holds the guard, does not become free by starting again.
+        let store = temp.path().join("profiles.json");
+        let lock = store.with_extension("json.lock");
+        std::fs::write(&lock, "").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&lock, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let locks = [lock.clone()];
+        let later = now + BUSY_STORE_RESTART_WINDOW;
+        assert_eq!(
+            busy_store_restarts_before_another(&locks, Some(&record), later),
+            Some(0),
+            "a young one is waited for"
+        );
+        std::fs::File::options()
+            .write(true)
+            .open(&lock)
+            .unwrap()
+            .set_modified(SystemTime::now() - PROFILE_LOCK_STALE_AFTER)
+            .unwrap();
+        let birth = |_| Ok(Some("mine".to_string()));
+        let record_bytes = || profile_lock_record_bytes("mine");
+        let guard = profile_reclaim_guard_path(&lock).unwrap();
+        assert!(create_profile_lock_file(&guard, &record_bytes).unwrap());
+        let start = || {
+            lock_station_profiles_with_record_within(
+                &store,
+                &record_bytes,
+                &birth,
+                Duration::from_millis(30),
+                Duration::from_millis(10),
+            )
+        };
+        assert_eq!(start().err().as_deref(), Some(PROFILE_STORE_BUSY));
+        assert_eq!(
+            busy_store_restarts_before_another(&locks, Some(&record), later),
+            None
+        );
+        std::fs::remove_file(&guard).unwrap();
+        assert!(start().is_ok(), "without the guard a start clears it");
+        assert!(busy_store_message(true).contains("by itself"));
+        assert!(!busy_store_message(false).contains("by itself"));
     }
 
     #[cfg(not(mobile))]

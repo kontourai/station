@@ -400,8 +400,11 @@ function withProfileStoreGenesisLock<T>(home: string, callback: () => T): T {
       profileStoreLockTiming.genesisWaitMs,
     )
   ) {
-    throw new Error(
-      'saved Station genesis is busy; retry after the other client finishes.',
+    throw Object.assign(
+      new Error(
+        'saved Station genesis is busy; retry after the other client finishes.',
+      ),
+      { code: PROFILE_STORE_BUSY_CODE },
     );
   }
   try {
