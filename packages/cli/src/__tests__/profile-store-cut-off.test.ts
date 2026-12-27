@@ -312,6 +312,20 @@ describe.skipIf(process.platform === 'win32')(
       expect(list()).toEqual([...FIRST_START, left, guard].sort());
     });
 
+    test.each([
+      ['a chat database', 'instances/nightly/state/station.db'],
+      ['a key', 'instances/nightly/security/signing.key'],
+      ['almost its name', 'config/profiles.json.lock.old'],
+      ['an unknown file', 'config/unknown'],
+    ])('a lock beside %s still means that the list was lost', (_name, file) => {
+      lay({ 'config/profiles.json.lock': '{}', [file]: 'x' });
+      const before = list();
+      const refused = use();
+      expect(refused.status).toBe(1);
+      expect(refused.stderr).toContain('saved Station metadata is missing');
+      expect(list()).toEqual(before);
+    });
+
     test('a link under such a name keeps the refusal', () => {
       lay(CUT_OFF_START);
       mkdirSync(join(place, 'elsewhere'));

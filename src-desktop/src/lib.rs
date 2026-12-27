@@ -14450,13 +14450,8 @@ fn lock_that_stays(lock: &Path) -> bool {
 #[cfg(not(mobile))]
 fn busy_store_message(restarts_by_itself: bool, stays: Option<&Path>) -> String {
     if let Some(lock) = stays {
-        let help = if cfg!(windows) {
-            "Start Station once as administrator, or delete"
-        } else {
-            "Delete"
-        };
         return format!(
-            "Station found an old empty lock that it may not clear:\n\n{}\n\n{help} this one empty file, then try again.",
+            "Station found an old empty lock that it may not clear:\n\n{}\n\nDelete this one empty file, then try again.",
             lock.display()
         );
     }
@@ -26686,6 +26681,21 @@ mod tests {
                 .unwrap_or_else(|error| panic!("{start:?}: {error}"));
             assert!(root.join("config/profiles.json.lock").exists());
         }
+        // Beside real history a lock changes nothing: the list was lost.
+        for history in [
+            ("instances/nightly/state/station.db", "x"),
+            ("instances/nightly/security/signing.key", "x"),
+            ("config/profiles.json.lock.old", ""),
+            ("config/unknown", ""),
+        ] {
+            let (_temp, root) = lay(&[("config/profiles.json.lock", "{}"), history]);
+            let before = names_below(&root);
+            assert!(
+                establish_station_profile_store(&root, false).is_err(),
+                "{history:?}"
+            );
+            assert_eq!(names_below(&root), before, "{history:?}");
+        }
         // A whole marker alone is also what a lost list leaves, and the
         // temporary of a first start that did finish proves nothing either.
         let whole_temporary = (old_temporary.as_str(), EMPTY_STATION_PROFILE_STORE);
@@ -26872,7 +26882,7 @@ mod tests {
         let message = busy_store_message(false, Some(&lock));
         assert!(
             message.contains(&lock.display().to_string())
-                && message.contains("this one empty file")
+                && message.contains("Delete this one empty file")
         );
         assert!(busy_store_message(true, None).contains("by itself"));
         assert!(!busy_store_message(false, None).contains("by itself"));
