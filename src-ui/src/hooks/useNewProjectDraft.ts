@@ -32,6 +32,11 @@ function useProjectDraftValues(partition?: string, livePartition?: string) {
   // made in, which is empty for Start empty and the finished clone for Clone
   // from Git, so the typed path lives here and survives a change of source.
   const [folderPath, setFolderPath] = useProjectDraftState('', partition);
+  // Where Station makes the folder, once the person has changed it.
+  const [parentFolder, setParentFolder] = useProjectDraftState<string | null>(
+    null,
+    partition,
+  );
   const [startIntent, setStartIntent] =
     useProjectDraftState<ProjectStartIntent>('blank', partition);
   const [source, setSource] = useProjectDraftState<NewProjectSource>(
@@ -71,6 +76,8 @@ function useProjectDraftValues(partition?: string, livePartition?: string) {
     directory,
     folderPath,
     setFolderPath,
+    parentFolder,
+    setParentFolder,
     setCloneRef,
     setCloneSubdirectory,
     setCloneUrl,
@@ -161,6 +168,7 @@ export function useNewProjectDraft(
     draft.setDefaultEnvironment({ kind: 'current' });
     draft.setDirectory('');
     draft.setFolderPath('');
+    draft.setParentFolder(null);
     draft.setStartIntent('blank');
     draft.setSource('empty');
     draft.setCloneUrl('');

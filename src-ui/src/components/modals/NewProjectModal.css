@@ -344,6 +344,31 @@
   font-family: var(--k-font-mono);
 }
 
+.new-project-modal__parent {
+  margin-block: var(--k-space-3) 0;
+}
+/* Where the folder goes: one line that stays while its words change. */
+.new-project-modal__place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--k-space-2);
+  margin: var(--k-space-2) 0 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.new-project-modal__place > span {
+  min-width: 0;
+}
+.new-project-modal__place-path {
+  color: var(--k-text);
+  font-family: var(--k-font-mono);
+  overflow-wrap: anywhere;
+}
+.new-project-modal__place--problem {
+  color: var(--st-danger-ink);
+}
+
 .new-project-modal__detected {
   display: flex;
   align-items: center;

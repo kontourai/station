@@ -100,7 +100,9 @@ interface IdentityFieldProps {
   onNameChange: (name: string) => void;
   onToggleIconChoices: () => void;
   /** What the name is taken from, or how to change the icon. */
-  hint: string;
+  hint?: string;
+  /** Stands in the hint's place. */
+  children?: ReactNode;
 }
 
 export function NewProjectIdentityField({
@@ -118,6 +120,7 @@ export function NewProjectIdentityField({
   onNameChange,
   onToggleIconChoices,
   hint,
+  children,
   inputRef,
 }: IdentityFieldProps) {
   const iconLabelId = useId();
@@ -177,7 +180,8 @@ export function NewProjectIdentityField({
           </p>
         )
       )}
-      <p className="editor-field-hint">{hint}</p>
+      {hint && <p className="editor-field-hint">{hint}</p>}
+      {children}
       {showIconChoices && (
         <ProjectIconPicker
           idPrefix="new-project-icon"

@@ -31,6 +31,8 @@ interface ProjectDraft {
   icon?: string;
   description?: string;
   workingDirectory?: string;
+  /** Where Station makes the folder, when it makes one. */
+  parentDirectory?: string;
   repositoryAcquisitionId?: string;
   defaultEnvironment?: EnvironmentRef;
 }

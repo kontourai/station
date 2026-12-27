@@ -26,6 +26,7 @@ import {
   NewProjectEnvironmentPicker,
   NewProjectIdentityField,
 } from './NewProjectFormFields';
+import { NewProjectPlace } from './NewProjectPlace';
 import { NewProjectSourceChoice } from './NewProjectSourceChoice';
 import { NewProjectSteps } from './NewProjectSteps';
 
@@ -68,12 +69,14 @@ function NewProjectIdentityInput({
   state,
   inputRef,
   hint,
+  onUseFolder,
 }: {
   state: NewProjectModalState;
   inputRef: RefObject<HTMLInputElement | null>;
   hint: string;
+  onUseFolder?: (path: string) => void;
 }) {
-  const { draft, iconCandidates, nameAdvisory, submission } = state;
+  const { draft, iconCandidates, nameAdvisory, place, submission } = state;
   return (
     <NewProjectIdentityField
       inputRef={inputRef}
@@ -102,8 +105,16 @@ function NewProjectIdentityInput({
       onToggleIconChoices={() =>
         draft.setShowIconChoices(!draft.showIconChoices)
       }
-      hint={hint}
-    />
+      hint={place ? undefined : hint}
+    >
+      {place && (
+        <NewProjectPlace
+          state={state}
+          place={place}
+          onUseFolder={onUseFolder}
+        />
+      )}
+    </NewProjectIdentityField>
   );
 }
 
@@ -231,7 +242,20 @@ function NewProjectDetails({
   const source = draft.source;
   const hint = draft.nameTouched ? NAME_HINTS.empty : NAME_HINTS[source];
   const identity = (
-    <NewProjectIdentityInput state={state} inputRef={nameRef} hint={hint} />
+    <NewProjectIdentityInput
+      state={state}
+      inputRef={nameRef}
+      hint={hint}
+      onUseFolder={
+        offerFolder
+          ? (path) => {
+              choose('folder');
+              draft.setFolderPath(path);
+              draft.setDirectory(path);
+            }
+          : undefined
+      }
+    />
   );
 
   // A source this client cannot use is not the source: a restored or

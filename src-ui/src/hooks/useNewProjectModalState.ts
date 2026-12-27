@@ -14,6 +14,7 @@ import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import { suggestedProjectName } from '../lib/project-name-conflict';
 import { forgetOpener } from './sectionFocusIntent';
 import { useNewProjectDraft } from './useNewProjectDraft';
+import { useNewProjectPlace } from './useNewProjectPlace';
 import {
   type ProjectNameConflict,
   useNewProjectSubmit,
@@ -91,6 +92,12 @@ export function useNewProjectModalState(
     draft.normalizedDirectory || undefined,
     { enabled: isOpen && directoryLikelyExists },
   );
+  const place = useNewProjectPlace({
+    enabled: isOpen && draft.source !== 'folder',
+    scope: authority,
+    name: draft.resolvedName,
+    parent: draft.parentFolder?.trim() || undefined,
+  });
   // Shares the `['projects']` cache the sidebar already holds, so opening the
   // modal usually costs no request at all.
   const projects = useScopedProjectsQuery({
@@ -206,6 +213,7 @@ export function useNewProjectModalState(
     iconCandidates,
     nameAdvisory,
     opensProject,
+    place,
     submission,
   };
 }
