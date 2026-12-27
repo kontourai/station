@@ -917,8 +917,10 @@ gesture: one control whose click it owns, plus a second act behind a hold.
 
 Links in messages and descriptions keep the browser's menu. Mark only the
 link that opens the row itself with `data-item-link`. A right-click on that name
-opens the row's menu just as it does on the surrounding space. Shift+right-click
-still opens the browser's menu.
+opens the row's menu just as it does on the surrounding space. Chat, Task and
+Project rows use `useRowLinkActions` for Open in a new tab and Copy link when
+the item has a local browser route. Shift+right-click still opens the browser's
+menu.
 
 [`wantsNativeContextMenu`](../../src-ui/src/lib/native-context-menu.ts) leaves
 three cases to the platform: Shift held on a mouse right-click (`button === 2`),

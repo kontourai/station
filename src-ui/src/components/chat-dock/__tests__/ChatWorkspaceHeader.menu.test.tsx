@@ -194,6 +194,33 @@ function mount(
     : screen.getByRole('menu', { name: 'More' });
 }
 
+test('the desktop title opens the same actions as More, except on Shift or touch', () => {
+  const menu = mount({ answered: true, working: false }, 'desktop');
+  const rows = shown(menu);
+  fireEvent.keyDown(group(menu, 'Rename'), { key: 'Escape' });
+  const title = screen.getByText('Tidy the inbox');
+  expect(fireEvent.contextMenu(title, { button: 2, shiftKey: true })).toBe(
+    true,
+  );
+  fireEvent.pointerDown(title, { button: 0, pointerType: 'touch' });
+  expect(fireEvent.contextMenu(title)).toBe(true);
+  fireEvent.pointerUp(title, { pointerType: 'touch' });
+  expect(screen.queryByRole('menu')).toBeNull();
+  fireEvent.contextMenu(title, { button: 2, clientX: 42, clientY: 33 });
+  const fromTitle = screen.getByRole('menu', { name: 'More' });
+  expect(fromTitle.style.left).toBe('42px');
+  expect(shown(fromTitle)).toEqual(rows);
+});
+
+test('a phone title keeps its existing gestures', () => {
+  const sheet = mount({ answered: true, working: false }, 'phone');
+  fireEvent.click(
+    within(sheet).getByRole('button', { name: 'Close actions menu' }),
+  );
+  expect(fireEvent.contextMenu(screen.getByText('Tidy the inbox'))).toBe(true);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
 /** A row's name: its label, without the value or mark drawn beside it. */
 function nameOf(row: Element): string {
   const label = row.getAttribute('aria-label');

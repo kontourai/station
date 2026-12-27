@@ -594,12 +594,17 @@ describe('a reason is readable in full on every surface', () => {
     ).toBeTruthy();
   });
 
-  it('a hover-chrome row leaves the right-click alone: its actions are beside the pointer', () => {
+  it('a desktop row offers the same snooze choices on right-click', () => {
     renderRow(rowFor(), { hoverCard: true, onSnoozeWake: vi.fn() });
     const open = screen.getByRole('button', {
       name: /^Migrate sessions table/,
     });
-    expect(fireEvent.contextMenu(open)).toBe(true);
+    expect(fireEvent.contextMenu(open)).toBe(false);
+    expect(screen.getByText('Snooze until')).toBeTruthy();
+    expect(
+      screen.getByRole('menuitem', { name: /Tomorrow morning/ }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Mark done' })).toBeNull();
   });
 
   it('hover chrome offers no Details action: its card opens on hover and focus', () => {

@@ -10,11 +10,16 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
+import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { useFoldSplit } from '../../hooks/useFoldSplit';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
-import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
+import {
+  ActionOverflowMenu,
+  type OverflowAction,
+  type OverflowMenuHandle,
+} from '../ActionOverflowMenu';
 import {
   ArrowDownGlyph,
   ArrowLeftGlyph,
@@ -242,6 +247,12 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       ? chatsBehind(inbox.working, Boolean(inbox.workingHere), inbox.unread)
       : undefined;
   const title = compactInboxOpen ? 'Chats' : props.title;
+  const more = useRef<OverflowMenuHandle>(null);
+  const titleGesture = useContextMenuGesture({
+    enabled: !isMobile && !compactInboxOpen,
+    touchHold: false,
+    onOpen: (_, point) => more.current?.open(point) ?? false,
+  });
   // Which of New chat, the size control and the menu, and in what order.
   const bar = dockChromeActions({
     dock: props.fullscreen || chrome.isDockOpen ? 'open' : 'collapsed',
@@ -257,6 +268,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
     menu: (
       <ActionOverflowMenu
         key="menu"
+        handleRef={more}
         label="More"
         actions={model.rows}
         presentation={isMobile ? 'sheet' : 'menu'}
@@ -364,7 +376,9 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
           <div className="chat-workspace-header__child">{childTrail}</div>
         ) : (
           <div className="chat-workspace-header__title">
-            <span title={title}>{title}</span>
+            <span title={title} {...titleGesture}>
+              {title}
+            </span>
             {!compactInboxOpen && props.flowStatus}
             {!compactInboxOpen && (props.stationName || meta) && (
               <small>
