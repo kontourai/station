@@ -30,21 +30,25 @@ const PRIVATE_AREA =
 
 const entries = new Map(e2eManifest.map((entry) => [entry.path, entry]));
 
+const isPrivateFor = (path, known) =>
+  known.length === 0 ||
+  known.some(({ surface }) => PRIVATE_AREA.test(`${path} ${surface}`));
+
+/** A spec the manifest does not know is private: nobody has sorted it yet. */
+export const isPrivateSpec = (path) =>
+  isPrivateFor(path, entries.has(path) ? [entries.get(path)] : []);
+
 /**
- * A spec no manifest knows is private: nobody has sorted it yet. `added` is
- * another checkout's manifest: it can sort a spec that is new there, and one
- * of the two calling a spec private is enough.
+ * The same for a spec of another checkout. Its manifest can sort a spec that
+ * is new there, and one of the two calling a spec private is enough.
  */
-export const isPrivateSpec = (path, added = []) => {
-  const known = [
-    entries.get(path),
-    added.find((entry) => entry.path === path),
-  ].filter(Boolean);
-  return (
-    known.length === 0 ||
-    known.some(({ surface }) => PRIVATE_AREA.test(`${path} ${surface}`))
+export const isPrivateInEither = (path, other) =>
+  isPrivateFor(
+    path,
+    [entries.get(path), other.find((entry) => entry.path === path)].filter(
+      Boolean,
+    ),
   );
-};
 
 /** All that may be said in public about a red private spec. */
 export const privateFailure = (path) => {
@@ -93,7 +97,7 @@ function suitesWithoutReport(resultsDir, reports) {
     );
 }
 
-export function collectPublicFailures(resultsDir, outputDir, added = []) {
+export function collectPublicFailures(resultsDir, outputDir, other = []) {
   const lines = [];
   const redAndPrivate = new Set();
   let kept = 0;
@@ -109,7 +113,7 @@ export function collectPublicFailures(resultsDir, outputDir, added = []) {
     for (const { path, title, result } of failedTests(
       JSON.parse(readFileSync(file, 'utf8')),
     )) {
-      if (isPrivateSpec(path, added)) {
+      if (isPrivateInEither(path, other)) {
         redAndPrivate.add(path);
         continue;
       }

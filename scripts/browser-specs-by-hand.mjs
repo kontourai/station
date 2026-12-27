@@ -19,7 +19,7 @@ import {
 import { basename, join } from 'node:path';
 import {
   collectPublicFailures,
-  isPrivateSpec,
+  isPrivateInEither,
 } from './e2e-public-failures.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
@@ -77,7 +77,7 @@ export function planParts(names, manifest, read) {
     (path) =>
       SUITES.has(entries.get(path).bucket) &&
       !entries.get(path).needsAccount &&
-      !isPrivateSpec(path, manifest) &&
+      !isPrivateInEither(path, manifest) &&
       !PAIRS_STATIONS.test(read(path)),
   );
   const parts = [];

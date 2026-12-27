@@ -11,7 +11,7 @@ import {
   specResults,
   waitingJobs,
 } from '../browser-specs-by-hand.mjs';
-import { isPrivateSpec } from '../e2e-public-failures.mjs';
+import { isPrivateInEither, isPrivateSpec } from '../e2e-public-failures.mjs';
 
 const makeTempDir = trackTempDirs();
 const SCRIPT = resolve('scripts/browser-specs-by-hand.mjs');
@@ -112,17 +112,19 @@ describe('the plan', () => {
   it('lets a branch sort its new specs, but not publish one main holds private', () => {
     const [added] = [spec('brand-new', 'product')];
     expect(isPrivateSpec(added.path)).toBe(true);
-    expect(isPrivateSpec(added.path, [added])).toBe(false);
+    expect(isPrivateInEither(added.path, [added])).toBe(false);
     const held = 'tests/device-pairing-mobile.spec.ts';
-    expect(isPrivateSpec(held, [{ path: held, surface: 'Chat' }])).toBe(true);
-    // And either of the two may hold one back.
-    const known = 'tests/schedule.spec.ts';
-    expect(isPrivateSpec(known, [{ path: known, surface: 'Chat' }])).toBe(
-      false,
-    );
-    expect(isPrivateSpec(known, [{ path: known, surface: 'Sign-in' }])).toBe(
+    expect(isPrivateInEither(held, [{ path: held, surface: 'Chat' }])).toBe(
       true,
     );
+    // And either of the two may hold one back.
+    const known = 'tests/schedule.spec.ts';
+    expect(isPrivateInEither(known, [{ path: known, surface: 'Chat' }])).toBe(
+      false,
+    );
+    expect(
+      isPrivateInEither(known, [{ path: known, surface: 'Sign-in' }]),
+    ).toBe(true);
   });
 });
 
