@@ -16,7 +16,6 @@ import type {
   AttentionItem,
   DevicePairingAttentionItem,
   GateBlockedAttentionItem,
-  GateExceptionAttentionItem,
   GateReviewAttentionItem,
   GateRouteBackAttentionItem,
   NeedsInputAttentionItem,
@@ -27,7 +26,6 @@ import type {
   SessionFailedAttentionItem,
 } from '@kontourai/station-sdk';
 import {
-  acceptFlowException,
   evaluateFlowGate,
   useAcknowledgeAttentionItemMutation,
   useDismissNotificationMutation,
@@ -82,7 +80,6 @@ import { sessionFailedIdentity } from '../../utils/sessionFailureFacts';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
-import { Dialog } from '../Dialog';
 import { FlowGateDiagnostics } from '../flow/FlowGateDiagnostics';
 import { LazyBoundary } from '../LazyBoundary';
 import { DecisionError } from '../notifications/DecisionError';
@@ -495,7 +492,17 @@ function AttentionAction({
     case 'gate-blocked':
       return <GateReEvaluateAction item={item} />;
     case 'gate-exception':
-      return <GateExceptionAction item={item} />;
+      return (
+        <OneStepThere
+          href={item.openHref}
+          label="Open the run"
+          onOpen={onOpen}
+        />
+      );
+    case 'task-question':
+      return (
+        <OneStepThere href={item.openHref} label="Answer" onOpen={onOpen} />
+      );
     case 'device-pairing':
       return (
         <DevicePairingActions item={item} pendingCount={pendingPairingCount} />
@@ -1330,120 +1337,34 @@ export function GateReEvaluateAction({
 }
 
 /**
- * `gate-exception`: the gate's retry budget is exhausted, so re-evaluating
- * cannot resolve it — a human exception decision is genuinely pending. The
- * dialog posts to the EXISTING `POST .../runs/:runId/exception` endpoint
- * (receipt parity with accepting the exception from the run console).
+ * An entry that is settled somewhere else: a stopped run on its page, which
+ * shows everything that is missing, and an agent's question in its Task. The
+ * entry says what it is about and has the one step there.
  */
-function GateExceptionAction({ item }: { item: GateExceptionAttentionItem }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const recordDecision = useRecordInboxDecision();
-  const queryClient = useQueryClient();
-  const mutation = useMutation({
-    mutationFn: async (input: { reason: string; authority: string }) => {
-      const record = recordDecision(
-        requestInstanceKey(item),
-        'Exception accepted.',
-      );
-      const result = await acceptFlowException({
-        projectSlug: item.source.projectSlug,
-        runId: item.source.runId,
-        gate: item.source.gateId,
-        reason: input.reason,
-        authority: input.authority,
-      });
-      record();
-      return result;
-    },
-    onSuccess: () => {
-      invalidateGateQueries(queryClient, item.source);
-      setIsOpen(false);
-    },
-  });
-  return (
-    <>
-      <div className="notice-actions">
-        <NoticeAction
-          type="button"
-          className="notice-action--primary"
-          onClick={() => setIsOpen(true)}
-        >
-          Accept exception…
-        </NoticeAction>
-      </div>
-      <OpenFlowConsoleLink href={item.openHref} />
-      <MutationError error={mutation.error} />
-      {isOpen && (
-        <AcceptExceptionDialog
-          isPending={mutation.isPending}
-          onCancel={() => setIsOpen(false)}
-          onSubmit={(input) => mutation.mutate(input)}
-        />
-      )}
-    </>
-  );
-}
-
-function AcceptExceptionDialog({
-  isPending,
-  onCancel,
-  onSubmit,
+function OneStepThere({
+  href,
+  label,
+  onOpen,
 }: {
-  isPending: boolean;
-  onCancel: () => void;
-  onSubmit: (input: { reason: string; authority: string }) => void;
+  href: string;
+  label: string;
+  onOpen?: () => void;
 }) {
-  useDecisionSurface('gate-exception');
-  const [reason, setReason] = useState('');
-  const [authority, setAuthority] = useState('');
-  const reasonId = useId();
-  const authorityId = useId();
-  const canSubmit = reason.trim().length > 0 && authority.trim().length > 0;
   return (
-    <Dialog
-      title="Accept exception"
-      closeLabel="Close accept exception"
-      onClose={onCancel}
-      historyMode="none"
-    >
-      <form
-        onSubmit={(event) => {
+    <div className="notice-actions">
+      <a
+        className="button notice-action notice-action--primary"
+        href={href}
+        onClick={(event) => {
+          if (!isPlainLeftClick(event)) return;
           event.preventDefault();
-          if (canSubmit && !isPending) onSubmit({ reason, authority });
+          navigateToAttentionTarget(href);
+          onOpen?.();
         }}
       >
-        <div className="attention-exception-fields">
-          <label htmlFor={reasonId}>Reason</label>
-          <textarea
-            id={reasonId}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            required
-          />
-          <label htmlFor={authorityId}>Authority</label>
-          <input
-            id={authorityId}
-            type="text"
-            value={authority}
-            onChange={(event) => setAuthority(event.target.value)}
-            required
-          />
-        </div>
-        <div className="notice-actions">
-          <NoticeAction type="button" onClick={onCancel}>
-            Cancel
-          </NoticeAction>
-          <NoticeAction
-            type="submit"
-            className="notice-action--primary"
-            disabled={!canSubmit}
-            pending={isPending}
-          >
-            Accept exception
-          </NoticeAction>
-        </div>
-      </form>
-    </Dialog>
+        {label}
+      </a>
+    </div>
   );
 }
 

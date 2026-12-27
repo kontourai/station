@@ -362,6 +362,20 @@ export interface GateExceptionAttentionItem extends AttentionItemBase {
   source: GateAttentionSource;
   openHref: string;
   limitExceeded: true;
+  /** What the gate still asks for, in the Flow definition's own words. */
+  missing?: { description?: string; more: number };
+  /** `label` only when the definition names the step beyond its id. */
+  step?: { id: string; label?: string };
+  /** `title` and `subject` only when they say more than an id. */
+  run?: { id: string; title?: string; subject?: string };
+  /** When the last attempt failed. Absent when the run records no date. */
+  stoppedAt?: string;
+  /**
+   * Whether this reader is a person whom the run's exception route admits. A
+   * reader who may not accept is not sent the item. Absent means unknown:
+   * offer no decision.
+   */
+  viewerCanAccept?: boolean;
 }
 
 /**
@@ -750,6 +764,18 @@ export type TaskWaitsFor =
   | 'review';
 
 /**
+ * A question an agent left open on a Task, sent only to a person who may
+ * answer it. Read from the Task's memory on every read, so answering or
+ * retiring it anywhere takes it away. The id names one asking: a question
+ * asked again is a new item, which an earlier snooze doesn't hide.
+ */
+export interface TaskQuestionAttentionItem extends AttentionItemBase {
+  kind: 'task-question';
+  source: { taskId: string; key: string; version: number };
+  openHref: string;
+}
+
+/**
  * Something that needs the person, of a kind without a form of its own here:
  * what it says, and where it leads if it says so (`readAttentionItem`).
  */
@@ -762,6 +788,7 @@ export interface NoticeAttentionItem extends AttentionItemBase {
 
 export type AttentionItem =
   | NoticeAttentionItem
+  | TaskQuestionAttentionItem
   | FollowUpDueAttentionItem
   | ToolRequestAttentionItem
   | ApprovalAttentionItem
@@ -833,6 +860,7 @@ export const DECISION_RESOLVED_ATTENTION_KINDS: ReadonlySet<
   // #2323 S5: resolved by completing the change or dismissing the proposal.
   'plugin-lifecycle-proposal',
   'tool-request',
+  'task-question',
   'follow-up-due',
   'notice',
 ]);
@@ -915,6 +943,7 @@ const ASKS_BY_KIND = {
   'plugin-lifecycle-proposal': true,
   'gate-review': true,
   'gate-exception': true,
+  'task-question': true,
   review_pending: true,
   'session-failed': false,
   'setup-incomplete': false,

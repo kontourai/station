@@ -18,6 +18,7 @@ import type {
   PullRequestFeedbackAttentionItem,
   SessionFailedAttentionItem,
   SetupIncompleteAttentionItem,
+  TaskQuestionAttentionItem,
 } from '@kontourai/station-sdk';
 import { evaluateFlowGate } from '@kontourai/station-sdk';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
@@ -925,19 +926,9 @@ describe('AttentionCard — Flow gate cards and the device Flow preview', () => 
     source,
     openHref: FLOW_HREF,
   };
-  const exception: GateExceptionAttentionItem = {
-    id: 'gate-exception:run-1:verify',
-    kind: 'gate-exception',
-    title: 'Exception needed: verify',
-    ...stamps,
-    source,
-    openHref: FLOW_HREF,
-    limitExceeded: true,
-  };
   const cases = [
     { item: routeBack, action: 'Re-evaluate' },
     { item: blocked, action: 'Re-evaluate' },
-    { item: exception, action: 'Accept exception…' },
   ] as const;
 
   afterEach(() =>
@@ -945,6 +936,46 @@ describe('AttentionCard — Flow gate cards and the device Flow preview', () => 
       'developerToolsEnabled',
       'experimentalFlowEnabled',
     ]),
+  );
+
+  test.each([
+    [
+      'a stopped run',
+      {
+        id: 'gate-exception:shop:run-1:verify',
+        kind: 'gate-exception',
+        title: 'Release check stopped at “Security review”',
+        body: 'Missing: a second reviewer. And 2 more.',
+        ...stamps,
+        source,
+        openHref: '/projects/shop/flow/run-1',
+        limitExceeded: true,
+      } satisfies GateExceptionAttentionItem,
+      'Open the run',
+    ],
+    [
+      "an agent's question",
+      {
+        id: 'task-question:ferry:1',
+        kind: 'task-question',
+        title: 'Ferry times',
+        body: 'Which pier should the page name? The north one is closed on Sundays.',
+        ...stamps,
+        source: { taskId: 'ferry', key: 'pier', version: 1 },
+        openHref: '/tasks/ferry?taskQuestion=1',
+      } satisfies TaskQuestionAttentionItem,
+      'Answer',
+    ],
+  ] as const)(
+    '%s says all of it and has the one step to where it is settled',
+    (_, item, step) => {
+      renderCard(item);
+      expect(screen.getByText(item.title)).toBeTruthy();
+      expect(screen.getByText(item.body)).toBeTruthy();
+      const link = screen.getByRole('link', { name: step });
+      expect(link.getAttribute('href')).toBe(item.openHref);
+      expect(screen.queryByRole('button', { name: /accept/i })).toBeNull();
+    },
   );
 
   test('explains an explicitly reopened run using the evaluation response', async () => {

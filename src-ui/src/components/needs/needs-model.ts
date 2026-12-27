@@ -168,7 +168,8 @@ const ATTENTION_WORDS: Partial<Record<AttentionItem['kind'], string>> = {
   'proposed-change': 'A proposed change',
   'plugin-lifecycle-proposal': 'An agent asks to change an app',
   'gate-review': 'A review waits for you',
-  'gate-exception': 'A check waits for your decision',
+  'gate-exception': 'Needs a decision',
+  'task-question': 'An agent asks a question',
   review_pending: 'A review waits for you',
   approval: attentionWord('approval'),
   needs_input: 'Needs an answer',
@@ -177,6 +178,7 @@ const ATTENTION_WORDS: Partial<Record<AttentionItem['kind'], string>> = {
 
 const KIND_OF_ATTENTION: Partial<Record<AttentionItem['kind'], NeedKind>> = {
   needs_input: 'answer',
+  'task-question': 'answer',
   'session-failed': 'failed',
   'follow-up-due': 'waiting',
   notice: 'waiting',

@@ -112,6 +112,7 @@ const fixtures = {
   'gate-blocked': null,
   'pull-request-feedback': null,
   'follow-up-due': null,
+  'task-question': null,
   notice: null,
 } satisfies Record<
   AttentionItem['kind'],

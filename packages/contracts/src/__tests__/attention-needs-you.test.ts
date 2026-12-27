@@ -16,6 +16,7 @@ const rules = {
   'follow-up-due': { counts: true, asks: false },
   'gate-blocked': { counts: true, asks: false },
   'gate-exception': { counts: true, asks: true },
+  'task-question': { counts: true, asks: true },
   'gate-review': { counts: true, asks: true },
   'gate-route-back': { counts: true, asks: false },
   needs_input: { counts: true, asks: true },
