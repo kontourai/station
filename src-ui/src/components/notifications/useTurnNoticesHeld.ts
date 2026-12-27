@@ -31,9 +31,12 @@ export function useTurnNoticesHeld(waiting: boolean): boolean {
   const [touching, setTouching] = useState(false);
   // Looked at before the first paint, or the notice would flash up and go.
   const [watched, setWatched] = useState(waiting);
+  let covered = open;
   if (watched !== waiting) {
+    // This very pass must answer right: what it lets through counts as shown.
+    covered = waiting && somethingOpen();
     setWatched(waiting);
-    if (waiting) setOpen(somethingOpen());
+    setOpen(covered);
   }
   useEffect(() => {
     if (!waiting) return;
@@ -68,5 +71,5 @@ export function useTurnNoticesHeld(waiting: boolean): boolean {
       setTouching(false);
     };
   }, [waiting]);
-  return waiting && (open || touching);
+  return waiting && (covered || touching);
 }
