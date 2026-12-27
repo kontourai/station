@@ -495,6 +495,7 @@ setTimeout(() => setInterval(() => process.stdout.write('x'.repeat(65536)), 1), 
     { name: 'an empty Job', code: 0, background: false },
     { name: 'a live descendant', code: 0, background: true },
     { name: 'a nonzero command exit', code: 7, background: false },
+    { name: 'a live descendant after exit 7', code: 7, background: true },
   ]) {
     it(`Stop twice during release with ${name}`, async () => {
       const script = background
@@ -504,6 +505,7 @@ const child = require('node:child_process').spawn(process.execPath, ['-e', 'setI
 });
 console.log(child.pid);
 child.unref();
+process.exitCode = ${code};
 `
         : `process.exit(${code})`;
       let control = '';
@@ -546,7 +548,7 @@ child.unref();
       const results = await stops;
       console.info('Stop during release', { control, results });
       for (const result of results) {
-        if (!background && code === 0) {
+        if (!background) {
           if (result.status === 'rejected') throw result.reason;
         } else {
           expect(result).toMatchObject({
@@ -560,18 +562,19 @@ child.unref();
     }, 60_000);
   }
 
-  it('Stop fails when the Job cannot be confirmed ended, never reporting success', async () => {
+  async function expectUnconfirmedStop(reply: string, status: number) {
     expect(guard?.path).toBeTruthy();
-    // A guard that binds, then answers ABORT without confirming the Job ended.
     const unconfirmed = `
 process.stdout.write('BOUND ' + process.pid + ' 2026-01-01T00:00:00.0000000Z\\n');
 let lines = 0;
 process.stdin.on('data', (chunk) => {
   lines += String(chunk).split('\\n').length - 1;
-  if (lines >= 2) process.exit(125);
+  if (lines >= 2) process.stdout.write(${JSON.stringify(reply)}, () => process.exit(${status}));
 });
 setInterval(() => {}, 1000);
 `;
+    let control = '';
+    let guardExit: number | null = null;
     const proc = await spawnCommandProcess(
       {
         command: process.execPath,
@@ -580,11 +583,33 @@ setInterval(() => {}, 1000);
         env: process.env,
         windowsGuard: guard?.path,
       },
-      (_guard, _args, options) =>
-        nodeSpawn(process.execPath, ['-e', unconfirmed], options),
+      (_guard, _args, options) => {
+        const child = nodeSpawn(process.execPath, ['-e', unconfirmed], options);
+        child.stdout?.on('data', (chunk) => {
+          control += String(chunk);
+        });
+        child.once('exit', (code) => {
+          guardExit = code;
+        });
+        return child;
+      },
     );
     started.push(proc.pid);
     await expect(proc.terminate()).rejects.toThrow(/could not be confirmed/);
+    expect(guardExit).toBe(status);
+    expect(control.slice(control.indexOf('\n') + 1)).toBe(reply);
+  }
+
+  it('Stop fails when the Job cannot be confirmed ended, never reporting success', async () => {
+    await expectUnconfirmedStop('', 125);
+  }, 60_000);
+
+  it('Stop rejects a failed guard even after ENDED', async () => {
+    await expectUnconfirmedStop('ENDED\n', 125);
+  }, 60_000);
+
+  it('Stop rejects a successful guard exit without ENDED', async () => {
+    await expectUnconfirmedStop('', 0);
   }, 60_000);
 
   it('reports the end as soon as the output is complete, however late it comes', async () => {

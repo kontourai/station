@@ -255,7 +255,7 @@ class StationWindowsOwnedGuard {
             Send(writer, "COMPLETE " + exitCode.ToString(CultureInfo.InvariantCulture));
             // RELEASE_UNCAPPED can win just before Stop sends ABORT. COMPLETE
             // alone allows background children, so confirm an empty Job separately.
-            if (session && exitCode == 0) {
+            if (session) {
               JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting;
               if (ReadJobAccounting(job, out accounting) && accounting.ActiveProcesses == 0) Send(writer, "ENDED");
             }
