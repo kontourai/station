@@ -22,6 +22,7 @@ import type {
   KnowledgeStoreRoot,
 } from '@kontourai/station-contracts/knowledge-store';
 import { knowledgeStoreRootPathForNamespace } from '../knowledge-store/namespace-compat.js';
+import { vectorsFile } from '../providers/lancedb-provider.js';
 import {
   defaultKnowledgeStorageDir,
   knowledgeVectorNamespace,
@@ -161,10 +162,10 @@ function discoverPreIndexNamespaces(
 }
 
 function preIndexVectorsFile(dataDir: string, vectorNamespace: string): string {
-  return join(dataDir, 'vectordb', vectorNamespace, 'vectors.json');
+  return vectorsFile(join(dataDir, 'vectordb'), vectorNamespace);
 }
 
-/** Read-only parse of the pre-index `vectors.json` flat file — never via `LanceDBProvider`. */
+/** Read-only parse of the pre-index `vectors.json` flat file — never via `LanceDBProvider`'s store. */
 function readPreIndexVectorDocs(
   dataDir: string,
   vectorNamespace: string,
