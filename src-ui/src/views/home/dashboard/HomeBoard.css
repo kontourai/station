@@ -438,14 +438,17 @@ span.home-projects__days {
   .home-board__projects > .home-board__heading {
     gap: var(--k-space-2);
   }
-  /* This name says nothing in part. Its links take a line of their own when
-     they don't fit beside it; nothing on the page stands below that card. */
+  /* These names say nothing in part. Their links take a line of their own when
+     they don't fit beside it: the charts' always may, since nothing stands
+     below that card, the Projects' once even "+" alone leaves too little. */
+  .home-board__projects > .home-board__heading:has([data-short]),
   .home-board__stats > .home-board__heading {
     flex-wrap: wrap;
     row-gap: 0;
     block-size: auto;
     min-block-size: max(var(--st-control-h), var(--touch-target-min, 0px));
   }
+  .home-board__projects > .home-board__heading:has([data-short]) > h2,
   .home-board__stats > .home-board__heading > h2 {
     flex: none;
   }

@@ -800,7 +800,10 @@ for (const [width, scale] of [
     const [room, name, link, button] = await Promise.all(
       [heading, title, all, add].map(box),
     );
-    expect(name.x + name.width).toBeLessThanOrEqual(link.x);
+    // Beside the name, or under it where a fixed scrollbar takes its room.
+    if (link.y < name.y + name.height)
+      expect(name.x + name.width).toBeLessThanOrEqual(link.x);
+    else expect(scale).toBeGreaterThan(1);
     // Level with each other, whether words or a mark.
     const middle = ({ y, height }: typeof link) => y + height / 2;
     expect(Math.abs(middle(link) - middle(button))).toBeLessThan(1);
