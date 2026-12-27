@@ -47,7 +47,7 @@ jobs:
   rust:
     name: The app's own tests
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -80,10 +80,16 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: cargo test --manifest-path src-desktop/Cargo.toml --lib -- --test-threads=4
+      # With so much time per case that a slow PowerShell start is no reason to be red, only what a lock really does.
+      - name: The command's own tests of the list and its locks
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: node node_modules/vitest/vitest.mjs run packages/cli/src/__tests__/profile.test.ts packages/cli/src/__tests__/profile-lock-owner-birth.test.ts src-server/tools/__tests__/instance-registry-bridge.test.ts --testTimeout=300000 --hookTimeout=300000 --reporter=verbose
   rust-main:
     name: The same tests on main, once
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false, ref: b30ed8eb478759876881153c27d6c809dc16a09f }
@@ -109,6 +115,12 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: cargo test --manifest-path src-desktop/Cargo.toml --lib -- --test-threads=4
+      # With so much time per case that a slow PowerShell start is no reason to be red, only what a lock really does.
+      - name: The command's own tests of the list and its locks
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: node node_modules/vitest/vitest.mjs run packages/cli/src/__tests__/profile.test.ts packages/cli/src/__tests__/profile-lock-owner-birth.test.ts src-server/tools/__tests__/instance-registry-bridge.test.ts --testTimeout=300000 --hookTimeout=300000 --reporter=verbose
   first-start:
     name: First start, ${{ matrix.part }}
     needs: build
