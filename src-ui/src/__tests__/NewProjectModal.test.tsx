@@ -413,6 +413,7 @@ import {
   readProjectContinuation,
   stageProjectContinuation,
 } from '../lib/continue-in-project';
+import { StationUiError } from '../utils/StationUiError';
 
 function chooseFolder() {
   fireEvent.click(screen.getByRole('radio', { name: /^A folder/ }));
@@ -2457,7 +2458,7 @@ describe('NewProjectModal: one question, three sources', () => {
     test('says at the button why the Project was not made, and the next press uses the same clone', async () => {
       stationClones({ kind: 'ready', checkout: '/work/notes-api' });
       createProjectMock.mockRejectedValueOnce(
-        new Error('There is no room left on this computer.'),
+        new StationUiError('There is no room left on this computer.'),
       );
       startClone();
       const why = await screen.findByText(
