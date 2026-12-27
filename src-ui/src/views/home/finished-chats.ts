@@ -6,8 +6,9 @@ import type { WorkFactsById } from './work-facts';
 type EndedLanes = Pick<HomeWorkLanes, 'idle' | 'recentlyFinished' | 'settled'>;
 
 /**
- * Chats that ended something; one a person stopped is not news to them. One an
- * ended sign-in stopped stands under "Needs you" with the others it stopped.
+ * Chats that ended something. One a person stopped is not news to them, and
+ * one that failed stands under "Needs you". So does one an ended sign-in
+ * stopped, with the others it stopped.
  */
 const endedChats = (
   lanes: EndedLanes,
@@ -18,6 +19,7 @@ const endedChats = (
     (item) =>
       !workFacts?.get(item.id)?.startedByAutomation &&
       !item.environmentId &&
+      item.lifecycleLabel !== 'Failed' &&
       item.lifecycleLabel !== 'Stopped' &&
       item.lifecycleLabel !== 'Unanswerable' &&
       ![
@@ -32,9 +34,8 @@ const endedChats = (
  * Chats that ended something the person has not opened yet, newest first.
  * The Station keeps that for each person, so a chat opened on one device
  * leaves this list on all of them, and what is older than its record counts
- * as opened. A chat that failed is one of them, and its row says so: nowhere
- * else on Home would. An automation's own chats stay quiet: Home shows how
- * its runs ended.
+ * as opened. An automation's own chats stay quiet: Home shows how its runs
+ * ended.
  */
 export function finishedChats(
   lanes: EndedLanes,

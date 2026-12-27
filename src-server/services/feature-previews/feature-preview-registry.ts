@@ -188,7 +188,7 @@ export class FeaturePreviewRegistry {
       id: 'notification-inbox',
       label: 'Notification inbox',
       description:
-        'Review requests beside the list, see mentions and group notifications by Project.',
+        'Show a burst of alerts together and choose which alerts pop up.',
     });
     this.taskInboxActions = this.bind({
       id: 'task-inbox-actions',

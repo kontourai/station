@@ -128,11 +128,12 @@ export function HomeNeeds({
                 onSnooze={
                   snooze.enabled
                     ? ({ attention, target }, wakeAt) => {
-                        if ('work' in target)
-                          lanes.snooze(target.work.id, wakeAt);
-                        // The bell's own, or its number would stay.
+                        // One snooze for the chat: the bell's quiets it here
+                        // too. Work the bell has no item for has its own.
                         if (attention)
                           void snooze.attention(attention, new Date(wakeAt));
+                        else if ('work' in target)
+                          lanes.snooze(target.work.id, wakeAt);
                       }
                     : undefined
                 }

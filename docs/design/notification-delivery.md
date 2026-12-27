@@ -71,7 +71,7 @@ reached, nothing more is said: the connection state already covers it. The stack
 downloads by itself when Station returns, and draws the notices still waiting in
 memory. If it stays failed with Station in reach, "Couldn't load notifications."
 appears where a notice would. It stands over the page and never moves it.
-**Close** puts it away until someone asks for the approval queue. **Retry** keeps
+**Close** puts it away until another notice arrives. **Retry** keeps
 the current page and its draft open and requests a fresh copy of the failed
 module, including its styles. **Reload Station** restarts the entire page. Save
 any pending edits first.
@@ -84,7 +84,7 @@ agent or the Station has its entry in the Inbox. An answer to what the person
 just did has none, so its failures pop up even with **Quiet** alerts.
 Live actions stay in memory only. Choosing a card opens its destination or
 details. Commands still require their labeled buttons. Minimizing Undo leaves
-its remaining time intact. Approvals stay in their separate queue.
+its remaining time intact.
 Alert levels apply per device. The account’s Appearance motion setting
 controls the entrance, updated counts and success feedback. System uses
 subtle movement by default. Expressive adds a spring and a fading ring.

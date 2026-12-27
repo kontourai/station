@@ -304,8 +304,6 @@ export function collectNeeds({
   const asks = attention.filter(isNeedsYouAttentionItem);
   // A question left on a Task stands at the Task, any other at its chat.
   const isOf = (request: AttentionItem, item: HomeLaneItem) =>
-    // An ended sign-in is about the engine, not about the chat it stopped last.
-    !isSignInNeeded(request) &&
     (request.kind === 'task-question') === (item.kind === 'task') &&
     isRequestOf(request, workRequestIds(item, workFacts?.get(item.id)));
   const restarts = new Map<string, AttentionItem[]>();

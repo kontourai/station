@@ -1734,9 +1734,8 @@ parts:
 - **Needs you:** approvals and questions first, then what failed or stopped.
   You answer a request right there. A failed chat, an automation that keeps
   failing or a message that was not sent is one row with one button. Several
-  chats stopped by one restart are one row, and **Show** lists them. Tasks that
-  are blocked, up for review or ask a question stand here too; Tasks with the
-  same name, Project and state share a row.
+  chats stopped by one restart are one row, and **Show** lists them. A question
+  an agent left on a Task stands here too.
 - **Working now:** what is running, with **Stop**. On a phone it is one line
   that you can open.
 - **Finished:** what is done and what came of it, such as "6 files changed". A
@@ -1744,16 +1743,20 @@ parts:
 
 The number on the bell is the number of things under **Needs you**. A failed
 chat leaves it when you open it, continue it or mark it done. Chats that failed
-before you updated to this version are listed apart and are not counted. A Task
-counts until you answer it, move it on or finish it, and only once if its own
-chat already waits for you.
+before you updated to this version are listed apart and are not counted. A
+question on a Task counts until it is answered.
 
 Right-click a row, or hold it on a touch screen, for **Mark done** and the
 snooze choices. With **Swipe actions** on, a phone also shows them when you
 swipe a row to the left. Marking a finished entry done also marks its chat as
-opened, so it leaves Home and your other devices. **Undo** brings both back. Choose a Project beside the heading to see only its entries;
-Station remembers the choice on this device. The search in the top bar finds
-entries by title, text and Project.
+opened, so it leaves Home and your other devices. **Undo** brings both back.
+
+A snoozed entry waits behind one line, such as **2 snoozed**, and is not
+counted. **Wake now** brings it back early.
+
+Choose a Project beside the heading to see only its entries; Station remembers
+the choice on this device. The search in the top bar finds entries by title,
+text and Project.
 
 If something new arrives while you are on a list, its rows stay where they are
 and the heading offers **Show 1 new**. An entry that is over, for example because
@@ -2666,7 +2669,7 @@ Under the message box, Home answers three questions in order: what needs you,
 where to pick up, and how it has been going. Each thing is listed once.
 
 - **Needs you** lists what asks something of you: questions, approvals, devices
-  that want access, automations that paused themselves, and an engine that must
+  that want access, chats and automations that failed, and an engine that must
   be signed in again. **Sign in** does that right there. Its number is the
   one on the bell, and the numbers beside the Projects and Chats are parts of
   it. Each row has one button that leads there; Home never allows anything
@@ -2676,9 +2679,9 @@ where to pick up, and how it has been going. Each thing is listed once.
 - **Working now** lists what is running and for how long.
 - **Finished** appears when a chat finished something you have not opened yet.
   It names the newest three, with how many files changed where the engine
-  reports that. A chat that failed has a warning mark and says why. Open a chat
-  on any of your devices and its line leaves. Chats you stopped, chats an
-  automation started, and chats that wait for a sign-in are not listed here.
+  reports that. Open a chat on any of your devices and its line leaves. Chats
+  you stopped and chats an automation started are not listed here, and a chat
+  that failed is under **Needs you**.
 - **Your projects** shows, for each Project, the turns recorded on each of the
   last 14 days, its open Tasks and what you last worked on. A Task that is
   blocked or ready for review is **waiting**; the number leads to the Tasks.
@@ -2880,28 +2883,19 @@ promotion or retirement action.
 
 ## Return to a decision
 
-Open the bell to see the work that needs you and the latest updates. The badge
-counts pending decisions you can see on this Station. Choose **Open inbox** for
-the full list. Filter by Project or search, and switch between **All**,
-**Needs you** and **Snoozed**. The Snoozed tab appears when the Attention
-snooze preview is on.
+Open the bell to see what needs you and what finished last. **Open inbox** opens
+the [full list](#see-what-needs-you).
 
 For an approval that Station can verify, the row shows the command before
 **Allow once**. Expand a clipped command with **Show all** before allowing it.
 When the engine and your access allow it, **Allow for this session** offers the
 session grants. **Deny** remains available for a verified request that can be
 declined. **Open chat** takes you to requests requiring fuller review. A
-confirmed answer stays in place in the list until it refreshes. Answer a local
+confirmed answer stays in its place while you are on the list. Answer a local
 question by writing in its row.
 
 With **Notification inbox** enabled in **Settings → Advanced → Feature previews**,
-Inbox opens on **Needs attention**. Select a row to review it beside
-the list. On a phone, use **Back to list** to return. **All** includes your
-mentions and activity. Choose **Group by Project** to keep related rows
-together. Opening a mention in its room marks it read.
-
-With this preview, choose **Settings → Notifications → Show alerts** on each
-device. **Important only** keeps requests and failures. **Quiet** keeps
+choose **Settings → Notifications → Show alerts** on each device. **Important only** keeps requests and failures. **Quiet** keeps
 approvals, Undo and anything you did that failed. Sound settings are separate. Choose **Try an alert** to
 see the default animation. Use **Change motion settings** to reduce motion
 throughout Station or choose **Expressive** for a more playful success
@@ -2917,12 +2911,12 @@ how many times the chat failed. For a usage or rate limit, it shows the reset
 time when the provider reports one. **Mark done** clears the related failure
 notifications together.
 
-Use **Mark all done** on the Inbox’s Updates group or **Mark updates done** on
-the bell’s visible updates. You can also mark a single update done from its
-row menu. **Undo** or **⌘Z** cancels a completion while its notice is open.
-Reloading, closing the tab, or changing Stations or accounts during the hold
-cancels the write. A failed chat and its matching failed turn share a row,
-while a general automation notice keeps its own **Open Automations** action.
+Use **Mark all done** beside **Finished** in the Inbox, or **Mark these done** in
+the bell for the entries it shows. You can also mark a single entry done from its
+row menu. The row says **Marking done…** while **Undo** or **⌘Z** can still take it
+back. Reloading or closing the tab finishes it at once; changing Stations or
+accounts during that time cancels it. A failed chat and its matching failed turn
+share a row, and an automation whose runs fail is one row that opens it.
 
 A conversation’s Chats row also shows the request on one line when Station
 can inspect one exact request and you can answer it. **Review** unfolds the
@@ -2931,7 +2925,7 @@ grants; answering keeps you where you are. Open the chat from its row to
 review an approval when those controls are unavailable.
 
 On a phone, the bell opens a sheet. Use the × to close it. With the Swipe
-actions preview, swipe an update row to reveal its available actions. Use
+actions preview, swipe a row to reveal its available actions. Use
 **Snooze** with the Attention snooze preview to set work aside until later.
 
 With **Station Fleet** enabled, look in **Updates** for the outcome of a
