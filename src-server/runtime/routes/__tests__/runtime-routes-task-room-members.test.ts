@@ -2113,7 +2113,10 @@ test('two paired contributors publish and refine an approved agent answer throug
   expect(sent).toHaveLength(3);
 }, 60000);
 
-test('a signed-in Project member can open a published lesson until membership or source sharing ends', async () => {
+test('a signed-in Project member can open a published lesson until membership or source sharing ends', async ({
+  skip,
+}) => {
+  skip(process.platform === 'win32', 'Station offers no lessons on Windows');
   const f = await fixture({ learning: true });
   const [alice, bob] = f.people;
   if (!alice || !bob || !f.learningReview)

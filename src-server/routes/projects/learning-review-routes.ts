@@ -132,7 +132,10 @@ export function createProjectLearningReviewRoutes(deps: {
           previewId: 'learning-lifecycle-review',
           settingsPath:
             '/settings?view=feature-previews&highlight=feature-previews',
-          error: 'Enable Learning lifecycle review in Feature previews.',
+          error:
+            process.platform === 'win32'
+              ? 'Lessons need a Station on Mac or Linux.'
+              : 'Enable Learning lifecycle review in Feature previews.',
         },
         404,
       );

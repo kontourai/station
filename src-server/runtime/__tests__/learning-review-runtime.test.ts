@@ -22,7 +22,8 @@ const opened: EventStore[] = [];
 afterEach(() => {
   for (const store of opened.splice(0)) store.close();
 });
-function fixture() {
+const onWindows = process.platform === 'win32';
+function fixture(platform?: NodeJS.Platform) {
   const home = temp('learning-runtime-');
   mkdirSync(join(home, 'security'), { mode: 0o700 });
   const eventStore = new EventStore(join(home, 'events.sqlite'));
@@ -74,7 +75,7 @@ function fixture() {
     messages: async () => [],
     projectForSession: () => undefined,
   };
-  const runtime = composeLearningReviewRuntime(registry, options);
+  const runtime = composeLearningReviewRuntime(registry, options, platform);
   return {
     home,
     task,
@@ -100,7 +101,22 @@ const source: LearningReviewSourceSelection = {
   version: 1,
 };
 
-test('real owner activation contributes the exact revision after restart; retirement removes future contribution and retains receipts', async () => {
+test('lessons are not offered on a Station that runs on Windows, whatever was chosen before', async () => {
+  const f = fixture('win32');
+  expect(f.registry.list().map(({ id }) => id)).not.toContain(
+    'learning-lifecycle-review',
+  );
+  expect(f.runtime.enabled()).toBe(false);
+  expect(await f.runtime.forTask(f.task, 'person:operator')).toBeUndefined();
+  expect(existsSync(join(f.home, 'security', 'knowledge-learning'))).toBe(
+    false,
+  );
+});
+
+test('real owner activation contributes the exact revision after restart; retirement removes future contribution and retains receipts', async ({
+  skip,
+}) => {
+  skip(onWindows, 'Station offers no lessons on Windows');
   const f = fixture();
   expect(await f.runtime.forTask(f.task, 'person:operator')).toBeUndefined();
   expect(existsSync(join(f.home, 'security', 'knowledge-learning'))).toBe(
@@ -331,7 +347,10 @@ test('real owner activation contributes the exact revision after restart; retire
   ]);
 });
 
-test('stale canonical source versions, revoked access and replacement Project identity cannot expose or promote guidance', async () => {
+test('stale canonical source versions, revoked access and replacement Project identity cannot expose or promote guidance', async ({
+  skip,
+}) => {
+  skip(onWindows, 'Station offers no lessons on Windows');
   const f = fixture();
   await f.registry.setEnabled('learning-lifecycle-review', true);
   const access = f.runtime.forProject(
@@ -413,7 +432,10 @@ test('stale canonical source versions, revoked access and replacement Project id
   expect(() => access.assertCurrent()).toThrow();
 });
 
-test('rated source uses the verified execution/content target across position changes and refuses stale prepared feedback', async () => {
+test('rated source uses the verified execution/content target across position changes and refuses stale prepared feedback', async ({
+  skip,
+}) => {
+  skip(onWindows, 'Station offers no lessons on Windows');
   const f = fixture();
   const feedback = new FeedbackService(f.home);
   const response: ConversationMessage = {
@@ -508,7 +530,10 @@ test('rated source uses the verified execution/content target across position ch
   });
 });
 
-test('turning the preview off withholds active guidance from new Tasks and refuses a change already admitted; turning it on again restores the unchanged lesson', async () => {
+test('turning the preview off withholds active guidance from new Tasks and refuses a change already admitted; turning it on again restores the unchanged lesson', async ({
+  skip,
+}) => {
+  skip(onWindows, 'Station offers no lessons on Windows');
   const f = fixture();
   await f.registry.setEnabled('learning-lifecycle-review', true);
   let refreshes = 0;
