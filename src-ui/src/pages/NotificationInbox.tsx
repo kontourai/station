@@ -13,6 +13,7 @@ import { IconButton } from '../components/IconButton';
 import {
   FolderGlyph,
   MessageGlyph,
+  PeopleGlyph,
   SettingsGlyph,
 } from '../components/icons/Glyph';
 import { InboxUpdateRows } from '../components/notifications/InboxUpdateRows';
@@ -23,7 +24,10 @@ import {
   InboxMarkTile,
   notificationMark,
 } from '../components/notifications/inboxPresentation';
-import { usePersonMentions } from '../components/notifications/PersonMentionsSection';
+import {
+  isMemberJoined,
+  usePersonMentions,
+} from '../components/notifications/PersonMentionsSection';
 import {
   snoozeMenuItems,
   useInboxSnooze,
@@ -60,7 +64,7 @@ import './NotificationInbox.css';
 const VIEWS = 'notification-views';
 const emptyLabels: Record<string, string> = {
   attention: 'Nothing needs your attention',
-  mentions: 'No mentions yet',
+  mentions: 'Nothing for you yet',
   activity: 'No activity yet',
   all: 'No notifications',
 };
@@ -70,7 +74,10 @@ function rowIcon(row: NotificationRow) {
     row.kind === 'attention'
       ? attentionKindMark(row.item)
       : row.kind === 'mentions'
-        ? { Glyph: MessageGlyph, tone: 'active' as const }
+        ? {
+            Glyph: isMemberJoined(row.item) ? PeopleGlyph : MessageGlyph,
+            tone: 'active' as const,
+          }
         : notificationMark(row.item);
   return <InboxMarkTile mark={mark} />;
 }
@@ -233,7 +240,7 @@ export function NotificationInbox({
           <h3>{item.title}</h3>
           {item.body && <p>{item.body}</p>}
           <Button variant="primary" onClick={() => open(item)}>
-            Open in room
+            {isMemberJoined(item) ? 'Open people and access' : 'Open in room'}
           </Button>
         </article>
       );
@@ -273,7 +280,7 @@ export function NotificationInbox({
               ? [
                   {
                     key: 'mentions',
-                    label: 'Mentions',
+                    label: 'For you',
                     attention: mentions.some(
                       (item) => !readNotificationEnvelope(item)?.readAt,
                     ),

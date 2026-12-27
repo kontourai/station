@@ -2624,7 +2624,7 @@ test.each([
         previews = [{ id: 'notification-inbox', enabled: true }];
         mount();
         fireEvent.click(
-          screen.getByRole('tab', { name: 'Mentions, needs attention' }),
+          screen.getByRole('tab', { name: 'For you, needs attention' }),
         );
         expect(markPersonRead).not.toHaveBeenCalled();
         expect(
@@ -2651,6 +2651,79 @@ test.each([
         ),
       );
       expect(open).toHaveBeenCalledWith(path);
+    } finally {
+      previews = [];
+      open.mockRestore();
+    }
+  },
+);
+test.each(['one list', 'split'])(
+  'somebody who joined with an invitation shows to the owner and opens people and access (%s)',
+  async (layout) => {
+    const id = 'c1000000-0000-4000-8000-000000000002';
+    const path = '/projects/atlas/settings?section=people';
+    const at = '2026-12-24T12:00:00.000Z';
+    personFeed = [
+      {
+        id,
+        source: 'project-membership',
+        category: 'member-joined',
+        title: 'Maya joined Atlas',
+        body: 'With an invitation link you sent.',
+        priority: 'normal',
+        status: 'delivered',
+        scheduledAt: null,
+        deliveredAt: at,
+        metadata: {
+          projectSlug: 'atlas',
+          envelope: {
+            v: 1,
+            source: { kind: 'system', subsystem: 'project-membership' },
+            audience: {
+              kind: 'principal',
+              principalId: 'human:local:owner',
+              projectId: 'project-atlas',
+            },
+            urgency: 'info',
+            target: { kind: 'path', path },
+            interrupt: 'silent',
+          },
+        },
+        createdAt: at,
+        updatedAt: at,
+      } as Notification,
+    ];
+    const open = vi
+      .spyOn(navigationStore, 'navigate')
+      .mockImplementation(() => {});
+    try {
+      if (layout === 'split') {
+        previews = [{ id: 'notification-inbox', enabled: true }];
+        mount();
+        fireEvent.click(
+          screen.getByRole('tab', { name: 'For you, needs attention' }),
+        );
+        expect(
+          screen.getByText('With an invitation link you sent.'),
+        ).toBeTruthy();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Open people and access' }),
+        );
+      } else {
+        mount();
+        fireEvent.click(
+          within(screen.getByRole('region', { name: 'For you' })).getByRole(
+            'button',
+            { name: /Maya joined Atlas, unread/ },
+          ),
+        );
+      }
+      expect(open).toHaveBeenCalledWith(path);
+      await waitFor(() =>
+        expect(markPersonRead).toHaveBeenCalledWith(
+          expect.objectContaining({ id }),
+        ),
+      );
     } finally {
       previews = [];
       open.mockRestore();
