@@ -29,6 +29,12 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
 }));
+// The Project agents list beside this setup reads its own routes (agent
+// maintainers), which this file doesn't serve; ProjectAgentRoster.test.tsx
+// covers it.
+vi.mock('../../../components/room/ProjectAgentRoster', () => ({
+  default: () => null,
+}));
 const project = { id: 'project-id', slug: 'scout', name: 'Scout' };
 const form: ProjectForm = {
   name: project.name,
