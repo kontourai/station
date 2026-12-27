@@ -14445,10 +14445,25 @@ fn lock_that_stays(lock: &Path) -> bool {
     })
 }
 
+/// Only empty locks are in the way. Those are cleared once they are old enough,
+/// so this wait has an end; one that names a living process has none.
+#[cfg(not(mobile))]
+fn only_empty_locks_block(locks: &[PathBuf]) -> bool {
+    let mut present = locks
+        .iter()
+        .filter_map(|lock| std::fs::symlink_metadata(lock).ok())
+        .peekable();
+    present.peek().is_some() && present.all(|lock| lock.is_file() && lock.len() == 0)
+}
+
 /// The holder may be a start that was cut off, another Station app that waits
 /// for the Keychain, or a command, so the sentence blames none of them.
 #[cfg(not(mobile))]
-fn busy_store_message(restarts_by_itself: bool, stays: Option<&Path>) -> String {
+fn busy_store_message(
+    restarts_by_itself: bool,
+    within_five_minutes: bool,
+    stays: Option<&Path>,
+) -> String {
     if let Some(lock) = stays {
         return format!(
             "Station found an old empty lock that it may not clear:\n\n{}\n\nDelete this one empty file, then try again.",
@@ -14456,7 +14471,12 @@ fn busy_store_message(restarts_by_itself: bool, stays: Option<&Path>) -> String 
         );
     }
     if restarts_by_itself {
-        "Your saved Stations are still locked, by an earlier start or by another Station program. Station goes on by itself when they are free.".into()
+        let message = "Your saved Stations are still locked, by an earlier start or by another Station program. Station goes on by itself when they are free.";
+        if within_five_minutes {
+            format!("{message} This can take up to five minutes.")
+        } else {
+            message.into()
+        }
     } else {
         "Your saved Stations are still in use by another program. Close other Station windows or commands, then try again.".into()
     }
@@ -14482,6 +14502,7 @@ fn wait_for_busy_profile_store(app: &AppHandle, root: &Path) {
         .map(|directory| directory.join("busy-store-restarts"));
     let restarts = busy_store_restarts_before_another(&locks, record.as_deref(), SystemTime::now());
     let stays = locks.iter().find(|lock| lock_that_stays(lock)).cloned();
+    let within_five_minutes = only_empty_locks_block(&locks);
     if let (Some(record), Some(count)) = (record, restarts) {
         let watcher = app.clone();
         let _ = thread::Builder::new()
@@ -14506,7 +14527,11 @@ fn wait_for_busy_profile_store(app: &AppHandle, root: &Path) {
     }
     let handle = app.clone();
     app.dialog()
-        .message(busy_store_message(restarts.is_some(), stays.as_deref()))
+        .message(busy_store_message(
+            restarts.is_some(),
+            within_five_minutes,
+            stays.as_deref(),
+        ))
         .title(if restarts.is_some() {
             "Station is almost ready"
         } else {
@@ -26883,13 +26908,26 @@ mod tests {
         std::fs::remove_file(&guard).unwrap();
         assert!(start().is_ok(), "without the guard a start clears it");
         assert!(!lock_that_stays(&lock), "this one is our own");
-        let message = busy_store_message(false, Some(&lock));
+        let message = busy_store_message(false, true, Some(&lock));
         assert!(
             message.contains(&lock.display().to_string())
                 && message.contains("Delete this one empty file")
         );
-        assert!(busy_store_message(true, None).contains("by itself"));
-        assert!(!busy_store_message(false, None).contains("by itself"));
+        assert!(busy_store_message(true, false, None).contains("by itself"));
+        assert!(!busy_store_message(false, false, None).contains("by itself"));
+
+        // Only a wait that surely ends says how long it can take.
+        assert!(busy_store_message(true, true, None).contains("up to five minutes"));
+        assert!(!busy_store_message(true, false, None).contains("five minutes"));
+        assert!(!busy_store_message(false, true, None).contains("five minutes"));
+        let empty = temp.path().join("empty.json.lock");
+        let named = temp.path().join("named.json.lock");
+        let gone = temp.path().join("gone.json.lock");
+        std::fs::write(&empty, "").unwrap();
+        std::fs::write(&named, "{}").unwrap();
+        assert!(only_empty_locks_block(&[empty.clone(), gone.clone()]));
+        assert!(!only_empty_locks_block(&[empty, named]));
+        assert!(!only_empty_locks_block(&[gone]));
     }
 
     #[cfg(not(mobile))]
