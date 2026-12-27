@@ -210,6 +210,36 @@ export interface PreparedOutgoingText {
   quotes: readonly DraftQuote[];
 }
 
+function droppedModelNotice(
+  dropped: string,
+  current: string | undefined,
+  models: readonly SelectableModel[],
+) {
+  // A model absent from the picker can still be running in this chat.
+  if (dropped === current) return;
+  const before = modelIdentityLabel(dropped, models);
+  const after = current
+    ? modelIdentityLabel(current, models)
+    : 'the default model';
+  if (current && before === after) {
+    // Several connections can offer the same id. Don't guess which one ran.
+    const provider = (id: string) => {
+      const matches = models.filter((model) => model.id === id);
+      if (matches.length !== 1) return;
+      const model = matches[0];
+      return (
+        model.catalogRoute?.providerId ?? model.providerName ?? model.providerId
+      );
+    };
+    const from = provider(dropped);
+    const to = provider(current);
+    if (from && to && from !== to)
+      return `${before} is no longer offered by ${from}. Using ${after} from ${to}.`;
+    return;
+  }
+  return `${before} is no longer offered. Using ${after}.`;
+}
+
 export function useChatInput({
   apiBase,
   sessionId,
@@ -460,11 +490,11 @@ export function useChatInput({
   const chosenModel = activeChatState?.requestedModel;
   const modelNotice =
     chosenModel == null && activeChatState?.droppedModel
-      ? `${modelIdentityLabel(activeChatState.droppedModel, availableModels)} is no longer offered. Using ${
-          currentModel
-            ? modelIdentityLabel(currentModel, availableModels)
-            : 'the default model'
-        }.`
+      ? droppedModelNotice(
+          activeChatState.droppedModel,
+          currentModel,
+          availableModels,
+        )
       : modelsUnchecked &&
           chosenModel &&
           !availableModels.some((model) => model.id === chosenModel)
