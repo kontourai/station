@@ -1807,6 +1807,14 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
    renders `ChatDockMobileHeader` instead of this bar anyway, so the device this
    protects is the coarse tablet in between. */
 @media (hover: none) {
+  /* A finger leaves its hover behind on the row it touched, and that agent then
+     looked chosen, too. `:not()` makes this outrank the row's own hover rule
+     further down, and leaves the chosen row its mark. */
+  .new-chat-modal__agent-row:hover:not(:has(.new-chat-modal__agent--selected)) {
+    background: none;
+    box-shadow: none;
+  }
+
   .chat-dock__placement-grab,
   .chat-dock__active-identity-close {
     opacity: 1;
@@ -7129,13 +7137,11 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   background: var(--bg-secondary);
   box-shadow: inset 3px 0 0 var(--accent-primary);
 }
-/* Only with a pointer: a finger leaves its hover behind on the row it touched,
-   and that one then looked chosen, too. */
-@media (hover: hover) {
-  .new-chat-modal__agent-row:hover {
-    background: var(--bg-secondary);
-    box-shadow: inset 3px 0 0 var(--accent-primary);
-  }
+/* Only for a pointer that hovers: the `(hover: none)` block above takes it back
+   on touch. */
+.new-chat-modal__agent-row:hover {
+  background: var(--bg-secondary);
+  box-shadow: inset 3px 0 0 var(--accent-primary);
 }
 
 .new-chat-modal__agent-header {
