@@ -141,11 +141,11 @@ try {
       Fresh
       if($case -eq 'only an unknown file'){ New-Item -ItemType Directory -Force (Join-Path $root 'config') | Out-Null; Set-Content (Join-Path $root 'config\mine.txt') 'mine' }
       else { Start-Process $app.FullName | Out-Null; Expect ([bool](WaitReady)) "${case}: a real home"; StopOurs; Get-ChildItem (Join-Path $root 'config') -Force -Filter 'profiles.*' | Remove-Item -Force; if($case -eq 'without its marker'){ Remove-Item (Join-Path $root '.station-profile-store-v1') -Force } }
-      [IO.File]::WriteAllText($listLock,'{}'); $kept={ @(Get-ChildItem $root -Recurse -Force -File | Where-Object { $_.Name -match 'environment\.json|\.key$|\.sqlite$|\.db$|mine\.txt|local-grant' } | ForEach-Object { "$($_.FullName) $($_.Length)" }) }; $before=& $kept
+      [IO.File]::WriteAllText($listLock,'{}'); $kept={ @(Get-ChildItem $root -Recurse -Force -File | Where-Object { $_.Name -match 'environment\.json|\.key$|\.sqlite$|\.db$|mine\.txt|local-grant' } | ForEach-Object { "$($_.FullName) $($_.Length)" }) }; $history=& $kept
       Start-Process $app.FullName | Out-Null; $said=$null; $c=[Diagnostics.Stopwatch]::StartNew(); while($c.Elapsed.TotalSeconds -lt 90 -and -not $said){ $said=@(Said | Where-Object { $_ -match 'connection list is missing|without a compatible' })[0]; Start-Sleep -Milliseconds 300 }
       Shot "history-$($case -replace ' ','-')"; Expect ([bool]$said) "${case}: it still says so: $said $(if(-not $said){Why})"; StopOurs
-      Expect (-not (Test-Path (Join-Path $root 'config\profiles.json'))) "${case}: no new list was made"; Expect (@(Compare-Object @($before) @(& $kept)).Count -eq 0) "${case}: $(@($before).Count) files of the history are untouched"
-      $rows.Add([ordered]@{ history=$case; said=$said; files=@($before).Count })
+      Expect (-not (Test-Path (Join-Path $root 'config\profiles.json'))) "${case}: no new list was made"; Expect (@(Compare-Object @($history) @(& $kept)).Count -eq 0) "${case}: $(@($history).Count) files of the history are untouched"
+      $rows.Add([ordered]@{ history=$case; said=$said; files=@($history).Count })
     }
   }
   elseif ($Part -eq 'twice') {
