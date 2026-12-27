@@ -220,12 +220,12 @@ what is not:
 | What the page says | Event | Sent of it |
 | --- | --- | --- |
 | Station started. | `station_started` | version, system, processor |
-| An engine finished an answer, was stopped or failed. The kind of engine and which of the three are sent. The model, the chat and what was written aren’t. | `engine_turn` | kind of engine; finished, stopped or failed |
-| An engine failed in a chat, for example at a usage limit, and Station dealt with it. The kind of failure, what Station decided and how each step went are sent. The engine, the chat and the error text aren’t. | `session_recovery` | kind of failure; decision; how the step went |
-| The desktop app, a browser or the command line connected to Station. Which of the three is sent. Which device and who aren’t. | `client_connected` | app, browser or command line; the same as a kind of device; Station's version |
-| A setting of this Station was changed. Whether it was about usage numbers or something else is sent. Which setting and its value aren’t. | `setting_category_changed` | `privacy` or `other` |
-| An app was installed, new or once more. Which one isn’t sent. | `plugin_installed` | always `custom` |
-| An app was removed. Which one isn’t sent. | `plugin_removed` | always `custom` |
+| An engine finished an answer, was stopped or failed. The event says which kind of engine and which of the three, not the model, the chat or what was written. | `engine_turn` | kind of engine; finished, stopped or failed |
+| An engine failed in a chat, for example at a usage limit, and Station dealt with it. The events say what kind of failure it was, what Station decided and how each step went, not which engine or chat, nor the error text. | `session_recovery` | kind of failure; decision; how the step went |
+| The desktop app, a browser or the command line connected to Station. The event says which of the three, not which device or who. | `client_connected` | app, browser or command line; the same as a kind of device; Station's version |
+| A setting of this Station was changed. The event says whether it was about usage numbers or something else, not which setting or its value. | `setting_category_changed` | `privacy` or `other` |
+| An app was installed, new or once more. The event doesn’t say which one. | `plugin_installed` | always `custom` |
+| An app was removed. The event doesn’t say which one. | `plugin_removed` | always `custom` |
 
 Each event also carries the minute it happened, Station's version and build, and
 the system and processor of the computer Station runs on. One code links the

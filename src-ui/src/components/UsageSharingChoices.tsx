@@ -237,7 +237,7 @@ export function DailyReportContents({ counts }: { counts: SharingCounts }) {
 export function DetailedContents({ data }: { data: SharingDisclosure }) {
   return (
     <section aria-label="What detailed adds" className="usage-sharing-contents">
-      <p>Detailed adds these events:</p>
+      <p>Detailed adds these events to the daily report:</p>
       <ul>
         {Object.entries(data.events).map(([event, definition]) => (
           <li key={event}>{definition.description}</li>

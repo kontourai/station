@@ -14,6 +14,11 @@ export const PRODUCT_TELEMETRY_ACKNOWLEDGEMENT_CAPABILITY =
 export const FULL_DISCLOSURE_WORDING_REVISION = 3;
 
 /**
+ * Only something added needs a new question: more that is sent, a new event, or
+ * words that promise less. Sending less never does. The consent revisions below
+ * change with every field and word, though, so a change that only removes
+ * something has to accept the revision before it as well.
+ *
  * The words the daily report was agreed to under. Raise it when they change in
  * a way that matters to the answer: Station then asks everybody who said yes
  * once more, and sends nothing for them until they answer. It is part of the
@@ -522,23 +527,25 @@ export type ProductTelemetryEventName = keyof typeof USAGE_TELEMETRY_EVENTS;
  * what is sent of it and what is not. Part of the consent, never of the wire:
  * the descriptions above belong to the revision receivers check, so they stay.
  *
- * An event without words here is not sent, whatever else records it. To start
+ * Each speaks of its own event: the daily report beside it may hold more, such
+ * as the ids of public apps. An event without words here is not sent, whatever
+ * else records it. To start
  * sending one, or more of one, write the words first; that asks everybody who
  * chose Detailed once more.
  */
 export const DETAILED_EVENT_WORDS = {
   station_started: 'Station started.',
   engine_turn:
-    'An engine finished an answer, was stopped or failed. The kind of engine and which of the three are sent. The model, the chat and what was written aren’t.',
+    'An engine finished an answer, was stopped or failed. The event says which kind of engine and which of the three, not the model, the chat or what was written.',
   session_recovery:
-    'An engine failed in a chat, for example at a usage limit, and Station dealt with it. The kind of failure, what Station decided and how each step went are sent. The engine, the chat and the error text aren’t.',
+    'An engine failed in a chat, for example at a usage limit, and Station dealt with it. The events say what kind of failure it was, what Station decided and how each step went, not which engine or chat, nor the error text.',
   client_connected:
-    'The desktop app, a browser or the command line connected to Station. Which of the three is sent. Which device and who aren’t.',
+    'The desktop app, a browser or the command line connected to Station. The event says which of the three, not which device or who.',
   setting_category_changed:
-    'A setting of this Station was changed. Whether it was about usage numbers or something else is sent. Which setting and its value aren’t.',
+    'A setting of this Station was changed. The event says whether it was about usage numbers or something else, not which setting or its value.',
   plugin_installed:
-    'An app was installed, new or once more. Which one isn’t sent.',
-  plugin_removed: 'An app was removed. Which one isn’t sent.',
+    'An app was installed, new or once more. The event doesn’t say which one.',
+  plugin_removed: 'An app was removed. The event doesn’t say which one.',
 } as const satisfies Partial<Record<ProductTelemetryEventName, string>>;
 export type UsageTelemetryEvent = ProductTelemetryEventName;
 type UsageTelemetrySemVer =

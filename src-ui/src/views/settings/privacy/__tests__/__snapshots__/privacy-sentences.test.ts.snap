@@ -78,12 +78,12 @@ exports[`Detailed adds exactly the events its sentence was written for > events 
 
 exports[`Detailed adds exactly the events its sentence was written for > words 1`] = `
 {
-  "client_connected": "The desktop app, a browser or the command line connected to Station. Which of the three is sent. Which device and who aren’t.",
-  "engine_turn": "An engine finished an answer, was stopped or failed. The kind of engine and which of the three are sent. The model, the chat and what was written aren’t.",
-  "plugin_installed": "An app was installed, new or once more. Which one isn’t sent.",
-  "plugin_removed": "An app was removed. Which one isn’t sent.",
-  "session_recovery": "An engine failed in a chat, for example at a usage limit, and Station dealt with it. The kind of failure, what Station decided and how each step went are sent. The engine, the chat and the error text aren’t.",
-  "setting_category_changed": "A setting of this Station was changed. Whether it was about usage numbers or something else is sent. Which setting and its value aren’t.",
+  "client_connected": "The desktop app, a browser or the command line connected to Station. The event says which of the three, not which device or who.",
+  "engine_turn": "An engine finished an answer, was stopped or failed. The event says which kind of engine and which of the three, not the model, the chat or what was written.",
+  "plugin_installed": "An app was installed, new or once more. The event doesn’t say which one.",
+  "plugin_removed": "An app was removed. The event doesn’t say which one.",
+  "session_recovery": "An engine failed in a chat, for example at a usage limit, and Station dealt with it. The events say what kind of failure it was, what Station decided and how each step went, not which engine or chat, nor the error text.",
+  "setting_category_changed": "A setting of this Station was changed. The event says whether it was about usage numbers or something else, not which setting or its value.",
   "station_started": "Station started.",
 }
 `;
