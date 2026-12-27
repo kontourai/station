@@ -636,6 +636,95 @@ describe('shared saved Station store', () => {
     expect(() => writeProfileStore(stale)).toThrow(/changed concurrently/);
   });
 
+  // An earlier version that slept between making its lock and naming itself in
+  // it removes whatever lock is there when it ends.
+  test('begins again when its lock was lost before the list was published', () => {
+    upsertProfile({ name: 'seed', endpoint: 'https://seed.example.test' });
+    const lock = `${profilesPath()}.lock`;
+    const store = readProfileStore();
+    store.defaultProfile = 'seed';
+    let publications = 0;
+    writeProfileStore(store, home, store.revision, {
+      beforePublish: () => {
+        publications += 1;
+        if (publications === 1) unlinkSync(lock);
+      },
+    });
+    expect(publications).toBe(2);
+    expect(readProfileStore()).toMatchObject({
+      revision: store.revision + 1,
+      defaultProfile: 'seed',
+    });
+    expect(existsSync(lock)).toBe(false);
+  });
+
+  test('keeps what another program saved while the lock was lost', () => {
+    upsertProfile({ name: 'seed', endpoint: 'https://seed.example.test' });
+    const lock = `${profilesPath()}.lock`;
+    const store = readProfileStore();
+    store.defaultProfile = 'seed';
+    let publications = 0;
+    expect(() =>
+      writeProfileStore(store, home, store.revision, {
+        beforePublish: () => {
+          publications += 1;
+          unlinkSync(lock);
+          upsertProfile({
+            name: 'theirs',
+            endpoint: 'https://theirs.example.test',
+          });
+        },
+      }),
+    ).toThrow(/changed concurrently/);
+    expect(publications).toBe(1);
+    expect(readProfileStore().profiles.map(({ name }) => name)).toEqual([
+      'seed',
+      'theirs',
+    ]);
+    expect(
+      readdirSync(dirname(profilesPath())).filter((name) =>
+        /\.(lock|tmp)$/.test(name),
+      ),
+    ).toEqual([]);
+  });
+
+  test('never removes a lock that took the place of its own', () => {
+    upsertProfile({ name: 'seed', endpoint: 'https://seed.example.test' });
+    const lock = `${profilesPath()}.lock`;
+    withProfileStoreLock((stillOurs) => {
+      expect(stillOurs()).toBe(true);
+      unlinkSync(lock);
+      expect(stillOurs()).toBe(false);
+      layLock(lock, '{"somebody":"else"}');
+      expect(stillOurs()).toBe(false);
+    });
+    expect(readFileSync(lock, 'utf8')).toBe('{"somebody":"else"}');
+  });
+
+  // A computer that slept: any time has passed, but the owner is still there.
+  test('respects a living owner whose lock is a day old', () => {
+    upsertProfile({ name: 'seed', endpoint: 'https://seed.example.test' });
+    const lock = `${profilesPath()}.lock`;
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1_000);
+    layLock(
+      lock,
+      `${JSON.stringify({
+        schemaVersion: 2,
+        pid: process.pid,
+        birth: lookupProcessBirthFingerprint(process.pid),
+        createdAt: yesterday.getTime(),
+      })}\n`,
+    );
+    utimesSync(lock, yesterday, yesterday);
+    expect(() =>
+      upsertProfile({ name: 'late', endpoint: 'https://late.example.test' }),
+    ).toThrow(/store is busy/);
+    expect(existsSync(lock)).toBe(true);
+    expect(readProfileStore().profiles.map(({ name }) => name)).toEqual([
+      'seed',
+    ]);
+  });
+
   test('reclaims an old lock only after its recorded owner is dead', () => {
     upsertProfile({ name: 'seed', endpoint: 'https://seed.example.test' });
     const path = `${profilesPath()}.lock`;

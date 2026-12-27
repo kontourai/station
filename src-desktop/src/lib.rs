@@ -7211,6 +7211,24 @@ async fn credential_vault_commit_pairing(
 /// read-compare-replace window interprocess-safe rather than best-effort.
 struct StationProfileLock {
     path: std::path::PathBuf,
+    /// The exact words this process wrote into it.
+    record: Vec<u8>,
+}
+
+impl StationProfileLock {
+    /// False only when the lock is certainly gone or another's. An earlier
+    /// version that was slow or asleep between making its lock and naming
+    /// itself in it can remove ours when it ends.
+    fn is_still_ours(&self) -> bool {
+        profile_lock_is_still_ours(&self.path, &self.record)
+    }
+}
+
+fn profile_lock_is_still_ours(path: &std::path::Path, record: &[u8]) -> bool {
+    match std::fs::read(path) {
+        Ok(contents) => contents == record,
+        Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+    }
 }
 
 /// An exclusive sibling guard held only while removing a stale `.lock` file.
@@ -7218,6 +7236,7 @@ struct StationProfileLock {
 /// the other acquired after reclaiming the stale predecessor.
 struct StationProfileReclaimGuard {
     path: std::path::PathBuf,
+    record: Vec<u8>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -7347,13 +7366,17 @@ fn profile_lock_birth_observation(
 
 impl Drop for StationProfileLock {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
+        if self.is_still_ours() {
+            let _ = std::fs::remove_file(&self.path);
+        }
     }
 }
 
 impl Drop for StationProfileReclaimGuard {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
+        if profile_lock_is_still_ours(&self.path, &self.record) {
+            let _ = std::fs::remove_file(&self.path);
+        }
     }
 }
 
@@ -7375,8 +7398,8 @@ fn acquire_profile_reclaim_guard(
 ) -> Result<Option<StationProfileReclaimGuard>, String> {
     let path = profile_reclaim_guard_path(lock_path)?;
     for attempt in 0..2 {
-        if create_profile_lock_file(&path, record_bytes)? {
-            return Ok(Some(StationProfileReclaimGuard { path }));
+        if let Some(record) = create_profile_lock_file(&path, record_bytes)? {
+            return Ok(Some(StationProfileReclaimGuard { path, record }));
         }
         // A process can crash after acquiring `.reclaim`, before it gets a
         // chance to release it. Recover only a proven old, dead owner; a live
@@ -7388,17 +7411,19 @@ fn acquire_profile_reclaim_guard(
     Ok(None)
 }
 
-/// False when a lock is already there. A lock made here always names its owner.
+/// The words written, or None when a lock is already there. A lock made here
+/// always names its owner.
 fn create_profile_lock_file(
     path: &std::path::Path,
     record_bytes: &dyn Fn() -> Result<Vec<u8>, String>,
-) -> Result<bool, String> {
+) -> Result<Option<Vec<u8>>, String> {
     // Contention is the common failure, and answering it must stay cheap. The
     // link still decides.
     if std::fs::symlink_metadata(path).is_ok() {
-        return Ok(false);
+        return Ok(None);
     }
-    create_whole_owner_only_file(path, &record_bytes()?, "saved Station lock")
+    let record = record_bytes()?;
+    Ok(create_whole_owner_only_file(path, &record, "saved Station lock")?.then_some(record))
 }
 
 /// Volume and file number of a plain file, or None when Windows cannot say.
@@ -7415,10 +7440,11 @@ fn windows_lock_identity(path: &std::path::Path) -> Option<(u32, u64)> {
 fn abandoned_windows_lock(
     path: &std::path::Path,
     metadata: &std::fs::Metadata,
+    empty_after: Duration,
 ) -> Option<(u32, u64)> {
     let identity = windows_lock_identity(path)?;
     (metadata.len() == 0
-        && profile_lock_mtime_is_stale(metadata)
+        && profile_lock_mtime_is_older(metadata, empty_after)
         && windows_path_trust::verify_owner(path).is_ok())
     .then_some(identity)
 }
@@ -7452,7 +7478,8 @@ fn reclaim_stale_profile_reclaim_guard(
     };
     #[cfg(windows)]
     let abandoned = if contents.is_empty() {
-        let Some(identity) = abandoned_windows_lock(path, &metadata) else {
+        let Some(identity) = abandoned_windows_lock(path, &metadata, PROFILE_LOCK_STALE_AFTER)
+        else {
             return Ok(false);
         };
         Some(identity)
@@ -7604,12 +7631,15 @@ fn lock_station_profiles_with_record_within(
     let started = std::time::Instant::now();
     let mut next_probe_at: Option<std::time::Instant> = None;
     loop {
-        if create_profile_lock_file(&lock_path, record_bytes)? {
+        if let Some(record) = create_profile_lock_file(&lock_path, record_bytes)? {
             remove_left_temporaries(&lock_path, PROFILE_LOCK_TEMPORARY_MIN_AGE);
             if let Ok(guard) = profile_reclaim_guard_path(&lock_path) {
                 remove_left_temporaries(&guard, PROFILE_LOCK_TEMPORARY_MIN_AGE);
             }
-            return Ok(StationProfileLock { path: lock_path });
+            return Ok(StationProfileLock {
+                path: lock_path,
+                record,
+            });
         }
         let now = std::time::Instant::now();
         let expired = now.duration_since(started) >= wait;
@@ -7633,6 +7663,17 @@ fn reclaim_stale_profile_lock(
     path: &std::path::Path,
     record_bytes: &dyn Fn() -> Result<Vec<u8>, String>,
     birth_for_pid: &dyn Fn(u32) -> Result<Option<String>, String>,
+) -> Result<bool, String> {
+    reclaim_profile_lock_empty_after(path, record_bytes, birth_for_pid, PROFILE_LOCK_STALE_AFTER)
+}
+
+/// `empty_after` is the age of an EMPTY lock from which it is left over. Every
+/// other lock keeps its own rule.
+fn reclaim_profile_lock_empty_after(
+    path: &std::path::Path,
+    record_bytes: &dyn Fn() -> Result<Vec<u8>, String>,
+    birth_for_pid: &dyn Fn(u32) -> Result<Option<String>, String>,
+    empty_after: Duration,
 ) -> Result<bool, String> {
     // The guard is deliberately acquired before the stale check. A concurrent
     // reclaimer fails closed instead of inspecting and later unlinking a lock
@@ -7665,7 +7706,7 @@ fn reclaim_stale_profile_lock(
     };
     #[cfg(windows)]
     let abandoned = if contents.is_empty() {
-        let Some(identity) = abandoned_windows_lock(path, &metadata) else {
+        let Some(identity) = abandoned_windows_lock(path, &metadata, empty_after) else {
             return Ok(false);
         };
         Some(identity)
@@ -7678,7 +7719,12 @@ fn reclaim_stale_profile_lock(
         // record is durable. Under the exclusive reclaim guard, only a
         // safe owner-only zero/partial file old enough by mtime is recoverable.
         Err(_) if serde_json::from_str::<serde_json::Value>(&contents).is_err() => {
-            if !profile_lock_mtime_is_stale(&metadata) {
+            let after = if contents.is_empty() {
+                empty_after
+            } else {
+                PROFILE_LOCK_STALE_AFTER
+            };
+            if !profile_lock_mtime_is_older(&metadata, after) {
                 return Ok(false);
             }
             None
@@ -7715,7 +7761,10 @@ fn reclaim_stale_profile_lock(
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        if current.dev() != metadata.dev() || current.ino() != metadata.ino() {
+        if current.dev() != metadata.dev()
+            || current.ino() != metadata.ino()
+            || current.len() != metadata.len()
+        {
             return Ok(false);
         }
     }
@@ -7727,11 +7776,15 @@ fn reclaim_stale_profile_lock(
 }
 
 fn profile_lock_mtime_is_stale(metadata: &std::fs::Metadata) -> bool {
+    profile_lock_mtime_is_older(metadata, PROFILE_LOCK_STALE_AFTER)
+}
+
+fn profile_lock_mtime_is_older(metadata: &std::fs::Metadata, than: Duration) -> bool {
     metadata
         .modified()
         .ok()
         .and_then(|modified| SystemTime::now().duration_since(modified).ok())
-        .is_some_and(|age| age >= PROFILE_LOCK_STALE_AFTER)
+        .is_some_and(|age| age >= than)
 }
 
 #[cfg(unix)]
@@ -8436,7 +8489,7 @@ fn station_profile_store_write_with_host(
             .map_err(|error| format!("secure saved Station directory: {error}"))?;
     }
     validate_station_profile_store(&path)?;
-    let _lock = host.lock(&path)?;
+    let lock = host.lock(&path)?;
     // Serialize all pairing-handle phases across the durable CAS. This keeps a
     // handle one-use without ever consuming it before the write it authorizes.
     let mut pending_entries = if pairing_handle.is_some() {
@@ -8588,6 +8641,14 @@ fn station_profile_store_write_with_host(
         // Windows ReplaceFileW cannot consume a replacement file while this
         // process still owns its descriptor; POSIX permits the old ordering.
         drop(file);
+        if !lock.is_still_ours() {
+            // Whoever took the lock may have saved something. A caller
+            // that meets a revision conflict reads the list and begins again.
+            return Err(
+                "saved Station revision conflict: the lock was lost before publication. Reload and retry the explicit change."
+                    .to_string(),
+            );
+        }
         replace_station_profile_store(&staged, &path)?;
         published = true;
         host.postpublication_trust(&path)?;
@@ -14472,6 +14533,73 @@ fn lock_that_stays(lock: &Path) -> bool {
     })
 }
 
+/// An empty lock is left over from this age on, but only for the waiting app,
+/// and only after it looked this often and found the same lock still empty.
+#[cfg(not(mobile))]
+const EMPTY_LOCK_LEFT_AFTER: Duration = Duration::from_secs(60);
+#[cfg(not(mobile))]
+const EMPTY_LOCK_LOOKS: u32 = 5;
+#[cfg(not(mobile))]
+const BUSY_STORE_LOOK_INTERVAL: Duration = Duration::from_secs(3);
+
+/// An earlier version makes its lock empty and then names itself in it. Its
+/// computer may sleep in between, so the age alone proves nothing. A sleeping
+/// computer does not look, so five looks give that process twelve seconds awake
+/// to finish. Known limit: one that needs over a minute for it while awake.
+#[cfg(not(mobile))]
+#[derive(Default)]
+struct EmptyLockWatch {
+    seen: Option<(u64, u64, SystemTime)>,
+    looks: u32,
+}
+
+#[cfg(not(mobile))]
+impl EmptyLockWatch {
+    /// One look. True when the lock may be cleared as left over.
+    fn look(&mut self, lock: &Path) -> bool {
+        let metadata = std::fs::symlink_metadata(lock)
+            .ok()
+            .filter(|metadata| metadata.is_file() && metadata.len() == 0);
+        let seen = metadata.as_ref().and_then(|metadata| {
+            #[cfg(unix)]
+            let (volume, file) = {
+                use std::os::unix::fs::MetadataExt;
+                (metadata.dev(), metadata.ino())
+            };
+            #[cfg(windows)]
+            let (volume, file) =
+                windows_lock_identity(lock).map(|(volume, file)| (u64::from(volume), file))?;
+            Some((volume, file, metadata.modified().ok()?))
+        });
+        self.looks = match seen {
+            None => 0,
+            Some(_) if seen == self.seen => self.looks + 1,
+            Some(_) => 1,
+        };
+        self.seen = seen;
+        self.looks >= EMPTY_LOCK_LOOKS
+            && metadata.is_some_and(|metadata| {
+                profile_lock_mtime_is_older(&metadata, EMPTY_LOCK_LEFT_AFTER)
+            })
+    }
+}
+
+/// Looks at a lock once, and clears it when it is left over.
+#[cfg(not(mobile))]
+fn look_at_waiting_lock(
+    lock: &Path,
+    watch: &mut EmptyLockWatch,
+    record_bytes: &dyn Fn() -> Result<Vec<u8>, String>,
+    birth_for_pid: &dyn Fn(u32) -> Result<Option<String>, String>,
+) -> Result<bool, String> {
+    if !watch.look(lock) {
+        return Ok(false);
+    }
+    // When it cannot be cleared now, look anew before the next try.
+    *watch = EmptyLockWatch::default();
+    reclaim_profile_lock_empty_after(lock, record_bytes, birth_for_pid, EMPTY_LOCK_LEFT_AFTER)
+}
+
 /// Only empty locks are in the way. Those are cleared once they are old enough,
 /// so this wait has an end; one that names a living process has none.
 #[cfg(not(mobile))]
@@ -14488,7 +14616,7 @@ fn only_empty_locks_block(locks: &[PathBuf]) -> bool {
 #[cfg(not(mobile))]
 fn busy_store_message(
     restarts_by_itself: bool,
-    within_five_minutes: bool,
+    within_a_minute: bool,
     stays: Option<&Path>,
 ) -> String {
     if let Some(lock) = stays {
@@ -14499,8 +14627,8 @@ fn busy_store_message(
     }
     if restarts_by_itself {
         let message = "Your saved Stations are still locked, by an earlier start or by another Station program. Station goes on by itself when they are free.";
-        if within_five_minutes {
-            format!("{message} This can take up to five minutes.")
+        if within_a_minute {
+            format!("{message} This can take about a minute.")
         } else {
             message.into()
         }
@@ -14529,25 +14657,43 @@ fn wait_for_busy_profile_store(app: &AppHandle, root: &Path) {
         .map(|directory| directory.join("busy-store-restarts"));
     let restarts = busy_store_restarts_before_another(&locks, record.as_deref(), SystemTime::now());
     let stays = locks.iter().find(|lock| lock_that_stays(lock)).cloned();
-    let within_five_minutes = only_empty_locks_block(&locks);
+    let within_a_minute = only_empty_locks_block(&locks);
     if let (Some(record), Some(count)) = (record, restarts) {
         let watcher = app.clone();
         let _ = thread::Builder::new()
             .name("station-busy-profile-store".into())
-            .spawn(move || loop {
-                thread::sleep(Duration::from_secs(3));
-                if !locks.iter().all(|lock| profile_lock_no_longer_blocks(lock)) {
-                    continue;
-                }
-                // Never restart uncounted: that could go on for ever.
-                match record_busy_store_restarts(&record, count + 1, SystemTime::now()) {
-                    Ok(()) => {
-                        log::info!("the saved Stations are free again; starting again");
-                        watcher.restart();
+            .spawn(move || {
+                let mut watches: Vec<_> = locks.iter().map(|_| EmptyLockWatch::default()).collect();
+                let birth_for_pid = |pid| native_profile_lock_birth(&watcher, pid);
+                let record_bytes = || {
+                    let birth = birth_for_pid(std::process::id())?
+                        .ok_or("saved Station lock process identity is unavailable")?;
+                    profile_lock_record_bytes(&birth)
+                };
+                loop {
+                    thread::sleep(BUSY_STORE_LOOK_INTERVAL);
+                    for (lock, watch) in locks.iter().zip(&mut watches) {
+                        match look_at_waiting_lock(lock, watch, &record_bytes, &birth_for_pid) {
+                            Ok(true) => {
+                                log::info!("cleared an empty lock that an earlier start left")
+                            }
+                            Ok(false) => {}
+                            Err(error) => log::warn!("cannot clear an empty lock: {error}"),
+                        }
                     }
-                    Err(error) => {
-                        log::warn!("cannot count an automatic restart: {error}");
-                        break;
+                    if !locks.iter().all(|lock| profile_lock_no_longer_blocks(lock)) {
+                        continue;
+                    }
+                    // Never restart uncounted: that could go on for ever.
+                    match record_busy_store_restarts(&record, count + 1, SystemTime::now()) {
+                        Ok(()) => {
+                            log::info!("the saved Stations are free again; starting again");
+                            watcher.restart();
+                        }
+                        Err(error) => {
+                            log::warn!("cannot count an automatic restart: {error}");
+                            break;
+                        }
                     }
                 }
             });
@@ -14556,7 +14702,7 @@ fn wait_for_busy_profile_store(app: &AppHandle, root: &Path) {
     app.dialog()
         .message(busy_store_message(
             restarts.is_some(),
-            within_five_minutes,
+            within_a_minute,
             stays.as_deref(),
         ))
         .title(if restarts.is_some() {
@@ -17452,6 +17598,8 @@ mod tests {
         fail_invalidation: bool,
         fail_postpublication_trust: bool,
         locks_taken: std::sync::atomic::AtomicUsize,
+        /// Takes the lock during the write and saves this list.
+        other_writer: Option<String>,
     }
 
     #[cfg(not(mobile))]
@@ -17473,6 +17621,10 @@ mod tests {
             _: &CredentialProfileStore,
             _: &CredentialProfileStore,
         ) -> Result<(), String> {
+            if let Some(list) = &self.other_writer {
+                std::fs::write(self.path.with_extension("json.lock"), "{}").unwrap();
+                std::fs::write(&self.path, list).unwrap();
+            }
             if self.fail_invalidation {
                 Err("injected relay grant invalidation failure".into())
             } else {
@@ -17545,6 +17697,7 @@ mod tests {
             fail_invalidation: false,
             fail_postpublication_trust: false,
             locks_taken: Default::default(),
+            other_writer: None,
         };
         (
             directory,
@@ -18270,6 +18423,7 @@ mod tests {
             fail_invalidation: false,
             fail_postpublication_trust: false,
             locks_taken: Default::default(),
+            other_writer: None,
         };
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());
@@ -26978,7 +27132,9 @@ mod tests {
         let birth = |_| Ok(Some("mine".to_string()));
         let record_bytes = || profile_lock_record_bytes("mine");
         let guard = profile_reclaim_guard_path(&lock).unwrap();
-        assert!(create_profile_lock_file(&guard, &record_bytes).unwrap());
+        assert!(create_profile_lock_file(&guard, &record_bytes)
+            .unwrap()
+            .is_some());
         let start = || {
             lock_station_profiles_with_record_within(
                 &store,
@@ -27005,9 +27161,9 @@ mod tests {
         assert!(!busy_store_message(false, false, None).contains("by itself"));
 
         // Only a wait that surely ends says how long it can take.
-        assert!(busy_store_message(true, true, None).contains("up to five minutes"));
-        assert!(!busy_store_message(true, false, None).contains("five minutes"));
-        assert!(!busy_store_message(false, true, None).contains("five minutes"));
+        assert!(busy_store_message(true, true, None).contains("about a minute"));
+        assert!(!busy_store_message(true, false, None).contains("a minute"));
+        assert!(!busy_store_message(false, true, None).contains("a minute"));
         let empty = temp.path().join("empty.json.lock");
         let named = temp.path().join("named.json.lock");
         let gone = temp.path().join("gone.json.lock");
@@ -27016,6 +27172,135 @@ mod tests {
         assert!(only_empty_locks_block(&[empty.clone(), gone.clone()]));
         assert!(!only_empty_locks_block(&[empty, named]));
         assert!(!only_empty_locks_block(&[gone]));
+    }
+
+    /// An earlier version made its lock, the computer slept for an hour, and
+    /// then that process goes on. Its lock must stay, however old it is.
+    #[cfg(not(mobile))]
+    #[test]
+    fn a_waiting_app_clears_an_empty_lock_only_after_looking_while_awake() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = temp.path().join("profiles.json");
+        std::fs::write(&store, EMPTY_STATION_PROFILE_STORE).unwrap();
+        let lock = store.with_extension("json.lock");
+        let age = |by: Duration| {
+            std::fs::File::options()
+                .write(true)
+                .open(&lock)
+                .unwrap()
+                .set_modified(SystemTime::now() - by)
+                .unwrap();
+        };
+        let lay = |by: Duration| {
+            std::fs::write(&lock, "").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&lock, std::fs::Permissions::from_mode(0o600)).unwrap();
+            }
+            age(by);
+        };
+        let record_bytes = || profile_lock_record_bytes("mine");
+        let birth = |_| Ok(Some("mine".to_string()));
+        let look = |watch: &mut EmptyLockWatch| {
+            look_at_waiting_lock(&lock, watch, &record_bytes, &birth).unwrap()
+        };
+        let hour = Duration::from_secs(60 * 60);
+
+        // It wakes, and names itself before the last look.
+        lay(hour);
+        let mut watch = EmptyLockWatch::default();
+        for _ in 1..EMPTY_LOCK_LOOKS {
+            assert!(!look(&mut watch));
+        }
+        let record = record_bytes().unwrap();
+        std::fs::write(&lock, &record).unwrap();
+        age(hour);
+        for _ in 0..EMPTY_LOCK_LOOKS * 2 {
+            assert!(!look(&mut watch), "a named owner that lives keeps its lock");
+        }
+        assert_eq!(std::fs::read(&lock).unwrap(), record);
+
+        // A young one stays, and so does one that is new since the last look.
+        lay(Duration::from_secs(5));
+        let mut watch = EmptyLockWatch::default();
+        for _ in 0..EMPTY_LOCK_LOOKS * 2 {
+            assert!(!look(&mut watch));
+        }
+        age(hour);
+        assert!(!look(&mut watch), "a changed lock is looked at anew");
+
+        // Nobody comes back for it: gone at the fifth look, the list untouched.
+        lay(EMPTY_LOCK_LEFT_AFTER + Duration::from_secs(1));
+        let mut watch = EmptyLockWatch::default();
+        for _ in 1..EMPTY_LOCK_LOOKS {
+            assert!(!look(&mut watch));
+        }
+        assert!(look(&mut watch));
+        assert!(profile_lock_no_longer_blocks(&lock));
+        assert_eq!(
+            std::fs::read_to_string(&store).unwrap(),
+            EMPTY_STATION_PROFILE_STORE
+        );
+
+        // Everybody but the waiting app keeps the five minutes.
+        lay(EMPTY_LOCK_LEFT_AFTER * 2);
+        assert!(!reclaim_stale_profile_lock(&lock, &record_bytes, &birth).unwrap());
+        assert!(lock.exists());
+    }
+
+    /// The lock is lost while the list is being written: nothing is published
+    /// over what the other saved, its lock stays, and the same change goes
+    /// through when it is made again on the newer list.
+    #[cfg(not(mobile))]
+    #[test]
+    fn a_write_that_lost_its_lock_begins_again_and_loses_nothing() {
+        let (_directory, path, authority, pending, mut host, current) =
+            writer_with_stored_pending_profile();
+        let lock = path.with_extension("json.lock");
+        let mut theirs = current.clone();
+        theirs.revision = 4;
+        theirs.default_profile = None;
+        let theirs = serde_json::to_string(&theirs).unwrap();
+        host.other_writer = Some(theirs.clone());
+
+        let without_two = |store: &CredentialProfileStore| {
+            let mut next = store.clone();
+            next.revision += 1;
+            next.profiles.retain(|profile| profile.name != "two");
+            serde_json::to_string(&next).unwrap()
+        };
+        let write = |host: &WriterTestHost, store: &CredentialProfileStore| {
+            station_profile_store_write_with_host(
+                host,
+                &authority,
+                &pending,
+                without_two(store),
+                store.revision,
+                None,
+            )
+        };
+        let error = write(&host, &current).unwrap_err();
+        assert!(
+            error.starts_with("saved Station revision conflict:"),
+            "{error}"
+        );
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), theirs);
+        assert_eq!(std::fs::read_to_string(&lock).unwrap(), "{}");
+        assert!(!names_below(path.parent().unwrap())
+            .iter()
+            .any(|name| name.ends_with(".tmp")));
+
+        std::fs::remove_file(&lock).unwrap();
+        host.other_writer = None;
+        let live = parse_station_profile_store(&theirs).unwrap();
+        write(&host, &live).unwrap();
+        let written =
+            parse_station_profile_store(&read_station_profile_store(&path).unwrap()).unwrap();
+        assert_eq!(written.revision, 5);
+        assert_eq!(written.default_profile, None, "what the other saved");
+        assert_eq!(written.profiles.len(), 2);
+        assert!(!lock.exists());
     }
 
     #[cfg(not(mobile))]
