@@ -22,6 +22,12 @@ import {
   test,
   vi,
 } from 'vitest';
+import {
+  askWhoIsHere,
+  confirmPerson,
+  raiseAccessDoubt,
+  settleAccessDoubt,
+} from '../lib/accessDoubt';
 
 function render(ui: Parameters<typeof renderView>[0]) {
   const client = new QueryClient({
@@ -112,6 +118,12 @@ vi.mock('../workspace-panes/task-room-request-sending', async (original) => {
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => mocks.scope,
 }));
+const persistence = vi.hoisted(() => ({
+  value: undefined as unknown as AuthorityPersistenceContextValue,
+}));
+vi.mock('../contexts/AuthorityPersistenceContext', () => ({
+  useAuthorityPersistence: () => persistence.value,
+}));
 vi.mock('../hooks/useUnsavedGuard', () => ({
   useUnsavedGuard: (
     _dirty: boolean,
@@ -199,11 +211,37 @@ vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
   }),
 }));
 
+import type { AuthorityPersistenceContextValue } from '../contexts/AuthorityPersistenceContext';
+import { resetWaitingDraftsForTests } from '../lib/personalDraft';
 import { TaskRoomComposer } from '../workspace-panes/TaskRoomComposer';
 
 /** A saved request can only be asked about while its fate cannot be read. */
 const requestsCannotBeRead = () =>
   mocks.refetch.mockResolvedValue({ isError: true, data: undefined });
+
+/** Who the Station says is here; `null` while it cannot say. */
+function asPerson(
+  id: string | null,
+  last?: AuthorityPersistenceContextValue['observation'],
+) {
+  persistence.value = id
+    ? {
+        status: 'verified',
+        namespace: 'ns',
+        observation: {
+          schemaVersion: 'station.authority-observation/v1',
+          environmentId: 'env-1',
+          principal: { kind: 'human', id },
+          grant: { kind: 'operator' },
+        },
+      }
+    : {
+        status: 'unverified',
+        namespace: null,
+        observation: null,
+        ...(last ? { lastConfirmed: last } : {}),
+      };
+}
 
 const props = {
   taskId: 'task-1',
@@ -228,6 +266,8 @@ beforeEach(() => {
   mocks.scope.apiBase = 'http://station.test';
   mocks.scope.authorityKey = 'home-a';
   mocks.scope.draftRecoveryKey = 'home-a-authorization-1';
+  resetWaitingDraftsForTests();
+  asPerson('human:local:operator');
   mocks.people = [];
   mocks.researcherAvailable = true;
   mocks.agentsLoaded = true;
@@ -982,6 +1022,141 @@ describe('writing on while a message is sent', () => {
       expect(screen.queryByText(/isn’t answering yet/)).toBeNull();
     });
 
+    /** Alpha without an answer and Bravo in line, when somebody signs in elsewhere. */
+    const signedInElsewhere = async () => {
+      const sends = heldMessages();
+      const view = render(<TaskRoomComposer {...props} />);
+      write('Alpha note');
+      enter();
+      await pass(0);
+      write('Bravo note');
+      enter();
+      write('Charlie half');
+      await sends[0]!.lose();
+      const known = askWhoIsHere();
+      return { sends, view, known };
+    };
+    const texts = () =>
+      mocks.message.mock.calls.map(
+        ([input]) => (input as { text: string }).text,
+      );
+
+    test('nothing goes out while it is open who is here, then each once', async () => {
+      const { sends, known } = await signedInElsewhere();
+      await pass(3_000);
+      act(() => raiseAccessDoubt());
+      act(known);
+      await pass(120_000);
+      expect(texts()).toEqual(['Alpha note']);
+      expect(messageBox().value).toBe('Charlie half');
+
+      act(() => settleAccessDoubt(''));
+      await pass(0);
+      expect(texts()).toEqual(['Alpha note', 'Alpha note']);
+      await sends[1]!.finish(committed);
+      await pass(0);
+      await sends[2]!.finish(committed);
+      await pass(120_000);
+      expect(texts()).toEqual(['Alpha note', 'Alpha note', 'Bravo note']);
+      const [first, again] = mocks.message.mock.calls.map(
+        ([input]) => (input as { proposalId: string }).proposalId,
+      );
+      expect(again).toBe(first);
+      expect(messageBox().value).toBe('Charlie half');
+    });
+
+    test('an answer meanwhile does not let the next in line out', async () => {
+      const sends = heldMessages();
+      render(<TaskRoomComposer {...props} />);
+      write('Alpha note');
+      enter();
+      await pass(0);
+      write('Bravo note');
+      enter();
+      write('Charlie half');
+      const known = askWhoIsHere();
+      await sends[0]!.finish(committed);
+      await pass(60_000);
+      expect(texts()).toEqual(['Alpha note']);
+      expect(messageBox().value).toBe('Charlie half');
+      act(known);
+      await pass(0);
+      await sends[1]!.finish(committed);
+      await pass(60_000);
+      expect(texts()).toEqual(['Alpha note', 'Bravo note']);
+      expect(messageBox().value).toBe('Charlie half');
+    });
+
+    test('a command in line waits as well', async () => {
+      const sends = heldMessages();
+      render(<TaskRoomComposer {...props} />);
+      write('Alpha note');
+      enter();
+      await pass(0);
+      write('/start');
+      enter();
+      const known = askWhoIsHere();
+      await sends[0]!.finish(committed);
+      await pass(60_000);
+      expect(mocks.status).not.toHaveBeenCalled();
+      act(known);
+      await pass(0);
+      expect(mocks.status).toHaveBeenCalledOnce();
+    });
+
+    test('for somebody else nothing goes out, and the message waits for its writer', async () => {
+      asPerson('human:deployment:alice');
+      const { sends, view, known } = await signedInElsewhere();
+      act(() => raiseAccessDoubt());
+      act(known);
+      await pass(60_000);
+      // The page starts over for whoever is here now.
+      view.unmount();
+      act(() => settleAccessDoubt(''));
+      asPerson('human:deployment:bob');
+      const bob = render(<TaskRoomComposer {...props} />);
+      await pass(11 * 60_000);
+      expect(sends).toHaveLength(1);
+      expect(messageBox().value).toBe('');
+      expect(
+        screen.queryByRole('button', { name: 'Restore saved draft' }),
+      ).toBeNull();
+      bob.unmount();
+      asPerson('human:deployment:alice');
+      render(<TaskRoomComposer {...props} />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Restore saved draft' }),
+      );
+      await pass(11 * 60_000);
+      expect(messageBox().value).toBe('Alpha note');
+      expect(sends).toHaveLength(1);
+    });
+
+    test('refused because somebody else is here, it stays with its writer', async () => {
+      const sends = heldMessages();
+      const view = render(<TaskRoomComposer {...props} />);
+      write('Alpha note');
+      enter();
+      await pass(0);
+      write('Bravo note');
+      enter();
+      await sends[0]!.lose(
+        Object.assign(new Error('Somebody else'), {
+          status: 409,
+          code: 'written_for_somebody_else',
+        }),
+      );
+      await pass(11 * 60_000);
+      expect(sends).toHaveLength(1);
+      expect(messageBox().value).toBe('Alpha note\nBravo note');
+      view.unmount();
+      render(<TaskRoomComposer {...props} />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Restore saved draft' }),
+      );
+      expect(messageBox().value).toBe('Alpha note\nBravo note');
+    });
+
     test('leaving the Task ends it, and the message is offered again', async () => {
       const sends = heldMessages();
       const first = render(<TaskRoomComposer {...props} />);
@@ -1662,6 +1837,225 @@ test.each(['api', 'authorization', 'task', 'incarnation', 'project'])(
     expect(mocks.message).not.toHaveBeenCalled();
   },
 );
+
+test('a saved Task draft belongs to the confirmed account person, not the next one', () => {
+  asPerson('human:deployment:alice');
+  const a = render(<TaskRoomComposer {...props} />);
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: 'Alice private draft' },
+  });
+  a.unmount();
+
+  // Person B signs in to the same tab (same device scope, new person): B gets
+  // an empty composer and is never offered A's draft.
+  asPerson('human:deployment:bob');
+  const b = render(<TaskRoomComposer {...props} />);
+  expect(screen.queryByRole('region', { name: 'Saved Task draft' })).toBeNull();
+  expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+  b.unmount();
+
+  // Not yet confirmed (a slow start): the draft is hidden, not shown or lost.
+  asPerson(null);
+  const pending = render(<TaskRoomComposer {...props} />);
+  expect(screen.queryByRole('region', { name: 'Saved Task draft' })).toBeNull();
+  pending.unmount();
+
+  // Person A signs back in: their own draft returns.
+  asPerson('human:deployment:alice');
+  render(<TaskRoomComposer {...props} />);
+  expect(
+    screen.getByRole('button', { name: 'Restore saved draft' }),
+  ).toBeTruthy();
+  expect(mocks.message).not.toHaveBeenCalled();
+});
+
+const RECOVERY = 'station-task-room-draft-recovery-v1';
+const field = () => screen.getByRole<HTMLTextAreaElement>('textbox');
+
+test('a send during an outage whose answer was lost follows its writer once confirmed', async () => {
+  asPerson(null);
+  mocks.message.mockRejectedValueOnce(new Error('acknowledgement lost'));
+  const outage = render(<TaskRoomComposer {...props} />);
+  write('Sent without a name');
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await waitFor(() => expect(mocks.message).toHaveBeenCalledOnce());
+  const { proposalId } = mocks.message.mock.calls[0][0];
+  await act(async () => {});
+  expect(window.sessionStorage.getItem(RECOVERY)).toBeNull();
+  outage.unmount();
+
+  asPerson('human:deployment:alice');
+  render(<TaskRoomComposer {...props} />);
+  expect(field().value).toBe('Sent without a name');
+  expect(window.sessionStorage.getItem(RECOVERY)).toContain(proposalId);
+});
+
+test('two drafts bound for different places are kept one after the other', async () => {
+  asPerson('human:deployment:alice');
+  const before = render(<TaskRoomComposer {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Ask an agent' }));
+  fireEvent.click(screen.getByRole('option', { name: /^Builder/ }));
+  write('For the builder');
+  before.unmount();
+  asPerson(null);
+  const outage = render(<TaskRoomComposer {...props} />);
+  write('For the room');
+  outage.unmount();
+
+  asPerson('human:deployment:alice');
+  render(<TaskRoomComposer {...props} />);
+  expect(field().value).toBe('For the room');
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await waitFor(() => expect(mocks.message).toHaveBeenCalledOnce());
+  // The room's message is done with, so the builder's comes back.
+  await waitFor(() => expect(field().value).toBe('For the builder'));
+  expect(mocks.agent).not.toHaveBeenCalled();
+});
+
+/** Alice's draft for the builder is set aside by one for the room. */
+async function setAside() {
+  asPerson('human:deployment:alice');
+  const alice = persistence.value.observation;
+  const before = render(<TaskRoomComposer {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Ask an agent' }));
+  fireEvent.click(screen.getByRole('option', { name: /^Builder/ }));
+  write('For the builder');
+  before.unmount();
+  asPerson(null);
+  const outage = render(<TaskRoomComposer {...props} />);
+  write('For the room');
+  outage.unmount();
+  asPerson('human:deployment:alice');
+  const confirmed = render(<TaskRoomComposer {...props} />);
+  expect(field().value).toBe('For the room');
+  return { alice, confirmed };
+}
+/** A reload keeps the tab's storage and nothing else. */
+const reload = () => resetWaitingDraftsForTests();
+const restoreIfOffered = () => {
+  const offer = screen.queryByRole('button', { name: 'Restore saved draft' });
+  if (offer) fireEvent.click(offer);
+};
+
+test('a draft that was set aside outlasts a reload', async () => {
+  const { confirmed } = await setAside();
+  confirmed.unmount();
+  reload();
+  render(<TaskRoomComposer {...props} />);
+  restoreIfOffered();
+  expect(field().value).toBe('For the room');
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await waitFor(() => expect(field().value).toBe('For the builder'));
+});
+
+test('a draft that was set aside never reaches the next person', async () => {
+  const { alice, confirmed } = await setAside();
+  confirmed.unmount();
+  asPerson(null, alice);
+  render(<TaskRoomComposer {...props} />).unmount();
+  asPerson('human:deployment:bob');
+  const bob = render(<TaskRoomComposer {...props} />);
+  restoreIfOffered();
+  expect(field().value).toBe('');
+  bob.unmount();
+  asPerson('human:deployment:alice');
+  render(<TaskRoomComposer {...props} />);
+  restoreIfOffered();
+  expect(field().value).toBe('For the room');
+});
+
+test('words typed beside an unanswered send stay with their writer', async () => {
+  asPerson('human:deployment:alice');
+  const alice = persistence.value.observation;
+  mocks.message.mockRejectedValueOnce(new Error('acknowledgement lost'));
+  const sending = render(<TaskRoomComposer {...props} />);
+  write('Was this sent?');
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await waitFor(() => expect(mocks.message).toHaveBeenCalledOnce());
+  await act(async () => {});
+  sending.unmount();
+  asPerson(null);
+  const outage = render(<TaskRoomComposer {...props} />);
+  write('Typed beside it');
+  outage.unmount();
+  asPerson('human:deployment:alice');
+  render(<TaskRoomComposer {...props} />).unmount();
+
+  asPerson(null, alice);
+  render(<TaskRoomComposer {...props} />).unmount();
+  asPerson('human:deployment:bob');
+  const bob = render(<TaskRoomComposer {...props} />);
+  restoreIfOffered();
+  expect(field().value).toBe('');
+  bob.unmount();
+
+  // Hers after a reload too, once the unanswered send is settled.
+  reload();
+  asPerson('human:deployment:alice');
+  render(<TaskRoomComposer {...props} />);
+  restoreIfOffered();
+  expect(field().value).toBe('Was this sent?');
+  mocks.message.mockResolvedValue({ kind: 'duplicate' });
+  fireEvent.click(screen.getByRole('button', { name: /^Retry/ }));
+  await waitFor(() => expect(field().value).toBe('Typed beside it'));
+});
+
+test('words typed while a message is on its way stay with their writer', async () => {
+  asPerson('human:deployment:alice');
+  const alice = persistence.value.observation;
+  mocks.message.mockReturnValue(new Promise(() => {}));
+  const view = render(<TaskRoomComposer {...props} />);
+  write('On its way');
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await waitFor(() => expect(mocks.message).toHaveBeenCalledOnce());
+  write('Alice goes on typing');
+  expect(field().value).toBe('Alice goes on typing');
+
+  // The Station cannot say who is here for a moment, then names her again.
+  asPerson(null, alice);
+  view.rerender(<TaskRoomComposer {...props} />);
+  asPerson('human:deployment:alice');
+  view.rerender(<TaskRoomComposer {...props} />);
+  expect(field().value).toBe('Alice goes on typing');
+
+  asPerson(null, alice);
+  view.rerender(<TaskRoomComposer {...props} />);
+  asPerson('human:deployment:bob');
+  view.rerender(<TaskRoomComposer {...props} />);
+  expect(document.body.textContent).not.toContain('Alice goes on typing');
+  expect(field().value).not.toContain('Alice goes on typing');
+});
+
+test('a draft set aside waits for what was typed while a message was sent', async () => {
+  await setAside();
+  let answer!: (value: unknown) => void;
+  mocks.message.mockReturnValueOnce(
+    new Promise((resolve) => {
+      answer = resolve;
+    }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await waitFor(() => expect(mocks.message).toHaveBeenCalledOnce());
+  write('Typed meanwhile');
+  await act(async () => answer({ kind: 'committed' }));
+  await waitFor(() => expect(field().value).toBe('Typed meanwhile'));
+  fireEvent.click(screen.getByRole('button', { name: 'Send to task room' }));
+  await waitFor(() => expect(field().value).toBe('For the builder'));
+});
+
+test('confirming someone else in place takes the words off the page', () => {
+  asPerson('human:deployment:alice');
+  const alice = persistence.value.observation;
+  asPerson(null, alice);
+  const view = render(<TaskRoomComposer {...props} />);
+  write('Still Alice');
+  asPerson('human:deployment:bob');
+  view.rerender(<TaskRoomComposer {...props} />);
+  expect(field().value).toBe('');
+  expect(window.sessionStorage.getItem(RECOVERY) ?? '').not.toContain(
+    'Still Alice',
+  );
+});
 
 test('an uncertain room message reuses its exact proposal after reload and Cancel preserves it', async () => {
   mocks.message.mockRejectedValueOnce(new Error('acknowledgement lost'));
@@ -2372,6 +2766,112 @@ test('a request is still sent when its page is left while the brief is read', as
     prompt: 'Check the crane times',
   });
   await waitFor(() => expect(mocks.leavesFreely()).toBe(false));
+});
+
+test.each([
+  ['the same person', 'human:deployment:alice', 1],
+  ['somebody else', 'human:deployment:bob', 0],
+  ['nobody confirmed', undefined, 0],
+])(
+  'a request whose page was left goes out for whoever pressed Send only: %s',
+  async (_, then, times) => {
+    asPerson('human:deployment:alice');
+    let gone = confirmPerson('', 'human:deployment:alice');
+    let read!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      read = resolve;
+    });
+    const answer = mocks.refetch.getMockImplementation()!;
+    mocks.refetch.mockImplementationOnce(async () => {
+      await gate;
+      return answer();
+    });
+    const view = render(<TaskRoomComposer {...props} />);
+    askInWords();
+    await waitFor(() => expect(mocks.refetch).toHaveBeenCalled());
+    view.unmount();
+    gone();
+    if (then) gone = confirmPerson('', then);
+    try {
+      await act(async () => read());
+      await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+      expect(mocks.agent).toHaveBeenCalledTimes(times);
+      if (times) return;
+      // Its writer finds the words again; nobody else does.
+      asPerson('human:deployment:bob');
+      const bob = render(<TaskRoomComposer {...props} />);
+      expect(field().value).toBe('');
+      expect(document.body.textContent).not.toContain('crane times');
+      bob.unmount();
+      asPerson('human:deployment:alice');
+      render(<TaskRoomComposer {...props} />);
+      expect(await screen.findByText(/You can send it now/)).toBeTruthy();
+      expect(field().value).toBe('@researcher Check the crane times');
+      expect(mocks.agent).not.toHaveBeenCalled();
+    } finally {
+      gone();
+    }
+  },
+);
+
+test.each([
+  ['a request', '@researcher Check the crane times'],
+  ['a message', 'Check the crane times'],
+])(
+  '%s does not go out while nobody is confirmed, on an open page too',
+  async (_, words) => {
+    mocks.keepsTrying = true;
+    const gone = confirmPerson('', 'human:deployment:alice');
+    const known = askWhoIsHere();
+    try {
+      render(<TaskRoomComposer {...props} />);
+      fireEvent.change(field(), { target: { value: words } });
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Send to task room' }),
+      );
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      gone();
+      act(known);
+      await act(() => new Promise((resolve) => setTimeout(resolve, 1_200)));
+      expect(mocks.agent).not.toHaveBeenCalled();
+      expect(mocks.message).not.toHaveBeenCalled();
+      expect(field().value).toBe(words);
+    } finally {
+      known();
+      gone();
+    }
+  },
+);
+
+test('files chosen by somebody else are not uploaded once their page was left', async () => {
+  let gone = confirmPerson('', 'human:deployment:alice');
+  let read!: () => void;
+  mocks.refetch.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        read = () => resolve({ isError: false, data: { records: [] } });
+      }),
+  );
+  mocks.upload.mockReset().mockResolvedValue([]);
+  const view = render(<TaskRoomComposer {...props} />);
+  attachScreenshot(
+    screen.getByRole('textbox', { name: 'Message the Task' }),
+    'paste',
+  );
+  await screen.findByRole('img', { name: 'screen.png' });
+  askInWords();
+  await waitFor(() => expect(mocks.refetch).toHaveBeenCalled());
+  view.unmount();
+  gone();
+  gone = confirmPerson('', 'human:deployment:bob');
+  try {
+    await act(async () => read());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(mocks.agent).not.toHaveBeenCalled();
+  } finally {
+    gone();
+  }
 });
 
 /** Comes back to the Task: a new box, with what Station's list says. */

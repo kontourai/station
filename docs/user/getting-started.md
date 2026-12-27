@@ -451,6 +451,40 @@ choose **Read saved copies**; **Back to workspace** keeps drafts and the existin
 outbox available. Reconnecting leaves the reader, verifies live access and uses
 server data. Local copies never enter the live transcript or authorize actions.
 
+### When a browser loses access
+
+If someone removes this browser's access, its open Station pages close and ask
+you to reconnect. The browser then clears what it saved from that Station:
+Project names, cached lists, offline copies and pane layouts. Other Stations and
+your own settings stay. If no page was open at the time, this happens the next
+time the browser opens that Station.
+
+Text you were typing to a Task or Project room does not come back when you
+reconnect. Station leaves it out of sight in that tab, kept for whoever was
+signed in, so the next person to sign in there never sees it. Close the tab to
+clear it.
+
+A chat draft keeps the words you typed, but anything you had quoted from that
+Station — terminal output with its folder, a comment on a change or part of an
+answer — is removed when its access is removed. A draft that was only such a
+quote goes with it. Files, chats and pull requests you picked into the text
+stay, with their paths and titles. The same goes for **Saved drafts**, which also
+keep the files you attached.
+
+If Station can't yet say whether this browser still has access, the page shows
+**Checking access** and nothing is cleared. When access still holds, the page
+comes back as it was. If the check takes more than a few seconds, choose **Try
+again**, or **Sign in** on a Station with accounts.
+
+If only your account was signed out, the page shows **Sign in again**. **Sign
+in** opens a new tab. Once you are signed in, return to the first tab: the page
+and anything you typed are still there.
+
+If someone else signs in to this browser, every open page of that Station
+reloads for them, whether or not it was asking for a sign-in. What you were
+typing to a Task or Project room stays in its tab for you. If you sign in again
+yourself, your other tabs stay as they are.
+
 After one successful web-worker installation on HTTPS or localhost, the app
 shell can load offline. An initial visit without any cached shell still needs a
 network connection. Only the local text reader bypasses live access verification;

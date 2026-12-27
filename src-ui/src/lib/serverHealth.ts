@@ -86,7 +86,8 @@ export function setStationHealthRouteResolver(
   healthRouteResolver = resolver;
 }
 
-async function healthFetch(
+/** An unauthenticated read over the route the active Station is reached by. */
+export async function healthFetch(
   url: string | URL,
   init?: RequestInit,
   brokerRoute?: BrokerRoute,

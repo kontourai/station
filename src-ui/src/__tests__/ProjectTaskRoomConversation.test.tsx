@@ -10,6 +10,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { askWhoIsHere } from '../lib/accessDoubt';
 
 const mocks = vi.hoisted(() => ({
   realGuard: false,
@@ -64,6 +65,19 @@ vi.mock('../contexts/ApiBaseContext', () => ({
     authorityKey: mocks.authorityKey,
     draftRecoveryKey: 'owner-partition',
     isCurrent: () => mocks.authorityCurrent,
+  }),
+}));
+vi.mock('../contexts/AuthorityPersistenceContext', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../contexts/AuthorityPersistenceContext')
+  >()),
+  useAuthorityPersistence: () => ({
+    status: 'verified',
+    namespace: 'ns',
+    observation: {
+      environmentId: 'env-1',
+      principal: { kind: 'human', id: 'human:local:operator' },
+    },
   }),
 }));
 vi.mock('../contexts/open-chats-store', () => ({
@@ -963,6 +977,39 @@ test('a pending reply cannot move or discard its thread before settlement', asyn
       }) as HTMLTextAreaElement
     ).value,
   ).toBe('');
+});
+
+test('a reply waits while it is open who is here', async () => {
+  mocks.records = [record(1, true)];
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Reply in thread' }));
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Reply to this agent' }),
+    { target: { value: 'Reply to Claude' } },
+  );
+  const known = askWhoIsHere();
+  fireEvent.click(screen.getByRole('button', { name: 'Send reply' }));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(mocks.continue).not.toHaveBeenCalled();
+  act(known);
+  await waitFor(() => expect(mocks.continue).toHaveBeenCalledOnce());
+});
+
+test('a waiting reply never goes out once its page is gone', async () => {
+  mocks.records = [record(1, true)];
+  const view = mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Reply in thread' }));
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Reply to this agent' }),
+    { target: { value: 'Reply to Claude' } },
+  );
+  const known = askWhoIsHere();
+  fireEvent.click(screen.getByRole('button', { name: 'Send reply' }));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  view.unmount();
+  act(known);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(mocks.continue).not.toHaveBeenCalled();
 });
 
 test('a dropped screenshot in an agent thread is sent as an attachment to that same session', async () => {

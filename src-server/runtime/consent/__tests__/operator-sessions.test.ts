@@ -8,6 +8,10 @@ import {
   PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
 } from '@kontourai/station-contracts';
 import {
+  WRITTEN_FOR_HEADER,
+  WRITTEN_FOR_SOMEBODY_ELSE_CODE,
+} from '@kontourai/station-contracts/application-session';
+import {
   DEFAULT_GRANT_PAIRING_SCOPE,
   DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY,
   PUBLIC_STATION_HANDSHAKE_PATH,
@@ -60,7 +64,9 @@ import {
 } from '../../../utils/internal-api-token.js';
 import type { Logger } from '../../../utils/logger.js';
 import { installAccountBoundDeviceGate } from '../../bootstrap/account-bound-device-gate.js';
+import { createOrchestrationRequestPrincipalResolver } from '../../bootstrap/orchestration-request-principal.js';
 import { configureRuntimeHttp } from '../../bootstrap/runtime-http.js';
+import { installWrittenForGuard } from '../../bootstrap/written-for-guard.js';
 import {
   configureDevicePairingHostRoutes,
   configureDevicePairingPublicRoutes,
@@ -308,8 +314,23 @@ async function build(
     identifyIngress: () => null,
     deploymentAuthentication: { service: accountAuthentication },
   });
+  // As the runtime does, with the one function that also names the person.
+  const resolveRequestPrincipal = createOrchestrationRequestPrincipalResolver({
+    environmentSecurityService: security,
+    deploymentAuthentication: accountAuthentication,
+  });
+  installWrittenForGuard(api as never, {
+    resolveRequestPrincipal,
+    accounts: accountAuthentication,
+  });
   api.use('/api/*', async (c, next) => {
     await next();
+    if (c.req.path === '/api/auth/authority')
+      try {
+        c.header('X-Fixture-Person', resolveRequestPrincipal(c).id);
+      } catch {
+        // Nobody to name.
+      }
     c.header(
       'X-Fixture-Local-Operator',
       String(isBoundRuntimeLocalOperator(c.req.raw)),
@@ -936,6 +957,10 @@ describe('operator sign-in and device-bound reads (#3257 S3)', () => {
     h.account.disabled = true;
     const response = await h.read(`${signed.cookie}; fixture_account=valid`);
     expect(response.status).toBe(401);
+    // Only the account ended, so the browser keeps what it saved.
+    expect(response.headers.get('X-Station-Authentication-Failure')).toBe(
+      'account',
+    );
     expect(await response.json()).toMatchObject({
       error: { code: 'account_authentication_invalid' },
     });
@@ -3698,6 +3723,94 @@ describe('allowed addresses (first-release 2.5)', () => {
     expect(removed.status).toBe(200);
     expect(addresses.origins()).toEqual([]);
     expect((await askToPair(h, NEW_APP)).status).toBe(403);
+  });
+
+  test('an open page that names its person keeps every passkey-session control', async () => {
+    const addresses = await store();
+    const h = await build({
+      allowedAddresses: addresses,
+      // May also write by itself, for the other half below.
+      firstScope: 'orchestration:read orchestration:operate',
+    });
+    const signed = await h.signIn();
+    const named = await h.read(signed.cookie, '/api/auth/authority');
+    const person = named.headers.get('X-Fixture-Person')!;
+    expect(person).toMatch(/^human:/);
+    const write = (
+      method: string,
+      path: string,
+      body?: unknown,
+      { cookie = signed.cookie, name = true } = {},
+    ) =>
+      h.api.request(path, {
+        method,
+        headers: {
+          cookie,
+          origin: APP,
+          'content-type': 'application/json',
+          ...(name ? { [WRITTEN_FOR_HEADER]: encodeURIComponent(person) } : {}),
+        },
+        ...(method === 'DELETE' ? {} : { body: JSON.stringify(body ?? {}) }),
+      });
+    const pending = () => {
+      const offer = h.pairing.createOffer({
+        endpoint: APP,
+        scope: 'orchestration:read',
+      });
+      return h.pairing.requestPairing({
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        deviceName: 'New browser',
+        source: 'pairing-code',
+        requesterPosition: 'unproven',
+      }).requestId;
+    };
+    const device = `/api/pairing/devices/${h.second.device.id}`;
+    for (const [status, method, path, body] of [
+      [202, 'POST', `/api/pairing/requests/${pending()}/confirm`, {}],
+      [200, 'DELETE', `/api/pairing/requests/${pending()}`],
+      [
+        202,
+        'POST',
+        `${device}/scope`,
+        {
+          scope: ['orchestration:read', 'orchestration:operate'],
+          expectedScope: h.second.device.scope,
+        },
+      ],
+      [202, 'DELETE', device],
+      [202, 'POST', '/api/pairing/allowed-addresses', { origin: NEW_APP }],
+    ] as const) {
+      const done = await write(method, path, body);
+      expect(done.status, `${method} ${path}`).toBe(status);
+    }
+    // The rest answer the same with a name as without one.
+    for (const [method, path, body] of [
+      ['POST', `${device}/name`, { name: 'Renamed' }],
+      ['POST', '/api/pairing/allowed-addresses/remove', { origin: NEW_APP }],
+      ['PUT', '/api/pairing/people/human:test:casey/group', { group: 'admin' }],
+      ['POST', '/api/pairing/people/human:test:casey/tokens', { name: 'CI' }],
+      ['DELETE', '/api/pairing/people/human:test:casey/tokens/token-id'],
+      ['POST', '/api/outside-agent/requests/request-id/approval', {}],
+      ['POST', '/api/outside-agent/requests/request-id/denial', {}],
+      ['POST', '/api/outside-agent/grants/grant-id/change', {}],
+      ['POST', '/api/outside-agent/grants/grant-id/revoke', {}],
+    ] as const) {
+      const answer = await write(method, path, body);
+      const before = await write(method, path, body, { name: false });
+      const text = await answer.text();
+      expect(text, path).not.toContain(WRITTEN_FOR_SOMEBODY_ELSE_CODE);
+      expect(answer.status, path).toBe(before.status);
+    }
+    // The same page's ordinary writes, with and without the session.
+    const audio = (cookie: string) =>
+      write('POST', '/api/transcription', {}, { cookie });
+    expect((await audio(signed.cookie)).status).toBe(200);
+    const account = await audio(`${signed.cookie}; fixture_account=session`);
+    expect(account.status).toBe(409);
+    expect(await account.json()).toMatchObject({
+      code: WRITTEN_FOR_SOMEBODY_ELSE_CODE,
+    });
   });
 
   test('an operator session adds nothing until the passkey confirms', async () => {

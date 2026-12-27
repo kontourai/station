@@ -223,6 +223,7 @@ describe('resolveRuntimeCorsOrigin', () => {
       'last-event-id, x-station-client-session, x-station-background-refresh, x-station-stream-epoch',
     ],
     ['PATCH', '/api/me/preferences', 'content-type, if-match'],
+    ['POST', '/api/orchestration/chat', 'content-type, x-station-written-for'],
   ])(
     'admits cross-origin %s %s request headers',
     async (method, path, requestedHeaders) => {

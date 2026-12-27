@@ -80,6 +80,7 @@ function createHarness(
     credentialValid?: () => boolean;
     deviceId?: string;
     aliasCredential?: string;
+    revokedCredential?: string;
   } = {},
 ) {
   const logger: Logger = {
@@ -117,6 +118,7 @@ function createHarness(
             return result;
           },
           current: (request: Request) => accounts.get(request),
+          setCallerAddress: () => {},
           admittedPrincipalSnapshot: () => undefined,
         }
       : undefined,
@@ -151,6 +153,8 @@ function createHarness(
       candidate === options.aliasCredential
         ? '11111111-1111-4111-8111-111111111111'
         : undefined,
+    recognizeRevokedCredential: (candidate: string) =>
+      candidate === options.revokedCredential,
     now: options.now ?? (() => Date.now()),
     maxFailures: options.maxFailures ?? 3,
     windowMs: options.windowMs ?? 60_000,
@@ -1137,6 +1141,80 @@ describe('central runtime HTTP security boundary', () => {
         )
       ).status,
     ).toBe(401);
+  });
+
+  describe('a credential this Station has revoked', () => {
+    const REVOKED = 'r'.repeat(43);
+    const SHARED_ADDRESS = '127.0.0.1';
+    const read = (
+      request: ReturnType<typeof createHarness>['request'],
+      credential: string,
+    ) =>
+      request(
+        '/api/projects',
+        { headers: { Authorization: `Bearer ${credential}` } },
+        SHARED_ADDRESS,
+      );
+    const statuses = async (
+      count: number,
+      send: () => Promise<Response>,
+    ): Promise<number[]> => {
+      const seen: number[] = [];
+      for (let index = 0; index < count; index += 1)
+        seen.push((await send()).status);
+      return seen;
+    };
+
+    it('neither spends nor meets the allowance shared by its address', async () => {
+      const { request } = createHarness({
+        now: () => 1_000,
+        maxFailures: 3,
+        revokedCredential: REVOKED,
+      });
+      expect(await statuses(20, () => read(request, REVOKED))).toEqual(
+        Array(20).fill(401),
+      );
+      // Failed credentials still get exactly the allowance they had.
+      expect(await statuses(5, () => read(request, 'unknown'))).toEqual([
+        401, 401, 401, 429, 429,
+      ]);
+      expect((await read(request, REVOKED)).status).toBe(401);
+    });
+
+    it('is bounded by itself, without touching anyone else at the address', async () => {
+      const { request } = createHarness({
+        now: () => 1_000,
+        maxFailures: 3,
+        revokedCredential: REVOKED,
+      });
+      const seen = await statuses(125, () => read(request, REVOKED));
+      expect(seen.filter((status) => status === 401)).toHaveLength(120);
+      expect(seen.slice(120)).toEqual(Array(5).fill(429));
+      expect((await read(request, CREDENTIAL)).status).toBe(200);
+      expect((await read(request, 'unknown')).status).toBe(401);
+      // Someone else's valid request does not hand it a new allowance.
+      expect((await read(request, REVOKED)).status).toBe(429);
+    });
+
+    it('gets the same answer and the same audit record as an unknown one', async () => {
+      const { auditRecords, request } = createHarness({
+        now: () => 1_000,
+        revokedCredential: REVOKED,
+      });
+      const describeResponse = async (response: Response) => ({
+        status: response.status,
+        headers: [...response.headers].sort(),
+        body: await response.text(),
+      });
+      const unknown = await describeResponse(
+        await read(request, 'u'.repeat(43)),
+      );
+      const revoked = await describeResponse(await read(request, REVOKED));
+      expect(revoked).toEqual(unknown);
+      expect(auditRecords).toHaveLength(2);
+      expect(auditRecords[1]).toEqual(auditRecords[0]);
+      expect(JSON.stringify(auditRecords)).not.toContain(REVOKED);
+    });
   });
 
   it('rate-limits repeated failures with a bounded fake clock', async () => {
