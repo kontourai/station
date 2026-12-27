@@ -99,6 +99,60 @@ describe('useConnectionStatus', () => {
     ).toEqual([]);
   });
 
+  describe('a Station with two addresses', () => {
+    const OLD = 'https://old.example.test';
+    const NEW = 'https://new.example.test';
+    function twoAddresses() {
+      const store = storeWithUrl(OLD);
+      const { id } = store.getActive()!;
+      store.reconcileHandshake(id, {
+        environmentId: 'environment-1',
+        authentication: { scheme: 'bearer', protocolVersion: 1 },
+      });
+      store.addRoute(id, NEW);
+      const idOf = (url: string) =>
+        store.getActive()!.endpoints.find((item) => item.url === url)!.id;
+      return { store, id, idOf };
+    }
+
+    it('stays at the one a person chose when the check of the old one answers afterwards', async () => {
+      const { store, id, idOf } = twoAddresses();
+      const answers: Array<{ url: string; answer: () => void }> = [];
+      const checkHealth = vi.fn(
+        (url: string) =>
+          new Promise<ConnectionHealthCheckResult>((resolve) => {
+            answers.push({ url, answer: () => resolve({ ok: true }) });
+          }),
+      );
+      const { result } = renderHook(
+        () => useConnectionStatus({ checkHealth, pollInterval: POLL }),
+        { wrapper: wrapper(store) },
+      );
+      await waitFor(() => expect(answers).toHaveLength(1));
+      expect(answers[0].url).toBe(OLD);
+
+      act(() => void store.selectEndpoint(id, idOf(NEW)));
+      await act(async () => answers[0].answer());
+      await waitFor(() => expect(result.current.status).toBe('connected'));
+
+      expect(store.getActive()?.url).toBe(NEW);
+      // The next check goes to the chosen one.
+      await waitFor(() => expect(answers).toHaveLength(2));
+      expect(answers[1].url).toBe(NEW);
+    });
+
+    it('still goes over to the other one by itself when the one in use is gone', async () => {
+      const { store } = twoAddresses();
+      const checkHealth = vi.fn(async (url: string) => url === NEW);
+      renderHook(
+        () => useConnectionStatus({ checkHealth, pollInterval: 60_000 }),
+        { wrapper: wrapper(store) },
+      );
+      await waitFor(() => expect(store.getActive()?.url).toBe(NEW));
+      expect(checkHealth.mock.calls.map(([url]) => url)).toEqual([OLD, NEW]);
+    });
+  });
+
   it('does not turn a clean native no-connection state into an invalid address', async () => {
     const checkHealth = vi.fn();
     const emptyStore = new ConnectionStore({ storage: memoryAdapter() });

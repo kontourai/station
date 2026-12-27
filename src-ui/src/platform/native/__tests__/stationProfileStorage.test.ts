@@ -1317,6 +1317,10 @@ describe('NativeStationProfileStorage', () => {
     connections.recordEndpointSuccess(
       'station-profile:kontour',
       'https://kontour.example.test',
+      undefined,
+      undefined,
+      undefined,
+      connections.getActive()?.selectedEndpointId,
     );
     expect(connections.getActive()?.url).toBe('https://kontour.example.test');
     expect(
