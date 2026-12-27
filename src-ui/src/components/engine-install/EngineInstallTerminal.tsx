@@ -161,7 +161,9 @@ function ScopedInstaller({
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
   /** The installation this page has seen at work, by its number. */
-  const watched = useRef<string | null>(null);
+  const [watched, setWatched] = useState<string>();
+  /** The one whose good end has been passed on. */
+  const [passedOn, setPassedOn] = useState<string>();
   const view = query.data;
   // It is over: what it printed is read once more, and until that is here the
   // page still has the reading from before.
@@ -170,7 +172,7 @@ function ScopedInstaller({
   if (end.current.over !== over) end.current = { over, at: Date.now() };
   const isSettling =
     over !== undefined &&
-    over === watched.current &&
+    over === watched &&
     query.dataUpdatedAt < end.current.at;
   const atWork = running || isSettling;
   // What the record is about has this terminal or none; another one is of an
@@ -206,12 +208,14 @@ function ScopedInstaller({
     return () => onRunningChange?.(false);
   }, [query.isPending, atWork, onRunningChange]);
   useEffect(() => {
-    if (running && record) watched.current = record.number;
-    if (finishedWell && over !== undefined && watched.current === over) {
-      watched.current = null;
-      onFinished?.();
-    }
-  }, [running, record, over, finishedWell, onFinished]);
+    if (running) setWatched(record?.number);
+  }, [running, record?.number]);
+  const isNews = over !== undefined && over === watched && over !== passedOn;
+  useEffect(() => {
+    if (!finishedWell || !isNews) return;
+    setPassedOn(over);
+    onFinished?.();
+  }, [finishedWell, isNews, over, onFinished]);
   const attempt = Boolean(lookup) && finishedWell && installNeeded;
   useInstallStepMode(
     !query.isError && (atWork || attempt) ? 'managed' : 'offer',
@@ -257,10 +261,7 @@ function ScopedInstaller({
   // look for it has ended the line says so, and only then the notice: a
   // program that is found never sees it flash by. Nothing in this derivation
   // waits on an effect, so there is no frame between the exit and the line.
-  const looking =
-    attempt &&
-    (lookup?.looking === true ||
-      (over !== undefined && watched.current === over));
+  const looking = attempt && (lookup?.looking === true || isNews);
   const couldNotCheck = attempt && !looking && lookup?.couldNotCheck === true;
   const notFound = attempt && !looking && !couldNotCheck;
 
