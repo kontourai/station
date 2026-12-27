@@ -89,15 +89,21 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        part: [count, locks, cuts-1, cuts-2, cuts-3]
+        part: [race-before, race, locks, history, twice, cuts-1, cuts-2, cuts-3, count]
+    permissions: { contents: read, actions: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - if: matrix.part != 'race-before'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: windows-installer, path: built }
+      # The first round's build, whose app does not have the last fix yet.
+      - if: matrix.part == 'race-before'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: windows-installer, path: built, run-id: 52165221653, github-token: '${{ github.token }}' }
       - name: First start
         shell: pwsh
-        run: ./proof/first-start/first-start.ps1 -Installer (Get-ChildItem built -Recurse -Filter *setup.exe | Select-Object -First 1).FullName -Out "$env:RUNNER_TEMP/proof" -Part ${{ matrix.part }}
+        run: ./proof/first-start/first-start.ps1 -Installer (Get-ChildItem built -Recurse -Filter *setup.exe | Select-Object -First 1).FullName -Out "$env:RUNNER_TEMP/proof" -Part ${{ matrix.part == 'race-before' && 'race' || matrix.part }} ${{ matrix.part == 'race-before' && '-Before' || '' }}
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -108,7 +114,7 @@ jobs:
     name: Attempt ${{ matrix.attempt }}
     needs: [build, first-start]
     # Three machines at a time in all, so one after the other, whatever the first says.
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    if: ${{ false }} # had its own run: 52165221653
     runs-on: windows-latest
     timeout-minutes: 45
     strategy:

@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Installer,[Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][ValidateSet('count','locks','cuts-1','cuts-2','cuts-3')][string]$Part)
+param([Parameter(Mandatory)][string]$Installer,[Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][ValidateSet('count','locks','cuts-1','cuts-2','cuts-3','race','history','twice')][string]$Part,[switch]$Before)
 # Does Station's very first start survive a hard end at any moment, and how often does it start PowerShell? Disposable machine only: it removes
 # every Station Nightly file of this user between tries.
 $ErrorActionPreference='Stop'
@@ -70,6 +70,41 @@ try {
       Expect ($list.Count -gt 0) 'the count sees something'
       $rows.Add([ordered]@{ start=$what; readyAfter=$sec; untilReady=$before; all=$list })
     }
+  }
+  elseif ($Part -eq 'race') {
+    # The folder exists because an earlier start had to wait. The app's own lock in config/ must not look like a lost list.
+    # -Before: the build without the fix, where it does. How often says how sure the green one is.
+    $missing=0; $ready=0; $tries=0
+    function Outcome([string]$what) { $script:tries++; $c=[Diagnostics.Stopwatch]::StartNew(); $said=$null; $ok=$false
+      while($c.Elapsed.TotalSeconds -lt 120){ if(Ready){ $ok=$true; break }; $said=@(Said | Where-Object { $_ -match 'connection list is missing' })[0]; if($said){ break }; Start-Sleep -Milliseconds 300 }
+      if($said){ $script:missing++ } elseif($ok){ $script:ready++ }; Write-Host "try $script:tries, ${what}: $(if($said){'says that the list is missing'}elseif($ok){"ready after $([int]$c.Elapsed.TotalSeconds) s"}else{'neither'}) $(Why)"
+      if($said -and $script:missing -eq 1){ Shot 'race-missing' } }
+    $script:tries=0; $script:missing=0; $script:ready=0
+    for($i=0;$i -lt 8;$i++){ Fresh; [IO.File]::WriteAllBytes($genesisLock,[byte[]]@()); icacls $genesisLock /setowner 'NT AUTHORITY\SYSTEM' | Out-Null; (Get-Item $genesisLock -Force).LastWriteTime=(Get-Date).AddMinutes(-6)
+      Start-Process $app.FullName | Out-Null; $c=[Diagnostics.Stopwatch]::StartNew(); while($c.Elapsed.TotalSeconds -lt 60 -and -not @(Said).Count){ Start-Sleep -Milliseconds 300 }; StopOurs; Remove-Item $genesisLock -Force
+      Start-Process $app.FullName | Out-Null; Outcome 'after deleting the lock' }
+    for($i=0;$i -lt 2;$i++){ Fresh; [IO.File]::WriteAllBytes($genesisLock,[byte[]]@()); (Get-Item $genesisLock -Force).LastWriteTime=(Get-Date).AddSeconds(-255); Start-Process $app.FullName | Out-Null; Outcome 'after a young lock' }
+    $rows.Add([ordered]@{ before=[bool]$Before; tries=$script:tries; missing=$script:missing; ready=$script:ready }); Write-Host "list missing in $($script:missing) of $($script:tries), ready in $($script:ready)"
+    if($Before){ Expect ($script:missing -gt 0) "without the fix it says so $($script:missing) times of $($script:tries)" } else { Expect ($script:ready -eq $script:tries) "with the fix it is ready $($script:ready) times of $($script:tries)" }
+  }
+  elseif ($Part -eq 'history') {
+    # Real history whose list is gone: exactly one lock must not turn that into a new start.
+    foreach($case in 'with its marker','without its marker','only an unknown file'){
+      Fresh
+      if($case -eq 'only an unknown file'){ New-Item -ItemType Directory -Force (Join-Path $root 'config') | Out-Null; Set-Content (Join-Path $root 'config\mine.txt') 'mine' }
+      else { Start-Process $app.FullName | Out-Null; Expect ([bool](WaitReady)) "${case}: a real home"; StopOurs; Get-ChildItem (Join-Path $root 'config') -Force -Filter 'profiles.*' | Remove-Item -Force; if($case -eq 'without its marker'){ Remove-Item (Join-Path $root '.station-profile-store-v1') -Force } }
+      [IO.File]::WriteAllText($listLock,'{}'); $kept={ @(Get-ChildItem $root -Recurse -Force -File | Where-Object { $_.Name -match 'environment\.json|\.key$|\.sqlite$|\.db$|mine\.txt|local-grant' } | ForEach-Object { "$($_.FullName) $($_.Length)" }) }; $before=& $kept
+      Start-Process $app.FullName | Out-Null; $said=$null; $c=[Diagnostics.Stopwatch]::StartNew(); while($c.Elapsed.TotalSeconds -lt 90 -and -not $said){ $said=@(Said | Where-Object { $_ -match 'connection list is missing|without a compatible' })[0]; Start-Sleep -Milliseconds 300 }
+      Shot "history-$($case -replace ' ','-')"; Expect ([bool]$said) "${case}: it still says so: $said $(if(-not $said){Why})"; StopOurs
+      Expect (-not (Test-Path (Join-Path $root 'config\profiles.json'))) "${case}: no new list was made"; Expect (@(Compare-Object @($before) @(& $kept)).Count -eq 0) "${case}: $(@($before).Count) files of the history are untouched"
+      $rows.Add([ordered]@{ history=$case; said=$said; files=@($before).Count })
+    }
+  }
+  elseif ($Part -eq 'twice') {
+    for($i=1;$i -le 5;$i++){ Fresh; Start-Process $app.FullName | Out-Null; if($i -gt 2){ Start-Sleep -Milliseconds (400*($i-2)) }; Start-Process $app.FullName | Out-Null
+      $sec=WaitReady; Start-Sleep 6; $n=(Apps).Count; $servers=(Servers).Count; $said=@(Said) -join ' ## '; Expect ([bool]$sec -and $n -eq 1 -and $servers -eq 1 -and -not $said) "opened twice, try ${i}: ready after $sec s, app $n times, server $servers times $said"
+      $rows.Add([ordered]@{ twice=$i; readyAfter=$sec; apps=$n; servers=$servers }) }
+    Shot 'twice'
   }
   elseif ($Part -eq 'locks') {
     $old={ param($path,[int]$minutes) New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null; [IO.File]::WriteAllBytes($path,[byte[]]@()); (Get-Item $path -Force).LastWriteTime=(Get-Date).AddMinutes(-$minutes) }
