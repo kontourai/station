@@ -1,4 +1,3 @@
-import { deriveTaskLane } from '@kontourai/station-contracts/task-lane';
 import {
   deriveTaskOverviewPlacement,
   partitionTaskOverview,
@@ -9,12 +8,7 @@ import type {
   OrchestrationSessionSummary,
   TaskListRecord,
 } from '@kontourai/station-sdk';
-import {
-  currentExecution,
-  sessionsByChat,
-  sharedChats,
-  taskChatWork,
-} from './task-run-session';
+import { deriveTaskListActivity } from './task-list-activity';
 
 /**
  * The Project Overview's groups (#5064) from the Tasks board's own read
@@ -71,25 +65,11 @@ export function projectWaitingOnYouCounts({
   sessions: readonly OrchestrationSessionSummary[];
   sessionsKnown: boolean;
 }): ReadonlyMap<string, number> {
-  const sessionsById = new Map(
-    sessions.map((session) => [session.threadId, session]),
-  );
-  const chats = sessionsByChat(sessions);
   const counts = new Map<string, number>();
-  for (const task of tasks) {
-    const sessionId = task.sessionId?.trim();
-    const derivation = deriveTaskLane({
-      task,
-      session: sessionId
-        ? sessionsKnown
-          ? currentExecution(sessionsById, sessionId)
-          : 'unreadable'
-        : undefined,
-      pullRequests: undefined,
-      chatWork: sessionsKnown
-        ? taskChatWork(task, sessionsById, chats, sharedChats(tasks))
-        : undefined,
-    });
+  for (const { task, derivation } of deriveTaskListActivity(
+    tasks,
+    sessionsKnown ? sessions : undefined,
+  )) {
     if (derivation.waitingOnYou)
       counts.set(task.projectId, (counts.get(task.projectId) ?? 0) + 1);
   }

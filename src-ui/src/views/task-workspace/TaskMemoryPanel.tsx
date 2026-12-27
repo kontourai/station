@@ -11,6 +11,7 @@ import {
   type TaskRecordKind,
   type TaskSummaryRevision,
   taskMemoryRefusalMessage,
+  taskQuestionTarget,
   taskSummaryRefusal,
 } from '@kontourai/station-contracts/task-memory';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
@@ -36,13 +37,17 @@ import {
 } from 'react';
 import { Button } from '../../components/Button';
 import { sessionAgentLabel } from '../../components/session-detail/sessionDetailPresentation';
-import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import {
+  AttachedNotice,
+  Empty,
+  ErrorState,
+  SkeletonList,
+} from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { errorText } from '../../utils/errorText';
 import { absoluteTime, relativeTime } from '../../utils/relativeTime';
-import { taskQuestionTarget } from '../home/work-facts';
 import { AutomationStepChoices } from './AutomationStepChoices';
 
 const LIVE_SECTIONS: ReadonlyArray<{
@@ -98,6 +103,24 @@ export function TaskMemoryPanel({
             taskQuestionTarget(target.createdAt, record) === target.question,
         )
       : undefined;
+  // Answering adds one version to the question the link names.
+  const answered =
+    target !== undefined &&
+    records.some(
+      (record) =>
+        record.kind === 'question' &&
+        record.state === 'answered' &&
+        taskQuestionTarget(target.createdAt, {
+          key: record.key,
+          version: record.version - 1,
+        }) === target.question,
+    );
+  const gone =
+    target !== undefined &&
+    memory.data !== undefined &&
+    !memory.isFetching &&
+    !memory.error &&
+    !selected;
   const history = records.filter((record) => !isLiveTaskRecord(record));
   const authors = useMemo(() => ({ sessions, agents }), [sessions, agents]);
   return (
@@ -112,10 +135,24 @@ export function TaskMemoryPanel({
             <h3 id={titleId} className="task-workspace__section-title">
               Task memory
             </h3>
-            <p>
-              What agents and people decided, asked and ruled out in this Task.
-              Every earlier version is kept.
-            </p>
+            <AttachedNotice
+              notice={
+                !gone
+                  ? null
+                  : answered
+                    ? { tone: 'success', text: 'This question is answered.' }
+                    : {
+                        tone: 'info',
+                        text: 'That question changed or closed.',
+                        detail: 'Check the current questions below.',
+                      }
+              }
+            >
+              <p>
+                What agents and people decided, asked and ruled out in this
+                Task. Every earlier version is kept.
+              </p>
+            </AttachedNotice>
           </div>
         </div>
         {memory.isLoading ? (
@@ -131,12 +168,6 @@ export function TaskMemoryPanel({
           />
         ) : (
           <>
-            {target && !memory.isFetching && !selected && (
-              <p role="status">
-                That question changed or closed. Check the current questions
-                below.
-              </p>
-            )}
             <TaskSummaryBlock taskId={taskId} summary={memory.data.summary} />
             <div className="task-memory__sections">
               {LIVE_SECTIONS.map((section) => (

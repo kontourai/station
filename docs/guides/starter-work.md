@@ -28,10 +28,11 @@ See the [application walkthrough](../learn/walkthroughs.md#projects-and-tasks) f
 
 ## Start Your First Task
 
-Open a Project to create a Task. General **New Task** entry points
-[shape an idea in chat](../reference/station-docs.md#tasks-and-the-task-workspace)
-and wait for proposal acceptance without dispatching implementation work.
-New Task expands the Chat dock, or shows Chat in the center of a Coding layout.
+Choose **New task** from the Project sidebar menu or the Tasks tab. A title
+is enough to **Create** a Task. Choose **More** to add a Plan, select a Project
+agent or [plan in chat](../reference/station-docs.md#tasks-and-the-task-workspace).
+**Plan in chat** expands the Chat dock or shows Chat in the center of a Coding layout.
+The chat waits for proposal acceptance before creating a Task.
 While Chat is opening for a request, Station keeps that first request and
 asks you to retry a different Task request once Chat opens.
 Existing guided Starter links retain their focused title entry and saved launch

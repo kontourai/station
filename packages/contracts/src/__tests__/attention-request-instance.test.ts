@@ -36,6 +36,17 @@ const fixtures = {
     },
     key: 'automation-stopped:job-1',
   },
+  // One per asking: the same question asked again is another request.
+  'task-question': {
+    item: {
+      ...row,
+      id: 'task-question:task:["created","tier",2]',
+      kind: 'task-question',
+      source: { taskId: 'task', key: 'tier', version: 2 },
+      openHref: '/tasks/task',
+    },
+    key: 'task-question:task:["created","tier",2]',
+  },
   review_pending: {
     item: {
       ...row,

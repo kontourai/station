@@ -490,6 +490,7 @@ function AttentionAction({
     case 'setup-incomplete':
       return <OpenModelConnectionsLink href={item.openHref} />;
     case 'automation-stopped':
+    case 'task-question':
       return (
         <a
           className="notification-history__action"
@@ -501,7 +502,7 @@ function AttentionAction({
             onOpen?.();
           }}
         >
-          View automation
+          {item.kind === 'task-question' ? 'Answer' : 'View automation'}
         </a>
       );
     case 'pull-request-feedback':

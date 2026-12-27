@@ -11,6 +11,7 @@ import type {
   SessionFailureClassification,
 } from './provider-failure.js';
 import type { RequestOpenedEvent } from './runtime-events.js';
+import type { TaskStatus } from './task-graph.js';
 
 /** The exact canonical open event behind one actionable approval/permission. */
 export interface AttentionRequestReference {
@@ -121,6 +122,11 @@ export interface AttentionItemBase {
   createdAt: string;
   updatedAt: string;
   sessionId?: string;
+  /**
+   * The conversation `sessionId` runs in, only when its id is a different one.
+   * One conversation can have run in several Sessions, and it is one chat.
+   */
+  conversationId?: string;
   /**
    * Set when the user dismisses this current attention fact without deleting
    * any underlying activity. Presence means the user acknowledged THIS EXACT
@@ -748,7 +754,20 @@ export interface ToolRequestAttentionItem extends AttentionItemBase {
   openHref: string;
 }
 
+/**
+ * A question an agent left open on a Task, sent only to a person who may
+ * answer it. Read from the Task's memory on every read, so answering or
+ * retiring it anywhere takes it away. The id names one asking: a question
+ * asked again is a new item, which an earlier snooze doesn't hide.
+ */
+export interface TaskQuestionAttentionItem extends AttentionItemBase {
+  kind: 'task-question';
+  source: { taskId: string; key: string; version: number };
+  openHref: string;
+}
+
 export type AttentionItem =
+  | TaskQuestionAttentionItem
   | ToolRequestAttentionItem
   | AutomationStoppedAttentionItem
   | ApprovalAttentionItem
@@ -822,6 +841,8 @@ export const DECISION_RESOLVED_ATTENTION_KINDS: ReadonlySet<
   'tool-request',
   // Resolved at the automation: moved, changed or paused.
   'automation-stopped',
+  // Resolved by its answer.
+  'task-question',
 ]);
 
 /**
@@ -890,6 +911,7 @@ const NEEDS_YOU_BY_KIND = {
   approval: true,
   'tool-request': true,
   'automation-stopped': true,
+  'task-question': true,
   needs_input: true,
   'device-pairing': true,
   'proposed-change': true,
@@ -939,6 +961,115 @@ export function attentionProjectCounts(
     counts.set(item.projectSlug, (counts.get(item.projectSlug) ?? 0) + 1);
   }
   return counts;
+}
+
+/** The parts of an attention read that say what needs the reader. */
+export type NeedsYouRead = Pick<AttentionProjection, 'items'> &
+  Partial<
+    Pick<AttentionProjection, 'needsYouCount' | 'needsYouCountByProject'>
+  >;
+
+/**
+ * What needs the reader, from one attention read: the bell's number and
+ * everything that must agree with it. A surface that says "Needs you" asks
+ * this and nothing else. A Task that is blocked or ready for review, with
+ * nothing asked, is "waiting": it isn't in here.
+ */
+export interface NeedsYou {
+  /**
+   * `false` until a read arrived. The numbers are then 0 because nothing is
+   * known, so a surface must not say that nothing needs the reader.
+   */
+  known: boolean;
+  /** Open requests: the bell's number. */
+  requests: number;
+  /** Open requests by Project slug. A Project without one has no entry. */
+  requestsByProject: ReadonlyMap<string, number>;
+  /**
+   * How many chats have an open request, for a surface that leads to a list
+   * of chats. One chat can ask several things, and some requests have no chat
+   * (a device that wants to connect), so this differs from `requests`.
+   */
+  chats: number;
+  /**
+   * Open requests of one chat or Task, by the ids `isRequestOf` takes. 0 means
+   * it doesn't need the reader.
+   */
+  requestsOf(ids: Iterable<string | undefined>): number;
+  /**
+   * `chats`, among these chats and Tasks only: for the heading of a list that
+   * a filter narrows. For a list of everything the two are the same number. A
+   * Task and its own chat are one, a chat and its subagent's chat are two,
+   * whether or not a list folds them into one row.
+   */
+  chatsOf(ids: Iterable<string | undefined>): number;
+}
+
+/**
+ * Whether a request is one chat's or Task's. `ids` are its conversation and
+ * every Session it has run in, and for a Task also its own id. A question left
+ * on a Task belongs to the Task and not to its chat.
+ */
+export function isRequestOf(
+  request: AttentionItem,
+  ids: Iterable<string | undefined>,
+): boolean {
+  const names =
+    request.kind === 'task-question'
+      ? [request.source.taskId]
+      : [request.conversationId, request.sessionId];
+  for (const id of ids) if (id && names.includes(id)) return true;
+  return false;
+}
+
+/** What a request counts as in `chats`. Undefined when it has no chat or Task. */
+function requestChat(request: AttentionItem): string | undefined {
+  return (
+    request.conversationId ??
+    request.sessionId ??
+    (request.kind === 'task-question' ? request.source.taskId : undefined)
+  );
+}
+
+function countChats(requests: readonly AttentionItem[]): number {
+  return new Set(requests.flatMap((request) => requestChat(request) ?? []))
+    .size;
+}
+
+export function needsYou(read: NeedsYouRead | undefined): NeedsYou {
+  const open = (read?.items ?? []).filter(isNeedsYouAttentionItem);
+  const of = (ids: Iterable<string | undefined>) => {
+    const names = [...ids];
+    return open.filter((request) => isRequestOf(request, names));
+  };
+  return {
+    known: read !== undefined,
+    // The Station's own numbers win: older Stations don't send them.
+    requests: read?.needsYouCount ?? open.length,
+    requestsByProject: read?.needsYouCountByProject
+      ? new Map(Object.entries(read.needsYouCountByProject))
+      : attentionProjectCounts(open),
+    chats: countChats(open),
+    requestsOf: (ids) => of(ids).length,
+    chatsOf: (ids) => countChats(of(ids)),
+  };
+}
+
+/**
+ * Whether a Task is "waiting": blocked or ready for review, with nothing
+ * asked and nobody at work. With an open request (`NeedsYou.requestsOf`) it
+ * needs the reader, and while its agent runs it is working. A Task is only
+ * ever one of the three.
+ */
+export function isTaskWaiting(
+  status: TaskStatus,
+  { requests, running }: { requests: number; running: boolean },
+): boolean {
+  return (
+    requests === 0 &&
+    !running &&
+    (status === 'blocked' || status === 'review' || status === 'verification')
+  );
 }
 
 export type AttentionInputReplyContext =

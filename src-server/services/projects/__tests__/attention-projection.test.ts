@@ -1,7 +1,10 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { isAcknowledgeableAttentionKind } from '@kontourai/station-contracts/attention';
+import {
+  isAcknowledgeableAttentionKind,
+  needsYou,
+} from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
@@ -403,6 +406,36 @@ describe('AttentionProjectionService', () => {
         }),
       ]),
     });
+  });
+
+  test('two Sessions of one conversation count as two requests in one chat', async () => {
+    const { items } = await makeService({
+      sessions: [
+        baseSession({ threadId: 'first', lifecycleState: 'needs_input' }),
+        baseSession({
+          threadId: 'later',
+          conversationId: 'first',
+          lifecycleState: 'needs_input',
+        }),
+        baseSession({
+          threadId: 'paired',
+          conversationId: 'first',
+          lifecycleState: 'needs_input',
+          delegation: { taskId: 'task', environmentKind: 'peer' },
+        }),
+      ],
+    }).list();
+
+    expect(needsYou({ items })).toMatchObject({ requests: 3, chats: 2 });
+    expect(
+      items.map(({ sessionId, conversationId }) => [sessionId, conversationId]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['first', undefined],
+        ['later', 'first'],
+        ['paired', undefined],
+      ]),
+    );
   });
 
   test('filters closed approval notifications and routes project sessions to chat', async () => {

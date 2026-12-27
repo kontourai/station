@@ -2855,6 +2855,12 @@ uses the same viewer-scoped items and includes only Projects with pending
 decisions. Clients connected to older Stations can apply
 `isNeedsYouAttentionItem` to their scoped items to get missing counts.
 
+An item with a `sessionId` also carries `conversationId` when that Session's
+conversation has a different id, so several Sessions of one chat count as one
+chat. Clients read all of these through `needsYou`
+(`@kontourai/station-contracts/attention`): open requests, chats with an open
+request, and the open requests of one chat or Task.
+
 `POST /api/attention/:id/ack` acknowledges the server-derived current item
 version. Standing notices such as `setup-incomplete` and decision-resolved
 kinds such as `proposed-change` and `gate-review` refuse acknowledgement.
@@ -2925,6 +2931,14 @@ the two that used to be reachable only from `/review-queue`:
   `GET /api/survey-flow-reviews` serves. It carries no decision affordance:
   continuation runs through the review workbench
   (`POST /api/projects/:slug/flow/runs/:runId/reviews/continue`).
+
+`kind: 'task-question'` is a question an agent left open in a Task's memory. The
+title is the Task's and `body` the whole question; `openHref` opens the Task at
+it. A caller is sent it only when it is a person who may answer: whoever may
+write the Task's records, or for a question an automation run asked, the person
+that run names. A question a person wrote is not sent. The item goes when the
+question is answered or retired, or when the Task is done or canceled, and it
+can't be acknowledged. Asking again makes a new item.
 
 `kind: 'gate-exception'` also covers a Flow run no chat is bound to. Station
 reads the runs in each Project's folder and projects one item for every gate

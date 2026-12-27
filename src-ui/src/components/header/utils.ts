@@ -28,6 +28,7 @@ const SECTION_LABELS: Partial<Record<NavigationView['type'], string>> = {
   appearance: 'Appearance',
   profile: 'Profile',
   notifications: 'Inbox',
+  'all-work': 'All work',
 };
 
 /** Display label for a standalone section view, or null if it has none. */

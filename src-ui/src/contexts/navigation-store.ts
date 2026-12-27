@@ -1464,6 +1464,7 @@ class NavigationStore {
     projectSlug: string,
     layoutSlug: string,
     options?: {
+      newTask?: boolean;
       openFilePreviewIntent?: OpenFilePreviewIntent;
       /** The Files pane's own row write; absent for any other writer. */
       from?: 'pane';
@@ -1525,7 +1526,15 @@ class NavigationStore {
         }
         return;
       }
-      this.navigate(pathname, previewFields, options);
+      this.navigate(
+        pathname,
+        {
+          ...previewFields,
+          ...(options?.newTask &&
+            layoutSlug === 'tasks' && { compose: 'task', starter: null }),
+        },
+        options,
+      );
     } finally {
       this.nextPreviewIntentFrom = null;
     }

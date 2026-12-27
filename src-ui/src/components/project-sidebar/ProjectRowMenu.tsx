@@ -43,7 +43,7 @@ export function ProjectRowMenu({
     menu.current?.open();
   }, [request]);
 
-  const { navigate } = useNavigationActions();
+  const { navigate, setLayout } = useNavigationActions();
   const toast = useToast(true);
   const scope = useHostRequestAuthorityScope();
   const lifecycle = useProjectLifecycleMutation(project.slug, scope);
@@ -101,7 +101,7 @@ export function ProjectRowMenu({
       label: 'New task',
       onSelect: () => {
         onNavigate?.();
-        navigate(path, { compose: 'task' });
+        setLayout(project.slug, 'tasks', { newTask: true });
       },
     },
     {

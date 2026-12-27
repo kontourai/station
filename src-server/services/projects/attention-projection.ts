@@ -5,7 +5,6 @@ import {
   type AttentionProjection,
   type AttentionSourceUnavailable,
   type AutomationStoppedAttentionItem,
-  attentionProjectCounts,
   type DevicePairingAttentionItem,
   type GateExceptionAttentionItem,
   type GateReviewAttentionItem,
@@ -13,12 +12,14 @@ import {
   isNeedsYouAttentionItem,
   isPendingAttentionItem,
   isStandingAttentionKind,
+  needsYou,
   type PluginLifecycleProposalAttentionItem,
   type ProposedChangeAttentionItem,
   type PullRequestFeedbackAttentionItem,
   parseAttentionSnoozeUntil,
   type SessionFailedAttentionItem,
   type SetupIncompleteAttentionItem,
+  type TaskQuestionAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import {
   eventRequestInstance,
@@ -55,6 +56,11 @@ import {
   activityDeepLink,
   INBOX_PATH,
 } from '@kontourai/station-contracts/surface-deep-link';
+import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
+import {
+  type TaskMemoryRecord,
+  taskQuestionTarget,
+} from '@kontourai/station-contracts/task-memory';
 import {
   isHostedSessionReadAuthority,
   type SessionReadAuthority,
@@ -216,6 +222,19 @@ async function readableStoppedAutomations(
   }
 }
 
+/** None while Task memory can't be read, for the same reason. */
+async function readableTaskQuestions(
+  read: (() => Promise<readonly OpenTaskQuestion[]>) | undefined,
+): Promise<readonly OpenTaskQuestion[]> {
+  if (!read) return [];
+  try {
+    return await read();
+  } catch (error) {
+    logger.warn('Task questions could not be read for Needs you', { error });
+    return [];
+  }
+}
+
 function stoppedAutomationItem(
   stopped: StoppedAutomation,
 ): AutomationStoppedAttentionItem {
@@ -231,6 +250,33 @@ function stoppedAutomationItem(
       ...(stopped.jobId ? { jobId: stopped.jobId } : {}),
     },
     openHref: `/automations?job=${encodeURIComponent(stopped.jobName)}&run=${encodeURIComponent(stopped.runId)}`,
+  };
+}
+
+/** A question an agent left open on a Task, for a person who may answer it. */
+export interface OpenTaskQuestion {
+  task: Pick<TaskRecord, 'id' | 'title' | 'createdAt' | 'sessionId'>;
+  projectSlug?: string;
+  record: Pick<TaskMemoryRecord, 'key' | 'version' | 'text' | 'createdAt'>;
+}
+
+function taskQuestionItem({
+  task,
+  projectSlug,
+  record,
+}: OpenTaskQuestion): TaskQuestionAttentionItem {
+  const target = taskQuestionTarget(task.createdAt, record);
+  return {
+    id: `task-question:${task.id}:${target}`,
+    kind: 'task-question',
+    title: task.title,
+    body: record.text,
+    createdAt: record.createdAt,
+    updatedAt: record.createdAt,
+    ...(projectSlug ? { projectSlug } : {}),
+    ...(task.sessionId ? { sessionId: task.sessionId } : {}),
+    source: { taskId: task.id, key: record.key, version: record.version },
+    openHref: `/tasks/${encodeURIComponent(task.id)}?taskView=plan&taskQuestion=${encodeURIComponent(target)}`,
   };
 }
 
@@ -570,6 +616,7 @@ export class AttentionProjectionService {
        * none.
        */
       stoppedAutomations?: () => Promise<readonly StoppedAutomation[]>;
+      taskQuestions?: () => Promise<readonly OpenTaskQuestion[]>;
     },
   ): Promise<AttentionProjection> {
     const readAuthority = authority ?? this.defaultReadAuthority();
@@ -727,6 +774,9 @@ export class AttentionProjectionService {
       ...(await readableStoppedAutomations(viewer?.stoppedAutomations)).map(
         stoppedAutomationItem,
       ),
+      ...(await readableTaskQuestions(viewer?.taskQuestions)).map(
+        taskQuestionItem,
+      ),
       ...setupItems,
     ];
     // The inventory's key (`conversationAcknowledgementKey`), so a person's
@@ -751,8 +801,10 @@ export class AttentionProjectionService {
     const decorated = undecorated.map((item) => {
       const version = acknowledgements?.get(item.id);
       const snooze = snoozes?.get(item.id);
+      const conversationId = this.otherConversationId(item, sessionsById);
       return {
         ...item,
+        ...(conversationId ? { conversationId } : {}),
         ...(version && version >= item.updatedAt
           ? { acknowledgedAt: version }
           : {}),
@@ -769,17 +821,35 @@ export class AttentionProjectionService {
     // acknowledge-not-dismiss design for a kind with nothing to delete.
     const pendingCount = items.filter(isPendingAttentionItem).length;
     attentionProjectionResults.record(items.length);
+    const needs = needsYou({ items });
     return {
       items,
       pendingCount,
-      needsYouCount: items.filter(isNeedsYouAttentionItem).length,
-      needsYouCountByProject: Object.fromEntries(attentionProjectCounts(items)),
+      needsYouCount: needs.requests,
+      needsYouCountByProject: Object.fromEntries(needs.requestsByProject),
       // #2064 review (c): absent when the read covered everything, so a
       // consumer cannot mistake an empty array for "not reported".
       ...(gateReviews.unavailable.length > 0
         ? { unavailableSources: gateReviews.unavailable }
         : {}),
     };
+  }
+
+  /**
+   * The conversation behind an item's Session when its id is a different one.
+   * A task on a paired Station carries that Station's conversation id, which
+   * names nothing here.
+   */
+  private otherConversationId(
+    item: AttentionItem,
+    sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
+  ): string | undefined {
+    const session = item.sessionId && sessionsById.get(item.sessionId);
+    return session &&
+      session.delegation?.environmentKind !== 'peer' &&
+      session.conversationId !== item.sessionId
+      ? session.conversationId
+      : undefined;
   }
 
   private snoozeEnabled(): boolean {

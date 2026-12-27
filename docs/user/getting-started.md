@@ -866,12 +866,21 @@ Search to include older local chats. For results in one Project, choose
 **Search** in its view bar or tap **Search project** beside the tabs on a phone.
 When several pull requests are linked, the matching one appears first.
 
-On a personal Station, enable **Work map** in
-[Feature previews](settings.md#feature-previews). In a Project's Overview,
-open **Work map** and select a Task to see its subtasks. Choose **Open room**
-for the conversation or **Plan** for the goal and decisions. On narrow screens use
-**Back to list** to return to the same filters. On a Task, choose
-**⋯ › Work map** to open the map with that Task selected.
+Choose **All work** on Home or in command search to see open Tasks across
+Projects. **Needs you** shows Tasks with an open request for you in the
+bell. Those Tasks come first. Choose **Waiting** for blocked Tasks and
+Tasks ready for review when no agent is working and nobody has asked
+you to act. Search by title or filter by Project and state.
+**All states** includes done and canceled Tasks. The
+count includes every matching Task, even before you choose **Show more**.
+Select a title to open the Task. If you have no Tasks yet, **Choose a Project**
+opens the new Task form in the Project you select. If there are no Projects
+you can use, start with **New Project**.
+
+On a personal Station with the **Work map** preview enabled, **Follow-ups**
+on All work opens your saved reminders and linked work. Choose a Project
+first to use its saved grouping. Choose **Open room** for a Task’s
+conversation or **Plan** for the goal and decisions.
 
 Choose **Graph** to trace the selected item. Follow a parent or subtask to
 refocus the graph, open a linked conversation, or select a PR to review it
@@ -899,11 +908,11 @@ so they can include delivery delays.
   review when status is unavailable or old.
 - For a completed answer on the current Station, open **More answer actions**
   and choose **Keep follow-up**. For a chat on another Station, open that
-  Station first. You can also choose **Add follow-up** in the map. Review
+  Station first. You can also choose **Add follow-up** in **Follow-ups**. Review
   the next action before saving. The owner and resume text are private
   notes. Saving them does not assign work or send a message.
-- In the **Inbox**, open **Work map** for **Needs attention** across
-  Projects. Choose **Notifications** inside the map to opt into alerts or a
+- In **All work**, open **Follow-ups** with **All Projects** selected.
+  Choose **Notifications** to opt into alerts or a
   daily summary. Completed reminders remain in activity. Open the item under
   **All work** to edit or reopen one.
 
@@ -2012,7 +2021,15 @@ unavailable.
 
 ## Start Your First Task
 
-1. Open a Project and choose **New Task**. The normal chat composer opens in **New Task** mode, focused for your idea. Use its Project control or **Run settings** to change the Agent, Model or Approval settings.
+Open **Tasks** in a Project and choose **New task**, or choose **New task**
+from the Project’s sidebar menu. Enter a title and choose **Create**. This
+adds the Task to the list and leaves the title field ready for the next one.
+The agent waits until you start work. **More** lets you add a plan and
+choose from the Project’s agents. Folding these options keeps your changes.
+
+To work out the plan with an agent first, follow these steps.
+
+1. Choose **More** and **Plan in chat**. Review the draft before sending it. Use the chat’s Project control or **Run settings** to change the Agent, Model or Approval settings.
 2. Refine the idea in chat, or accept an immediate proposal for a clear one-liner.
 3. Choose **Create Task** on the proposal to keep its plan and link the chat, or **Not now** to go on without a Task. You stay in the chat; **Open Task** on the card leads to the Task. Accepting does not assign an Agent or start an execution Session. The Task lists the chat under **Chats**, where you can unlink it.
 4. To start work, [ask an agent inside the Task](#5-ask-an-agent-inside-the-task). You can choose a different Agent from the one that proposed it.

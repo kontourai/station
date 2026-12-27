@@ -60,7 +60,6 @@ import {
   attentionKindLabel,
   notificationCategoryLabel,
 } from '../utils/notificationLabels';
-import { LazyWorkMap } from '../views/work-follow-up/LazyWorkMap';
 import { NotificationInbox } from './NotificationInbox';
 import {
   EMPTY_NOTIFICATION_HISTORY_FILTERS,
@@ -112,7 +111,6 @@ export function NotificationsPage() {
   const mobile = useIsMobile();
   const inbox = useAttentionInbox();
   const flags = useSurfaceVisibilityFlags();
-  const workMap = flags.has('work-follow-up');
   const current = inbox.authority?.isCurrent();
   const snooze = useInboxSnooze();
   const completion = useInboxUpdateCompletion(inbox);
@@ -305,7 +303,6 @@ export function NotificationsPage() {
   if (current && flags.has('notification-inbox')) {
     return (
       <>
-        {workMap && <LazyWorkMap />}
         <NotificationInbox
           key={JSON.stringify([
             inbox.authority?.apiBase,
@@ -369,7 +366,6 @@ export function NotificationsPage() {
           <SettingsGlyph />
         </IconButton>
       </PageFrameActions>
-      {workMap && <LazyWorkMap />}
       <div
         className={`notifications-page__filter-row${mobile ? ' notifications-page__filter-row--mobile' : ''}`}
       >
@@ -514,14 +510,8 @@ export function NotificationsPage() {
                       showEmpty && !narrowed && !snoozedCount ? (
                         <Empty
                           variant="prominent"
-                          label={
-                            workMap ? 'No notifications' : 'Nothing needs you'
-                          }
-                          description={
-                            workMap
-                              ? 'No pending notifications or requests.'
-                              : INBOX_EMPTY_DESCRIPTION
-                          }
+                          label="Nothing needs you"
+                          description={INBOX_EMPTY_DESCRIPTION}
                         />
                       ) : undefined
                     }

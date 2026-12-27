@@ -1,0 +1,407 @@
+/** @vitest-environment jsdom */
+import type { NeedsYouRead } from '@kontourai/station-contracts/attention';
+import type { TaskListRecord } from '@kontourai/station-sdk';
+import { StationHttpError } from '@kontourai/station-sdk/client';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+import { PageFrame } from '../components/page-frame';
+import AllWorkPage from './AllWorkPage';
+
+const data = vi.hoisted(() => ({
+  tasks: [] as TaskListRecord[],
+  attention: { items: [] } as NeedsYouRead | undefined,
+  attentionError: null as Error | null,
+  previews: new Set<string>(),
+  error: null as Error | null,
+  refetch: vi.fn(),
+  navigate: vi.fn(),
+  setLayout: vi.fn(),
+}));
+
+vi.mock('../contexts/ApiBaseContext', async (load) => ({
+  ...(await load<typeof import('../contexts/ApiBaseContext')>()),
+  useHostRequestAuthorityScope: () => ({ isCurrent: () => true }),
+}));
+vi.mock('@kontourai/station-sdk', async (load) => ({
+  ...(await load<typeof import('@kontourai/station-sdk')>()),
+  useAttentionQuery: () => ({
+    data: data.attention,
+    error: data.attentionError,
+    refetch: data.refetch,
+  }),
+  useTasksQuery: () => ({
+    data: data.tasks,
+    error: data.error,
+    refetch: data.refetch,
+  }),
+  useOrchestrationSessionsQuery: () => ({
+    data: [
+      {
+        threadId: 'first',
+        currentSessionId: 'next',
+        assignedAgentSlug: 'writer',
+      },
+      {
+        threadId: 'next',
+        assignedAgentSlug: 'reviewer',
+        lifecycleState: 'completed',
+        provider: 'codex',
+      },
+      {
+        threadId: 'editing',
+        conversationId: 'draft',
+        assignedAgentSlug: 'writer',
+        lifecycleState: 'running',
+        hasActiveTurn: true,
+        provider: 'codex',
+      },
+    ],
+  }),
+}));
+vi.mock('../contexts/AgentsContext', () => ({
+  useAgents: () => [
+    { slug: 'writer', name: 'Writer' },
+    { slug: 'reviewer', name: 'Reviewer' },
+  ],
+}));
+vi.mock('../contexts/ProjectsContext', () => ({
+  useScopedProjectsQuery: () => ({
+    data: [
+      { id: 'project-a', slug: 'web', name: 'Website' },
+      { id: 'project-b', slug: 'app', name: 'Mobile app' },
+      { id: 'project-c', slug: 'docs', name: 'Docs', kind: 'member-project' },
+      {
+        id: 'project-d',
+        slug: 'archive',
+        name: 'Old site',
+        lifecycle: { state: 'paused', changedAt: '2026-12-20T10:00:00.000Z' },
+      },
+    ],
+  }),
+}));
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => data.previews,
+}));
+vi.mock('./work-follow-up/LazyWorkMap', () => ({
+  LazyWorkMap: ({
+    slug,
+    projectPicker,
+  }: {
+    slug?: string;
+    projectPicker?: import('react').ReactNode;
+  }) => (
+    <>
+      {projectPicker}
+      <span>Follow-ups for {slug ?? 'all'}</span>
+    </>
+  ),
+}));
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigation: () => ({
+    navigate: data.navigate,
+    setLayout: data.setLayout,
+    updateParams: (changes: Record<string, string | null>) => {
+      const url = new URL(location.href);
+      for (const [k, v] of Object.entries(changes)) {
+        if (v === null) url.searchParams.delete(k);
+        else url.searchParams.set(k, v);
+      }
+      history.replaceState({}, '', url);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    },
+  }),
+}));
+
+function task(
+  title: string,
+  status: TaskListRecord['status'] = 'todo',
+  projectId = 'web',
+): TaskListRecord {
+  return {
+    id: title,
+    projectId,
+    title,
+    description: '',
+    status,
+    priority: 'normal',
+    createdBy: 'user',
+    createdAt: '2026-12-20T10:00:00.000Z',
+    updatedAt: '2026-12-22T10:00:00.000Z',
+  };
+}
+
+afterEach(() => {
+  data.error = null;
+  data.attention = { items: [] };
+  data.attentionError = null;
+  data.previews.clear();
+  history.replaceState({}, '', '/');
+  vi.clearAllMocks();
+});
+
+test('open Tasks start with questions across Projects and each link opens that Task', () => {
+  data.attention = {
+    items: [
+      {
+        id: 'task-question:date',
+        kind: 'task-question',
+        title: 'Which day?',
+        createdAt: '2026-12-21T11:00:00.000Z',
+        updatedAt: '2026-12-21T11:00:00.000Z',
+        openHref: '/',
+        source: { taskId: 'Choose a date', key: 'date', version: 1 },
+      },
+    ],
+  };
+  data.tasks = [
+    task('Check links', 'blocked'),
+    task('Update icons', 'done'),
+    task('Remove banner', 'canceled'),
+    {
+      ...task('Choose a date', 'todo', 'app'),
+      updatedAt: '2026-12-21T11:00:00.000Z',
+    },
+  ];
+  render(<AllWorkPage />);
+  const links = screen.getAllByRole('link');
+  expect(links).toHaveLength(2);
+  expect(within(links[0]).getByText('Choose a date')).toBeTruthy();
+  expect(within(links[0]).getByText('Mobile app')).toBeTruthy();
+  expect(within(links[1]).getByText('Blocked')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Needs you/ }));
+  expect(screen.getAllByRole('link')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('link'));
+  expect(data.navigate).toHaveBeenCalledWith('/tasks/Choose%20a%20date');
+  fireEvent.click(screen.getByRole('button', { name: /Needs you/ }));
+  fireEvent.change(screen.getByLabelText('Task state'), {
+    target: { value: 'all' },
+  });
+  expect(screen.getAllByRole('link')).toHaveLength(4);
+  fireEvent.change(screen.getByLabelText('Project'), {
+    target: { value: 'app' },
+  });
+  expect(screen.getAllByRole('link')).toHaveLength(1);
+  expect(screen.getByText('Choose a date')).toBeTruthy();
+});
+
+test('Waiting excludes active chats and requests in a continued run, even when a Task is blocked', () => {
+  data.tasks = [
+    {
+      ...task('Run tests', 'blocked'),
+      workChatConversationIds: ['setup', 'draft'],
+    },
+    { ...task('Approve changes', 'blocked'), sessionId: 'first' },
+    { ...task('Read draft', 'review'), openQuestionCount: 1 },
+    task('Check links', 'blocked'),
+    task('Canceled', 'canceled'),
+  ];
+  const request = {
+    id: 'needs_input:next',
+    kind: 'needs_input',
+    title: 'Can I publish?',
+    createdAt: '2026-12-21T11:00:00.000Z',
+    updatedAt: '2026-12-21T11:00:00.000Z',
+    sessionId: 'next',
+    openHref: '/',
+    source: { threadId: 'next' },
+  } as const;
+  data.attention = { items: [request] };
+  const { rerender } = render(<AllWorkPage />);
+  fireEvent.change(screen.getByLabelText('Task state'), {
+    target: { value: 'waiting' },
+  });
+  expect(screen.getAllByRole('link')).toHaveLength(2);
+  expect(screen.getByText('Read draft')).toBeTruthy();
+  expect(screen.getByText('Check links')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Needs you' }));
+  expect(screen.getAllByRole('link')).toHaveLength(1);
+  expect(screen.getByText('Approve changes')).toBeTruthy();
+  expect(screen.queryByText('Read draft')).toBeNull();
+  data.attention = {
+    items: [{ ...request, snoozedUntil: '2027-01-01T00:00:00.000Z' }],
+  };
+  rerender(<AllWorkPage />);
+  expect(screen.getByText('No matching Tasks')).toBeTruthy();
+});
+
+test('a missing or refused request read cannot report an empty Needs you list', () => {
+  data.tasks = [task('Review costs', 'review')];
+  data.attention = undefined;
+  const { rerender } = render(<AllWorkPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Needs you' }));
+  expect(screen.queryByText('No matching Tasks')).toBeNull();
+  data.attention = { items: [] };
+  data.attentionError = new StationHttpError(403, 'Access denied');
+  rerender(<AllWorkPage />);
+  expect(screen.getByText('Couldn’t refresh requests')).toBeTruthy();
+  expect(screen.queryByText('No matching Tasks')).toBeNull();
+});
+
+test('300 Tasks are searched before paging, including older finished Tasks', () => {
+  data.tasks = Array.from({ length: 299 }, (_, i) => task(`Booking ${i}`));
+  data.tasks.push(task('Weekend refunds', 'done'));
+  render(
+    <PageFrame spec={{ title: 'All work' }} routeIdentity="all-work">
+      <AllWorkPage />
+    </PageFrame>,
+  );
+  const heading = screen.getByRole('heading', { name: 'All work' });
+  expect(heading.textContent).toContain('299');
+  expect(screen.getAllByRole('link')).toHaveLength(50);
+  fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+  expect(screen.getAllByRole('link')).toHaveLength(100);
+  fireEvent.change(screen.getByLabelText('Task state'), {
+    target: { value: 'all' },
+  });
+  expect(screen.getAllByRole('link')).toHaveLength(50);
+  fireEvent.change(screen.getByRole('searchbox'), {
+    target: { value: 'REFUNDS' },
+  });
+  expect(screen.getAllByRole('link')).toHaveLength(1);
+  expect(screen.getByText('Weekend refunds')).toBeTruthy();
+  expect(heading.textContent).toContain('All work 1');
+  fireEvent.change(screen.getByLabelText('Task state'), {
+    target: { value: 'todo' },
+  });
+  expect(heading.textContent).toContain('All work 0');
+  fireEvent.click(screen.getByRole('button', { name: 'Show all Tasks' }));
+  expect(screen.getAllByRole('link')).toHaveLength(50);
+});
+
+test('a failed Task read offers recovery instead of claiming no Tasks exist', () => {
+  data.tasks = [];
+  data.error = new Error('offline');
+  render(<AllWorkPage />);
+  expect(screen.queryByText('No Tasks yet')).toBeNull();
+  fireEvent.click(screen.getByRole('button'));
+  expect(data.refetch).toHaveBeenCalledOnce();
+});
+
+test('the current run names the reviewer, with the assigned agent on a Task question and no mark on unassigned work', () => {
+  data.tasks = [
+    {
+      ...task('Check totals', 'review', 'project-a'),
+      sessionId: 'first',
+      agentId: 'writer',
+    },
+    { ...task('Choose an address'), agentId: 'writer', openQuestionCount: 1 },
+    task('Update colors', 'todo', 'app'),
+  ];
+  render(<AllWorkPage />);
+  const review = screen.getByRole('link', { name: /Check totals/ });
+  expect(within(review).getByRole('img', { name: 'Reviewer' })).toBeTruthy();
+  expect(
+    within(screen.getByRole('link', { name: /Choose an address/ })).getByRole(
+      'img',
+      { name: 'Writer' },
+    ),
+  ).toBeTruthy();
+  expect(
+    within(screen.getByRole('link', { name: /Update colors/ })).queryByRole(
+      'img',
+    ),
+  ).toBeNull();
+  fireEvent.change(screen.getByLabelText('Project'), {
+    target: { value: 'web' },
+  });
+  expect(screen.getAllByRole('link')).toHaveLength(2);
+  expect(within(review).getByText('Website')).toBeTruthy();
+});
+
+test('a second chat identifies the working agent only while it belongs to one Task', () => {
+  const entry = {
+    ...task('Review draft', 'blocked'),
+    workChatConversationIds: ['first', 'draft'],
+  };
+  data.tasks = [entry];
+  const { rerender } = render(<AllWorkPage />);
+  const review = () =>
+    within(screen.getByRole('link', { name: /Review draft/ }));
+  expect(review().getByRole('img', { name: 'Writer' })).toBeTruthy();
+
+  data.attention = {
+    items: [
+      {
+        id: 'needs_input:editing',
+        kind: 'needs_input',
+        title: 'Use this headline?',
+        createdAt: '2026-12-21T11:00:00.000Z',
+        updatedAt: '2026-12-21T11:00:00.000Z',
+        sessionId: 'editing',
+        openHref: '/',
+        source: { threadId: 'editing' },
+      },
+    ],
+  };
+  rerender(<AllWorkPage />);
+  expect(review().getByText('Needs you')).toBeTruthy();
+  data.tasks = [
+    entry,
+    { ...task('Check sources'), workChatConversationIds: ['draft'] },
+  ];
+  rerender(<AllWorkPage />);
+  expect(review().getByText('Blocked')).toBeTruthy();
+  expect(review().queryByRole('img')).toBeNull();
+  expect(
+    within(screen.getByRole('link', { name: /Check sources/ })).queryByRole(
+      'img',
+    ),
+  ).toBeNull();
+});
+
+test('Choose a Project opens the empty Project’s Tasks with the new title ready', async () => {
+  data.tasks = [];
+  render(
+    <PageFrame spec={{ title: 'All work' }} routeIdentity="all-work">
+      <AllWorkPage />
+    </PageFrame>,
+  );
+  expect(
+    screen.getByRole('heading', { name: 'All work' }).textContent?.trim(),
+  ).toBe('All work');
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(screen.queryByRole('button', { name: /Needs you/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Choose a Project' }));
+  const website = await screen.findByRole('menuitem', { name: 'Website' });
+  expect(screen.getByRole('menuitem', { name: 'Mobile app' })).toBeTruthy();
+  expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+  fireEvent.click(website);
+  expect(data.setLayout).toHaveBeenCalledWith('web', 'tasks', {
+    newTask: true,
+  });
+});
+
+test('a Project with only finished Tasks still has all filters', () => {
+  data.tasks = [task('Old receipt', 'done')];
+  render(<AllWorkPage />);
+  expect(screen.getByText('No matching Tasks')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Task state'), {
+    target: { value: 'all' },
+  });
+  expect(screen.getByRole('link', { name: /Old receipt/ })).toBeTruthy();
+});
+
+test('saved follow-ups can be reached for a Project even when it has no Tasks', () => {
+  data.tasks = [];
+  const { rerender } = render(<AllWorkPage />);
+  expect(screen.getByText('No Tasks yet')).toBeTruthy();
+  expect(screen.queryByText(/Follow-ups for/)).toBeNull();
+  data.previews.add('work-follow-up');
+  rerender(<AllWorkPage />);
+  expect(screen.getByText('Follow-ups for all')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Project'), {
+    target: { value: 'app' },
+  });
+  expect(screen.getByText('Follow-ups for app')).toBeTruthy();
+});
+
+test('a refused refresh hides previously cached Task titles', () => {
+  data.tasks = [task('Private audit')];
+  const { rerender } = render(<AllWorkPage />);
+  expect(screen.getByText('Private audit')).toBeTruthy();
+  data.error = new StationHttpError(403, 'Access denied');
+  rerender(<AllWorkPage />);
+  expect(screen.queryByText('Private audit')).toBeNull();
+  expect(screen.getByText('Couldn’t load Tasks')).toBeTruthy();
+});

@@ -342,13 +342,11 @@ test('an empty inbox says Nothing needs you', () => {
   ).toBeTruthy();
 });
 
-test('the Work map preview stays available when the Inbox has no notifications', async () => {
+test('private follow-ups no longer change an empty Inbox', () => {
   previews = [{ id: 'work-follow-up', enabled: true }];
   mount();
-  const button = await screen.findByRole('button', { name: 'Work map' });
-  expect(button.getAttribute('aria-expanded')).toBe('false');
-  expect(screen.getByText('No notifications')).toBeTruthy();
-  expect(screen.queryByText('Nothing needs you')).toBeNull();
+  expect(screen.getByText('Nothing needs you')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Work map' })).toBeNull();
 });
 
 test('tabs All, Needs you and Snoozed replace category chips and dates', () => {
@@ -2291,6 +2289,30 @@ test('an automation that needs a decision is under Needs you, with its reason an
       .getByRole('link', { name: 'View automation' })
       .getAttribute('href'),
   ).toBe('/automations?job=opening-hours&run=run-1');
+  expect(needsYou.queryByRole('button', { name: /Mark done/ })).toBeNull();
+});
+
+test('a question an agent left on a Task opens at that question and cannot be marked done', () => {
+  const openHref = '/tasks/ferry?taskView=plan&taskQuestion=pier';
+  attention.items = [
+    {
+      id: 'task-question:ferry:pier',
+      kind: 'task-question',
+      title: 'Ferry times',
+      body: 'Which pier should the page name?',
+      createdAt: time,
+      updatedAt: time,
+      source: { taskId: 'ferry', key: 'pier', version: 1 },
+      openHref,
+    },
+  ];
+  mount();
+  const needsYou = within(screen.getByRole('region', { name: /^Needs you/ }));
+  expect(needsYou.getByText('Ferry times')).toBeTruthy();
+  expect(needsYou.getByText('Which pier should the page name?')).toBeTruthy();
+  expect(
+    needsYou.getByRole('link', { name: 'Answer' }).getAttribute('href'),
+  ).toBe(openHref);
   expect(needsYou.queryByRole('button', { name: /Mark done/ })).toBeNull();
 });
 

@@ -11,8 +11,12 @@ import {
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { ProjectSidebarRow } from '../components/project-sidebar/ProjectSidebarRow';
-import { NavigationProvider } from '../contexts/NavigationContext';
+import {
+  NavigationProvider,
+  navigationStore,
+} from '../contexts/NavigationContext';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
+import { flushHistoryTraversals } from './fixtures/history-traversals';
 
 const moveBy = vi.hoisted(() => vi.fn());
 const fixture = vi.hoisted(() => ({
@@ -40,8 +44,15 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
     return { mutateAsync: fixture.mutate };
   },
 }));
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  vi.useRealTimers();
+  await flushHistoryTraversals();
+  // The phone sheet restores its history entry. Keep the route store and URL
+  // together so that restore cannot dismiss the next test's Project actions.
+  if (window.location.pathname !== '/') {
+    navigationStore.navigate('/', undefined, { replace: true });
+  }
   _setApiBase('');
   vi.unstubAllGlobals();
   moveBy.mockReset();
@@ -49,7 +60,6 @@ afterEach(() => {
   fixture.scopeRead.mockClear();
   fixture.phone = false;
   fixture.current = true;
-  vi.useRealTimers();
 });
 
 function mount(member = false) {
@@ -122,6 +132,18 @@ test('right-click opens the operator actions in order and Move down calls the sh
   );
   fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }));
   expect(moveBy).toHaveBeenCalledWith(1);
+});
+
+test('New task opens the Project Tasks layout with the new form selected', async () => {
+  mount();
+  fireEvent.contextMenu(screen.getByRole('button', { name: 'Docs Site' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'New task' }));
+  await waitFor(() =>
+    expect(window.location.pathname).toBe('/projects/docs-site/layouts/tasks'),
+  );
+  expect(new URLSearchParams(window.location.search).get('compose')).toBe(
+    'task',
+  );
 });
 
 test('a member row has no actions button, context menu or long-press sheet', () => {
