@@ -60,7 +60,7 @@ export function NewProjectPlace({
       <p
         className={`new-project-modal__place${place.problem ? ' new-project-modal__place--problem' : ''}`}
         id={lineId}
-        role={place.problem ? 'alert' : undefined}
+        role={place.problem || place.taken ? 'status' : undefined}
       >
         {place.problem ? (
           <span>{PROBLEMS[place.problem]}</span>
