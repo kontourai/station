@@ -308,8 +308,9 @@ under its title and the lines under its answers read the same rule
 same list. A provider's own name wins; an offered name that only repeats the
 id is made readable (`scripted-long` is **Scripted Long**), and an id with a
 tag, such as `harbor-helper:latest`, stays as it is (`modelOptionLabel`).
-Where a list offers two of one connection that read alike, such as two routes
-to one model, each also shows its id (`modelListLabels`). A name
+Where a list offers two routes of one connection to one model, each also shows
+its route (**GLM 5.3 · zai**); two that differ in more than the route show their
+whole id (`modelListLabels`). A name
 that still does not fit ends in an ellipsis, never narrower than seven digit
 widths (about 52px, the width of "GLM-5.4"); a shorter name shows wherever it
 fits whole. Where less than that is left, the control is its marks

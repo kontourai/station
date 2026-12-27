@@ -152,17 +152,27 @@ describe('an offered name and the same id read alike', () => {
     expect(getUsageModelDisplayName([model], model.id)).toBe(expected);
   });
 
-  test('a list adds the id only to two of one connection that read alike', () => {
+  test('a list tells apart only two of one connection that read alike', () => {
     const zai = { ...offered('zai/glm', 'GLM'), providerId: 'code' };
     const other = { ...offered('open/glm', 'GLM'), providerId: 'code' };
     const elsewhere = { ...offered('glm', 'GLM'), providerId: 'shop' };
     const nameOf = modelListLabels([zai, other, elsewhere]);
     expect([zai, other, elsewhere].map(nameOf)).toEqual([
-      'GLM (zai/glm)',
-      'GLM (open/glm)',
+      'GLM · zai',
+      'GLM · open',
       'GLM',
     ]);
     expect(modelListLabels([zai, elsewhere])(zai)).toBe('GLM');
+    // More than the route differs, or there is none: the whole id says it.
+    for (const id of ['open/x-glm', 'open/glm:free', 'glm']) {
+      const twin = { ...offered(id, 'GLM'), providerId: 'code' };
+      expect([zai, twin].map(modelListLabels([zai, twin]))).toEqual([
+        'GLM (zai/glm)',
+        `GLM (${id})`,
+      ]);
+    }
+    const nested = { ...offered('open/z-ai/glm', 'GLM'), providerId: 'code' };
+    expect(modelListLabels([zai, nested])(nested)).toBe('GLM · open/z-ai');
   });
 
   test('a model no longer offered keeps the readable id everywhere', () => {

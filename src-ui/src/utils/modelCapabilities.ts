@@ -145,8 +145,9 @@ export function modelOptionLabel(
 /**
  * The names in a list to choose from, and in a field that shows the choice.
  * Two routes to one model have one name; where one connection offers both, each
- * also shows its id, or nobody could tell which one they pick. Models of
- * different connections need none: the lists that mix them name those.
+ * also shows its route ("GLM 5.3 · zai"), or nobody could tell which one they
+ * pick. Two that differ in more than the route show their whole id. Models of
+ * different connections need neither: the lists that mix them name those.
  */
 export function modelListLabels(
   offered: readonly SelectableModel[],
@@ -163,9 +164,13 @@ export function modelListLabels(
     ids.set(key(model), (ids.get(key(model)) ?? new Set()).add(model.id));
   return (model) => {
     const label = modelOptionLabel(model);
-    return (ids.get(key(model))?.size ?? 0) > 1
-      ? `${label} (${model.id})`
-      : label;
+    const alike = [...(ids.get(key(model)) ?? [])];
+    if (alike.length < 2) return label;
+    const route = model.id.slice(0, model.id.lastIndexOf('/') + 1);
+    const rest = model.id.slice(route.length);
+    return route && alike.every((id) => id.endsWith(`/${rest}`))
+      ? `${label} · ${route.slice(0, -1)}`
+      : `${label} (${model.id})`;
   };
 }
 

@@ -101,15 +101,15 @@ describe('ModelSelector', () => {
       <ModelSelector value="zai/glm-5.3" onChange={onChange} models={models} />,
     );
     const input = screen.getByRole<HTMLInputElement>('textbox');
-    expect(input.value).toBe('GLM 5.3 (zai/glm-5.3)');
+    expect(input.value).toBe('GLM 5.3 · zai');
     fireEvent.focus(input);
-    expect(screen.getByText('GLM 5.3 (openrouter/glm-5.3)')).toBeTruthy();
+    expect(screen.getByText('GLM 5.3 · openrouter')).toBeTruthy();
 
     fireEvent.change(input, { target: { value: 'openrouter/glm-5.3' } });
-    expect(screen.queryByText('GLM 5.3 (zai/glm-5.3)')).toBeNull();
+    expect(screen.queryByText('GLM 5.3 · zai')).toBeNull();
     // It is offered, so it is not also taken for an id the list lacks.
     expect(screen.queryByText(/^Use /)).toBeNull();
-    fireEvent.mouseDown(screen.getByText('GLM 5.3 (openrouter/glm-5.3)'));
+    fireEvent.mouseDown(screen.getByText('GLM 5.3 · openrouter'));
     expect(onChange).toHaveBeenCalledWith('openrouter/glm-5.3');
   });
 
