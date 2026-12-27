@@ -3565,8 +3565,12 @@ the message names the folder. Nothing is switched.
 holds them: staged or not, new, moved or deleted. Take `revision` and `paths`
 from `useCodingChangesQuery(location)`, whose answer is `{ diff, files,
 nested?, undrawn?, revision, patchError? }` compared with the last commit.
-`nested` lists repositories a commit leaves out. `undrawn` lists new files the
-patch does not contain: a possible secret, a link, or one that is too large.
+`nested` lists repositories a commit leaves out. `undrawn` lists the files the
+patch does not contain: a possible secret, a link, one that is too large, or
+whatever no longer fits. `undrawnReasons` says why, by path (`secret`, `link`,
+`large`, `full`, `closed`, `staged`, `unclear` or `changed`). `unnamed` counts
+changed files whose name is no text; nobody can choose them. `changing` means
+that files changed during every attempt to read: the patch may be a moment old.
 Say so beside the patch. `fetchCodingDiff` returns only a string, so it fails
 instead. When Station knows the files but cannot draw the patch, `patchError`
 says why, and the files can still be committed. Each file has its `path`,
