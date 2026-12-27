@@ -974,6 +974,51 @@ describe('an Agent that is not set up is never selected for you', () => {
     expect(asked.at(-1)).toBeUndefined();
   });
 
+  test('a saved default that cannot start stays in both boxes with what it needs, and nothing goes to the Agent that can', async () => {
+    state.config = { newChatDefault: { agent: 'muse', reason: 'chosen' } };
+    state.agents = [CLAUDE, MUSE];
+    const { dock, home, starts, dockSelect, cleanupListener } = renderBoth();
+    try {
+      for (const box of [screen.getByTestId('home'), dock()]) {
+        expect(agentChip(box).textContent).toContain('Muse Code');
+        await within(box).findByRole(
+          'region',
+          { name: 'Set up an engine' },
+          { timeout: 15_000 },
+        );
+      }
+      const form = home().getByRole('form', { name: 'Start work' });
+      const field = within(form).getByRole('textbox', {
+        name: 'What would you like done?',
+      });
+      fireEvent.change(field, { target: { value: 'Tidy the notes' } });
+      expect(
+        within(form).getByRole<HTMLButtonElement>('button', { name: 'Start' })
+          .disabled,
+      ).toBe(true);
+      fireEvent.keyDown(field, { key: 'Enter' });
+      expect(starts).toHaveLength(0);
+      expect(dockSelect).not.toHaveBeenCalled();
+    } finally {
+      cleanupListener();
+    }
+  }, 30_000);
+
+  test('a start that would use the saved default by itself opens the draft instead, with the message kept', async () => {
+    state.config = { newChatDefault: { agent: 'muse', reason: 'chosen' } };
+    state.agents = [CLAUDE, MUSE];
+    const ui = renderBoth(undefined, { only: 'dock', automatic: true });
+    const field = await within(ui.dock()).findByRole<HTMLTextAreaElement>(
+      'textbox',
+      {
+        name: 'What would you like done?',
+      },
+    );
+    expect(field.value).toBe('Keep this message');
+    expect(agentChip(ui.dock()).textContent).toContain('Muse Code');
+    expect(ui.dockSelect).not.toHaveBeenCalled();
+  });
+
   test('a stale default for new chats is passed over: no missing-Agent alert, and Start still prepares one', async () => {
     // #5401: the Station default names an Agent this Station no longer has,
     // and nothing can start. It must read as "nothing chosen", as with no

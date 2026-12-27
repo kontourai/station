@@ -653,6 +653,12 @@ export function NewChatModal({
   const draftAgent = start.agent;
   // Several engines are ready and nobody chose one: Start asks.
   const needsChoice = !draftAgent && defaultSelection?.needsChoice === true;
+  // A saved default stays selected while it can't start; nothing may start by
+  // itself then, on it or on another Agent.
+  const defaultCanStart = Boolean(
+    defaultSelection?.agent &&
+      agentRunnability(defaultSelection.agent).runnable,
+  );
   const promptLinkActions = usePromptLinkActions({
     prompt,
     context: selectedContext,
@@ -715,7 +721,7 @@ export function NewChatModal({
                   (resolveNewChatAgentEnable(agent) &&
                     agentFixRoute(agent) === 'enable')),
             )
-          : defaultSelection?.agent,
+          : defaultCanStart,
       ),
     onCancel: onClose,
     onLeave,
@@ -1720,6 +1726,13 @@ export function NewChatModal({
       else refusePinnedStart();
       return;
     }
+    if (defaultSelection?.defaultUpdating) return;
+    if (defaultSelection?.agent && !defaultCanStart) {
+      automaticStartAttempted.current = true;
+      // The draft names it, with what it needs and the button that helps.
+      setShowChatOptions(true);
+      return;
+    }
     const ready =
       defaultSelection?.agent ??
       // Several are ready, and this is the one the person just set up here.
@@ -1769,6 +1782,8 @@ export function NewChatModal({
     selectedProject,
     projectsLoaded,
     defaultSelection?.agent,
+    defaultCanStart,
+    defaultSelection?.defaultUpdating,
     defaultSelection?.needsChoice,
     preparedEngineId,
     flatList,
@@ -2186,6 +2201,7 @@ export function NewChatModal({
               !preparing &&
               !canEnableAgent &&
               !defaultSelection?.agent &&
+              !defaultSelection?.defaultUpdating &&
               !automaticStartAttempted.current) ? (
             <AutomaticEnginePreparation
               agents={scopedAgents}
@@ -2209,6 +2225,7 @@ export function NewChatModal({
           ) : preparing ||
             canEnableAgent ||
             defaultSelection?.agent ||
+            defaultSelection?.defaultUpdating ||
             automaticStartAttempted.current ? (
             <SkeletonList
               count={1}

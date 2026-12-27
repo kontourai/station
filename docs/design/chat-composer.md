@@ -1149,14 +1149,17 @@ layer replaces the personal default in **Permissions**
 message to the dock’s existing sender once; Home's Start hands the dock its
 exact chip selection, which the dock starts through the same path. Setup actions retain the draft
 through the authority-fenced return journey. A removed preference requires an
-explicit replacement. Only an Agent that can start is remembered or chosen by
-default: a remembered, recent or configured Agent that cannot start yields to
+explicit replacement. Only an Agent that can start is remembered: a remembered,
+recent or view-configured Agent that cannot start yields to
 the next one that can, then to the Station's
 [default for new chats](../reference/api.md#default-for-new-chats), then to the
 only engine that is ready; with several ready, none is chosen and **Start** opens
 the Agent menu instead, keeping the message. In a Project the remembered Agent is the
 one Station recorded for that person there, after the Project's default, so it is the
-same on every device. A default that cannot start or is not offered
+same on every device. A saved default, the Project's or the Station's, stays
+selected while it cannot start: the box shows it with what it needs and the button
+that helps, and no message goes to another Agent unless the person picks one. While
+Station updates its Agents, a start waits for the default. One that is not offered
 here is passed over. The menu tags that default's row **Default for new chats**.
 An engine's own row is folded away only when another of that engine's own
 Agents stands in for it, or when it cannot start beside an Agent someone wrote
