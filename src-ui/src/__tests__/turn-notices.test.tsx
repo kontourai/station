@@ -160,6 +160,20 @@ test('it waits while something is open, and its time waits with it', async () =>
   expect(cards()).toEqual([]);
 });
 
+test('what found no room for a minute goes silently, newer news stays', async () => {
+  const open = document.createElement('div');
+  open.setAttribute('aria-modal', 'true');
+  document.body.append(open);
+  ended('Old');
+  pass(40_000);
+  ended('New');
+  pass(21_000);
+  expect(cards()).toEqual([['Shop helper finished', 'New']]);
+  pass(40_000);
+  expect(cards()).toEqual([]);
+  open.remove();
+});
+
 test('it waits while a finger is on the top bar', () => {
   const bar = document.createElement('header');
   bar.className = 'app-toolbar';

@@ -251,12 +251,23 @@
 }
 
 @media (max-width: 640px) {
-  /* Over the top bar for its few seconds, never over the page's first control. */
+  /* Over the top bar for its few seconds, never over the page's first control.
+     Where a chat's own bar is at the top, with its title and Back, the notice
+     stands under that bar as every other one does: both properties are 0 or
+     unset without one, and the factor makes any depth count as whole. */
   :root
     .notification-container:has(
       > .toast-stack .toast-card.toast-card--turn
     ):not(:has(> .notification-approval-queue)) {
-    top: calc(var(--safe-top, 0px) + var(--k-space-1));
+    top: max(
+      var(--safe-top, 0px) +
+      var(--k-space-1),
+      min(
+        var(--notification-top),
+        (var(--notice-chat-bar-clearance, 0px) + var(--notice-chat-edge, 0px)) *
+        1000
+      )
+    );
     bottom: auto;
   }
   /* The chord hint is a keyboard's, and a phone has none. */

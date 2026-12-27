@@ -39,7 +39,7 @@ import { relativeTime } from '../../utils/relativeTime';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
-import { CheckGlyph, WarningGlyph } from '../icons/Glyph';
+import { CheckGlyph, CloseGlyph, WarningGlyph } from '../icons/Glyph';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import {
   focusRenderedApprovalCard,
@@ -568,7 +568,7 @@ function ToastCard({
                 dismissToast(notification.id);
               }}
             >
-              ×
+              <CloseGlyph />
             </button>
           )}
       </div>

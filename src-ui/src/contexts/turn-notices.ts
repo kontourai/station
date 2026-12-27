@@ -17,6 +17,8 @@ export const TURN_NOTICE_MS = { finished: 5000, failed: 8000 } as const;
  * again, so without an end a busy hour would keep it up forever.
  */
 export const TURN_NOTICE_MAX_MS = 10_000;
+/** One that found no room for a minute is old news. The Inbox has it. */
+export const TURN_NOTICE_WAIT_MS = 60_000;
 
 /**
  * What the one notice says. A single chat is told as itself, several as one

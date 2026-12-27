@@ -12,6 +12,7 @@ import {
 import {
   TURN_NOTICE_MAX_MS,
   TURN_NOTICE_MS,
+  TURN_NOTICE_WAIT_MS,
   type TurnNotice,
   turnNoticeContent,
 } from './turn-notices';
@@ -103,7 +104,7 @@ type Toast = {
   actionsMenuLabel?: string;
   onNavigate?: () => void;
   /** The chats a 'turn-activity' notice speaks for, newest first. */
-  turns?: TurnNotice[];
+  turns?: (TurnNotice & { at: number })[];
   /** Where several of them are listed. */
   openAll?: () => void;
   /** Opaque metadata from server-side notifications (e.g. navigateTo for cross-project routing) */
@@ -179,7 +180,29 @@ class ToastStore {
     this.notifyHistory();
   }
 
+  private waits = new Map<string, ReturnType<typeof setTimeout>>();
+
+  /** Lets go of the chats a notice has not been able to show for a minute. */
+  private watchWait(id: string) {
+    clearTimeout(this.waits.get(id));
+    this.waits.delete(id);
+    const toast = this.toasts.find((item) => item.id === id);
+    if (!toast?.turns || this.expirations.get(id)?.visible !== false) return;
+    const oldest = Math.min(...toast.turns.map(({ at }) => at));
+    this.waits.set(
+      id,
+      setTimeout(
+        () => {
+          this.keepTurns(id, ({ at }) => Date.now() - at < TURN_NOTICE_WAIT_MS);
+          this.watchWait(id);
+        },
+        Math.max(0, oldest + TURN_NOTICE_WAIT_MS - Date.now()),
+      ),
+    );
+  }
+
   private schedule(id: string) {
+    this.watchWait(id);
     const timer = this.timeouts.get(id);
     if (timer) clearTimeout(timer);
     this.timeouts.delete(id);
@@ -611,8 +634,9 @@ class ToastStore {
     },
   ) {
     const { failed, openAll = options.onNavigate, ...said } = options;
-    const turn: TurnNotice = {
+    const turn = {
       ...said,
+      at: Date.now(),
       message: stripAnsi(said.message),
       ...(said.detail ? { detail: stripAnsi(said.detail) } : {}),
     };
@@ -641,13 +665,20 @@ class ToastStore {
 
   /** Takes the chats the person has seen since out of the notices about them. */
   settleTurns(seen: (sessionId: string) => boolean) {
-    for (const toast of [...this.toasts]) {
-      if (!toast.turns || !toast.openAll) continue;
-      const left = toast.turns.filter(({ sessionId }) => !seen(sessionId));
-      if (left.length === toast.turns.length) continue;
-      if (left.length === 0) this.dismiss(toast.id);
-      else this.setTurns({ ...toast }, toast.openAll, left);
-    }
+    for (const toast of [...this.toasts])
+      this.keepTurns(toast.id, ({ sessionId }) => !seen(sessionId));
+  }
+
+  private keepTurns(
+    id: string,
+    keep: (turn: TurnNotice & { at: number }) => boolean,
+  ) {
+    const toast = this.toasts.find((item) => item.id === id);
+    if (!toast?.turns || !toast.openAll) return;
+    const left = toast.turns.filter(keep);
+    if (left.length === toast.turns.length) return;
+    if (left.length === 0) this.dismiss(id);
+    else this.setTurns({ ...toast }, toast.openAll, left);
   }
 
   /** Whether any notice still speaks for a chat (`settleTurns`). */
@@ -655,7 +686,11 @@ class ToastStore {
     return this.toasts.some((toast) => toast.turns);
   }
 
-  private setTurns(toast: Toast, openAll: () => void, turns: TurnNotice[]) {
+  private setTurns(
+    toast: Toast,
+    openAll: () => void,
+    turns: NonNullable<Toast['turns']>,
+  ) {
     Object.assign(
       toast,
       { sessionId: undefined, metadata: undefined, turns, openAll },
