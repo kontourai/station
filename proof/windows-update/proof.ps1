@@ -73,6 +73,8 @@ function Follow($setup,[int]$seconds=240) {
     $hung=$false; $text=[Win]::Shown($setup.Id,[ref]$hung); if($hung){ $script:hungFor++ }
     if($text -match $waiting -and -not $script:shown.waiting){ $script:shown.waiting=$text; Shot "$Attempt-waiting" }
     $box=@([Win]::Boxes() | Where-Object { $_.Pid -eq $setup.Id })[0]
+    # The installer's own window has a button and, while it closes, no progress bar any more. A message stands.
+    if($box){ Start-Sleep -Milliseconds 700; $box=@([Win]::Boxes() | Where-Object { $_.Handle -eq $box.Handle -and $_.Pid -eq $setup.Id })[0] }
     if($box){ Shot "$Attempt-message-$([int]$clock.Elapsed.TotalSeconds)"; return $box }
     Start-Sleep -Milliseconds 200
   }
