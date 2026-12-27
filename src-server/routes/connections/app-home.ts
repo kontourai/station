@@ -1442,6 +1442,8 @@ export function createAppHomeRoutes(deps?: {
         const outcome: SignInOutcome = {
           refused,
           onSignedIn: async () => {
+            // Kept while it ran, such as a Keychain that wasn't opened.
+            forgetCliProbes();
             if (refused)
               target.service.noteSignedInAgain?.(pin.engine, pin.accountRef);
             // Whoever waits for this sign-in can start a chat when it is done.
