@@ -224,9 +224,12 @@ test('a run stopped because nobody answered says so, and only then', () => {
   const read = (events: ReturnType<typeof event>[]) =>
     readStoredScheduledTurnTerminal(
       {
-        listTurnEventsByMethods: (_session, _turn, methods) =>
-          events.filter(({ payload }) => methods.includes(payload.method)),
-        listEventsByMethods: (_session, methods) =>
+        listTurnEventsByMethods: (
+          _session: string,
+          _turn: string,
+          methods: readonly string[],
+        ) => events.filter(({ payload }) => methods.includes(payload.method)),
+        listEventsByMethods: (_session: string, methods: readonly string[]) =>
           events.filter(({ payload }) => methods.includes(payload.method)),
       } as unknown as Parameters<typeof readStoredScheduledTurnTerminal>[0],
       'chat',
