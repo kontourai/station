@@ -403,7 +403,8 @@ function withProfileStoreGenesisLock<T>(home: string, callback: () => T): T {
   ) {
     throw Object.assign(
       new Error(
-        'saved Station genesis is busy; retry after the other client finishes.',
+        lockThatStays(path) ??
+          'saved Station genesis is busy; retry after the other client finishes.',
       ),
       { code: PROFILE_STORE_BUSY_CODE },
     );
@@ -720,12 +721,64 @@ function ownerIsGoneOrReused(record: ProfileStoreLock): boolean {
   return observed !== null && observed !== record.birth;
 }
 
+/**
+ * Earlier versions protected a lock on Windows only after creating it. Ended in
+ * between, they left an empty one without its protection, which would stay for
+ * ever. An old one that this process could have made is free; every doubt
+ * keeps it.
+ */
+function isAbandonedWindowsLock(path: string): boolean {
+  if (process.platform !== 'win32') return false;
+  const info = lstatSync(path);
+  if (!info.isFile() || info.size !== 0 || !isStaleLockMtime(path))
+    return false;
+  try {
+    assertWindowsPathsTrusted(windowsTrustRun, [
+      { kind: 'file', path, policy: 'current-user-owned' },
+    ]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** What helps when waiting does not: an old empty lock of another owner. */
+function lockThatStays(path: string): string | undefined {
+  const info = lstatSync(path, { throwIfNoEntry: false });
+  if (!info?.isFile() || info.size !== 0 || !isStaleLockMtime(path))
+    return undefined;
+  const windows = process.platform === 'win32';
+  if (windows ? isAbandonedWindowsLock(path) : info.uid === process.getuid?.())
+    return undefined;
+  return `Station found an old empty lock that it may not clear: ${path}. ${windows ? 'Start Station once as administrator, or delete' : 'Delete'} this one empty file.`;
+}
+
+/** Exact also on Windows, where a file number does not fit into a `number`. */
+function lockIdentity(path: string): {
+  dev: bigint;
+  ino: bigint;
+  size: bigint;
+} {
+  const { dev, ino, size } = lstatSync(path, { bigint: true });
+  return { dev, ino, size };
+}
+
+function isSameLock(
+  path: string,
+  known: ReturnType<typeof lockIdentity>,
+): boolean {
+  const { dev, ino, size } = lockIdentity(path);
+  return dev === known.dev && ino === known.ino && size === known.size;
+}
+
 function reclaimableProfileStoreLock(
   path: string,
-): { dev: number; ino: number } | undefined {
+): ReturnType<typeof lockIdentity> | undefined {
   try {
-    if (!lockIsOwnedRegularFile(path)) return undefined;
-    const before = lstatSync(path);
+    const before = lockIdentity(path);
+    const isTrusted = (): boolean =>
+      isAbandonedWindowsLock(path) || lockIsOwnedRegularFile(path);
+    if (!isTrusted()) return undefined;
     const raw = readFileSync(path, 'utf-8');
     let reclaimable = false;
     if (raw.length === 0) {
@@ -759,15 +812,9 @@ function reclaimableProfileStoreLock(
               })();
       }
     }
-    if (!reclaimable) return undefined;
-    const after = lstatSync(path);
-    if (
-      after.dev !== before.dev ||
-      after.ino !== before.ino ||
-      !lockIsOwnedRegularFile(path)
-    )
+    if (!reclaimable || !isSameLock(path, before) || !isTrusted())
       return undefined;
-    return { dev: before.dev, ino: before.ino };
+    return before;
   } catch {
     // A malformed, foreign, or unreadable lock fails closed rather than being
     // removed by a different process.
@@ -831,9 +878,7 @@ function reclaimStaleProfileStoreLockAt(path: string): boolean {
     : reclaimableProfileStoreLock(guardPath);
   if (staleGuard) {
     try {
-      const current = lstatSync(guardPath);
-      if (current.dev !== staleGuard.dev || current.ino !== staleGuard.ino)
-        return false;
+      if (!isSameLock(guardPath, staleGuard)) return false;
       unlinkSync(guardPath);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
@@ -844,9 +889,7 @@ function reclaimStaleProfileStoreLockAt(path: string): boolean {
   try {
     const staleLock = reclaimableProfileStoreLock(path);
     if (!staleLock) return false;
-    const current = lstatSync(path);
-    if (current.dev !== staleLock.dev || current.ino !== staleLock.ino)
-      return false;
+    if (!isSameLock(path, staleLock)) return false;
     unlinkSync(path);
     return true;
   } catch (error) {
@@ -918,7 +961,8 @@ function acquireProfileStoreLock(home: string, waitMs: number): string {
   if (!acquireExclusiveProfileStoreLockWithin(path, waitMs)) {
     throw Object.assign(
       new Error(
-        `saved Station store is busy: ${path}. Retry after the other client finishes.`,
+        lockThatStays(path) ??
+          `saved Station store is busy: ${path}. Retry after the other client finishes.`,
       ),
       { code: PROFILE_STORE_BUSY_CODE },
     );

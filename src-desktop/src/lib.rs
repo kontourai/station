@@ -7369,6 +7369,28 @@ fn create_profile_lock_file(
     create_whole_owner_only_file(path, &record_bytes()?, "saved Station lock")
 }
 
+/// Volume and file number of a plain file, or None when Windows cannot say.
+#[cfg(windows)]
+fn windows_lock_identity(path: &std::path::Path) -> Option<(u32, u64)> {
+    managed_update_policy::windows_identity(&managed_update_policy::open_no_follow(path).ok()?)
+}
+
+/// Earlier versions protected a lock only after creating it. Ended in between,
+/// they left an empty one, which nobody releases. An old one that this process
+/// could have made is free; every doubt keeps it. The same rule as `isAbandonedWindowsLock` in the
+/// CLI's profile-store.ts. Returns the file to compare right before removal.
+#[cfg(windows)]
+fn abandoned_windows_lock(
+    path: &std::path::Path,
+    metadata: &std::fs::Metadata,
+) -> Option<(u32, u64)> {
+    let identity = windows_lock_identity(path)?;
+    (metadata.len() == 0
+        && profile_lock_mtime_is_stale(metadata)
+        && windows_path_trust::verify_owner(path).is_ok())
+    .then_some(identity)
+}
+
 fn reclaim_stale_profile_reclaim_guard(
     path: &std::path::Path,
     birth_for_pid: &dyn Fn(u32) -> Result<Option<String>, String>,
@@ -7395,6 +7417,15 @@ fn reclaim_stale_profile_reclaim_guard(
         Ok(contents) => contents,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(format!("read saved Station reclaim guard: {error}")),
+    };
+    #[cfg(windows)]
+    let abandoned = if contents.is_empty() {
+        let Some(identity) = abandoned_windows_lock(path, &metadata) else {
+            return Ok(false);
+        };
+        Some(identity)
+    } else {
+        None
     };
     let reclaimable = match serde_json::from_str::<ParsedStationProfileLockRecord>(&contents) {
         Ok(record) => {
@@ -7433,8 +7464,10 @@ fn reclaim_stale_profile_reclaim_guard(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(format!("reinspect saved Station reclaim guard: {error}")),
     };
-    #[cfg(not(unix))]
-    let _ = &current;
+    #[cfg(windows)]
+    if abandoned.is_some() && (current.len() != 0 || windows_lock_identity(path) != abandoned) {
+        return Ok(false);
+    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
@@ -7598,6 +7631,15 @@ fn reclaim_stale_profile_lock(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(format!("read saved Station lock: {error}")),
     };
+    #[cfg(windows)]
+    let abandoned = if contents.is_empty() {
+        let Some(identity) = abandoned_windows_lock(path, &metadata) else {
+            return Ok(false);
+        };
+        Some(identity)
+    } else {
+        None
+    };
     let record: Option<ParsedStationProfileLockRecord> = match serde_json::from_str(&contents) {
         Ok(record) => Some(record),
         // A process can crash after exclusive creation but before its JSON
@@ -7634,8 +7676,10 @@ fn reclaim_stale_profile_lock(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(format!("reinspect saved Station lock: {error}")),
     };
-    #[cfg(not(unix))]
-    let _ = &current;
+    #[cfg(windows)]
+    if abandoned.is_some() && (current.len() != 0 || windows_lock_identity(path) != abandoned) {
+        return Ok(false);
+    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
@@ -14353,14 +14397,41 @@ fn busy_store_restarts_before_another(
         .then_some(count)
 }
 
+/// An old empty lock of another owner, for which waiting does not help. The same
+/// as `lockThatStays` in the CLI's profile-store.ts.
+#[cfg(not(mobile))]
+fn lock_that_stays(lock: &Path) -> bool {
+    std::fs::symlink_metadata(lock).is_ok_and(|metadata| {
+        #[cfg(unix)]
+        let own = {
+            use std::os::unix::fs::MetadataExt;
+            profile_lock_owned_by_current_user(metadata.uid())
+        };
+        #[cfg(windows)]
+        let own = windows_path_trust::verify_owner(lock).is_ok();
+        metadata.is_file() && metadata.len() == 0 && profile_lock_mtime_is_stale(&metadata) && !own
+    })
+}
+
 /// The holder may be a start that was cut off, another Station app that waits
 /// for the Keychain, or a command, so the sentence blames none of them.
 #[cfg(not(mobile))]
-fn busy_store_message(restarts_by_itself: bool) -> &'static str {
+fn busy_store_message(restarts_by_itself: bool, stays: Option<&Path>) -> String {
+    if let Some(lock) = stays {
+        let help = if cfg!(windows) {
+            "Start Station once as administrator, or delete"
+        } else {
+            "Delete"
+        };
+        return format!(
+            "Station found an old empty lock that it may not clear:\n\n{}\n\n{help} this one empty file, then try again.",
+            lock.display()
+        );
+    }
     if restarts_by_itself {
-        "Your saved Stations are still locked, by an earlier start or by another Station program. Station goes on by itself when they are free."
+        "Your saved Stations are still locked, by an earlier start or by another Station program. Station goes on by itself when they are free.".into()
     } else {
-        "Your saved Stations are still in use by another program. Close other Station windows or commands, then try again."
+        "Your saved Stations are still in use by another program. Close other Station windows or commands, then try again.".into()
     }
 }
 
@@ -14383,6 +14454,7 @@ fn wait_for_busy_profile_store(app: &AppHandle, root: &Path) {
         .ok()
         .map(|directory| directory.join("busy-store-restarts"));
     let restarts = busy_store_restarts_before_another(&locks, record.as_deref(), SystemTime::now());
+    let stays = locks.iter().find(|lock| lock_that_stays(lock)).cloned();
     if let (Some(record), Some(count)) = (record, restarts) {
         let watcher = app.clone();
         let _ = thread::Builder::new()
@@ -14407,7 +14479,7 @@ fn wait_for_busy_profile_store(app: &AppHandle, root: &Path) {
     }
     let handle = app.clone();
     app.dialog()
-        .message(busy_store_message(restarts.is_some()))
+        .message(busy_store_message(restarts.is_some(), stays.as_deref()))
         .title(if restarts.is_some() {
             "Station is almost ready"
         } else {
@@ -26614,6 +26686,62 @@ mod tests {
         }
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn an_old_empty_lock_without_its_protection_is_cleared_and_nothing_else_is() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = temp.path().join("profiles.json");
+        let lock = store.with_extension("json.lock");
+        let minutes_ago = |minutes: u64| {
+            std::fs::File::options()
+                .write(true)
+                .open(&lock)
+                .unwrap()
+                .set_modified(SystemTime::now() - Duration::from_secs(minutes * 60))
+                .unwrap();
+        };
+        let start = || {
+            lock_station_profiles_with_record_within(
+                &store,
+                &|| profile_lock_record_bytes("mine"),
+                &|_| Ok(Some("mine".to_string())),
+                Duration::from_millis(30),
+                Duration::from_millis(10),
+            )
+        };
+        // Ended between creating the lock and protecting it.
+        std::fs::write(&lock, "").unwrap();
+        minutes_ago(4);
+        assert_eq!(start().err().as_deref(), Some(PROFILE_STORE_BUSY));
+        minutes_ago(6);
+        drop(start().expect("nobody releases this one"));
+        assert!(!lock.exists());
+        // One that says something else is no abandoned lock.
+        std::fs::write(&lock, "{\"mine\":1}").unwrap();
+        minutes_ago(6);
+        assert!(start().is_err());
+        assert_eq!(std::fs::read_to_string(&lock).unwrap(), "{\"mine\":1}");
+        std::fs::remove_file(&lock).unwrap();
+        // A junction needs no privilege.
+        let elsewhere = temp.path().join("elsewhere");
+        std::fs::create_dir(&elsewhere).unwrap();
+        let made = Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .args([&lock, &elsewhere])
+            .output()
+            .unwrap();
+        assert!(made.status.success());
+        assert!(start().is_err());
+        assert!(elsewhere.exists() && std::fs::symlink_metadata(&lock).is_ok());
+        std::fs::remove_dir(&lock).unwrap();
+        // Windows itself owns this file; ours have the token's default owner.
+        let windows = std::env::var_os("SystemRoot").unwrap();
+        let foreign = std::path::Path::new(&windows).join("win.ini");
+        assert!(windows_path_trust::verify_owner(&foreign).is_err());
+        std::fs::write(&lock, "").unwrap();
+        assert!(windows_path_trust::verify_owner(&lock).is_ok());
+    }
+
     #[cfg(not(mobile))]
     #[test]
     fn a_store_that_stays_busy_restarts_the_app_three_times_and_then_asks() {
@@ -26688,8 +26816,14 @@ mod tests {
         );
         std::fs::remove_file(&guard).unwrap();
         assert!(start().is_ok(), "without the guard a start clears it");
-        assert!(busy_store_message(true).contains("by itself"));
-        assert!(!busy_store_message(false).contains("by itself"));
+        assert!(!lock_that_stays(&lock), "this one is our own");
+        let message = busy_store_message(false, Some(&lock));
+        assert!(
+            message.contains(&lock.display().to_string())
+                && message.contains("this one empty file")
+        );
+        assert!(busy_store_message(true, None).contains("by itself"));
+        assert!(!busy_store_message(false, None).contains("by itself"));
     }
 
     #[cfg(not(mobile))]

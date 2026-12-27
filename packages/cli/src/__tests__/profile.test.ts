@@ -17,6 +17,11 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { lookupProcessBirthFingerprint } from '@kontourai/station-shared/process-identity';
+import {
+  assertWindowsPathsTrusted,
+  hardenWindowsPathsTrusted,
+  runWindowsTrustCommand,
+} from '@kontourai/station-shared/windows-path-trust';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { runStationsCommand } from '../commands/profile-command.js';
 import {
@@ -29,6 +34,7 @@ import {
   setDefaultProfile,
   setProfileStoreLockTimingForTests,
   upsertProfile,
+  withProfileStoreLock,
   writeProfileStore,
 } from '../commands/profile-store.js';
 
@@ -386,6 +392,10 @@ describe('shared saved Station store', () => {
       { mode: 0o600 },
     );
     chmodSync(genesisLock, 0o600);
+    // As Station leaves its own locks; one with contents needs it on Windows.
+    hardenWindowsPathsTrusted(runWindowsTrustCommand, [
+      { kind: 'file', path: genesisLock },
+    ]);
 
     upsertProfile({
       name: 'stable-local',
@@ -906,6 +916,7 @@ describe('shared saved Station store', () => {
     const path = `${profilesPath()}.lock`;
     mkdirSync(join(home, 'config'), { recursive: true, mode: 0o700 });
     writeFileSync(path, '{"schemaVersion":', { mode: 0o600 });
+    hardenWindowsPathsTrusted(runWindowsTrustCommand, [{ kind: 'file', path }]);
     const stale = new Date(Date.now() - 5 * 60 * 1_000);
     utimesSync(path, stale, stale);
     upsertProfile({
@@ -998,6 +1009,108 @@ describe('shared saved Station store', () => {
     expect(findProfile('guard-recovered')).toBeDefined();
   });
 });
+
+// Earlier versions protected a lock only after creating it, and could be ended
+// in between.
+describe.runIf(process.platform === 'win32')(
+  'an empty lock left without its Windows protection',
+  () => {
+    const age = (path: string, minutes: number) => {
+      const then = new Date(Date.now() - minutes * 60_000);
+      utimesSync(path, then, then);
+    };
+
+    // Each step starts PowerShell, which takes a second or two every time.
+    const SLOW = 180_000;
+
+    test(
+      'is cleared by the next ordinary first start',
+      () => {
+        const genesisLock = join(
+          dirname(home),
+          `.${basename(home)}.station-profile-store-genesis.json.lock`,
+        );
+        writeFileSync(genesisLock, '');
+        age(genesisLock, 6);
+        upsertProfile({ name: 'mine', endpoint: 'https://mine.example.test' });
+        expect(findProfile('mine')?.endpoint).toBe('https://mine.example.test');
+        expect(existsSync(genesisLock)).toBe(false);
+      },
+      SLOW,
+    );
+
+    test(
+      'stays with contents, when it is young, and as a junction',
+      () => {
+        ensureProfileStoreGenesis(home);
+        const path = `${profilesPath()}.lock`;
+        const refuses = () =>
+          expect(() => withProfileStoreLock(() => {}, home)).toThrow(/busy/);
+
+        writeFileSync(path, '{"schemaVersion":');
+        age(path, 6);
+        refuses();
+        expect(readFileSync(path, 'utf8')).toBe('{"schemaVersion":');
+
+        writeFileSync(path, '');
+        age(path, 4);
+        refuses();
+        expect(existsSync(path)).toBe(true);
+        unlinkSync(path);
+
+        const elsewhere = join(home, 'config', 'elsewhere');
+        mkdirSync(elsewhere);
+        symlinkSync(elsewhere, path, 'junction');
+        refuses();
+        expect(existsSync(path)).toBe(true);
+        rmSync(path, { recursive: true });
+
+        writeFileSync(path, '');
+        age(path, 6);
+        expect(withProfileStoreLock(() => 'free', home)).toBe('free');
+      },
+      SLOW,
+    );
+
+    test('stays when somebody else owns it', () => {
+      const owned = (path: string) => () =>
+        assertWindowsPathsTrusted(runWindowsTrustCommand, [
+          { kind: 'file', path, policy: 'current-user-owned' },
+        ]);
+      const mine = join(home, 'mine');
+      writeFileSync(mine, '');
+      expect(owned(mine)).not.toThrow();
+      // Windows itself owns this one; `mine` has the token's default owner.
+      expect(owned(join(process.env.SystemRoot as string, 'win.ini'))).toThrow(
+        /another owner/,
+      );
+    });
+  },
+);
+
+test.runIf(process.platform !== 'win32')(
+  'a lock that waiting cannot free is named, with what helps',
+  () => {
+    ensureProfileStoreGenesis(home);
+    const path = `${profilesPath()}.lock`;
+    writeFileSync(path, '', { mode: 0o600 });
+    const then = new Date(Date.now() - 6 * 60_000);
+    utimesSync(path, then, then);
+    const uid = vi.spyOn(process, 'getuid');
+    // Another account's from the moment the lock itself is judged.
+    const real = process.getuid?.() as number;
+    uid.mockImplementation(() =>
+      new Error().stack?.includes('assertTrusted') ? real : real + 1,
+    );
+    try {
+      expect(() => withProfileStoreLock(() => {}, home)).toThrow(
+        `Station found an old empty lock that it may not clear: ${path}. Delete this one empty file.`,
+      );
+    } finally {
+      uid.mockRestore();
+    }
+  },
+);
 
 describe('station stations command', () => {
   test('routes add/edit --pair and pair through the shared async pairing transaction', async () => {

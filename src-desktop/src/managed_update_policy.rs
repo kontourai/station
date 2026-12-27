@@ -377,7 +377,7 @@ fn open_no_follow(path: &Path) -> std::io::Result<std::fs::File> {
 /// or junction itself instead of its target, so an entry swapped for one
 /// after `lstat` yields a handle `same_entry` refuses as a reparse point.
 #[cfg(windows)]
-fn open_no_follow(path: &Path) -> std::io::Result<std::fs::File> {
+pub(crate) fn open_no_follow(path: &Path) -> std::io::Result<std::fs::File> {
     use std::os::windows::fs::OpenOptionsExt;
     use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
     std::fs::OpenOptions::new()
@@ -435,7 +435,7 @@ fn same_entry(
 /// Volume serial number and file index of a handle that is not a reparse
 /// point or a directory; `None` otherwise, or when Windows cannot say.
 #[cfg(windows)]
-fn windows_identity(file: &std::fs::File) -> Option<(u32, u64)> {
+pub(crate) fn windows_identity(file: &std::fs::File) -> Option<(u32, u64)> {
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Storage::FileSystem::{
         GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY,
