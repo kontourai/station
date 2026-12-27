@@ -799,6 +799,9 @@ export interface TaskQuestionAttentionItem extends AttentionItemBase {
   openHref: string;
 }
 
+/** The notice a Station lists for as long as its scheduler stands still. */
+export const AUTOMATIONS_NOT_RUNNING = 'automations-not-running';
+
 /**
  * Something that needs the person, of a kind without a form of its own here:
  * what it says, and where it leads if it says so (`readAttentionItem`).

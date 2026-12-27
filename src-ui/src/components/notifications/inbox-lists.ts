@@ -1,5 +1,6 @@
 import {
   type AttentionItem,
+  AUTOMATIONS_NOT_RUNNING,
   automationsNeedingPerson,
   isAttentionRequest,
   isNeedsYouAttentionItem,
@@ -15,13 +16,6 @@ import { type InboxUpdate, inboxUpdates } from './inbox-updates';
 import { isDeferredNotification } from './snooze';
 import type { UnsentMessage } from './unsent-messages';
 
-/** Stored updates that say something went wrong; the rest is finished work. */
-const FAILED_CATEGORIES: ReadonlySet<string> = new Set([
-  'turn-failed',
-  'job-failure',
-  'scheduler-unhealthy',
-]);
-
 /** An entry with the key its row keeps for as long as it is listed. */
 export interface KeyedRow<T> {
   key: string;
@@ -30,7 +24,10 @@ export interface KeyedRow<T> {
 
 export type NeedsYouEntry =
   | { kind: 'request'; item: AttentionItem }
-  | { kind: 'update'; update: InboxUpdate }
+  | {
+      kind: 'update';
+      update: Extract<InboxUpdate, { kind: 'attention' }>;
+    }
   | { kind: 'automation'; job: SchedulerJob }
   | { kind: 'unsent'; message: UnsentMessage };
 
@@ -47,8 +44,10 @@ export interface InboxLists {
 
 /**
  * The Inbox's lists from its two reads. What waits for a person comes first:
- * requests, then what failed or stopped. A stored update that only repeats a
- * failed chat already listed is left out.
+ * requests, then what failed or stopped. Both are the entries the one rule
+ * counts (`isNeedsYouAttentionItem`), so the list and every number agree. A
+ * stored notice only says what happened at its time: it is finished work, or
+ * left out while an entry says the same of now.
  */
 export function inboxLists(
   items: readonly AttentionItem[],
@@ -61,11 +60,16 @@ export function inboxLists(
   const paired = new Set(
     [...failedTurnPairs(items, notifications).values()].flat(),
   );
+  const needing = automationsNeedingPerson(jobs ?? [], items);
+  const standsStill = items.some(
+    (item) =>
+      item.kind === 'notice' && item.source.kind === AUTOMATIONS_NOT_RUNNING,
+  );
   const stored = notifications.filter(
     (item) =>
       !paired.has(item.id) &&
-      // One nameless notice per failed run; the automation itself says more.
-      !(jobs && item.source === 'scheduler' && item.category === 'job-failure'),
+      !(standsStill && item.category === 'scheduler-unhealthy') &&
+      !(jobs && isRunFailure(item) && !isPastFailure(item, needing)),
   );
   const deferred = (item: Notification) =>
     snoozeEnabled && isDeferredNotification(item);
@@ -74,10 +78,8 @@ export function inboxLists(
     stored.filter((item) => !deferred(item)),
     paired,
   );
-  const failed = (row: InboxUpdate) =>
-    row.kind === 'notification' && FAILED_CATEGORIES.has(row.item.category);
-  const asUpdate = (item: AttentionItem): InboxUpdate => ({
-    kind: 'attention',
+  const asUpdate = (item: AttentionItem) => ({
+    kind: 'attention' as const,
     id: item.id,
     item,
   });
@@ -92,14 +94,14 @@ export function inboxLists(
         key: `unsent:${message.id}`,
         item: { kind: 'unsent' as const, message },
       })),
-      ...[
-        ...counted.filter((item) => !isAttentionRequest(item)).map(asUpdate),
-        ...updates.filter(failed),
-      ].map((update) => ({
-        key: `${update.kind}:${update.id}`,
-        item: { kind: 'update' as const, update },
-      })),
-      ...automationsNeedingPerson(jobs ?? [], items).map((job) => ({
+      ...counted
+        .filter((item) => !isAttentionRequest(item))
+        .map(asUpdate)
+        .map((update) => ({
+          key: `${update.kind}:${update.id}`,
+          item: { kind: 'update' as const, update },
+        })),
+      ...needing.map((job) => ({
         key: `automation:${job.provider}:${job.name}`,
         item: { kind: 'automation' as const, job },
       })),
@@ -115,7 +117,7 @@ export function inboxLists(
       .map(asUpdate),
     finished: updates
       .flatMap((row) =>
-        row.kind === 'notification' && !failed(row)
+        row.kind === 'notification'
           ? [{ key: `notification:${row.id}`, item: row.item }]
           : [],
       )
@@ -130,19 +132,33 @@ export function inboxLists(
   };
 }
 
-/**
- * How many things these rows are, as the bell counts them: all that one
- * restart cut off is one, and a stored notice stands in the list uncounted.
- */
+/** How many things these rows are. All that one restart cut off is one. */
 export function countNeeds(rows: readonly KeyedRow<NeedsYouEntry>[]): number {
   return new Set(
-    rows.flatMap(({ key, item }) => {
-      if (item.kind !== 'update') return [key];
-      return item.update.kind === 'attention'
-        ? [item.update.item.restart ?? key]
-        : [];
-    }),
+    rows.map(
+      ({ key, item }) =>
+        (item.kind === 'update' && item.update.item.restart) || key,
+    ),
   ).size;
+}
+
+const isRunFailure = (item: Notification) =>
+  item.source === 'scheduler' && item.category === 'job-failure';
+
+/**
+ * A failed run of an automation that has worked since: it happened, and is
+ * over. One that still fails has its own entry, and a notice that names no
+ * automation says nothing its page doesn't.
+ */
+function isPastFailure(
+  item: Notification,
+  needing: readonly { name: string }[],
+): boolean {
+  const link = item.metadata?.link;
+  const name =
+    typeof link === 'string' &&
+    new URLSearchParams(link.split('?')[1]).get('job');
+  return Boolean(name) && !needing.some((job) => job.name === name);
 }
 
 const metadataSlug = (item: Notification) => {
@@ -154,9 +170,7 @@ export function entryProject(entry: NeedsYouEntry): string | undefined {
   if (entry.kind === 'request') return entry.item.projectSlug;
   if (entry.kind === 'automation') return undefined;
   if (entry.kind === 'unsent') return entry.message.projectSlug;
-  return entry.update.kind === 'attention'
-    ? entry.update.item.projectSlug
-    : metadataSlug(entry.update.item);
+  return entry.update.item.projectSlug;
 }
 
 export const finishedProject = metadataSlug;

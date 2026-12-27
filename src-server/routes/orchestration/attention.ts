@@ -103,6 +103,8 @@ export function createAttentionRoutes(
     ) => Promise<readonly StoppedAutomation[]>;
     /** The open Task questions THIS request's person may answer. */
     viewerTaskQuestions?: (c: Context) => Promise<readonly OpenTaskQuestion[]>;
+    /** When automations last ran, while they don't and this person can help. */
+    viewerAutomationsStandStillSince?: (c: Context) => string | undefined;
     /** The follow-ups due for this request's person. Absent projects none. */
     dueFollowUps?: (request: Request) => readonly DueFollowUp[];
     /** The automations this request may read, as the Automations page lists them. */
@@ -164,6 +166,8 @@ export function createAttentionRoutes(
     ...(options.viewerTaskQuestions
       ? { taskQuestions: () => options.viewerTaskQuestions!(c) }
       : {}),
+    automationsStandStillSince: () =>
+      options.viewerAutomationsStandStillSince?.(c),
   });
   app.get('/', async (c) => {
     const [projection, automations] = await Promise.all([

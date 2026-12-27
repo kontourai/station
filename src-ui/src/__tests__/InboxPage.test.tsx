@@ -427,7 +427,7 @@ test('one number stands at the bell and over the list, whatever the rows are', (
     needsYouCount: 3,
     automationsNeedingYou: 1,
   };
-  // A stored notice nothing waits for is listed, and not counted.
+  // A stored notice nothing waits for stands with the finished work.
   notifications = [
     stored({ id: 'old', category: 'turn-failed', title: 'An older failure' }),
   ];
@@ -439,7 +439,7 @@ test('one number stands at the bell and over the list, whatever the rows are', (
   // The automation with an entry of its own isn't listed a second time.
   expect(page().getAllByText(/^nightly-report failed/i)).toHaveLength(1);
   expect(page().queryByText(/^opening-hours failed/i)).toBeNull();
-  expect(page().getByText('An older failure')).toBeTruthy();
+  expect(within(finishedRegion()).getByText('An older failure')).toBeTruthy();
 });
 
 test('marking the last thing done leaves no empty box, and Undo brings it back', async () => {
@@ -2169,8 +2169,7 @@ test('a question an agent left on a Task opens at that question and cannot be ma
   expect(needsYou.queryByRole('button', { name: /Mark done/ })).toBeNull();
 });
 
-test('a failed run is listed from its notice while the automations are unread', () => {
-  jobs = undefined;
+test('a failed run is finished work with its time, once its automation works again', () => {
   notifications = [
     stored({
       source: 'scheduler',
@@ -2183,11 +2182,87 @@ test('a failed run is listed from its notice while the automations are unread', 
     }),
   ];
   mount();
-  expect(screen.getByText('Opening hours note')).toBeTruthy();
-  expect(screen.getByText('The model is overloaded.')).toBeTruthy();
+  const finished = within(finishedRegion());
+  expect(finished.getByText('Opening hours note')).toBeTruthy();
+  expect(finished.getByText(/Failed: The model is overloaded/)).toBeTruthy();
+  expect(finished.getByRole('link').getAttribute('href')).toBe(
+    '/automations?job=opening-hours&run=run-1',
+  );
+  expect(screen.getByText('Nothing needs you')).toBeTruthy();
+});
+
+test('a scheduler that stands still counts while it does, and is finished work after', () => {
+  const standsStill: AttentionItem = {
+    id: 'automations-not-running',
+    kind: 'notice',
+    title: "Automations aren't running",
+    body: 'Nothing scheduled starts until they run again.',
+    createdAt: time,
+    updatedAt: time,
+    source: { kind: 'automations-not-running' },
+    openHref: '/automations',
+  };
+  attention = { items: [standsStill], pendingCount: 1, needsYouCount: 1 };
+  notifications = [
+    stored({
+      source: 'scheduler',
+      category: 'scheduler-unhealthy',
+      title: "Automations aren't running",
+      metadata: { link: '/automations' },
+    }),
+  ];
+  const view = mount(true);
+  expect(pageHeading('Needs you 1')).toBeTruthy();
   expect(
-    screen.getByRole('link', { name: 'View automation' }).getAttribute('href'),
-  ).toBe('/automations?job=opening-hours&run=run-1');
+    bellPanel().getByRole('heading', { name: 'Needs you · 1' }),
+  ).toBeTruthy();
+  // Once on the page, not again as a notice of the past.
+  expect(page().getAllByText(/Automations/)).toHaveLength(1);
+
+  attention = { items: [], pendingCount: 0, needsYouCount: 0 };
+  view.refresh();
+  expect(page().getByText('Nothing needs you')).toBeTruthy();
+  expect(
+    within(finishedRegion()).getByText('Automations had stopped running'),
+  ).toBeTruthy();
+});
+
+test('a page that closes without a connection marks nothing', async () => {
+  notifications = [stored(), stored({ id: 'second', title: 'Second report' })];
+  complete.mockRejectedValue(new TypeError('Failed to fetch'));
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
+  await act(async () => {
+    window.dispatchEvent(new Event('pagehide'));
+  });
+  // If the browser brings the page back, both rows are there as before.
+  expect(screen.getByText('Finished the report')).toBeTruthy();
+  expect(screen.getByText('Second report')).toBeTruthy();
+  const failed = toastStore
+    .getSnapshot()
+    .find((toast) => toast.message === "Couldn't mark all updates done.");
+  expect(failed?.metadata?.detail).toBe('0 of 2 updates saved.');
+});
+
+test('a page that closes on a bad connection leaves exactly what did not arrive', async () => {
+  notifications = [stored(), stored({ id: 'second', title: 'Second report' })];
+  complete.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
+  await act(async () => {
+    window.dispatchEvent(new Event('pagehide'));
+  });
+  expect(screen.getByText('Finished the report')).toBeTruthy();
+  expect(screen.queryByText('Second report')).toBeNull();
+  const failed = toastStore
+    .getSnapshot()
+    .find((toast) => toast.message === "Couldn't mark all updates done.");
+  complete.mockClear();
+  await act(async () => toastStore.runAction(failed!.id, 0));
+  // Try again sends only that one.
+  expect(complete.mock.calls.map(([target]) => target.id)).toEqual([
+    'finished',
+  ]);
 });
 
 test('Mark done includes the earlier failed sessions but leaves another chat alone', async () => {

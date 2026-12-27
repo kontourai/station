@@ -432,3 +432,18 @@ test('a pre-change peer observation adopts its already projected fallback on enr
     },
   });
 });
+
+test('only the operator is told that automations stand still', () => {
+  const since = '2026-12-27T08:00:00.000Z';
+  const told = (person: string) => {
+    const options = runtimeAttentionRouteOptions({
+      resolvePrincipal: () => ({ id: person }),
+      automationsStandStillSince: () => since,
+    } as unknown as Parameters<typeof runtimeAttentionRouteOptions>[0]);
+    return options.viewerAutomationsStandStillSince?.(
+      new Context(new Request('http://station.test/api/attention')),
+    );
+  };
+  expect(told(LOCAL_OPERATOR_PRINCIPAL_ID)).toBe(since);
+  expect(told('human:local:maya')).toBeUndefined();
+});

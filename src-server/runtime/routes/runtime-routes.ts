@@ -18240,6 +18240,9 @@ export function configureRuntimeRoutes(
           );
         },
         workFollowUp,
+        automationsStandStillSince: isPersonalHost
+          ? () => schedulerService.automationsStandStillSince()
+          : undefined,
         visibleAutomations: isPersonalHost
           ? createSchedulerReadProjection(schedulerService, {
               mayReadAutomationJob: agentSchedule.mayReadAutomationJob,

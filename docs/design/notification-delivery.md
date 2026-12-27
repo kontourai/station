@@ -104,8 +104,12 @@ their alerts or sounds.
 The bell and the [Inbox page](../../src-ui/src/pages/inbox/InboxPage.tsx) build
 their rows from [one set of lists](../../src-ui/src/components/notifications/inbox-lists.ts).
 **Needs you** holds requests first, then messages this device could not send,
-then what failed or stopped, including automations. **Finished** holds the
-rest with its result. The bell shows up to three requests, three failures and
+then what failed or stopped, including automations. Every row in it is an entry
+the one rule below counts, so the list and the numbers agree. **Finished** holds
+the rest with its result. A stored failure notice only knows its own time: it is
+in **Finished**, or left out while an entry says the same of now. While the
+scheduler stands still and an automation waits for it, the operator's list has
+one entry for that (`automations-not-running`), which leaves once it runs again. The bell shows up to three requests, three failures and
 five finished entries; **Open inbox** opens the full list, which can be
 filtered by Project. The top bar's search finds the entries of both.
 

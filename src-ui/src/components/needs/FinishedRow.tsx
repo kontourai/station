@@ -3,13 +3,17 @@ import { type ReactNode, useState } from 'react';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
 import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
-import { notificationSessionTitle } from '../../utils/notifications';
 import { DecisionError } from '../notifications/DecisionError';
 import type { InboxContextPart } from '../notifications/inboxContext';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import { useNotificationOpen } from '../notifications/useNotificationOpen';
 import { FinishedLine } from './FinishedLine';
-import { finishedAt, finishedResult } from './finished-result';
+import {
+  finishedAt,
+  finishedOutcome,
+  finishedResult,
+  finishedTitle,
+} from './finished-result';
 import { ListRow } from './ListRow';
 import './needs.css';
 
@@ -56,7 +60,7 @@ export function FinishedRow({
     authority,
     onOpen,
   );
-  const title = notificationSessionTitle(notification) ?? notification.title;
+  const title = finishedTitle(notification);
   const where = context
     .filter(
       (part) =>
@@ -76,7 +80,7 @@ export function FinishedRow({
       detail={detail}
       at={finishedAt(notification)}
       unread={unread}
-      outcome={notification.category === 'turn-stopped' ? 'stopped' : 'done'}
+      outcome={finishedOutcome(notification)}
     />
   );
   const act = onSelect ?? open;

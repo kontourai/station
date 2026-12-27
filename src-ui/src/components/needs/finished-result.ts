@@ -3,9 +3,11 @@ import {
   turnFilesChanged,
 } from '@kontourai/station-contracts/notification';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
+import { classifyNotificationCategory } from '@kontourai/station-shared/notification-priority';
 import {
   notificationBody,
   notificationDetail,
+  notificationSessionTitle,
 } from '../../utils/notifications';
 
 /**
@@ -25,6 +27,11 @@ export function finishedResult(notification: Notification): string | undefined {
     }
     case 'turn-stopped':
       return 'Stopped';
+    case 'turn-failed':
+    case 'job-failure':
+      return ['Failed', notificationBody(notification)]
+        .filter(Boolean)
+        .join(': ');
     default:
       return (
         notificationBody(notification) ??
@@ -33,6 +40,25 @@ export function finishedResult(notification: Notification): string | undefined {
       );
   }
 }
+
+/** How it ended, for the sign in the dot's place. */
+export function finishedOutcome(
+  notification: Notification,
+): 'done' | 'stopped' | 'failed' {
+  if (notification.category === 'turn-stopped') return 'stopped';
+  return classifyNotificationCategory(notification.category) === 'failed'
+    ? 'failed'
+    : 'done';
+}
+
+/**
+ * The words of its row. A notice that Station's automations don't run is
+ * listed here once that is over, so it speaks of the past.
+ */
+export const finishedTitle = (notification: Notification): string =>
+  notification.category === 'scheduler-unhealthy'
+    ? 'Automations had stopped running'
+    : (notificationSessionTitle(notification) ?? notification.title);
 
 /** The chat a finished turn belongs to, by the id its notice carries. */
 export function finishedThread(notification: Notification): string | undefined {

@@ -14,10 +14,13 @@ The floating "Needs approval" button is gone: it lay on top of the page, and the
 bell already says the same number. That number now pulses once when something new
 needs you. It is red only when something that failed is among it.
 
+Everything under **Needs you** is counted. Automations that Station can't run count
+while that is so. A failure that is over stands under **Finished** with its time.
+
 The list of recent pop-up messages is gone. With quiet alerts, Station still tells
 you when something you did failed.
 
-Adds `isAttentionRequest`, `readAttentionItem`, `NoticeAttentionItem`,
+Adds `AUTOMATIONS_NOT_RUNNING`, `isAttentionRequest`, `readAttentionItem`, `NoticeAttentionItem`,
 `AttentionItemBase.earlier`, `FollowUpDueAttentionItem`,
 `automationsNeedingPerson`,
 `AttentionProjection.automationsNeedingYou`, `automationNeedsPerson`,

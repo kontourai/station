@@ -1,6 +1,11 @@
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { expect, test } from 'vitest';
-import { finishedAt, finishedResult, isUnreadUpdate } from '../finished-result';
+import {
+  finishedAt,
+  finishedOutcome,
+  finishedResult,
+  isUnreadUpdate,
+} from '../finished-result';
 
 const finished = (overrides: Partial<Notification> = {}): Notification => ({
   id: 'n1',
@@ -40,6 +45,19 @@ test('a stopped turn says so, whatever it changed', () => {
       finished({ category: 'turn-stopped', metadata: { filesChanged: 3 } }),
     ),
   ).toBe('Stopped');
+});
+
+test('a failure among finished work says so, with its reason and its sign', () => {
+  const broke = finished({
+    category: 'turn-failed',
+    body: 'The engine is overloaded.',
+  });
+  expect(finishedResult(broke)).toBe('Failed: The engine is overloaded.');
+  expect(finishedOutcome(broke)).toBe('failed');
+  expect(finishedOutcome(finished({ category: 'turn-stopped' }))).toBe(
+    'stopped',
+  );
+  expect(finishedOutcome(finished())).toBe('done');
 });
 
 test("another writer's update keeps its own words", () => {

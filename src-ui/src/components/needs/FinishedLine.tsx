@@ -1,8 +1,14 @@
 import type { ReactNode } from 'react';
 import { formatNotificationTime } from '../../utils/notifications';
-import { CheckGlyph, PauseGlyph } from '../icons/Glyph';
+import { CheckGlyph, PauseGlyph, WarningGlyph } from '../icons/Glyph';
 import './row-words.css';
 import './FinishedLine.css';
+
+const OUTCOMES = {
+  done: <CheckGlyph />,
+  stopped: <PauseGlyph />,
+  failed: <WarningGlyph />,
+};
 
 /** The words of a finished row, the same wherever one is listed. */
 export function FinishedLine({
@@ -21,7 +27,7 @@ export function FinishedLine({
   at: string;
   unread: boolean;
   /** Once read, a sign in the dot's place for how it ended. */
-  outcome?: 'done' | 'stopped';
+  outcome?: keyof typeof OUTCOMES;
 }) {
   return (
     <>
@@ -31,9 +37,7 @@ export function FinishedLine({
           data-unread={unread || undefined}
           aria-hidden="true"
         >
-          {!unread &&
-            outcome &&
-            (outcome === 'stopped' ? <PauseGlyph /> : <CheckGlyph />)}
+          {!unread && outcome && OUTCOMES[outcome]}
         </span>
       )}
       <span className="need-row__text">

@@ -59,6 +59,8 @@ export interface RuntimeAttentionRouteDependencies {
   taskQuestions?: AttentionRouteOptions['viewerTaskQuestions'];
   /** Absent on a hosted Station, which keeps no follow-ups. */
   workFollowUp?: Pick<WorkFollowUp, 'due'>;
+  /** When automations last ran, while they don't. Absent on a hosted Station. */
+  automationsStandStillSince?: () => string | undefined;
   /** Absent on a hosted Station, which hides the scheduler. */
   visibleAutomations?: AttentionRouteOptions['visibleAutomations'];
 }
@@ -114,6 +116,9 @@ export function runtimeAttentionRouteOptions(
       }) &&
       !(await deps.isProjectMemberCaller(c.req.raw)),
     viewerIsOperator: isOperator,
+    // Only the operator can do something about it.
+    viewerAutomationsStandStillSince: (c) =>
+      isOperator(c) ? deps.automationsStandStillSince?.() : undefined,
     visibleAutomations: deps.visibleAutomations,
     dueFollowUps: (request) =>
       deps.workFollowUp?.due(request, Date.now()) ?? [],

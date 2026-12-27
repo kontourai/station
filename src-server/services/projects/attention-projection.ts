@@ -4,6 +4,7 @@ import {
   type AttentionItem,
   type AttentionProjection,
   type AttentionSourceUnavailable,
+  AUTOMATIONS_NOT_RUNNING,
   type AutomationStoppedAttentionItem,
   canMarkAttentionItemDone,
   type DevicePairingAttentionItem,
@@ -14,6 +15,7 @@ import {
   isEngineRequest,
   isPendingAttentionItem,
   isStandingAttentionKind,
+  type NoticeAttentionItem,
   needsYou,
   type PluginLifecycleProposalAttentionItem,
   type ProposedChangeAttentionItem,
@@ -264,6 +266,20 @@ function stoppedAutomationItem(
       ...(stopped.jobId ? { jobId: stopped.jobId } : {}),
     },
     openHref: `/automations?job=${encodeURIComponent(stopped.jobName)}&run=${encodeURIComponent(stopped.runId)}`,
+  };
+}
+
+/** Listed only while it is true, so it leaves by itself once they run again. */
+function automationsStandStillItem(since: string): NoticeAttentionItem {
+  return {
+    id: 'automations-not-running',
+    kind: 'notice',
+    title: "Automations aren't running",
+    body: 'Nothing scheduled starts until they run again.',
+    createdAt: since,
+    updatedAt: since,
+    source: { kind: AUTOMATIONS_NOT_RUNNING },
+    openHref: '/automations',
   };
 }
 
@@ -678,6 +694,8 @@ export class AttentionProjectionService {
        */
       stoppedAutomations?: () => Promise<readonly StoppedAutomation[]>;
       taskQuestions?: () => Promise<readonly OpenTaskQuestion[]>;
+      /** When automations last ran, while they don't and the caller can help. */
+      automationsStandStillSince?: () => string | undefined;
     },
   ): Promise<AttentionProjection> {
     const readAuthority = authority ?? this.defaultReadAuthority();
@@ -792,6 +810,7 @@ export class AttentionProjectionService {
       gateItems,
     );
 
+    const standStillSince = viewer?.automationsStandStillSince?.();
     const undecorated = [
       ...approvals,
       ...foldSupersededFailures(
@@ -838,6 +857,7 @@ export class AttentionProjectionService {
       ...(await readableTaskQuestions(viewer?.taskQuestions)).map(
         taskQuestionItem,
       ),
+      ...(standStillSince ? [automationsStandStillItem(standStillSince)] : []),
       ...setupItems,
       ...this.projectDueFollowUps(viewer?.dueFollowUps),
     ];

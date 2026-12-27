@@ -66,9 +66,11 @@ test('requests lead, then what failed; finished work is apart', () => {
     ],
     false,
   );
-  expect(needs(lists)).toEqual(['approval:a1', 'session-failed:t1', 'job']);
+  expect(needs(lists)).toEqual(['approval:a1', 'session-failed:t1']);
+  // A stored notice is of its time; whether it still holds, nobody knows.
   expect(lists.finished.map(({ item }) => item.id)).toEqual([
     'done',
+    'job',
     'stopped',
   ]);
 });
@@ -100,7 +102,31 @@ test('an automation with an entry of its own is not listed a second time', () =>
   expect(countNeeds(lists.needsYou)).toBe(2);
 });
 
-test('the heading counts like the bell: one restart is one, a stored notice none', () => {
+test("a failed run is finished work once its automation works, and its entry's until then", () => {
+  const run = (id: string, link: string) =>
+    update(id, 'job-failure', { source: 'scheduler', metadata: { link } });
+  const failing = {
+    id: 'weekly',
+    name: 'weekly',
+    provider: 'builtin',
+    enabled: true,
+    consecutiveFailures: 1,
+  } as unknown as SchedulerJob;
+  const lists = inboxLists(
+    [],
+    [
+      run('over', '/automations?job=nightly&run=1'),
+      run('still', '/automations?job=weekly&run=2'),
+      run('nameless', '/automations'),
+    ],
+    true,
+    [failing],
+  );
+  expect(needs(lists)).toEqual(['automation:builtin:weekly']);
+  expect(lists.finished.map(({ item }) => item.id)).toEqual(['over']);
+});
+
+test('the heading counts like the bell: one restart is one, a stored notice is finished work', () => {
   const cutOff = (id: string) =>
     ({
       ...failedChat,
@@ -113,8 +139,9 @@ test('the heading counts like the bell: one restart is one, a stored notice none
     [update('old', 'turn-failed', { metadata: { threadId: 'gone' } })],
     true,
   );
-  expect(lists.needsYou).toHaveLength(4);
+  expect(lists.needsYou).toHaveLength(3);
   expect(countNeeds(lists.needsYou)).toBe(2);
+  expect(lists.finished.map(({ item }) => item.id)).toEqual(['old']);
 });
 
 test('an entry of an unknown kind stands with what needs the person', () => {

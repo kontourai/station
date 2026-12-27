@@ -90,6 +90,11 @@ export class SchedulerService {
     await this.builtin.stop();
   }
 
+  /** When automations last ran, while they don't. */
+  automationsStandStillSince(): string | undefined {
+    return this.builtin.standsStillSince();
+  }
+
   /** Scheduled runs working in this process now. */
   countRunning(): number {
     return this.builtin.countRunning();

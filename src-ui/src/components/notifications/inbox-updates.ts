@@ -174,28 +174,27 @@ export function useInboxUpdateCompletion(
       isCurrent: authority.isCurrent,
       commit: async ({ leaving }) => {
         if (leaving) {
-          // Everything goes out now: nothing after an answer would run.
-          const results = await Promise.all(
-            remaining.flatMap(({ key: rowKey, target, also }) => [
-              save(rowKey, target),
-              ...mirrors(target).map((mirror) =>
-                completeInboxUpdate(mirror, authority, OUTLIVES_PAGE),
-              ),
-              // The row is what was asked for; this only tidies up beside it.
-              ...(also
-                ? [
-                    also().then(
-                      () => true,
-                      () => true,
-                    ),
-                  ]
-                : []),
-            ]),
+          // Everything goes out now: nothing after an answer would run. What
+          // does not arrive is not marked, and stays as it was.
+          const results = await Promise.allSettled(
+            remaining.map(async ({ key: rowKey, target, also }) => {
+              const beside = [
+                ...mirrors(target).map((mirror) =>
+                  completeInboxUpdate(mirror, authority, OUTLIVES_PAGE),
+                ),
+                ...(also ? [also()] : []),
+              ];
+              // The row is what was asked for; the rest tidies up beside it.
+              void Promise.allSettled(beside);
+              return save(rowKey, target);
+            }),
           );
-          if (!results.every(Boolean))
-            throw new Error(
-              'An update changed before it could be marked done.',
-            );
+          remaining = remaining.filter((_, index) => {
+            const result = results[index];
+            return result?.status !== 'fulfilled' || !result.value;
+          });
+          if (remaining.length > 0)
+            throw new Error(`${n - remaining.length} of ${n} updates saved.`);
           return;
         }
         const attempted = remaining;

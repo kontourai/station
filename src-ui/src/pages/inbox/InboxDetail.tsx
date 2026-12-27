@@ -11,6 +11,7 @@ import {
   finishedAt,
   finishedResult,
   finishedThread,
+  finishedTitle,
 } from '../../components/needs/finished-result';
 import type { NeedsYouEntry } from '../../components/notifications/inbox-lists';
 import type { useInboxUpdateCompletion } from '../../components/notifications/inbox-updates';
@@ -22,10 +23,7 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
 import { explainSessionFailure } from '../../utils/attention';
 import { navigateToAttentionTarget } from '../../utils/attentionOpen';
-import {
-  formatNotificationTime,
-  notificationSessionTitle,
-} from '../../utils/notifications';
+import { formatNotificationTime } from '../../utils/notifications';
 import { absoluteTime } from '../../utils/relativeTime';
 import { OutcomeCells } from '../../views/schedule/OutcomeStrip';
 
@@ -141,9 +139,8 @@ export function InboxDetail({
           <p className="inbox-detail__text">{entry.message.text}</p>
           <ul className="needs-list">{unsentRow}</ul>
         </Frame>
-      ) : entry.update.kind === 'attention' &&
-        (entry.update.item.kind === 'session-failed' ||
-          entry.update.item.kind === 'needs_input') ? (
+      ) : entry.update.item.kind === 'session-failed' ||
+        entry.update.item.kind === 'needs_input' ? (
         <Stopped
           item={entry.update.item}
           context={context}
@@ -301,7 +298,7 @@ function Finished({
   const result = finishedResult(notification);
   return (
     <Frame
-      title={notificationSessionTitle(notification) ?? notification.title}
+      title={finishedTitle(notification)}
       at={finishedAt(notification)}
       meta={<InboxContextLine parts={context} />}
       actions={

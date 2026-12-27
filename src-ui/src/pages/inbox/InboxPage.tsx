@@ -541,8 +541,7 @@ function Inbox({
                   ? contextFor.forAttention(chosen.item)
                   : chosen.kind === 'finished'
                     ? contextFor.forNotification(chosen.item)
-                    : chosen.kind === 'update' &&
-                        chosen.update.kind === 'attention'
+                    : chosen.kind === 'update'
                       ? contextFor.forAttention(chosen.update.item)
                       : []
               }

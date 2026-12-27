@@ -1735,10 +1735,12 @@ parts:
   You answer a request right there. A failed chat, an automation that keeps
   failing or a message that was not sent is one row with one button. Several
   chats stopped by one restart are one row, and **Show** lists them. A question
-  an agent left on a Task stands here too.
+  an agent left on a Task stands here too, and so do your automations while
+  Station can't run them.
 - **Working now:** what is running, with **Stop**. On a phone it is one line
   that you can open.
-- **Finished:** what is done and what came of it, such as "6 files changed". A
+- **Finished:** what is done and what came of it, such as "6 files changed". What
+  failed and is over is here too, with a warning mark and its time. A
   dot marks a chat you have not opened yet, on any of your devices.
 
 The number on the bell is the number of things under **Needs you**. A failed
@@ -2914,8 +2916,8 @@ notifications together.
 Use **Mark all done** beside **Finished** in the Inbox, or **Mark these done** in
 the bell for the entries it shows. You can also mark a single entry done from its
 row menu. The row says **Marking done…** while **Undo** or **⌘Z** can still take it
-back. Reloading or closing the tab finishes it at once; changing Stations or
-accounts during that time cancels it. A failed chat and its matching failed turn
+back. Reloading or closing the tab finishes it at once; what can't reach Station
+then stays as it was. Changing Stations or accounts during that time cancels it. A failed chat and its matching failed turn
 share a row, and an automation whose runs fail is one row that opens it.
 
 A conversation’s Chats row also shows the request on one line when Station

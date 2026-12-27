@@ -993,7 +993,7 @@ test('member, peer and superseded authority replies produce no local write', asy
   expect(inputWrite).not.toHaveBeenCalled();
 });
 
-test('a finished row opens its chat, and the scheduler notice keeps its own step', () => {
+test('a finished row opens its chat, and a scheduler notice of the past the automations', () => {
   notifications = [
     ...updates(),
     {
@@ -1001,24 +1001,20 @@ test('a finished row opens its chat, and the scheduler notice keeps its own step
       id: 'scheduler',
       source: 'scheduler',
       category: 'scheduler-unhealthy',
-      title: 'Automation service inactive',
-      actions: [{ id: 'view-scheduler', label: 'View Automations' }],
+      title: "Automations aren't running",
+      metadata: { link: '/automations' },
     },
   ];
   mount();
-  const finished = screen
-    .getByText('Report 0 done')
-    .closest<HTMLElement>('.finished-row')!;
-  expect(within(finished).getAllByRole('link')).toHaveLength(1);
-  fireEvent.click(screen.getByRole('button', { name: 'View automations' }));
-  expect(genericAction).toHaveBeenCalledWith(
-    expect.objectContaining({
-      id: 'scheduler',
-      actionId: 'view-scheduler',
-      requestScope: scope,
-    }),
-    expect.anything(),
-  );
+  const row = (title: string) =>
+    screen.getByText(title).closest<HTMLElement>('.finished-row')!;
+  expect(within(row('Report 0 done')).getAllByRole('link')).toHaveLength(1);
+  expect(
+    within(row('Automations had stopped running'))
+      .getByRole('link')
+      .getAttribute('href'),
+  ).toBe('/automations');
+  expect(screen.queryByText(/^Needs you/)).toBeNull();
 });
 
 test('a finished row says its last message is being checked, only for the matching device-local turn and Station, and checks by itself', async () => {
