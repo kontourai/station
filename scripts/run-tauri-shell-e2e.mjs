@@ -85,6 +85,14 @@ function buildHarness(laneName) {
 
 export const SHELL_E2E_LANES = [
   {
+    // The packaged app reads its files from its own bundle: Home, the pages
+    // that load late, and one opened while Station does not answer.
+    name: 'packaged-start',
+    spec: 'tests/tauri-shell/packaged-start.e2e.ts',
+    manual: true,
+    packaged: true,
+  },
+  {
     name: 'native-shell-previews',
     spec: 'tests/tauri-shell/native-shell-previews.e2e.ts',
     manual: true,
@@ -119,6 +127,7 @@ export const SHELL_E2E_LANES = [
     name: 'native-relay-key-prepare',
     spec: 'tests/tauri-shell/native-relay-key-approval.e2e.ts',
     manual: true,
+    packaged: true,
   },
   {
     // Explicit macOS/keyring lane: uses an isolated real Keychain account,
@@ -155,7 +164,9 @@ export const SHELL_E2E_LANES = [
 ];
 
 function resolveShellBinary(requested, build) {
-  const packaged = requested === 'native-relay-key-prepare';
+  const packaged = SHELL_E2E_LANES.some(
+    (lane) => lane.name === requested && lane.packaged,
+  );
   const candidates = tauriShellBinaryCandidates(
     root,
     process.platform,
@@ -168,7 +179,7 @@ function resolveShellBinary(requested, build) {
       (explicit && !candidates.includes(resolve(explicit))))
   ) {
     throw new Error(
-      'Native key recovery requires this worktree’s packaged macOS WebDriver app.',
+      'This lane requires this worktree’s packaged macOS WebDriver app.',
     );
   }
   if (build) buildHarness(requested);
