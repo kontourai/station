@@ -574,9 +574,9 @@ state word follows the name only while the Station is not connected:
 **Reconnecting…**, **Busy**, **Offline**, **Awaiting approval**, **Needs access**
 (this device's credential was refused) or **Station changed** (the address now
 answers as a different Station). The chip says a state, never a verb: it opens
-the menu. A small **!** beside the dot means the Station has notices. The
-chip's name for assistive technology is the Station's name, then the state
-word, then **Station menu**.
+the menu. When the Station has notices, a triangle replaces the dot and
+appears beside **Review** in the menu. Screen readers announce the Station's
+name, any state, then **needs a look** if there are notices, then **Station menu**.
 
 The menu's header names the Station in use, with its state, how it is reached
 and when it was last checked ("Connected · over Tailscale · checked just now").

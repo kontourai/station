@@ -403,6 +403,7 @@ export function HeaderActions({
     pendingApproval?.matchNumber
       ? pendingMatchNumberDescription(pendingApproval.matchNumber)
       : undefined,
+    stationConditions.length > 0 ? 'needs a look' : undefined,
     'Station menu',
   ]
     .filter(Boolean)
