@@ -6,8 +6,7 @@
  * ends in an ellipsis, never narrower than seven digit widths (a shorter name
  * shows wherever it fits whole); below that the control is its marks and
  * caret, as the reply composer's is on a phone. The
- * control's accessible name and tooltip keep the whole label, and where the
- * control does not show the whole name the line under the box does.
+ * control's accessible name and tooltip keep the whole label.
  *
  * Where the chat runs (the Station, the checkout or worktree, the folder) is
  * under the box. The workspace choice used to sit in the bar, where on a
@@ -653,7 +652,7 @@ const helpFixture = fixture
     "useState({model: 'Default (recommended)', marked: false})",
   );
 
-test('Home says where a chat runs on one line, and a phone shows more of the model', async () => {
+test('Home says where a chat runs on one line, and a phone gives the names more room', async () => {
   expect(helpFixture).toContain('folderIsHelp: true');
   expect(helpFixture).not.toContain('workspace={{mode');
   const { browser, page, errors } = await scrollBrowserFixture(helpFixture);
@@ -670,7 +669,7 @@ test('Home says where a chat runs on one line, and a phone shows more of the mod
         const measure = () => ({
           station: rect('.start-composer__location .start-composer__station'),
           tip: rect('.start-composer__location .info-tip'),
-          name: rect('.composer-run-control__model').width,
+          room: rect('.start-composer__chips').width,
           tool: rect('.start-composer__tools button').width,
           inside:
             document
@@ -700,9 +699,9 @@ test('Home says where a chat runs on one line, and a phone shows more of the mod
         expect(lines, at).not.toContain('Default (recommended)');
         expect(inside, at).toBe(true);
       }
-      // The name takes the gaps' room; every icon keeps its touch target.
+      // The names take the gaps' room; every icon keeps its touch target.
       if (width === 390)
-        expect(row.touch.name - row.mouse.name, at).toBeGreaterThanOrEqual(20);
+        expect(row.touch.room - row.mouse.room, at).toBeGreaterThanOrEqual(20);
       expect(row.touch.tool, at).toBeGreaterThanOrEqual(44);
     }
     expect(errors).toEqual([]);
@@ -711,19 +710,19 @@ test('Home says where a chat runs on one line, and a phone shows more of the mod
   }
 });
 
-// Whatever of the model and effort the Agent's name leaves no room for is said
-// under the box, at every width.
+// Where the Agent's name leaves the model no room, the effort goes with it:
+// alone it would say nothing. The control's own name keeps all three.
 const ownFixture = fixture.replace(
   'agent: opencode,',
   "agent: {slug: 'own-agent', name: start.own ?? 'Writer'}, effortLabel: start.effort,",
 );
 
-test("beside the agent's name, the model and effort that do not fit are named under the box", async () => {
+test("the model leaves the agent's name together with its effort, and the control still names both", async () => {
   expect(ownFixture).toContain('own-agent');
   const { browser, page, errors } = await scrollBrowserFixture(ownFixture);
   try {
     await page.getByRole('button', { name: 'Dictate message' }).waitFor();
-    const seen = { beside: 0, under: 0 };
+    const seen = { beside: 0, gone: 0 };
     for (const start of [
       { own: 'Claude Code', model: 'Default', effort: 'High' },
       { own: 'Writer', model: 'o3', effort: 'High' },
@@ -758,18 +757,19 @@ test("beside the agent's name, the model and effort that do not fit are named un
             agent: shows('agent'),
             model: shows('model'),
             effort: shows('effort'),
-            under:
-              document.querySelector('.start-composer__model')?.textContent ??
-              '',
+            name: document
+              .querySelector('[data-testid="run-setup-trigger"]')!
+              .getAttribute('aria-label'),
           };
         });
         const at = `${start.own}, ${width}px: ${JSON.stringify(read)}`;
+        expect(read.name, at).toBe(`${start.own} · ${start.model} · High`);
         if (read.model) {
           seen.beside += 1;
           expect(read.agent, at).toBe(true);
         } else {
-          seen.under += 1;
-          expect(read.under, at).toBe(`Uses ${start.model} · High`);
+          seen.gone += 1;
+          expect(read.effort, at).toBe(false);
         }
         if (width === 390)
           await page.screenshot({
@@ -778,7 +778,7 @@ test("beside the agent's name, the model and effort that do not fit are named un
       }
     // Both cases were met, or the sweep proves nothing.
     expect(seen.beside).toBeGreaterThan(0);
-    expect(seen.under).toBeGreaterThan(0);
+    expect(seen.gone).toBeGreaterThan(0);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
