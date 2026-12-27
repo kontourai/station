@@ -5886,7 +5886,11 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   min-width: 0;
   font-size: var(--k-text-sm);
   color: var(--text-muted);
-  margin-right: 8px;
+  /* Out of room, it ends at its own edge, never under the search box. The
+     padding is the room of the first link's focus ring. */
+  overflow-x: clip;
+  margin-inline: calc(-1 * var(--k-space-1)) var(--k-space-1);
+  padding-inline: var(--k-space-1);
   white-space: nowrap;
 }
 
@@ -5911,6 +5915,64 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   overflow: hidden;
   color: var(--text-primary);
   text-overflow: ellipsis;
+}
+
+/* In a narrow window the page's name needs the bar's room: search is its glyph
+   there, and a trail of three starts at the list the page belongs to. */
+@media (min-width: 769px) and (max-width: 1000px) {
+  .app-toolbar {
+    gap: var(--k-space-2);
+  }
+
+  .app-toolbar:has(
+      .app-toolbar__breadcrumb:not(.app-toolbar__breadcrumb--project)
+    )
+    .app-toolbar__palette-entry:not(.app-toolbar__palette-entry--compact) {
+    flex: none;
+    min-width: max(var(--touch-target-min, 0px), 32px);
+    justify-content: center;
+    margin-inline-end: 0;
+    padding: 0;
+  }
+
+  .app-toolbar:has(
+      .app-toolbar__breadcrumb:not(.app-toolbar__breadcrumb--project)
+    )
+    :is(.app-toolbar__palette-entry-label, .app-toolbar__palette-entry-chord),
+  .app-toolbar__breadcrumb-link:has(~ .app-toolbar__breadcrumb-link),
+  .app-toolbar__breadcrumb-link:has(~ .app-toolbar__breadcrumb-link)
+    + .app-toolbar__breadcrumb-sep {
+    display: none;
+  }
+
+  /* While the Station isn't connected, the word for it stands in the place of
+     the Station's name, which keeps its width: a short drop moves nothing. The
+     name is still in the button's hint, its spoken name and its menu. */
+  .app-toolbar__conn-label {
+    min-inline-size: 5.75rem;
+  }
+
+  .app-toolbar__conn:has(> .app-toolbar__conn-state) {
+    display: inline-grid;
+    grid-auto-flow: column;
+  }
+
+  .app-toolbar__conn > :is(.app-toolbar__conn-label, .app-toolbar__conn-state) {
+    grid-area: 1 / 2;
+    text-align: start;
+  }
+
+  .app-toolbar__conn-label:has(~ .app-toolbar__conn-state) {
+    visibility: hidden;
+  }
+
+  /* Also beside the Windows buttons, where a narrow bar drops the word. */
+  :root
+    .app-toolbar
+    .app-toolbar__conn.app-toolbar__conn
+    > .app-toolbar__conn-state {
+    display: block;
+  }
 }
 
 /* ── Dock Modes: Left / Right Split ────────────────────────────── */
@@ -7165,20 +7227,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   user-select: none;
 }
 
-/* The region bar's bare surface is a dock drag surface too (`RegionChromeBar`
-   wears the chrome's header gesture), so on the devices whose drags the
-   browser would otherwise claim for panning, it opts out the same way the
-   mobile header above does. Scoped to the mobile breakpoint, byte-identical
-   to `MOBILE_MEDIA_QUERY`'s condition: inside it a region renders no tab
-   strip, and a touch-action on an ancestor intersects down — a `none` here
-   would also strip the strip's own `overflow-x` pan on the wide-coarse
-   tablets that DO render one. */
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .region-chrome {
-    touch-action: none;
-  }
-}
-
 /* archive#3309: at 320px the bar's non-shrinking 44px slots plus the 12px
    grab margin leave the title no width at all. The 44px touch floor is not
    negotiable, so what gives way is the grab margin (12px -> 8px, +8px total)
@@ -7426,6 +7474,18 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  /* The region bar's bare surface is a dock drag surface too (`RegionChromeBar`
+     wears the chrome's header gesture), so on the devices whose drags the
+     browser would otherwise claim for panning, it opts out the same way the
+     mobile header above does. Scoped to the mobile breakpoint, byte-identical
+     to `MOBILE_MEDIA_QUERY`'s condition: inside it a region renders no tab
+     strip, and a touch-action on an ancestor intersects down — a `none` here
+     would also strip the strip's own `overflow-x` pan on the wide-coarse
+     tablets that DO render one. */
+  .region-chrome {
+    touch-action: none;
+  }
+
   .chat-messages[data-answer-width] .message.assistant {
     max-width: 100%;
   }
