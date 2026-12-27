@@ -5,14 +5,27 @@ import type { WorkFactsById } from './work-facts';
 
 type EndedLanes = Pick<HomeWorkLanes, 'idle' | 'recentlyFinished' | 'settled'>;
 
-/** Chats that ended something; one a person stopped is not news to them. */
-const endedChats = (lanes: EndedLanes, workFacts?: WorkFactsById) =>
+/**
+ * Chats that ended something; one a person stopped is not news to them. One an
+ * ended sign-in stopped stands under "Needs you" with the others it stopped.
+ */
+const endedChats = (
+  lanes: EndedLanes,
+  workFacts: WorkFactsById | undefined,
+  stoppedBySignIn: ReadonlySet<string>,
+) =>
   [...lanes.recentlyFinished, ...lanes.idle, ...lanes.settled].filter(
     (item) =>
       !workFacts?.get(item.id)?.startedByAutomation &&
       !item.environmentId &&
       item.lifecycleLabel !== 'Stopped' &&
-      item.lifecycleLabel !== 'Unanswerable',
+      item.lifecycleLabel !== 'Unanswerable' &&
+      ![
+        item.id,
+        item.conversationId,
+        item.orchestrationThreadId,
+        ...(item.orchestrationThreadIds ?? []),
+      ].some((id) => id !== undefined && stoppedBySignIn.has(id)),
   );
 
 /**
@@ -26,8 +39,9 @@ const endedChats = (lanes: EndedLanes, workFacts?: WorkFactsById) =>
 export function finishedChats(
   lanes: EndedLanes,
   workFacts?: WorkFactsById,
+  stoppedBySignIn: ReadonlySet<string> = new Set(),
 ): HomeLaneItem[] {
-  return endedChats(lanes, workFacts)
+  return endedChats(lanes, workFacts, stoppedBySignIn)
     .filter((item) => item.unread === true)
     .sort((a, b) => finishedAtOf(b) - finishedAtOf(a));
 }
@@ -41,8 +55,9 @@ export function finishedRoom(
   held: Pick<HomeCardSizes, 'finished' | 'seenAt'>,
   lanes: EndedLanes,
   workFacts?: WorkFactsById,
+  stoppedBySignIn: ReadonlySet<string> = new Set(),
 ): number {
-  const ended = endedChats(lanes, workFacts);
+  const ended = endedChats(lanes, workFacts, stoppedBySignIn);
   const since = held.seenAt
     ? ended.filter((item) => finishedAtOf(item) > held.seenAt).length
     : Math.min(1, ended.length);

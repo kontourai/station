@@ -41,10 +41,6 @@ vi.mock('../../../../contexts/ApiBaseContext', async (importOriginal) => ({
   useHostRequestAuthorityScope: () => scope,
   useApiBase: () => ({ apiBase: scope.apiBase }),
 }));
-const signIn = vi.hoisted(() => ({ may: false }));
-vi.mock('../../../../hooks/useMaySignInEngine', () => ({
-  useMaySignInEngine: () => signIn.may,
-}));
 vi.mock('../../../../components/engine-sign-in/useMayNotSignIn', () => ({
   useMayNotSignIn: () => false,
 }));
@@ -261,7 +257,6 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   reads.attention = { items: [] };
   reads.attentionError = null;
-  signIn.may = false;
   reads.notices = [];
   reads.previews = [];
   reads.jobs.mockResolvedValue([]);
@@ -487,36 +482,36 @@ describe('Finished', () => {
     expect(continueWork).toHaveBeenCalledWith(broke);
   });
 
-  test('a chat an ended sign-in stopped leads to that sign-in, if it is yours', async () => {
-    const broke = finished('broke', 1, {
-      unread: true,
-      lifecycleLabel: 'Failed',
-      orchestrationThreadId: 'thread-broke',
-      failureNotice: 'HTTP 401',
-    });
-    reads.attention = {
-      items: [
-        {
-          id: 'session-failed:thread-broke',
-          kind: 'session-failed',
-          title: 'broke',
-          body: 'HTTP 401',
-          engine: 'codex',
-          failureCode: 'engine-sign-in-required',
-          source: { threadId: 'thread-broke' },
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        },
-      ],
+  test('chats an ended sign-in stopped are one request to sign in, and nowhere else', async () => {
+    const broke = (id: string) =>
+      finished(id, 1, {
+        unread: true,
+        lifecycleLabel: 'Failed',
+        orchestrationThreadId: `thread-${id}`,
+        failureNotice: 'HTTP 401',
+      });
+    const refusal = {
+      id: 'session-failed:thread-late',
+      kind: 'session-failed',
+      title: 'late',
+      body: 'HTTP 401',
+      engine: 'codex',
+      failureCode: 'engine-sign-in-required',
+      source: { threadId: 'thread-late' },
+      earlierFailureCount: 1,
+      earlierFailureThreadIds: ['thread-early'],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     };
-    signIn.may = true;
-    const view = mount({ recentlyFinished: [broke] });
-    const list = part('Finished 1');
-    expect(
-      list.getByRole('listitem').querySelector('.need-row__detail')
-        ?.textContent,
-    ).toBe("Failed: Codex isn't signed in · Web");
-    expect(list.queryByText(/401/)).toBeNull();
+    const chats = { recentlyFinished: [broke('late'), broke('early')] };
+    reads.attention = { items: [{ ...refusal, signInNeeded: true }] };
+    const view = mount(chats);
+    const list = part('Needs you 1');
+    expect(list.getByRole('listitem').textContent).toContain(
+      "Codex needs a sign-in Agents on it can't work",
+    );
+    expect(screen.queryByRole('heading', { name: /^Finished/ })).toBeNull();
+    expect(screen.queryByText(/401/)).toBeNull();
     fireEvent.click(list.getByRole('button', { name: 'Sign in to Codex' }));
     // Right here, as in the chat and in the bell, not on the engine's page.
     expect(await screen.findByText('The sign-in of Codex')).toBeTruthy();
@@ -524,8 +519,12 @@ describe('Finished', () => {
     expect(continueWork).not.toHaveBeenCalled();
     view.unmount();
 
-    signIn.may = false;
-    mount({ recentlyFinished: [broke] });
+    // Somebody else has to sign it in: the chat only says why it failed.
+    reads.attention = { items: [refusal] };
+    mount(chats);
+    expect(
+      part('Finished 2').getAllByRole('listitem')[0].textContent,
+    ).toContain("Failed: Codex isn't signed in");
     expect(screen.queryByRole('button', { name: /Sign in/ })).toBeNull();
   });
 

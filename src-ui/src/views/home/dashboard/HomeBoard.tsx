@@ -57,6 +57,7 @@ export function HomeBoard({
     needs,
     answered: needsAnswered,
     incomplete: missed,
+    stoppedBySignIn,
   } = useNeeds({
     lanes,
     workFacts,
@@ -78,7 +79,7 @@ export function HomeBoard({
     () => projectTaskRows(tasks.data ?? [], sessions.data ?? [], projects),
     [tasks.data, sessions.data, projects],
   );
-  const finished = finishedChats(lanes, workFacts);
+  const finished = finishedChats(lanes, workFacts, stoppedBySignIn);
   const latest = homeProjects({
     projects,
     known: !model.projectsPending,
@@ -128,7 +129,7 @@ export function HomeBoard({
   const expected = sizesKnown ? 0 : Math.max(waiting, held.needs);
   const expectedWorking = sessionsPending ? held.working : 0;
   const expectedFinished = unreadPending
-    ? finishedRoom(held, lanes, workFacts)
+    ? finishedRoom(held, lanes, workFacts, stoppedBySignIn)
     : 0;
   // The chats of no Project have a row once the chats are known.
   const expectedProjects = projectsPending

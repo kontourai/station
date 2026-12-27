@@ -232,6 +232,13 @@ export interface SessionFailureExplanation {
   signInEngine?: string;
 }
 
+/** The engine an ended sign-in stopped, as the person knows it. */
+export const signInNeededName = (item: SessionFailedAttentionItem): string =>
+  item.engineName ??
+  engineDisplayLabel(item.engine ?? '') ??
+  item.engine ??
+  'An engine';
+
 export function explainSessionFailure(
   item: SessionFailedAttentionItem,
 ): SessionFailureExplanation {

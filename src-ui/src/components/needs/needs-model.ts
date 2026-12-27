@@ -1,7 +1,9 @@
 import {
   type AttentionItem,
   isNeedsYouAttentionItem,
+  type SessionFailedAttentionItem,
 } from '@kontourai/station-contracts/attention';
+import { signInNeededName } from '../../utils/attention';
 import type { HomeLaneItem } from '../../views/home/home-lane-model';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
 import type { WorkFactsById } from '../../views/home/work-facts';
@@ -12,7 +14,7 @@ import {
 } from '../../views/home/work-status';
 
 /** What one waiting thing asks for, which decides its mark and its button. */
-export type NeedKind = 'approval' | 'answer' | 'waiting' | 'failed';
+export type NeedKind = 'sign-in' | 'approval' | 'answer' | 'waiting' | 'failed';
 
 export interface Need {
   key: string;
@@ -27,12 +29,15 @@ export interface Need {
   /** Since when, epoch ms. */
   at?: number;
   action: string;
+  /** An engine that must be signed in again: the button does it right here. */
+  engine?: { id: string; name: string };
   /** What the bell says of it, which is also what a snooze puts off. */
   attention?: AttentionItem;
   target: { work: HomeLaneItem } | { attention: AttentionItem };
 }
 
 const ACTIONS: Record<NeedKind, string> = {
+  'sign-in': 'Sign in',
   approval: 'Review',
   answer: 'Answer',
   failed: 'See why',
@@ -44,8 +49,17 @@ const KIND_OF_RUNG: Partial<Record<WorkStatusRung, NeedKind>> = {
   failed: 'failed',
   interrupted: 'failed',
 };
-/** An agent is stopped until the first three are dealt with. */
-const ORDER: NeedKind[] = ['approval', 'answer', 'waiting', 'failed'];
+/**
+ * No agent of an engine works until it is signed in again, and one agent is
+ * stopped until the next three are dealt with.
+ */
+const ORDER: NeedKind[] = [
+  'sign-in',
+  'approval',
+  'answer',
+  'waiting',
+  'failed',
+];
 
 const epoch = (at: string | undefined) => {
   const value = Date.parse(at ?? '');
@@ -99,10 +113,45 @@ const threadOf = (item: AttentionItem) =>
   item.sessionId ??
   ('threadId' in item.source ? item.source.threadId : undefined);
 
+/** The request to sign an engine in again; it stands for every chat it stopped. */
+export const isSignInNeeded = (
+  item: AttentionItem,
+): item is SessionFailedAttentionItem & { engine: string } =>
+  item.kind === 'session-failed' &&
+  item.signInNeeded === true &&
+  item.engine !== undefined;
+
+/** The chats that stand under a request to sign their engine in again. */
+export const signInChats = (
+  attention: readonly AttentionItem[] | undefined,
+): ReadonlySet<string> =>
+  new Set(
+    (attention ?? [])
+      .filter(isSignInNeeded)
+      .flatMap((item) => [
+        item.source.threadId,
+        ...(item.earlierFailureThreadIds ?? []),
+      ]),
+  );
+
 function attentionNeed(
   item: AttentionItem,
   projectNames: ReadonlyMap<string, string>,
 ): Need {
+  if (isSignInNeeded(item)) {
+    const name = signInNeededName(item);
+    return {
+      key: `attention:${item.id}`,
+      kind: 'sign-in',
+      title: `${name} needs a sign-in`,
+      place: "Agents on it can't work",
+      at: epoch(item.updatedAt),
+      action: ACTIONS['sign-in'],
+      engine: { id: item.engine, name },
+      attention: item,
+      target: { attention: item },
+    };
+  }
   const kind =
     item.kind === 'needs_input'
       ? 'answer'
@@ -161,6 +210,8 @@ export function collectNeeds({
         thread && asks.filter((one) => threadOf(one) === thread).length === 1;
       const chat =
         alone &&
+        // It is about the engine, not about the chat it stopped last.
+        !isSignInNeeded(item) &&
         chats.find((work) =>
           [work.orchestrationThreadId, work.chatSessionId, work.id].includes(
             thread,

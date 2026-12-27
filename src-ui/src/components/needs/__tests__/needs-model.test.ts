@@ -5,7 +5,7 @@ import {
 } from '@kontourai/station-contracts/attention';
 import { describe, expect, test } from 'vitest';
 import type { HomeLaneItem } from '../../../views/home/home-lane-model';
-import { collectNeeds, waitsElsewhere } from '../needs-model';
+import { collectNeeds, signInChats, waitsElsewhere } from '../needs-model';
 
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 const minutes = (count: number) => NOW - count * 60_000;
@@ -147,6 +147,37 @@ describe('what needs the person', () => {
       projectNames: names,
     }).map(({ title }) => title);
     expect(titles).toEqual(['Delete the branch?', 'Which region?']);
+  });
+
+  test('an ended sign-in is the engine’s, not the chat’s it stopped last, and comes first', () => {
+    const stopped = attention({
+      id: 'session-failed:chat',
+      kind: 'session-failed',
+      title: 'Fix the login redirect',
+      projectSlug: 'web',
+      engine: 'codex',
+      signInNeeded: true,
+      source: { threadId: 'chat' },
+      earlierFailureThreadIds: ['before'],
+    } as Partial<AttentionItem>);
+    const needs = collectNeeds({
+      lanes: lanes([waiting('chat')]),
+      attention: [asks('other'), stopped],
+      projectNames: names,
+    });
+    expect(needs).toHaveLength(2);
+    expect(needs[0]).toMatchObject({
+      kind: 'sign-in',
+      title: 'Codex needs a sign-in',
+      place: "Agents on it can't work",
+      action: 'Sign in',
+      engine: { id: 'codex', name: 'Codex' },
+      target: { attention: stopped },
+    });
+    expect([...signInChats([stopped, asks('other')])]).toEqual([
+      'chat',
+      'before',
+    ]);
   });
 
   test('until the bell has answered, the chats that wait stand for it', () => {

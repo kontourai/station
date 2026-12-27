@@ -5,7 +5,7 @@ import { useScopedAttention } from '../../hooks/useScopedAttention';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
 import type { WorkFactsById } from '../../views/home/work-facts';
 import { useRetainedReadFailure } from '../state/useRetainedReadFailure';
-import { collectNeeds, type Need } from './needs-model';
+import { collectNeeds, type Need, signInChats } from './needs-model';
 
 /**
  * Everything that asks something of the person, from the bell's own read, with
@@ -26,6 +26,8 @@ export function useNeeds({
   answered: boolean;
   /** Something could not be read, so the list may be short. It is read again. */
   incomplete: boolean;
+  /** Chats an ended sign-in stopped: one request here stands for them all. */
+  stoppedBySignIn: ReadonlySet<string>;
 } {
   const authority = useHostRequestAuthorityScope();
   const { attention: answer, query } = useScopedAttention(authority);
@@ -40,7 +42,12 @@ export function useNeeds({
   useKeepTrying(unread || attentionFailure?.retryable === true, () => {
     void query.refetch();
   });
+  const stoppedBySignIn = useMemo(
+    () => signInChats(attention?.items),
+    [attention],
+  );
   return {
+    stoppedBySignIn,
     needs: collectNeeds({
       lanes,
       workFacts,

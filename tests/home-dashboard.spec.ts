@@ -1163,3 +1163,53 @@ for (const width of [390, 1440]) {
     ).toEqual({ oneLine: true, ellipsis: width === 390, whole: true });
   });
 }
+
+for (const width of [390, 1440]) {
+  test(`an engine that must be signed in again is asked for once, right there, at ${width}px`, async ({
+    page,
+  }) => {
+    await openHome(page, {
+      width,
+      sessions: SESSIONS.map((one) =>
+        one.threadId === 's6' ? { ...one, lifecycleState: 'failed' } : one,
+      ),
+      asks: [
+        ...ASKS,
+        {
+          id: 'session-failed:s6',
+          kind: 'session-failed',
+          title: 'Check links in the docs',
+          body: 'HTTP 401',
+          engine: 'codex',
+          failureCode: 'engine-sign-in-required',
+          signInNeeded: true,
+          source: { threadId: 's6' },
+          openHref: '/chats/s6',
+          createdAt: at,
+          updatedAt: at,
+        },
+      ],
+    });
+    const needs = part(page, 'Needs you 7');
+    // Nothing on that engine works until then, so it is the first row.
+    const row = needs.getByRole('listitem').first();
+    await expect(row).toContainText('Codex needs a sign-in');
+    await expect(row).toContainText("Agents on it can't work");
+    // The chat it stopped has no second line of its own.
+    await expect(part(page, /^Your projects$/)).toBeVisible();
+    await expect(
+      part(page, /^Finished/).getByText('Check links in the docs'),
+    ).toHaveCount(0);
+    const signIn = row.getByRole('button', { name: 'Sign in to Codex' });
+    const { width: wide, height } = await box(signIn);
+    expect(height).toBeGreaterThanOrEqual(width === 390 ? 44 : 28);
+    // As wide as the buttons under it.
+    expect(wide).toBe(
+      (await box(needs.getByRole('button', { name: /^Answer:/ }).first()))
+        .width,
+    );
+    await signIn.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+  });
+}
