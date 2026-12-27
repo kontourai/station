@@ -23,6 +23,7 @@ import {
   type EngineCapabilityMatrix,
   type EngineControlPlaneCapability,
   engineControlPlaneCapability,
+  type ReadyEngineConnection,
   resolveBuiltinAgentEngineBinding,
   resolveEngineCapabilityMatrix,
 } from '@kontourai/station-contracts/engine-capability-matrix';
@@ -115,6 +116,29 @@ export function readyEngineOptions(input: {
     });
   }
   return options;
+}
+
+/**
+ * Engines that are connected and turned on, but not ready now. Never offered;
+ * a saved choice among them stays the assistant's engine.
+ */
+export function unreadyEngineConnections(
+  connections: readonly AgentConnectionView[],
+): ReadyEngineConnection[] {
+  return connections
+    .filter(
+      (connection) =>
+        connection.kind === 'agent' &&
+        connection.enabled &&
+        connection.status !== 'ready' &&
+        connection.capabilities.includes('agent-runtime'),
+    )
+    .map((connection) => ({
+      connectionId: connection.id,
+      matrix: resolveEngineCapabilityMatrix(connection.id, connection),
+      controlPlaneObservation: connection.controlPlaneObservation,
+    }))
+    .filter(({ matrix }) => matrix.engineId !== 'station');
 }
 
 /**
@@ -236,7 +260,11 @@ export function builtinEngineDisplay(input: {
         matrix: option.matrix,
         controlPlaneObservation: option.controlPlaneObservation,
       })),
+    unreadyExternalEngines: unreadyEngineConnections(input.connections),
   });
+  const savedConnection = input.connections.find(
+    (connection) => connection.id === input.value,
+  );
 
   // `null` from the resolver means Station's own engine — the same
   // convention every other engine-identity resolution in the matrix module
@@ -256,7 +284,10 @@ export function builtinEngineDisplay(input: {
     return { name, note: 'Auto-detected' };
   }
   if (input.value === null) return { name };
-  if (binding?.connectionId === input.value) return { name };
+  if (binding?.connectionId === input.value)
+    return boundOption
+      ? { name }
+      : { name: savedConnection?.name ?? name, note: 'Not ready right now.' };
 
   // The saved choice did not resolve. The resolver leaves the config
   // untouched (a re-appearing or newly-capable engine binds again with no
@@ -281,13 +312,12 @@ export function builtinEngineDisplay(input: {
       note: `Your saved choice (${savedReady.name}) can't run the built-in assistant.`,
     };
   }
-  const savedConnection = input.connections.find(
-    (connection) => connection.id === input.value,
-  );
   if (savedConnection) {
     return {
       name,
-      note: `Your saved choice (${savedConnection.name}) isn't ready right now.`,
+      note: savedConnection.enabled
+        ? `Your saved choice (${savedConnection.name}) can't run the built-in assistant.`
+        : `Your saved choice (${savedConnection.name}) is turned off.`,
     };
   }
   return { name, note: 'Your saved engine is no longer connected.' };
