@@ -987,6 +987,8 @@ execution admission or verification evidence. Collapsing inspection, leaving
 Details or disabling the preview unmounts the readers. It adds no engine,
 installer, execution journal or receipt store.
 `ProjectTaskRoomProvider` joins and publishes on mount and departs on teardown.
+It names its browser tab (`X-Station-Client-Session`), so the runtime takes a
+departure as a heartbeat while another of the person's tabs shows the Task.
 In a hidden tab it only stops its heartbeats, and the runtime records that lapse
 after 12 hours. Every live read drops people whose latest request is no longer
 current, and a membership change sends the new list to everyone watching.
@@ -994,9 +996,11 @@ current, and a membership change sends the new list to everyone watching.
 `ProjectTaskRoomConversation` shows named, timed messages and agent threads.
 The provider serializes join, announce and departure across mount replacement.
 A new live room generation after restart triggers one fresh join and announcement
-for the same previously published viewer. A refusal leaves **Retry** available.
+for the same previously published viewer. After a refusal it
+tries again by itself, and **Try now** does so at once.
 Reannouncing an already-published viewer refreshes it. Expired departures settle before a renewed join replaces their handles. Legacy checkpoints can recover a retired handle only from a retained principal whose original announcement receipt matches; a different policy remains unavailable. Browser message history
-filters human presence lifecycle facts separately from the internal history.
+filters human presence lifecycle facts separately from the internal history, and
+reads on until a page is at least half full.
 Shared history pages retain their continuation cursor and human-only filter.
 Room dispatch records a human-authored title separately from the provider prompt
 that includes the brief. Failed runs retain retry and inspection controls.
