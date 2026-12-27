@@ -33,14 +33,14 @@ export function HomeCard({
   dismissDisabled?: boolean;
   /** `accent`: the glyph in a tinted square, as the tip about apps draws it. */
   iconTone?: 'accent';
-  /** Full width under the header, for a card whose choices need the room. */
+  /** Under the text and as wide as it, for a card whose choices need the room. */
   below?: ReactNode;
   children: ReactNode;
 }) {
   const titleId = useId();
   return (
     <section
-      className="home-card"
+      className={`home-card${action ? ' home-card--action' : ''}`}
       aria-labelledby={titleId}
       data-testid={testId}
     >
@@ -50,12 +50,10 @@ export function HomeCard({
       >
         {icon}
       </span>
-      <div className="home-card__main">
-        <h2 className="home-card__title" id={titleId}>
-          {title}
-        </h2>
-        {children}
-      </div>
+      <h2 className="home-card__title" id={titleId}>
+        {title}
+      </h2>
+      <div className="home-card__main">{children}</div>
       {action && <div className="home-card__action">{action}</div>}
       <IconButton
         className="home-card__dismiss"

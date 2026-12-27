@@ -81,9 +81,10 @@ export function OwnMonitoringSection({
                   Names of agents, tools, tool servers, skills, apps, models and
                   the servers Station asked
                 </li>
-                <li>Messages and the text of errors are not sent</li>
               </ul>
             </dd>
+            <dt>Not sent</dt>
+            <dd>Messages and the text of errors</dd>
             {otel?.endpointConfigured && (
               <>
                 <dt>Measurements</dt>

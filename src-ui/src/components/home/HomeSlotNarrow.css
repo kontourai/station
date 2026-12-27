@@ -42,19 +42,21 @@
   }
 
   /* The action moves under the text, as wide as the card allows. */
-  section.home-card {
+  section.home-card--action {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
-      "icon main dismiss"
+      "icon title dismiss"
+      ". main main"
       ". action action"
-      "below below below";
+      ". below below";
   }
   .home-card .home-card__action {
     align-self: stretch;
   }
   /* The enlarged × pulls up so its glyph sits on the title's first line. */
   .home-card .home-card__dismiss {
-    margin-block-start: calc(var(--k-space-3) * -1);
+    margin-block: calc(var(--k-space-3) * -1);
+    margin-inline-end: calc(var(--k-space-3) * -1);
   }
   .home-card .home-card__action > * {
     width: 100%;
@@ -69,5 +71,11 @@
   /* The link stays at the left; only the choice spans the card. */
   .home-card .home-card__footer > :first-child:not(:last-child) {
     align-self: flex-start;
+    /* Its touch height already keeps it apart from the text. */
+    margin-block-start: calc(var(--k-space-2) * -1);
+  }
+  /* Two answers of the same weight, each as wide as the text. */
+  .home-card .usage-numbers-card__choices {
+    display: grid;
   }
 }
