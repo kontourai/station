@@ -2098,14 +2098,12 @@
     display: none;
   }
   /* The page's name takes the room that is left. About eight letters, or none
-     of it: the maximum turns from "no limit" to 0 where the room gets smaller. */
-  .app-toolbar .app-toolbar__breadcrumb.app-toolbar__breadcrumb--pane {
-    flex-basis: 0;
-  }
+     of it: the maximum turns from "no limit" to 0 where the room gets smaller.
+     It shows from 390px up; at 360px the tighter gaps leave a little less. */
   .app-toolbar
     :is(.app-toolbar__breadcrumb--pane, .app-toolbar__breadcrumb--project)
     > :is(.app-toolbar__breadcrumb-link, .app-toolbar__breadcrumb-current) {
-    max-width: max(0px, calc((100% - 4em) * 999));
+    max-width: max(0px, calc((100% - 4.4em) * 999));
   }
 
   .composer-popover-overlay {

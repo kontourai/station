@@ -450,9 +450,9 @@ test('on a phone nothing moves when the Station goes offline', async () => {
         expect(calm.overflow, `${width}`).toBe(0);
         for (const name of calm.names)
           expect(name === 0 || name >= 48, `${name} at ${width}`).toBe(true);
-        // The usual phone shows it; the narrowest has no room.
+        // The usual phone shows it; the narrower ones have no room.
         if (trail && width === 390) expect(Math.min(...calm.names)).not.toBe(0);
-        if (trail && width === 320) expect(Math.max(...calm.names)).toBe(0);
+        if (trail && width < 390) expect(Math.max(...calm.names)).toBe(0);
         for (const word of ['Offline', 'Busy'])
           expect(await at(word), `${word} at ${width}`).toEqual(calm);
       } finally {
