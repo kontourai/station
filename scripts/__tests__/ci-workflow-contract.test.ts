@@ -3941,6 +3941,7 @@ describe('every pinned Playwright image matches the lockfile', () => {
     // A workflow that drops its pin must fail here, not silently narrow the
     // set this loop checks.
     expect(pins.map(({ name }) => name).sort()).toEqual([
+      'browser-specs.yml',
       'daily-driver.yml',
       'gallery-pr-check.yml',
       'nightly-gallery.yml',
