@@ -2272,6 +2272,26 @@ fn is_identity_file(name: &str) -> bool {
     }
 }
 
+/// The list's lock, its guard, or a temporary of either. This app takes the lock
+/// in the background while a first start is under way, and a process that ended
+/// may have left one. It never says that a list was there. The same rule as
+/// `isListLock` in the CLI's profile-store.ts.
+#[cfg(not(mobile))]
+fn is_list_lock(path: &std::path::Path) -> bool {
+    let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+        return false;
+    };
+    let known = ["profiles.json.lock", "profiles.json.lock.reclaim"]
+        .iter()
+        .any(|lock| name == *lock || is_whole_file_temporary(name, lock));
+    known
+        && match std::fs::symlink_metadata(path) {
+            Ok(metadata) => metadata.file_type().is_file(),
+            // It may be released at this very moment.
+            Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+        }
+}
+
 /// Entries of a root that are never saved-Station history: what the system's
 /// file browsers leave, and what an installation keeps there. `kind` is of the
 /// entry itself, so a link is neither a file nor a directory.
@@ -2316,11 +2336,12 @@ fn station_profile_store_genesis_admissible_with_schema(
                 // Windows establishes the ACL/reparse boundary before the
                 // genesis lock so its `config/` directory can exist during a
                 // legitimate first launch. An empty directory alone is not
-                // history; any residue is a relocation/cutover fence.
+                // history, nor is a lock; any other residue is a
+                // relocation/cutover fence.
                 if name == "config" {
                     let mut children = std::fs::read_dir(entry.path())
                         .map_err(|error| format!("inspect Station config root: {error}"))?;
-                    if children.next().is_none() {
+                    if children.all(|child| child.is_ok_and(|child| is_list_lock(&child.path()))) {
                         continue;
                     }
                 }
@@ -2911,6 +2932,9 @@ fn cut_off_genesis_leftovers(root: &std::path::Path) -> Option<Vec<std::path::Pa
         } else if path == config && kind.is_dir() {
             for child in std::fs::read_dir(&config).ok()? {
                 let child = child.ok()?.path();
+                if is_list_lock(&child) {
+                    continue;
+                }
                 let is_list = child == config.join("profiles.json");
                 let name = child.file_name()?.to_str()?;
                 if !is_list && !is_former_genesis_temporary(name) {
@@ -26649,6 +26673,19 @@ mod tests {
         let before = names_below(&root);
         assert!(establish_station_profile_store(&root, false).is_err());
         assert_eq!(names_below(&root), before);
+        // A lock beside it, held in the background or left behind, is no
+        // history: a first start works, a repair too, and the lock stays.
+        let left_lock = format!("config/profiles.json.lock.{id}.tmp");
+        for start in [vec![], vec![marker, unfinished]] {
+            let locks = [
+                ("config/profiles.json.lock", "{}"),
+                (left_lock.as_str(), ""),
+            ];
+            let (_temp, root) = lay(&[&start[..], &locks].concat());
+            establish_station_profile_store(&root, false)
+                .unwrap_or_else(|error| panic!("{start:?}: {error}"));
+            assert!(root.join("config/profiles.json.lock").exists());
+        }
         // A whole marker alone is also what a lost list leaves, and the
         // temporary of a first start that did finish proves nothing either.
         let whole_temporary = (old_temporary.as_str(), EMPTY_STATION_PROFILE_STORE);
