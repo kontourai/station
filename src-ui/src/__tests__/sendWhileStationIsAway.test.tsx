@@ -8,6 +8,7 @@
  * and the app's own downloads are scripted.
  */
 
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -421,8 +422,7 @@ test('a waiting message whose page can no longer ask about it says that a reload
   await waitFor(() => expect(chatNow()?.status).toBe('queued'));
   parts.delivery = 'fails';
   await page.station(true);
-  const word =
-    'This page has to be reloaded first. Your message waits in this browser and goes out then.';
+  const word = `This page has to be reloaded first. Your message waits ${currentDeviceNoun().location} and goes out then.`;
   await waitFor(() => expect(notices()).toContain(word));
   // Asked again meanwhile: it's said once.
   await page.station(false);

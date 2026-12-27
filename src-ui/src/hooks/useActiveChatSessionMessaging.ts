@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { ADDITIONAL_INTERACTIVE_APPROVAL_ENGINES } from '@kontourai/station-contracts/account-preferences';
 import { WRITTEN_FOR_SOMEBODY_ELSE_CODE } from '@kontourai/station-contracts/application-session';
 import {
@@ -2317,8 +2318,8 @@ export function useSendMessage(
             // Neither Station nor this browser holds it, so the box does.
             return notSentAfterAll(
               requestMade
-                ? 'Station didn’t confirm it, and this browser couldn’t keep it. Check the chat before you send it again.'
-                : `${describeStationFailure(error, connection).body} This browser couldn’t keep it for later either.`,
+                ? `Station didn’t confirm it, and ${currentDeviceNoun().noun} couldn’t keep it. Check the chat before you send it again.`
+                : `${describeStationFailure(error, connection).body} ${currentDeviceNoun().sentenceStart} couldn’t keep it for later either.`,
             );
           }
           // A turn can arrive while the durable claim above is released.

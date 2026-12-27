@@ -1,5 +1,6 @@
 import { CLAUDE_PROXY_VERSION_FAILURE } from '@kontourai/station-contracts/connection';
 import {
+  AGENTS_REFRESHING_CODE,
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
@@ -529,6 +530,12 @@ export function translateChatError(
       body: 'This chat’s agent failed, and its process has not stopped yet, so Station did not start a new one beside it. This message was not sent.',
       hint: 'Send again in a moment. If this keeps happening, restart Station (quit and reopen the app), which stops that process.',
       retryable: false,
+    };
+  if (code === AGENTS_REFRESHING_CODE)
+    return {
+      title: 'Your agents aren’t ready yet',
+      body: 'Station has been reading them again for longer than usual, so this message was not sent.',
+      hint: 'Retry sends it.',
     };
   if (code === TURN_START_BUSY_CODE)
     return {
