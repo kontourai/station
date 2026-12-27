@@ -457,7 +457,7 @@ describe.each([
       ]);
       // Nobody is told three times that nothing happened, and three of them
       // are not three failures.
-      expect(notices.list()).toEqual([]);
+      expect(await notices.list()).toEqual([]);
       const [job] = await scheduler.listJobs();
       expect(job).toMatchObject({ enabled: true, consecutiveFailures: 0 });
       expect(job!.recentOutcomes?.outcomes).toEqual([
