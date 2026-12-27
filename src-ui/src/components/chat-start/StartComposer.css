@@ -74,6 +74,8 @@
 }
 .start-composer__location > .start-composer__folder {
   flex: 1 1 calc(var(--k-space-6) * 3);
+  /* As high as a picker: on a line of its own it has their space around it. */
+  line-height: max(var(--st-picker-h), var(--touch-target-min, 0px));
   /* A picker's inset (its padding and its line), so the words line up with
      a picker's on the line above. */
   padding-inline: calc(var(--k-space-2) + var(--k-border-thin));
