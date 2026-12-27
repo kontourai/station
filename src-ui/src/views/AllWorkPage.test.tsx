@@ -49,6 +49,13 @@ vi.mock('../contexts/ProjectsContext', () => ({
     data: [
       { id: 'project-a', slug: 'web', name: 'Website' },
       { id: 'project-b', slug: 'app', name: 'Mobile app' },
+      { id: 'project-c', slug: 'docs', name: 'Docs', kind: 'member-project' },
+      {
+        id: 'project-d',
+        slug: 'archive',
+        name: 'Old site',
+        lifecycle: { state: 'paused', changedAt: '2026-12-20T10:00:00.000Z' },
+      },
     ],
   }),
 }));
@@ -169,6 +176,7 @@ test('300 Tasks are searched before paging, including older finished Tasks', () 
   fireEvent.change(screen.getByLabelText('Task state'), {
     target: { value: 'todo' },
   });
+  expect(heading.textContent).toContain('All work 0');
   fireEvent.click(screen.getByRole('button', { name: 'Show all Tasks' }));
   expect(screen.getAllByRole('link')).toHaveLength(50);
 });
@@ -215,12 +223,22 @@ test('the current run names the reviewer, with the assigned agent on a Task ques
 
 test('Choose a Project opens the empty Project’s Tasks with the new title ready', async () => {
   data.tasks = [];
-  render(<AllWorkPage />);
+  render(
+    <PageFrame spec={{ title: 'All work' }} routeIdentity="all-work">
+      <AllWorkPage />
+    </PageFrame>,
+  );
+  expect(
+    screen.getByRole('heading', { name: 'All work' }).textContent?.trim(),
+  ).toBe('All work');
   expect(screen.queryByRole('searchbox')).toBeNull();
   expect(screen.queryByRole('combobox')).toBeNull();
   expect(screen.queryByRole('button', { name: /Needs you/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Choose a Project' }));
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Website' }));
+  const website = await screen.findByRole('menuitem', { name: 'Website' });
+  expect(screen.getByRole('menuitem', { name: 'Mobile app' })).toBeTruthy();
+  expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+  fireEvent.click(website);
   expect(data.setLayout).toHaveBeenCalledWith('web', 'tasks', {
     newTask: true,
   });

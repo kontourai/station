@@ -6,6 +6,10 @@
   padding-inline: 0;
 }
 
+.all-work > .empty .action-overflow__trigger--labelled {
+  min-height: max(var(--touch-target-min, 0px), var(--st-control-h));
+}
+
 .all-work > .empty .button--link {
   padding-inline-end: 0;
   border-inline-end-width: 0;

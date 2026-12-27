@@ -133,7 +133,7 @@ export default function AllWorkPage() {
   if (!isStationReadAccessRefusal(projects.error)) {
     for (const p of projects.data ?? []) {
       projectsById.set(p.id, p.slug);
-      if (p.kind !== 'member-project' && !p.lifecycle) writable.add(p.slug);
+      if (!('kind' in p) && !p.lifecycle) writable.add(p.slug);
       names.set(p.slug, p.name || p.slug);
     }
   }
@@ -154,7 +154,7 @@ export default function AllWorkPage() {
   );
   const waiting = matching.filter((row) => row.needsYou);
   const visible = needsYou ? waiting : matching;
-  const count = tasks.data && !tasks.error ? visible.length : undefined;
+  const count = tasks.data?.length && !tasks.error ? visible.length : undefined;
   const title = useMemo(
     () => (
       <>
