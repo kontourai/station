@@ -3674,8 +3674,9 @@ describe('TaskWorkspaceView', () => {
       });
       const overview = screen.getByRole('tabpanel', { name: 'Overview' });
       const goal = within(overview).getByText('Goal').closest('[hidden]');
+      // A file that is known already is there at once; only the goal waits.
       expect(overview.firstElementChild?.getAttribute('aria-busy')).toBe(
-        'true',
+        kept ? null : 'true',
       );
       expect(goal).not.toBeNull();
       const said = kept
