@@ -438,7 +438,11 @@ test('all of it is read together, and none twice while an answer is on its way',
   await expect
     .poll(() => together.filter((path) => !asked.includes(path)))
     .toEqual([]);
-  await page.clock.runFor(60_000);
+  // In steps, so a read that gives up has ended before it is tried again.
+  for (let step = 0; step < 12; step += 1) {
+    await page.clock.runFor(5_000);
+    await page.waitForTimeout(100);
+  }
   expect([...twice]).toEqual([]);
 
   // Nothing at all while nobody can see the page.
@@ -458,22 +462,21 @@ test('all of it is read together, and none twice while an answer is on its way',
   ).toEqual([]);
 });
 
-test('a sign-in that ran out empties nothing', async ({ page }) => {
+test('a sign-in that ran out says so, and not that nothing is shared', async ({
+  page,
+}) => {
   let status: number | undefined;
   await page.clock.install();
-  const asked = await openHome(page, { width: 1440, refusal: () => status });
-  const rows = [
-    home(page).getByText('Lin mentioned you in #general'),
+  await openHome(page, { width: 1440, refusal: () => status });
+  await expect(
     home(page).getByRole('button', { name: 'Open Acme Web' }),
-    home(page).getByRole('button', { name: 'Open Docs site' }),
-  ];
-  for (const row of rows) await expect(row).toBeVisible();
+  ).toBeVisible();
   status = 401;
-  asked.length = 0;
   await page.clock.fastForward(31_000);
-  await expect
-    .poll(() => asked.filter((path) => THEIRS.test(path)).length)
-    .toBeGreaterThanOrEqual(6);
-  await page.clock.fastForward(1_000);
-  for (const row of rows) await expect(row).toBeVisible();
+  // The app puts away what was read for them, and offers the way back.
+  await expect(page.getByText(/^Request access to reconnect/)).toBeVisible();
+  await expect(home(page)).toContainText(
+    'Renew your access to see what is shared with you',
+  );
+  await expect(home(page)).not.toContainText(/Nothing is shared|Loading/);
 });

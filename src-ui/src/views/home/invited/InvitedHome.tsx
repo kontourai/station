@@ -27,11 +27,21 @@ export function InvitedHome() {
   const [all, setAll] = useState(false);
   const { feed, mentions, open } = usePersonMentions();
   const readMentions = () => void feed.refetch({ cancelRefetch: false });
-  const { ready, stands, lookNow, shared, more, total, nameOf, failed, retry } =
-    useSharedWithMe(
-      all ? Number.POSITIVE_INFINITY : HOME_LIST_ROWS,
-      readMentions,
-    );
+  const {
+    locked,
+    ready,
+    stands,
+    lookNow,
+    shared,
+    more,
+    total,
+    nameOf,
+    failed,
+    retry,
+  } = useSharedWithMe(
+    all ? Number.POSITIVE_INFINITY : HOME_LIST_ROWS,
+    readMentions,
+  );
   const waiting = mentions.filter(
     (item) => !readNotificationEnvelope(item)?.readAt,
   );
@@ -117,7 +127,12 @@ export function InvitedHome() {
   return (
     <div className="home-view__dash invited-home">
       <h1 className="sr-only">{OVERVIEW_PRODUCT_NAME}</h1>
-      {!ready ? (
+      {locked ? (
+        // What to do about it stands in the app's own notice above.
+        <p role="status" className="invited-home__note">
+          Renew your access to see what is shared with you
+        </p>
+      ) : !ready ? (
         ownFailure ? (
           <p role="status" className="invited-home__note">
             Couldn't load what is shared with you · Trying again
