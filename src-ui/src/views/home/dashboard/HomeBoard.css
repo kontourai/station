@@ -138,17 +138,6 @@
   border-radius: 0;
 }
 
-/* A row in the place of one line: one line of title, as in Finished. */
-@container home-board (inline-size < 46rem) {
-  .home-board__card[data-tight] .need-row {
-    min-block-size: 0;
-  }
-  .home-board__card[data-tight] .need-row > .need-row__text > * {
-    display: block;
-    white-space: nowrap;
-  }
-}
-
 /* ── Projects ── */
 
 .home-projects__names {
@@ -310,6 +299,14 @@ span.home-projects__days {
    the Project, the lower one its last chat, wherever the words stand. In
    columns the count opens its Tasks. */
 @container home-board (inline-size < 46rem) {
+  /* A row in the place of one line: one line of title, as in Finished. */
+  .home-board__card[data-tight] .need-row {
+    min-block-size: 0;
+  }
+  .home-board__card[data-tight] .need-row > .need-row__text > * {
+    display: block;
+    white-space: nowrap;
+  }
   .home-projects__row {
     position: relative;
   }
