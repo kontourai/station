@@ -202,7 +202,7 @@ describe('the launcher an update brings', () => {
     installServiceLauncher(
       {
         ...fs,
-        renameSync: (from, to) => copyFileSync(from as string, to as string),
+        renameSync: (from: string, to: string) => copyFileSync(from, to),
       } as never,
       root,
       version('3', launcher('third')),
