@@ -73,7 +73,7 @@ export const DASHBOARD_HTML = `<!doctype html>
 <p id="status" role="status">Loading…</p>
 <div id="tiles" class="tiles"></div>
 <div id="charts" class="grid"></div>
-<p class="foot">Estimates include privacy noise. One network can cover many installations. <button class="text-button" data-view="guide">How we count ↗</button></p>
+<p class="foot">Estimates include privacy noise. <span id="count-note"></span> <button class="text-button" data-view="guide">How we count ↗</button></p>
 </section>
 <section data-panel id="view-downloads" hidden><div class="intro"><div><h1>Distribution</h1>
 <p class="sub">Public download requests can include automation, updates and repeat downloads.</p></div></div>
@@ -84,7 +84,7 @@ export const DASHBOARD_HTML = `<!doctype html>
 <nav class="resource-links" aria-label="Distribution sources"><a href="https://github.com/kontourai/station/releases" rel="noreferrer">GitHub releases ↗</a><a href="https://api.npmjs.org/downloads/range/last-month/@kontourai/station-cli" rel="noreferrer">npm download data ↗</a></nav></div></section>
 <section id="view-guide" class="sheet prose" data-panel hidden>
 <h1>How we count</h1><h2>One estimate per closed week</h2>
-<p>Only anonymous reports contribute here. Opt-in linked reports stay private. The weekly measure counts network-days marked as first activity that week. One network can cover many installations. Station publishes the current week after it closes on Monday UTC.</p>
+<p>Only the small daily reports contribute here. Opt-in linked reports stay private. <span id="count-guide"></span> Station publishes the current week after it closes on Monday UTC.</p>
 <h2>Why some estimates are hidden</h2>
 <p>Privacy noise applies even to empty categories. Each chart uses a fixed cutoff for the published data. A hidden result cannot distinguish between low activity and no activity. Estimates are never added across categories.</p>
 <p class="muted">Estimates with privacy noise added, not counts of people. Small estimates cannot be reliably separated from the added noise.</p>
@@ -96,21 +96,34 @@ const PAGE_JS = `
   var C = window.StationCharts;
   var status = document.getElementById('status'), tiles = document.getElementById('tiles'), charts = document.getElementById('charts');
   var LABELS = { engines_used_today: 'Harnesses used', platform: 'Platform', arch: 'Architecture', surfaces_today: 'Surfaces used', version: 'Versions', channel: 'Release channel', distribution: 'Distribution', public_plugins_enabled: 'Public plugins' };
+  // What the receiver counts: distinct daily networks, or reports where it
+  // keeps nothing that comes from an address.
+  var UNITS = {
+    'network-days': { unit: 'network-days', active: 'Weekly active networks', estimates: 'Network estimates',
+      sub: 'Network-days that were a first activity of the ISO week', note: 'One network can cover many installations.',
+      guide: 'The weekly measure counts network-days marked as first activity that week. One network can cover many installations.' },
+    reports: { unit: 'reports', active: 'Weekly active installations', estimates: 'Report estimates',
+      sub: 'Daily reports that were a first activity of the ISO week', note: 'An installation sends at most one report a day. Older weeks counted networks.',
+      guide: 'The weekly measure counts daily reports marked as first activity that week. An installation sends at most one report a day. The receiver keeps nothing that comes from a network address, so it cannot tell whether two reports came from one network. Older weeks counted networks.' },
+  };
   function load() {
-    var cells = [], epsilon = 0, databaseDay, deliveryCoverage;
+    var cells = [], epsilon = 0, databaseDay, deliveryCoverage, countUnit;
     function page(cursor) {
       return fetch('/v1/public/aggregates' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), { credentials: 'omit' })
         .then(function (r) { if (!r.ok) throw new Error('unavailable'); return r.json(); })
         .then(function (data) {
           cells.push.apply(cells, data.cells);
           epsilon = data.epsilonPerCount;
-          databaseDay = data.databaseDay; deliveryCoverage = data.deliveryCoverage;
-          return data.nextCursor ? page(data.nextCursor) : { cells: cells, epsilon: epsilon, databaseDay: databaseDay, deliveryCoverage: deliveryCoverage };
+          databaseDay = data.databaseDay; deliveryCoverage = data.deliveryCoverage; countUnit = data.countUnit;
+          return data.nextCursor ? page(data.nextCursor) : { cells: cells, epsilon: epsilon, databaseDay: databaseDay, deliveryCoverage: deliveryCoverage, countUnit: countUnit };
         });
     }
     return page(null);
   }
   function render(data) {
+    var words = UNITS[data.countUnit] || UNITS['network-days'];
+    document.getElementById('count-note').textContent = words.note;
+    document.getElementById('count-guide').textContent = words.guide;
     var cells = data.cells;
     var alpha = Math.exp(-data.epsilon);
     // The card threshold for m candidate cells (see the module comment).
@@ -129,7 +142,7 @@ const PAGE_JS = `
     document.getElementById('week-label').hidden=weeks.length<2;
     document.getElementById('chart-filter').hidden=true;
     var through = new Date(Date.parse(latest + 'T00:00:00Z') + 6 * 86400000).toISOString().slice(0, 10);
-    document.getElementById('publication').textContent = 'Week ending ' + through + ' · UTC · Anonymous network estimates'+(data.deliveryCoverage==='unknown'?' · Coverage unknown':'');
+    document.getElementById('publication').textContent = 'Week ending ' + through + ' · UTC · ' + words.estimates+(data.deliveryCoverage==='unknown'?' · Coverage unknown':'');
     function values(week, dimension) {
       return cells.filter(function (c) { return c.week === week && c.dimension === dimension; });
     }
@@ -137,8 +150,8 @@ const PAGE_JS = `
       var found = values(week, dimension).filter(function (c) { return c.value === value; })[0];
       return found ? found.estimate : 0;
     }
-    // One cell per week, never a sum: networks whose ping that day was their
-    // first of the ISO week. The headline is the chart's selected week, so it
+    // One cell per week, never a sum: what reported that day for the first
+    // time in the ISO week. The headline is the chart's selected week, so it
     // uses the chart's threshold.
     var active = weeks.map(function (w) { return cell(w, 'first_active_this_week', 'true'); });
     var weekBound = threshold(weeks.length);
@@ -175,7 +188,7 @@ const PAGE_JS = `
         node.style.display=(filter.value==='all'||filter.value===(i===0?'weekly':'breakdown'))?'':'none';
       });
     };
-    var hero = C.stat(tiles, 'Weekly active networks, week of ' + C.shortDay(latest), shown(current),
+    var hero = C.stat(tiles, words.active + ', week of ' + C.shortDay(latest), shown(current),
       prior !== null && aboveNoise(prior) ? 'Previous week ≈ ' + C.compact(prior) : '', true);
     if (!aboveNoise(current)) hero.querySelector('.value').classList.add('quiet');
     function leader(label, dimension) {
@@ -183,14 +196,14 @@ const PAGE_JS = `
         .sort(function (a, b) { return b.estimate - a.estimate; });
       var top = ranked[0], next = ranked[1] ? ranked[1].estimate : 0;
       if (top && top.estimate > threshold(ranked.length) && top.estimate - next > leadBound)
-        C.stat(tiles, label, top.value, '≈ ' + C.compact(top.estimate) + ' network-days');
+        C.stat(tiles, label, top.value, '≈ ' + C.compact(top.estimate) + ' ' + words.unit);
     }
     leader('Most used harness', 'engines_used_today');
     leader('Top platform', 'platform');
 
-    var trend = C.card(charts, 'Weekly active networks', 'Network-days that were a first activity of the ISO week · one noisy estimate per closed week', 'wide');
+    var trend = C.card(charts, words.active, words.sub + ' · one noisy estimate per closed week', 'wide');
     var masked = active.map(function (v, i) { return aboveNoise(v) ? -1 : i; }).filter(function (i) { return i >= 0; });
-    C.columnChart(trend.body, { labels: weeks, values: active, masked: masked, labelCount: 4, titleFormat: function (w) { return 'Week of ' + C.shortDay(w); }, unit: 'network-days', ariaLabel: 'Weekly active networks' });
+    C.columnChart(trend.body, { labels: weeks, values: active, masked: masked, labelCount: 4, titleFormat: function (w) { return 'Week of ' + C.shortDay(w); }, unit: words.unit, ariaLabel: words.active });
     C.table(trend.body, ['Week of', 'Estimate'], weeks.map(function (w, i) { return [w, aboveNoise(active[i]) ? C.full(active[i]) : 'within noise']; }));
 
     dimensions.forEach(function (dimension) {
@@ -203,7 +216,7 @@ const PAGE_JS = `
         .map(function (c) { return { label: c.value, value: c.estimate }; });
       var quiet = listed.filter(function (c) { return !(c.estimate > cardBound); });
       var card = C.card(charts, LABELS[dimension], 'Week of ' + C.shortDay(latest) + ' · each bar is its own estimate', 'third');
-      C.barList(card.body, rows, { unit: 'network-days', folded: quiet.length });
+      C.barList(card.body, rows, { unit: words.unit, folded: quiet.length });
       C.table(card.body, ['Value', 'Estimate'], rows.map(function (r) { return [r.label, C.full(r.value)]; })
         .concat(quiet.map(function (c) { return [c.value, 'within noise']; })));
     });

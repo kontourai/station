@@ -320,10 +320,8 @@ through later Session changes.
 
 Raw `orchestration-sessions` remain excluded from query persistence: they inherit
 `resumeCursor`, model routing, runtime diagnostics and prompt-derived titles.
-[OfflineSessionIndex](../../src-ui/src/components/OfflineSessionIndex.tsx) projects
-only identifiers, capped at 1,000 rows, into `offline-session-index`. The existing
-success-only whitelist, 24-hour maxAge, build buster and authority quarantine
-apply. This index is not an offline authority credential.
+Until 2026-12-26 a list of their identifiers was stored apart; only Settings
+showed it, as raw numbers, and both are gone.
 
 The web build emits `offline-shell.json` before any listener injection. Its HTML
 contains external scripts only. The [worker](../../src-ui/public/sw.js) fetches

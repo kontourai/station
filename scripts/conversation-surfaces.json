@@ -688,10 +688,6 @@
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
-      "file": "src-ui/src/components/UsageTelemetryDisclosure.tsx",
-      "reason": "Safe visible request failures and durable error publishers consume the shared translator."
-    },
-    {
       "file": "src-ui/src/components/acp-connections/useACPConnectionSetup.ts",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },

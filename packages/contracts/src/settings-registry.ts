@@ -358,6 +358,7 @@ export const APP_SETTINGS_REGISTRY = [
       maxLength: 2048,
       pattern: '^https?://[^\\s?#@]+$',
     },
+    placeholder: 'https://counts.example.com/v1/product/events',
     label: 'Product receiver address',
     help: 'Station sends disclosed product observations to this full POST address.',
     description:
@@ -386,6 +387,7 @@ export const APP_SETTINGS_REGISTRY = [
       maxLength: 2048,
       pattern: '^https?://[^\\s?#@]+$',
     },
+    placeholder: 'https://otel.example.com',
     label: 'Collector address',
     help: 'Station uses this collector for metrics and traces after restart.',
     description:

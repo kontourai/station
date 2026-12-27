@@ -1,0 +1,13 @@
+{
+  "revision": "30072a92e5200be7a7d3e0f650b4225cbc1a3fe7",
+
+  "notes": [
+    {"path":"docs/privacy-policy.md","note":"Joined with the Privacy page. Checked against that branch's usage-telemetry reference and source: three choices with nothing preselected, asking once more after 'anonymous', the Usage numbers path and Sent last, no Detailed for the official Kontour receiver, the collector's reduced fields with only the environment resource detector, and which receiver is in operation versus in this repository. The deployed receiver was not inspected.","inputs":["docs/privacy-policy.md"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Regenerated with the joined inventory. Diagnostics and usage descriptions changed; Google's data types and the other answers did not.","inputs":["docs/reference/play-data-safety.md"]},
+
+    {"path":"README.md","note":"Data and privacy links the policy with its caveat and makes no claim about the choices, the receiver or the collector's fields.","inputs":["README.md"]},
+
+    {"path":"docs/user/concepts.md","note":"Local-First Data says that observability export needs a configured endpoint, which the joined policy still says. No claim about the choices or the receiver.","inputs":["docs/user/concepts.md"]}
+  ]
+}

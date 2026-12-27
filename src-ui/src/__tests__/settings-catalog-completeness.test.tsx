@@ -406,7 +406,7 @@ vi.mock('@kontourai/station-sdk', async () => {
       dataUpdatedAt: projectReadAt,
     }),
     useUpdateProjectMutation: () => ({ mutateAsync: updateProjectAsync }),
-    // Settings mounts `UsageTelemetryDisclosure`, and #1608 made its decision
+    // Settings mounts the usage choice, and #1608 made its decision
     // hook read the shared `['config']` query and its write path so the offered
     // choice cannot contradict a setting changed since the inventory was
     // fetched. Both are reached before the disclosure's own early return, so
@@ -418,15 +418,11 @@ vi.mock('@kontourai/station-sdk', async () => {
     // about.
     useConfigQuery: () => ({ data: { telemetryEnabled: true } }),
     useUpdateConfigMutation: () => ({ mutate: vi.fn(), isPending: false }),
-    useTelemetryDeliveryStatusQuery: () => {
-      if (!projectSharingPreviewEnabled)
-        throw new Error('Catalog fixture has no captured telemetry authority');
-      return {
-        data: catalogTelemetryDelivery,
-        isFetching: false,
-        isError: false,
-      };
-    },
+    useTelemetryDeliveryStatusQuery: () => ({
+      data: catalogTelemetryDelivery,
+      isFetching: false,
+      isError: false,
+    }),
     useCheckTelemetryConnectionMutation: () => ({
       isError: false,
       isPending: false,
@@ -665,20 +661,15 @@ let deviceChatFontSize: number | null = 14;
 const setDeviceSetting = vi.fn();
 const resetDeviceSetting = vi.fn();
 const resetDeviceSettings = vi.fn();
-/**
- * #2144 slice 6 item D: what the disclosure query reports about a telemetry
- * DESTINATION. Partial mock — only the shared hook is replaced, so the real
- * `UsageTelemetryDisclosure` card and the real summary function still run.
- */
+/** What the read about usage numbers answers; only the hook is replaced. */
 let telemetryEndpointConfigured: boolean | undefined;
 let telemetryDisclosureRevision = 'settings-revision';
 let telemetryAuthorDestination: string | undefined;
 /** The read's own state, which the row must not speak ahead of. */
 let telemetryDisclosureSettled = true;
-let telemetryDisclosureIsError = false;
 /** What the disclosure reports this caller may choose; absent = older host. */
 let telemetryCapabilities: TelemetryChoiceCapabilities | undefined;
-/** Only the MAIN disclosure read failed (`isError` also covers the author read). */
+/** The main read failed. */
 let telemetryDisclosureReadError = false;
 let telemetryDnt = false;
 let telemetryStatusFailed = false;
@@ -701,7 +692,15 @@ vi.mock('../hooks/useTelemetryStatus', async (importOriginal) => {
                 id,
                 {
                   tier: telemetryDnt ? 'off' : 'lite',
-                  reason: telemetryDnt ? 'DNT' : 'user',
+                  reason: telemetryDnt
+                    ? 'DNT'
+                    : (
+                          configSnapshot.config?.telemetryTier as
+                            | TelemetryTierChoices
+                            | undefined
+                        )?.[id as 'kontour' | 'operator'] === 'full'
+                      ? 'disclosure'
+                      : 'user',
                   fullAvailable:
                     id === 'operator' || !!telemetryAuthorDestination,
                   userChoice: (
@@ -716,14 +715,12 @@ vi.mock('../hooks/useTelemetryStatus', async (importOriginal) => {
     }),
   };
 });
-vi.mock('../components/UsageTelemetryDisclosure', async (importOriginal) => {
+vi.mock('../hooks/useUsageSharing', async (importOriginal) => {
   const actual =
-    await importOriginal<
-      typeof import('../components/UsageTelemetryDisclosure')
-    >();
+    await importOriginal<typeof import('../hooks/useUsageSharing')>();
   return {
     ...actual,
-    useUsageTelemetryDisclosureState: () => ({
+    useUsageSharing: () => ({
       data:
         telemetryEndpointConfigured === undefined
           ? undefined
@@ -744,15 +741,16 @@ vi.mock('../components/UsageTelemetryDisclosure', async (importOriginal) => {
                 : {}),
               events: {
                 station_started: {
-                  description: 'Station completed startup.',
+                  description: 'Station started.',
                   properties: { platform: { domain: ['linux'] } },
                 },
               },
             },
-      isError: telemetryDisclosureIsError,
       readError: telemetryDisclosureReadError,
       settled: telemetryDisclosureSettled,
-      outstanding: false,
+      question: [],
+      askedAgain: false,
+      questionId: '',
     }),
   };
 });
@@ -995,7 +993,6 @@ describe('settings catalog completeness', () => {
     };
     telemetryEndpointConfigured = undefined;
     telemetryDisclosureSettled = true;
-    telemetryDisclosureIsError = false;
     telemetryCapabilities = undefined;
     telemetryDisclosureReadError = false;
     setDeviceSetting.mockClear();
@@ -1021,7 +1018,7 @@ describe('settings catalog completeness', () => {
           value={{
             status: settingsObservation ? 'verified' : 'unavailable',
             observation: settingsObservation,
-            namespace: null,
+            namespace: 'catalog-fixture',
           }}
         >
           <Suspense
@@ -1045,14 +1042,6 @@ describe('settings catalog completeness', () => {
       </QueryClientProvider>
     );
     const result = render(tree());
-    // Catalog evidence includes explicitly expanded Advanced controls.
-    const advanced = result.container.querySelector(
-      '[data-catalog-id="usage-telemetry"] > details > summary',
-    );
-    if (advanced?.parentElement?.tagName === 'DETAILS') {
-      advanced.parentElement.setAttribute('open', '');
-      fireEvent(advanced.parentElement, new Event('toggle'));
-    }
     return {
       container: result.container,
       unmount: result.unmount,
@@ -1153,7 +1142,7 @@ describe('settings catalog completeness', () => {
       [device, 'Voice', 'speech-to-text'],
       [station, 'Permissions and safety', 'default-approval-mode'],
       [station, 'Workspaces and terminals', 'default-workspace-isolation'],
-      [station, 'Privacy & sharing', 'usage-telemetry'],
+      [station, 'Privacy & sharing', null],
       [station, 'Memory', 'knowledge-conversation-history'],
       [station, 'Updates and backup', 'core-app-updates'],
     ] as const;
@@ -1180,6 +1169,10 @@ describe('settings catalog completeness', () => {
         );
         if (title !== 'Permissions and safety')
           expect(new URL(href).searchParams.get('highlight')).toBe(setting);
+      } else if (title === 'Privacy & sharing') {
+        expect(
+          await screen.findByRole('link', { name: 'Usage numbers' }),
+        ).toBeTruthy();
       } else {
         const sounds = screen.getByText('Notification sounds', {
           selector: 'summary',
@@ -1458,16 +1451,6 @@ describe('settings catalog completeness', () => {
       await screen.findByRole('switch', {
         name: 'Project sharing with local accounts',
       });
-    }
-    const view = new URLSearchParams(window.location.search).get('view');
-    if (view === 'overview' || view === 'telemetry') {
-      await screen.findByRole('group', { name: 'Usage sharing' });
-      const advanced = container.querySelector(
-        '[data-catalog-id="usage-telemetry"] > details',
-      );
-      if (!advanced) throw new Error('Missing sharing Advanced controls');
-      advanced.setAttribute('open', '');
-      fireEvent(advanced, new Event('toggle'));
     }
     return [
       ...container.querySelectorAll<HTMLElement>('[data-catalog-id]'),
@@ -3805,32 +3788,39 @@ describe('settings catalog completeness', () => {
     });
   });
 
-  /**
-   * #2144 slice 6 item D. The toggle beside this row decides whether Station
-   * WOULD send; this row says whether there is anywhere to send to. Both
-   * answers are the host's, and the host itself is never named.
-   */
-  test('saving a publisher edit excludes a stale untouched Full choice after another device withdraws it', async () => {
-    window.history.replaceState({}, '', '/settings?view=telemetry');
+  /** Usage numbers: one choice for each receiver, kept apart. */
+  const receiverChoice = (receiver: 'kontour' | 'operator', name: string) =>
+    within(
+      screen.getByRole('group', {
+        name:
+          receiver === 'kontour'
+            ? 'What Kontour gets'
+            : 'What your own receiver gets',
+      }),
+    ).getByRole('radio', { name }) as HTMLInputElement;
+  const withChoices = (telemetryTier: TelemetryTierChoices) => {
     configSnapshot = {
-      config: {
-        ...INITIAL_CONFIG,
-        telemetryTier: { kontour: 'off', operator: 'full' },
-      },
+      config: { ...INITIAL_CONFIG, telemetryTier },
       dataUpdatedAt: 1,
     };
+  };
+  const acknowledgements = () =>
+    vi
+      .mocked(authenticatedFetch)
+      .mock.calls.filter(([url]) => String(url).endsWith('/acknowledgements'));
+
+  test('saving a choice leaves out a stale one that another device withdrew', async () => {
+    window.history.replaceState({}, '', '/settings?view=usage-numbers');
+    withChoices({ kontour: 'off', operator: 'full' });
     await renderSettings();
+    // Needed before the choice, so it stands there without a click.
+    expect(screen.getByText(/sees your network address/)).toBeTruthy();
     // Another device persists Off while this form still holds the old snapshot.
-    let persisted = { kontour: 'off', operator: 'off' };
+    let persisted: TelemetryTierChoices = { kontour: 'off', operator: 'off' };
     updateConfig.mockImplementation(async (delta) => {
       persisted = { ...persisted, ...delta.telemetryTier };
     });
-    fireEvent.change(
-      screen.getByRole('combobox', { name: 'Kontour telemetry' }),
-      {
-        target: { value: 'lite' },
-      },
-    );
+    fireEvent.click(receiverChoice('kontour', 'Daily report'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(updateConfig).toHaveBeenCalledWith({
@@ -3841,29 +3831,15 @@ describe('settings catalog completeness', () => {
   });
 
   test.each([
-    { label: 'Operator telemetry', publisher: 'operator' },
-    { label: 'fixture telemetry', publisher: 'publisher:fixture' },
-  ])(
-    'viewing Privacy writes nothing; Save submits only the changed choice for $publisher',
-    async ({ label, publisher }) => {
-      window.history.replaceState({}, '', '/settings?view=telemetry');
-      configSnapshot = {
-        config: {
-          ...INITIAL_CONFIG,
-          telemetryTier: {
-            kontour: 'off',
-            operator: 'off',
-            'publisher:fixture': 'off',
-          },
-        },
-        dataUpdatedAt: 1,
-      };
+    ['kontour', 'usage-numbers'],
+    ['operator', 'own-monitoring'],
+  ] as const)(
+    'opening the page writes nothing; Save sends only the changed choice for %s',
+    async (receiver, view) => {
+      window.history.replaceState({}, '', `/settings?view=${view}`);
+      withChoices({ kontour: 'off', operator: 'off' });
       await renderSettings();
-      fireEvent.click(screen.getByText('Advanced', { selector: 'summary' }));
-      const choice = screen.getByRole('combobox', {
-        name: label,
-      });
-      const telemetryPosts = () =>
+      const posts = () =>
         vi
           .mocked(authenticatedFetch)
           .mock.calls.filter(
@@ -3871,93 +3847,39 @@ describe('settings catalog completeness', () => {
               String(url).includes('/api/usage-telemetry/') &&
               init?.method === 'POST',
           );
-      expect((choice as HTMLSelectElement).value).toBe('off');
+      expect(receiverChoice(receiver, 'Send nothing').checked).toBe(true);
       expect(updateConfig).not.toHaveBeenCalled();
-      expect(telemetryPosts()).toEqual([]);
+      expect(posts()).toEqual([]);
 
-      fireEvent.change(choice, { target: { value: 'lite' } });
+      fireEvent.click(receiverChoice(receiver, 'Daily report'));
       expect(updateConfig).not.toHaveBeenCalled();
-      expect(telemetryPosts()).toEqual([]);
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(() =>
         expect(screen.queryByRole('button', { name: 'Save' })).toBeNull(),
       );
       expect(updateConfig.mock.calls).toEqual([
-        [{ telemetryTier: { [publisher]: 'lite' } }],
+        [{ telemetryTier: { [receiver]: 'lite' } }],
       ]);
-      expect(telemetryPosts()).toEqual([]);
+      expect(posts()).toEqual([]);
     },
   );
 
-  test('saving two deliberate publisher edits retains both choices', async () => {
-    window.history.replaceState({}, '', '/settings?view=telemetry');
-    configSnapshot = {
-      config: {
-        ...INITIAL_CONFIG,
-        telemetryTier: { kontour: 'off', operator: 'off' },
-      },
-      dataUpdatedAt: 1,
-    };
+  test('choices for both receivers are saved one by one', async () => {
+    window.history.replaceState({}, '', '/settings?view=overview');
+    withChoices({ kontour: 'off', operator: 'off' });
     await renderSettings();
-    for (const name of ['Kontour telemetry', 'Operator telemetry'])
-      fireEvent.change(screen.getByRole('combobox', { name }), {
-        target: { value: 'lite' },
-      });
+    for (const receiver of ['kontour', 'operator'] as const)
+      fireEvent.click(receiverChoice(receiver, 'Daily report'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(updateConfig).toHaveBeenCalledWith({
-        telemetryTier: { operator: 'lite' },
-      }),
-    );
-    expect(updateConfig).toHaveBeenCalledWith({
-      telemetryTier: { kontour: 'lite' },
-    });
-    expect(updateConfig).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(2));
+    expect(updateConfig.mock.calls).toEqual([
+      [{ telemetryTier: { kontour: 'lite' } }],
+      [{ telemetryTier: { operator: 'lite' } }],
+    ]);
   });
 
-  test.each([false, true])(
-    'Settings stages feedback with the publisher write and skips the offer under DNT=%s',
-    async (dnt) => {
-      telemetryDnt = dnt;
-      window.history.replaceState({}, '', '/settings?view=telemetry');
-      configSnapshot = {
-        config: {
-          ...INITIAL_CONFIG,
-          telemetryTier: { kontour: 'lite', operator: 'full' },
-        },
-        dataUpdatedAt: 1,
-      };
-      await renderSettings();
-      fireEvent.change(
-        screen.getByRole('combobox', { name: 'Operator telemetry' }),
-        { target: { value: 'off' } },
-      );
-      if (dnt)
-        expect(
-          screen.queryByText(/(?:Why lower|Lowering) Operator/),
-        ).toBeNull();
-      else {
-        expect(updateConfig).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByRole('button', { name: 'Privacy' }));
-      }
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      await waitFor(() =>
-        expect(updateConfig).toHaveBeenCalledWith({
-          telemetryTier: { operator: 'off' },
-          ...(dnt ? {} : { telemetryFeedbackReason: 'privacy' }),
-        }),
-      );
-    },
-  );
-
-  test('an unrelated setting failure does not prevent the publisher withdrawal', async () => {
-    configSnapshot = {
-      config: {
-        ...INITIAL_CONFIG,
-        telemetryTier: { operator: 'lite', kontour: 'off' },
-      },
-      dataUpdatedAt: 1,
-    };
+  test('another setting that fails does not hold back sending nothing', async () => {
+    withChoices({ operator: 'lite', kontour: 'off' });
     updateConfig.mockImplementation(async (delta) => {
       if (!delta.telemetryTier)
         throw Object.assign(new Error('Full access refused.'), {
@@ -3968,279 +3890,103 @@ describe('settings catalog completeness', () => {
     fireEvent.change(screen.getByLabelText('Default max turns'), {
       target: { value: '201' },
     });
-    fireEvent.change(
-      screen.getByRole('combobox', { name: 'Operator telemetry' }),
-      { target: { value: 'off' } },
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    fireEvent.click(receiverChoice('operator', 'Send nothing'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(2));
-    expect(updateConfig.mock.calls[0][0]).toEqual({
-      telemetryTier: { operator: 'off' },
-    });
-    expect(updateConfig.mock.calls[1][0]).toEqual({ defaultMaxTurns: 201 });
+    expect(updateConfig.mock.calls).toEqual([
+      [{ telemetryTier: { operator: 'off' } }],
+      [{ defaultMaxTurns: 201 }],
+    ]);
     await screen.findByText(
       /Some settings were saved. Unsaved changes are kept here./,
     );
-    expect(screen.queryByText(/Nothing in this save was stored/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(3));
     expect(updateConfig.mock.calls[2][0]).toEqual({ defaultMaxTurns: 201 });
   });
 
-  test('failed status with no saved choices keeps both built-in controls and disables Full', async () => {
+  test('while what is in force cannot be read, only sending nothing is offered', async () => {
     telemetryStatusFailed = true;
-    window.history.replaceState({}, '', '/settings?view=telemetry');
+    window.history.replaceState({}, '', '/settings?view=usage-numbers');
+    withChoices({ kontour: 'lite' });
     await renderSettings();
-    expect(screen.getByText(/Couldn't load the sharing status/)).toBeTruthy();
-    for (const name of ['Kontour telemetry', 'Operator telemetry']) {
-      const select = screen.getByRole('combobox', { name });
-      expect(
-        (
-          within(select).getByRole('option', {
-            name: 'Detailed usage to help improve Station (unavailable)',
-          }) as HTMLOptionElement
-        ).disabled,
-      ).toBe(true);
-      expect(
-        (
-          within(select).getByRole('option', {
-            name: "Don't share",
-          }) as HTMLOptionElement
-        ).disabled,
-      ).toBe(false);
-    }
-  });
-
-  test('a draft raise followed by Lite compares with saved Off and sends no lowering reason', async () => {
-    configSnapshot = {
-      config: {
-        ...INITIAL_CONFIG,
-        telemetryTier: { operator: 'off', kontour: 'off' },
-      },
-      dataUpdatedAt: 1,
-    };
-    await renderSettings();
-    const select = screen.getByRole('combobox', { name: 'Operator telemetry' });
-    fireEvent.change(select, { target: { value: 'full' } });
-    fireEvent.change(select, { target: { value: 'lite' } });
-    expect(screen.queryByText(/(?:Why lower|Lowering) Operator/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(updateConfig).toHaveBeenCalledWith({
-        telemetryTier: { operator: 'lite' },
-      }),
+    expect(receiverChoice('kontour', 'Send nothing').disabled).toBe(false);
+    expect(receiverChoice('kontour', 'Daily report').disabled).toBe(true);
+    expect(screen.getByTestId('usage-sharing-limit').textContent).toBe(
+      "Couldn't load the choices. You can still choose to send nothing. Try again",
     );
   });
 
-  test.each(['button', 'Escape'])(
-    'cancelling a Settings reason with %s restores the draft and sends nothing',
-    async (method) => {
-      configSnapshot = {
-        config: {
-          ...INITIAL_CONFIG,
-          telemetryTier: { operator: 'full', kontour: 'off' },
-        },
-        dataUpdatedAt: 1,
-      };
-      await renderSettings();
-      const select = screen.getByRole('combobox', {
-        name: 'Operator telemetry',
-      }) as HTMLSelectElement;
-      fireEvent.change(select, { target: { value: 'off' } });
-      expect(select.value).toBe('off');
-      const heading = screen.getByRole('heading', {
-        name: "Changing sharing with Operator to “Don't share” — why? (optional)",
-      });
-      if (method === 'Escape') fireEvent.keyDown(heading, { key: 'Escape' });
-      else fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
-      expect(screen.queryByText(/(?:Why lower|Lowering) Operator/)).toBeNull();
-      expect(select.value).toBe('full');
-      expect(document.activeElement).toBe(select);
-      expect(screen.queryByText('Unsaved changes')).toBeNull();
-      expect(updateConfig).not.toHaveBeenCalled();
-    },
-  );
-
-  test('discarding an optional reason does not attach it to an imported tier change', async () => {
-    window.history.replaceState({}, '', '/settings?view=overview');
-    configSnapshot = {
-      config: {
-        ...INITIAL_CONFIG,
-        telemetryTier: { operator: 'lite', kontour: 'off' },
-      },
-      dataUpdatedAt: 1,
-    };
-    const { container } = await renderSettings();
-    fireEvent.change(
-      screen.getByRole('combobox', { name: 'Operator telemetry' }),
-      { target: { value: 'off' } },
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Privacy' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    const file = new File([], 'station-settings.json', {
-      type: 'application/json',
-    });
-    Object.defineProperty(file, 'text', {
-      value: async () =>
-        JSON.stringify({
-          version: 2,
-          station: { telemetryTier: { operator: 'off' } },
-        }),
-    });
-    fireEvent.change(container.querySelector('input[type="file"]')!, {
-      target: { files: [file] },
-    });
-    await screen.findByText('Unsaved changes');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(updateConfig).toHaveBeenCalledWith({
-        telemetryTier: { operator: 'off' },
-      }),
-    );
-  });
-
-  test.each([
-    ['combined', 200],
-    ['combined', 403],
-    ['kontour-only', 200],
-    ['kontour-stale-sibling', 200],
-    ['advanced-kontour-first', 200],
-    ['advanced-operator-first', 200],
-  ] as const)(
-    'Settings %s Detailed binds author acknowledgement; response %s',
-    async (mode, status) => {
+  test.each([200, 403] as const)(
+    'Detailed for Kontour is confirmed with its address before it is saved; answer %s',
+    async (answer) => {
       telemetryEndpointConfigured = true;
       telemetryAuthorDestination = 'https://kontour.test/counts';
-      window.history.replaceState({}, '', '/settings?view=telemetry');
-      configSnapshot = {
-        config: {
-          ...INITIAL_CONFIG,
-          telemetryTier: {
-            kontour: 'lite',
-            operator: mode === 'kontour-stale-sibling' ? 'full' : 'off',
-          },
-        },
-        dataUpdatedAt: 1,
-      };
-      let remoteOperator: string = 'off';
+      window.history.replaceState({}, '', '/settings?view=usage-numbers');
+      withChoices({ kontour: 'lite', operator: 'full' });
       const order: string[] = [];
       vi.mocked(authenticatedFetch).mockImplementation(async (url, init) => {
-        if (String(url).endsWith('/acknowledgements')) {
-          const body = JSON.parse(String(init?.body));
-          order.push(body.publisher ?? 'operator');
-          return new Response(null, {
-            status: body.publisher === 'kontour' ? status : 200,
-          });
-        }
-        return new Response(null, { status: 503 });
+        if (!String(url).endsWith('/acknowledgements'))
+          return new Response(null, { status: 503 });
+        order.push(JSON.parse(String(init?.body)).publisher ?? 'operator');
+        return new Response(null, { status: answer });
       });
-      updateConfig.mockImplementation(async (patch) => {
+      updateConfig.mockImplementation(async () => {
         order.push('config');
-        if (patch.telemetryTier?.operator)
-          remoteOperator = patch.telemetryTier.operator;
         return {};
       });
       await renderSettings();
-      if (mode === 'combined')
-        fireEvent.click(
-          screen.getByRole('radio', {
-            name: 'Detailed usage to help improve Station',
-          }),
-        );
-      else if (mode.startsWith('advanced-')) {
-        const names =
-          mode === 'advanced-kontour-first'
-            ? ['Kontour telemetry', 'Operator telemetry']
-            : ['Operator telemetry', 'Kontour telemetry'];
-        for (const name of names)
-          fireEvent.change(screen.getByRole('combobox', { name }), {
-            target: { value: 'full' },
-          });
-      } else
-        fireEvent.change(
-          screen.getByRole('combobox', { name: 'Kontour telemetry' }),
-          { target: { value: 'full' } },
-        );
+      fireEvent.click(receiverChoice('kontour', 'Detailed'));
       expect(
-        screen.getByRole('region', { name: "What's included" }),
+        screen.getByText('Read this, then select Save to confirm'),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('region', { name: 'What detailed adds' }),
       ).toBeTruthy();
       expect(order).toEqual([]);
-      expect(
-        screen.getByText('Changes wait until you select Save.'),
-      ).toBeTruthy();
-      expect(
-        screen.getByText(
-          "Review what's included, then select Save to confirm detailed sharing.",
-        ),
-      ).toBeTruthy();
-      expect(
-        screen.queryByText(/You can change this in Privacy & sharing/),
-      ).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      await waitFor(() =>
-        expect(authenticatedFetch).toHaveBeenCalledWith(
-          'http://station.test/api/usage-telemetry/disclosure/acknowledgements',
-          expect.objectContaining({
-            body: JSON.stringify({
-              acknowledgementProtocol: 2,
-              inventoryRevision: 'settings-revision',
-              publisher: 'kontour',
-              destination: 'https://kontour.test/counts',
-            }),
-          }),
-        ),
-      );
-      if (status === 403) {
+      await waitFor(() => expect(acknowledgements()).toHaveLength(1));
+      expect(acknowledgements()[0][1]).toMatchObject({
+        body: JSON.stringify({
+          acknowledgementProtocol: 2,
+          inventoryRevision: 'settings-revision',
+          publisher: 'kontour',
+          destination: 'https://kontour.test/counts',
+        }),
+      });
+      if (answer === 403) {
         await screen.findByText(
           'Some settings could not be saved. Your changes are kept here until you retry.',
         );
-        expect(updateConfig).not.toHaveBeenCalled();
         expect(order).toEqual(['kontour']);
       } else {
         await waitFor(() =>
-          expect(updateConfig).toHaveBeenCalledWith({
-            telemetryTier: { kontour: 'full' },
-          }),
-        );
-        await waitFor(() =>
           expect(screen.queryByRole('button', { name: 'Save' })).toBeNull(),
         );
-        expect(order).toEqual(
-          mode === 'combined' || mode.startsWith('advanced-')
-            ? ['kontour', 'operator', 'config', 'config']
-            : ['kontour', 'config'],
-        );
-        if (mode === 'kontour-stale-sibling')
-          expect(remoteOperator).toBe('off');
+        expect(order).toEqual(['kontour', 'config']);
+        expect(updateConfig.mock.calls).toEqual([
+          [{ telemetryTier: { kontour: 'full' } }],
+        ]);
       }
     },
   );
 
   test.each([
     [200, 'lite'],
-    [403, 'lite'],
     [409, 'lite'],
     [200, 'full'],
   ] as const)(
-    'Settings Detailed save acknowledges the displayed revision before config; acknowledgement status %s, saved %s',
-    async (status, savedTier) => {
+    'Detailed for the own receiver is confirmed before it is saved; answer %s, saved %s',
+    async (answer, saved) => {
       telemetryEndpointConfigured = false;
-      window.history.replaceState({}, '', '/settings?view=telemetry');
-      configSnapshot = {
-        config: {
-          ...INITIAL_CONFIG,
-          telemetryTier: { kontour: 'lite', operator: savedTier },
-        },
-        dataUpdatedAt: 1,
-      };
+      window.history.replaceState({}, '', '/settings?view=own-monitoring');
+      withChoices({ kontour: 'lite', operator: saved });
       const order: string[] = [];
       vi.mocked(authenticatedFetch).mockImplementation(async (url) => {
-        if (String(url).endsWith('/acknowledgements')) {
-          order.push('acknowledge');
-          return new Response(null, { status });
-        }
-        return new Response(null, { status: 503 });
+        if (!String(url).endsWith('/acknowledgements'))
+          return new Response(null, { status: 503 });
+        order.push('confirm');
+        return new Response(null, { status: answer });
       });
       updateConfig.mockImplementation(async () => {
         order.push('config');
@@ -4248,53 +3994,37 @@ describe('settings catalog completeness', () => {
       });
       await renderSettings();
       fireEvent.click(
-        screen.getByRole('radio', {
-          name: 'Detailed usage to help improve Station',
-        }),
+        saved === 'full'
+          ? screen.getByRole('button', { name: 'Confirm this choice' })
+          : receiverChoice('operator', 'Detailed'),
       );
-      expect(
-        screen.getByRole('region', { name: "What's included" }),
-      ).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      await waitFor(() =>
-        expect(authenticatedFetch).toHaveBeenCalledWith(
-          'http://station.test/api/usage-telemetry/disclosure/acknowledgements',
-          expect.objectContaining({
-            method: 'POST',
-            body: JSON.stringify({
-              acknowledgementProtocol: 2,
-              inventoryRevision: 'settings-revision',
-            }),
-          }),
-        ),
-      );
-      if (status === 200) {
+      await waitFor(() => expect(acknowledgements()).toHaveLength(1));
+      expect(acknowledgements()[0][1]).toMatchObject({
+        body: JSON.stringify({
+          acknowledgementProtocol: 2,
+          inventoryRevision: 'settings-revision',
+        }),
+      });
+      if (answer === 200) {
         await waitFor(() =>
-          expect(updateConfig).toHaveBeenCalledWith({
-            telemetryTier: { operator: 'full' },
-          }),
+          expect(updateConfig.mock.calls).toEqual([
+            [{ telemetryTier: { operator: 'full' } }],
+          ]),
         );
-        expect(order).toEqual(['acknowledge', 'config', 'config']);
+        expect(order).toEqual(['confirm', 'config']);
       } else {
         await screen.findByText(
           'Some settings could not be saved. Your changes are kept here until you retry.',
         );
-        expect(updateConfig).not.toHaveBeenCalled();
-        expect(order).toEqual(['acknowledge']);
+        expect(order).toEqual(['confirm']);
       }
-      vi.mocked(authenticatedFetch).mockReset();
     },
   );
 
-  test('importing Detailed from Advanced saves a latent choice without acknowledging unseen details', async () => {
+  test('importing Detailed saves the choice without confirming what nobody has read', async () => {
     window.history.replaceState({}, '', '/settings?view=advanced');
-    configSnapshot = {
-      config: {
-        ...INITIAL_CONFIG,
-        telemetryTier: { kontour: 'lite', operator: 'lite' },
-      },
-      dataUpdatedAt: 1,
-    };
+    withChoices({ kontour: 'lite', operator: 'lite' });
     updateConfig.mockResolvedValue({});
     const { container } = await renderSettings();
     const file = new File([], 'sharing.json', { type: 'application/json' });
@@ -4315,25 +4045,13 @@ describe('settings catalog completeness', () => {
         telemetryTier: { operator: 'full' },
       }),
     );
-    expect(
-      vi
-        .mocked(authenticatedFetch)
-        .mock.calls.filter(([url]) =>
-          String(url).endsWith('/acknowledgements'),
-        ),
-    ).toHaveLength(0);
+    expect(acknowledgements()).toHaveLength(0);
   });
 
-  test('a changed disclosure requires another explicit Detailed choice before Settings can acknowledge it', async () => {
+  test('when what Detailed sends has changed, nothing is confirmed until it was read and saved again', async () => {
     telemetryEndpointConfigured = false;
-    window.history.replaceState({}, '', '/settings?view=telemetry');
-    configSnapshot = {
-      config: {
-        ...INITIAL_CONFIG,
-        telemetryTier: { kontour: 'lite', operator: 'lite' },
-      },
-      dataUpdatedAt: 1,
-    };
+    window.history.replaceState({}, '', '/settings?view=own-monitoring');
+    withChoices({ kontour: 'lite', operator: 'lite' });
     updateConfig.mockResolvedValue({});
     vi.mocked(authenticatedFetch).mockImplementation(
       async (url) =>
@@ -4342,297 +4060,35 @@ describe('settings catalog completeness', () => {
         }),
     );
     const view = await renderSettings();
-    fireEvent.click(
-      screen.getByRole('radio', {
-        name: 'Detailed usage to help improve Station',
-      }),
-    );
+    fireEvent.click(receiverChoice('operator', 'Detailed'));
     telemetryDisclosureRevision = 'changed-revision';
     view.applyServerSnapshot();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText(
-      'Sharing details changed. Choose Detailed again to review and save. Your unsaved changes are kept here.',
+      'What Detailed sends has changed. Read it again, then select Save. Your changes are kept here.',
     );
     expect(updateConfig).not.toHaveBeenCalled();
-    expect(
-      vi
-        .mocked(authenticatedFetch)
-        .mock.calls.filter(([url]) =>
-          String(url).endsWith('/acknowledgements'),
-        ),
-    ).toHaveLength(0);
-    fireEvent.click(
-      screen.getByRole('radio', {
-        name: 'Detailed usage to help improve Station',
-      }),
-    );
+    expect(acknowledgements()).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(authenticatedFetch).toHaveBeenCalledWith(
-        'http://station.test/api/usage-telemetry/disclosure/acknowledgements',
-        expect.objectContaining({
-          body: JSON.stringify({
-            acknowledgementProtocol: 2,
-            inventoryRevision: 'changed-revision',
-          }),
-        }),
-      ),
-    );
     await waitFor(() =>
       expect(updateConfig).toHaveBeenCalledWith({
         telemetryTier: { operator: 'full' },
       }),
     );
-  });
-
-  /**
-   * Settings offers a usage-sharing choice only once the disclosure has
-   * settled successfully, because its capabilities say what this caller may
-   * choose. A host that settles WITHOUT capabilities is an older host and
-   * keeps every choice, as before.
-   */
-  describe('usage-sharing choices wait for the disclosure', () => {
-    const radios = () =>
-      [
-        "Don't share",
-        'Anonymous usage counts',
-        'Detailed usage to help improve Station',
-      ].map(
-        (name) =>
-          (screen.getByRole('radio', { name }) as HTMLInputElement).disabled,
-      );
-
-    test.each([
-      {
-        state: 'still loading',
-        settled: false,
-        isError: false,
-        disabled: [true, true, true],
-      },
-      {
-        // Nothing has ever answered. Withdrawing stays possible (the server
-        // still enforces), and nothing else is offered.
-        state: 'the first main read failed',
-        settled: true,
-        isError: true,
-        readError: true,
-        noData: true,
-        disabled: [false, true, true],
-        limit:
-          "Couldn't load the sharing options. You can try turning sharing off, or try again. Retry loading",
-      },
-      {
-        // An older host already answered without capabilities; a failed
-        // background refetch keeps that answer.
-        state: 'a refetch failed after an older host answered',
-        settled: true,
-        isError: true,
-        readError: true,
-        disabled: [false, false, false],
-      },
-      {
-        state: 'a refetch failed after capabilities were reported',
-        settled: true,
-        isError: true,
-        readError: true,
-        capabilities: {
-          acknowledge: false,
-          recordNotice: false,
-          lower: true,
-          raise: false,
-          defaults: { kontour: 'lite', operator: 'lite' },
-        } satisfies TelemetryChoiceCapabilities,
-        disabled: [false, false, true],
-      },
-      {
-        // An older host that reports no capabilities keeps every choice even
-        // when its Kontour author read fails: that read is not the main one.
-        state: 'only the Kontour author read failed, on an older host',
-        settled: true,
-        isError: true,
-        readError: false,
-        disabled: [false, false, false],
-      },
-      {
-        // The author read says nothing about what this caller may choose.
-        state: 'only the Kontour author read failed',
-        settled: true,
-        isError: true,
-        readError: false,
-        capabilities: {
-          acknowledge: false,
-          recordNotice: false,
-          lower: true,
-          raise: false,
-          defaults: { kontour: 'lite', operator: 'lite' },
-        } satisfies TelemetryChoiceCapabilities,
-        disabled: [false, false, true],
-        limit:
-          'This device can keep or reduce sharing. More sharing is chosen on the host computer.',
-      },
-      {
-        state: 'settled on an older host',
-        settled: true,
-        isError: false,
-        disabled: [false, false, false],
-      },
-      {
-        state: 'settled for a standard device',
-        settled: true,
-        isError: false,
-        capabilities: {
-          acknowledge: false,
-          recordNotice: false,
-          lower: true,
-          raise: false,
-          defaults: { kontour: 'lite', operator: 'lite' },
-        } satisfies TelemetryChoiceCapabilities,
-        disabled: [false, false, true],
-      },
-    ] as {
-      state: string;
-      settled: boolean;
-      isError: boolean;
-      readError?: boolean;
-      noData?: boolean;
-      capabilities?: TelemetryChoiceCapabilities;
-      disabled: boolean[];
-      limit?: string;
-    }[])(
-      '$state',
-      async ({
-        settled,
-        isError,
-        readError = false,
-        noData = false,
-        capabilities,
-        disabled,
-        limit,
-      }) => {
-        // `undefined` makes the mocked state carry no data at all.
-        telemetryEndpointConfigured = noData ? undefined : false;
-        telemetryDisclosureSettled = settled;
-        telemetryDisclosureIsError = isError;
-        telemetryDisclosureReadError = readError;
-        telemetryCapabilities = capabilities;
-        window.history.replaceState({}, '', '/settings?view=telemetry');
-        configSnapshot = {
-          config: {
-            ...INITIAL_CONFIG,
-            telemetryTier: { kontour: 'lite', operator: 'lite' },
-          },
-          dataUpdatedAt: 1,
-        };
-        await renderSettings();
-        expect(radios()).toEqual(disabled);
-        if (limit)
-          expect(screen.getByTestId('usage-sharing-limit').textContent).toBe(
-            limit,
-          );
-      },
-    );
-
-    test('after a failed main read, Retry loading re-reads the disclosure', async () => {
-      telemetryEndpointConfigured = undefined;
-      telemetryDisclosureIsError = true;
-      telemetryDisclosureReadError = true;
-      window.history.replaceState({}, '', '/settings?view=telemetry');
-      await renderSettings();
-      invalidateQuery.mockClear();
-      fireEvent.click(
-        within(screen.getByTestId('usage-sharing-limit')).getByRole('button', {
-          name: 'Retry loading',
-        }),
-      );
-      expect(invalidateQuery).toHaveBeenCalledWith([
-        'usage-telemetry-disclosure',
-      ]);
+    expect(acknowledgements()[0][1]).toMatchObject({
+      body: JSON.stringify({
+        acknowledgementProtocol: 2,
+        inventoryRevision: 'changed-revision',
+      }),
     });
   });
 
-  describe('Telemetry destination', () => {
-    test('a failed Kontour author read alone still reports the destination', async () => {
-      // `isError` also covers the author read; the destination is the main
-      // read's answer, which arrived.
-      telemetryDisclosureIsError = true;
-      telemetryDisclosureReadError = false;
-      telemetryEndpointConfigured = false;
-      await renderSettings();
-      expect(
-        screen.getByText('No additional destination configured.'),
-      ).toBeTruthy();
-      expect(
-        screen.queryByText(
-          'Could not read whether a destination is configured.',
-        ),
-      ).toBeNull();
-    });
-
-    test('reports a configured destination without naming it', async () => {
-      telemetryEndpointConfigured = true;
-      await renderSettings();
-      expect(
-        screen.getByText('Additional destination configured.'),
-      ).toBeTruthy();
-    });
-
-    test('reports that nothing is sent when no destination exists', async () => {
-      telemetryEndpointConfigured = false;
-      await renderSettings();
-      expect(
-        screen.getByText('No additional destination configured.'),
-      ).toBeTruthy();
-    });
-
-    test('a host that did not report the field is not folded into either answer', async () => {
-      telemetryEndpointConfigured = undefined;
-      await renderSettings();
-      expect(
-        screen.getByText(
-          'This Station has not reported whether a destination is configured.',
-        ),
-      ).toBeTruthy();
-      expect(
-        screen.queryByText('No additional destination configured.'),
-      ).toBeNull();
-    });
-
-    test('an in-flight read claims nothing about the host', async () => {
-      // Fix round 1: every fresh Settings mount starts here, and the row
-      // used to state "has not reported" before the request had landed.
-      telemetryDisclosureSettled = false;
-      telemetryEndpointConfigured = undefined;
-      const { container } = await renderSettings();
-
-      expect(
-        screen.queryByText(
-          'This Station has not reported whether a destination is configured.',
-        ),
-      ).toBeNull();
-      expect(
-        screen.queryByText('No additional destination configured.'),
-      ).toBeNull();
-      // The row itself stays, so the catalog still enumerates it.
-      expect(
-        container.querySelector('[data-catalog-id="telemetry-destination"]'),
-      ).toBeTruthy();
-    });
-
-    test('a failed read says the read failed, not what the host holds', async () => {
-      telemetryDisclosureIsError = true;
-      telemetryDisclosureReadError = true;
-      telemetryEndpointConfigured = undefined;
-      await renderSettings();
-
-      expect(
-        screen.getByText('Could not read whether a destination is configured.'),
-      ).toBeTruthy();
-      expect(
-        screen.queryByText(
-          'This Station has not reported whether a destination is configured.',
-        ),
-      ).toBeNull();
-    });
+  test('a page one click behind Privacy keeps Privacy marked and leads back to it', async () => {
+    window.history.replaceState({}, '', '/settings?view=usage-numbers');
+    const { container } = await renderSettings();
+    const back = container.querySelector('.settings__back');
+    expect(back?.textContent?.trim()).toBe('Privacy & sharing');
+    expect(back?.getAttribute('href')).toBe('/settings?view=privacy');
   });
 
   /**

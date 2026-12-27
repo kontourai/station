@@ -199,10 +199,6 @@
     "portals": 1,
     "escape": 0
   },
-  "components/TelemetryFeedbackPrompt.tsx": {
-    "portals": 0,
-    "escape": 1
-  },
   "components/voice/VoicePill.tsx": {
     "portals": 0,
     "escape": 1

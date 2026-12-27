@@ -586,7 +586,7 @@ release delivery.
 | The computer running Station | **Station**, or "computer" when the physical machine is meant; not "host", "server" or "machine" where Station or the computer is meant |
 | The phone and device control helper | **device helper**; never "device hub" |
 | An engine's sign-in credentials | **account**; never "credential entry" or "credential profile" |
-| Usage-sharing choices | the `SHARING_LABELS` names in `src-ui/src/components/UsageSharingChoices.tsx` ("Don't share", "Anonymous usage counts", "Detailed usage to help improve Station") and **Do Not Track**; never "Off / Lite / Full" or "DO_NOT_TRACK" |
+| Usage number choices | the `SHARING_LABELS` names in `src-ui/src/components/UsageSharingChoices.tsx` ("Send nothing", "Daily report", "Detailed") and **Do Not Track**. Together they are **usage numbers**, never "anonymous"; never "Off / Lite / Full" or "DO_NOT_TRACK" |
 
 The wording rules that sit beside this vocabulary, and the gates that keep
 retired terms out of UI copy, are in the [UI copy guide](guides/ui-copy.md).

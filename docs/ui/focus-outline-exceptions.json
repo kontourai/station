@@ -193,7 +193,7 @@
     },
     {
       "path": "src-ui/src/views/page-layout.css",
-      "selector": ".page-section:focus",
+      "selector": ".page-section:focus, .section-nav-rail__body:focus",
       "reason": "Programmatic section focus is not a visible control."
     },
     {

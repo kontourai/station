@@ -896,7 +896,7 @@ publisher's choice through its authenticated configuration API:
 station telemetry status
 station telemetry confirm --station=<name>
 station telemetry confirm --tier off --station=<name>
-station telemetry set kontour anonymous
+station telemetry set kontour daily
 station telemetry set kontour off
 station telemetry set operator full
 station telemetry outbox --publisher operator
@@ -925,11 +925,11 @@ for permitted characters, reserved keys, and the retained legacy form.
 
 Plugin publishers default Off. Choose Lite or Full explicitly after reviewing the opt-in prompt; a notice receipt does not enable sending. Plugin Lite contains plugin-chosen counts which can encode identifiers.
 
-For `kontour` and `operator`, `anonymous` is an alias for `lite`; both inputs
-save `lite`. Plugin publishers accept `off|lite|full`, never `anonymous`.
+For `kontour` and `operator`, `daily` is the word for `lite`; both inputs
+save `lite`. Plugin publishers accept `off|lite|full`.
 
 Status prints each destination's plain sharing label, with built-in Lite shown
-as `Anonymous usage counts (anonymous)`. Plugin Lite remains
+as `Daily report (daily)`. Plugin Lite remains
 `Plugin usage counts (lite)`. Off and Full retain `off` and `full` in parentheses.
 Do Not Track and pending review use readable explanations. Kontour Detailed saving requires its own current acknowledgement when its build
 destination is configured. The CLI does not create that acknowledgement. The normal target and credential flags apply; `--json`
@@ -942,9 +942,9 @@ Operator environment-limited status also explains that restoring Full delivery r
 explicit config choice (`station telemetry set operator full`) and acknowledgement
 in Settings; a legacy environment true plus a receipt no longer enables Full.
 The outbox command prints the local 30-day/5-MiB payload ledger, optionally
-filtered by publisher. Non-desktop `station start` and `service run` print one combined anonymous-usage
-notice in the terminal after readiness when the pre-launch state lacks a current
-receipt; unattended starts retain the first-start notice in
+filtered by publisher. Non-desktop `station start` and `service run` print one
+notice about the daily report in the terminal after readiness while nobody has
+chosen, or while an earlier yes is asked about once more; unattended starts retain the first-start notice in
 their logs. These commands do not configure a receiver. See [Usage telemetry](usage-telemetry.md).
 
 `station telemetry producers` manages the tokens external telemetry producers
