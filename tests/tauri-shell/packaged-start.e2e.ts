@@ -206,7 +206,7 @@ function serverProcesses(port: number) {
   const pids = execFileSync(
     'lsof',
     ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'],
-    { encoding: 'utf8' },
+    { encoding: 'utf8', windowsHide: true },
   )
     .split('\n')
     .filter(Boolean)
