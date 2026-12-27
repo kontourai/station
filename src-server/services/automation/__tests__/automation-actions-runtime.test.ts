@@ -571,6 +571,7 @@ async function world(
   const ledgerReads = vi.fn(() => ledger);
   /** Successor Sessions the continuation resolver reserved and placement started. */
   const successorStarts: string[] = [];
+  const inboxWarnings = vi.fn();
   const savedProviders: {
     agent: string | undefined;
     /** The provider accepts a request for its models and never answers. */
@@ -882,7 +883,7 @@ async function world(
             listener({ threadId: event.threadId, method: event.method });
           }
         }),
-      logger: { warn: vi.fn() },
+      logger: { warn: inboxWarnings },
       retryDelaysMs: [5, 10],
     });
     const live: {
@@ -927,6 +928,7 @@ async function world(
     real,
     agentStarts,
     successorStarts,
+    inboxWarnings,
     ledgerReads,
     get dispatcher() {
       return station.dispatcher;
@@ -7997,7 +7999,7 @@ const secondSend = (w: World) =>
             w.inbox.entry(run.conversationId, `automation:${run.intentId}`),
         })),
         started: w.successorStarts,
-        warnings: w.warnings.mock.calls,
+        warnings: [...w.warnings.mock.calls, ...w.inboxWarnings.mock.calls],
       }),
     ).toHaveLength(2),
   );
