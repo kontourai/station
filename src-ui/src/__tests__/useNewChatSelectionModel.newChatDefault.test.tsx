@@ -776,6 +776,7 @@ describe('the default for new chats', () => {
       defaultUpdating: false,
       agent: { slug: 'claude' },
     });
+    signedIn(engine('claude', 'Claude Code'), engine('codex', 'Codex'));
     view.rerender({ list: [claude, engineAgent('codex', 'Codex', true)] });
     expect(view.result.current.defaultSelection).toMatchObject({
       defaultUpdating: false,

@@ -925,23 +925,26 @@ export function HomeStartComposer({
     setMessageKept?.(hasMessage);
   }, [hasMessage, setMessageKept]);
 
-  // The hint under Start says what signing in will decide: it names the default
-  // only when Station will record it (none is stored and it can be recorded).
+  // The hint under Start names the engine to sign in to, and says what that will
+  // decide: the default, only when Station will record it (none is stored and it
+  // can be recorded).
   const config = useConfig();
   const recordsDefault =
     useNewChatDefaultCapability(Boolean(signInTarget)).data === true &&
     !config?.newChatDefault;
   const signInNote = signInTarget ? (
-    <>
-      Your message is kept while you sign in.
-      {recordsDefault && (
-        <>
-          {' '}
-          <strong>{signInTarget.row.name}</strong> becomes the default for new
-          chats; you can change it any time.
-        </>
-      )}
-    </>
+    recordsDefault ? (
+      <>
+        Your message is kept while you sign in.{' '}
+        <strong>{signInTarget.row.name}</strong> becomes the default for new
+        chats; you can change it any time.
+      </>
+    ) : (
+      <>
+        Your message is kept while you sign in to{' '}
+        <strong>{signInTarget.row.name}</strong>.
+      </>
+    )
   ) : undefined;
 
   // A sign-in that Start opened has finished: the message goes on that

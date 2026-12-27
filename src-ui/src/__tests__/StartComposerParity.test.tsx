@@ -68,9 +68,12 @@ function render(ui: Parameters<typeof renderView>[0]) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
-  return renderView(
-    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
-  );
+  // As a wrapper, so that it is still there after `rerender`.
+  return renderView(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
 }
 
 vi.mock('../contexts/AccountPreferencesContext', () => ({
@@ -839,10 +842,17 @@ test('Home yields to a New chat draft opened in an empty dock, and returns when 
 test('a draft can choose an unavailable profile to configure another execution Station', async () => {
   state.agents = [{ ...CLAUDE, available: false }];
   const { dock, dockSelect } = renderBoth();
+  // It is the saved default, so both boxes name it and say what it needs.
+  expect(agentChip(dock()).getAttribute('aria-label')).toMatch(
+    /^Agent: Claude.*, needs setup/,
+  );
   fireEvent.click(agentChip(dock()));
-  const row = await screen.findByRole('button', { name: /Claude/ });
-  expect((row as HTMLButtonElement).disabled).toBe(false);
-  fireEvent.click(row);
+  await screen.findByRole('textbox', { name: 'Search agents' });
+  const row = document.querySelector<HTMLButtonElement>(
+    'button[data-agent-slug="claude"]',
+  );
+  expect(row?.disabled).toBe(false);
+  fireEvent.click(row!);
   expect(agentChip(dock()).textContent).toContain('Claude');
   expect(dockSelect).not.toHaveBeenCalled();
 });
