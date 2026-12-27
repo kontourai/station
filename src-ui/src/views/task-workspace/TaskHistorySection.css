@@ -210,3 +210,18 @@
   font-size: var(--st-meta);
   font-weight: 600;
 }
+
+/* In the question before a text is removed. */
+.task-history__more > summary {
+  min-block-size: var(--touch-target-min, 0px);
+  align-content: center;
+  color: var(--k-text-muted);
+  cursor: pointer;
+  font-size: var(--st-meta);
+}
+.task-history__more > ul {
+  display: grid;
+  gap: var(--k-space-1);
+  margin: var(--k-space-2) 0 0;
+  padding-inline-start: var(--k-space-4);
+}

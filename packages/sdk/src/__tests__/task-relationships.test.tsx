@@ -274,6 +274,7 @@ test('a complete history reaches the page as Station sent it', async () => {
     states: actors.map((by) => ({ at, by, status: { after: 'todo' } })),
     complete: true,
     canRemoveTexts: true,
+    planKeptForReview: true,
   };
   vi.stubGlobal(
     'fetch',
