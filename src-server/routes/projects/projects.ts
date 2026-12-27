@@ -188,7 +188,7 @@ import {
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { createLogger } from '../../utils/logger.js';
 import { pathAccessFailure } from '../../utils/path-access-failure.js';
-import { expandTilde } from '../../utils/paths.js';
+import { expandTilde, shortenHome } from '../../utils/paths.js';
 import { projectLayoutCatalogItems } from '../plugins/plugin-identity-enumeration.js';
 import {
   errorMessage,
@@ -1852,6 +1852,9 @@ export function createProjectRoutes(
           (() => deps.hasProjectTerminalHistory!(project)),
         workRecords: () => hasWorkRecords(projectHomeDir, project),
         checkout: () => projectCheckout(projectHomeDir, project, deps.folders),
+        folder:
+          project.workingDirectory &&
+          shortenHome(expandTilde(project.workingDirectory)),
         olderCopies: () => keptHomeDataFor(c.req.raw, projectHomeDir),
         guests: () => guests(project),
         tasks: bound(deps.countProjectTasks, project),

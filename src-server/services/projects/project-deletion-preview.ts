@@ -44,6 +44,8 @@ export interface ProjectDeletionSources {
   tasks?: Count;
   sessions?: Count;
   checkout?: () => Promise<'repository' | 'folder' | false>;
+  /** The Project's folder, as a person reads it. */
+  folder?: string;
   /** Copies of all data that failed updates left. */
   olderCopies?: () => Promise<'in-updates' | 'somewhere' | false>;
   /** Folders of something else inside this Project's own. */
@@ -183,6 +185,7 @@ export async function readProjectDeletion(
       ...(sources.checkout
         ? { checkout: await known('checkout', sources.checkout) }
         : {}),
+      ...(sources.folder ? { folder: sources.folder } : {}),
       ...(sources.olderCopies
         ? { olderCopies: await known('older copies', sources.olderCopies) }
         : {}),
