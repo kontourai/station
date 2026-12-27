@@ -963,6 +963,27 @@ function isExactDocsGateCall(file, jobId, job) {
   );
 }
 
+// Queue-only observers read this run's metadata with actions: read. The
+// verdict has no token permissions. None may check out or run candidate code.
+const IOS_OBSERVERS = new Map([
+  [
+    'confirm-first',
+    'd9be7debe77efe24d481ede020930c58c7737e892442291c896f6d1a4656c352',
+  ],
+  [
+    'confirm-second',
+    '98fe384f6c60a8207e23aadf91f8cc7bac72c26debc79e732ccb44b47a1e3938',
+  ],
+  [
+    'confirm-third',
+    'f0b1e91edd48727a4c0a801968982cbc90e71f3f5fcb1eef8ee3ba7321098c25',
+  ],
+  [
+    'ios-verdict',
+    '35f39d8f7243bb85fcc122b4eedecc58f36e22103258c0933ef0b999ac17a374',
+  ],
+]);
+
 // The queue aggregate shares its runner with the exact-source publisher.
 // Pin the entire job, including the merge-only guard, jq verdict, trusted
 // base checkout, concurrency group, token scope and immutable queue head.
@@ -3506,7 +3527,12 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
   if (file === SECURITY_ANALYSIS_WORKFLOW)
     findings.push(...securityAnalysisTopologyFindings(file, jobs));
   for (const [jobId, job] of Object.entries(jobs)) {
+    const exactIosObserver =
+      file === '.github/workflows/build-ios.yml' &&
+      IOS_OBSERVERS.has(jobId) &&
+      matchesPolicyDigest(job, IOS_OBSERVERS.get(jobId));
     if (
+      !exactIosObserver &&
       job?.permissions !== undefined &&
       !hasOnlyReadContentsPermission(job.permissions)
     )
@@ -3538,7 +3564,8 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
             ? false
             : file === AGENT_CONTEXT_BUDGET_WORKFLOW
               ? isExactAgentContextBudgetJob(jobId, job)
-              : isExactMergeQueueRegressionAggregate(file, jobId, job) ||
+              : exactIosObserver ||
+                isExactMergeQueueRegressionAggregate(file, jobId, job) ||
                 exactDocsGateCall ||
                 exactDeliveryCall ||
                 hasExplicitCheckout(
@@ -3594,7 +3621,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
         ) &&
         !isExactWindowsPrEvidenceUpload(file, jobId, step) &&
         !isExactPortableServerArchiveUpload(file, jobId, step) &&
-        !isReviewedCacheRestore(file, jobId, step) &&
+        !isReviewedCacheRestore(file, jobId, step, jobs) &&
         !(
           file === SECURITY_ANALYSIS_WORKFLOW &&
           jobId === SECURITY_ANALYSIS_CODEQL_JOB &&
@@ -3617,7 +3644,16 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
   return findings;
 }
 
-function isReviewedCacheRestore(file, jobId, step) {
+function isReviewedCacheRestore(file, jobId, step, jobs) {
+  // Only the actual shared steps list inherits the original restore policy.
+  // js-yaml resolves an alias to the same array, never a lookalike copy.
+  if (
+    file === '.github/workflows/build-ios.yml' &&
+    ['ios-second', 'ios-third'].includes(jobId) &&
+    jobs?.[jobId]?.steps &&
+    jobs[jobId].steps === jobs['build-ios-verification']?.steps
+  )
+    return step?.uses === REVIEWED_CACHE_RESTORE_ACTION;
   const chromiumCondition =
     jobId === 'fast-checks-shard'
       ? `\${{ steps.slice.outputs.empty == 'false' }}`
@@ -3701,7 +3737,12 @@ function untrustedJobCacheFindings(
       : ownJobId;
     for (const step of job?.steps ?? [])
       if (typeof step?.uses === 'string')
-        for (const message of untrustedStepCacheMessages(file, ownJobId, step))
+        for (const message of untrustedStepCacheMessages(
+          file,
+          ownJobId,
+          step,
+          document.jobs,
+        ))
           findings.push({ file, jobId, message });
     if (typeof job?.uses === 'string')
       findings.push(
@@ -3747,10 +3788,10 @@ function untrustedCallCacheFindings(
   );
 }
 
-function untrustedStepCacheMessages(file, jobId, step) {
+function untrustedStepCacheMessages(file, jobId, step, jobs) {
   const action = step.uses.split('@')[0].toLowerCase();
   if (action.startsWith('actions/cache/'))
-    return isReviewedCacheRestore(file, jobId, step)
+    return isReviewedCacheRestore(file, jobId, step, jobs)
       ? []
       : action === 'actions/cache/save'
         ? [CACHE_WRITE_MESSAGE]
