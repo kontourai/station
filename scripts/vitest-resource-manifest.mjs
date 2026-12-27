@@ -764,6 +764,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/shared/src/__tests__/station-home-update-hold.test.ts',
   // Reads folder permissions with one PowerShell run, on Windows only.
   'packages/shared/src/__tests__/station-home-kept-data.test.ts',
+  // Gives one file to the Administrators with one icacls run, on Windows only.
+  'packages/shared/src/__tests__/windows-log-owner.test.ts',
   // Runs small node children to prove when a quiet command is ended.
   'packages/shared/src/__tests__/station-home-progress.test.ts',
   'packages/shared/src/__tests__/lifecycle-events.test.ts',
@@ -1224,6 +1226,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #2675 D: runs the real fixed service launcher as a process, with real
   // versioned child processes, against throwaway install roots and homes.
   'scripts/__tests__/service-launcher.test.ts',
+  // Runs the installed entry that picks a launcher, one short child per start.
+  // Its limits count timer ticks the child saw, so a busy host stretches them.
+  'scripts/__tests__/service-launcher-select.test.ts',
   // Runs the real process supervisor and server on throwaway homes, ephemeral
   // ports, to prove which process may open a home whose update is trialled.
   'scripts/__tests__/service-update-admission.test.ts',
