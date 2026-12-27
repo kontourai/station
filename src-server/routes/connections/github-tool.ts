@@ -70,7 +70,10 @@ export function createGitHubToolRoutes({
   const numberOf = async (c: Context) =>
     numberRequest.safeParse(await c.req.json().catch(() => null)).data?.number;
 
-  app.get('/', (c) => (allowed(c) ? answer(c) : refused(c)));
+  app.get('/', async (c) => {
+    if (!allowed(c)) return refused(c);
+    return answer(c);
+  });
 
   app.post('/', async (c) => {
     if (!allowed(c)) return refused(c);
