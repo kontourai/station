@@ -59,9 +59,13 @@ if (typeof document !== 'undefined') {
   const { beforeEach } = await import('vitest');
   configure({ asyncUtilTimeout: domWaitMs });
   beforeEach(({ task }) => {
+    if (task.timeout <= 0) return;
     const { asyncUtilTimeout } = getConfig();
-    if (task.timeout <= 0 || asyncUtilTimeout <= task.timeout / 2) return;
-    configure({ asyncUtilTimeout: Math.floor(task.timeout / 2) });
+    // Reserve one second for diagnostics, at most half of a short test.
+    const margin = Math.min(1_000, task.timeout / 2);
+    const limit = Math.floor(task.timeout - margin);
+    if (asyncUtilTimeout <= limit) return;
+    configure({ asyncUtilTimeout: limit });
     return () => configure({ asyncUtilTimeout });
   });
 }
