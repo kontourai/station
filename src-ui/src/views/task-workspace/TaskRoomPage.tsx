@@ -96,7 +96,6 @@ export function TaskRoomHeader({
   presentation,
   saysWhatHappens = true,
   onDetails,
-  workMap,
 }: {
   task: TaskRecord;
   projectSlug: string;
@@ -106,8 +105,6 @@ export function TaskRoomHeader({
   /** Not on the Overview: what happens now has its own place there. */
   saysWhatHappens?: boolean;
   onDetails(): void;
-  /** Only where the Work map can be shown. */
-  workMap?: { shown: boolean; toggle(): void };
 }) {
   const scope = useHostRequestAuthorityScope();
   const cache = useQueryClient();
@@ -253,17 +250,6 @@ export function TaskRoomHeader({
             label="Task actions"
             actions={[
               { key: 'details', label: 'Task details', onSelect: onDetails },
-              ...(workMap
-                ? [
-                    {
-                      key: 'work-map',
-                      label: 'Work map',
-                      toggle: true,
-                      checked: workMap.shown,
-                      onSelect: workMap.toggle,
-                    },
-                  ]
-                : []),
               {
                 key: 'copy',
                 label: 'Copy link',

@@ -1,0 +1,227 @@
+/** @vitest-environment jsdom */
+import type { TaskListRecord } from '@kontourai/station-sdk';
+import { StationHttpError } from '@kontourai/station-sdk/client';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+import { PageFrame } from '../components/page-frame';
+import AllWorkPage from './AllWorkPage';
+
+const data = vi.hoisted(() => ({
+  tasks: [] as TaskListRecord[],
+  previews: new Set<string>(),
+  error: null as Error | null,
+  refetch: vi.fn(),
+  navigate: vi.fn(),
+}));
+
+vi.mock('@kontourai/station-sdk', async (load) => ({
+  ...(await load<typeof import('@kontourai/station-sdk')>()),
+  useTasksQuery: () => ({
+    data: data.tasks,
+    error: data.error,
+    refetch: data.refetch,
+  }),
+  useOrchestrationSessionsQuery: () => ({
+    data: [
+      {
+        threadId: 'first',
+        currentSessionId: 'next',
+        assignedAgentSlug: 'writer',
+      },
+      {
+        threadId: 'next',
+        assignedAgentSlug: 'reviewer',
+        lifecycleState: 'completed',
+        provider: 'codex',
+      },
+    ],
+  }),
+}));
+vi.mock('../contexts/AgentsContext', () => ({
+  useAgents: () => [
+    { slug: 'writer', name: 'Writer' },
+    { slug: 'reviewer', name: 'Reviewer' },
+  ],
+}));
+vi.mock('../contexts/ProjectsContext', () => ({
+  useScopedProjectsQuery: () => ({
+    data: [
+      { id: 'project-a', slug: 'web', name: 'Website' },
+      { id: 'project-b', slug: 'app', name: 'Mobile app' },
+    ],
+  }),
+}));
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => data.previews,
+}));
+vi.mock('./work-follow-up/LazyWorkMap', () => ({
+  LazyWorkMap: ({ slug }: { slug?: string }) => (
+    <span>Follow-ups for {slug ?? 'all'}</span>
+  ),
+}));
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigation: () => ({
+    navigate: data.navigate,
+    updateParams: (changes: Record<string, string | null>) => {
+      const url = new URL(location.href);
+      for (const [k, v] of Object.entries(changes)) {
+        if (v === null) url.searchParams.delete(k);
+        else url.searchParams.set(k, v);
+      }
+      history.replaceState({}, '', url);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    },
+  }),
+}));
+
+function task(
+  title: string,
+  status: TaskListRecord['status'] = 'todo',
+  projectId = 'web',
+): TaskListRecord {
+  return {
+    id: title,
+    projectId,
+    title,
+    description: '',
+    status,
+    priority: 'normal',
+    createdBy: 'user',
+    createdAt: '2026-12-20T10:00:00.000Z',
+    updatedAt: '2026-12-22T10:00:00.000Z',
+  };
+}
+
+afterEach(() => {
+  data.error = null;
+  data.previews.clear();
+  history.replaceState({}, '', '/');
+  vi.clearAllMocks();
+});
+
+test('open Tasks start with questions across Projects and each link opens that Task', () => {
+  data.tasks = [
+    task('Check links', 'blocked'),
+    task('Update icons', 'done'),
+    task('Remove banner', 'canceled'),
+    {
+      ...task('Choose a date', 'todo', 'app'),
+      openQuestionCount: 1,
+      updatedAt: '2026-12-21T11:00:00.000Z',
+    },
+  ];
+  render(<AllWorkPage />);
+  const links = screen.getAllByRole('link');
+  expect(links).toHaveLength(2);
+  expect(within(links[0]).getByText('Choose a date')).toBeTruthy();
+  expect(within(links[0]).getByText('Mobile app')).toBeTruthy();
+  expect(within(links[1]).getByText('Blocked')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Needs you/ }));
+  expect(screen.getAllByRole('link')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('link'));
+  expect(data.navigate).toHaveBeenCalledWith('/tasks/Choose%20a%20date');
+  fireEvent.click(screen.getByRole('button', { name: /Needs you/ }));
+  fireEvent.change(screen.getByLabelText('Task state'), {
+    target: { value: 'all' },
+  });
+  expect(screen.getAllByRole('link')).toHaveLength(4);
+  fireEvent.change(screen.getByLabelText('Project'), {
+    target: { value: 'app' },
+  });
+  expect(screen.getAllByRole('link')).toHaveLength(1);
+  expect(screen.getByText('Choose a date')).toBeTruthy();
+});
+
+test('300 Tasks are searched before paging, including older finished Tasks', () => {
+  data.tasks = Array.from({ length: 299 }, (_, i) => task(`Booking ${i}`));
+  data.tasks.push(task('Weekend refunds', 'done'));
+  render(
+    <PageFrame spec={{ title: 'All work' }} routeIdentity="all-work">
+      <AllWorkPage />
+    </PageFrame>,
+  );
+  const heading = screen.getByRole('heading', { name: 'All work' });
+  expect(heading.textContent).toContain('299');
+  expect(screen.getAllByRole('link')).toHaveLength(50);
+  fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+  expect(screen.getAllByRole('link')).toHaveLength(100);
+  fireEvent.change(screen.getByLabelText('Task state'), {
+    target: { value: 'all' },
+  });
+  expect(screen.getAllByRole('link')).toHaveLength(50);
+  fireEvent.change(screen.getByRole('searchbox'), {
+    target: { value: 'REFUNDS' },
+  });
+  expect(screen.getAllByRole('link')).toHaveLength(1);
+  expect(screen.getByText('Weekend refunds')).toBeTruthy();
+  expect(heading.textContent).toContain('All work 1');
+  fireEvent.change(screen.getByLabelText('Task state'), {
+    target: { value: 'todo' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Show all Tasks' }));
+  expect(screen.getAllByRole('link')).toHaveLength(50);
+});
+
+test('a failed Task read offers recovery instead of claiming no Tasks exist', () => {
+  data.tasks = [];
+  data.error = new Error('offline');
+  render(<AllWorkPage />);
+  expect(screen.queryByText('No Tasks yet')).toBeNull();
+  fireEvent.click(screen.getByRole('button'));
+  expect(data.refetch).toHaveBeenCalledOnce();
+});
+
+test('the current run names the reviewer, with the assigned agent on a Task question and no mark on unassigned work', () => {
+  data.tasks = [
+    {
+      ...task('Check totals', 'review', 'project-a'),
+      sessionId: 'first',
+      agentId: 'writer',
+    },
+    { ...task('Choose an address'), agentId: 'writer', openQuestionCount: 1 },
+    task('Update colors', 'todo', 'app'),
+  ];
+  render(<AllWorkPage />);
+  const review = screen.getByRole('link', { name: /Check totals/ });
+  expect(within(review).getByRole('img', { name: 'Reviewer' })).toBeTruthy();
+  expect(
+    within(screen.getByRole('link', { name: /Choose an address/ })).getByRole(
+      'img',
+      { name: 'Writer' },
+    ),
+  ).toBeTruthy();
+  expect(
+    within(screen.getByRole('link', { name: /Update colors/ })).queryByRole(
+      'img',
+    ),
+  ).toBeNull();
+  fireEvent.change(screen.getByLabelText('Project'), {
+    target: { value: 'web' },
+  });
+  expect(screen.getAllByRole('link')).toHaveLength(2);
+  expect(within(review).getByText('Website')).toBeTruthy();
+});
+
+test('saved follow-ups can be reached for a Project even when it has no Tasks', () => {
+  data.tasks = [];
+  const { rerender } = render(<AllWorkPage />);
+  expect(screen.getByText('No Tasks yet')).toBeTruthy();
+  expect(screen.queryByText(/Follow-ups for/)).toBeNull();
+  data.previews.add('work-follow-up');
+  rerender(<AllWorkPage />);
+  expect(screen.getByText('Follow-ups for all')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Project'), {
+    target: { value: 'app' },
+  });
+  expect(screen.getByText('Follow-ups for app')).toBeTruthy();
+});
+
+test('a refused refresh hides previously cached Task titles', () => {
+  data.tasks = [task('Private audit')];
+  const { rerender } = render(<AllWorkPage />);
+  expect(screen.getByText('Private audit')).toBeTruthy();
+  data.error = new StationHttpError(403, 'Access denied');
+  rerender(<AllWorkPage />);
+  expect(screen.queryByText('Private audit')).toBeNull();
+  expect(screen.getByText('Couldn’t load Tasks')).toBeTruthy();
+});

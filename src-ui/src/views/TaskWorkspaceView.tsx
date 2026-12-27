@@ -127,7 +127,6 @@ import { TaskSupervisionPanel } from './task-workspace/TaskSupervisionPanel';
 import { TaskTurnReferenceView } from './task-workspace/TaskTurnReferenceView';
 import { TaskUserInputReferences } from './task-workspace/TaskUserInputReferences';
 import { TaskWriteBackSection } from './task-workspace/TaskWriteBackSection';
-import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './page-layout.css';
 import './TaskWorkspaceView.css';
 
@@ -781,7 +780,6 @@ function TaskWorkspaceContent({
   });
   const derivation = model.derivations.get(taskId);
   const phone = useIsMobile();
-  const [workMapShown, setWorkMapShown] = useState(false);
   const results = useTaskRoomResults(
     task,
     projectId,
@@ -846,17 +844,6 @@ function TaskWorkspaceContent({
         presentation={model.presentations.get(taskId)}
         saysWhatHappens={tab !== 'Overview'}
         onDetails={() => setTab('Details')}
-        workMap={
-          flags.has('work-follow-up')
-            ? {
-                shown: workMapShown,
-                toggle: () => {
-                  setWorkMapShown(tab !== 'Overview' || !workMapShown);
-                  setTab('Overview');
-                },
-              }
-            : undefined
-        }
       />
       <div
         className="task-room-tabs page__tabs project-frame__tabs"
@@ -1068,14 +1055,6 @@ function TaskWorkspaceContent({
             <TaskPullRequestWatchPanel task={task} />
           ) : null}
           <TaskResumeSection task={task} />
-          {workMapShown &&
-            tab === 'Overview' &&
-            flags.has('work-follow-up') && (
-              <LazyWorkMap
-                task={{ taskId, taskCreatedAt: task.createdAt }}
-                shown
-              />
-            )}
           {reviewEnabled && (
             <Suspense fallback={<SkeletonBlock label="Loading Timeline" />}>
               <LazyTaskOverviewTimeline

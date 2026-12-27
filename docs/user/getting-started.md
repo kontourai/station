@@ -864,12 +864,16 @@ Search to include older local chats. For results in one Project, choose
 **Search** in its view bar or tap **Search project** beside the tabs on a phone.
 When several pull requests are linked, the matching one appears first.
 
-On a personal Station, enable **Work map** in
-[Feature previews](settings.md#feature-previews). In a Project's Overview,
-open **Work map** and select a Task to see its subtasks. Choose **Open room**
-for the conversation or **Plan** for the goal and decisions. On narrow screens use
-**Back to list** to return to the same filters. On a Task, choose
-**⋯ › Work map** to open the map with that Task selected.
+Choose **All work** on Home or in command search to see open Tasks across
+Projects. Tasks that need you come first. Search by title or filter by
+Project and state. **All states** includes done and canceled Tasks. The
+count includes every matching Task, even before you choose **Show more**.
+Select a title to open the Task.
+
+On a personal Station with the **Work map** preview enabled, **Follow-ups**
+on All work opens your saved reminders and linked work. Choose a Project
+first to use its saved grouping. Choose **Open room** for a Task’s
+conversation or **Plan** for the goal and decisions.
 
 Choose **Graph** to trace the selected item. Follow a parent or subtask to
 refocus the graph, open a linked conversation, or select a PR to review it
@@ -897,11 +901,11 @@ so they can include delivery delays.
   review when status is unavailable or old.
 - For a completed answer on the current Station, open **More answer actions**
   and choose **Keep follow-up**. For a chat on another Station, open that
-  Station first. You can also choose **Add follow-up** in the map. Review
+  Station first. You can also choose **Add follow-up** in **Follow-ups**. Review
   the next action before saving. The owner and resume text are private
   notes. Saving them does not assign work or send a message.
-- In the **Inbox**, open **Work map** for **Needs attention** across
-  Projects. Choose **Notifications** inside the map to opt into alerts or a
+- In **All work**, open **Follow-ups** with **All Projects** selected.
+  Choose **Notifications** to opt into alerts or a
   daily summary. Completed reminders remain in activity. Open the item under
   **All work** to edit or reopen one.
 

@@ -155,6 +155,7 @@ const SettingsView = preloadableLazy(() =>
     default: module.SettingsView,
   })),
 );
+const AllWorkPage = routeLazy(() => import('../views/AllWorkPage'));
 const TaskWorkspaceView = routeLazy(() =>
   import('../views/TaskWorkspaceView').then((module) => ({
     default: module.TaskWorkspaceView,
@@ -524,6 +525,7 @@ function AppViewContentBody({
       />
     );
   }
+  if (currentView.type === 'all-work') return <AllWorkPage />;
   if (currentView.type === 'task') {
     return <TaskWorkspaceView taskId={currentView.taskId} />;
   }

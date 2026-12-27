@@ -341,13 +341,11 @@ test('an empty inbox says Nothing needs you', () => {
   ).toBeTruthy();
 });
 
-test('the Work map preview stays available when the Inbox has no notifications', async () => {
+test('private follow-ups no longer change an empty Inbox', () => {
   previews = [{ id: 'work-follow-up', enabled: true }];
   mount();
-  const button = await screen.findByRole('button', { name: 'Work map' });
-  expect(button.getAttribute('aria-expanded')).toBe('false');
-  expect(screen.getByText('No notifications')).toBeTruthy();
-  expect(screen.queryByText('Nothing needs you')).toBeNull();
+  expect(screen.getByText('Nothing needs you')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Work map' })).toBeNull();
 });
 
 test('tabs All, Needs you and Snoozed replace category chips and dates', () => {

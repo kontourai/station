@@ -36,6 +36,7 @@ const ROUTES: NavigationView[] = [
   { type: 'settings' },
   { type: 'profile' },
   { type: 'notifications' },
+  { type: 'all-work' },
   { type: 'task', taskId: 't' },
   { type: 'project', slug: 's' },
   { type: 'project-session-board', slug: 's' },

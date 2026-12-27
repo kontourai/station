@@ -686,6 +686,7 @@ export type NavigationView =
   | { type: 'appearance' }
   | { type: 'profile' }
   | { type: 'notifications' }
+  | { type: 'all-work' }
   | { type: 'task'; taskId: string }
   // archive#4079: the board face, reached by URL only (no sidebar
   // item this slice — see docs/design/... and page-frame-registry.ts).

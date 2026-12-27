@@ -372,14 +372,7 @@ export function getLegacyPathRedirect(path: string): string | null {
     '/schedule': '/automations',
     '/manage': '/agents',
     '/tools': '/customize/tools',
-    // #765 D2: there is no task-collection view — a Task is only ever opened
-    // by id (`/tasks/:id`), and task lists live inside their project surfaces
-    // and on Home. Redirecting the bare path (both spellings, like the
-    // retired Activity paths above) sends a hand-typed or truncated URL to the surface
-    // that does list tasks instead of a "No view matches /tasks" 404. Task
-    // deep links are exact-lookup-safe: `/tasks/<id>` never matches here.
-    '/tasks': '/',
-    '/tasks/': '/',
+    '/tasks/': '/tasks',
   };
   // Each automation has its own page. A stored link to the list that names
   // an automation (`?job=`) lands on that page in one step. A link that
@@ -635,7 +628,8 @@ export function resolveViewFromPath(
       return { type: 'not-found', path };
     }
   }
-  if (path === '/tasks' || path.startsWith('/tasks/')) {
+  if (path === '/tasks/') return { type: 'all-work' };
+  if (path.startsWith('/tasks/')) {
     const encodedTaskId = path.slice('/tasks/'.length);
     if (!encodedTaskId || encodedTaskId.includes('/')) {
       return { type: 'not-found', path };
@@ -837,6 +831,8 @@ export function getPathForView(view: NavigationView): string | null {
       return agentPagePath(view.slug, view.tab);
     case 'project-new':
       return '/projects/new';
+    case 'all-work':
+      return '/tasks';
     case 'task':
       return `/tasks/${encodeURIComponent(view.taskId)}`;
     case 'board':
@@ -947,6 +943,7 @@ export function getParentView(view: NavigationView): NavigationView | null {
     // rather than left to the `default`, which is what this switch's own
     // docblock asks for.
     case 'personal-board':
+    case 'all-work':
     case 'task':
     // Settings behaves as a full-page overlay of Home rather than a sibling
     // destination, and its Escape has always closed back to Home.

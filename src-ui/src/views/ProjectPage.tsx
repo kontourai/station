@@ -28,7 +28,6 @@ import {
 import { useForegroundProject } from '../hooks/projectForeground';
 import { useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { settledHeight, useSettledHeightRef } from '../lib/settled-height';
 import { regionSurfaceOfDescriptor } from '../regions/region-surface-panes';
@@ -53,7 +52,6 @@ import { useProjectDestination } from './project-page/ProjectNavigation';
 import { ProjectOverviewSection } from './project-page/ProjectOverviewSection';
 import { ProjectRoom } from './project-page/ProjectRoom';
 import { ProjectSourcesSection } from './project-settings/ProjectSourcesSection';
-import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './project-page-frame.css';
 import './ProjectPage.css';
 
@@ -137,7 +135,6 @@ function ProjectOperatorPage({
     useProjectDestination(slug);
   const roomScreen = useIsMobile() && destination === 'room';
   const overview = page === 'overview' && destination !== 'room';
-  const workMap = useSurfaceVisibilityFlags().has('work-follow-up');
   const extensionAccess = useStationExtensionsAccess();
   // #801: the page renders as soon as the *project* query settles, so a
   // layouts fetch still in flight used to reach the section as an empty array
@@ -344,7 +341,6 @@ function ProjectOperatorPage({
             <ProjectHeldBanner slug={slug} lifecycle={project.lifecycle} />
           )}
           <section className="project-page__content">
-            {overview && workMap && <LazyWorkMap slug={slug} />}
             {overview && (
               <ProjectOverviewSection
                 project={project}

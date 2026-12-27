@@ -43,7 +43,7 @@ export function useWorkMap() {
         ),
       );
       if (!scope.isCurrent()) throw Error('Station changed.');
-      if (!data) throw Error('Work map was unavailable.');
+      if (!data) throw Error('Follow-ups were unavailable.');
       if (!data.keys) return data;
       const rows = new Map(old?.items.map((i) => [i.key, i]));
       for (const item of data.items) rows.set(item.key, item);
@@ -51,7 +51,7 @@ export function useWorkMap() {
         ...data,
         items: data.keys.map((k) => {
           const row = rows.get(k);
-          if (!row) throw Error('Work map changed. Refresh the page.');
+          if (!row) throw Error('Follow-ups changed. Refresh the page.');
           return row;
         }),
       };

@@ -51,6 +51,7 @@ describe('DestinationRegistry', () => {
       // results in a palette carrying 72 entries.
       'notifications',
       'station',
+      'all-work',
       'plugins',
       'schedule',
       'feature-previews',
@@ -76,6 +77,7 @@ describe('DestinationRegistry', () => {
       'knowledge',
       'notifications',
       'station',
+      'all-work',
       'plugins',
       'schedule',
       'feature-previews',
@@ -218,6 +220,8 @@ describe('DestinationRegistry', () => {
   // silently; ranked by the palette's own scorer over the same label and
   // keywords the palette builds from each destination.
   test.each([
+    ['All work', 'all-work'],
+    ['tasks', 'all-work'],
     ['tool servers', 'tools'],
     ['tool server', 'tools'],
     ['acp', 'engines'],

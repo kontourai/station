@@ -2386,11 +2386,11 @@ export const e2eManifest = [
   {
     path: 'tests/work-follow-up.spec.ts',
     bucket: 'product',
-    surface: 'Personal Work map and Task room navigation',
+    surface: 'Personal follow-ups and Task room navigation',
     tierTarget: 'full',
     primary: true,
     rationale:
-      'Production Work map with HTTP fixtures covers reminder persistence, desktop and phone navigation, and explicit Task creation from a GitHub board. The host captures chat and room targets. No live tracker writes.',
+      'Production follow-ups with HTTP fixtures covers reminder persistence, desktop and phone navigation, and explicit Task creation from a GitHub board. The host captures chat and room targets. No live tracker writes.',
     exceptions: [],
   },
   {
