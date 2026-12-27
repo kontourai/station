@@ -16,6 +16,7 @@ export interface EngineInstallTerminalView {
 
 /**
  * Why an installer that ended badly stopped, read from what it printed.
+ * `needs-answer`: it waited for an answer nobody can give it, and was stopped.
  * `stopped` is the fallback: Station recognised nothing, so it says only that
  * the installer stopped.
  */
@@ -25,6 +26,7 @@ export const ENGINE_INSTALL_FAILURE_KINDS = [
   'network',
   'permissions',
   'script-blocked',
+  'needs-answer',
   'stopped',
 ] as const;
 export type EngineInstallFailureKind =
@@ -86,6 +88,12 @@ export interface EngineInstallTerminalSetup {
    * classify installer output, and while the installer runs or succeeded.
    */
   failure?: EngineInstallFailure;
+  /**
+   * The latest installer ended badly, but the program it installs is there now
+   * and starts, and was not there before. It counts as installed, so there is
+   * no `failure`.
+   */
+  installed?: boolean;
   /** Set once the latest installer has ended. */
   output?: EngineInstallOutputState;
 }

@@ -1,0 +1,29 @@
+{
+  "revision": "beddbcef8fcedb7b39af3676431bdb10edf7fc2b",
+
+  "notes": [
+    {"path":"docs/decisions/terminal-same-origin-only.md","note":"The cited terminal design page gained one sentence: Station closes an installer that waits for an answer. The decision about the terminal's origin doesn't depend on it.","inputs":["docs/decisions/terminal-same-origin-only.md","docs/design/terminal.md"]},
+
+    {"path":"docs/design/acp-chat-architecture.md","note":"Points to the ACP guide for setup only. The guide's changes are about installers that ask or end badly; nothing here describes installing.","inputs":["docs/design/acp-chat-architecture.md","docs/guides/acp.md"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Checked the ACP row and paragraph: number of built-in engines, commands and channels are unchanged. Only install commands changed.","inputs":["docs/design/harness-conduit-alignment.md","src-server/providers/llm/builtin-acp-engines.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Links to the API page's Shared Task agent requests. That section is untouched; only the installer read gained a field.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Added that Station closes an installer whose last line is a question after 20 quiet seconds, checked against installer-attempts.ts and its test. Stop and attach rules unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/acp.md","note":"Checked the installer paragraphs against engine-setup-actions.ts, install-failure.ts, installer-environment.ts and EngineInstallTerminal.tsx: the question, the folded output, `installed`, and PSModulePath on Windows. Windows launchers: npm's, Cursor's and now Junie's, checked against windows-cli-invocation.ts and its tests.","inputs":["docs/guides/acp.md"]},
+
+    {"path":"docs/guides/development.md","note":"Cites cli-auth.ts for how programs are found. One more folder is searched (Kilo's own); this page lists no folders.","inputs":["docs/guides/development.md","src-server/providers/auth/cli-auth.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Links to the API and SDK references as entry points. The installer read's new `installed` field doesn't change what it recommends.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/api.md","note":"Added `installed` to the installer read, checked against engine-setup-actions.ts and its route test.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added what `installed` says in the installer read, checked against engine-setup.ts and its test.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Points to the SDK reference as the place for public types; the new field is documented there.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/user/engines.md","note":"Checked the list and the install steps against builtin-acp-engines.ts: names and number of engines are unchanged, only install commands changed.","inputs":["docs/user/engines.md","src-server/providers/llm/builtin-acp-engines.ts"]}
+  ]
+}
