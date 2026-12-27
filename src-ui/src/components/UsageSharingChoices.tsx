@@ -237,16 +237,17 @@ export function DailyReportContents({ counts }: { counts: SharingCounts }) {
 export function DetailedContents({ data }: { data: SharingDisclosure }) {
   return (
     <section aria-label="What detailed adds" className="usage-sharing-contents">
-      <p>
-        Detailed adds the events below. Each comes with the minute it happened,
-        Station’s version and build, and the kind of computer Station runs on.
-        One code links them; it changes every month.
-      </p>
+      <p>Detailed adds these events:</p>
       <ul>
         {Object.entries(data.events).map(([event, definition]) => (
           <li key={event}>{definition.description}</li>
         ))}
       </ul>
+      <p>
+        Each comes with the minute it happened, Station’s version and build, and
+        the kind of computer Station runs on. One code links them; it changes
+        every month.
+      </p>
       <details>
         <summary>Technical details</summary>
         {data.envelope && (

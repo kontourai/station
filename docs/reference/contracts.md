@@ -1706,6 +1706,8 @@ remain separate decisions. Broader retention for newly classified codes is defer
 
 `@kontourai/station-contracts/product-telemetry` declares the content-free Full event
 inventory and version1 batch, observation and build shapes.
+`DETAILED_EVENT_WORDS` holds the sentence a person reads for each event before
+choosing Detailed; an event without one is not sent.
 `TelemetryPublisherStatus` includes the effective tier and reason alongside the
 optional saved `userChoice`; a DNT override does not replace that saved choice. Stable event IDs,
 producer occurrence/admission time, inventory revision and allowlisted build
