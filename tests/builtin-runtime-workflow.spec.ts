@@ -893,7 +893,7 @@ test.describe('Built-in runtime chat workflows', () => {
     await expect(page.locator('body')).toContainText('model timeout');
   });
 
-  test('on a phone, the app-wide approval queue shows while the Chats list covers the chat, and its card opens that chat', async ({
+  test('on a phone, nothing floats over the page while a chat waits for approval, and its row in Chats opens it', async ({
     page,
   }, testInfo) => {
     const commandBodies: any[] = [];
@@ -955,7 +955,9 @@ test.describe('Built-in runtime chat workflows', () => {
       path: testInfo.outputPath('phone-approval-over-chats.png'),
       animations: 'disabled',
     });
-    await page.getByRole('button', { name: 'Back to chat' }).click();
+    await page
+      .getByRole('button', { name: /^delete a file .*Needs you/ })
+      .click();
     await expect(pill).toBeVisible();
     expect(commandBodies.some((body) => body.type === 'respondToRequest')).toBe(
       false,
@@ -992,6 +994,7 @@ test.describe('Built-in runtime chat workflows', () => {
         threadId,
         createdAt: '2026-04-12T00:00:01.000Z',
         method: 'tool.started',
+        turnId: 'turn-1',
         itemId: 'item-1',
         toolCallId: 'call-1',
         toolName: 'delete_file',
@@ -1005,6 +1008,7 @@ test.describe('Built-in runtime chat workflows', () => {
         threadId,
         createdAt: '2026-04-12T00:00:02.000Z',
         method: 'request.opened',
+        turnId: 'turn-1',
         requestId: 'req-1',
         requestType: 'tool-approval',
         title: 'Approve tool use',

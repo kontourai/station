@@ -193,7 +193,8 @@ export function linkedRequest(
     return {
       key: `request:${thread ?? ''}:${requestId}`,
       item: chatRequest(items, requestId, thread),
-      missing: 'That request is no longer waiting here.',
+      // It was answered, or its chat belongs to another Station.
+      missing: "That request isn't waiting in this Inbox.",
     };
   }
   const find = (

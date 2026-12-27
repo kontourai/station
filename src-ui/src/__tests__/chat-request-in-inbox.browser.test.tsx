@@ -88,7 +88,7 @@ const request = (
 });
 const OTHER = request('req-0', 'Tool call awaiting approval: Read');
 const ASKED = request('req-1', 'Tool call awaiting approval: Bash');
-const OVER = 'That request is no longer waiting here.';
+const OVER = "That request isn't waiting in this Inbox.";
 
 async function pressReview(
   [width, height]: readonly [number, number],
