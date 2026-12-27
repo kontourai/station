@@ -176,7 +176,8 @@ export function GitHubToolSetup({
                 <li>A newer one comes with an update of Station.</li>
                 <li>
                   It goes when Station’s folder is removed. The sign-in stays in
-                  GitHub’s own place on {stationName}.
+                  GitHub’s own place on {stationName}. To remove the sign-in
+                  too, sign out here first.
                 </li>
               </ul>
             ) : null}

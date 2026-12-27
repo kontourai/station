@@ -107,7 +107,9 @@ test('says what one press fetches, shows how far it is, and goes on by itself', 
   await press('Details');
   expect(screen.getByText(/GitHub CLI 2\.108\.0/)).toBeTruthy();
   expect(
-    screen.getByText(/The sign-in stays in GitHub’s own place on Team Station/),
+    screen.getByText(
+      /The sign-in stays in GitHub’s own place on Team Station\. To remove the sign-in too, sign out here first\./,
+    ),
   ).toBeTruthy();
   await press('Set up GitHub');
   expect(state.sent).toEqual([['POST', 'fixture.1']]);
