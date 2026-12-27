@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
@@ -495,9 +495,20 @@ function NewProjectFrame({
   const creationRecovery =
     !submission.creating &&
     (submission.hasRecoveryIntent || submission.hasCreatedProject);
-  const cloneRecovery = clone?.recovering && !creationRecovery;
-  const recovering = creationRecovery || cloneRecovery;
   const record = clone?.acquisition.record;
+  // Another Project got the name meanwhile: back to the form, where it can be
+  // changed and the finished clone is used. It stays there while it is typed.
+  const [needsName, setNeedsName] = useState(false);
+  const nameLost =
+    clone?.recovering === true &&
+    record?.phase === 'ready' &&
+    nameIsRefused(state);
+  useEffect(() => {
+    if (nameLost) setNeedsName(true);
+  }, [nameLost]);
+  const cloneRecovery =
+    clone?.recovering && !creationRecovery && !nameLost && !needsName;
+  const recovering = creationRecovery || cloneRecovery;
   const recoveredName =
     submission.recovery.pending?.draft.name ??
     clone?.acquisition.restored.setup?.name;

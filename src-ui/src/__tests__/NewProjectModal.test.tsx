@@ -3242,6 +3242,75 @@ describe('NewProjectModal: one question, three sources', () => {
     );
   });
 
+  describe('a window that was closed while the clone ran', () => {
+    /** Closes it during the clone of "Closed", and lets the clone finish. */
+    async function closeDuringClone() {
+      const pending = holdClone();
+      const first = render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      chooseClone();
+      typeCloneUrl('https://git.example.com/acme/notes-api.git');
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'Closed' },
+      });
+      fireEvent.click(createProjectButton());
+      await screen.findByRole('dialog', { name: 'Creating Closed' });
+      const [id, record] = [...repositoryFixture.records][0]!;
+      first.unmount();
+      sessionStorage.clear();
+      repositoryFixture.records.set(id, {
+        ...(record as object),
+        phase: 'ready',
+        checkoutPath: '/fixture/checkout-1',
+        workingDirectory: '/fixture/checkout-1',
+        resolvedCommit: READY_COMMIT,
+      });
+      pending.resolve(Response.json({ success: false }, { status: 503 }));
+      repositoryFixture.mutate.mockClear();
+      return id;
+    }
+
+    test('keeps the name that was typed', async () => {
+      const id = await closeDuringClone();
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Finish setup' }),
+      );
+      await waitFor(() =>
+        expect(createProjectMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: 'Closed',
+            repositoryAcquisitionId: id,
+          }),
+        ),
+      );
+    });
+
+    test('asks for another name in the form when a Project got it meanwhile, and uses the same clone', async () => {
+      const id = await closeDuringClone();
+      projectsQueryState.data = [{ slug: 'closed', name: 'Closed' }];
+      projectsRefetchMock.mockImplementation(async () => ({
+        data: projectsQueryState.data,
+      }));
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      expect(
+        await screen.findByText(/You already have a Project called/),
+      ).toBeTruthy();
+      const name = (await screen.findByLabelText('Name')) as HTMLInputElement;
+      expect(name.value).toBe('Closed');
+      fireEvent.change(name, { target: { value: 'Opened' } });
+      fireEvent.click(createProjectButton());
+      await waitFor(() =>
+        expect(createProjectMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: 'Opened',
+            repositoryAcquisitionId: id,
+          }),
+        ),
+      );
+      expect(repositoryFixture.mutate).not.toHaveBeenCalled();
+    });
+  });
+
   test('picking a project for a draft opens nothing, so its foot says nothing about what opens', () => {
     render(
       <NewProjectModal isOpen onClose={onCloseMock} onCreated={vi.fn()} />,
