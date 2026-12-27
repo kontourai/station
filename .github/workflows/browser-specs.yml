@@ -149,7 +149,7 @@ jobs:
           SPECS: ${{ matrix.specs }}
         run: |
           read -ra specs <<< "$SPECS"
-          npm run "test:e2e:$SUITE" -- "${specs[@]/#/--spec=}"
+          node scripts/run-e2e-suite.mjs "--suite=$SUITE" "${specs[@]/#/--spec=}"
       - name: Collect results, pictures and traces
         if: always() && steps.specs.outcome != 'skipped'
         env:
