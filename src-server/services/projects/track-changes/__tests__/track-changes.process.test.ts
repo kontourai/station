@@ -537,7 +537,7 @@ describe('where it does not start', () => {
     'a pipe is nothing to save, and stops nothing',
     async () => {
       const at = folder({ 'a.txt': '1' });
-      execFileSync('mkfifo', [join(at, 'pipe')]);
+      execFileSync('mkfifo', [join(at, 'pipe')], { windowsHide: true });
       expect(await press(at)).toMatchObject({ state: 'none' });
       expectSnapshot(at, ['a.txt']);
     },
