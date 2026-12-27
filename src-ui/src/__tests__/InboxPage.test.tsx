@@ -32,7 +32,10 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { foregroundMessageReceiptEnvelope } from '../../../tests/helpers/execution-receipt';
-import { getLegacyPathRedirect } from '../app-shell/routing';
+import {
+  getLegacyPathRedirect,
+  resolveViewFromPath,
+} from '../app-shell/routing';
 import NotificationHistory from '../components/notifications/NotificationHistory';
 import {
   resetUndoableActionsForTest,
@@ -371,6 +374,28 @@ test('an empty inbox says Nothing needs you', () => {
   // One heading each, and neither claims a number.
   expect(screen.getByRole('heading', { name: 'Needs you' })).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Finished' })).toBeTruthy();
+});
+
+// Push notices already on a phone, and bookmarks of the page before this one.
+test.each([
+  '/notifications',
+  '/notifications?category=turn-failed&from=2026-12-01&to=2026-12-02&q=gone',
+  '/notifications?openedNotification=finished&station=env-old',
+  '/notifications?approval=one',
+  '/inbox?tab=snoozed&q=gone',
+  '/inbox?tab=needs-you',
+])('the old link %s opens the Inbox with its entries', (link) => {
+  attention.items = [approval('one')];
+  notifications = [stored()];
+  const address = getLegacyPathRedirect(link) ?? link;
+  expect(resolveViewFromPath(address)).toMatchObject({ type: 'notifications' });
+  window.history.replaceState({}, '', address);
+  mount();
+  expect(screen.getByText('Build approval one')).toBeTruthy();
+  expect(screen.getByText('Finished the report')).toBeTruthy();
+  expect(document.querySelector('.inbox-page__missing')).toBeNull();
+  if (link.includes('approval='))
+    expect(document.activeElement).toBe(screen.getByTestId('attention-item'));
 });
 
 test('one number stands at the bell and over the list, whatever the rows are', () => {
