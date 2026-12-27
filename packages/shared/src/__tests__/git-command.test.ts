@@ -1,15 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import {
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import {
   gitCommand,
   gitProgram,
@@ -18,6 +11,7 @@ import {
   readGitHeadSha,
 } from '../git.js';
 
+const makeTempDir = trackTempDirs();
 const LINK = '/var/db/xcode_select_link';
 const XCODE = '/Applications/Xcode.app/Contents/Developer';
 const CLT = '/Library/Developer/CommandLineTools';
@@ -93,62 +87,55 @@ describe('gitCommand', () => {
   test.skipIf(process.platform === 'win32')(
     'names one program by its full path, from whatever folder it is started',
     () => {
-      const root = realpathSync(mkdtempSync(join(tmpdir(), 'git-program-')));
+      const root = realpathSync(makeTempDir('git-program-'));
       const shell = '#!/bin/sh\necho "$0"\n';
-      try {
-        for (const name of ['near', 'plain', 'far', 'elsewhere'])
-          mkdirSync(join(root, name));
-        writeFileSync(join(root, 'near', 'git'), shell, { mode: 0o755 });
-        writeFileSync(join(root, 'plain', 'git'), shell, { mode: 0o644 });
-        writeFileSync(join(root, 'far', 'git'), shell, { mode: 0o755 });
-        const PATH = [
-          relative(process.cwd(), join(root, 'near')),
-          join(root, 'plain'),
-          join(root, 'far'),
-        ].join(':');
-        const program = gitProgram({ PATH });
-        expect(program).toBe(join(root, 'far', 'git'));
-        expect(
-          execFileSync(program ?? '', [], {
-            cwd: join(root, 'elsewhere'),
-            encoding: 'utf8',
-          }).trim(),
-        ).toBe(program);
-        expect(gitProgram({ PATH: join(root, 'plain') })).toBeUndefined();
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
+      for (const name of ['near', 'plain', 'far', 'elsewhere'])
+        mkdirSync(join(root, name));
+      writeFileSync(join(root, 'near', 'git'), shell, { mode: 0o755 });
+      writeFileSync(join(root, 'plain', 'git'), shell, { mode: 0o644 });
+      writeFileSync(join(root, 'far', 'git'), shell, { mode: 0o755 });
+      const PATH = [
+        relative(process.cwd(), join(root, 'near')),
+        join(root, 'plain'),
+        join(root, 'far'),
+      ].join(':');
+      const program = gitProgram({ PATH });
+      expect(program).toBe(join(root, 'far', 'git'));
+      expect(
+        execFileSync(program ?? '', [], {
+          cwd: join(root, 'elsewhere'),
+          encoding: 'utf8',
+          windowsHide: true,
+        }).trim(),
+      ).toBe(program);
+      expect(gitProgram({ PATH: join(root, 'plain') })).toBeUndefined();
     },
   );
 
   test.skipIf(process.platform === 'win32')(
     'reads links, folders and rights from the disk',
     () => {
-      const root = mkdtempSync(join(tmpdir(), 'git-command-'));
-      try {
-        const at = (name: string) => {
-          mkdirSync(join(root, name));
-          return join(root, name);
-        };
-        const [linked, folder, plain, real] = [
-          at('linked'),
-          at('folder'),
-          at('plain'),
-          at('real'),
-        ];
-        writeFileSync(join(real, 'git'), '#!/bin/sh\n', { mode: 0o755 });
-        symlinkSync(join(real, 'git'), join(linked, 'git'));
-        mkdirSync(join(folder, 'git'));
-        writeFileSync(join(plain, 'git'), '', { mode: 0o644 });
-        expect(programAt(join(linked, 'git'))).toBe(
-          realpathSync(join(real, 'git')),
-        );
-        expect(programAt(join(folder, 'git'))).toBeUndefined();
-        expect(programAt(join(plain, 'git'))).toBeUndefined();
-        expect(programAt(join(root, 'git'))).toBeUndefined();
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
+      const root = makeTempDir('git-command-');
+      const at = (name: string) => {
+        mkdirSync(join(root, name));
+        return join(root, name);
+      };
+      const [linked, folder, plain, real] = [
+        at('linked'),
+        at('folder'),
+        at('plain'),
+        at('real'),
+      ];
+      writeFileSync(join(real, 'git'), '#!/bin/sh\n', { mode: 0o755 });
+      symlinkSync(join(real, 'git'), join(linked, 'git'));
+      mkdirSync(join(folder, 'git'));
+      writeFileSync(join(plain, 'git'), '', { mode: 0o644 });
+      expect(programAt(join(linked, 'git'))).toBe(
+        realpathSync(join(real, 'git')),
+      );
+      expect(programAt(join(folder, 'git'))).toBeUndefined();
+      expect(programAt(join(plain, 'git'))).toBeUndefined();
+      expect(programAt(join(root, 'git'))).toBeUndefined();
     },
   );
 

@@ -69,7 +69,7 @@ export function useOneInstallation(id: string, scope: Scope) {
         : undefined;
     if (active && ours) return undefined;
     if (codeOf(error) === 'installation-changed')
-      return 'Something changed meanwhile. Choose Install again.';
+      return 'Something changed meanwhile. Try again.';
     return lost
       ? 'Station didn’t answer, and nothing has started. Try again.'
       : error.message;
