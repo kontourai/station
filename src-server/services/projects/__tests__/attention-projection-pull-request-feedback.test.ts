@@ -277,6 +277,8 @@ describe('pull request feedback that needs a person', () => {
         createAttentionRoutes(
           t.projection,
           runtimeAttentionRouteOptions({
+            readableProjectSlugs: async () => new Set(),
+            isProjectMemberCaller: async () => false,
             readAuthorityForRequest: () => authority(OWNER),
             resolvePrincipal: () => ({ id: OWNER }),
             security: {

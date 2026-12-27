@@ -1,12 +1,20 @@
 import {
   closeProjectTerminal,
+  closeProjectTerminalSession,
   listProjectTerminalScripts,
   openOrAdoptProjectShell,
   runProjectTerminalScript,
   type TerminalSessionRecord,
 } from '@kontourai/station-sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useProject } from '../../contexts/ProjectsContext';
 import {
@@ -37,6 +45,16 @@ export interface CodingTerminalPaneProps {
   onToggleOpen?: () => void;
   projectSlug: string;
   workingDir: string;
+  /**
+   * The server scope the terminals run in: the Project's (the default), or
+   * one conversation's (`conversation:<id>`). Fixed for the life of the pane;
+   * a caller that changes it keys the pane by it.
+   */
+  bindingKey?: string;
+  /** A host's own control, after the strip's "+". */
+  stripAction?: ReactNode;
+  /** A line between the strip and the shell (`TerminalPlace`). */
+  place?: ReactNode;
 }
 
 /**
@@ -76,17 +94,22 @@ const activeKey = (projectSlug: string) =>
  * Project that opens its terminal, then removed: each keeps its label and its
  * old id, whose owned history the next open imports, and never a program.
  */
-function readSavedTabs(projectSlug: string): {
+function readSavedTabs(
+  projectSlug: string,
+  memory: string,
+): {
   tabs: TerminalTab[];
   active: string;
 } {
   try {
-    const saved = sessionStorage.getItem(tabsKey(projectSlug));
+    const saved = sessionStorage.getItem(tabsKey(memory));
     if (saved !== null)
       return {
         tabs: JSON.parse(saved),
-        active: sessionStorage.getItem(activeKey(projectSlug)) ?? '',
+        active: sessionStorage.getItem(activeKey(memory)) ?? '',
       };
+    // They were the Project's, never one conversation's.
+    if (memory !== projectSlug) return { tabs: [], active: '' };
     const legacy = sessionStorage.getItem(LEGACY_TABS_KEY);
     const active = sessionStorage.getItem(LEGACY_ACTIVE_KEY) ?? '';
     sessionStorage.removeItem(LEGACY_TABS_KEY);
@@ -129,16 +152,19 @@ type Presentation = Readonly<Record<string, TabPresentation>>;
 const presentationKey = (projectSlug: string) =>
   `coding-terminal-tab-presentation:v1:${projectSlug}`;
 
-function readSaved(projectSlug: string): {
+function readSaved(
+  projectSlug: string,
+  memory: string,
+): {
   local: TerminalTab[];
   presentation: Presentation;
   active: string;
 } {
-  const { tabs, active } = readSavedTabs(projectSlug);
+  const { tabs, active } = readSavedTabs(projectSlug, memory);
   let presentation: Record<string, TabPresentation> = {};
   try {
     presentation = JSON.parse(
-      sessionStorage.getItem(presentationKey(projectSlug)) ?? '{}',
+      sessionStorage.getItem(presentationKey(memory)) ?? '{}',
     );
   } catch {
     /* Storage is optional presentation state. */
@@ -260,9 +286,19 @@ export function CodingTerminalPane({
   onToggleOpen,
   projectSlug,
   workingDir,
+  bindingKey = 'project',
+  stripAction,
   ...panelProps
 }: CodingTerminalPaneProps) {
-  const [initial] = useState(() => readSaved(projectSlug));
+  // What this browser tab remembers is per binding: closing one chat's last
+  // shell says nothing about another's.
+  // And per Station: two of them can hold a conversation with one id.
+  const { apiBase, connectionId } = useApiBase();
+  const memory =
+    bindingKey === 'project'
+      ? projectSlug
+      : [connectionId ?? apiBase, projectSlug, bindingKey].join(':');
+  const [initial] = useState(() => readSaved(projectSlug, memory));
   const [localTabs, setLocalTabs] = useState<TerminalTab[]>(initial.local);
   const [presentation, setPresentation] = useState<Presentation>(
     initial.presentation,
@@ -271,7 +307,6 @@ export function CodingTerminalPane({
   const { project } = useProject(projectSlug);
   const projectId = project?.id;
   const store = useTerminalSessionStore();
-  const { apiBase, connectionId } = useApiBase();
   const queryClient = useQueryClient();
   const sessionsKey = useMemo(
     () => [
@@ -279,13 +314,13 @@ export function CodingTerminalPane({
       apiBase,
       connectionId ?? '',
       projectId ?? '',
-      'project',
+      bindingKey,
     ],
-    [apiBase, connectionId, projectId],
+    [apiBase, bindingKey, connectionId, projectId],
   );
   const sessions = useQuery({
     queryKey: sessionsKey,
-    queryFn: () => store.list({ projectId: projectId!, bindingKey: 'project' }),
+    queryFn: () => store.list({ projectId: projectId!, bindingKey }),
     enabled: Boolean(projectId),
     retry: false,
     // A running script's tab shows how it ended once it does.
@@ -306,8 +341,10 @@ export function CodingTerminalPane({
       apiBase,
       connectionId ?? '',
       projectSlug,
+      bindingKey,
     ],
-    queryFn: () => listProjectTerminalScripts(apiBase, projectSlug),
+    queryFn: () =>
+      listProjectTerminalScripts(apiBase, projectSlug, undefined, bindingKey),
     enabled: Boolean(projectId),
     retry: false,
     staleTime: 30_000,
@@ -359,16 +396,16 @@ export function CodingTerminalPane({
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(tabsKey(projectSlug), JSON.stringify(localTabs));
+      sessionStorage.setItem(tabsKey(memory), JSON.stringify(localTabs));
       sessionStorage.setItem(
-        presentationKey(projectSlug),
+        presentationKey(memory),
         JSON.stringify(presentation),
       );
-      sessionStorage.setItem(activeKey(projectSlug), activeTabId);
+      sessionStorage.setItem(activeKey(memory), activeTabId);
     } catch {
       /* Storage is optional presentation state. */
     }
-  }, [activeTabId, localTabs, presentation, projectSlug]);
+  }, [activeTabId, localTabs, memory, presentation]);
 
   // A session the server no longer retains takes its presentation with it.
   useEffect(() => {
@@ -408,7 +445,7 @@ export function CodingTerminalPane({
                 {
                   terminalId,
                   projectId,
-                  bindingKey: 'project',
+                  bindingKey,
                   status: 'running',
                   createdAt: Date.now(),
                   launch:
@@ -430,7 +467,7 @@ export function CodingTerminalPane({
       setLocalTabs((current) => current.filter((local) => local.id !== tabId));
       void queryClient.invalidateQueries({ queryKey: sessionsKey });
     },
-    [projectId, queryClient, sessionsKey],
+    [bindingKey, projectId, queryClient, sessionsKey],
   );
 
   const addTab = useCallback(
@@ -451,9 +488,9 @@ export function CodingTerminalPane({
       }
       setLocalTabs((current) => [...current, tab]);
       setActiveTabId(id);
-      writeClosedLastTerminal(projectSlug, false);
+      writeClosedLastTerminal(memory, false);
     },
-    [projectSlug],
+    [memory],
   );
 
   const openNewTerminal = () => {
@@ -468,6 +505,8 @@ export function CodingTerminalPane({
         apiBase,
         projectSlug,
         name,
+        undefined,
+        bindingKey,
       );
       if (projectId)
         queryClient.setQueryData<TerminalSessionRecord[]>(
@@ -477,7 +516,7 @@ export function CodingTerminalPane({
             {
               terminalId,
               projectId,
-              bindingKey: 'project',
+              bindingKey,
               status: 'running',
               createdAt: Date.now(),
               kind: 'command',
@@ -486,7 +525,7 @@ export function CodingTerminalPane({
           ],
         );
       setActiveTabId(`term-${terminalId}`);
-      writeClosedLastTerminal(projectSlug, false);
+      writeClosedLastTerminal(memory, false);
       void queryClient.invalidateQueries({ queryKey: sessionsKey });
     } catch (error) {
       setScriptError(`${name} did not start: ${userFacingErrorMessage(error)}`);
@@ -516,13 +555,17 @@ export function CodingTerminalPane({
     // closed, while another Project's empty panel still opens one. Opening
     // one again forgets it.
     if (tabs.length > 0) return;
-    if (!requested && readClosedLastTerminal(projectSlug)) return;
+    if (!requested && readClosedLastTerminal(memory)) return;
     // The server opens it, or answers with the shell another view or device
     // opened at the same moment: one shell, not two. A host without that
     // answer gets a local tab, which opens its shell through the socket.
     // Not cancelled by a re-render: once asked, the server's shell exists and
     // its tab must appear.
-    void openOrAdoptProjectShell(apiBase, projectSlug, { cols: 80, rows: 24 })
+    void openOrAdoptProjectShell(apiBase, projectSlug, {
+      cols: 80,
+      rows: 24,
+      bindingKey,
+    })
       .then((opened) => {
         if (!opened || !projectId) {
           addTab('shell');
@@ -538,7 +581,7 @@ export function CodingTerminalPane({
                   {
                     terminalId: opened.terminalId,
                     projectId,
-                    bindingKey: 'project',
+                    bindingKey,
                     status: 'running',
                     createdAt: Date.now(),
                     launch: { kind: 'shell' },
@@ -549,14 +592,16 @@ export function CodingTerminalPane({
                 ],
         );
         setActiveTabId(`term-${opened.terminalId}`);
-        writeClosedLastTerminal(projectSlug, false);
+        writeClosedLastTerminal(memory, false);
         void queryClient.invalidateQueries({ queryKey: sessionsKey });
       })
       .catch(() => addTab('shell'));
   }, [
     addTab,
     apiBase,
+    bindingKey,
     listed,
+    memory,
     open,
     projectId,
     projectSlug,
@@ -587,7 +632,7 @@ export function CodingTerminalPane({
     );
     if (remaining.length === 0) {
       setActiveTabId('');
-      writeClosedLastTerminal(projectSlug, true);
+      writeClosedLastTerminal(memory, true);
     } else if (tab.id === shownTabId) {
       setActiveTabId(remaining[Math.max(0, index - 1)]!.id);
     }
@@ -612,7 +657,14 @@ export function CodingTerminalPane({
         tab.type === 'script' &&
         (tab.status === 'exited' || tab.status === 'failed');
       if (tab.terminalId && !ended)
-        await closeProjectTerminal(apiBase, projectSlug, tab.terminalId);
+        await (bindingKey === 'project'
+          ? closeProjectTerminal(apiBase, projectSlug, tab.terminalId)
+          : closeProjectTerminalSession(
+              apiBase,
+              projectSlug,
+              tab.terminalId,
+              bindingKey,
+            ));
       // An ended script stays listed by the server; this view stops showing it.
       if (tab.type === 'script') updateTab(tab, { dismissed: true });
       removeClosedTab(tab);
@@ -701,6 +753,8 @@ export function CodingTerminalPane({
         onTerminalOpened={recordOpened}
         projectSlug={projectSlug}
         projectId={projectId}
+        bindingKey={bindingKey}
+        stripAction={stripAction}
         workingDir={workingDir}
         emptyStatus={
           sessions.isError ? (

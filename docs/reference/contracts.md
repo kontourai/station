@@ -638,7 +638,8 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/project-deletion` | Delete for a Project: the `GET /api/projects/:slug/deletion-preview` counts (`ProjectDeletionPreview`), the lines the question shows (`describeProjectDeletion`), why Delete is refused (`projectDeletionRefusal`) and its answer (`ProjectDeleted`) |
 | `@kontourai/station-contracts/project-lifecycle` | Pause and Archive for a Project: the `ProjectConfig.lifecycle` state, the `POST /api/projects/:slug/lifecycle` request and result (turns interrupted, still running after `PROJECT_LIFECYCLE_STOP_WAIT_MS`), `projectLifecycleHoldsWork` and the held-turn refusal |
 | `@kontourai/station-contracts/project-session-context` | What a new Session in a Project starts from (#5062, #5065): the brief and memory note shapes and limits, their parsers, `composeProjectSessionContext` (the one composer of the brief and memory index, labelled as background) and the per-turn `ProjectSessionContextComposed` receipt. |
-| `@kontourai/station-contracts/project-chat-defaults` | How a Project's new chat picks its model and approval mode (`fixed` or `last-used`), the `GET /api/projects/:slug/chat-defaults` view, and `resolveProjectChatApprovalDefault`, the one resolution the session start and that view share. `ProjectChatDefaultsView.worktreeBase` is present for the Project owner in worktree mode and reports whether HEAD resolves to a commit (`commit` or `no-commits`), or `unchecked` if there is no repository or the read is refused, fails, stays busy, or reaches its deadline. |
+| `@kontourai/station-contracts/project-chat-defaults` | How a Project's new chat picks its model and approval mode (`fixed` or `last-used`), the `GET /api/projects/:slug/chat-defaults` view, and `resolveProjectChatApprovalDefault`, the one resolution the session start and that view share. `ProjectChatDefaultsView.lastAgent` is the Agent the caller last used there. `ProjectChatDefaultsView.worktreeBase` is present for the Project owner in worktree mode and reports whether HEAD resolves to a commit (`commit` or `no-commits`), or `unchecked` if there is no repository or the read is refused, fails, stays busy, or reaches its deadline. |
+| `@kontourai/station-contracts/project-setup` | What keeps Station from finishing a Project's setup (`ProjectSetupObstacle`), with a sentence for each (`PROJECT_SETUP_OBSTACLES`). Comes with `project_setup_unfinished` from `project-identity`. |
 | `@kontourai/station-contracts/project-worktree-sizes` | Size results by kept chat conversation ID and the completeness flag for the [worktree sizes route](api.md#kept-project-worktrees). |
 | `@kontourai/station-contracts/project-membership` | Exact Station/local/portable Project scope, member roles/actions including Commenter (view and discuss), invitations, administration projections, sharing enablement and refusal details |
 | `@kontourai/station-contracts/provider` | Provider kinds and provider-facing contract enums/types, including `PROVIDER_OPENCODE` and `isAcpFamilyEngine` (`ACP_FAMILY_ENGINE_IDS`: `acp` and `opencode`, the engines that run saved ACP connection records). Read it where a behaviour belongs to the ACP connection a session runs on, never to tell the engines apart. See [the OpenCode native transport decision](../decisions/opencode-native-transport.md) |
@@ -1321,7 +1322,7 @@ advertised separately as `proposal-approval-replay`. The list read's run summari
 last `SCHEDULER_RECENT_OUTCOMES_LIMIT` finished runs, each a
 `SchedulerRunOutcome`) and `SchedulerJob.pausedItself` (`failures`, `at`, the shared failure `reason` and `reasonsDiffered`,
 which turning the job back on clears from the read); both are absent when
-unknown to the reader.
+unknown to the reader, and one run they may not read is `unknown`.
 
 `SchedulerJob.projectHold` is a read-only reason a built-in Project schedule
 cannot run. It is independent of the stored `enabled` choice and is absent
@@ -1523,7 +1524,10 @@ non-retryable.
 | `tool_not_allowed` | `permission_denied` | `false` |
 | `acp-approval-takeover-failed` | `warning` | `false` |
 | `acp_approval_governance_refused` | `permission_denied` | `false` |
+| `acp_resume_configuration_changed` | `conflict` | `false` |
+| `acp-transport-closed` | `unavailable` | `true` |
 | `adoption_continuation_in_progress` | `busy` | `true` |
+| `agents_refreshing` | `busy` | `true` |
 | `approval-escalation-requires-restart` | `warning` | `false` |
 | `approval-full-access-not-granted` | `permission_denied` | `false` |
 | `attachment_disk_low` | `conflict` | `false` |
@@ -1538,6 +1542,7 @@ non-retryable.
 | `client_turn_input_unsupported` | `input_unsupported` | `false` |
 | `client_turn_settled` | `conflict` | `false` |
 | `confined_full_access_unavailable` | `permission_denied` | `false` |
+| `confined_network_denied` | `permission_denied` | `false` |
 | `confinement_mechanism_unavailable` | `permission_denied` | `false` |
 | `confinement_not_observed` | `permission_denied` | `false` |
 | `confinement_workspace_incompatible` | `permission_denied` | `false` |
@@ -1565,12 +1570,14 @@ non-retryable.
 | `conversation_handoff_idempotency_conflict` | `conflict` | `false` |
 | `conversation_handoff_predecessor_busy` | `busy` | `true` |
 | `conversation_handoff_session_changed` | `conflict` | `false` |
+| `conversation_import_deleted` | `session_gone` | `false` |
 | `conversation_predecessor_engine_live` | `busy` | `true` |
 | `conversation-context-unavailable` | `conflict` | `false` |
 | `engine-credential-profile-unsupported` | `input_unsupported` | `false` |
 | `engine-decision-not-sent` | `warning` | `false` |
 | `engine-decision-unacknowledged` | `warning` | `false` |
 | `engine-memory-exhausted` | `engine_crashed` | `true` |
+| `engine_proxy_unavailable` | `provider_error` | `false` |
 | `engine-session-binding-dead` | `session_gone` | `false` |
 | `engine-sign-in-required` | `auth` | `false` |
 | `engine-turn-failed` | `provider_error` | `false` |
@@ -1579,6 +1586,7 @@ non-retryable.
 | `execution_engine_changed` | `conflict` | `false` |
 | `feature_preview_disabled` | `unavailable` | `true` |
 | `foreground_message_indeterminate` | `indeterminate` | `false` |
+| `invalid_client_observation` | `input_unsupported` | `false` |
 | `managed-policy-capability-disabled` | `permission_denied` | `false` |
 | `managed-policy-remote-clients` | `permission_denied` | `false` |
 | `managed-policy-updates-refused` | `permission_denied` | `false` |
@@ -1586,6 +1594,7 @@ non-retryable.
 | `mcp_sign_in_required` | `auth` | `false` |
 | `model_not_advertised` | `model_unavailable` | `false` |
 | `model-override-unsupported` | `input_unsupported` | `false` |
+| `model_provider_ambiguous` | `model_unavailable` | `false` |
 | `muse_turn_slot_releasing` | `busy` | `true` |
 | `muse-approval-decide-failed` | `warning` | `false` |
 | `muse-approval-expired` | `warning` | `false` |
@@ -1605,8 +1614,20 @@ non-retryable.
 | `muse-turn-idle-timeout` | `timeout` | `true` |
 | `muse-turn-timeout` | `timeout` | `true` |
 | `opencode_serve_denied_path` | `permission_denied` | `false` |
+| `paired_station_required` | `permission_denied` | `false` |
+| `peer_conversation_handoff_access_refused` | `permission_denied` | `false` |
+| `peer_conversation_handoff_pairing_required` | `permission_denied` | `false` |
+| `peer_conversation_handoff_refused` | `conflict` | `false` |
+| `person-authored-turn-required` | `permission_denied` | `false` |
 | `principal_unresolved` | `auth` | `false` |
+| `project_held` | `conflict` | `false` |
 | `project_identity_not_prepared` | `input_unsupported` | `false` |
+| `project_memory_full` | `conflict` | `false` |
+| `project_room_disk_low` | `conflict` | `false` |
+| `project_room_files_unavailable` | `unavailable` | `true` |
+| `project_room_forbidden` | `permission_denied` | `false` |
+| `project_room_project_not_found` | `input_unsupported` | `false` |
+| `project_setup_unfinished` | `conflict` | `false` |
 | `managed-policy-approval-ceiling` | `permission_denied` | `false` |
 | `managed_setting_locked` | `permission_denied` | `false` |
 | `provider_session_start_failed` | `unavailable` | `true` |
@@ -1615,6 +1636,7 @@ non-retryable.
 | `provider-plan-quota-exhausted` | `quota_exhausted` | `false` |
 | `resource_engine_start_capacity` | `busy` | `true` |
 | `resource_engine_start_cancelled` | `cancelled` | `false` |
+| `session_configuration_replaced` | `busy` | `true` |
 | `session_ended` | `session_gone` | `false` |
 | `session_recovery_failed` | `unavailable` | `true` |
 | `session_start_in_flight` | `busy` | `true` |
@@ -1652,6 +1674,8 @@ meanwhile. Class-field exclusions separately name application
 configuration, storage, policy, and non-provider lifecycle failures. The guard refuses
 a new unclassified constant or class-field code. Object-literal API/validation codes
 are outside this inventory; strict `runtime.error` construction is checked separately.
+It also compares the table above with the mapping: every code has one row, with its
+kind and retryable value.
 Existing server import paths forward the relocated contract constants.
 
 The inventory also reads the delegation-file refusal union in `attachment-staging.ts`
@@ -2560,7 +2584,10 @@ request, and `viewerMayChange` says whether the reader could send again or
 turn it off. `client-origin`'s `pull-request-feedback` sender labels the
 delivered message as Station's. `ProjectPullRequestFeedbackDefaults` is a
 Project's defaults as a reader sees them (`canChange`, and `stillOn`: open pull
-requests they turned on that still send, in chats the reader may read). The optional
+requests they turned on that still send, in chats the reader may read).
+A `SessionFailedAttentionItem` with `signInNeeded` stands for an engine that refuses
+its sign-in (`engine`, and `engineName` for one the person connected): it counts as
+needing the person who runs the Station, once per engine and for no Project. The optional
 `IPullRequestProvider.findOpenPullRequestsByHead` lists open pull requests by
 exact head branch name (`PullRequestByHead`, with where each head lives),
 answering `PullRequestsByHeadResult`. See
@@ -3022,6 +3049,11 @@ machine's clock.
 answer: platform, architecture, total memory and logical CPU count. Read another
 host's answer through `parseStationMachineFacts`, which keeps only known values.
 
+`KeepAwakeStatus` (also `system-status`) is the `GET /api/system/keep-awake`
+answer: whether Station keeps its computer awake now, the running work as counts
+(`KeepAwakeWork`), the battery floor, the computer's own battery when it has one
+and its platform.
+
 `WorkloadBudgetStatus` (also `system-status`) is the `GET /api/system/workload`
 read: enforcement state and reason, host memory, effective limits, each memory
 budget's source (`environment`, `settings` or `default`), saved settings and
@@ -3052,7 +3084,11 @@ service launcher's update state for a prebuilt-archive install, as
 runtime files. Since #3851 it also carries:
 - the `staged` state;
 - an optional request `intent` (`stage`, `apply` or `update`);
-- the staging phase (`ServiceStagePhase`) and its byte counts.
+- the staging phase (`ServiceStagePhase`) and its byte counts;
+- `ServiceUpdateAttempt`, what every state from `updating` on shares: the
+  versions, the times of its steps, and `lastStart`, what the last failed start
+  of the new version came to, in one sentence;
+- `ServiceUpdateRestored`, whether a way back put the earlier data in place.
 
 The module also owns the server's own view of its update:
 `ServerUpdateState` and `ServerUpdateRunningTurns`. Its shared

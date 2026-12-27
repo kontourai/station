@@ -23,6 +23,8 @@ import {
 } from '../../contexts/ApiBaseContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { sessionsByThreadId } from '../../utils/answerability';
+import { computerName } from '../../utils/computerName';
+import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import { notificationSessionTitle } from '../../utils/notifications';
 import { sessionProjectLabel, sessionTitle } from '../../utils/sessionDisplay';
 import { AgentIcon } from '../icons/AgentIcon';
@@ -159,7 +161,12 @@ export function inboxContextParts(facts: ContextFacts): InboxContextPart[] {
   }
   if (engine) {
     const label = engineDisplayLabel(engine) ?? engine;
-    push('engine', session?.model ? `${label} · ${session.model}` : label);
+    push(
+      'engine',
+      session?.model
+        ? `${label} · ${modelIdentityLabel(session.model)}`
+        : label,
+    );
     const last = parts.at(-1);
     if (last?.kind === 'engine') last.brief = label;
   }
@@ -249,7 +256,7 @@ export function useInboxContext() {
     () => sessionsByThreadId(current ? (sessionsQuery.data ?? []) : []),
     [current, sessionsQuery.data],
   );
-  const localStationName = device?.hostName;
+  const localStationName = computerName(device);
   const forAttention = useCallback(
     (item: AttentionItem): InboxContextPart[] => {
       const threadId = attentionThreadId(item);

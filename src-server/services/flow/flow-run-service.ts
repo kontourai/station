@@ -21,6 +21,7 @@ import type {
 } from '@kontourai/flow';
 import type { GateEvaluationRef } from '@kontourai/flow/gate-evaluation-contract';
 import type { GateEvaluationReadResult } from '@kontourai/flow/gate-evaluation-reader';
+import { stationChecksException } from '@kontourai/station-contracts';
 import type { FlowGateReevaluationDetails } from '@kontourai/station-contracts/runtime-events';
 import { spawnChildWorkload } from '@kontourai/station-shared/child-workload';
 import { createStationTempDir } from '@kontourai/station-shared/temp-dir';
@@ -37,6 +38,7 @@ import {
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
+import { createLogger } from '../../utils/logger.js';
 import { flowRunDir } from '../evidence/local-artifact-paths.js';
 import { buildSyntheticTrustBundle } from '../evidence/trust-bundle.js';
 import { registerDetachedOwnedChild } from '../infra/process-utils.js';
@@ -44,6 +46,8 @@ import {
   boundFlowDiagnosticText,
   projectFlowGateDiagnostics,
 } from './flow-gate-diagnostics.js';
+
+const logger = createLogger({ name: 'flow-run-service' });
 
 /**
  * Stable Flow error codes Station branches on. Flow 3 attaches a `code` to its
@@ -91,6 +95,30 @@ export interface FlowDefinitionSummary {
   version?: string;
   path: string;
   valid: boolean;
+  /** The definition's own words, for people. */
+  title?: string;
+  steps?: Array<{ id: string; label?: string }>;
+}
+
+/** A definition's title and step labels, where it has any. */
+function definitionNames(
+  definition: unknown,
+): Pick<FlowDefinitionSummary, 'title' | 'steps'> {
+  const root = definition as Record<string, any>;
+  // Flow reads both shapes: flat, and `metadata` beside `spec`.
+  const title: unknown = root.title ?? root.metadata?.title;
+  const steps: unknown = root.steps ?? root.spec?.steps;
+  const text = (value: unknown) =>
+    typeof value === 'string' && value.trim() ? value : undefined;
+  const named = (Array.isArray(steps) ? steps : []).flatMap((step) =>
+    text(step?.id) && text(step?.label)
+      ? [{ id: step.id as string, label: step.label as string }]
+      : [],
+  );
+  return {
+    ...(text(title) ? { title: title as string } : {}),
+    ...(named.length ? { steps: named } : {}),
+  };
 }
 
 export interface FlowWorkspaceStatus {
@@ -465,6 +493,17 @@ const exceptionDecisions = createKeyedSerialQueue();
 export const FLOW_GATE_EXCEPTION_SETTLED = 'flow.gate_exception.settled';
 
 export class FlowRunService {
+  private decided = 0;
+
+  /**
+   * Moves whenever a gate was evaluated or excepted here, so a reader that
+   * keeps a list of runs knows when its copy is old. A run another tool moves
+   * is not counted.
+   */
+  get decisionCount(): number {
+    return this.decided;
+  }
+
   /** Remove a newly-created run during an atomic caller rollback. */
   async discardRun(cwd: string, runId: string): Promise<void> {
     await rm(await flowRunDir(cwd, runId), { recursive: true, force: true });
@@ -503,6 +542,7 @@ export class FlowRunService {
           version: parsed?.version ?? parsed?.spec?.version,
           path: relativePath,
           valid,
+          ...(valid ? definitionNames(parsed) : {}),
         });
       } catch {
         definitions.push({ id: entry, path: relativePath, valid: false });
@@ -981,6 +1021,8 @@ export class FlowRunService {
         );
       }
       translateFlowError(error, `Flow run not found: ${runId}`);
+    } finally {
+      this.decided += 1;
     }
   }
 
@@ -1055,12 +1097,71 @@ export class FlowRunService {
             authority: options.authority,
           });
           flowExceptionsAccepted.add(1, { gate: options.gate });
+          await this.checkExceptedGate(workspace, runId, options.gate);
           return exception;
         },
       );
     } catch (error: unknown) {
       translateFlowError(error, `Flow run not found: ${runId}`);
+    } finally {
+      this.decided += 1;
     }
+  }
+
+  /**
+   * Flow lets an exception count only when the gate is checked again. Only that
+   * gate is: the ones after it keep their attempts. The exception stands
+   * whatever happens here, and `settleAcceptedException` tries again.
+   */
+  private async checkExceptedGate(
+    cwd: string,
+    runId: string,
+    gate: string,
+  ): Promise<boolean> {
+    try {
+      const { evaluateRun } = await import('@kontourai/flow');
+      const { outcomes } = await evaluateRun(runId, { cwd, gate });
+      this.recordGateEvaluations(outcomes);
+      return true;
+    } catch (error: unknown) {
+      logger.warn('Could not check a Flow run after its exception', {
+        runId,
+        gate,
+        error: errorMessage(error),
+      });
+      return false;
+    }
+  }
+
+  /**
+   * Checks a run whose exception was accepted in Station and has not counted
+   * yet, because that check failed or Station stopped in between. See
+   * `stationChecksException` for the runs it leaves alone.
+   */
+  async settleAcceptedException(cwd: string, runId: string): Promise<void> {
+    const workspace = await realpath(cwd);
+    await exceptionDecisions.run(
+      JSON.stringify([workspace, runId]),
+      async () => {
+        const state: FlowRunState = (await this.loadRun(workspace, runId))
+          .state;
+        if (state.status !== 'accepted_by_exception') return;
+        const waiting = state.exceptions.find(
+          (exception) =>
+            stationChecksException(exception, Date.now()) &&
+            !state.gate_outcomes.some(
+              (outcome) =>
+                outcome.gate_id === exception.gate_id &&
+                outcome.status === 'pass',
+            ),
+        );
+        if (
+          waiting &&
+          (await this.checkExceptedGate(workspace, runId, waiting.gate_id))
+        )
+          this.decided += 1;
+      },
+    );
   }
 
   /** Generate (and persist) the run report; return it as json or markdown. */

@@ -304,12 +304,13 @@ export interface ReviewPendingAttentionItem
 }
 
 /**
- * Common source for every Flow-gate-derived item: the session the gate's
- * run is bound to, the run itself, the gate, and the project workspace the
- * run lives in (the flow-console deep link needs all four).
+ * Common source for every Flow-gate-derived item: the run, the gate, and the
+ * project workspace the run lives in (the flow-console deep link needs all
+ * three), and the session the run is bound to.
  */
 export interface GateAttentionSource {
-  threadId: string;
+  /** Absent for a run found by its Project: no chat has to stand behind it. */
+  threadId?: string;
   runId: string;
   gateId: string;
   projectSlug: string;
@@ -352,6 +353,20 @@ export interface GateExceptionAttentionItem extends AttentionItemBase {
   source: GateAttentionSource;
   openHref: string;
   limitExceeded: true;
+  /** What the gate still asks for, in the Flow definition's own words. */
+  missing?: { description?: string; more: number };
+  /** `label` only when the definition names the step beyond its id. */
+  step?: { id: string; label?: string };
+  /** `title` and `subject` only when they say more than an id. */
+  run?: { id: string; title?: string; subject?: string };
+  /** When the last attempt failed. Absent when the run records no date. */
+  stoppedAt?: string;
+  /**
+   * Whether this reader is a person whom the run's exception route admits. A
+   * reader who may not accept is not sent the item. Absent means unknown:
+   * offer no decision.
+   */
+  viewerCanAccept?: boolean;
 }
 
 /**
@@ -403,6 +418,8 @@ export interface SessionFailedAttentionItem
    * branch already asks callers to do.
    */
   engine?: string;
+  /** The engine's name, for one the person connected themselves. */
+  engineName?: string;
   failureCode?: string;
   /** Delegation target, else the assigned agent slug — whichever the session recorded. */
   agent?: string;
@@ -420,6 +437,11 @@ export interface SessionFailedAttentionItem
   earlierFailureCount?: number;
   /** Readable failed threads whose stored turn notifications this row also represents. */
   earlierFailureThreadIds?: string[];
+  /**
+   * The engine refuses its sign-in, so no agent can work on it, and this
+   * viewer runs the Station. The row stands for the engine, not for its chat.
+   */
+  signInNeeded?: true;
 }
 
 /**
@@ -883,10 +905,19 @@ const NEEDS_YOU_BY_KIND = {
 } satisfies Record<AttentionItem['kind'], boolean>;
 
 export function isNeedsYouAttentionItem(
-  item: AttentionPendingFields & Pick<AttentionItem, 'kind'>,
+  item: AttentionPendingFields &
+    Pick<AttentionItem, 'kind'> &
+    Pick<SessionFailedAttentionItem, 'signInNeeded'>,
 ): boolean {
-  return NEEDS_YOU_BY_KIND[item.kind] && isPendingAttentionItem(item);
+  return (
+    (NEEDS_YOU_BY_KIND[item.kind] || item.signInNeeded === true) &&
+    isPendingAttentionItem(item)
+  );
 }
+
+/** An engine's sign-in belongs to the Station, not to one of its Projects. */
+const needsYouInItsProject = (item: AttentionItem): boolean =>
+  NEEDS_YOU_BY_KIND[item.kind] && isPendingAttentionItem(item);
 
 /** #2064 (D4): the viewer's pending decisions for one project. */
 export function attentionCountForProject(
@@ -894,7 +925,7 @@ export function attentionCountForProject(
   projectSlug: string,
 ): number {
   return items.filter(
-    (item) => item.projectSlug === projectSlug && isNeedsYouAttentionItem(item),
+    (item) => item.projectSlug === projectSlug && needsYouInItsProject(item),
   ).length;
 }
 
@@ -904,7 +935,7 @@ export function attentionProjectCounts(
 ): Map<string, number> {
   const counts = new Map<string, number>();
   for (const item of items) {
-    if (!item.projectSlug || !isNeedsYouAttentionItem(item)) continue;
+    if (!item.projectSlug || !needsYouInItsProject(item)) continue;
     counts.set(item.projectSlug, (counts.get(item.projectSlug) ?? 0) + 1);
   }
   return counts;

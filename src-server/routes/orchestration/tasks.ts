@@ -104,6 +104,7 @@ import type {
 import type { TaskBasisAppReadModule } from '../../services/projects/task-basis-app-read-module.js';
 import type { TaskDispatcher } from '../../services/projects/task-dispatcher.js';
 import {
+  type NewTaskChat,
   type TaskGraphService,
   TaskReferenceAuthorizationError,
   type TaskReferenceCommitAuthorization,
@@ -514,6 +515,12 @@ export function createTaskRoutes(
       request: Request,
       tasks: readonly TaskRecord[],
     ) => Promise<ReadonlyMap<string, TaskWorkChatPresentation>>;
+    /** The chat a proposal was made in, when the new Task may be linked to it. */
+    chatForNewTask?: (
+      request: Request,
+      sessionId: string,
+      projectId: string,
+    ) => Promise<NewTaskChat | undefined>;
     proposalBriefAvailable?: () => boolean;
     seedProposalBrief?: (input: {
       taskId: string;
@@ -671,6 +678,12 @@ export function createTaskRoutes(
     >;
   } = {} as {
     taskDispatcher: TaskDispatcher;
+    /** The chat a proposal was made in, when the new Task may be linked to it. */
+    chatForNewTask?: (
+      request: Request,
+      sessionId: string,
+      projectId: string,
+    ) => Promise<NewTaskChat | undefined>;
     proposalBriefAvailable?: () => boolean;
     seedProposalBrief?: (input: {
       taskId: string;
@@ -1278,12 +1291,30 @@ export function createTaskRoutes(
         };
         workItemProvenance = 'project-board';
       }
+      // The Task is what was agreed to; without the link it is still right.
+      const chat = input.shapingSource
+        ? await options
+            .chatForNewTask?.(
+              c.req.raw,
+              input.shapingSource.sessionId,
+              input.projectId,
+            )
+            .catch((error) => {
+              options.logger?.warn('A new Task was not linked to its chat', {
+                error: errorMessage(error),
+              });
+              return undefined;
+            })
+        : undefined;
       const data = await service.createTask(
         createInput,
         resolveClientOriginForRequest(c.req.raw),
         undefined,
         authorize,
-        workItemProvenance ? { workItemProvenance } : {},
+        {
+          ...(workItemProvenance ? { workItemProvenance } : {}),
+          ...(chat ? { chat } : {}),
+        },
       );
       if (input.shapingSource) {
         let seeded: boolean | RevisionEvidenceAdmissionRefusal = false;

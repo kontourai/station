@@ -1,3 +1,5 @@
+import { sendingHeld, subscribeAccessDoubt } from '../lib/accessDoubt';
+
 /** After this long without an answer, nothing goes out by itself any more. */
 export const GIVE_UP_AFTER_MS = 10 * 60_000;
 /** Waits between the tries; the last one repeats. */
@@ -9,17 +11,22 @@ export type Answered<T> =
   | { kind: 'refused'; error: unknown; first: boolean }
   | { kind: 'unanswered' };
 
-export const pause = (ms: number, stop: AbortSignal) =>
+/** `untilSamePerson`: also ends when it turns out who is here has not changed. */
+export const pause = (ms: number, stop: AbortSignal, untilSamePerson = false) =>
   new Promise<void>((resolve) => {
     const done = () => {
       window.clearTimeout(timer);
       window.removeEventListener('online', done);
       stop.removeEventListener('abort', done);
+      stopListening();
       resolve();
     };
     const timer = window.setTimeout(done, ms);
     window.addEventListener('online', done);
     stop.addEventListener('abort', done);
+    const stopListening = subscribeAccessDoubt(() => {
+      if (untilSamePerson && !sendingHeld()) done();
+    });
   });
 
 /**
@@ -53,8 +60,9 @@ export async function untilAnswered<T>({
   let sent = 0;
   for (let round = 0; !stop.aborted && stillMeant() && inTime(); round += 1) {
     // Offline, a try would wait in the background and go out whenever the
-    // connection returns, however late.
-    if (navigator.onLine !== false) {
+    // connection returns, however late. While it is open who is here, it would
+    // go out under somebody else's name.
+    if (navigator.onLine !== false && !sendingHeld()) {
       const patience = new AbortController();
       stop.addEventListener('abort', () => patience.abort(), {
         signal: patience.signal,
@@ -78,6 +86,7 @@ export async function untilAnswered<T>({
     await pause(
       TRY_AGAIN_AFTER_MS[Math.min(round, TRY_AGAIN_AFTER_MS.length - 1)],
       stop,
+      true,
     );
   }
   return { kind: 'unanswered' };

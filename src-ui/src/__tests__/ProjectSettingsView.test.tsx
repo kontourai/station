@@ -1144,6 +1144,31 @@ describe('Kept worktrees in Workspace', () => {
     },
   );
 
+  test('shows nothing at all, also while asking, for a Project without kept worktrees', async () => {
+    let answer = () => {};
+    const asked = vi.fn(async () => {
+      await new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      return Response.json({
+        success: true,
+        data: {
+          kept: [],
+          unrecorded: [],
+          repositories: [],
+          inventoryLimited: false,
+        },
+      });
+    });
+    vi.stubGlobal('fetch', asked);
+    renderProjectSettings('thread-execution', true);
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+    const words = () => screen.queryByText(/kept worktrees|loading worktrees/i);
+    expect(words()).toBeNull();
+    await act(async () => answer());
+    expect(words()).toBeNull();
+  });
+
   test('lists a hidden worktree refresh warning and restores it for a different failure', async () => {
     window.history.replaceState(
       {},

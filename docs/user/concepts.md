@@ -89,8 +89,9 @@ Keep p95 API latency under 200 ms through the next release.
 ### Troubleshoot Projects and Tasks
 
 When something can't load, use the button beside the message. A room that is
-already open keeps its messages and your draft while you try again. This table
-lists only the messages whose next step isn't on the screen.
+already open keeps its messages and your draft while you try again. A room
+Station has closed to you stays closed until Station says you can open it. This
+table lists only the messages whose next step isn't on the screen.
 
 | Message | What to do |
 | --- | --- |
@@ -341,6 +342,13 @@ Example: a test result is evidence. The rule requiring that test is a gate. The
 record saying which command ran and whether it passed is the receipt. A
 workflow can use a route-back to send a failed test result to the step that
 can fix it.
+
+When a Flow run in a Project has used up its attempts, it stops and waits for a
+person. It then shows in the **Inbox** of whoever may accept an exception in
+that Project. The entry names the step that stopped and opens the run. The run's
+page lists everything that is missing, and that is where the exception is
+accepted, with a reason. The step then counts as passed: Station checks the run
+right away, and it goes on. The entry leaves once somebody accepts or the run goes on.
 
 - A **degraded capability** is a bounded feature Station runs without,
   reported with a specific reason and remediation instead of failing silently

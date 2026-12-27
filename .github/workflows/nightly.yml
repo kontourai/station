@@ -29,6 +29,10 @@ jobs:
       publish: ${{ steps.decide.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -91,6 +95,10 @@ jobs:
       source_sha: ${{ steps.source.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -214,6 +222,10 @@ jobs:
       decision: ${{ steps.decision.outputs.decision }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ needs.test-gate.outputs.source_sha }}
           persist-credentials: false
@@ -314,6 +326,10 @@ jobs:
       version_code: ${{ steps.version.outputs.version_code }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ needs.test-gate.outputs.source_sha }}
           persist-credentials: false
@@ -411,6 +427,10 @@ jobs:
       recorded_at: ${{ steps.cli_registry_provenance.outputs.recorded_at }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ needs.test-gate.outputs.source_sha }}
           fetch-depth: 0
@@ -609,6 +629,10 @@ jobs:
     permissions: { contents: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ needs.test-gate.outputs.source_sha }}
           # The changelog slice walks the previous npm ship SHA to this one.
@@ -619,7 +643,7 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - id: ledger_token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ vars.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
@@ -642,15 +666,27 @@ jobs:
   # scripts/nightly-retry.mjs owns the rule. A run cannot restart itself, so
   # `main-health.yml` does it when this job leaves its artifact. A person's
   # cancel skips this job, so a cancelled Nightly is never retried.
+  #
+  # It decides after every Nightly on main whose source gate passed, and a
+  # quiet night reads "no job was lost". The condition must not read what the
+  # jobs that call other workflows report. The lost builds run inside them, and
+  # on 2026-12-25 (runs 51775184807 and 51794216854) a first attempt still
+  # needed one of them to report `failure` or `cancelled`. None did, this job
+  # was skipped, and neither Nightly was retried. The script reads each job's
+  # own conclusion from the jobs API, so it decides alone.
   retry:
     name: 5 · Decide on a retry
     needs: [delivery-decide, station-weight, fleet-staging, test-gate, advisory, security-exception, native-stage, advisory-rerun, native-cohort, native-reservation, portable-nightly, nightly-cli, record-cli-ledger]
-    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' && (github.run_attempt != '1' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions: { contents: read, actions: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -661,8 +697,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RETRY_PAUSED: ${{ vars.STATION_RETRY_PAUSED }}
+          # Written to the summary first, so what the callers reported for a
+          # lost build is read from the run and not inferred.
+          CALLER_RESULTS: ${{ format('native-stage={0} portable-nightly={1} native-cohort={2} nightly-cli={3}', needs['native-stage'].result, needs['portable-nightly'].result, needs['native-cohort'].result, needs['nightly-cli'].result) }}
         run: |
           set -euo pipefail
+          echo "Jobs that call other workflows concluded: $CALLER_RESULTS" >> "$GITHUB_STEP_SUMMARY"
           jobs="$RUNNER_TEMP/run-attempt-jobs.json"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" > "$jobs"
           node scripts/nightly-retry.mjs "$jobs"

@@ -138,8 +138,9 @@ function useCheckoutPullRequests(
   project: string,
   workingDirectory: string | undefined,
   state: StateFilter,
+  thread: string | undefined,
 ) {
-  const scope = { project, workingDirectory };
+  const scope = { project, workingDirectory, thread };
   const context = usePullRequestContextQuery(scope, {
     list: state,
     staleTime: 20_000,
@@ -174,11 +175,14 @@ function useCheckoutPullRequests(
 export function PullRequestsPanel({
   projectSlug,
   activeRepoRoot,
+  thread,
   onOpenLinkedAsPane,
   initialSelected = null,
 }: {
   projectSlug: string;
   activeRepoRoot?: string | null;
+  /** The Session whose separate copy `activeRepoRoot` is in, if it is. */
+  thread?: string;
   /**
    * Where a LINKED pull request opens when this panel is a dock pane's rather
    * than a coding layout's (#2049): as its own dock tab, beside the
@@ -231,10 +235,16 @@ export function PullRequestsPanel({
     query: pullRequests,
     result,
     lastKnown,
-  } = useCheckoutPullRequests(projectSlug, activeRepoRoot ?? undefined, filter);
+  } = useCheckoutPullRequests(
+    projectSlug,
+    activeRepoRoot ?? undefined,
+    filter,
+    thread,
+  );
   const paginationKey = JSON.stringify([
     projectSlug,
     activeRepoRoot,
+    thread,
     filter,
     identity?.provider,
     identity?.host,
@@ -251,7 +261,11 @@ export function PullRequestsPanel({
   const cursors =
     !lastKnown && pagination.key === paginationKey ? pagination.cursors : [];
   const pages = useCheckoutPullRequestPages(
-    { project: projectSlug, workingDirectory: activeRepoRoot ?? undefined },
+    {
+      project: projectSlug,
+      workingDirectory: activeRepoRoot ?? undefined,
+      thread,
+    },
     filter,
     cursors,
     paginationKey,
@@ -869,16 +883,19 @@ function Note({
 export function CurrentBranchPullRequestLine({
   projectSlug,
   activeRepoRoot,
+  thread,
   onOpen,
 }: {
   projectSlug: string;
   activeRepoRoot?: string | null;
+  thread?: string;
   onOpen: (pullRequest: PullRequestLinkIdentity) => void;
 }) {
   const { identity, result, lastKnown } = useCheckoutPullRequests(
     projectSlug,
     activeRepoRoot ?? undefined,
     'OPEN',
+    thread,
   );
   const pullRequest =
     !lastKnown && result?.available

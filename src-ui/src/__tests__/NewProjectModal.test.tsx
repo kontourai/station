@@ -813,7 +813,7 @@ describe('NewProjectModal', () => {
     expect(screen.queryByLabelText(/Project folder/)).toBeNull();
     chooseClone();
     expect(screen.queryByLabelText(/Project folder/)).toBeNull();
-    expect(screen.getByLabelText('Repository URL')).toBeTruthy();
+    expect(screen.getByLabelText('Address of the repository')).toBeTruthy();
   });
 
   test('uses one inline identity control without derivation pills or a duplicate preview', () => {
@@ -988,7 +988,7 @@ describe('NewProjectModal', () => {
         );
         url = 'git@github.com:org/research.git';
       } else {
-        fireEvent.change(screen.getByLabelText('Repository URL'), {
+        fireEvent.change(screen.getByLabelText('Address of the repository'), {
           target: { value: url },
         });
       }
@@ -999,9 +999,9 @@ describe('NewProjectModal', () => {
         target: { value: 'packages/app' },
       });
       fireEvent.click(screen.getByRole('radio', { name: /^Start empty/ }));
-      expect(screen.queryByLabelText('Repository URL')).toBeNull();
+      expect(screen.queryByLabelText('Address of the repository')).toBeNull();
       chooseClone();
-      expect(screen.getByLabelText('Repository URL')).toHaveProperty(
+      expect(screen.getByLabelText('Address of the repository')).toHaveProperty(
         'value',
         url,
       );
@@ -1023,7 +1023,7 @@ describe('NewProjectModal', () => {
       // even when its durable account recovery partition remains the same.
       authorityState.key = 'replacement-live-authority';
       view.rerender(<NewProjectModal isOpen onClose={onCloseMock} />);
-      expect(screen.getByLabelText('Repository URL')).toHaveProperty(
+      expect(screen.getByLabelText('Address of the repository')).toHaveProperty(
         'value',
         '',
       );
@@ -1446,6 +1446,23 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     beforeEach(() => {
       savedCreationFixture.enabled = true;
       localStorage.removeItem(savedSetupKey);
+    });
+
+    test('offers the free name when the Station has the taken one under a numbered address', async () => {
+      // No Project in the list has the address this name makes.
+      projectsRefetchMock.mockResolvedValue({ data: [] });
+      createProjectMock.mockRejectedValueOnce(takenName());
+      await create();
+
+      expect((await screen.findByRole('alert')).textContent).toBe('Name taken');
+      expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
+        slug: 'audit-alpha',
+        slugFromName: true,
+      });
+      expect(localStorage.getItem(savedSetupKey)).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Use Audit Alpha 3' }),
+      ).toBeTruthy();
     });
 
     test('a taken-name 409 settles the saved setup, so Use name can be clicked and creates under the suggestion', async () => {
@@ -1884,7 +1901,7 @@ describe('NewProjectModal: one question, three sources', () => {
   }
 
   function typeCloneUrl(url: string) {
-    fireEvent.change(screen.getByLabelText('Repository URL'), {
+    fireEvent.change(screen.getByLabelText('Address of the repository'), {
       target: { value: url },
     });
   }
@@ -2276,7 +2293,9 @@ describe('NewProjectModal: one question, three sources', () => {
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
     chooseClone();
 
-    const group = screen.getByRole('group', { name: 'Clone from' });
+    const group = screen.getByRole('group', {
+      name: 'Where is the repository?',
+    });
     expect(
       within(group)
         .getAllByRole('button')
@@ -2300,7 +2319,9 @@ describe('NewProjectModal: one question, three sources', () => {
       "That doesn't look like a Git URL",
     );
     expect(
-      screen.getByLabelText('Repository URL').getAttribute('aria-invalid'),
+      screen
+        .getByLabelText('Address of the repository')
+        .getAttribute('aria-invalid'),
     ).toBe('true');
     expect(repositoryFixture.mutate).not.toHaveBeenCalled();
     expect(createProjectMock).not.toHaveBeenCalled();
@@ -2378,9 +2399,7 @@ describe('NewProjectModal: one question, three sources', () => {
     await waitFor(() => expect(setProjectMock).toHaveBeenCalled());
     // The person never meets an operation id or a "use this checkout" step.
     expect(screen.queryByText(/Operation/)).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: /Use this checkout/ }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /Use this copy/ })).toBeNull();
   });
 
   test('a failed clone stays on the form beside the URL and creates nothing', async () => {
@@ -2398,12 +2417,14 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(screen.queryByText(/sign-in/)).toBeNull();
     // The form is still the form: the URL is where it was, with the reason
     // attached to it, not replaced by an operation.
-    expect(screen.getByLabelText('Repository URL')).toHaveProperty(
+    expect(screen.getByLabelText('Address of the repository')).toHaveProperty(
       'value',
       'https://git.example.com/acme/notes-api.git',
     );
     expect(
-      screen.getByLabelText('Repository URL').getAttribute('aria-invalid'),
+      screen
+        .getByLabelText('Address of the repository')
+        .getAttribute('aria-invalid'),
     ).toBe('true');
     expect(
       screen.getByText('Nothing was created. Fix the address and try again.'),
@@ -2418,7 +2439,7 @@ describe('NewProjectModal: one question, three sources', () => {
     ).toBeTruthy();
     expect(createProjectMock).not.toHaveBeenCalled();
     expect(screen.queryByText(/Operation:/)).toBeNull();
-    expect(screen.queryByText(/Check operation/)).toBeNull();
+    expect(screen.queryByText(/See how it went/)).toBeNull();
 
     // The operation id is there for whoever reports the problem.
     fireEvent.click(screen.getByText('Details'));
@@ -2628,14 +2649,14 @@ describe('NewProjectModal: one question, three sources', () => {
         '',
       );
 
-      fireEvent.blur(screen.getByLabelText('Repository URL'));
+      fireEvent.blur(screen.getByLabelText('Address of the repository'));
 
       expect((await screen.findByRole('alert')).textContent).toBe(
         "That doesn't look like a Git URL",
       );
       expect(
         screen
-          .getByLabelText('Repository URL')
+          .getByLabelText('Address of the repository')
           .getAttribute('aria-describedby'),
       ).toBeTruthy();
       // And Create is not a dead button: it answers with the same message.
@@ -2667,7 +2688,7 @@ describe('NewProjectModal: one question, three sources', () => {
     await screen.findByText("Station couldn't clone this repository.");
 
     const described = screen
-      .getByLabelText('Repository URL')
+      .getByLabelText('Address of the repository')
       .getAttribute('aria-describedby');
     expect(described).toBeTruthy();
     expect(document.getElementById(described ?? '')?.textContent).toContain(
@@ -2797,7 +2818,7 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(
       await screen.findByText('Clone stopped. Nothing was created.'),
     ).toBeTruthy();
-    expect(screen.getByLabelText('Repository URL')).toHaveProperty(
+    expect(screen.getByLabelText('Address of the repository')).toHaveProperty(
       'value',
       url,
     );

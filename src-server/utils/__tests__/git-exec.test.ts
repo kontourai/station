@@ -5,7 +5,13 @@ import { join } from 'node:path';
 import { NO_GLOBAL_GIT_CONFIG_ENV } from '@kontourai/station-shared/git-no-global-config';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
-import { execGitSync, gitEnv, hardenedGitEnv } from '../git-exec.js';
+import {
+  execGit,
+  execGitSync,
+  gitEnv,
+  hardenedGitEnv,
+  spawnGit,
+} from '../git-exec.js';
 
 describe('gitEnv', () => {
   let savedGitDir: string | undefined;
@@ -189,3 +195,33 @@ describe('inherited git configuration in the host spelling', () => {
     expect(station).toContain('credential.helper=');
   });
 });
+
+// `DEVELOPER_DIR` naming a folder without tools is what a Mac without them is
+// to `/usr/bin/git`, on a Mac that has them.
+describe.runIf(process.platform === 'darwin')(
+  "a Mac whose only git is Apple's stand-in",
+  () => {
+    const makeTempDir = trackTempDirs();
+    const apple = { PATH: '/usr/bin:/bin' };
+
+    test('every way of starting git fails as if there were none', async () => {
+      const env = { ...apple, DEVELOPER_DIR: makeTempDir('station-no-tools-') };
+      const missing = { code: 'ENOENT', path: '/var/empty/git' };
+      await expect(execGit(['--version'], { env })).rejects.toMatchObject({
+        code: 'ENOENT',
+      });
+      expect(() => execGitSync(['--version'], { env })).toThrow(
+        expect.objectContaining(missing),
+      );
+      const failure = await new Promise((resolve) => {
+        spawnGit(['--version'], { env }).once('error', resolve);
+      });
+      expect(failure).toMatchObject(missing);
+    });
+
+    test('with the tools, the same git answers', async () => {
+      const { stdout } = await execGit(['--version'], { env: apple });
+      expect(stdout).toMatch(/^git version /);
+    });
+  },
+);

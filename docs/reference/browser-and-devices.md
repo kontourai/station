@@ -62,7 +62,15 @@ Browser & devices**. A phone viewport preset
 emulates a browser viewport; it is not an iOS/Android device or app test.
 The viewport, page zoom and appearance belong to the session, so a change
 reaches every viewer and agent; each pane only scales the shared frame to fit
-itself ([decision](../decisions/browser-viewport-is-shared-fit-is-per-viewer.md)). Use
+itself ([decision](../decisions/browser-viewport-is-shared-fit-is-per-viewer.md)).
+Unless somebody chose a size, the page takes the size of the pane whose person
+is in control. `browser_resize` takes a `width` with a `height` (100 to 4096,
+`mobile` optional) or a `preset`; the preset `fit` means the newest pane that is
+still open. Its answer names the size that applies. When the size, the layout or the
+page zoom changed since an agent's last answer, an action at a position (`x`, `y`) is
+refused with `page-resized` before it touches the page, and any other answer
+carries `pageSize`, in the CSS pixels positions count in. The same refusal comes once
+when Station has not told this run a size yet, as after a restart. Use
 the [Device pane](../guides/mobile-device-workspace.md) for simulators and emulators.
 
 If no supported browser is available, the operator can approve the displayed
@@ -87,6 +95,12 @@ Every live surface (a Browser session or a device) uses one viewer,
 [`LiveSurfaceCanvas`](../../src-ui/src/live-surface/LiveSurfaceCanvas.tsx),
 in the Browser pane, the Device pane and the chat floater.
 
+- **Sharpness (Browser).** While a page moves, its picture has one pixel for
+  each of the page's CSS pixels, so it stays quick. Less than a second after the last
+  change or input it comes once more as fine as the page's screen, in a JPEG of
+  at most 160 KB. A page that never rests, such as one with a blinking cursor,
+  stays at the first. So does one on a data-saving connection or a viewer that
+  is still taking the picture before. Recordings keep one size and never get it.
 - **Zoom** changes this view only; the page or device never receives it.
   (The Browser pane's **⋯ › Zoom** is different: it zooms the page itself.)
   Pinch with two fingers, or pinch a trackpad (Ctrl+wheel, or Safari's gesture
@@ -97,7 +111,8 @@ in the Browser pane, the Device pane and the chat floater.
 - **Presses on touch** go out when the finger lifts, moves 8 px, or stays down
   for 150 ms. A second finger before then cancels the press, so a pinch never
   clicks the page.
-- **Full screen** (the pane's corner button, or the floater's controls) lays
+- **Full screen** (the pane's corner button, the Browser's **⋯** on a touch
+  screen, or the floater's controls) lays
   the same viewer over the whole screen, inside the safe area. It uses the
   Fullscreen API where the platform grants it and a full-viewport layer where
   it does not. The stream is not restarted. Touch input drives the surface
@@ -234,18 +249,30 @@ session it listed, so a session opened, closed or driven between calls does
 not make an earlier one repeat or go missing; it is `null` on the last page. A
 cursor is an unauthenticated position marker, not a capability: any
 well-formed one is accepted and only sets where listing resumes, while what a
-page may contain is still limited to the caller's own Project profile.
+page may contain is still limited to the caller's own chat.
 `browser_close` closes a session through the same registry effect as
 the pane's **End for everyone**, recorded with the Agent as actor, and only when an
-Agent opened the session, it is bound to the caller's own conversation, and no
-person or other Agent Session holds control. Otherwise it is refused
-`opened-by-person`, `other-thread`, `human-controlling` or `held-by-other`; a
-session outside the caller's Project profile is `session-not-found`. The
+Agent opened the session and no person or other Agent Session holds control.
+Otherwise it is refused `opened-by-person`, `human-controlling` or
+`held-by-other`. The
 opened-by-Agent check reads the session's `created` history entry, so a
 session whose history no longer keeps it is refused rather than assumed.
 
+**A Browser belongs to one chat.** An Agent finds only the sessions of its own
+chat, in the profile of the person it acts for; every other one is
+`session-not-found` for each tool, captures and recordings included. A session
+an Agent opens is its chat's. One a person opens is no Agent's until they press
+**Let this chat use it** on it (`PUT /api/browser/sessions/:id/chat`), and
+**Take it back** ends that at once, also for an action already running: the
+Agent's hold on control ends and Station releases a key or mouse button it had
+down, the button outside the page. What was already sent to the page is not
+undone. Letting a chat use a session changes only that page; a page it opens
+afterwards has the same chat. Taking it back, or giving it to another chat, also
+changes the pages it led to that share its chat. Only a person can decide it.
+Cookies and logins are still shared by the chats of one person in a Project.
+
 [BrowserAutomation](../../src-server/services/browser/browser-automation.ts)
-selects only the caller's authorized Project profile. Its control operations
+selects only what `browserAgentMayUse` allows. Its control operations
 use the shared lease and check the captured fence around asynchronous steps.
 The [Browser Agent decision](../decisions/browser-agent-actions-and-bound-channel.md)
 describes the proposed cross-engine binding and remaining action slices. Existing
@@ -285,9 +312,11 @@ human reclaims control without advancing the epoch. A read without a bound
 lease also returns no usable refs. These snapshots omit actionable ref labels
 from their text. Take a fresh snapshot after hand-back to act
 by ref again. Watching needs no control lease. The pane's control line
-says who is driving in one word (**Agent** or **You**) with the float-over-chat's
-rule (the lease holder, or an Agent whose last input is under ten seconds old).
-There is no Take control button: a click or key on the page takes control, and
+says who is driving (**Agent**, **You**, or **You, elsewhere** for another device of
+yours) with the float-over-chat's rule (the lease holder, or
+an Agent whose last input is under ten seconds old). There is no Take control
+button: a click or key on the page takes control. A click that also changes the
+page's layout does only that and is not passed on; and
 while an Agent drives, hovering the page says so. While a person holds control,
 the chip opens **Hand back to agent** (**Release control** when no Agent has
 driven the session), which releases the lease explicitly and is recorded as
@@ -452,11 +481,10 @@ console API calls, uncaught exceptions and the browser's own log entries. It
 keeps the latest 500 entries, cuts each to 2,000 characters, and counts what
 it evicted; the pane's **Console** drawer reads it incrementally, filters by
 level and shows the dropped count; it can be resized and scrolls on its own.
-Reading it needs view standing. Console text can carry what the pixels never
-showed (a token a page logs), so a request that may be an Agent's (Station's
-internal principal, an Agent-tool marker, a delegation device) reads it only
-where the Project allows **Let agents run JavaScript in this Project's pages**;
-otherwise it is refused `403`. Agents have no console tool.
+Reading it needs view standing. Agents have no console tool, and a request that
+may be an Agent's (Station's internal principal, an Agent-tool marker, a
+delegation device) is refused `403` on every session route: those routes are a
+person's, and an Agent uses its browser tools.
 
 The **Network** drawer shows requests for the current browser generation, starting when the
 drawer or agent tool first reads it. Filter it to failed requests or XHR and

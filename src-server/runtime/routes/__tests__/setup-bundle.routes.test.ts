@@ -18,6 +18,7 @@ import { automationOperatorProof } from '../../../routes/operations/automation-o
 import { AgentService } from '../../../services/agents/agent-service.js';
 import { SkillService } from '../../../services/agents/skill-service.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
+import { stationShortNames } from '../../../services/projects/project-short-names.js';
 import { createSchedulerLedger } from '../../../services/scheduling/scheduler-ledger.js';
 import { SchedulerService } from '../../../services/scheduling/scheduler-service.js';
 import { SetupBundleService } from '../../../services/setup-bundle/setup-bundle-service.js';
@@ -88,10 +89,21 @@ function fixture(home: string) {
   const settings: { isolation: WorkspaceIsolationMode } = {
     isolation: 'shared',
   };
+  /** What a deleted Project left. */
+  const earlier = {
+    tasks: [] as { projectId: string }[],
+    chats: [] as { chatId: string; projectSlug: string }[],
+  };
   const projects = new ProjectService(
     storage,
     undefined,
     async () => settings.isolation,
+    stationShortNames({
+      homeDir: home,
+      events: { chatProjects: async () => earlier.chats },
+      tasks: () => earlier.tasks,
+      report: () => {},
+    }),
   );
   const agents = new AgentService(
     loader,
@@ -158,6 +170,7 @@ function fixture(home: string) {
   );
   return {
     service,
+    earlier,
     settings,
     scheduleReconciliation,
     pendingActivation: (slug: string) =>
@@ -373,6 +386,46 @@ describe('Setup Bundle operator routes', () => {
     expect((await station.skills.getSkill('guide')).body?.trim()).toBe(
       starter.skills[0].body,
     );
+  });
+
+  test('brings a deleted Project back with what it left only when asked to', async () => {
+    station.earlier.tasks.push(
+      { projectId: 'dispatch' },
+      { projectId: 'dispatch' },
+    );
+    station.earlier.chats.push({ chatId: 'c1', projectSlug: 'dispatch' });
+    const sentence =
+      '“Dispatch” was here before. Its 2 Tasks and 1 chat will belong to it again.';
+    const project = (plan: SetupBundlePlan) =>
+      plan.entries.find((entry) => entry.kind === 'project');
+
+    const refused = await data<SetupBundleApplyResult>(
+      await request(station.authorized, 'import', { bundle: starter }),
+    );
+    expect(project(refused)).toMatchObject({
+      action: 'conflict',
+      reason: sentence,
+    });
+    expect(refused).toMatchObject({ complete: false, completed: [] });
+    expect(station.projects.listProjects()).toEqual([]);
+
+    const preview = await data<SetupBundlePlan>(
+      await request(station.authorized, 'preview', {
+        bundle: starter,
+        takeBack: true,
+      }),
+    );
+    expect(project(preview)?.action).toBe('create');
+    expect(preview.warnings).toContain(sentence);
+    const applied = await data<SetupBundleApplyResult>(
+      await request(station.authorized, 'import', {
+        bundle: starter,
+        takeBack: true,
+        expectedPlanDigest: preview.digest,
+      }),
+    );
+    expect(applied.complete).toBe(true);
+    expect(station.projects.getProject('dispatch').name).toBe('Dispatch');
   });
 
   test('a preview lists the goal and starter brief and flags replaced instructions', async () => {

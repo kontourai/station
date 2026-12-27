@@ -535,7 +535,6 @@ export {
   type BindProjectResourceVariables,
   type BoardAvailability,
   type BrandingData,
-  bulkApproveProposedChanges,
   bulkRejectProposedChanges,
   CHAT_STREAM_STALL_TIMEOUT_MS,
   type ChatAttachmentInput,
@@ -1041,7 +1040,6 @@ export {
   useBindProjectResourceMutation,
   useBoardAvailabilityQuery,
   useBrandingQuery,
-  useBulkApproveProposedChangesMutation,
   useBulkRejectProposedChangesMutation,
   useCheckACPConnectionMutation,
   useCheckModelConnectionMutation,
@@ -1507,6 +1505,11 @@ export {
   useFeaturePreviewsQuery,
   useUpdateFeaturePreviewMutation,
 } from './query-domains/featurePreviews.js';
+export {
+  fetchKeepAwake,
+  type KeepAwakeStatus,
+  useKeepAwakeQuery,
+} from './query-domains/keepAwake.js';
 export {
   fetchManagedPolicyStatus,
   useManagedPolicyStatusQuery,

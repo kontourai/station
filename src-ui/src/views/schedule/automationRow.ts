@@ -2,7 +2,11 @@ import type {
   SchedulerJob,
   SchedulerRunOutcome,
 } from '@kontourai/station-contracts/scheduler';
-import { runInstant } from '../../utils/runTime';
+import {
+  browserTimeZone,
+  scheduleForJob,
+} from '../../components/scheduler/scheduleValue';
+import { inAnotherZone, runInstant } from '../../utils/runTime';
 
 /** What moving a file automation into its own chat changes, and what not. */
 export function ownChatMessage(job: SchedulerJob): string {
@@ -54,8 +58,23 @@ export const projectHoldText = {
   'preview-off': 'Project schedules preview is off',
 } satisfies Record<NonNullable<SchedulerJob['projectHold']>, string>;
 
-/** What the row says about the next run. */
-export function nextRunText(job: SchedulerJob, now: number): string {
+/** Whether the row's rule is written in a zone that is not the reader's. */
+export function ruleInAnotherZone(
+  job: SchedulerJob,
+  readerZone = browserTimeZone(),
+): boolean {
+  return inAnotherZone(scheduleForJob(job), readerZone);
+}
+
+/**
+ * What the row says about the next run, on the reader's clock. Beside a rule
+ * written in another zone it says so: "Next: Fri 1:00 AM your time".
+ */
+export function nextRunText(
+  job: SchedulerJob,
+  now: number,
+  readerZone = browserTimeZone(),
+): string {
   if (hasFinished(job, now)) {
     if (wasMissed(job) && job.schedule?.kind === 'at')
       return `Missed ${shortDate(job.schedule.timeMs)}`;
@@ -66,15 +85,22 @@ export function nextRunText(job: SchedulerJob, now: number): string {
   if (job.projectHold) return projectHoldText[job.projectHold];
   if (!job.enabled) return "Won't run while paused";
   const next = Date.parse(job.nextRun ?? '');
-  if (Number.isFinite(next)) return `Next: ${runLabel(next, now)}`;
+  if (Number.isFinite(next)) {
+    const whose = ruleInAnotherZone(job, readerZone) ? ' your time' : '';
+    return `Next: ${runLabel(next, now)}${whose}`;
+  }
   if (job.schedule?.kind === 'at' && job.schedule.timeMs <= now)
     return 'No more runs';
   return 'Next run unknown';
 }
 
+/** As the Inbox calls it, so that both say the same about one automation. */
+export const NEEDS_A_DECISION = 'Needs a decision';
+
 export type AutomationStatus =
   | 'Active'
   | 'Held'
+  | typeof NEEDS_A_DECISION
   | 'Paused'
   | 'Running'
   | 'Done'
@@ -88,12 +114,27 @@ export function automationStatus(
   if (running) return 'Running';
   if (hasFinished(job, now)) return wasMissed(job) ? 'Missed' : 'Done';
   if (job.enabled && job.projectHold) return 'Held';
+  if (job.enabled && job.stoppedAtTool) return NEEDS_A_DECISION;
   return job.enabled ? 'Active' : 'Paused';
 }
 
-/** Where a row sorts: active first, then paused, then done or missed. */
-export function statusRank(job: SchedulerJob, now: number): number {
+/** The status in a class name. */
+export function statusClass(status: AutomationStatus): string {
+  return status.toLowerCase().replace(/[^a-z]+/g, '-');
+}
+
+/**
+ * Where a row sorts: what needs the person first, then active, then paused,
+ * then done or missed. `waiting`: its run is held up by a question.
+ */
+export function statusRank(
+  job: SchedulerJob,
+  now: number,
+  waiting = false,
+): number {
+  if (waiting) return -1;
   if (hasFinished(job, now)) return 2;
+  if (automationStatus(job, false, now) === NEEDS_A_DECISION) return -1;
   return job.enabled && !job.projectHold ? 0 : 1;
 }
 

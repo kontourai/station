@@ -384,6 +384,31 @@ describe('the status subprocess never inherits Station’s own secrets', () => {
     },
   );
 
+  test.each([
+    ['claude', 'ANTHROPIC_API_KEY'],
+    ['claude', 'CLAUDE_CODE_OAUTH_TOKEN'],
+    ['codex', 'CODEX_ACCESS_TOKEN'],
+  ] as const)(
+    '#6857 a saved %s account is checked without an inherited %s; the default account keeps it',
+    async (engine, name) => {
+      const seen: Array<string | undefined> = [];
+      const deps = {
+        env: { PATH: '/usr/bin', [name]: 'inherited' },
+        execFile: (async (
+          _command: string,
+          _args: string[],
+          options: { env: NodeJS.ProcessEnv },
+        ) => {
+          seen.push(options.env[name]);
+          return { stdout: '{"loggedIn":false}', stderr: '' };
+        }) as never,
+      };
+      await verifyEnrolment(engine, '/profile', deps);
+      await verifyEnrolment(engine, '/default', deps, {});
+      expect(seen).toEqual(['', 'inherited']);
+    },
+  );
+
   test('on Windows every case-variant of a secret goes too, and the overlay replaces the base’s case-variant', () => {
     const env = enrolmentChildEnv(
       'claude',

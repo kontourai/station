@@ -1372,7 +1372,11 @@ describe('Workspace Pane host invocation admission', () => {
       dropWorkspaceMarker: false,
       inModel: async () => {
         observed.push(
-          await bash.execute({ mode: 'execute', command: 'pwd -P' }),
+          await bash.execute({
+            mode: 'execute',
+            // Git Bash can report the Windows temp directory as /tmp.
+            command: process.platform === 'win32' ? 'cygpath -aw .' : 'pwd -P',
+          }),
         );
       },
     };

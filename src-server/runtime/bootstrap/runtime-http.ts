@@ -6,6 +6,7 @@ import {
   APPLICATION_SESSION_NATIVE_HEADER,
   APPLICATION_SESSION_NATIVE_PROOF_HEADER,
   APPLICATION_SESSION_PROOF_HEADER,
+  WRITTEN_FOR_HEADER,
 } from '@kontourai/station-contracts/application-session';
 import { CLIENT_ORIGIN_HEADER } from '@kontourai/station-contracts/client-origin';
 import { DEPLOYMENT_AUTHENTICATION_BASE_PATH } from '@kontourai/station-contracts/deployment-authentication';
@@ -44,6 +45,7 @@ import {
   INTERACTIVE_WORKSPACE_TIMING_REQUEST_HEADER,
 } from '../../../src-shared/interactive-workspace-performance-timing.js';
 import { jsonRevalidation } from '../../routes/conditional-get.js';
+import { accountCheckNetworkKey } from '../../security/account-session-checks.js';
 import { readBoundedRequestBodyBytes } from '../../security/bounded-request-body.js';
 import {
   clientProtocolApplies,
@@ -129,6 +131,7 @@ import {
   codexToolRequestIsBound,
   transferCodexToolRequestProof,
 } from '../mcp/codex-bound-request.js';
+import { installRequestRecordRoute } from './request-record-route.js';
 import {
   buildRuntimeRouteVocabulary,
   isRuntimeRouteMounted,
@@ -142,6 +145,8 @@ type RuntimeApp = StationHttpApp;
 const SECURE_DEVICE_SESSION_COOKIE = '__Host-station-device';
 export const LOOPBACK_DEVICE_SESSION_COOKIE = 'station-device';
 const DEVICE_CREDENTIAL_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+/** Per minute, for one credential this Station has revoked. */
+const MAX_REVOKED_CREDENTIAL_REFUSALS = 120;
 const SAFE_HTTP_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const ALIAS_SESSION_CONTROL_PATHS = new Set([
   `${APPLICATION_SESSION_BASE_PATH}/challenge`,
@@ -300,7 +305,8 @@ const envelopeMarkedApps = new WeakSet<object>();
  * marker and without the peer's.
  *
  * It must wrap every writer, so it is installed before any other middleware.
- * This earliest composition seam also installs the compiled outside-agent refusal.
+ * This earliest composition seam also installs the compiled outside-agent refusal
+ * and the route name of a request record.
  * `configureRuntimeHttp` installs it; runtime composition calls it earlier
  * still, ahead of the hosted tenant gate, and the second call is a no-op.
  */
@@ -309,6 +315,8 @@ export function installStationEnvelopeMarker(
 ): void {
   if (envelopeMarkedApps.has(app)) return;
   envelopeMarkedApps.add(app);
+  // First, so a refused request is recorded under its route as well.
+  installRequestRecordRoute(app);
   app.use('*', async (c, next) => {
     const upload = mediaUploadPolicy(
       c.req.method,
@@ -1115,6 +1123,13 @@ function configureRuntimeSecurity(
   const { judge: judgeOrigin, judgeOriginless } =
     runtimeOriginAdmission(security);
   const limiter = new RuntimeAuthFailureLimiter(security);
+  const accountFailures = new RuntimeAuthFailureLimiter(security);
+  // Keyed by credential, so it can only ever slow the revoked one down. A
+  // browser with many tabs open needs a few refusals for each of them.
+  const revokedLimiter = new RuntimeAuthFailureLimiter({
+    ...security,
+    maxFailures: MAX_REVOKED_CREDENTIAL_REFUSALS,
+  });
   const protocolAuditLimiter = new RuntimeAuthFailureLimiter(security);
   const budget = new RuntimeMutationBudget(security);
   const clientProtocolPolicy =
@@ -1176,7 +1191,7 @@ function configureRuntimeSecurity(
         // X-Station-Stream-Epoch: sent beside that cursor once the client knows
         // the event store's epoch; omitting it blocks the same reconnects.
         // If-Match carries the revision precondition for account preference saves.
-        `Authorization, Content-Type, If-Match, Last-Event-ID, X-Station-Client-Session, X-Station-Stream-Epoch, X-Station-Background-Refresh, ${CLIENT_ORIGIN_HEADER}, ${CLIENT_PROTOCOL_HEADER}, ${STATION_PLUGIN_HEADER}, ${KNOWLEDGE_ROOT_IDENTITY_HEADER}, ${APPLICATION_SESSION_HEADER}, ${APPLICATION_SESSION_PROOF_HEADER}${
+        `Authorization, Content-Type, If-Match, Last-Event-ID, X-Station-Client-Session, X-Station-Stream-Epoch, X-Station-Background-Refresh, ${CLIENT_ORIGIN_HEADER}, ${CLIENT_PROTOCOL_HEADER}, ${STATION_PLUGIN_HEADER}, ${KNOWLEDGE_ROOT_IDENTITY_HEADER}, ${APPLICATION_SESSION_HEADER}, ${APPLICATION_SESSION_PROOF_HEADER}, ${WRITTEN_FOR_HEADER}${
           process.env.STATION_PERFORMANCE_REFERENCE === '1'
             ? `, ${INTERACTIVE_WORKSPACE_TIMING_REQUEST_HEADER}`
             : ''
@@ -1214,6 +1229,18 @@ function configureRuntimeSecurity(
       header: (name) => c.req.header(name),
     });
     const limiterKey = peer.address ?? '<absent>';
+    // Station's own UI proxy reports who connected to it, so people who use
+    // Station's page are told apart. Anyone else's forwarded header is ignored.
+    const callerAddress =
+      attestedProxyPeerAddress({
+        environment: c.env,
+        header: (name) => c.req.header(name),
+      }) ?? limiterKey;
+    const callerNetwork = accountCheckNetworkKey(callerAddress);
+    security.deploymentAuthentication?.setCallerAddress(
+      c.req.raw,
+      callerAddress,
+    );
     if (!requiredCapability) {
       emitSecurityAudit(security, c, routeLabeler, {
         event: 'station.auth.failure',
@@ -1335,25 +1362,51 @@ function configureRuntimeSecurity(
       !accountOperation &&
       ambientAccountAuthentication
     ) {
-      const hasAccount = security.deploymentAuthentication.hasCredential(
+      // Verify first and judge after: people can share an address, so its
+      // earlier failures say nothing about this session. The service bounds
+      // the checks; only a session it found invalid counts here.
+      const account = await security.deploymentAuthentication.authenticate(
         c.req.raw,
       );
-      if (hasAccount) {
-        const retryAfter = limiter.retryAfterSeconds(limiterKey);
+      if (account.kind === 'invalid') {
+        const browser =
+          parseStrictBearer(c.req.header('authorization')) ??
+          presentedDeviceCookie(c, security);
+        if (browser && security.recognizeRevokedCredential?.(browser)) {
+          // Signing in again would not help a browser that was removed. It is
+          // told so, exactly as when no account comes with it.
+          const key = revokedCredentialKey(browser);
+          const retryAfter = revokedLimiter.retryAfterSeconds(key);
+          if (retryAfter === undefined) revokedLimiter.recordFailure(key);
+          else c.header('Retry-After', String(retryAfter));
+          emitSecurityAudit(security, c, routeLabeler, {
+            event:
+              retryAfter === undefined
+                ? 'station.auth.failure'
+                : 'station.auth.rate_limited',
+            outcome: 'denied',
+            reason:
+              retryAfter === undefined
+                ? 'credential_invalid'
+                : 'too_many_failures',
+            routeClass,
+            peerClass: effectivePeerClass,
+            transport: 'http',
+            timestamp: security.now?.() ?? Date.now(),
+          });
+          return retryAfter === undefined
+            ? c.json({ error: { code: 'authentication_required' } }, 401)
+            : c.json({ error: { code: AUTH_RATE_LIMITED_ERROR_CODE } }, 429);
+        }
+        // Named on both answers: a person who is limited must still learn that
+        // signing in again is what helps.
+        c.header(ACCOUNT_AUTHENTICATION_FAILURE_HEADER, 'account');
+        const retryAfter = accountFailures.retryAfterSeconds(callerNetwork);
         if (retryAfter !== undefined) {
           c.header('Retry-After', String(retryAfter));
           return c.json({ error: { code: AUTH_RATE_LIMITED_ERROR_CODE } }, 429);
         }
-        // Reserve before asynchronous verification; parallel attempts cannot
-        // all enter the adapter before the first failure has been counted.
-        limiter.recordFailure(limiterKey);
-      }
-      const account = await security.deploymentAuthentication.authenticate(
-        c.req.raw,
-      );
-      if (account.kind === 'authenticated') limiter.clear(limiterKey);
-      if (account.kind === 'invalid') {
-        c.header(ACCOUNT_AUTHENTICATION_FAILURE_HEADER, 'account');
+        accountFailures.recordFailure(callerNetwork);
         return c.json(
           {
             error: {
@@ -1564,13 +1617,7 @@ function configureRuntimeSecurity(
     const bearerCredential = parseStrictBearer(authorization);
     const cookieCredential =
       authorization === undefined
-        ? parseDeviceSessionCookie(
-            c.req.header('cookie'),
-            security.resolveCredentialAuthority
-              ? (candidate) =>
-                  security.resolveCredentialAuthority!(candidate) !== undefined
-              : undefined,
-          )
+        ? presentedDeviceCookie(c, security)
         : undefined;
     const credential = bearerCredential ?? cookieCredential;
 
@@ -1846,7 +1893,15 @@ function configureRuntimeSecurity(
       });
     }
 
-    const retryAfter = limiter.retryAfterSeconds(limiterKey);
+    // A revoked credential is not a guess, so it neither spends nor meets the
+    // allowance everyone at this address shares. It has its own instead, and
+    // is refused with the same response and audit record as an unknown one.
+    const revoked =
+      credential !== undefined &&
+      security.recognizeRevokedCredential?.(credential) === true;
+    const failures = revoked ? revokedLimiter : limiter;
+    const failureKey = revoked ? revokedCredentialKey(credential!) : limiterKey;
+    const retryAfter = failures.retryAfterSeconds(failureKey);
     if (retryAfter !== undefined) {
       emitSecurityAudit(security, c, routeLabeler, {
         event: 'station.auth.rate_limited',
@@ -1870,7 +1925,7 @@ function configureRuntimeSecurity(
       limiter.clear(limiterKey);
       return sessionResponse;
     }
-    limiter.recordFailure(limiterKey);
+    failures.recordFailure(failureKey);
     emitSecurityAudit(security, c, routeLabeler, {
       event: 'station.auth.failure',
       outcome: 'denied',
@@ -2124,6 +2179,24 @@ export function deviceSessionCookieName(
     .digest('hex')
     .slice(0, 16);
   return `${secure ? SECURE_DEVICE_SESSION_COOKIE : LOOPBACK_DEVICE_SESSION_COOKIE}-${scope}`;
+}
+
+/** The browser session a request carries, when it is told apart from others. */
+function presentedDeviceCookie(
+  c: Context,
+  security: RuntimeHttpSecurityOptions,
+): string | undefined {
+  return parseDeviceSessionCookie(
+    c.req.header('cookie'),
+    security.resolveCredentialAuthority
+      ? (candidate) =>
+          security.resolveCredentialAuthority!(candidate) !== undefined
+      : undefined,
+  );
+}
+
+function revokedCredentialKey(credential: string): string {
+  return createHash('sha256').update(credential).digest('base64url');
 }
 
 export function parseDeviceSessionCookie(

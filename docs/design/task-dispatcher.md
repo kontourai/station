@@ -135,8 +135,7 @@ snapshots read from it. The opened Task shows the worktree in its existing
 per-Task queue, so concurrent dispatches of one Task share one checkout, and
 Task worktree creation runs one at a time per repository, so dispatches of
 different Tasks do not refuse each other on git's shared state. Foreground
-worktree chats provision through a separate, unqueued service, and another
-Station process on the same home is not serialized with this one; both rely
+worktree chats provision through a separate, unqueued service; both rely
 on git refusing a second checkout of the same branch or path. The record is
 written when provisioning finishes, not when the dispatch stops waiting: a
 dispatch that times out or is aborted during provisioning returns `aborted`,

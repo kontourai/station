@@ -31,6 +31,7 @@ import {
   test,
   vi,
 } from 'vitest';
+import { onAccountChange } from '../../../lib/accountChange';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import { AccountEntryPage, AccountEntryView } from '../AccountEntryView';
 import {
@@ -88,6 +89,7 @@ const account = {
 const clients: QueryClient[] = [];
 const calls: { path: string; headers: Headers; body: unknown }[] = [];
 let signedIn: boolean;
+let sessionChecksBusy: number;
 let signInFails: boolean;
 let signInInvalid: boolean;
 let joinFails: boolean;
@@ -118,6 +120,7 @@ beforeEach(() => {
   localStorage.clear();
   calls.length = 0;
   signedIn = false;
+  sessionChecksBusy = 0;
   signInFails = false;
   signInInvalid = false;
   joinFails = false;
@@ -167,6 +170,13 @@ beforeEach(() => {
               expiresAt: '2099-01-01T00:00:00.000Z',
               recipientEmail: null,
             });
+      if (path.endsWith('/session') && sessionChecksBusy > 0) {
+        sessionChecksBusy -= 1;
+        return Response.json(
+          { error: { code: 'authentication_unavailable' } },
+          { status: 503 },
+        );
+      }
       if (path.endsWith('/session'))
         return signedIn
           ? reply(sessionAccount)
@@ -580,6 +590,21 @@ describe('invitation entry through real account SDK requests', () => {
       screen.queryByRole('button', { name: 'Accept invitation' }),
     ).toBeNull();
   });
+  test('says the Station is busy checking sign-ins, then carries on by itself', async () => {
+    const message =
+      'Station is busy checking sign-ins. Trying again in a moment.';
+    signedIn = true;
+    sessionChecksBusy = 1;
+    mount({});
+    expect((await screen.findByText(message)).getAttribute('role')).toBe(
+      'status',
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(
+      await screen.findByText('Signed in as', {}, { timeout: 3_000 }),
+    ).toBeTruthy();
+    expect(screen.queryByText(message)).toBeNull();
+  });
   test('an invalid invitation shows a recovery state before account registration or acceptance', async () => {
     previewFails = true;
     mount();
@@ -896,6 +921,10 @@ describe('invitation entry through real account SDK requests', () => {
     expect(screen.getByText(/only with the Station owner/)).toBeTruthy();
     expect(screen.queryByText('Approve using a terminal')).toBeNull();
     expect(screen.queryByText('Where to approve it')).toBeNull();
+    // Its address is said once, under Account.
+    expect(
+      screen.getByText(new URL(apiBase).origin).closest('details')?.textContent,
+    ).toContain('Account ·');
     expect(
       await screen.findByRole(
         'button',
@@ -970,6 +999,17 @@ describe('invitation entry through real account SDK requests', () => {
     expect(
       calls.find((call) => call.path.endsWith('/pairing/access-request'))?.body,
     ).toMatchObject({ requireAccountBinding: true });
+  });
+
+  test('names the Station for somebody signed in, and its address for anybody else', async () => {
+    const page = mount({});
+    expect(await screen.findByText(new URL(apiBase).origin)).toBeTruthy();
+    page.unmount();
+    signedIn = true;
+    sessionAccount = { ...account, stationName: 'Studio' } as typeof account;
+    mount({});
+    expect(await screen.findByText('Studio')).toBeTruthy();
+    expect(screen.queryByText(new URL(apiBase).origin)).toBeNull();
   });
 
   test('provider uncertainty offers retry instead of Device approval', async () => {
@@ -1164,12 +1204,18 @@ describe('account sign-out and appearance', () => {
       expect(deviceSettingsStore.getAppearanceSource()).toBe('cache');
       signedIn = true;
       mount();
-      fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+      await screen.findByRole('button', { name: 'Sign out' });
+      const changed = vi.fn();
+      const stop = onAccountChange(changed);
+      fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
       await waitFor(() =>
         expect(calls.some((call) => call.path.endsWith('/sign-out'))).toBe(
           true,
         ),
       );
+      // This browser's other tabs hear of it, and ask who is here.
+      await waitFor(() => expect(changed).toHaveBeenCalled());
+      stop();
       await waitFor(() =>
         expect(deviceSettingsStore.getAppearanceSource()).toBe('device'),
       );

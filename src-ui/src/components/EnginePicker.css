@@ -174,11 +174,11 @@
   font-size: var(--st-body);
   line-height: 1.5;
   color: var(--color-text-secondary, var(--text-secondary));
-  margin-bottom: var(--space-4, 16px);
+  margin-bottom: var(--k-space-4);
 }
 
 .engine-picker--step .engine-picker__options {
-  margin-bottom: var(--space-4, 16px);
+  margin-bottom: var(--k-space-4);
 }
 
 .engine-picker--step .engine-picker__option {

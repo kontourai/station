@@ -1,0 +1,17 @@
+{
+  "revision": "c5cdb2f2923b89d2eecacc8344a4958185d63261",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine.md","note":"Searched for keepAwakeWhileAgentsWork, keep awake and the help text of settings. Only one help sentence in the registry became shorter; the page does not quote it.","inputs":["docs/design/ai-sdk-engine.md","packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Searched for keepAwakeWhileAgentsWork, keep awake and the help text of settings. Only one help sentence in the registry became shorter; the page does not quote it.","inputs":["docs/design/settings-architecture.md","packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Read the keep awake row: its default and description still match the registry; only the help sentence is shorter.","inputs":["docs/design/settings-launch-triage.md","packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Searched for keepAwakeWhileAgentsWork, keep awake and the help text of settings. Only one help sentence in the registry became shorter; the page does not quote it.","inputs":["docs/guides/discord-gateway.md","packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Read the keep awake section: the setting, its default and its file are unchanged; only its help sentence is shorter.","inputs":["docs/reference/config.md","packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Searched for keepAwakeWhileAgentsWork, keep awake and the help text of settings. Only one help sentence in the registry became shorter; the page does not quote it.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json"]}
+  ]
+}

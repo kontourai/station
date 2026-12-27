@@ -4108,6 +4108,7 @@ export function createGlobalConversationRoutes(
             ? resolution.conversation
             : {
                 id: fork.id,
+                source: 'store' as const,
                 agentSlug: publicAgentIdFromRuntimeKey(fork.resourceId),
                 title: fork.title,
                 titleSource: fork.titleSource,
@@ -4182,6 +4183,7 @@ export function createGlobalConversationRoutes(
           success: true,
           data: {
             ...projectRecord,
+            source: 'store' as const,
             agentSlug: publicAgentIdFromRuntimeKey(projectRecord.agentSlug),
             ...(eventStore
               ? {
@@ -4209,6 +4211,7 @@ export function createGlobalConversationRoutes(
             success: true,
             data: {
               id: conv.id,
+              source: 'store' as const,
               agentSlug: publicAgentIdFromRuntimeKey(conv.resourceId || slug),
               title: conv.title,
               ...(eventStore

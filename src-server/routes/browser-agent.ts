@@ -22,6 +22,7 @@ import { readBoundedRequestBody } from '../security/bounded-request-body.js';
 import {
   authorizeBrowserAgentCaller,
   type BrowserPrincipalAuthorizer,
+  browserAgentMayUse,
 } from '../services/browser/browser-agent-authority.js';
 import {
   type BrowserActionTarget,
@@ -288,7 +289,7 @@ export function createBrowserAgentRoutes(deps: BrowserAgentRoutesDeps) {
           await automation.resize(
             authority,
             id,
-            body.viewport as BrowserViewport,
+            body.fit === true ? 'fit' : (body.viewport as BrowserViewport),
           ),
         );
       case 'capture-to-task': {
@@ -335,7 +336,7 @@ export function createBrowserAgentRoutes(deps: BrowserAgentRoutesDeps) {
               sourceSessionId: typeof id === 'string' ? id : undefined,
             },
             capture.registry,
-            (session) => session.principalKey === authority.profileKey,
+            (session) => browserAgentMayUse(authority, session),
           );
           return c.json({
             ok: true,

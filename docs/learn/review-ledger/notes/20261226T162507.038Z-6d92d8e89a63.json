@@ -1,0 +1,37 @@
+{
+  "revision": "53d04ec733072e8c5ea33b0ef52e0874cd1ef50b",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Read what this page says about sections, the focus and the usage sharing card: a section opened by its address keeps the focus without a frame and does not scroll when it is already in view, and the card on Home no longer takes the focus. No sentence or picture here is affected.","inputs":["src-ui/src/views/page-layout.css"]}
+  ]
+}

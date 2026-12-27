@@ -26,6 +26,7 @@ import {
 } from '../../routes/system/system-status-routes.js';
 import { isManagedEngineRefusal } from '../../security/managed-engine-limits.js';
 import { runAsStationServer } from '../../security/station-server-scope.js';
+import { engineSignInAfterRefusal } from '../../services/acp/engine-auth-status.js';
 import { runtimeAgentKey } from '../../services/agents/runtime-agent-identity.js';
 import {
   ApprovalInboxNotificationProvider,
@@ -44,6 +45,10 @@ import { createStationRoutesResolver } from '../../services/connections/station-
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { booleanSettingSwitch } from '../../services/feature-previews/retired-preview-choices.js';
 import type { FlowRunService } from '../../services/flow/flow-run-service.js';
+import {
+  type FlowRunProject,
+  listStoppedFlowRuns,
+} from '../../services/flow/stopped-flow-runs.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { createEnvironmentRuntimeResourcePostureProbe } from '../../services/infra/resource-posture.js';
 import { createServerLogReader } from '../../services/infra/server-log-reader.js';
@@ -678,7 +683,10 @@ export function resolveRuntimeConnectionRoutesEnabled(
 
 export function configureRuntimeSupportServices(
   context: ConfigureRuntimeRoutesContext,
-  flowRunService: Pick<FlowRunService, 'getRunConsole'>,
+  flowRunService: Pick<
+    FlowRunService,
+    'decisionCount' | 'getRunConsole' | 'listRuns' | 'settleAcceptedException'
+  >,
   options: {
     webPushEnabled?: boolean;
     threadInbox?: () =>
@@ -713,6 +721,8 @@ export function configureRuntimeSupportServices(
      * reads). Absent means gate-review attention is simply unavailable.
      */
     listGateReviews?: () => Promise<PausedGateReviewAggregate>;
+    /** The live project inventory, for Flow runs found by their Project. */
+    flowRunProjects?: () => readonly FlowRunProject[];
     /**
      * #2620: focus presence and which focused surfaces can show the in-app
      * toast. Absent: delivery treats nothing as focused (interrupt all).
@@ -1340,6 +1350,15 @@ export function configureRuntimeSupportServices(
   // changes the card without a lifecycle event of its own.
   finishedAlertEpisodes.subscribe(() => agentActivityPublisher.requestFlush());
 
+  /** The engine a chat runs on, when it is one the person connected. */
+  const connectedEngine = (threadId: string) => {
+    const id =
+      context.orchestrationEventStore?.readSessionConnectionId(threadId);
+    const connected = context.acpBridge
+      .getStatus()
+      .connections.find((entry) => entry.id === id);
+    return connected && { id: connected.id, name: connected.name };
+  };
   const attentionProjection = new AttentionProjectionService(
     notificationService,
     context.orchestrationService,
@@ -1388,8 +1407,31 @@ export function configureRuntimeSupportServices(
     },
     {
       pullRequestFeedback: options.pullRequestFeedback,
-      signInWorkingSince: (chat) =>
-        context.connectionService.chatSignInWorkingSince?.(chat),
+      ...(options.flowRunProjects
+        ? {
+            stoppedFlowRuns: () =>
+              listStoppedFlowRuns(
+                flowRunService,
+                options.flowRunProjects!(),
+                context.logger,
+              ),
+          }
+        : {}),
+      signInWorkingSince: (chat) => {
+        const connected = connectedEngine(chat.threadId);
+        return chat.provider === 'acp' && connected
+          ? engineSignInAfterRefusal(connected.id).workingSince
+          : context.connectionService.chatSignInWorkingSince?.(chat);
+      },
+      connectedEngine: (threadId) => {
+        const connected = connectedEngine(threadId);
+        return (
+          connected && {
+            ...connected,
+            signInRefused: engineSignInAfterRefusal(connected.id).refused,
+          }
+        );
+      },
       errorCutOffWork: (threadId) =>
         context.orchestrationEventStore?.latestErrorCutOffWork(threadId) ??
         false,

@@ -1,7 +1,14 @@
 /** @vitest-environment jsdom */
 import { engineId } from '@kontourai/station-contracts/agent-identity';
 import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
@@ -31,10 +38,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useMaterializeEngineAgentMutation: () => ({ mutateAsync: state.materialize }),
 }));
 
-import {
-  AutomaticEnginePreparation,
-  preparationFeedbackText,
-} from '../AutomaticEnginePreparation';
+import { AutomaticEnginePreparation } from '../AutomaticEnginePreparation';
 
 afterEach(() => {
   cleanup();
@@ -135,22 +139,8 @@ test('reports an app still on its first start as a notice, not a failure', async
   expect(notice).toContain('Kiro CLI is still starting for the first time.');
 });
 
-// One app failed and another is still starting: the failure is shown, and
-// the still-starting notice is kept beside it rather than dropped.
-test('keeps a still-starting notice alongside another app failure', async () => {
-  const { EngineStillStartingError } = await vi.importActual<
-    typeof import('@kontourai/station-sdk')
-  >('@kontourai/station-sdk');
+test('a failure Station has no cause for points at the Engines page', async () => {
   state.engines = [
-    {
-      engineId: engineId('kiro'),
-      name: 'Kiro CLI',
-      detected: true,
-      ready: false,
-      source: 'registry',
-      reason: 'not_connected',
-      registryEntryId: 'kiro',
-    },
     {
       engineId: engineId('goose'),
       name: 'Goose',
@@ -161,10 +151,9 @@ test('keeps a still-starting notice alongside another app failure', async () => 
       registryEntryId: 'goose',
     },
   ];
-  state.connect.mockImplementation(async (id: string) => {
-    if (id === 'kiro') throw new EngineStillStartingError('Kiro CLI');
-    throw new Error('Goose did not connect. spawn: not installed');
-  });
+  state.connect.mockRejectedValue(
+    new Error('Goose did not connect. spawn: not installed'),
+  );
   const done = vi.fn();
   render(
     <AutomaticEnginePreparation
@@ -176,17 +165,12 @@ test('keeps a still-starting notice alongside another app failure', async () => 
     />,
   );
   await waitFor(() => expect(done).toHaveBeenCalledOnce());
-  const [, failure, notice] = done.mock.calls[0]!;
-  const text = preparationFeedbackText(failure, notice);
-  // Station has no cause for a plain failure, so it points at the Engines
-  // page instead of telling the person to try again.
+  const text = done.mock.calls[0]![1];
   expect(text).toContain(
     'Open it in Customize › Engines to see what it needs.',
   );
   expect(text).not.toContain('Try again in a moment.');
   expect(text).not.toContain('spawn: not installed');
-  expect(text).toContain('Kiro CLI is still starting for the first time.');
-  expect(preparationFeedbackText('failed.', undefined)).toBe('failed.');
 });
 
 test('a failed candidate with a recorded start failure names the cause', async () => {
@@ -226,9 +210,9 @@ test('a failed candidate with a recorded start failure names the cause', async (
 });
 
 test.each(['success', 'failure'])(
-  'a late registry %s after an account change cannot refresh or try a second engine',
+  'a late registry %s after an account change cannot refresh or report back',
   async (outcome) => {
-    state.engines = ['codex', 'claude'].map((id) => ({
+    state.engines = ['codex'].map((id) => ({
       engineId: engineId(id),
       name: id,
       detected: true,
@@ -260,3 +244,34 @@ test.each(['success', 'failure'])(
     expect(done).not.toHaveBeenCalled();
   },
 );
+
+test('with several apps found, it asks and sets up only the one chosen', async () => {
+  state.engines = [
+    ['codex', 'Codex'],
+    ['goose', 'Goose'],
+  ].map(([id, name]) => ({
+    engineId: engineId(id!),
+    name: name!,
+    detected: true,
+    ready: false,
+    source: 'registry',
+    reason: 'not_connected',
+    registryEntryId: id,
+  }));
+  state.connect.mockResolvedValue({ data: {}, created: true });
+  const done = vi.fn();
+  render(
+    <AutomaticEnginePreparation
+      agents={[]}
+      refresh={vi.fn().mockResolvedValue(undefined)}
+      onComplete={done}
+      onStart={vi.fn()}
+      isCurrent={() => true}
+    />,
+  );
+  await screen.findByRole('group', { name: 'Which engine should do this?' });
+  expect(state.connect).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Goose' }));
+  await waitFor(() => expect(done).toHaveBeenCalledWith('goose'));
+  expect(state.connect).toHaveBeenCalledExactlyOnceWith('goose');
+});

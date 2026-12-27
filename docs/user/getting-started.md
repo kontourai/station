@@ -75,14 +75,16 @@ a phone, open the answer’s **⋯** menu to find **Basis**.
 Choose **New Project** on Home. Pick **A folder** to use one already on the
 computer, or **Clone from Git** for a repository. Open the Project and choose
 **New Task**, describe the idea and choose **Start**. The agent proposes a
-title, a goal and a checklist; choose **Create Task** on the proposal.
+title, a goal and a checklist; choose **Create Task** on the proposal, then
+**Open Task**.
 [Start Your First Task](#start-your-first-task) explains what creating a Task
 does, and what it leaves to you.
 
 ### 5. Ask an agent inside the Task
 
 Open **Chat** in the Task. Choose **Ask an agent**, pick the Agent
-you want to do the work and write your request.
+you want to do the work and write your request. Agents that can't answer now
+come last in the list, with the reason.
 Choose **Preview brief** to see the saved text the request will include.
 If it changes before you send, choose **Use updated brief** or **Leave out brief**.
 Send the request. The Task moves from **To do** to **In progress**. If the Agent
@@ -194,6 +196,12 @@ choose **Commit**. The list holds everything that differs from the last commit,
 staged or not. A new file that may hold a secret starts unticked. A file you
 untick stays unticked until you reload the page. If the folder changed after the
 list was shown, nothing is committed and the new list appears.
+
+In a repository that uses [jj](https://github.com/jj-vcs/jj), Station shows **jj**
+where it otherwise names the branch, and **Changes** still lists what you changed.
+Commit, switch and push with jj, or ask an agent: Station tells each agent that
+starts there to use jj. Chats work in the folder itself, because a separate copy
+would not be a jj repository.
 
 If Terminal loses its connection, it keeps its output visible and offers
 **Reconnect terminal**. Commands typed while disconnected are not sent or
@@ -454,6 +462,40 @@ copy saved** timestamp. If you lose connectivity in an already open workspace,
 choose **Read saved copies**; **Back to workspace** keeps drafts and the existing
 outbox available. Reconnecting leaves the reader, verifies live access and uses
 server data. Local copies never enter the live transcript or authorize actions.
+
+### When a browser loses access
+
+If someone removes this browser's access, its open Station pages close and ask
+you to reconnect. The browser then clears what it saved from that Station:
+Project names, cached lists, offline copies and pane layouts. Other Stations and
+your own settings stay. If no page was open at the time, this happens the next
+time the browser opens that Station.
+
+Text you were typing to a Task or Project room does not come back when you
+reconnect. Station leaves it out of sight in that tab, kept for whoever was
+signed in, so the next person to sign in there never sees it. Close the tab to
+clear it.
+
+A chat draft keeps the words you typed, but anything you had quoted from that
+Station — terminal output with its folder, a comment on a change or part of an
+answer — is removed when its access is removed. A draft that was only such a
+quote goes with it. Files, chats and pull requests you picked into the text
+stay, with their paths and titles. The same goes for **Saved drafts**, which also
+keep the files you attached.
+
+If Station can't yet say whether this browser still has access, the page shows
+**Checking access** and nothing is cleared. When access still holds, the page
+comes back as it was. If the check takes more than a few seconds, choose **Try
+again**, or **Sign in** on a Station with accounts.
+
+If only your account was signed out, the page shows **Sign in again**. **Sign
+in** opens a new tab. Once you are signed in, return to the first tab: the page
+and anything you typed are still there.
+
+If someone else signs in to this browser, every open page of that Station
+reloads for them, whether or not it was asking for a sign-in. What you were
+typing to a Task or Project room stays in its tab for you. If you sign in again
+yourself, your other tabs stay as they are.
 
 After one successful web-worker installation on HTTPS or localhost, the app
 shell can load offline. An initial visit without any cached shell still needs a
@@ -727,7 +769,9 @@ show what **Start** will use:
 
 - **Run settings** shows the Agent’s icon, the model it will use, and any
   effort you chose, such as **Opus · High**. A model reached through a
-  provider shows its own name (**GLM-5.4** for `zai-coding-plan/GLM-5.4`). On
+  provider shows its own name (**GLM-5.4** for `zai-coding-plan/GLM-5.4`). A
+  model without a name of its own shows its ID in readable words, the same on
+  every screen. On
   a narrow screen the control shows the icon alone and the line under the
   box says **Uses** and the model. Choose an Agent first, then select
   the displayed model to open **Agent & model**. The picker shows that Agent’s
@@ -968,7 +1012,7 @@ Clearing **Workspace → Folder** and saving disconnects the folder from the
 Project. Its files stay on disk. A Project that requires worktree isolation
 still needs a valid Git directory.
 If the current branch has no commit, make a first commit and Start comes
-back on its own so you can start the chat in a separate folder.
+back on its own so you can start the chat in a separate copy.
 
 Set how a Project's new chats start in Project settings → **Chat defaults**.
 **Model** applies wherever the chat's Agent offers it, ahead of your last pick
@@ -1294,9 +1338,10 @@ dialog says why and offers the next steps (for example **Get Node.js**, **Try
 again** or **Choose another engine**), with what the installer printed under
 them; **Try again** returns to the command and **Install**. When the installer
 finishes, Home looks for the engine again, whether the dialog is open or not,
-and shows it as a found engine; it is not connected yet, so its step is **Add**,
-which goes on to its **Sign in**. This also happens when you open Home after an
-install that finished while Home was closed. If the installer
+adds it, and opens its **Sign in** by itself. **Start** waits until the engine is
+ready, and your message stays in the field. If you open Home after an install
+that finished while Home was closed, the engine is listed with **Add**, which goes
+on to the same sign-in. If the installer
 finishes but Station doesn’t find the engine yet, the dialog and the card say
 so, with **Check again**; if it still isn’t found, restart Station. Station says
 that only when its look found the program missing. If the look could not be made,
@@ -1365,12 +1410,13 @@ and external engines build their own context.
 Opening the composer or changing a chip starts no conversation or engine;
 **Start** opens the conversation and submits the message once. With no
 remembered Agent, the composer uses the project’s **Default agent**, then the
-current layout default, then this Station’s **Default for new chats**. Station
-records that default once: the first engine whose sign-in it has checked, in
-the order Claude Code, Codex, then other engines. An engine signed in later does
-not change it, and the agent menu tags it. On a Station upgraded from an earlier
-release, a new chat with no remembered Agent moves from Station’s assistant to
-that engine. Any of these that
+current layout default, then this Station’s **Default for new chats**. In a
+project, the Agent you last used there comes right after the project’s default,
+on every device. If only one engine is ready, Station uses it and, once it has
+checked its sign-in, records it as the default. If several are ready and nothing says
+which, **Start** asks who should do it. Without a project, your answer becomes the default
+once your message is in. An engine signed in later does
+not change it, and the agent menu tags it. Any of these that
 is not set up is skipped for the next one that is, so a new chat never opens on
 an Agent that cannot start. An Agent you pick from the menu in this tab stays
 visible with its setup action.
@@ -1434,9 +1480,9 @@ row keeps that status and adds **Last message may not have arrived** with **Chec
 which asks Station once and says what it found. It never sends the message again.
 
 With **Chat workspace** enabled in Settings → Advanced → Feature previews,
-open a project in the desktop sidebar to see its chats and channels. Choose
-**Search chats** to open the chat palette. Use **Filter chats** beside the
-sidebar search to set the scope or status. In the dock, the Chats toggle opens
+open **Chats** in the sidebar to see every chat in a list beside the
+conversation. The menus under its search set the scope and status. Press Ctrl+O
+(Command+O on Mac) to open the chat palette. In the dock, the Chats toggle opens
 a column beside the conversation or a full-height list in narrow spaces. Drag
 the column divider to resize it. On phones, **Back to chats** opens the grouped
 list with the saved status filter.
@@ -1570,6 +1616,7 @@ monitoring chats and armed check-backs, which show **Waiting**; **Needs you** ta
 Drafts appear as a pencil on the chat row in its current status. Collapse a
 shelf to move it below expanded work. Shelf menus let you move sections up or
 down, with that order saved on this device. **Settled** is last by default.
+A search opens every shelf until you clear it.
 
 **Mark done** settles your own conversations, so it
 syncs across your devices. Work still running, or waiting for an answer from
@@ -1583,9 +1630,12 @@ Sessions you dismissed on this browser before move to your hidden list once.
 for the rest. Search always finds everything.
 
 The sidebar is quiet. **New chat** comes first. It starts the same chat the
-dock's own New chat does, and opens Chat when no dock is showing. **Home** and
-**Automations** sit above your Projects, with any item you pin from Customize
-under them. By default, **Apps** follows Projects, with an icon for each
+dock's own New chat does, and opens Chat when no dock is showing. **Home**,
+**Chats** and **Automations** sit above your Projects, with any item you pin from
+Customize under them. **Chats** counts the chats that need you. It opens the Chats
+page when **Chat workspace** is on, and otherwise the chat dock at its list. A
+dock on the left or right has no list: choose **Open chat…** from its **⋯** menu.
+By default, **Apps** follows Projects, with an icon for each
 app and **Discover** last. A fresh install has only Discover and reads "Apps you add
 get their own screen here." **Customize** and **Settings** are labelled rows
 pinned to the bottom. **Customize** carries a dot when one of its items needs
@@ -1822,6 +1872,11 @@ settles that row. If a later delivery lookup finds it queued, the local row
 remains for inspection. A message with attachments or a visual skill keeps its draft
 until Station answers instead.
 
+You can go on writing while Station restarts for an update. A text message waits in the
+chat and goes out once, by itself, when Station is back. A message that needs a part this
+page never loaded, such as one with a quote, returns to the box and says so. If the update
+replaced the page itself, the words stay in the box and the notice offers **Reload**.
+
 If Station cannot confirm delivery after three automatic checks, the row shows
 **May have reached the agent** and pauses those checks. **Check** asks what
 happened and shows the result without resending. If Station confirms it never
@@ -1958,15 +2013,24 @@ text has changed since, Station shows its message and says so.
 
 The composer's **+** menu groups what you can do from the message box: add to
 the message (**Mention a file or chat**, which types `@`, and **Commands**), work in the chat's project
-(**Open terminal** opens a shell in the bottom dock; **Open in Chats** opens
-the chat on the Chats page, filtered to its project, where its panels sit
-beside it; **Delegate…**), and change the
+(**Open terminal** opens a shell in the bottom dock, where this chat works;
+**Open in Chats** opens the chat on the Chats page, filtered to its project,
+where its panels sit beside it; **Delegate…**), and change the
 conversation (**Continue with another agent…**, **Reset agent context…**). An
 unavailable row says why. With the Chat workspace preview on, the chat and its
 panels already sit side by side, so **Open in Chats** is not offered. A plugin
 layout that owns the chat keeps its own **Open in** entry. **Changed files** and **Task context** are in the
 chat header's **⋯** menu. Choose a changed file to open it beside the chat, or
 over the chat on a phone, where **Back** returns to the conversation.
+
+A chat can work in a separate copy of the Project's folder. **Files**,
+**Changes** and **Terminal** beside it then work in that copy too, also while
+the chat is folded away, and so do Commit, Push and pull requests. The line
+**In this chat's separate copy** says so. With no chat open they work in the
+Project's folder. A commit message you haven't finished stays with the folder
+you wrote it for. If the copy was deleted, the pane says that instead of
+showing another folder. Beside an old conversation that never ran in a copy they
+work in the Project's folder and say so.
 
 A mentioned chat shows `↗` before its title in the draft. Tap its chip to open
 that chat, or its × to remove it. With a mouse, you can also drag a
@@ -2033,7 +2097,7 @@ unavailable.
 
 1. Open a Project and choose **New Task**. The normal chat composer opens in **New Task** mode, focused for your idea. Use its Project control or **Run settings** to change the Agent, Model or Approval settings.
 2. Refine the idea in chat, or accept an immediate proposal for a clear one-liner.
-3. Choose **Create Task** on the proposal to keep its brief and linked chat. The Task opens with its brief and references; accepting does not assign an Agent or start an execution Session.
+3. Choose **Create Task** on the proposal to keep its brief and link the chat, or **Not now** to go on without a Task. You stay in the chat; **Open Task** on the card leads to the Task. Accepting does not assign an Agent or start an execution Session. The Task lists the chat under **Linked chats**, where you can unlink it.
 4. To start work, [ask an agent inside the Task](#5-ask-an-agent-inside-the-task). You can choose a different Agent from the one that proposed it.
 
 In new chats and New Task conversations, drop an image onto the composer or paste
@@ -2057,9 +2121,9 @@ while the image fits the screen, or tap the chevrons below the image. Pinch to
 zoom and drag to pan. Open **⋯** for fit, actual size, and zoom controls. Use
 the download icon to save the current image.
 
-An existing chat can become a Task through **New Task from this** in its More menu.
-The **Add to Task** picker also offers **New Task from this** for an answer or input.
-**New Task from this** prepares shaping in the same chat without clearing your
+An existing chat can become a Task through **Make this a Task** in its More menu.
+The **Add to Task** picker also offers **Make this a Task** for an answer or input.
+**Make this a Task** prepares shaping in the same chat without clearing your
 unsent text or staged files. If a turn is running, the shaping request waits as
 a follow-up. Navigating away or changing Station while the request is being
 prepared cancels it. Type any focus or refinement as your next message. New
@@ -2177,8 +2241,9 @@ After reload, an accepted card offers **Open Task**. The Task description is the
 The Task opens on **Overview**, where you can read its goal, checklist and
 Activity. Choose **Chat** to open the Task room. Press Enter to send, or
 Shift+Enter for a new line. On a phone, Return adds a line and the round send
-button sends. You can write the next message while one is being sent. If Station
-doesn't take a message, its text comes back into the box with the reason.
+button sends. You can write the next message while one is being sent; a reload
+keeps it. If Station doesn't take a message, its text comes back into the box
+with the reason.
 If Station doesn't answer, it keeps trying for ten minutes, and never posts a
 message twice.
 An unsent draft is kept for each room and thread in this tab. Losing the
@@ -2339,8 +2404,8 @@ Project label. The label provides folder context and leaves Project membership
 unchanged. A reopened delegated chat can show **CLI (reported)**
 when Station's accepted start receipt records a CLI caller.
 
-When a Project gives each chat its own worktree, Station keeps that worktree
-and its branch until you discard them. Open the chat's details and choose
+When a Project gives each chat a separate copy (a Git worktree), Station keeps
+that worktree and its branch until you discard them. Open the chat's details and choose
 **Discard** on the **Worktree** row. Station first lists what you would lose:
 changes that are not committed, commits that are not on the branch the
 worktree started from, and files Git ignores, such as build output and local
@@ -2420,7 +2485,8 @@ git -C "/path/to/repository" worktree remove --force --force "/path/to/worktree"
 
 You can also open **Project settings → Chat workspace → Kept worktrees** to
 see which chats have kept folders and the size of each folder Station can
-check. Station measures one folder in the background at a time.
+check. The list appears once there is one. Station measures one folder in the
+background at a time.
 It rotates across Projects and starts with the least recently active chat in
 each. Sizes are estimates. Shared storage can change how much space removal
 frees. **At least** shows the amount Station counted before reaching a limit or
@@ -2567,8 +2633,9 @@ Open approval requests in **Inbox** and independent-review receipts
 in the Project's **Review** layout. Inspecting a request does not approve or deny
 it. Home no longer offers starter inspection cards.
 
-**Approve all** and **Reject all** in **Review** decide only the proposed changes
-counted in the confirmation. If the list changes or cannot refresh while it is
+In **Review**, open a proposed change to approve or reject it. The next waiting
+change then opens by itself. Changes are approved only one at a time.
+**Reject all** rejects only the changes counted in its confirmation. If the list changes or cannot refresh while the confirmation is
 open, cancel and review the list again. A decision Station cannot confirm is
 reported there, with whether the change is still pending.
 

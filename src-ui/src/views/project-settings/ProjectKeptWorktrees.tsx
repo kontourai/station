@@ -12,7 +12,7 @@ import { WorktreeDiscardControl } from '../../components/chat-dock/WorktreeDisca
 import { useWarningVisibility } from '../../components/notifications/hidden-warnings';
 import { PageRow } from '../../components/PageRow';
 import { StatusChip } from '../../components/StatusChip';
-import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { Empty, ErrorState } from '../../components/state';
 import { WarningNote } from '../../components/state/WarningNote';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -245,6 +245,18 @@ export function ProjectKeptWorktrees({
         folderState === 'unread' || folderState === 'not-checked',
     );
 
+  const listed = Boolean(data?.kept.length || data?.unrecorded.length);
+  // The last one discarded here is an answer worth reading, so it stays.
+  const [everListed, setEverListed] = useState(false);
+  if (listed && !everListed) setEverListed(true);
+  const nothingToTell =
+    !data ||
+    (!listed &&
+      !everListed &&
+      !(truncated || unread || keptUnchecked || data.unrecordedLimited));
+  // Most Projects have none, so the wait for the answer is not shown either.
+  if (nothingToTell && !result.isError) return null;
+
   return (
     <section
       className="project-kept-worktrees"
@@ -273,7 +285,6 @@ export function ProjectKeptWorktrees({
           Retry worktree sizes
         </Button>
       )}
-      {result.isPending && <SkeletonList count={2} label="Loading worktrees" />}
       {result.isRefetchError && !hidden && (
         <WarningNote
           onHide={onHide}

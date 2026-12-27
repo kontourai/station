@@ -74,7 +74,12 @@ describe('Attention Routes', () => {
 
     expect(response.status).toBe(200);
     expect(body).toEqual({ success: true });
-    expect(acknowledge).toHaveBeenCalledWith('session-failed:thread-1');
+    expect(acknowledge).toHaveBeenCalledWith(
+      'session-failed:thread-1',
+      undefined,
+      undefined,
+      { mayDecidePairingRequests: false, isOperator: false },
+    );
   });
 
   /**
@@ -125,7 +130,12 @@ describe('Attention Routes', () => {
       mayDecidePairingRequests: false,
       isOperator: false,
     });
-    expect(acknowledge).toHaveBeenCalledWith('session-failed:alpha', authority);
+    expect(acknowledge).toHaveBeenCalledWith(
+      'session-failed:alpha',
+      authority,
+      undefined,
+      { mayDecidePairingRequests: false, isOperator: false },
+    );
   });
 });
 

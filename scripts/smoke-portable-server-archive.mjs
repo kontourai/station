@@ -34,6 +34,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
+import { rmDirSyncRetrying } from '../packages/shared/src/fs-windows-compat.ts';
 import { spawnSyncBounded } from './lib/bounded-capture.mjs';
 import { assertBundledCatalog } from './lib/bundled-registry.mjs';
 import {
@@ -878,7 +879,7 @@ async function main() {
   } finally {
     if (!values.keep) {
       try {
-        rmSync(work, { recursive: true, force: true, maxRetries: 5 });
+        rmDirSyncRetrying(work, { maxRetries: 5, retryDelay: 100 });
       } catch (error) {
         // Never let cleanup mask the smoke's own verdict.
         console.error(`[portable-smoke] could not remove ${work}: ${error}`);

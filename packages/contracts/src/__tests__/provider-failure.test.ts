@@ -45,6 +45,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     // A hosted Station never offers the engine (Copilot SDK graduated).
     ['engine_not_offered', 'unavailable', true],
     ['adoption_continuation_in_progress', 'busy', true],
+    ['agents_refreshing', 'busy', true],
     ['continuation_source_active', 'busy', true],
     ['conversation_handoff_predecessor_busy', 'busy', true],
     ['session_configuration_replaced', 'busy', true],
@@ -152,6 +153,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['principal_unresolved', 'auth', false],
     ['project_held', 'conflict', false],
     ['project_identity_not_prepared', 'input_unsupported', false],
+    ['project_setup_unfinished', 'conflict', false],
     // #5065: a full Project memory is a state refusal, like project_held.
     ['project_memory_full', 'conflict', false],
     ['project_room_disk_low', 'conflict', false],

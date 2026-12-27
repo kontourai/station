@@ -1132,7 +1132,7 @@ describe('the card owns what it shows, so the More menu drops it', () => {
     expect(menuRows(true)).toEqual([
       'Open chat… (Ctrl+O)',
       'Refresh chats',
-      'New Task from this',
+      'Make this a Task',
       'Save to Project…',
       'Changed files (2)',
       'Task context',

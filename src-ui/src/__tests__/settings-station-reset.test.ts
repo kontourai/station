@@ -191,7 +191,8 @@ describe('buildStationResetPlan', () => {
       'approvalGuardian',
       'chatServerLogApproval',
       'stationDefaultTools',
-      // Agent runs
+      // Agent runs, which opens with this one.
+      'keepAwakeWhileAgentsWork',
       'region',
       'systemPrompt',
       'templateVariables',

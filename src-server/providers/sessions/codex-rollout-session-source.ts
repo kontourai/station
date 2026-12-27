@@ -24,6 +24,11 @@ import type {
   AttachedSessionSource,
   AttachedSessionSourceOutcome,
 } from './attached-session-source.js';
+import {
+  isCodexRolloutName,
+  isCompressedCodexRollout,
+  plainCodexRolloutName,
+} from './codex-rollout-file.js';
 import { isSessionSourceAffinity } from './session-source-affinity.js';
 import {
   asRecord,
@@ -34,9 +39,12 @@ import {
 } from './session-source-values.js';
 import {
   deriveConfigHomeAffinity,
+  readCompressedWindow,
   readLeadingLine,
+  readStoredLeadingLine,
   readWindow,
   resolveConfigHomeAffinity,
+  transcriptRevision,
 } from './transcript-file-io.js';
 
 const DEFAULT_MAX_HOMES = 16;
@@ -44,6 +52,11 @@ const MAX_HOMES_CEILING = 32;
 const DEFAULT_MAX_CANDIDATES = 128;
 const DEFAULT_MAX_BYTES = 2 * 1024 * 1024;
 const DEFAULT_MAX_LINE_BYTES = 128 * 1024;
+/**
+ * The first record alone may be longer: Codex writes a session's instructions
+ * and every tool's schema into it, which passes 128 KiB with a few servers.
+ */
+export const MAX_ROLLOUT_HEADER_BYTES = 4 * 1024 * 1024;
 const DEFAULT_MAX_EVENTS = 512;
 const DEFAULT_MAX_TRAVERSAL_ENTRIES = 1024;
 const DEFAULT_MAX_DEPTH = 8;
@@ -122,7 +135,8 @@ interface CodexRolloutSessionSourceOptions {
 }
 
 /**
- * Read-only, bounded importer for CODEX_HOME/sessions JSONL rollouts.
+ * Read-only, bounded importer for CODEX_HOME/sessions JSONL rollouts, plain
+ * or zstd-compressed (`codex-rollout-file.ts`).
  * Each rollout is discovered independently in this first slice: sidechain
  * lineage and control of the original Codex process are deliberately absent.
  */
@@ -225,7 +239,6 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
   ): Promise<AttachedSessionDiscoveryResult> {
     const { homes, homeLimitSeen } = await this.resolveHomes();
     if (homes.length === 0) return { outcome: 'missing_root', sessions: [] };
-    this.handles.clear();
 
     // Each home keeps its own newest `maxCandidates`, so a busy profile home
     // cannot evict the default home's sessions. Homes are taken in order
@@ -269,10 +282,11 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
     // one would hide the other's turns, and a winner that changed between
     // polls would mint a new thread for the same conversation.
     const sessions: AttachedSessionDescriptor[] = [];
+    const registrations: SourceRegistration[] = [];
     const sorted = candidates.sort(compareCandidates);
     for (const candidate of page ? sorted.slice(offset, archiveEnd) : sorted) {
       const home = homes[candidate.home]!;
-      const result = this.discoverFile(
+      const result = await this.discoverFile(
         home.root,
         home.identity,
         candidate.path,
@@ -282,15 +296,16 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
         outcome = mergeOutcome(outcome, result.outcome);
         continue;
       }
-      this.handles.set(
-        result.registration.descriptor.sourceHandle,
-        result.registration,
-      );
+      registrations.push(result.registration);
       sessions.push({
         ...result.registration.descriptor,
         modifiedAtMs: candidate.modifiedAt,
       });
     }
+    // Replaced at once: a read during this scan still finds its session.
+    this.handles.clear();
+    for (const registration of registrations)
+      this.handles.set(registration.descriptor.sourceHandle, registration);
     return {
       outcome,
       sessions,
@@ -411,7 +426,7 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
             const canonical = canonicalInside(root, candidate);
             if (canonical) await visit(canonical, depth + 1);
             else rejected = true;
-          } else if (stat.isFile() && entry.name.endsWith('.jsonl')) {
+          } else if (stat.isFile() && isCodexRolloutName(entry.name)) {
             const canonical = canonicalRegularFile(root, candidate);
             if (canonical) {
               candidates.push({ path: canonical, modifiedAt: stat.mtimeMs });
@@ -426,10 +441,18 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
       }
     };
     await visit(root, 0);
+    // #6854: while Codex compresses a rollout both forms exist. They are one
+    // session, and the plain one is the one still written to.
+    const plain = new Set(candidates.map(({ path }) => path));
+    const rollouts = candidates.filter(
+      ({ path }) =>
+        !isCompressedCodexRollout(path) ||
+        !plain.has(plainCodexRolloutName(path)),
+    );
     return {
-      candidates: candidates.sort(compareCandidates).slice(0, limit),
+      candidates: rollouts.sort(compareCandidates).slice(0, limit),
       limitSeen:
-        candidateLimitSeen || traversalExhausted || candidates.length > limit,
+        candidateLimitSeen || traversalExhausted || rollouts.length > limit,
       rejected,
     };
   }
@@ -462,18 +485,33 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
         cursor: previousCursor,
       };
     }
-    const refreshed = this.discoverFile(
-      root!,
-      filesystemIdentity(root!),
-      canonical,
-      affinity,
-    );
+    // The header that proves whose file this is and the window read from it
+    // must be one revision, checked once both are read: a rewrite in place
+    // keeps the inode.
+    const compressed = isCompressedCodexRollout(canonical);
+    let revision: string;
+    let current: SourceRegistration | undefined;
+    try {
+      revision = fileRevision(canonical);
+      current = this.registerFile(
+        root!,
+        filesystemIdentity(root!),
+        canonical,
+        affinity,
+        compressed
+          ? await readStoredLeadingLine(canonical, MAX_ROLLOUT_HEADER_BYTES)
+          : readLeadingLine(canonical, MAX_ROLLOUT_HEADER_BYTES),
+      ).registration;
+    } catch {
+      return {
+        outcome: 'rejected_candidate',
+        events: [],
+        cursor: previousCursor,
+      };
+    }
     if (
-      !refreshed.registration ||
-      !sameDescriptor(
-        registration.descriptor,
-        refreshed.registration.descriptor,
-      )
+      !current ||
+      !sameDescriptor(registration.descriptor, current.descriptor)
     ) {
       return {
         outcome: 'rejected_candidate',
@@ -481,7 +519,6 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
         cursor: previousCursor,
       };
     }
-
     const cursor = decodeCursor(previousCursor);
     if (!cursor) {
       return {
@@ -493,7 +530,10 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
     let fileSize: number;
     let content: Buffer;
     try {
-      fileSize = lstatSync(canonical).size;
+      const decoded = compressed
+        ? await readCompressedWindow(canonical, cursor.offset, this.maxBytes)
+        : undefined;
+      fileSize = decoded?.size ?? lstatSync(canonical).size;
       if (cursor.offset > fileSize) {
         return {
           outcome: 'rejected_candidate',
@@ -501,12 +541,19 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
           cursor: previousCursor,
         };
       }
-      content = readWindow(
-        canonical,
-        cursor.offset,
-        Math.min(this.maxBytes, fileSize - cursor.offset),
-      );
-      if (filesystemIdentity(canonical) !== registration.fileIdentity) {
+      content =
+        decoded?.content ??
+        readWindow(
+          canonical,
+          cursor.offset,
+          Math.min(this.maxBytes, fileSize - cursor.offset),
+        );
+      // Another process can write between any two of these reads. A file that
+      // only grew is refused here too, and read whole on the next poll.
+      if (
+        fileRevision(canonical) !== revision ||
+        filesystemIdentity(canonical) !== registration.fileIdentity
+      ) {
         return {
           outcome: 'rejected_candidate',
           events: [],
@@ -694,17 +741,40 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
     }
   }
 
-  private discoverFile(
+  private async discoverFile(
     root: string,
     sourceIdentity: string,
     file: string,
     affinity: ProviderSessionSourceAffinity,
+  ): Promise<{
+    outcome: AttachedSessionSourceOutcome;
+    registration?: SourceRegistration;
+  }> {
+    try {
+      return this.registerFile(
+        root,
+        sourceIdentity,
+        file,
+        affinity,
+        await readStoredLeadingLine(file, MAX_ROLLOUT_HEADER_BYTES),
+      );
+    } catch {
+      return { outcome: 'malformed_record' };
+    }
+  }
+
+  /** What `file` is registered as, from its leading line `first`. */
+  private registerFile(
+    root: string,
+    sourceIdentity: string,
+    file: string,
+    affinity: ProviderSessionSourceAffinity,
+    first: string | null | undefined,
   ): {
     outcome: AttachedSessionSourceOutcome;
     registration?: SourceRegistration;
   } {
     try {
-      const first = readLeadingLine(file, this.maxLineBytes);
       if (first === null) return { outcome: 'line_limit' };
       if (!first) return { outcome: 'malformed_record' };
       const record = JSON.parse(first);
@@ -715,7 +785,9 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
       const sessionId = boundedText(payload?.id);
       const cwd = boundedPathText(payload?.cwd);
       if (!sessionId || !cwd) return { outcome: 'malformed_record' };
-      const relativePath = relative(root, file);
+      // The plain name for both forms: event ids are derived from it, so a
+      // session re-read after compression repeats its events' ids.
+      const relativePath = plainCodexRolloutName(relative(root, file));
       if (!relativePath || relativePath.startsWith(`..${sep}`)) {
         return { outcome: 'rejected_candidate' };
       }
@@ -1522,6 +1594,10 @@ function canonicalRegularFile(root: string, candidate: string): string | null {
   } catch {
     return null;
   }
+}
+
+function fileRevision(path: string): string {
+  return transcriptRevision(lstatSync(path));
 }
 
 function filesystemIdentity(path: string): string {

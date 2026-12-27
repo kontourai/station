@@ -3,8 +3,15 @@
   overflow-wrap: anywhere;
 }
 
+/* Below the card's own title in rank, and on the folder field's edge. */
 .project-kept-worktrees :is(h3, h4) {
-  margin-block: var(--k-space-3) var(--k-space-2);
+  margin-block: var(--k-space-5) var(--k-space-2);
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+
+.project-kept-worktrees .empty.empty--compact {
+  padding-inline: 0;
 }
 
 .project-kept-worktrees .page-row__status {
@@ -17,7 +24,7 @@
 }
 
 .project-kept-worktrees__row-actions .page-row__link {
-  min-block-size: 44px;
+  min-block-size: var(--touch-target-min, 0px);
 }
 
 .project-kept-worktrees__measure {

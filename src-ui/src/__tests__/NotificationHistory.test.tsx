@@ -983,6 +983,8 @@ test('a Done row shows the delivery flag only for the matching device-local turn
     expect(checkDelivery).toHaveBeenCalledWith(
       'confirmed-key',
       expect.objectContaining({ requestScope: scope, conversationId: 'build' }),
+      // A person pressed it.
+      false,
     ),
   );
 });

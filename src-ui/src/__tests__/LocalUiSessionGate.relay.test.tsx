@@ -31,6 +31,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-connect')>()),
   useConnections: () => ({
     activeConnection: mocks.connection,
+    connections: [],
   }),
 }));
 vi.mock('../lib/browserRelayAccountScope', () => ({
@@ -54,6 +55,9 @@ vi.mock('../lib/local-ui-bootstrap', () => ({
   subscribeLocalUiSessionAttempt: () => () => {},
   getLocalUiSessionAttempt: () => 1,
 }));
+// What it removes is proved over real storage in refusedBrowserCleanup.test.tsx.
+const forget = vi.hoisted(() => vi.fn(async () => true));
+vi.mock('../lib/forgetStation', () => ({ forgetRefusingStation: forget }));
 vi.mock('../platform/native/notify', () => ({
   primeNativeNotifications: vi.fn(),
 }));
@@ -293,5 +297,44 @@ it.each([
     expect(identityTransport).toHaveBeenCalledTimes(authenticated ? 1 : 0);
     expect(releaseAppearance).toHaveBeenCalledTimes(shouldRelease ? 1 : 0);
     expect(screen.queryByText('Protected Project work')).toBeNull();
+  },
+);
+
+it.each([
+  ['this browser', 'authentication_required', 1],
+  ['only the account', 'account_authentication_invalid', 0],
+  ['an unnamed party', undefined, 0],
+])(
+  'a relay refusal of %s (%s) forgets the Station %i times',
+  async (_who, code, times) => {
+    forget.mockClear();
+    mocks.probe.mockResolvedValue({
+      ok: false,
+      reason: 'authentication-failed',
+      evidence: {
+        kind: 'http',
+        phase: 'authenticated',
+        status: 401,
+        ...(code ? { code } : {}),
+      },
+    });
+    render(
+      <LocalUiSessionGate apiBase="https://client.example.test">
+        <div>Protected Project work</div>
+      </LocalUiSessionGate>,
+    );
+    publishAccount('account-A', 1);
+    await waitFor(() => expect(mocks.probe).toHaveBeenCalled());
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(forget).toHaveBeenCalledTimes(times);
+    if (times)
+      expect(forget).toHaveBeenCalledWith(
+        expect.objectContaining({
+          apiBase: 'https://station.example.test',
+          brokerRoute: expect.objectContaining({
+            brokerOrigin: 'https://broker.example.test',
+          }),
+        }),
+      );
   },
 );

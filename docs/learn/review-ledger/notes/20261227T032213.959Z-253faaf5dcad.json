@@ -1,0 +1,11 @@
+{
+  "revision": "922215c034d1b12f7b7ea92a6e3fbc981768a20d",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Only the learning preview's row changed; the page's claim about settings doesn't rest on it.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Only the learning preview's row changed; the page's claim about settings doesn't rest on it.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Only the learning preview's row changed; the page's claim about settings doesn't rest on it.","inputs":["docs/user/settings.md"]}
+  ]
+}

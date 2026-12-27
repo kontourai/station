@@ -14,6 +14,9 @@ export interface FlowDefinitionSummaryVM {
   version?: string;
   path: string;
   valid: boolean;
+  /** The definition's own words, where it has any. */
+  title?: string;
+  steps?: Array<{ id: string; label?: string }>;
 }
 
 export interface FlowWorkspaceStatusVM {
@@ -171,6 +174,8 @@ export interface FlowRunConsoleVM {
   evidence: FlowConsoleEvidenceVM[];
   exceptions: FlowConsoleExceptionVM[];
   route_backs: FlowConsoleRouteBackVM[];
+  /** Every move of the run, oldest first; absent from an older Station. */
+  transitions?: ReadonlyArray<{ gate_id?: string | null }>;
   next_action: string | null;
   report: { path: string | null } | null;
 }

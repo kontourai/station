@@ -21,6 +21,7 @@ import {
   WhenAutomationSteps,
 } from '../../components/AutomationStepList';
 import { useAutomationNewItemsEnabled } from '../../components/automationNewItems';
+import { AUTOMATION_TRIGGER_LABELS } from '../../components/automationTriggerLabels';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, Skeleton } from '../../components/state';
 import { errorText } from '../../utils/errorText';
@@ -35,7 +36,6 @@ import {
 } from './AutomationStreams';
 import {
   AUTOMATION_ACTION_LABELS,
-  AUTOMATION_TRIGGER_LABELS,
   automationApprovalWords,
   deliveryReasonWords,
 } from './automationReasons';

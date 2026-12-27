@@ -26,15 +26,20 @@ import { createEngineMcpOAuthResolver } from '../../services/plugins/engine-mcp-
 import { ToolServerCredentialStore } from '../../services/plugins/tool-server-credential-store.js';
 import { StationToolServerOAuthProvider } from '../../services/plugins/tool-server-oauth.js';
 
-const { mockForkSession, mockQuery, mockPlatform } = vi.hoisted(() => ({
-  mockForkSession: vi.fn(),
-  mockQuery: vi.fn(),
-  mockPlatform: vi.fn(() => 'linux'),
-}));
+const { mockForkSession, mockQuery, mockPlatform, ownHome } = vi.hoisted(
+  () => ({
+    mockForkSession: vi.fn(),
+    mockQuery: vi.fn(),
+    mockPlatform: vi.fn(() => 'linux'),
+    ownHome: { path: '' },
+  }),
+);
 
 vi.mock('node:os', async (original) => ({
   ...(await original<typeof import('node:os')>()),
   platform: () => mockPlatform(),
+  // Never the home of whoever runs this: what lies there decides the result.
+  homedir: () => ownHome.path,
 }));
 
 vi.mock('../adapters/claude-code-spawn.js', async (importOriginal) => {
@@ -311,6 +316,8 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
     workspace = join(root, 'workspace');
     mkdirSync(stationHome, { recursive: true });
     mkdirSync(workspace);
+    ownHome.path = join(root, 'person-home');
+    mkdirSync(ownHome.path);
     const shortBase = canonicalPath(makeShortDir('st'));
     shortBases.paths = [shortBase];
     mockPlatform.mockReturnValue('linux');

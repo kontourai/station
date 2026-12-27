@@ -21,6 +21,7 @@ import { StatusSummary } from '../../components/StatusSummary';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
+import { branchHeading } from '../../utils/branchLabel';
 import { errorText } from '../../utils/errorText';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import './TaskCodeReviewPanel.css';
@@ -238,9 +239,10 @@ export function TaskCodeReviewPanel({
             : null
         }
         current={
-          view.workspace.branch === 'HEAD'
+          view.workspace.versionControl ??
+          (view.workspace.branch === 'HEAD'
             ? 'Detached head'
-            : view.workspace.branch
+            : view.workspace.branch)
         }
         checkedAt={query.dataUpdatedAt}
       />
@@ -290,8 +292,12 @@ export function TaskCodeReviewPanel({
               <dd>{view.workspace.path ?? 'Unavailable'}</dd>
             </div>
             <div>
-              <dt>Branch</dt>
-              <dd>{view.workspace.branch ?? 'Unavailable'}</dd>
+              <dt>{branchHeading(view.workspace)}</dt>
+              <dd>
+                {view.workspace.versionControl ??
+                  view.workspace.branch ??
+                  'Unavailable'}
+              </dd>
             </div>
             <div>
               <dt>Head commit</dt>

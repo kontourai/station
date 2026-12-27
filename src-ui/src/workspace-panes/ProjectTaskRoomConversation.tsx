@@ -44,7 +44,7 @@ import {
 } from '../components/room/RoomConversation';
 import { RoomThreadSummary } from '../components/room/RoomThreadSummary';
 import { useMarkRoomRead } from '../components/room/useMarkRoomRead';
-import { roomDraftKey, useRoomDraft } from '../components/room/useRoomDraft';
+import { useRoomDraft } from '../components/room/useRoomDraft';
 import { useWritingOn } from '../components/room/useWritingOn';
 import { SplitPaneCompanion } from '../components/SplitPaneCompanion';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
@@ -52,7 +52,9 @@ import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { openChatsStore } from '../contexts/open-chats-store';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import { whenSendingAllowed } from '../lib/accessDoubt';
 import { messageProjectAgent } from '../lib/messageProjectAgent';
+import { usePersonalDraftKey } from '../lib/personalDraft';
 import { describeStationFailure } from '../utils/stationFailure';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
 import { TaskRoomAttachmentImages } from './TaskRoomAttachmentImages';
@@ -224,17 +226,16 @@ export function ProjectTaskRoomConversation({
       : undefined
     : localThread;
   // A thread's unsent reply survives leaving the Task and a reload; keyed by
-  // the reload partition (not the per-reload authority epoch), Task and
-  // Session so it never reaches another agent (#4810 review 1).
-  const [reply, setReply] = useRoomDraft(
-    roomDraftKey(
-      scope?.draftRecoveryKey ?? scope?.authorityKey,
-      scope?.apiBase,
-      taskId,
-      thread,
-      'task-thread',
-    ),
+  // its writer, the reload partition (not the per-reload authority epoch), Task
+  // and Session so it never reaches another person or agent (#4810 review 1).
+  const replyKey = usePersonalDraftKey(
+    scope?.draftRecoveryKey ?? scope?.authorityKey,
+    scope?.apiBase,
+    taskId,
+    thread,
+    'task-thread',
   );
+  const [reply, setReply] = useRoomDraft(replyKey);
 
   const replyAttachments = useTaskRoomAttachments(
     taskId,
@@ -319,6 +320,14 @@ export function ProjectTaskRoomConversation({
     readable ? { kind: 'task-room', taskId } : undefined,
     shownThrough,
   );
+  const mounted = useRef(true);
+  // Before `AccessDoubtGate` lifts the hold as it leaves.
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const followup = useMutation({
     mutationFn: async () => {
       if (!scope?.isCurrent() || !thread || !taskCreatedAt)
@@ -331,7 +340,10 @@ export function ProjectTaskRoomConversation({
           code: 'task_room_reply_refused',
         });
       }
-      if (!scope.isCurrent()) throw new Error('Task connection changed.');
+      await whenSendingAllowed();
+      // Gone with its page: somebody else may be here now.
+      if (!mounted.current || !scope.isCurrent())
+        throw new Error('Task connection changed.');
       replyOperation.current ??= randomCorrelationId();
       const result = await continueDelegatedTask(
         scope.apiBase,
@@ -395,6 +407,7 @@ export function ProjectTaskRoomConversation({
     !followup.isPending &&
     !uncertain;
   const writing = useWritingOn({
+    writer: replyKey,
     sending: followup.isPending,
     // An unclear reply stays in the box, read-only, and what follows joins it.
     held: false,

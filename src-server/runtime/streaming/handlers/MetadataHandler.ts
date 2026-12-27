@@ -134,7 +134,6 @@ export class MetadataHandler implements StreamHandler {
         });
         trace.getActiveSpan()?.addEvent('tool-call', {
           ...(chunk.toolName ? { 'tool.name': chunk.toolName } : {}),
-          'tool.call_id': chunk.toolCallId,
         });
         break;
       case 'tool-result':
@@ -163,7 +162,6 @@ export class MetadataHandler implements StreamHandler {
         });
         trace.getActiveSpan()?.addEvent('tool-result', {
           ...(chunk.toolName ? { 'tool.name': chunk.toolName } : {}),
-          'tool.call_id': chunk.toolCallId,
         });
         break;
       case 'reasoning-end': {

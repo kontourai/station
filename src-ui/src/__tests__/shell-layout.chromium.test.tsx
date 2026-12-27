@@ -8,7 +8,9 @@ import {
   assertNoImportsSurvive,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
+import { HomeGlyph, PlusGlyph } from '../components/icons/Glyph';
 import { NavRow } from '../components/NavRow';
+import { SIDEBAR_ICONS } from '../components/project-sidebar/nav-items';
 import { ProjectSidebarHeader } from '../components/project-sidebar/ProjectSidebarHeader';
 import { QuietRow } from '../components/project-sidebar/QuietRow';
 
@@ -47,14 +49,18 @@ const rows = renderToStaticMarkup(
       <QuietRow
         key={label}
         label={label}
-        icon={<svg />}
+        icon={label === 'Home' ? <HomeGlyph /> : <PlusGlyph />}
         current={false}
         collapsed={false}
         onSelect={() => {}}
         className={label === 'Home' ? '' : ' sidebar__quiet-new-chat'}
       />
     ))}
-    <NavRow className="sidebar__nav-btn" icon={<svg />} label="Chats" />
+    <NavRow
+      className="sidebar__nav-btn"
+      icon={SIDEBAR_ICONS.chats}
+      label="Chats"
+    />
   </>,
 );
 

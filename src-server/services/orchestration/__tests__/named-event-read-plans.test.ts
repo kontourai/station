@@ -85,13 +85,23 @@ function eventReadPlans(run: () => void, match: RegExp): string[] {
   }
 }
 
-test('opening a store looks up a projectless chat by method, not by walking its history', () => {
+test('a store looks up a projectless chat once, by method, not by walking its history', () => {
   store.close();
-  const plans = eventReadPlans(() => {
-    store = new EventStore(path);
-  }, /SELECT payload FROM orchestration_events[\s\S]*metadata\.projectSlug/);
+  // This chat is older than the note of how far old chats were looked at.
+  const older = new DatabaseSync(path);
+  older.exec('DELETE FROM orchestration_conversation_project_progress');
+  older.close();
+  const lookUps = () =>
+    eventReadPlans(() => {
+      store = new EventStore(path);
+    }, /SELECT payload FROM orchestration_events[\s\S]*metadata\.projectSlug/);
+  const plans = lookUps();
   expect(plans).toHaveLength(1);
   expect(plans[0]).toContain('(thread_id=? AND method=?');
+
+  // The next start knows the answer and doesn't ask again.
+  store.close();
+  expect(lookUps()).toEqual([]);
 });
 
 test('named event reads seek their methods and keep history order', () => {

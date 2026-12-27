@@ -101,6 +101,8 @@ describe('an engine that stops during startup', () => {
       stubEngine('kiro-cli', `${KIRO_SIGNED_OUT}\n`),
     );
     expect(await probeOnce(config)).toEqual({
+      // The code lets a screen offer the sign-in instead of an error.
+      code: 'engine-sign-in-required',
       message: `Kiro CLI stopped before it finished starting. It said: ${KIRO_SIGNED_OUT}`,
       phase: 'initialize',
     });

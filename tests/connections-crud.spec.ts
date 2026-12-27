@@ -1058,6 +1058,17 @@ test.describe('Connections CRUD', () => {
     await page.goBack();
     await expect(page).toHaveURL(/\/customize\/providers$/);
     await expect(row).toBeFocused();
+
+    // On a computer the way back is in the top bar, and takes the focus there.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await row.focus();
+    await row.press('Enter');
+    await expect(page).toHaveURL(/\/customize\/providers\/ollama-local$/);
+    await expect(
+      page
+        .locator('.app-toolbar__breadcrumb-link')
+        .filter({ hasText: /^Providers$/ }),
+    ).toBeFocused();
   });
 
   test('keeps the catalog behind explicit Add and checks a detected provider in one pane', async ({

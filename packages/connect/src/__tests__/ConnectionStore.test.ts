@@ -726,6 +726,80 @@ describe('ConnectionStore — stable environment profiles', () => {
     ).toEqual(['https://old.example.test', 'https://new.example.test']);
   });
 
+  describe('an address that answers', () => {
+    const OLD = 'https://old.example.test';
+    const NEW = 'https://new.example.test';
+    /** One Station with two addresses, `NEW` in use. */
+    function withTwoAddresses() {
+      const store = makeStore();
+      const { id } = store.add('Studio', OLD);
+      store.reconcileHandshake(id, handshake('environment-1'));
+      expect(store.addRoute(id, NEW)).toBe(true);
+      const known = store.getActive()!;
+      const idOf = (url: string) =>
+        known.endpoints.find((endpoint) => endpoint.url === url)!.id;
+      store.selectEndpoint(id, idOf(NEW));
+      return { store, id, idOf };
+    }
+    const inUse = (store: ConnectionStore) => store.getActive()?.url;
+
+    it('is evidence for itself, and never chosen by that alone', () => {
+      const { store, id, idOf } = withTwoAddresses();
+      store.recordEndpointFailure(id, 'timeout', 100);
+      const before = store.getActive()!;
+
+      store.recordEndpointSuccess(id, OLD, 200);
+
+      expect(store.getActive()).toEqual({
+        ...before,
+        endpoints: before.endpoints.map((endpoint) =>
+          endpoint.id === idOf(OLD)
+            ? { ...endpoint, verifiedAt: 200 }
+            : endpoint,
+        ),
+      });
+    });
+
+    it('is chosen by a search that began at the one still in use', () => {
+      const { store, id, idOf } = withTwoAddresses();
+      store.recordEndpointSuccess(
+        id,
+        OLD,
+        200,
+        undefined,
+        undefined,
+        idOf(NEW),
+      );
+      expect(store.getActive()).toMatchObject({
+        url: OLD,
+        selectedEndpointId: idOf(OLD),
+        lastSuccessAt: 200,
+      });
+    });
+
+    it.each(['selectEndpoint', 'selectAccessMethod'] as const)(
+      'is not chosen by a search from before the person chose another one (%s)',
+      (choose) => {
+        const { store, id, idOf } = withTwoAddresses();
+        const wanted = store.getActive()!.selectedAccessMethodId!;
+        store.selectEndpoint(id, idOf(OLD));
+        if (choose === 'selectEndpoint') store.selectEndpoint(id, idOf(NEW));
+        else store.selectAccessMethod(id, wanted);
+
+        store.recordEndpointSuccess(
+          id,
+          OLD,
+          200,
+          undefined,
+          undefined,
+          idOf(OLD),
+        );
+        expect(inUse(store)).toBe(NEW);
+        expect(store.getActive()?.selectedEndpointId).toBe(idOf(NEW));
+      },
+    );
+  });
+
   it('records selected endpoint success and redacted failure evidence', () => {
     const store = makeStore();
     const connection = store.add('Phone', 'https://station.example.test');

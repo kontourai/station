@@ -175,6 +175,8 @@ export interface SettingRowStatusProps {
    * page shows no reset affordance rather than one that does nothing.
    */
   onResetToInherited?: () => void;
+  /** False for a row whose own text already says all there is to know. */
+  showSource?: boolean;
 }
 
 export function SettingRowStatus({
@@ -187,6 +189,7 @@ export function SettingRowStatus({
   stationValue,
   pending,
   onResetToInherited,
+  showSource = true,
 }: SettingRowStatusProps) {
   const scopeLabel = scopeBadgeLabel(catalogScope, provenance, containerScope);
   const [showInheritance, setShowInheritance] = useState(false);
@@ -213,15 +216,17 @@ export function SettingRowStatus({
       )}
       <ManagedSettingBadge provenance={provenance} />
       <ProvenanceBadge provenance={provenance} />
-      <button
-        type="button"
-        className="setting-row-status__inheritance-trigger"
-        ref={inheritanceTrigger}
-        aria-label={`Where ${definition.label} comes from`}
-        onClick={() => setShowInheritance(true)}
-      >
-        <InfoGlyph />
-      </button>
+      {showSource && (
+        <button
+          type="button"
+          className="setting-row-status__inheritance-trigger"
+          ref={inheritanceTrigger}
+          aria-label={`Where ${definition.label} comes from`}
+          onClick={() => setShowInheritance(true)}
+        >
+          <InfoGlyph />
+        </button>
+      )}
       {showInheritance && (
         <Dialog
           title={`Where ${definition.label} comes from`}

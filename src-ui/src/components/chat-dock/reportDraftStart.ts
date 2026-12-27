@@ -129,6 +129,7 @@ export function reportDraftStart({
       if (!visible)
         showFirstNotice({
           sessionId,
+          startsChat: true,
           message: `Started “${title}”`,
           actions: [openChat],
         });

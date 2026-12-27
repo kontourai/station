@@ -108,6 +108,8 @@ describe('owned isolated Task search', () => {
     });
     const owned = graph.createPersonalSearchReader('station-a');
     readers.push(owned);
+    // Match runtime search: worker startup is outside the read deadline.
+    await owned.whenReady();
     const input = {
       taskId: task.id,
       projectId: 'alpha',

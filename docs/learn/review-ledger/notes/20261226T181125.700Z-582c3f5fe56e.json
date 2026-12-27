@@ -1,0 +1,59 @@
+{
+  "revision": "e6247ec4550556b0aa1d5d761ea3312e00cb0f28",
+
+  "notes": [
+    {"path":"docs/README.md","note":"A host can let the page start at the top of its pane instead of its middle; the canvas is then exactly the drawn page, so pointer mapping is the same. Walked on a phone and a desktop.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"A host can let the page start at the top of its pane instead of its middle; the canvas is then exactly the drawn page, so pointer mapping is the same. Walked on a phone and a desktop.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"A host can let the page start at the top of its pane instead of its middle; the canvas is then exactly the drawn page, so pointer mapping is the same. Walked on a phone and a desktop.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"A host can let the page start at the top of its pane instead of its middle; the canvas is then exactly the drawn page, so pointer mapping is the same. Walked on a phone and a desktop.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A host can let the page start at the top of its pane instead of its middle; the canvas is then exactly the drawn page, so pointer mapping is the same. Walked on a phone and a desktop.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"A host can let the page start at the top of its pane instead of its middle; the canvas is then exactly the drawn page, so pointer mapping is the same. Walked on a phone and a desktop.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"A host can let the page start at the top of its pane instead of its middle; the canvas is then exactly the drawn page, so pointer mapping is the same. Walked on a phone and a desktop.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/glossary.md","note":"A host can let the page start at the top of its pane instead of its middle; the canvas is then exactly the drawn page, so pointer mapping is the same. Walked on a phone and a desktop.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"A host can let the page start at the top of its pane instead of its middle; the canvas is then exactly the drawn page, so pointer mapping is the same. Walked on a phone and a desktop.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"A host can let the page start at the top of its pane instead of its middle; the canvas is then exactly the drawn page, so pointer mapping is the same. Walked on a phone and a desktop.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"A host can let the page start at the top of its pane instead of its middle; the canvas is then exactly the drawn page, so pointer mapping is the same. Walked on a phone and a desktop.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"A host can let the page start at the top of its pane instead of its middle; the canvas is then exactly the drawn page, so pointer mapping is the same. Walked on a phone and a desktop.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The page's own corners are round when it starts at the top of its pane.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.css"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The page's own corners are round when it starts at the top of its pane.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.css"]},
+
+    {"path":"docs/README.md","note":"Asks for the page at the top of the pane, and for a phone's shorter line about the chat that can use the Browser. Its controls and menus are unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Asks for the page at the top of the pane, and for a phone's shorter line about the chat that can use the Browser. Its controls and menus are unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Asks for the page at the top of the pane, and for a phone's shorter line about the chat that can use the Browser. Its controls and menus are unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Asks for the page at the top of the pane, and for a phone's shorter line about the chat that can use the Browser. Its controls and menus are unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Asks for the page at the top of the pane, and for a phone's shorter line about the chat that can use the Browser. Its controls and menus are unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/decisions/browser-viewport-is-shared-fit-is-per-viewer.md","note":"Asks for the page at the top of the pane, and for a phone's shorter line about the chat that can use the Browser. Its controls and menus are unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Asks for the page at the top of the pane, and for a phone's shorter line about the chat that can use the Browser. Its controls and menus are unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Asks for the page at the top of the pane, and for a phone's shorter line about the chat that can use the Browser. Its controls and menus are unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Asks for the page at the top of the pane, and for a phone's shorter line about the chat that can use the Browser. Its controls and menus are unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Asks for the page at the top of the pane, and for a phone's shorter line about the chat that can use the Browser. Its controls and menus are unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Asks for the page at the top of the pane, and for a phone's shorter line about the chat that can use the Browser. Its controls and menus are unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Asks for the page at the top of the pane, and for a phone's shorter line about the chat that can use the Browser. Its controls and menus are unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Styles for one line of words around a chat's name, whose cut leaves no gap before the quotation mark.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.css"]}
+  ]
+}

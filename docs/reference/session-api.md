@@ -474,7 +474,8 @@ record also lists the kinds of writes its profile grants (`writeGrants`), and
 says `network: 'restricted'` when the Station's
 [`confinedNetwork`](config.md#optional-fields) policy limited the started
 process to Station's egress broker (#4769). An absent field means the network
-was open. New starts fail when required confinement is unavailable, including
+was open. On Linux `leftOutFiles` says how many single files of a crowded home
+folder the session can't read. New starts fail when required confinement is unavailable, including
 when full access comes from a delegating session. Older records can describe a
 downgrade to Auto without a sandbox. In those records `fallback` names the reason
 (`confined-credential-unavailable`, `config-root-pinned`,
@@ -896,6 +897,16 @@ different engine, the request is refused with `409` and
 the message names the two engines. Absent, no expectation is stated. The fields
 are strict: nothing beside `kind` (and `connectionId` for a connection) is
 accepted, so it cannot carry an endpoint or credential.
+
+### While the agents are being read again
+
+After a sign-in or a changed setting Station reads its agents again, which takes a
+moment. A message or a continuation that arrives meanwhile waits for them and then
+goes out once; nothing is reserved or sent before that, so a caller that goes away
+during the wait has sent nothing. After about 25 seconds the request is refused with
+`code: "agents_refreshing"`. It can be sent again with the same `clientTurnId`.
+A follow-up the conversation holds keeps its place instead, and Station tries it again
+by itself.
 
 ### State the account you signed in to
 
@@ -2593,7 +2604,8 @@ connection's config home, or the global one); the adapter records that config
 home with the reference, so a profile session's transcript is read from its
 own profile. Codex writes each child thread to its own rollout file under the
 `CODEX_HOME` the session's app-server ran with,
-`sessions/YYYY/MM/DD/rollout-*-<thread id>.jsonl`; the reference names the
+`sessions/YYYY/MM/DD/rollout-*-<thread id>.jsonl`, and later compresses an
+idle one to `.jsonl.zst`, which reads the same; the reference names the
 thread id and that home, the server looks only in the day directories the
 id's own time names (then the most recent 31), and refuses a file whose first
 `session_meta` record names another thread. Symbolic links below either home
@@ -2915,12 +2927,33 @@ the two that used to be reachable only from `/review-queue`:
 - `kind: 'proposed-change'` — one pending proposed change, derived from
   `status: 'pending'` on the proposed-change store. Its `source.proposedChangeId`
   is what the existing `POST /api/proposed-changes/:id/approve|reject` routes
-  act on; the projection itself decides nothing.
+  act on; the projection itself decides nothing. Each change is approved on its
+  own: `POST /api/proposed-changes/bulk/reject` rejects several at once, and no
+  address approves several.
 - `kind: 'gate-review'` — one Survey/Flow gate review session with items awaiting
   a recorded decision, derived from `pendingDecisions > 0` on the same aggregate
   `GET /api/survey-flow-reviews` serves. It carries no decision affordance:
   continuation runs through the review workbench
   (`POST /api/projects/:slug/flow/runs/:runId/reviews/continue`).
+
+`kind: 'gate-exception'` also covers a Flow run no chat is bound to. Station
+reads the runs in each Project's folder and projects one item for every gate
+that is out of attempts and has no accepted exception. Such an item has no
+`source.threadId`. A caller is sent it only when it may read the Project and is
+a person whom the run's exception route admits; the item then carries
+`viewerCanAccept: true`. Project members, agents, paired Stations, unknown
+callers and hosted tenant reads are sent none. A run does not record who started
+it, so that person is not told apart. `step`, `run` and `missing` carry the
+definition's own words, and `stoppedAt` says when the last attempt failed. A
+decision made through this Station shows on the next read, one made by another
+tool within ten seconds.
+
+After `POST /api/projects/:slug/flow/runs/:runId/exception`, Station checks that
+one gate, so that the exception counts and the run goes on. If the check fails,
+the exception stands, and for a day Station tries again whenever it reads the
+runs. It doesn't check a run for which another tool accepted the exception. Such
+a run, and an older one, goes on when it is next evaluated
+(`POST .../runs/:runId/evaluate`).
 
 `pendingDecisions` is counted by the review service. It is not
 `summary.unresolved`: an escalated or resolved item can still lack a decision

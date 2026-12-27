@@ -14,6 +14,7 @@ import { outboundStationIdentity } from '../connections/station-state';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { setStreamConnectionState } from '../hooks/orchestration/streamConnectionState';
+import { raiseAccessDoubt, settleAccessDoubt } from '../lib/accessDoubt';
 import {
   _resetOutboundQueueChangeChannel,
   _resetOutboundQueueStorage,
@@ -1299,6 +1300,59 @@ describe('useOutboundQueueFlush', () => {
         providerOptions: { effort: 'high', fastMode: true },
       },
     });
+  });
+
+  it('a refusal for somebody else stops the pass, and every kept message goes once its writer is back', async () => {
+    let stored: unknown;
+    _setOutboundQueueStorage({
+      getItem: async () => stored,
+      setItem: async (_key, value) => {
+        stored = value;
+      },
+      updateItem: async (_key, updater) => {
+        stored = updater(stored);
+      },
+    });
+    for (const chat of ['1', '2'])
+      await outboundDispatch.enqueue({
+        clientTurnId: `kept-${chat}`,
+        sessionId: `session-${chat}`,
+        agentSlug: 'codex',
+        content: `words ${chat}`,
+      });
+    sendMessage.mockImplementationOnce(async () => {
+      raiseAccessDoubt();
+      return { kind: 'deferred' };
+    });
+    sendMessage.mockImplementation(async (...args: unknown[]) => ({
+      kind: 'accepted',
+      providerTurnId: `turn-${String(args[6])}`,
+    }));
+    try {
+      renderHook(() => useOutboundQueueFlush('http://api.test'));
+      await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+      await act(
+        () =>
+          new Promise((resolve) =>
+            setTimeout(resolve, OUTBOUND_DEFER_RETRY_MS + 500),
+          ),
+      );
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+      expect(
+        (await outboundDispatch.snapshot()).map(({ status }) => status),
+      ).toEqual(['pending', 'pending']);
+    } finally {
+      act(() => settleAccessDoubt(''));
+    }
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(3), {
+      timeout: 5_000,
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(sendMessage.mock.calls.map((args) => args[6])).toEqual([
+      'kept-1',
+      'kept-1',
+      'kept-2',
+    ]);
   });
 
   it('sends a waiting row once its chat becomes writable, after the pass that deferred it', async () => {

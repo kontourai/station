@@ -86,6 +86,7 @@ import { registerToolServerOAuthCapability } from '../../services/plugins/tool-s
 import { sharedUntrustedContentLedger } from '../../services/plugins/untrusted-content-policy.js';
 import { UntrustedConversationMarks } from '../../services/plugins/untrusted-conversation-marks.js';
 import { deriveWorkspaceHomeRoleStatus } from '../../services/plugins/workspace-home-role-service.js';
+import { KeepAwake } from '../../services/power/keep-awake.js';
 import { ProjectManifestStore } from '../../services/projects/project-manifest-store.js';
 import { createProjectMembershipRuntime } from '../../services/projects/project-membership-runtime.js';
 import { createProjectNativeToolLoader } from '../../services/projects/project-native-tools.js';
@@ -700,6 +701,7 @@ import {
   stationKnowledgeRuntimeIdentity,
 } from './station-control-runtime-env.js';
 import { startStoreIntegrityVerification } from './store-integrity-verification.js';
+import { bootProgress } from './supervisor-link.js';
 
 interface PersistedAgentActivationTransaction {
   preparationState: RuntimeAgentPreparationState;
@@ -1031,6 +1033,7 @@ export class StationRuntime {
   private readonly sessionExitFinalizations = new Set<Promise<void>>();
   private readonly assignmentClaimUpdates = new Set<Promise<void>>();
   private schedulerService?: SchedulerService;
+  private keepAwake?: KeepAwake;
   private kitLifecycleReady: Promise<void> = Promise.resolve();
   private notificationService?: NotificationService;
   private projectTaskRoomRuntime?: ProjectTaskRoomRuntime;
@@ -2245,6 +2248,7 @@ export class StationRuntime {
       this.eventLogPath = `${projectHomeDir}/monitoring`;
       this.environmentSecurityService = new EnvironmentSecurityService({
         homeDir: projectHomeDir,
+        soleStation: true,
         // #4519: without `remote` in `limits.clients`, only this machine's
         // home-possession credentials are issued or accepted.
         localClientsOnly: !managedPolicyAllowsRemoteClients(
@@ -2326,6 +2330,8 @@ export class StationRuntime {
         () => stationKnowledgeRuntimeIdentity(this.port),
       );
       this.orchestrationDatabasePath = orchestrationDatabasePath;
+      // An update of a large history runs in one go, so it can't count.
+      bootProgress('opening-data', { limitMs: 15 * 60_000 });
       this.orchestrationEventStore = openedEventStore = new EventStore(
         orchestrationDatabasePath,
       );
@@ -2671,6 +2677,7 @@ export class StationRuntime {
       });
       const services = createRuntimeServiceBundle({
         projectHomeDir,
+        tasks: () => this.taskGraphService.listTasks(),
         port: this.port,
         host: this.host,
         logger: this.logger,
@@ -4843,6 +4850,7 @@ export class StationRuntime {
   }
 
   private applyPersistedNetworkConfiguration(config: AppConfig): void {
+    this.keepAwake?.configure(config);
     void lanListenersFor(this.configLoader).configure(config);
     void lanDiscoveryFor(this.configLoader).configure(config);
     this.usageTelemetry?.reconfigure(config, true);
@@ -5746,6 +5754,7 @@ export class StationRuntime {
                 this.projectService,
                 this.repositoryAcquisitions,
               ),
+              (slug) => this.projectService.completeProject(slug),
             ),
           validateProjectTools: async (slug, spec, input) => {
             this.assertAgentMayWork(slug);
@@ -6275,6 +6284,7 @@ export class StationRuntime {
           },
         }),
       );
+      bootProgress('earlier-work', { limitMs: 10 * 60_000 });
       await this.kitLifecycleReady;
     } catch (error) {
       return await this.cleanupFailedInitialization(error);
@@ -6428,6 +6438,10 @@ export class StationRuntime {
       }
     };
 
+    // First, as in shutdown(). A retry builds its own: this one counts the
+    // automations of the scheduler that goes away below.
+    await attempt(() => this.keepAwake?.stop());
+    this.keepAwake = undefined;
     this.failedInitializationOrchestration = this.orchestrationService;
     await attempt(() => this.orchestrationService?.shutdown());
     await attempt(() => this.retireFailedSearch());
@@ -6812,6 +6826,14 @@ export class StationRuntime {
       transcripts: this.orchestrationService,
     });
     if (this.searchAdmissionStopped) this.runtimeSearch.stop();
+    // A hosted deployment's machine is not its tenants' to keep awake.
+    if (!isHostedTenantExecutionRequired() && !this.keepAwake) {
+      this.keepAwake = new KeepAwake({ logger: this.logger });
+      this.keepAwake.configure(this.appConfig);
+      this.keepAwake.watch('chats', () =>
+        this.orchestrationService.countWorkingSessions(),
+      );
+    }
     const localMedia = composeLocalMedia(this.configLoader.getProjectHomeDir());
     const {
       schedulerService,
@@ -6926,6 +6948,7 @@ export class StationRuntime {
       delegationAttemptClaims: this.delegationAttemptClaims,
       orchestrationService: this.orchestrationService,
       resourcePosture: this.resourcePosture,
+      keepAwake: this.keepAwake,
       nativeForkStoredReadBinder: this.nativeForkStoredReadBinder,
       orchestrationEventStore: this.orchestrationEventStore,
       operationalEventPublisher: this.operationalEventPublisher,
@@ -7001,6 +7024,8 @@ export class StationRuntime {
         this.describePluginAgentEngineChoice(),
     });
     this.schedulerService = schedulerService;
+    this.keepAwake?.watch('automations', () => schedulerService.countRunning());
+    this.keepAwake?.start();
     this.notificationService = notificationService;
     this.kitLifecycleReady = kitLifecycleReady;
     this.projectTaskRoomRuntime = projectTaskRoomRuntime;
@@ -7764,6 +7789,7 @@ export class StationRuntime {
   }
 
   private async runShutdown(): Promise<void> {
+    this.keepAwake?.stop();
     this.stopWorktreeSizes?.();
     this.stopWorktreeSizes = undefined;
     this.stopConversationTitleGeneration?.();

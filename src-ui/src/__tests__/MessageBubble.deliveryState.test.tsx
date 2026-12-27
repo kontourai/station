@@ -350,7 +350,14 @@ describe('MessageBubble delivery state', () => {
     expectLine(bubble, 'May have reached the agent');
     expect(within(bubble).queryByRole('button', { name: 'Retry' })).toBeNull();
     fireEvent.click(within(bubble).getByRole('button', { name: 'Check' }));
-    await waitFor(() => expect(recheckOutboundTurn).toHaveBeenCalledWith(KEY));
+    // A person pressed it, so it doesn't count as asked by itself.
+    await waitFor(() =>
+      expect(recheckOutboundTurn).toHaveBeenCalledWith(
+        KEY,
+        undefined,
+        undefined,
+      ),
+    );
     // An informational result is polite, never an alert.
     const result = await within(bubble).findByText(
       'Station still can’t confirm it.',

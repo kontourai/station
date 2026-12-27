@@ -1553,6 +1553,12 @@ describe('knowledge-index routes', () => {
         namespace,
       );
       mkdirSync(join(knowledgeDir, 'files'), { recursive: true });
+      // An old Station has the Project's record beside its documents. Without
+      // one the Project was deleted, and nothing of it is moved.
+      writeFileSync(
+        join(dataDir, 'projects', projectSlug, 'project.json'),
+        JSON.stringify({ id: `id-${projectSlug}`, slug: projectSlug }),
+      );
       writeFileSync(
         join(knowledgeDir, 'metadata.json'),
         JSON.stringify([

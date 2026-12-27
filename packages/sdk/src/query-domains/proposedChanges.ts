@@ -66,12 +66,6 @@ export async function rejectProposedChange(input: {
   );
 }
 
-export async function bulkApproveProposedChanges(
-  input: ProposedChangeBulkDecisionInput,
-): Promise<ProposedChange[]> {
-  return requestProposedChanges('/api/proposed-changes/bulk/approve', input);
-}
-
 export async function bulkRejectProposedChanges(
   input: ProposedChangeBulkDecisionInput,
 ): Promise<ProposedChange[]> {
@@ -126,12 +120,6 @@ export function useApproveProposedChangeMutation() {
 
 export function useRejectProposedChangeMutation() {
   return useApiMutation(rejectProposedChange, {
-    invalidateKeys: PROPOSED_CHANGE_INVALIDATE_KEYS,
-  });
-}
-
-export function useBulkApproveProposedChangesMutation() {
-  return useApiMutation(bulkApproveProposedChanges, {
     invalidateKeys: PROPOSED_CHANGE_INVALIDATE_KEYS,
   });
 }

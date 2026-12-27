@@ -374,6 +374,8 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // Confirmed against the desktop admission route in feature-previews.ts
         // (`=== true`) — absent is off.
         'desktopNearbyDiscovery',
+        // Confirmed against `KeepAwake.configure` (`!== false`): absent is on.
+        'keepAwakeWhileAgentsWork',
         'knowledgeStores',
         'lanDiscoveryEnabled',
         // #6048: confirmed against `LanListeners.configure` (`=== true`) —

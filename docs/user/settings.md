@@ -397,18 +397,27 @@ Stations with Project sharing and separate deployment sign-in disabled.
     and the messages in the Project's channels, also those other people wrote.
     With its settings go tool choices, agent teams, S3 connections, sign-ins made
     for this Project only, its Discord access and open invitations.
-  - Stays: Tasks with their files and recordings, chats, agents, registered knowledge libraries, the checkout,
-    pushed branches and pull requests. They're work and settings you may still
+  - Stays: Tasks with their files and recordings, chats, agents, registered knowledge libraries, and the
+    repository with its branches and pull requests. If the Project works in a folder without a repository, the
+    folder and its files stay. They're work and settings you may still
     need. Find the Tasks with Search; they stay linked to their pull requests.
-    Their files, plan, screenshots and recordings stay stored, but the app
-    shows them only while the Project exists; without it, only title and status.
+    Their files, plan, screenshots, recordings and requests to agents stay
+    stored, but the app shows them only while the Project exists; without it,
+    only title and status. A request that was on its way starts no agent.
     - A chat that began when an agent was asked in a channel keeps what was
       said there. Every chat also keeps what it started with: the Project's
       instructions and the titles of its memory notes at that time.
+    - Copies that Station keeps after a failed update hold all of its older
+      data, so they can still contain the Project. The question says so while
+      there are some. Station never deletes them by itself: **Updates** shows
+      where they are, and [the command line](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#settle-a-failed-update) can delete
+      them. A copy that had to stay with the install, in
+      `runtime/kept-update-backups/`, is not mentioned in the question.
     - An agent still says which Project it came from. If it was suspended, it
       stays suspended, so that it doesn't start working again by itself.
     - A copy of the channels on another Station stays there.
-  - Stops: running chats, and other people's access to the Project.
+  - Stops: running chats, automations and schedules that work in it, and other
+    people's access to the Project.
 
   If a chat is still running after 10 seconds, Station keeps the Project and
   its schedules on hold. Try **Delete** again when the chat stops. A Project
@@ -421,6 +430,12 @@ Stations with Project sharing and separate deployment sign-in disabled.
 
   If Station can't clear everything at once, for example because a file is in
   use, it says so and keeps trying by itself.
+
+  A new Project with the name of a deleted one starts empty. While something of
+  the old one is still there, such as a Task or a chat, the new one gets another
+  short name, for example `pier-2`. You see it only in addresses and on the
+  command line. If Station can't read one of its files, the short name ends in
+  random letters instead; Station's log says which file.
 
 **Schedules** lists the Project's own automations while **Project schedules**
 is on in **Settings → Agent runs** (off by default; only the Station operator
@@ -1312,6 +1327,33 @@ microphone opens a menu first: choose **Dictate**. The command
 See [local speech](https://github.com/kontourai/station/blob/main/docs/guides/local-speech.md)
 for requirements, limits and error recovery.
 
+### Keep this computer awake
+
+**Settings → General → Agent runs → Keep this computer awake while agents
+work** is on by default. The computer Station runs on then does not go to sleep
+from being idle while something runs: a chat that is replying, an agent's
+background task or child agent, or an automation. About 30 seconds after the
+last of them ends, it may sleep again. An open chat, one that waits for your
+answer, and an open terminal don't count. Work that runs on another Station
+keeps that Station's computer awake, not this one.
+
+The line under the switch says what is going on, such as **Awake now: 2 chats
+are working.**
+
+Only sleep from being idle is held off. The screen can turn off, and closing a
+laptop's lid or choosing Sleep works as always. On battery, Station does this
+only above 20% charge: at 20% it lets go, also in the middle of a run, and it
+starts again when the charger is connected. It never wakes a sleeping computer;
+see [Automations](automations.md).
+
+| System | How | Limits |
+| --- | --- | --- |
+| macOS | `caffeinate`, listed by `pmset -g assertions` | |
+| Windows | A system request held by a hidden Windows PowerShell | An organization's rules can block it. On battery, laptops with Modern Standby still sleep 5 minutes after their own sleep time. |
+| Linux | `systemd-inhibit --what=idle`, listed by `systemd-inhibit --list` | Needs systemd's login service, so most containers can't. A desktop with its own sleep timer, such as GNOME, may still sleep; turn that timer off there. |
+
+When Station ends in any way, a crash included, the request ends with it.
+
 ## Work sent to other Stations
 
 The **Inbox** shows the outcome of standalone tasks sent to another Station.
@@ -1344,7 +1386,7 @@ removed, or kept for a stated reason
 | `visual-assistance` | Visual assistance | [Ask about a screen](https://github.com/kontourai/station/blob/main/docs/guides/visual-assistance.md), get a pointer or prepare a chat draft. | Off by default. Ask and Guide send the pictures and question to the Station model and may use credits. Draft adds attachments for review before Send. |
 | `walkthroughs` | Walkthroughs | Imports narrated recordings and enables Task-bound Browser and Device clips. | One-time consented media/speech tool download; CPU use; recordings may contain private information. |
 | `standing-agents` | Orbit | Give recurring work a name, a dedicated chat, notes, routines and a patch that shows recent runs. | Starting the home chat and running routines can use model credits. New routines start paused. Turning the preview off prevents new routine turns and keeps your settings and chats. |
-| `learning-lifecycle-review` | Learning lifecycle review | Shows evidence, decisions, active guidance, effects and retirement in Project Sources. | Personal POSIX hosts only. Owner-reviewed activation can change future Task context; it does not install or deploy a Skill. |
+| `learning-lifecycle-review` | Learning lifecycle review | Shows evidence, decisions, active guidance, effects and retirement in Project Sources. | Lessons need a personal Station on Mac or Linux; on Windows this preview isn't listed. Owner-reviewed activation can change future Task context; it does not install or deploy a Skill. |
 | `pane-apps` | Plugin apps | Adds **Add to my apps** to an installed plugin's layout, and to its pane that needs no project, in **Apps › Library**, and **Where it goes** to the install review. The app becomes your own: a row under Apps in the sidebar that opens it. | Off by default. Adds one personal Board per layout or pane, only for you; adding it again opens the same one. Plugin visibility still applies. Turning it off hides the actions; apps you added stay. While it is on, removing a plugin also removes the apps you added from its panes and have not changed. |
 | `apps-library` | Apps library | Adds a searchable launcher for your personal Boards and plugin layouts, with name, icon and description editing. | Uses existing personal-layout permissions; does not install plugins or grant access. |
 | `task-capabilities` | Task capabilities | Adds a capability and evidence path to Task Details, with searchable Project tool setup. | Opening tool inspection reads configured catalogs and may contact their providers. It starts no Agent and changes no tools or permissions. |

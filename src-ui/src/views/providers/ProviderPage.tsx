@@ -22,6 +22,7 @@ import { PageFrameActions } from '../../components/page-frame';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty } from '../../components/state';
 import { Tag } from '../../components/Tag';
+import { modelOptionLabel } from '../../utils/modelCapabilities';
 import { modelProviderDisplayLabel } from '../../utils/modelProviderDisplay';
 import { useCustomizeDetailHeader } from '../CustomizeSectionFrame';
 import {
@@ -186,8 +187,8 @@ function ProviderModels({ provider }: { provider: ProviderConnection }) {
         <ul className="provider-page__models">
           {options.map((model) => (
             <li key={model.id}>
-              <span>{model.name || model.id}</span>
-              {model.name && model.name !== model.id && (
+              <span>{modelOptionLabel(model)}</span>
+              {modelOptionLabel(model) !== model.id && (
                 <code className="provider-page__model-id">{model.id}</code>
               )}
             </li>

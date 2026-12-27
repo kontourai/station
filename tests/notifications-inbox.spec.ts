@@ -737,7 +737,10 @@ for (const width of [1440, 390]) {
         await inboxTab(page, 'All').click();
         const updates = await openInboxRow(page, 'Weekly summary');
         await expect(
-          updates.getByRole('link', { name: 'Sign in to Codex' }),
+          updates.getByRole('button', {
+            name: 'Sign in to Codex',
+            exact: true,
+          }),
         ).toBeVisible();
         await backToInboxList(page);
         const delivery = await openInboxRow(page, 'Report outline');
@@ -766,8 +769,9 @@ for (const width of [1440, 390]) {
         await capture(page, testInfo, `inbox-undo-${width}-${theme}`);
         await undo.click();
         await expect(
-          (await openInboxRow(page, 'Weekly summary')).getByRole('link', {
+          (await openInboxRow(page, 'Weekly summary')).getByRole('button', {
             name: 'Sign in to Codex',
+            exact: true,
           }),
         ).toBeVisible();
 
@@ -783,7 +787,7 @@ for (const width of [1440, 390]) {
           .first()
           .click();
         await expect(
-          bell.getByRole('link', { name: 'Sign in to Codex' }),
+          bell.getByRole('button', { name: 'Sign in to Codex', exact: true }),
         ).toBeVisible();
       });
 

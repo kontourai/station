@@ -15,6 +15,7 @@ import type {
   WorkspaceTarget,
 } from '@kontourai/station-contracts/execution-target';
 import {
+  AGENTS_REFRESHING_CODE,
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
   EXECUTION_RESOLUTION_RECEIPT_SCHEMA_VERSION,
@@ -65,6 +66,8 @@ export class UnavailableAgentProviderAmbiguousError extends Error {
 }
 
 export class AgentCatalogRefreshingError extends Error {
+  readonly code = AGENTS_REFRESHING_CODE;
+
   constructor() {
     super(CATALOG_REFRESHING_REASON);
   }

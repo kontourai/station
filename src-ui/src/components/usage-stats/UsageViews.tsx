@@ -37,7 +37,7 @@ import {
   type UsageGroup,
   type UsageMeasure,
   type UsageViewDefinition,
-  usageGroupLabel,
+  usageGroupLabels,
   usageMeasures,
   usagePresets,
   usageRowCost,
@@ -408,6 +408,7 @@ function UsageViewResults({
     );
 
   const grouping = groupLabels[config.groupBy];
+  const labelOf = usageGroupLabels(data.rows, config.groupBy);
   const isSplit = config.splitBy && config.groupBy !== 'provider';
   const split =
     isSplit && !providerSplit.error ? (providerSplit.data ?? []) : [];
@@ -495,7 +496,7 @@ function UsageViewResults({
           rowKey={({ row, part }) => JSON.stringify([row.key, part.provider])}
           heading={{
             label: grouping,
-            cell: ({ row }) => usageGroupLabel(row, config.groupBy),
+            cell: ({ row }) => labelOf(row),
           }}
           columns={[
             {
@@ -562,7 +563,7 @@ function UsageViewResults({
                   value;
               return {
                 key: row.key,
-                label: usageGroupLabel(row, config.groupBy),
+                label: labelOf(row),
                 value,
                 measurement: text(row),
                 detail: [

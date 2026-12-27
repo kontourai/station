@@ -19,6 +19,7 @@ import {
 } from '../contexts/MonitoringContext';
 import { useCopyToClipboardToast } from '../hooks/useCopyToClipboardToast';
 import { useSearchAutocomplete } from '../hooks/useSearchAutocomplete';
+import { modelDisplayLabel } from '../utils/modelCapabilities';
 import { MonitoringViewBoundary } from './MonitoringErrorBoundary';
 import { MonitoringLogControls } from './MonitoringLogControls';
 import { MonitoringTimeControls } from './MonitoringTimeControls';
@@ -420,9 +421,7 @@ function MonitoringView() {
                 onAgentClick={handleAgentClick}
                 onConversationClick={handleConversationClick}
                 resolveModelName={(modelId) =>
-                  models.find((model) => model.id === modelId)?.name ||
-                  modelId ||
-                  'N/A'
+                  modelId ? modelDisplayLabel(modelId, models) : 'N/A'
                 }
               />
 

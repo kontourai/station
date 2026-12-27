@@ -131,11 +131,16 @@ interface ConnectionsContextType {
   credentialAuthorityGeneration: (id: string) => number;
   commitEndpointCandidate: (id: string) => SavedConnection | null;
   failEndpointCandidate: (id: string) => void;
+  /**
+   * An address answered. It changes which one is in use only for a search that
+   * began at `searchedFrom`, while that is still the one in use.
+   */
   recordEndpointSuccess: (
     id: string,
     url: string,
     at?: number,
     bootId?: string,
+    searchedFrom?: string,
   ) => void;
   recordBrokerRouteSuccess: (id: string, at?: number, bootId?: string) => void;
   /**
@@ -627,8 +632,15 @@ export function ConnectionsProvider({
       commitEndpointCandidate: (id) =>
         resolvedStore.commitEndpointCandidate(id),
       failEndpointCandidate: (id) => resolvedStore.failEndpointCandidate(id),
-      recordEndpointSuccess: (id, url, at, bootId) =>
-        resolvedStore.recordEndpointSuccess(id, url, at, bootId),
+      recordEndpointSuccess: (id, url, at, bootId, searchedFrom) =>
+        resolvedStore.recordEndpointSuccess(
+          id,
+          url,
+          at,
+          bootId,
+          undefined,
+          searchedFrom,
+        ),
       recordBrokerRouteSuccess: (id, at, bootId) =>
         resolvedStore.recordBrokerRouteSuccess(id, at, bootId),
       captureRequestAuthority,

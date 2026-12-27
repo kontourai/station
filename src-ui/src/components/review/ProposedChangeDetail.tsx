@@ -2,6 +2,7 @@ import type {
   ProposedChange,
   ProposedChangeType,
 } from '@kontourai/station-contracts/proposed-change';
+import { useEffect, useRef } from 'react';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { Button } from '../Button';
@@ -32,21 +33,34 @@ export function ProposedChangeDetail({
   change,
   projectName,
   pending,
+  focused = false,
   onApprove,
   onReject,
 }: {
   projectName?: string;
   change: ProposedChange;
   pending: boolean;
+  /** Opened by Station after a decision: read from the top, not the button. */
+  focused?: boolean;
   onApprove: () => void;
   onReject: () => void;
 }) {
   useDecisionSurface('proposed-change');
+  const detail = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (focused) detail.current?.focus();
+  }, [focused]);
   const now = useCoarseNow();
   const before = change.baseSnapshot?.content ?? null;
   const after = change.proposedSnapshot?.content ?? null;
   return (
-    <section className="review-queue-detail" data-testid="review-queue-detail">
+    <section
+      ref={detail}
+      tabIndex={-1}
+      aria-label={change.path}
+      className="review-queue-detail"
+      data-testid="review-queue-detail"
+    >
       <header className="review-queue-detail__header">
         <div>
           <h3>{change.path}</h3>

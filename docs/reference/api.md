@@ -586,7 +586,8 @@ default, then the Station's, without the Project layer; the composer shows the
 same.
 
 "Last used" is what a successful start recorded
-(`<home>/project-chat-last-used.json`, per Project id and person); a failed
+(`<home>/project-chat-last-used.json`, per Project id and person: the Agent, its
+model and the approval mode); a failed
 start records nothing. Only a person's own interactive chat records or
 inherits it: the `/chat` route marks a request as one unless it may be an
 agent's, comes from a paired Station's delegation credential, carries a
@@ -599,7 +600,8 @@ that would exceed its 512 KiB bound drops the oldest entries first.
 
 `GET /api/projects/:slug/chat-defaults` returns the caller's
 `ProjectChatDefaultsView`: both selections, the recorded models (newest first,
-one per Agent), the recorded approval mode, and `approvalMode.resolved`, the
+one per Agent), `lastAgent` (the Agent they last started a chat with there, so
+every device offers the same one), the recorded approval mode, and `approvalMode.resolved`, the
 Project layer resolved for the caller, with `fallback: 'no-history'` or
 `'full-access-not-granted'` when `last-used` could not supply it. A shared
 member admitted to the Project reads it too, with only their own values,
@@ -612,10 +614,11 @@ approval even without a cached answer.
 
 For Projects that resolve to worktree mode, `worktreeBase` is `commit` when
 HEAD resolves to a commit and `no-commits` when it does not, as with a new
-repository or an orphan branch. `unchecked` covers a folder without a
+repository or an orphan branch. `jj` means the repository is worked with jj,
+where a Git worktree would have no `.jj`. `unchecked` covers a folder without a
 repository, a read that is refused or fails, a busy repository, and a read
 that reaches its deadline. Shared workspace mode and shared member reads
-omit the field. The composer blocks Start on `no-commits` when the draft runs
+omit the field. The composer blocks Start on `no-commits` and `jj` when the draft runs
 on this Station and rechecks while the blocked composer is visible.
 
 An eligible local Project read also returns `workspaceChoice` with the effective `defaultMode`, the managed
@@ -681,7 +684,11 @@ many of them other people wrote, the chats that began when an agent was asked
 in a channel (they stay, and are part of the chat count), and the people who
 lose access. It names copies on other Stations, which can't be deleted from
 here. `workRecords` says whether there are reviews, proposed changes or Factory
-runs, `keeps.checkout` whether there is a checkout, and `guests` lists folders of
+runs. `keeps.checkout` is `repository`, `folder` for a folder without one, or
+`false`. `keeps.schedules` is how many schedules work in the Project without
+belonging to it. `keeps.olderCopies` says whether a failed update left copies of
+older data that can still contain the Project: `in-updates` when Updates shows
+the asker where they are, `somewhere` when it doesn't, or `false`. `guests` lists folders of
 something else inside the Project's own. Documents of a category kept in a
 repository or a chosen folder stay and are not counted, unless their only text is
 in the search index, which goes. A count that can't be
@@ -922,6 +929,29 @@ and `open_factory_unavailable` (503). Runs are stored in
 `@kontourai/station-contracts/open-factory-run`; the operator journey is in
 [Factory runs](../user/settings.md#factory-runs-rehearsal).
 
+## Project short names
+
+`POST /api/projects` takes an optional `slug`, the Project's short name. Without
+one, Station makes it from the name and takes the next free one, such as
+`pier-2`. With `slugFromName: true` a given `slug` is treated the same way,
+except that a living Project with it still answers 409. Otherwise a `slug` that is
+used answers 409 with `{ takenSlug, suggestedSlug }`.
+
+A short name is used while a Project has it, or while something that stayed after
+a Project's deletion names it: Tasks, chats, agents, automations, webhooks,
+schedules that work in it, rules, proposed changes, reviews, or files in the work
+folder Station made for it. Upper and lower case are the same. The refusal doesn't
+say what uses it.
+
+If one of these places can't be read, no name is known to be free. A name made
+from the Project's name then ends in random letters, and a given `slug` answers
+409 with the code `project_short_name_unknown`. Station's log says what can't be
+read.
+
+`POST /api/projects/attach` refuses in the same way. A setup bundle reports a
+conflict instead; with `takeBack: true` it brings the Project back under its old
+short name, with everything that still names it.
+
 ## Durable Project creation
 
 `POST /api/projects` optionally accepts a UUID `creationRequestId` alongside an
@@ -953,6 +983,30 @@ in the first request, Station removes the empty workspace folder the attempt mad
 and then the request. It never removes a folder that was there before or that has
 something in it. The request then reads as absent (404): nothing was made, and
 the same UUID can be sent again.
+
+A Project appears with its portable identity (`manifest.json`) in one step. A
+requested Project without one, left by an earlier Station that was stopped
+between its two files, gets it at the next start.
+`POST /api/projects/:slug/identity/prepare` does the same on request; the app
+sends it once by itself when someone opens the channels of a Project without one.
+
+An identity is written once and for good, so Station doesn't guess it. At a
+start it logs why and leaves the Project as it is. `prepare`, and turning on
+sharing, answer 409 with code `project_setup_unfinished`, write nothing, and
+name what is in the way in `details.obstacle`:
+
+| `obstacle` | What it means | What a person can do |
+| --- | --- | --- |
+| `folder_missing` | The Project's folder is not there | Put it back, or choose another folder in the Project's settings |
+| `source_repository_missing` | A source is anchored to a repository other than the one in the Project's folder | Choose the folder with that repository |
+| `origin_unclear` | The repository has several remotes and none is called `origin` | Rename the one to use to `origin` |
+| `git_missing` | The folder holds a repository, and Git isn't installed on the computer Station runs on | Install Git |
+| `repository_unreadable` | Git gave no answer for the repository in the folder | Make Git work there |
+
+A folder without a repository needs no Git. When Git takes too long, the answer
+is `repository_unreadable` for any folder, and the next try settles it.
+
+The answer names no path of this computer; the log has the details.
 
 An `uncertain` request without the mark, saved by an older Station, may name a
 Project that was deleted since, so Station never makes it by itself. It never
@@ -1470,7 +1524,9 @@ The run console exposes `display_diagnostics` beside a recorded gate outcome.
 The projection carries expectation identifiers, available reason text and
 bounded gap messages. Historical outcomes can omit diagnostics. A session
 completion check that finds the run already complete emits `not-evaluated`
-instead of claiming a fresh pass.
+instead of claiming a fresh pass. One case differs: if that session was held at
+a gate whose exception was accepted since, it emits the `pass` Flow recorded for
+that gate.
 
 ## Integration capability status and Task write-back
 
@@ -1552,7 +1608,7 @@ this route and the SDK. Station ignores any saved `chat-apps` choice in
 `POST /api/tasks` accepts an optional `shapingSource: { sessionId, turnId }`
 when a person accepts a chat proposal. The normal `title` carries the proposal title; `description`
 carries the Goal sentence, and `proposalBrief` carries the accepted markdown for the shared Task document. Station requires an authorized, normally completed
-assistant turn in the same Project (or a conversation without a Project), parses its `station-task-proposal` block using the shared contract, and requires an exact title, Goal and brief match. Inline edits are not supported; mismatches return 409 before creation. A brief longer than a Task document can hold (about 5,400 characters of plain text, against the 12,000-character proposal limit) returns 413 `task-document-full` before creation. Proposal seeding retains a replaceable revision candidate and does not consume the Station-wide receipt ledger. A full ledger therefore does not prevent Task creation or brief seeding. Missing document authority/runtime availability returns 503 before creation. Station then commits the Task and its `spawned_session` link together. Reaccepting the
+assistant turn in the same Project (or a conversation without a Project), parses its `station-task-proposal` block using the shared contract, and requires an exact title, Goal and brief match. Inline edits are not supported; mismatches return 409 before creation. A brief longer than a Task document can hold (about 5,400 characters of plain text, against the 12,000-character proposal limit) returns 413 `task-document-full` before creation. Proposal seeding retains a replaceable revision candidate and does not consume the Station-wide receipt ledger. A full ledger therefore does not prevent Task creation or brief seeding. Missing document authority/runtime availability returns 503 before creation. Station then commits the Task and its `spawned_session` link together. When the chat belongs to the Task's Project and the person may read it, the same save links it as a work chat, as `POST /api/tasks/:taskId/work-chats` does: `DELETE` on that route takes it out again, a later acceptance of the same source does not restore it, and other readers see it only if they may read the chat. Reaccepting the
 same source returns the existing Task; acceptance leaves `sessionId` and `agentId` unset. The user-sourced link records `shapingTurnId`, and `proposalBriefSaved: true` only after successful seeding. Changing its destination Project is
 refused. This is Station proposal acceptance, not a Builder Kit gate receipt. Seeding uses the room runtime's human edit-plan/batch authority. Station repeats a seed that finds the document unavailable twice, after 0.3 and 1.2 seconds. If it stays unavailable, the response is 503 with a recovery message after the Task and Session link have persisted; retrying the same source reuses that Task and seeds only an empty document. Concurrent accepts that commit the matching brief both succeed. A successful response is returned after seeding. This is recoverable creation across the graph and document stores, not a cross-store transaction.
 
@@ -1694,8 +1750,8 @@ refusal. `task-worktree-locked`, `task-worktree-has-submodules`,
 `task-worktree-project-dirty` carries up to three filenames in
 `details.changedPaths` and a `details.remainingChangedPathCount`.
 Station can also report `task-worktree-path-occupied`,
-`task-worktree-branch-in-use`, `task-worktree-base-unavailable`, or
-`task-worktree-repository-config` when preparing the checkout.
+`task-worktree-branch-in-use`, `task-worktree-base-unavailable`,
+`task-worktree-uses-jj`, or `task-worktree-repository-config` when preparing the checkout.
 
 `GET /api/tasks?projectId=` carries the same `taskWorktree` (or
 `taskWorktreeUnknown: true` when the worktree record cannot be read and a
@@ -2140,7 +2196,9 @@ is that channel's room UUID. Messages, the shared note and Agent requests
 belong to one channel. A host that predates channels answers 404 for these paths.
 A Project that is not on this Station answers 404 `project_room_project_not_found`
 on every room and channel path, so clients show "no such Project", not an
-outage; a room the Project never opened answers 404 `project_room_not_found`,
+outage; a Project without a portable identity answers 409
+`project_identity_not_prepared`, because its setup was never finished; a room the
+Project never opened answers 404 `project_room_not_found`,
 and storage that cannot be read answers 503 `project_room_unavailable`.
 
 | Method and path | Input | Result |
@@ -4973,9 +5031,9 @@ The [route](../../src-server/routes/system/config.ts) records
 `AppConfig.newChatDefault`, the Agent new chats on this Station start with when
 nothing closer names one (`GET /config/app` reports it). The body has exactly
 `agent`, a clean Agent id, and `reason`: `first-signed-in` when Station picks
-the first engine whose sign-in it has verified, in the fixed order Claude Code,
-Codex, other engines by id (never Station's own engine); `chosen` when a
-person picks it. A
+the only engine that is ready, once it has verified its sign-in (never
+Station's own engine); `chosen` when a
+person picks it, in settings or because Station asked. A
 `first-signed-in` record is written only while none exists, checked inside the
 serialized config write: a later one answers 409 with the default that stands
 in `data`, and nothing changes. `chosen` always replaces it. A malformed body
@@ -5308,7 +5366,9 @@ terminal-operate authority, and the read reports `allowed` and `canStop` only
 for what the pairing tier of the start and stop routes would admit. The read
 accepts `failureKinds=<comma-separated kinds>`: a failure of a kind the caller
 does not name (other than the five every released client knows) is returned as
-`stopped` with its exit code. Guided engine setup was a Feature Preview; the
+`stopped` with its exit code. `installed: true` in place of a failure means the
+installer ended badly, but its program was missing before, is there now and
+starts. Guided engine setup was a Feature Preview; the
 feature-preview list still carries a `transitional` entry for it, marked on, so
 a client released before it graduated keeps its installer and Station-tool
 controls. The station-tools
@@ -6844,7 +6904,7 @@ Responses for a producer token:
 | `401` | `authentication_required` | No credential, an unknown or revoked token, or a credential in the query string |
 | `403` | `telemetry_producer_expired` | The token passed its expiry |
 | `403` | `telemetry_producer_remote_not_allowed` | The sender is not on this machine and the token was not created with remote access |
-| `429` | `authentication_rate_limited` | Too many unknown tokens (or query-string credentials) from this address; `Retry-After` says when to try again. A recognized token sent as a bearer is not counted |
+| `429` | `authentication_rate_limited` | Too many unknown tokens (or query-string credentials) from this address; `Retry-After` says when to try again. A recognized token sent as a bearer is not counted. A Device, browser session, delegation or relay alias this Station withdrew (revoked, expired, or signed out by managed policy) has its own allowance of 120 a minute, apart from the address |
 | `413`, `429` | `rate_limited` (429) | The ordinary per-credential body and rate budgets; `429` carries `Retry-After` |
 | `503` | `telemetry_producers_unavailable` | The token file is unsafe or unreadable; no token is admitted. Restore it to an owner-only (`0600`) regular file, or delete `<home>/security/telemetry-producers.json` (all tokens are lost) and create the producers again. A file written by an earlier build of this feature, before tokens recorded an owner, reads as unreadable and needs the same remedy |
 
@@ -8659,7 +8719,11 @@ sees jobs for conversations they can read, plus untargeted jobs. Project jobs
 require a person with current Project `view` or Station operator access.
 The same gate applies to their run records, including SSE and RunService
 projections. A Project run recorded with `runTarget: null` needs only that
-gate. Older runs without a recorded `runTarget` also require owner access. Run-derived fields are withheld if the job has unreadable runs. Provider read failures
+gate. Older runs without a recorded `runTarget` also require owner access. If one of
+the job's own runs is unreadable, `recentOutcomes` gives it as `unknown` (and is
+absent when none is readable), `lastRun` is present only when the newest run is
+readable, and the other run-derived fields are withheld. Runs of a deleted job
+of the same name never count. Provider read failures
 propagate rather than becoming a fabricated empty schedule.
 
 ### Get Scheduler Stats
@@ -9370,6 +9434,16 @@ is separate from enforcement state; see
 [Linux service workload budgets](../guides/development.md#linux-service-workload-budgets)
 for platform scope and admission behavior.
 
+### Keep awake
+
+`GET /api/system/keep-awake` returns `KeepAwakeStatus`
+(`@kontourai/station-contracts/system-status`): the `state` (`awake`, `idle`,
+`off`, `battery`, `starting` or `unavailable`), the running `work` as counts of
+`chats`, `automations` and `jobs`, the `batteryFloorPercent`, the computer's
+own `battery` when it has one, and its `platform`. It names no chat. Paired
+devices can read it. Hosted Stations and older hosts answer 404.
+[KeepAwake](../../src-server/services/power/keep-awake.ts) owns it.
+
 ### Workload Budgets
 
 The [workload routes](../../src-server/routes/system/workload-routes.ts) answer
@@ -9744,6 +9818,9 @@ then file-memory adapters, then the authorized orchestration reader. Hosted
 mode skips the two personal storage branches. File-memory Agent
 attribution comes from the stored resource ID, with the adapter key as fallback;
 response shape can also include Project and fork-provenance fields.
+`source` is `store` for a conversation kept as a file and for a fork nobody has
+continued, and `runtime` for one with Sessions. Only the second has a folder of
+its own to work in; clients read it from the Session.
 
 `GET /api/conversations/:id/open` resolves a conversation before a client
 treats it as writable (the SDK's `resolveConversationOpen`). Its result may
@@ -10179,7 +10256,9 @@ accounts, agents and plugins cannot use it. The Coding UI uses the
   so concurrent `adopt` requests on an empty binding share one new shell; an
   older host answers 400. Each shell record carries `ordinal`, its stable
   "Shell N" within the binding. `bindingKey` defaults to `project`; `thread:<id>` resolves
-  through the request-authorized session workspace. Absolute directories,
+  through the request-authorized session workspace. `conversation:<id>` starts where
+  that conversation's current Session works, and keeps its shells when the chat
+  changes engine. Every binding needs the same terminal authority. Absolute directories,
   traversal and symlink escapes are refused. There is no caller-selected cwd,
   executable or environment. `legacyTerminalId` imports the route Project's
   provenance-bound old history once. Unowned raw files are refused and retained
@@ -10370,8 +10449,8 @@ Project/binding authority through TerminalSessions.
   executable, argument or directory is ever taken from the request.
   `legacyTerminalId` (`[A-Za-z0-9_-]{1,128}`) imports the Project binding's
   provenance-bound pre-socket history once, as the HTTP route does; unowned
-  history is refused and no shell starts. A missing PTY backend returns
-  `error` with code `pty-unavailable` and the server's reason in `message`,
+  history is refused and no shell starts. A missing PTY backend, or a computer
+  with none of the shells Station looks for, returns `error` with code `pty-unavailable` and the server's reason in `message`,
   distinct from `terminal-refused`; `POST /api/coding/exec` remains the
   fallback.
 - `attach`: `{type, requestId, channel, projectId, bindingKey, terminalId,
@@ -10746,7 +10825,8 @@ endpoint. See [Provider honesty](../decisions/provider-honesty.md).
 `GET|POST|DELETE /api/connections/agent/:id/account-login?profileRef=<ref>` requires
 `engine:login`, a verified operator, or, for the default account only, the person
 at the host (a saved profile is refused for the person at the host in the
-handler, on every method). A saved profile signs in under its own config home. Omit the reference to sign in the default
+handler, on every method). A saved profile signs in under its own config home,
+without any engine credential Station inherited from its shell. Omit the reference to sign in the default
 account of Claude Code or Codex (Muse keeps its own sign-in): the login runs the
 program Station resolves for the engine, under Station's own scrubbed
 environment plus the credential namespace Station derives (the engine's own
@@ -12054,6 +12134,34 @@ reachability or that the review was addressed. Tags and blobs remain claims.
 resolve to the exact current passing evaluation. A passing gate linked only
 to another Task stays claimed. Receipt references remain claims.
 
+`PUT /api/browser/sessions/:browserSessionId/pane` takes
+`{pane, viewport, intent?}`: how big the caller's pane is, and the id the pane
+gave itself (8 to 64 letters, digits, `-` or `_`). The page takes the size of the
+pane control was taken in while its person holds it, unless somebody chose one
+(`fixedSize` on the session: `person` or `agent`). `intent` is one of:
+
+- `fit` takes control and fits the page at once, also over a chosen size.
+- `using` says that this pane is where its person is taking control. It may arrive
+  before or after the claim, and gives no control by itself.
+- `opened` fits a page this pane has just opened, without taking control. It does
+  nothing while somebody has control.
+
+`{pane, closed: true}` says that a pane is gone. A session names the pane it follows
+as `followedPane`. `POST /api/browser/sessions/:browserSessionId/viewport` chooses a
+size, and takes control first. Both need drive authority, refuse any request that
+may come from an Agent, and answer the session.
+
+`PUT /api/browser/sessions/:browserSessionId/chat` takes `{conversationId}` and
+lets that chat's Agents use the session; `null` takes it back. When the session
+had a chat, the open pages it led to that share it change with it; when it had
+none, only the session itself does. A page a session opens later starts with
+its chat. It needs drive
+authority and a chat the caller may read (else `404 chat-not-found`), and it
+refuses any request that may come from an Agent. A session answers its chat as
+`threadId`, absent when it belongs to none. The change is in force with the
+answer; `chatUnsaved: true` says that it isn't stored yet, so a restart would
+undo it. Station keeps trying, and the field goes when it is.
+
 Browser artifact routes on personal hosts require Browser view authority
 (they graduated from the `browser-artifacts` Feature Preview on December 21,
 2026):
@@ -12070,8 +12178,8 @@ Browser artifact routes on personal hosts require Browser view authority
   credentials and fragments are redacted; bodies and headers are not retained.
   `seq` advances when a request changes; `requestSeq` identifies the request
   across updates. Advance the cursor through pages before using `latestSeq`.
-  Requests from an Agent also require **Let agents run JavaScript in this
-  Project's pages** (`browserEvaluate`).
+  Requests that may come from an Agent are refused, as on every session route;
+  Agents use `browser_network`.
 - `POST /api/browser/sessions/:browserSessionId/recordings` takes
   `{generation, taskSessionId?}` and starts a person-owned silent recording. A
   Task lead Session selector may establish a person-authorized clean-workspace
@@ -12101,8 +12209,9 @@ Browser capture routes on personal hosts:
   `{sourceKind:'browser', sourceSessionId, label?, operationId?}` and returns
   201 with `data.capture`. Both listing and capture require Browser view
   standing and Task authority; listing uses `orchestration:read`, while
-  persisting a capture requires `orchestration:operate`. Other source kinds are
-  refused. Omitted operation IDs are server-minted; stable caller IDs make
+  persisting a capture requires `orchestration:operate`. A request that may come
+  from an Agent gets 404 from both; Agents use `browser_capture_to_task`. Other
+  source kinds are refused. Omitted operation IDs are server-minted; stable caller IDs make
   identical retries return the original capture.
 - `GET /api/tasks/:taskId/review/captures/:captureId/content` requires current
   Task authority and read scope. It returns digest-verified image bytes with
@@ -12351,8 +12460,8 @@ principal. Hosted Stations do not serve them.
 | Method and path | JSON request | Response data |
 | --- | --- | --- |
 | `POST /api/setup-bundles/export` | `{ name, description?, projects?, agents?, skills?, schedules? }` with arrays of names | Portable v1 bundle |
-| `POST /api/setup-bundles/preview` | `{ bundle, conflictPolicy? }` | `digest`, ordered `entries`, and `warnings` |
-| `POST /api/setup-bundles/import` | `{ bundle, conflictPolicy?, expectedPlanDigest? }` | The current plan, `completed` writes, and `complete` |
+| `POST /api/setup-bundles/preview` | `{ bundle, conflictPolicy?, takeBack? }` | `digest`, ordered `entries`, and `warnings` |
+| `POST /api/setup-bundles/import` | `{ bundle, conflictPolicy?, takeBack?, expectedPlanDigest? }` | The current plan, `completed` writes, and `complete` |
 
 The request limit is 1 MiB. `conflictPolicy` defaults to `skip`. An import
 with plan conflicts, a mismatched expected digest, or an interrupted batch

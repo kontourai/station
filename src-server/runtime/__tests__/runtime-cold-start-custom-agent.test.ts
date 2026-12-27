@@ -41,7 +41,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, normalize } from 'node:path';
+import type { ProviderSessionStartInput } from '@kontourai/station-contracts/provider';
 import {
   type CanonicalRuntimeEvent,
   SERVER_EVENTS,
@@ -110,6 +111,8 @@ import { installSignedStartupProvider } from './fixtures/signed-provider-startup
 const TEST_PORT = 31_141;
 const hostedRegistryFileEnv = 'STATION_HOSTED_TENANT_REGISTRY_FILE';
 const originalHostedRegistryFile = process.env[hostedRegistryFileEnv];
+const hostedSkipReason =
+  'Station refuses hosted startup on Windows because it has no ACL-based persistence boundary.';
 
 async function createSchemaHome(prefix: string): Promise<string> {
   const home = mkdtempSync(join(tmpdir(), prefix));
@@ -580,7 +583,61 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     }
   });
 
-  it('keeps Codex tools off by default and on hosted runtimes, and applies runtime policy before dispatch', async () => {
+  async function startBoundCodex(
+    adapter: {
+      processFactory: () => FakeCodexProcess;
+      startSession(input: ProviderSessionStartInput): Promise<unknown>;
+    },
+    threadId: string,
+  ) {
+    const child = new FakeCodexProcess();
+    adapter.processFactory = () => child;
+    const write = child.stdin._write.bind(child.stdin);
+    child.stdin._write = (chunk, encoding, callback) => {
+      write(chunk, encoding, callback);
+      child.emit('wire-write');
+    };
+    const wire = async (method: string): Promise<any> => {
+      for (;;) {
+        const found = child.stdin.lines
+          .map((line: string) => JSON.parse(line))
+          .find((line: any) => line.method === method);
+        if (found) return found;
+        await new Promise<void>((resolve) => child.once('wire-write', resolve));
+      }
+    };
+    const promise = adapter.startSession({
+      provider: 'codex',
+      threadId,
+      cwd: home,
+      agent: { slug: 'bound-test' },
+      metadata: {
+        // As every Station start carries it: without it the launch cannot
+        // be read again, the session starts unbound, and every call is
+        // refused as replaced rather than by the delegation's own policy.
+        agentSlug: 'bound-test',
+        delegation: {
+          mode: 'isolated-child',
+          depth: 1,
+          maxDepth: 2,
+          parentAgentSlug: 'parent',
+          rootAgentSlug: 'root',
+          blockedTools: ['station-browser_browser_status'],
+        },
+      },
+    });
+    const initialize = await wire('initialize');
+    await emit(child, { id: initialize.id, result: { userAgent: 'test' } });
+    const thread = await wire('thread/start');
+    await emit(child, {
+      id: thread.id,
+      result: { thread: { id: `native-${threadId}` } },
+    });
+    await promise;
+    return { child, params: thread.params };
+  }
+
+  it('keeps Codex tools off by default and applies runtime policy before dispatch', async () => {
     home = await createSchemaHome('station-codex-bound-runtime-');
     const agentDir = join(home, 'agents', 'bound-test');
     mkdirSync(agentDir, { recursive: true });
@@ -600,57 +657,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     await runtime.initialize();
     let subject = runtime as any;
     let adapter = subject.codexAdapter;
-    let child = new FakeCodexProcess();
-    adapter.processFactory = () => child;
-    const start = async (threadId: string) => {
-      child = new FakeCodexProcess();
-      const write = child.stdin._write.bind(child.stdin);
-      child.stdin._write = (chunk, encoding, callback) => {
-        write(chunk, encoding, callback);
-        child.emit('wire-write');
-      };
-      const wire = async (method: string): Promise<any> => {
-        for (;;) {
-          const found = child.stdin.lines
-            .map((line: string) => JSON.parse(line))
-            .find((line: any) => line.method === method);
-          if (found) return found;
-          await new Promise<void>((resolve) =>
-            child.once('wire-write', resolve),
-          );
-        }
-      };
-      const promise = adapter.startSession({
-        provider: 'codex',
-        threadId,
-        cwd: home,
-        agent: { slug: 'bound-test' },
-        metadata: {
-          // As every Station start carries it: without it the launch cannot
-          // be read again, the session starts unbound, and every call is
-          // refused as replaced rather than by the delegation's own policy.
-          agentSlug: 'bound-test',
-          delegation: {
-            mode: 'isolated-child',
-            depth: 1,
-            maxDepth: 2,
-            parentAgentSlug: 'parent',
-            rootAgentSlug: 'root',
-            blockedTools: ['station-browser_browser_status'],
-          },
-        },
-      });
-      const initialize = await wire('initialize');
-      await emit(child, { id: initialize.id, result: { userAgent: 'test' } });
-      const thread = await wire('thread/start');
-      await emit(child, {
-        id: thread.id,
-        result: { thread: { id: `native-${threadId}` } },
-      });
-      await promise;
-      return thread.params;
-    };
-    const off = await start('preview-off');
+    const { params: off } = await startBoundCodex(adapter, 'preview-off');
     expect(off.dynamicTools).toBeUndefined();
     await adapter.stopSession('preview-off');
     await runtime.shutdown();
@@ -665,10 +672,12 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     await runtime.initialize();
     subject = runtime as any;
     adapter = subject.codexAdapter;
-    adapter.processFactory = () => child;
     const policy = vi.spyOn(subject, 'resolveExternalPreToolPolicy');
     const dispatch = vi.spyOn(subject, 'codexToolDispatch');
-    const enabled = await start('preview-on');
+    const { child, params: enabled } = await startBoundCodex(
+      adapter,
+      'preview-on',
+    );
     expect(
       enabled.dynamicTools.some((tool: any) => tool.name === 'browser_status'),
     ).toBe(true);
@@ -693,9 +702,10 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     expect(repliesTo(child, 51)[0].error.message).toBe('Bound tool refused');
     expect(dispatch).not.toHaveBeenCalled();
     await adapter.stopSession('preview-on');
-    await runtime.shutdown();
-    runtime = undefined;
-    rmDirSyncRetrying(home);
+  });
+
+  it('keeps Codex tools off on a hosted runtime', async ({ skip }) => {
+    skip(process.platform === 'win32', hostedSkipReason);
     home = await createSchemaHome('station-codex-bound-hosted-');
     const registryPath = join(home, 'hosted-tenants.json');
     writeFileSync(
@@ -716,11 +726,9 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     await runtime.initialize();
     const hosted = runtime as any;
     expect(hosted.codexBoundToolsEnabled()).toBe(false);
-    adapter = hosted.codexAdapter;
-    adapter.processFactory = () => child;
-    const hostedStart = await start('hosted');
-    expect(hostedStart.dynamicTools).toBeUndefined();
-    await adapter.stopSession('hosted');
+    const { params } = await startBoundCodex(hosted.codexAdapter, 'hosted');
+    expect(params.dynamicTools).toBeUndefined();
+    await hosted.codexAdapter.stopSession('hosted');
   });
 
   it('offers the Copilot SDK engine on a personal runtime and never on a hosted one', async () => {
@@ -744,10 +752,12 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     // A personal runtime offers it, so native adoption may take it.
     expect(adapter.available()).toBe(true);
     expect(candidate.allowed()).toBe(true);
-    await runtime.shutdown();
-    runtime = undefined;
-    rmDirSyncRetrying(home);
+  });
 
+  it('never offers the Copilot SDK engine on a hosted runtime', async ({
+    skip,
+  }) => {
+    skip(process.platform === 'win32', hostedSkipReason);
     home = await createSchemaHome('station-copilot-sdk-hosted-');
     const registryPath = join(home, 'hosted-tenants.json');
     writeFileSync(
@@ -1297,9 +1307,9 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         metadata: expect.objectContaining({ worktree: metadata }),
       }),
     ]);
-    expect(git('rev-parse', '--show-toplevel').toString().trim()).toBe(
-      metadata.repoPath,
-    );
+    // Git for Windows prints forward slashes even for a native drive path.
+    const topLevel = git('rev-parse', '--show-toplevel').toString().trim();
+    expect(normalize(topLevel)).toBe(metadata.repoPath);
     const stopConsumption = orchestra.stopEventConsumption.bind(orchestra);
     const stopped = vi
       .spyOn(orchestra, 'stopEventConsumption')
@@ -3020,7 +3030,10 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     expect(retriedServer.stop).toHaveBeenCalledTimes(1);
   });
 
-  it('failed initialization blocks replacement while search retirement is pending, then a fresh hosted owner really reads', async () => {
+  it('failed initialization blocks replacement while search retirement is pending, then a fresh hosted owner really reads', async ({
+    skip,
+  }) => {
+    skip(process.platform === 'win32', hostedSkipReason);
     home = await createSchemaHome('station-search-init-retry-');
     const registry = parseHostedTenantRegistry({
       schemaVersion: 1,

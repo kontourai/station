@@ -40,6 +40,7 @@ const installSchema: z.ZodType<EngineInstallTerminalSetup> = z.object({
   canStop: z.boolean(),
   terminal: terminalSchema.nullable(),
   failure: failureSchema.optional(),
+  installed: z.boolean().optional(),
   output: z
     .enum(['complete', 'truncated', 'unavailable'])
     .optional()

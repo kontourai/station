@@ -130,6 +130,7 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
     entry.discoveryInputs();
     return { apiBase: 'http://station.test' };
   },
+  useHostRequestAuthorityScope: () => undefined,
 }));
 vi.mock('../../../contexts/AuthContext', () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => {

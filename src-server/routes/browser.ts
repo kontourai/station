@@ -97,6 +97,9 @@ export interface BrowserRouteProject {
   workspaceRoot?: string;
 }
 
+/** What a pane calls itself, made by the app when the pane opens. */
+const PANE_ID = /^[A-Za-z0-9_-]{8,64}$/;
+
 export interface BrowserRoutesDeps {
   registry: Pick<
     BrowserSessionRegistry,
@@ -109,6 +112,8 @@ export interface BrowserRoutesDeps {
     | 'navigateHistory'
     | 'inspectNavigation'
     | 'setViewport'
+    | 'setSessionChat'
+    | 'chatUnsaved'
     | 'getSessionSummary'
     | 'captureScreenshot'
     | 'captureAnnotationScreenshot'
@@ -122,6 +127,45 @@ export interface BrowserRoutesDeps {
     browserSessionId: string,
     operation: (guard: () => void) => Promise<BrowserSessionRecord>,
   ): Promise<BrowserSessionRecord>;
+  /**
+   * A person's pane says how big it is: the page follows while they are in
+   * control. With `fit` they take control, and it fits at once. Refuses an
+   * agent's request.
+   */
+  fitPane?(
+    context: Context,
+    browserSessionId: string,
+    pane: {
+      /** The id the pane gave itself. */
+      pane: string;
+      actor: BrowserSessionActor;
+      /** Asked again right before the page changes. */
+      allowed: () => Promise<boolean>;
+    } & (
+      | { closed: true }
+      | {
+          viewport: BrowserViewport;
+          /**
+           * `fit`: take control and fit. `opened`: this pane has just opened
+           * the page. `using`: its person is taking control in this pane.
+           */
+          intent?: 'fit' | 'opened' | 'using';
+        }
+    ),
+  ): Promise<void>;
+  /** A person chose a size: they take control first. Refuses an agent. */
+  chooseViewport?(
+    context: Context,
+    browserSessionId: string,
+    choice: {
+      viewport: BrowserViewport;
+      generation?: number;
+      actor: BrowserSessionActor;
+      allowed: () => Promise<boolean>;
+    },
+  ): Promise<void>;
+  /** The pane the page follows now; responses carry it as `followedPane`. */
+  followedPaneFor?(browserSessionId: string): string | undefined;
   /**
    * The live-surface id of a live session (its screencast), when live
    * surfaces are wired. Session responses carry it as `surfaceId`.
@@ -178,9 +222,15 @@ export interface BrowserRoutesDeps {
   /**
    * Whether a request may be an agent's rather than a person's (Station's
    * internal principal, an agent-tool marker, a delegation device). Such a
-   * request may never change a permission that constrains agents.
+   * request reaches no session here, and may never change a permission that
+   * constrains agents.
    */
-  isAgentRequest?(request: Request): boolean;
+  isAgentRequest(request: Request): boolean;
+  /**
+   * The id a chat's agents carry (`BrowserAgentAuthority.threadId`), for a
+   * chat the caller may read. Absent, or undefined: no such chat.
+   */
+  chatFor?(request: Request, chat: string): Promise<string | undefined>;
   /**
    * Station's own internal principal (review S4). The pane's routes are for
    * people: an agent holding the internal token would otherwise stand as
@@ -270,6 +320,8 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     session: T,
   ): T & {
     surfaceId?: string;
+    followedPane?: string;
+    chatUnsaved?: true;
     serverNow: string;
     pendingDialog?: {
       dialogId: string;
@@ -283,6 +335,9 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     const surfaceId = live
       ? deps.surfaceIdFor?.(session.browserSessionId)
       : undefined;
+    const followedPane = live
+      ? deps.followedPaneFor?.(session.browserSessionId)
+      : undefined;
     const dialog = live
       ? deps.pendingDialogFor?.(session.browserSessionId)
       : undefined;
@@ -292,6 +347,10 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     return {
       ...session,
       ...(surfaceId ? { surfaceId } : {}),
+      ...(followedPane ? { followedPane } : {}),
+      ...(deps.registry.chatUnsaved(session.browserSessionId)
+        ? { chatUnsaved: true as const }
+        : {}),
       serverNow,
       ...(dialog
         ? {
@@ -328,6 +387,14 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     }
     await next();
   });
+
+  // A session is a chat's or a person's, and these routes cannot tell which
+  // chat an agent speaks for. So a request that may be an agent's reaches none
+  // of them: agents use the browser tools, which know their own chat.
+  const peopleOnly = async (c: Context, next: () => Promise<void>) =>
+    deps.isAgentRequest(c.req.raw) ? c.json(denied, 403) : next();
+  app.use('/sessions', peopleOnly);
+  app.use('/sessions/*', peopleOnly);
 
   // Map domain failures to typed responses; anything unknown propagates.
   app.onError((error, c) => {
@@ -454,7 +521,6 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
   app.post('/sessions', async (c) => {
     const body = await readJsonObject(c.req.raw, [
       'projectSlug',
-      'threadId',
       'url',
       'viewport',
       'reuse',
@@ -463,9 +529,7 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
       !body ||
       (body.reuse !== undefined && typeof body.reuse !== 'boolean') ||
       !isValidBrowserProjectId(body.projectSlug) ||
-      typeof body.url !== 'string' ||
-      (body.threadId !== undefined &&
-        (typeof body.threadId !== 'string' || !THREAD_ID.test(body.threadId)))
+      typeof body.url !== 'string'
     )
       return c.json(invalid, 400);
     // A viewport refusal names the field; the other fields keep the bare code.
@@ -520,7 +584,6 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
       projectSlug: project.slug,
       url: body.url,
       actor,
-      ...(typeof body.threadId === 'string' ? { threadId: body.threadId } : {}),
       ...(body.viewport ? { viewport: body.viewport as BrowserViewport } : {}),
     });
     return c.json({ success: true, data: present(session) }, 201);
@@ -562,9 +625,7 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     if (found.status !== 200) return found;
     if (
       !deps.isRequestPrincipalCurrent(request) ||
-      !deps.networkPreviewEnabled?.() ||
-      !deps.isAgentRequest ||
-      deps.isAgentRequest(request)
+      !deps.networkPreviewEnabled?.()
     )
       return { status: 403 as const };
     return { ...found, owner: JSON.stringify(found.actor) };
@@ -861,7 +922,14 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     return c.json({ success: true, data: present(session) });
   });
 
+  /** Whether this request may still drive the page; asked while it waits. */
+  const stillDrives = (request: Request, id: string) => async () =>
+    deps.isRequestPrincipalCurrent(request) &&
+    (await sessionFor(request, id, 'drive')).status === 200;
+
   app.post('/sessions/:browserSessionId/viewport', async (c) => {
+    if (!deps.chooseViewport)
+      return c.json({ success: false, code: 'not-supported' }, 404);
     const body = await readJsonObject(c.req.raw, ['viewport', 'generation']);
     const generation = body ? generationOf(body) : null;
     if (!body || generation === null) return c.json(invalid, 400);
@@ -875,15 +943,79 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     );
     if (found.status !== 200) return c.json(refuse(found.status), found.status);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
-    const session = await deps.registry.setViewport(
-      found.session.browserSessionId,
-      body.viewport as BrowserViewport,
-      {
-        actor: found.actor,
-        ...(generation !== undefined ? { generation } : {}),
-      },
+    const id = found.session.browserSessionId;
+    const allowed = stillDrives(c.req.raw, id);
+    await deps.chooseViewport(c, id, {
+      viewport: body.viewport as BrowserViewport,
+      ...(generation !== undefined ? { generation } : {}),
+      actor: found.actor,
+      allowed,
+    });
+    if (!(await allowed())) return c.json(denied, 403);
+    return c.json({
+      success: true,
+      data: present(deps.registry.getSession(id) ?? found.session),
+    });
+  });
+
+  // How big the caller's pane is. The page takes that size while its person
+  // is in control, unless somebody chose a size; `fit` takes control and
+  // overrides that one. `using` names the pane control is taken in, `opened`
+  // the one that opened the page, `closed` one that is gone.
+  app.put('/sessions/:browserSessionId/pane', async (c) => {
+    if (!deps.fitPane)
+      return c.json({ success: false, code: 'not-supported' }, 404);
+    const body = await readJsonObject(c.req.raw, [
+      'pane',
+      'viewport',
+      'intent',
+      'closed',
+    ]);
+    const pane = body?.pane;
+    const closed = body?.closed === true;
+    const intent = body?.intent;
+    if (
+      !body ||
+      typeof pane !== 'string' ||
+      !PANE_ID.test(pane) ||
+      (body.closed !== undefined && !closed) ||
+      (closed && (intent !== undefined || body.viewport !== undefined)) ||
+      (intent !== undefined &&
+        intent !== 'fit' &&
+        intent !== 'opened' &&
+        intent !== 'using')
+    )
+      return c.json(invalid, 400);
+    const viewportProblem = closed
+      ? undefined
+      : browserViewportProblem(body.viewport);
+    if (viewportProblem)
+      return c.json({ ...invalid, error: viewportProblem }, 400);
+    const found = await sessionFor(
+      c.req.raw,
+      c.req.param('browserSessionId'),
+      'drive',
     );
-    return c.json({ success: true, data: present(session) });
+    if (found.status !== 200) return c.json(refuse(found.status), found.status);
+    if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
+    const id = found.session.browserSessionId;
+    const allowed = stillDrives(c.req.raw, id);
+    await deps.fitPane(c, id, {
+      pane,
+      actor: found.actor,
+      allowed,
+      ...(closed
+        ? { closed: true as const }
+        : {
+            viewport: body.viewport as BrowserViewport,
+            ...(intent ? { intent } : {}),
+          }),
+    });
+    if (!(await allowed())) return c.json(denied, 403);
+    return c.json({
+      success: true,
+      data: present(deps.registry.getSession(id) ?? found.session),
+    });
   });
 
   app.post('/sessions/:browserSessionId/zoom', async (c) => {
@@ -956,8 +1088,6 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
   // prompt). Never an agent's request: the dialog was held BECAUSE a person
   // was in control, and an agent must not answer what they are being shown.
   app.post('/sessions/:browserSessionId/dialog', async (c) => {
-    if (!deps.isAgentRequest || deps.isAgentRequest(c.req.raw))
-      return c.json(denied, 403);
     const body = await readJsonObject(c.req.raw, [
       'dialogId',
       'accept',
@@ -1025,15 +1155,6 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     );
     if (found.status !== 200) return c.json(refuse(found.status), found.status);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
-    // Console text can carry what the pixels never showed (tokens a page
-    // logs). A request that may be an agent's reads it only where the
-    // Project lets agents read page script output (`browserEvaluate`, D4).
-    if (
-      (!deps.isAgentRequest || deps.isAgentRequest(c.req.raw)) &&
-      deps.projectSettings?.get(found.session.projectId).browserEvaluate !==
-        true
-    )
-      return c.json(denied, 403);
     if (found.session.state !== 'live')
       return c.json({ success: false, code: 'not-live' }, 409);
     const snapshot = deps.consoleFor?.(
@@ -1066,12 +1187,6 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     if (found.status !== 200) return c.json(refuse(found.status), found.status);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
     if (!deps.networkPreviewEnabled?.()) return c.json(ARTIFACTS_DISABLED, 404);
-    if (
-      (!deps.isAgentRequest || deps.isAgentRequest(c.req.raw)) &&
-      deps.projectSettings?.get(found.session.projectId).browserEvaluate !==
-        true
-    )
-      return c.json(denied, 403);
     if (found.session.state !== 'live')
       return c.json({ success: false, code: 'not-live' }, 409);
     const snapshot = await deps.networkFor?.(
@@ -1090,12 +1205,6 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     );
     if (current.status !== 200)
       return c.json(refuse(current.status), current.status);
-    if (
-      (!deps.isAgentRequest || deps.isAgentRequest(c.req.raw)) &&
-      deps.projectSettings?.get(current.session.projectId).browserEvaluate !==
-        true
-    )
-      return c.json(denied, 403);
     if (!snapshot)
       return c.json({ success: false, code: 'network-unavailable' }, 503);
     if (
@@ -1114,8 +1223,6 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     );
     if (found.status !== 200) return c.json(refuse(found.status), found.status);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
-    if (!deps.isAgentRequest || deps.isAgentRequest(c.req.raw))
-      return c.json(denied, 403);
     if (!deps.networkPreviewEnabled?.()) return c.json(ARTIFACTS_DISABLED, 404);
     const body = await readJsonObject(c.req.raw, [
       'x',
@@ -1210,12 +1317,7 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     if (found.status !== 200) return c.json(refuse(found.status), found.status);
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
     if (c.req.query('annotation') === '1') {
-      if (
-        !deps.networkPreviewEnabled?.() ||
-        !deps.isAgentRequest ||
-        deps.isAgentRequest(c.req.raw)
-      )
-        return c.json(denied, 403);
+      if (!deps.networkPreviewEnabled?.()) return c.json(denied, 403);
       const shot = await deps.registry.captureAnnotationScreenshot(
         found.session.browserSessionId,
       );
@@ -1285,6 +1387,35 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
     const session = await deps.registry.reopenSession(
       found.session.browserSessionId,
+      found.actor,
+    );
+    return c.json({ success: true, data: present(session) });
+  });
+
+  // Which chat's agents may use this session (`browserAgentMayUse`): a person
+  // lets one chat use it, or takes it back with null. A person's decision, so
+  // only a person's request may make it.
+  app.put('/sessions/:browserSessionId/chat', async (c) => {
+    const body = await readJsonObject(c.req.raw, ['conversationId']);
+    const chat = body?.conversationId;
+    if (chat !== null && (typeof chat !== 'string' || !THREAD_ID.test(chat)))
+      return c.json(invalid, 400);
+    const found = await sessionFor(
+      c.req.raw,
+      c.req.param('browserSessionId'),
+      'drive',
+    );
+    if (found.status !== 200) return c.json(refuse(found.status), found.status);
+    const threadId =
+      chat === null ? null : await deps.chatFor?.(c.req.raw, chat);
+    if (threadId === undefined)
+      return c.json({ success: false, code: 'chat-not-found' }, 404);
+    if (!deps.isRequestPrincipalCurrent(c.req.raw)) return c.json(denied, 403);
+    if (chat !== null && found.session.state === 'closed')
+      return c.json({ success: false, code: 'not-live' }, 409);
+    const session = deps.registry.setSessionChat(
+      found.session.browserSessionId,
+      threadId,
       found.actor,
     );
     return c.json({ success: true, data: present(session) });
@@ -1443,8 +1574,7 @@ export function createBrowserRoutes(deps: BrowserRoutesDeps) {
   });
 
   app.put('/projects/:projectSlug/settings', async (c) => {
-    if (!deps.projectSettings || !deps.isAgentRequest)
-      return c.json(denied, 403);
+    if (!deps.projectSettings) return c.json(denied, 403);
     if (deps.isAgentRequest(c.req.raw)) return c.json(denied, 403);
     const slug = c.req.param('projectSlug');
     const project = isValidBrowserProjectId(slug)

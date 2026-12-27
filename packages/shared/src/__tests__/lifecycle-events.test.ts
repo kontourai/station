@@ -805,7 +805,13 @@ describe('lifecycle event journal', () => {
         { lockOptions: { birthFingerprint: () => null } },
       ),
     ).toThrow(
-      /birth fingerprint is required for lock ownership: injected birth fingerprint returned no start time for pid \d+/,
+      expect.objectContaining({
+        cause: expect.objectContaining({
+          message: expect.stringMatching(
+            /birth fingerprint is required for lock ownership: injected birth fingerprint returned no start time for pid \d+/,
+          ),
+        }),
+      }),
     );
     expect(readdirSync(root)).toEqual([]);
   });

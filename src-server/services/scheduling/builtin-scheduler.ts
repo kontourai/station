@@ -756,6 +756,15 @@ export class BuiltinScheduler implements ISchedulerProvider {
     };
   }
 
+  /**
+   * Runs doing the scheduler's own work now. One waiting for a permit is not
+   * running, and one handed to a chat is that chat's work from then on, so a
+   * chat that stops for a person's answer is not counted here.
+   */
+  countRunning(): number {
+    return this.activeInvocations.size + this.activeConversationHandoffs.size;
+  }
+
   private trackInvocation(invocationId: string): () => void {
     this.activeInvocations.add(invocationId);
     let released = false;

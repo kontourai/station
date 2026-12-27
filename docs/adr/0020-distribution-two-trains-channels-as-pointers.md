@@ -71,8 +71,9 @@ Two compatibility contracts exist.
 - The value is declared separately in four places: `install.sh`,
   [`service-launcher-protocol.ts`](../../packages/shared/src/service-launcher-protocol.ts),
   the portable `station-launcher.mjs`, and the Nightly publisher.
-- The fixed service launcher persists across updates and declares its own
-  protocol.
+- The service launcher that runs an update stays until the service's next start
+  and declares its own protocol. (Since December 2026 a committed update brings
+  the launcher for that next start; see the [CLI reference](../reference/cli.md).)
 
 **Client API protocol.** How clients talk to a host.
 

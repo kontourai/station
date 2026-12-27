@@ -274,6 +274,12 @@ test.each([
   },
 );
 
+/** What could change the session; a view that says how big it is does not. */
+const changes = (requests: readonly { method: string; url: URL }[]) =>
+  requests.filter(
+    ({ method, url }) => method !== 'GET' && !url.pathname.endsWith('/pane'),
+  );
+
 test('Browser experience switched off, on and off while the card is live keeps one card and one stream', async () => {
   const view = mount({ experience: false });
   await screen.findByTestId('live-surface-canvas');
@@ -362,9 +368,7 @@ test('switching to another chat and back returns to the same live session', asyn
   view.update({ experience: false });
   await screen.findByTestId('live-surface-canvas');
   await waitFor(() => expect(openStreams()).toHaveLength(1));
-  expect(host.requests.filter((request) => request.method !== 'GET')).toEqual(
-    [],
-  );
+  expect(changes(host.requests)).toEqual([]);
 });
 
 test.each([

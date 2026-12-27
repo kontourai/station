@@ -7,6 +7,8 @@ import {
 } from '@kontourai/station-contracts/environment-security';
 import type { ForegroundMessageInput } from '@kontourai/station-sdk/client';
 import { expect, mergeTests, type Page, type TestInfo } from '@playwright/test';
+import { classifyPeerChatOperation } from '../../src-server/routes/environments/peer-chat-policy.js';
+import { stationMayCall } from '../../src-server/security/station-connection-calls.js';
 import { pairBrowser } from '../live/helpers/station-instance.mjs';
 import { ensureChatDockOpen } from './agents-journey';
 import { test as authenticatedTest } from './authenticated-request';
@@ -146,6 +148,36 @@ async function installConnectionFaults(page: Page) {
   });
 }
 
+const RELAYED_CALL = /^\/api\/environments\/peers\/[^/]+\/chat-api(\/.*)$/;
+/**
+ * The calls the app makes to a paired Station that the list of such calls
+ * doesn't name. None of them gets an answer, which a chat may show late or not
+ * at all.
+ */
+function watchRelayedCalls(page: Page): ReadonlySet<string> {
+  const unlisted = new Set<string>();
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    const path = RELAYED_CALL.exec(url.pathname)?.[1];
+    if (!path) return;
+    const method = request.method();
+    const call = classifyPeerChatOperation(method, path, url.search);
+    if (
+      !call ||
+      !stationMayCall({
+        method,
+        path: decodeURIComponent(call.path),
+        query: new URLSearchParams(call.query),
+        scope: pairingScopePresetString('delegation'),
+      })
+    )
+      unlisted.add(
+        `${method} ${path}${url.search ? `?${[...url.searchParams.keys()].join('&')}` : ''}`,
+      );
+  });
+  return unlisted;
+}
+
 /** Only disposable homes accept these credentials. Never include response bodies in receipts. */
 export async function stationJson<T>(
   live: LiveStation,
@@ -250,238 +282,255 @@ export const test = mergeTests(authenticatedTest, auditedTest).extend<{
 }>({
   hostModel: [false, { option: true }],
   hostCheckpoints: [false, { option: true }],
-  stations: async ({ page, hostModel, hostCheckpoints }, use, testInfo) => {
-    await installConnectionFaults(page);
-    const source = await allocateLiveStation(
-      'station-chat-source-',
-      'chat-source',
-    );
-    const receiver = await allocateLiveStation(
-      'station-chat-receiver-',
-      'chat-receiver',
-    );
-    const listeners = [source, receiver].flatMap((live) => [
-      ...Array.from({ length: 4 }, (_, offset) => live.serverPort + offset),
-      live.uiPort,
-    ]);
-    expect(new Set(listeners).size, 'Station listeners must not overlap').toBe(
-      10,
-    );
-    expect(listeners).not.toContain(3141);
-    expect(listeners).not.toContain(3000);
-    const streams: PeerChatStations['streams'] = [];
-    const models = [];
-    const started: Array<{
-      live: LiveStation;
-      environment: NodeJS.ProcessEnv;
-    }> = [];
-    const errors: unknown[] = [];
-    // Do not inherit a user's provider keys, runtime home, feature flags or test controls.
-    const environment = Object.fromEntries(
-      Object.entries(process.env).filter(
-        ([key]) =>
-          !/^(STATION_|PW_|VITE_)|API_KEY|TOKEN|SECRET|CREDENTIAL/i.test(key),
-      ),
-    );
-    try {
-      for (const [station, live] of [
-        ['source', source],
-        ['receiver', receiver],
-      ] as const) {
-        const fixtureUserHome = join(
-          stationRootForLiveHome(live.home),
-          'fixture-user',
-        );
-        mkdirSync(fixtureUserHome, { recursive: true });
-        const stationEnvironment: NodeJS.ProcessEnv = {
-          ...environment,
-          ALLOWED_ORIGINS: `${source.ui},${receiver.ui}`,
-          HOME: fixtureUserHome,
-          USERPROFILE: fixtureUserHome,
-          APPDATA: join(fixtureUserHome, 'appdata'),
-          LOCALAPPDATA: join(fixtureUserHome, 'local-appdata'),
-          XDG_CONFIG_HOME: join(fixtureUserHome, 'config'),
-          XDG_DATA_HOME: join(fixtureUserHome, 'data'),
-          XDG_CACHE_HOME: join(fixtureUserHome, 'cache'),
-        };
-        started.push({ live, environment: stationEnvironment }); // Partial boots also own cleanup.
-        await prepareLiveStationBuild(live, stationEnvironment);
-        await startStation(live, false, {
-          environment: stationEnvironment,
-          logFile: testInfo.outputPath(`${station}.log`),
-        });
-        if (station === 'source' && hostCheckpoints) {
-          await stationJson(source, '/config/app', 'PUT', {
-            workspaceCheckpoints: true,
-          });
-          await stopStation(source, { environment: stationEnvironment });
-          await startStation(source, false, {
+  stations: [
+    async ({ page, hostModel, hostCheckpoints }, use, testInfo) => {
+      await installConnectionFaults(page);
+      const unlisted = watchRelayedCalls(page);
+      const source = await allocateLiveStation(
+        'station-chat-source-',
+        'chat-source',
+      );
+      const receiver = await allocateLiveStation(
+        'station-chat-receiver-',
+        'chat-receiver',
+      );
+      const listeners = [source, receiver].flatMap((live) => [
+        ...Array.from({ length: 4 }, (_, offset) => live.serverPort + offset),
+        live.uiPort,
+      ]);
+      expect(
+        new Set(listeners).size,
+        'Station listeners must not overlap',
+      ).toBe(10);
+      expect(listeners).not.toContain(3141);
+      expect(listeners).not.toContain(3000);
+      const streams: PeerChatStations['streams'] = [];
+      const models = [];
+      const started: Array<{
+        live: LiveStation;
+        environment: NodeJS.ProcessEnv;
+      }> = [];
+      const errors: unknown[] = [];
+      // Do not inherit a user's provider keys, runtime home, feature flags or test controls.
+      const environment = Object.fromEntries(
+        Object.entries(process.env).filter(
+          ([key]) =>
+            !/^(STATION_|PW_|VITE_)|API_KEY|TOKEN|SECRET|CREDENTIAL/i.test(key),
+        ),
+      );
+      try {
+        for (const [station, live] of [
+          ['source', source],
+          ['receiver', receiver],
+        ] as const) {
+          const fixtureUserHome = join(
+            stationRootForLiveHome(live.home),
+            'fixture-user',
+          );
+          mkdirSync(fixtureUserHome, { recursive: true });
+          const stationEnvironment: NodeJS.ProcessEnv = {
+            ...environment,
+            ALLOWED_ORIGINS: `${source.ui},${receiver.ui}`,
+            HOME: fixtureUserHome,
+            USERPROFILE: fixtureUserHome,
+            APPDATA: join(fixtureUserHome, 'appdata'),
+            LOCALAPPDATA: join(fixtureUserHome, 'local-appdata'),
+            XDG_CONFIG_HOME: join(fixtureUserHome, 'config'),
+            XDG_DATA_HOME: join(fixtureUserHome, 'data'),
+            XDG_CACHE_HOME: join(fixtureUserHome, 'cache'),
+          };
+          started.push({ live, environment: stationEnvironment }); // Partial boots also own cleanup.
+          await prepareLiveStationBuild(live, stationEnvironment);
+          await startStation(live, false, {
             environment: stationEnvironment,
-            logFile: testInfo.outputPath('source-checkpoints.log'),
+            logFile: testInfo.outputPath(`${station}.log`),
           });
-          const workingDirectory = join(
-            stationRootForLiveHome(source.home),
-            'source-work',
-          );
-          await createRepository(workingDirectory, 'main');
-          await stationJson(source, '/api/projects', 'POST', {
-            name: 'Source work',
-            slug: 'source-work',
-            workingDirectory,
-          });
+          if (station === 'source' && hostCheckpoints) {
+            await stationJson(source, '/config/app', 'PUT', {
+              workspaceCheckpoints: true,
+            });
+            await stopStation(source, { environment: stationEnvironment });
+            await startStation(source, false, {
+              environment: stationEnvironment,
+              logFile: testInfo.outputPath('source-checkpoints.log'),
+            });
+            const workingDirectory = join(
+              stationRootForLiveHome(source.home),
+              'source-work',
+            );
+            await createRepository(workingDirectory, 'main');
+            await stationJson(source, '/api/projects', 'POST', {
+              name: 'Source work',
+              slug: 'source-work',
+              workingDirectory,
+            });
+          }
+          if (station === 'receiver' || hostModel) {
+            const model = await startOllamaFixture(
+              CONNECTION_MODEL,
+              undefined,
+              undefined,
+              (stream, body) => {
+                // Station acknowledges a turn once the model stream opens. Flush
+                // its headers now, keeping the answer and tool calls under test control.
+                stream.text('');
+                const request = body as {
+                  tools?: Array<{ function?: { name?: string } }>;
+                };
+                streams.push({
+                  station,
+                  stream,
+                  request: body,
+                  offeredTools:
+                    request.tools?.flatMap((tool) =>
+                      tool.function?.name ? [tool.function.name] : [],
+                    ) ?? [],
+                });
+              },
+            );
+            models.push(model);
+            await provisionModel(live, model.origin);
+          } else {
+            // Delegation verifies the same authored profile on both Stations.
+            // S deliberately has no model; only R must be able to run it.
+            await provisionAgent(live);
+          }
         }
-        if (station === 'receiver' || hostModel) {
-          const model = await startOllamaFixture(
-            CONNECTION_MODEL,
-            undefined,
-            undefined,
-            (stream, body) => {
-              // Station acknowledges a turn once the model stream opens. Flush
-              // its headers now, keeping the answer and tool calls under test control.
-              stream.text('');
-              const request = body as {
-                tools?: Array<{ function?: { name?: string } }>;
-              };
-              streams.push({
-                station,
-                stream,
-                request: body,
-                offeredTools:
-                  request.tools?.flatMap((tool) =>
-                    tool.function?.name ? [tool.function.name] : [],
-                  ) ?? [],
-              });
+        const folder = join(receiver.home, 'qualification-project');
+        mkdirSync(folder, { recursive: true });
+        await stationJson(receiver, '/api/projects', 'POST', {
+          name: 'Receiver work',
+          slug: RECEIVER_PROJECT,
+          workingDirectory: folder,
+        });
+        // Paired Station chats graduated: every personal Station serves them.
+        const scope = pairingScopePresetString('delegation');
+        const offer = await stationJson<{ offerId: string; challenge: string }>(
+          receiver,
+          '/api/pairing/offers',
+          'POST',
+          { endpoint: receiver.api, scope, kind: 'delegation' },
+        );
+        const request = await fetch(
+          `${receiver.api}/.well-known/station/v1/pairing/request`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Origin: receiver.ui,
             },
-          );
-          models.push(model);
-          await provisionModel(live, model.origin);
-        } else {
-          // Delegation verifies the same authored profile on both Stations.
-          // S deliberately has no model; only R must be able to run it.
-          await provisionAgent(live);
-        }
+            body: JSON.stringify({
+              deviceName: 'Source Station',
+              showsMatchNumber: true,
+              offerId: offer.offerId,
+              proof: offer.challenge,
+            }),
+          },
+        );
+        expect(request.status).toBe(202);
+        const { requestId, matchNumber } = (await request.json()) as {
+          requestId: string;
+          matchNumber: string;
+        };
+        await stationJson(
+          receiver,
+          `/api/pairing/requests/${encodeURIComponent(requestId)}/confirm`,
+          'POST',
+          { matchNumber },
+        );
+        const exchange = await fetch(
+          `${receiver.api}/.well-known/station/v1/pairing/exchange`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Origin: receiver.ui,
+            },
+            body: JSON.stringify({
+              offerId: offer.offerId,
+              proof: offer.challenge,
+              requestId,
+            }),
+          },
+        );
+        expect(exchange.ok).toBe(true);
+        const delegation = (await exchange.json()) as {
+          environmentId: string;
+          credential: string;
+          device: { id: string };
+        };
+        await stationJson(source, '/api/environments/peers', 'POST', {
+          environmentId: delegation.environmentId,
+          apiBase: receiver.api,
+          credential: delegation.credential,
+          scope,
+          label: 'Receiver',
+        });
+        // Bootstrap sets up this browser's normal profile, then replace its cookie with a
+        // separately approved standard owner Device. The chat never uses an operator bearer.
+        await pairBrowser(page, {
+          root: process.cwd(),
+          instance: source.instance,
+          serverPort: source.serverPort,
+          uiOrigin: source.ui,
+        });
+        const paired = await pairBrowserDevice(
+          source,
+          readE2EOperatorCredential(source.home),
+          'Owner browser',
+        );
+        await page.context().clearCookies();
+        await page.context().addCookies([
+          {
+            name: 'station-device',
+            value: paired.credential,
+            url: source.ui,
+            httpOnly: true,
+            sameSite: 'Strict',
+          },
+        ]);
+        await page.goto(source.ui);
+        const authority = await page.request.get(
+          `${source.ui}/api/auth/authority`,
+        );
+        expect(authority.ok()).toBe(true);
+        expect(await authority.json()).toMatchObject({
+          grant: { kind: 'device', deviceId: paired.device.id },
+        });
+        await use({
+          source,
+          receiver,
+          receiverId: delegation.environmentId,
+          delegationDeviceId: delegation.device.id,
+          sourceDeviceId: paired.device.id,
+          streams,
+        });
+        expect(
+          [...unlisted].sort(),
+          'A call to a paired Station is not on the list of such calls (src-server/security/station-connection-calls.ts).',
+        ).toEqual([]);
+      } catch (error) {
+        errors.push(error);
+      } finally {
+        const cleanup = await Promise.allSettled([
+          ...models.map((model) => closeFixtureServer(model.server)),
+          ...started
+            .reverse()
+            .map(({ live, environment }) => stopStation(live, { environment })),
+        ]);
+        const failures = cleanup.filter(
+          (result): result is PromiseRejectedResult =>
+            result.status === 'rejected',
+        );
+        errors.push(...failures.map((result) => result.reason));
       }
-      const folder = join(receiver.home, 'qualification-project');
-      mkdirSync(folder, { recursive: true });
-      await stationJson(receiver, '/api/projects', 'POST', {
-        name: 'Receiver work',
-        slug: RECEIVER_PROJECT,
-        workingDirectory: folder,
-      });
-      // Paired Station chats graduated: every personal Station serves them.
-      const scope = pairingScopePresetString('delegation');
-      const offer = await stationJson<{ offerId: string; challenge: string }>(
-        receiver,
-        '/api/pairing/offers',
-        'POST',
-        { endpoint: receiver.api, scope, kind: 'delegation' },
-      );
-      const request = await fetch(
-        `${receiver.api}/.well-known/station/v1/pairing/request`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Origin: receiver.ui },
-          body: JSON.stringify({
-            deviceName: 'Source Station',
-            showsMatchNumber: true,
-            offerId: offer.offerId,
-            proof: offer.challenge,
-          }),
-        },
-      );
-      expect(request.status).toBe(202);
-      const { requestId, matchNumber } = (await request.json()) as {
-        requestId: string;
-        matchNumber: string;
-      };
-      await stationJson(
-        receiver,
-        `/api/pairing/requests/${encodeURIComponent(requestId)}/confirm`,
-        'POST',
-        { matchNumber },
-      );
-      const exchange = await fetch(
-        `${receiver.api}/.well-known/station/v1/pairing/exchange`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Origin: receiver.ui },
-          body: JSON.stringify({
-            offerId: offer.offerId,
-            proof: offer.challenge,
-            requestId,
-          }),
-        },
-      );
-      expect(exchange.ok).toBe(true);
-      const delegation = (await exchange.json()) as {
-        environmentId: string;
-        credential: string;
-        device: { id: string };
-      };
-      await stationJson(source, '/api/environments/peers', 'POST', {
-        environmentId: delegation.environmentId,
-        apiBase: receiver.api,
-        credential: delegation.credential,
-        scope,
-        label: 'Receiver',
-      });
-      // Bootstrap sets up this browser's normal profile, then replace its cookie with a
-      // separately approved standard owner Device. The chat never uses an operator bearer.
-      await pairBrowser(page, {
-        root: process.cwd(),
-        instance: source.instance,
-        serverPort: source.serverPort,
-        uiOrigin: source.ui,
-      });
-      const paired = await pairBrowserDevice(
-        source,
-        readE2EOperatorCredential(source.home),
-        'Owner browser',
-      );
-      await page.context().clearCookies();
-      await page.context().addCookies([
-        {
-          name: 'station-device',
-          value: paired.credential,
-          url: source.ui,
-          httpOnly: true,
-          sameSite: 'Strict',
-        },
-      ]);
-      await page.goto(source.ui);
-      const authority = await page.request.get(
-        `${source.ui}/api/auth/authority`,
-      );
-      expect(authority.ok()).toBe(true);
-      expect(await authority.json()).toMatchObject({
-        grant: { kind: 'device', deviceId: paired.device.id },
-      });
-      await use({
-        source,
-        receiver,
-        receiverId: delegation.environmentId,
-        delegationDeviceId: delegation.device.id,
-        sourceDeviceId: paired.device.id,
-        streams,
-      });
-    } catch (error) {
-      errors.push(error);
-    } finally {
-      const cleanup = await Promise.allSettled([
-        ...models.map((model) => closeFixtureServer(model.server)),
-        ...started
-          .reverse()
-          .map(({ live, environment }) => stopStation(live, { environment })),
-      ]);
-      const failures = cleanup.filter(
-        (result): result is PromiseRejectedResult =>
-          result.status === 'rejected',
-      );
-      errors.push(...failures.map((result) => result.reason));
-    }
-    if (errors.length)
-      throw new AggregateError(errors, 'Station qualification failed');
-  },
+      if (errors.length)
+        throw new AggregateError(errors, 'Station qualification failed');
+    },
+    // Two Stations are built and started here, which a test's own limit is not
+    // for.
+    { timeout: 900_000 },
+  ],
 });
 
 export async function expectChatStation(page: Page, name: string) {

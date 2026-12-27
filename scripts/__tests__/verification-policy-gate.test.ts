@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import { INDEPENDENT_GATES } from '../independent-gates.mjs';
 import { VERIFICATION_BEHAVIOR_ENVIRONMENT } from '../lib/test-reliability.mjs';
 import { localGrantInventoryErrors } from '../local-grant-inventory.mjs';
 import { PREPUSH_TEST_FILES } from '../prepush-test-manifest.mjs';
@@ -81,24 +82,28 @@ function completeVitestGroups() {
 describe('verification policy gate', () => {
   test('keeps public heavy lanes coordinated and guidance progressive', () => {
     expect(verificationPolicyErrors()).toEqual([]);
-    // Required wiring, not an exact spelling of the entire command chain:
-    // additional guards and whitespace changes must not break this contract.
-    const commands = packageJson.scripts['verification:policy:gate']
-      .split('&&')
-      .map((command: string) => command.trim().replace(/\s+/g, ' '));
-    expect(commands).toEqual(
-      expect.arrayContaining([
-        'node scripts/verification-policy-gate.mjs',
-        'node scripts/product-law-gate.mjs',
-        'node scripts/test-temp-dir-ratchet.mjs',
-        'node scripts/windows-hide-ratchet.mjs',
-        'node scripts/conversation-boundary-gate.mjs',
-        // A guarded file can break this proof without touching its script, so
-        // only a run on every pull request sees it.
-        'node scripts/proof-repo-guardrails.mjs',
-        'npm run test:fixtures:guard',
-      ]),
+    const group = 'verification:policy:gate';
+    expect(packageJson.scripts[group]).toBe(
+      `node scripts/independent-gates.mjs ${group}`,
     );
+    const commands = INDEPENDENT_GATES[group].map((name) =>
+      name === 'test:fixtures:guard'
+        ? 'npm run test:fixtures:guard'
+        : packageJson.scripts[name],
+    );
+    expect(commands).toEqual([
+      'node scripts/verification-policy-gate.mjs',
+      'node scripts/product-law-gate.mjs',
+      'node scripts/test-temp-dir-ratchet.mjs',
+      'node scripts/windows-hide-ratchet.mjs',
+      'node scripts/type-laundering-gate.mjs',
+      'node scripts/conversation-boundary-gate.mjs',
+      'node scripts/check-durability-provider-branches.mjs',
+      'node scripts/architecture-ratchet.mjs',
+      'node scripts/check-provider-protocol-schemas.mjs',
+      'node scripts/proof-repo-guardrails.mjs',
+      'npm run test:fixtures:guard',
+    ]);
     expect(PREPUSH_TEST_FILES).toContain(
       'scripts/__tests__/verification-policy-gate.test.ts',
     );
@@ -354,6 +359,24 @@ describe('verification policy gate', () => {
       }),
     ).toContain(
       'ci:fast must run only its fixed bounded static invariant allowlist',
+    );
+  });
+
+  test('fast statics run full lint once through required Veritas readiness', () => {
+    const scripts = FAST_STATIC_COMMANDS.filter(
+      ([command]) => command === 'npm',
+    ).map(([, args]) => args[1]);
+    expect(scripts.filter((name) => name === 'veritas:readiness')).toHaveLength(
+      1,
+    );
+    expect(scripts).not.toContain('lint:check');
+    expect(verificationPolicyErrors()).toEqual([]);
+
+    const narrowed = structuredClone(packageJson);
+    narrowed.scripts['lint:check'] =
+      'node scripts/run-biome.mjs check scripts/';
+    expect(verificationPolicyErrors({ manifest: narrowed })).toContain(
+      'ci:fast requires lint:check to check all seven source roots with Biome',
     );
   });
 

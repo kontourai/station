@@ -35,6 +35,7 @@ const fixture = vi.hoisted(() => ({
   observation: null as AuthorityObservation | null,
   authorityKey: 'anderson',
   partial: false,
+  modelIds: ['gpt-6'],
   useMuse: false,
   enginesLoading: false,
   accountMode: 'unavailable' as
@@ -101,7 +102,10 @@ function results(query: UsageRollupQuery) {
     delete row.estimatedCost;
   }
   return {
-    rows: [row],
+    rows:
+      group === 'model'
+        ? fixture.modelIds.map((id) => ({ ...row, key: `model:${id}` }))
+        : [row],
     coverage: [
       {
         state: fixture.partial ? 'partial' : 'complete',
@@ -244,6 +248,7 @@ beforeEach(() => {
   setShowEstimatedCosts(true);
   fixture.authorityKey = 'anderson';
   fixture.partial = false;
+  fixture.modelIds = ['gpt-6'];
   fixture.useMuse = false;
   fixture.enginesLoading = false;
   fixture.accountMode = 'unavailable';
@@ -376,7 +381,7 @@ test('each preset loads its grouping and displays its recorded identity', () => 
   renderViews();
   for (const [name, groupBy, label] of [
     ['By day', 'day', 'Dec 9'],
-    ['By model', 'model', 'gpt-6'],
+    ['By model', 'model', 'GPT 6'],
     ['By provider', 'provider', 'Codex'],
     ['By project', 'project', 'station'],
     ['By agent', 'agent', 'Build reviewer'],
@@ -388,6 +393,14 @@ test('each preset loads its grouping and displays its recorded identity', () => 
       expect.objectContaining({ groupBy, localOnly: true }),
     );
   }
+});
+
+test('two models that read alike stay apart in usage by model', () => {
+  fixture.modelIds = ['gpt-5.5', 'gpt-5-5', 'gpt-6'];
+  renderViews();
+  fireEvent.click(screen.getByRole('tab', { name: 'By model' }));
+  for (const name of ['GPT 5.5 (gpt-5.5)', 'GPT 5.5 (gpt-5-5)', 'GPT 6'])
+    expect(screen.getByRole('button', { name })).toBeTruthy();
 });
 
 test('saves a configured view and reopens it as a tab after remount', async () => {
@@ -414,11 +427,11 @@ test('saves a configured view and reopens it as a tab after remount', async () =
   });
   expect(
     await within(table).findByRole('row', {
-      name: /gpt-6 .*Claude Code.*3 tokens/,
+      name: /GPT 6 .*Claude Code.*3 tokens/,
     }),
   ).toBeTruthy();
   expect(
-    within(table).getByRole('row', { name: /gpt-6 .*Codex.*5 tokens/ }),
+    within(table).getByRole('row', { name: /GPT 6 .*Codex.*5 tokens/ }),
   ).toBeTruthy();
   expect(fixture.splitQueries.slice(-2)).toEqual([
     expect.objectContaining({

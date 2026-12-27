@@ -17,6 +17,7 @@ import {
   formatMeasuredCostUsd,
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
+import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import { Button } from '../Button';
 import { BrandIcon } from '../icons/BrandIcon';
 import { ArrowDownGlyph, ChartGlyph, EngineGlyph, glyph } from '../icons/Glyph';
@@ -143,7 +144,9 @@ export function ConversationUsage({
   const singleModel =
     !byEngine &&
     modelIds.length === 1 &&
-    (modelLabel?.id === modelIds[0] ? modelLabel.name : modelIds[0]);
+    (modelLabel?.id === modelIds[0]
+      ? modelLabel.name
+      : modelIdentityLabel(modelIds[0]));
   const missing = [
     !hasContext && 'Context size',
     !hasSplit && !byEngine && 'Tokens',

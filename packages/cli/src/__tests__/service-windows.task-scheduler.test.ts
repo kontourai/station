@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import * as fs from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
@@ -10,13 +11,13 @@ import {
 import { inspectServiceSchedulingPolicy } from '../commands/service-scheduling.js';
 import {
   applyWindowsTaskSettings,
-  renderWindowsTaskInvocation,
+  registerWindowsTask,
+  windowsServiceStatus,
 } from '../commands/service-windows.js';
 
 /**
  * Real Task Scheduler evidence for #2970. It registers throwaway tasks with
- * the same `schtasks /Create` shape as `station service install`, so it runs
- * only where a job opts in (the Windows leg of install-smoke.yml). Opting in
+ * the shapes `station service install` uses and used, so it runs only where a job opts in (the Windows leg of install-smoke.yml). Opting in
  * anywhere but Windows fails instead of skipping.
  */
 const optedIn = process.env.STATION_REAL_TASK_SCHEDULER === '1';
@@ -66,15 +67,15 @@ function currentAccount(): string {
   return (account as string).replaceAll('""', '"');
 }
 
-/** Register a task exactly as `installWindowsService` does, minus settings. */
-function registerLikeInstall(wrapperPath: string): ServiceRegistration {
+/** Register a task as Station did before it named the user in the trigger. */
+function registerLikeBefore(wrapperPath: string): ServiceRegistration {
   const taskName = `\\KontourStation-ci-2970-${process.pid}-${created.length}`;
   const result = schtasks([
     '/Create',
     '/TN',
     taskName,
     '/TR',
-    renderWindowsTaskInvocation(wrapperPath),
+    `"${join(SYSTEM32, 'cmd.exe')}" /d /c "${wrapperPath}"`,
     '/SC',
     'ONLOGON',
     '/RL',
@@ -110,7 +111,7 @@ describe.runIf(optedIn)('real Windows Task Scheduler settings', () => {
     const dir = makeTempDir('station-2970-');
     const wrapper = join(dir, 'station-probe.cmd');
     writeFileSync(wrapper, '@echo off\r\nexit /b 0\r\n');
-    const registration = registerLikeInstall(wrapper);
+    const registration = registerLikeBefore(wrapper);
 
     // The premise of #2970, as a Windows runner showed it: without settings
     // XML the task carries no ExecutionTimeLimit element (the scheduler
@@ -169,6 +170,32 @@ describe.runIf(optedIn)('real Windows Task Scheduler settings', () => {
     });
   });
 
+  test("a reinstall lets the task start at its own user's sign-in only", () => {
+    // Letters outside ASCII and an ampersand, as a real profile may have them.
+    const dir = makeTempDir('station-Jos\u00e9 & co-');
+    const wrapper = join(dir, 'station-probe.cmd');
+    writeFileSync(wrapper, '@echo off\r\nexit /b 0\r\n');
+    const registration = registerLikeBefore(wrapper);
+    expect(taskXml(registration.taskName as string)).not.toMatch(
+      /<LogonTrigger>[\s\S]*<UserId>[\s\S]*<\/LogonTrigger>/u,
+    );
+
+    registerWindowsTask(registration, { fs, run: timedRun('register') });
+    applyWindowsTaskSettings(registration, timedRun('apply-settings'));
+
+    const after = taskXml(registration.taskName as string);
+    console.log(`task XML after a reinstall:\n${after}`);
+    expect(after).toMatch(
+      /<LogonTrigger>[\s\S]*<UserId>[^<]+<\/UserId>[\s\S]*<\/LogonTrigger>/u,
+    );
+    expect(after).toContain('<LogonType>InteractiveToken</LogonType>');
+    // Status recognizes it as Station's own task.
+    expect(
+      windowsServiceStatus(registration, { fs, run: timedRun('status') }),
+    ).toMatchObject({ active: false, present: true });
+    expect(readdirSync(dir)).toEqual(['station-probe.cmd']);
+  });
+
   // What RestartOnFailure does NOT buy, measured here because the service
   // launcher's design depends on it: Task Scheduler does not rerun a wrapper
   // that exited non-zero, as a crashed `station service run` would. With a
@@ -183,7 +210,7 @@ describe.runIf(optedIn)('real Windows Task Scheduler settings', () => {
       wrapper,
       `@echo off\r\necho run %TIME%>>"${runs}"\r\nexit /b 3\r\n`,
     );
-    const registration = registerLikeInstall(wrapper);
+    const registration = registerLikeBefore(wrapper);
     applyWindowsTaskSettings(registration, timedRun('apply-settings'));
     const started = schtasks(['/Run', '/TN', registration.taskName as string]);
     expect(started.status, started.stderr).toBe(0);

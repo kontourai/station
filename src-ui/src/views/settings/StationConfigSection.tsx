@@ -39,6 +39,7 @@ import {
   type TelemetryChoiceAuthority,
 } from '../../components/UsageSharingChoices';
 import type { AppConfig } from '../../types';
+import { KeepAwakeNow } from './KeepAwakeNow';
 import { renderSettingRow } from './registry-row';
 import type { PendingOverrideChange } from './SettingInheritanceLayers';
 import { SettingsSection } from './SettingsSection';
@@ -106,6 +107,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
   ],
   // What a run starts with and what bounds it.
   'agent-runs': [
+    'keepAwakeWhileAgentsWork',
     'builtinAgentEngineConnectionId',
     'defaultMaxTurns',
     'defaultMaxOutputTokens',
@@ -143,6 +145,14 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
   // Private memory replaced its preview (2026-12-24); off by default.
   knowledge: ['knowledgeStores', 'privateMemory'],
 } as const satisfies Partial<Record<SettingsSectionId, readonly string[]>>;
+
+/** Agent runs opens with this one; the rest follow the card's own editors. */
+const [AGENT_RUNS_FIRST, ...AGENT_RUNS_REST] =
+  STATION_SETTING_KEYS_BY_SECTION['agent-runs'];
+export const AGENT_RUNS_KEYS = {
+  first: [AGENT_RUNS_FIRST],
+  rest: AGENT_RUNS_REST,
+} as const;
 
 export type StationSettingsSectionId =
   keyof typeof STATION_SETTING_KEYS_BY_SECTION;
@@ -350,6 +360,7 @@ export function StationConfigSection({
       provenance: provenance?.[key as string],
       runtimeDefault: hostDerivedDefault(config, key),
       containerScope,
+      ...(key === 'keepAwakeWhileAgentsWork' ? { now: <KeepAwakeNow /> } : {}),
       ...(overridable
         ? {
             projectName: projectOverride.name,
