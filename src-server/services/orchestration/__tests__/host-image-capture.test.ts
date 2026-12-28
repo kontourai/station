@@ -102,6 +102,39 @@ describe('host image destinations', () => {
     ).toBe('/tmp/caf\u00e9 \u56fe.png');
   });
 
+  test('keeps every backslash of a Windows path, also before a sign Markdown escapes', () => {
+    expect(
+      hostImagePaths([
+        String.raw`![a](C:\dev\.work\_shots\a.png) ![b](C:/dev/.work/b.png)`,
+        String.raw`![c](<C:\Users\Maya Lee\-new\c.png>)`,
+        String.raw`![d](C:\\dev\\.work\\d.png)`,
+        String.raw`![e][shot]` +
+          '\n\n' +
+          String.raw`[shot]: C:\dev\.work\e.png`,
+        // Everywhere else a backslash stays an escape.
+        String.raw`![f](/work/\_f.png)`,
+      ]),
+    ).toEqual([
+      String.raw`C:\dev\.work\_shots\a.png`,
+      'C:/dev/.work/b.png',
+      String.raw`C:\Users\Maya Lee\-new\c.png`,
+      String.raw`C:\dev\.work\d.png`,
+      String.raw`C:\dev\.work\e.png`,
+      '/work/_f.png',
+    ]);
+  });
+
+  test('never names a file of another computer', () => {
+    expect(
+      hostImagePaths([
+        String.raw`![a](\\server\share\x.png) ![b](\\\\server\\share\\x.png)`,
+        '![c](//server/share/x.png) ![d](file://server/share/x.png)',
+        String.raw`![e](file:////server/share/x.png)`,
+        '![f](javascript:alert(1)/x.png)',
+      ]),
+    ).toEqual([]);
+  });
+
   test('normalizes file: URLs and percent-encoding to the same path key the client derives', () => {
     expect(hostImagePathFromDestination('file:///work/a%20b.png')).toBe(
       '/work/a b.png',
