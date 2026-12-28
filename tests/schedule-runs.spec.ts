@@ -1,5 +1,5 @@
 import { copyFile } from 'node:fs/promises';
-import { expect } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import { installE2EMockedStationConnection } from './helpers/current-station-contract';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { LAZY_CHUNK_ALLOWANCE_MS } from './helpers/lazy-chunk-allowance';
@@ -66,6 +66,28 @@ const runList = (page: import('@playwright/test').Page) =>
   page.getByRole('list', { name: 'Runs', exact: true });
 /** A run's button says which run it belongs to: "…, worked, output". */
 const OUTPUT = { name: /, output$/ };
+
+/**
+ * Presses the way to a run's output. On a phone the whole row is that button
+ * and the button has no box of its own, so the press goes to the row's middle,
+ * and the button has to be what it hits.
+ */
+async function pressOutput(row: Locator, options?: { trial: boolean }) {
+  const output = row.getByRole('button', OUTPUT);
+  const phone = (row.page().viewportSize()?.width ?? 1280) <= 640;
+  if (!phone) return output.click(options);
+  const box = await row.boundingBox();
+  if (!box) throw new Error('The run has no box');
+  expect(
+    await output.evaluate(
+      (button, [x, y]) =>
+        button.ownerDocument.elementFromPoint(x, y) === button,
+      [box.x + box.width / 2, box.y + box.height / 2] as const,
+    ),
+    'what a press in the middle of the row hits',
+  ).toBe(true);
+  return row.click(options);
+}
 
 async function mockScheduleRunsApi(
   page: import('@playwright/test').Page,
@@ -361,7 +383,7 @@ test.describe('Schedule run history', () => {
         });
       const step = attempt.getByRole('button', OUTPUT);
       await expect(step).toBeInViewport({ ratio: 0.99 });
-      await step.click();
+      await pressOutput(attempt);
       const output = page.getByRole('dialog', {
         name: 'Run output',
         exact: true,
@@ -391,7 +413,7 @@ test.describe('Schedule run history', () => {
     const focusedRun = runs.locator(`[data-run-id="${runId}"]`);
     await expect(focusedRun).toBeFocused();
     await waitForDockToSettle(page);
-    await focusedRun.getByRole('button', OUTPUT).click();
+    await pressOutput(focusedRun);
     const output = page.getByRole('dialog', {
       name: 'Run output',
       exact: true,
@@ -498,7 +520,7 @@ test.describe('Schedule run history', () => {
       const dockBounds = await dock.boundingBox();
       if (!bounds || !dockBounds) throw new Error('Missing run or dock bounds');
       expect(bounds.y + bounds.height).toBeLessThanOrEqual(dockBounds.y);
-      await output.click({ trial: true });
+      await pressOutput(row, { trial: true });
       const directory = process.env.STATION_UI_REVIEW_SCREENSHOT_DIR;
       if (!directory) return;
       for (const colorScheme of ['light', 'dark'] as const) {
@@ -526,7 +548,7 @@ test.describe('Schedule run history', () => {
     const focusedRun = runs.locator(`[data-run-id="${runId}"]`);
     await expect(focusedRun).toBeFocused();
     await waitForDockToSettle(page);
-    await focusedRun.getByRole('button', OUTPUT).click();
+    await pressOutput(focusedRun);
     await expect(
       page.getByText('Daily report output from opaque run ref'),
     ).toBeVisible();
