@@ -1066,6 +1066,7 @@ test.describe('Default agent workflow', () => {
             data: [
               {
                 threadId: conversationId,
+                displayTitle: 'Failed Chat',
                 provider: 'station-agent',
                 status: 'failed',
                 lifecycleState: 'idle',
@@ -1100,11 +1101,15 @@ test.describe('Default agent workflow', () => {
       await page.goto('/?dock=open');
       await page.getByRole('button', { name: /^More dock actions/ }).click();
       await page.getByRole('menuitem', { name: /^Open chat…/ }).press('Enter');
-      const picker = page.getByRole('dialog', {
-        name: 'Open chat',
+      // The search in the list of chats, which holds them all.
+      const list = page.getByRole('complementary', {
+        name: 'Chats',
         exact: true,
       });
-      const row = picker.getByRole('button', { name: /^Failed Chat\b/ });
+      await expect(
+        list.getByRole('searchbox', { name: 'Search chats' }),
+      ).toBeFocused();
+      const row = list.getByRole('button', { name: /^Failed Chat\b/ });
       await expect(row).toBeVisible();
       await row.click();
 
@@ -1196,9 +1201,9 @@ test.describe('Default agent workflow', () => {
     await expect(row('Alpha Chat')).toHaveCount(0);
 
     await act('Beta Chat', 'Delete chat…');
-    const ask = page.getByRole('alertdialog', { name: 'Delete chat' });
-    await expect(ask).toContainText('Beta Chat');
-    await ask.getByRole('button', { name: 'Delete', exact: true }).click();
+    const ask = page.getByRole('alertdialog', { name: 'Delete “Beta Chat”?' });
+    await expect(ask).toContainText('This can’t be undone.');
+    await ask.getByRole('button', { name: 'Delete chat', exact: true }).click();
     await expect(row('Beta Chat')).toHaveCount(0);
     await expect(row('Renamed Chat')).toBeVisible();
   });

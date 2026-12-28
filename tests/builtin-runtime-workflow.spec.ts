@@ -1,5 +1,5 @@
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import {
@@ -57,6 +57,71 @@ function json(body: unknown, status = 200) {
     status,
     contentType: 'application/json',
     body: JSON.stringify(body),
+  };
+}
+
+/** The bell and the request itself, as Station answers them once it is open. */
+async function listApproval(
+  page: Page,
+  threadId: string,
+  requestId: string,
+): Promise<{ settle(): void }> {
+  let open = true;
+  const reference = {
+    threadId,
+    requestId,
+    requestEventId: `${requestId}-opened`,
+  };
+  const at = '2026-04-12T00:00:02.000Z';
+  await page.route(/\/api\/attention(?:\?.*)?$/, (route) =>
+    route.fulfill(
+      json({
+        success: true,
+        data: {
+          items: (open ? [requestId] : []).map((id) => ({
+            id: `approval:${id}`,
+            kind: 'approval',
+            title: 'Approve tool use',
+            createdAt: at,
+            updatedAt: at,
+            sessionId: threadId,
+            openHref: `/?chat=${encodeURIComponent(threadId)}`,
+            source: { threadId },
+            requestReference: reference,
+            allowedDecisions: approvalDecisions(),
+          })),
+          pendingCount: open ? 1 : 0,
+        },
+      }),
+    ),
+  );
+  await page.route(
+    (url) => url.pathname.endsWith(`/requests/${requestId}`),
+    (route) =>
+      route.fulfill(
+        json({
+          success: true,
+          data: {
+            state: open ? 'open' : 'resolved',
+            message: 'This request was answered.',
+            reference,
+            requestType: 'permission',
+            provider: 'claude',
+            title: 'Approve tool use',
+            toolName: 'delete_file',
+            body: 'secret.txt',
+            openedAt: at,
+            answerability: { answerable: true },
+            canRespond: true,
+            allowedDecisions: approvalDecisions(),
+          },
+        }),
+      ),
+  );
+  return {
+    settle: () => {
+      open = false;
+    },
   };
 }
 
@@ -932,6 +997,7 @@ test.describe('Built-in runtime chat workflows', () => {
       'delete a file',
     );
     await page.setViewportSize({ width: 390, height: 844 });
+    await listApproval(page, threadId, 'req-phone');
     for (const event of [
       { method: 'session.started', sessionId: threadId },
       {
@@ -1028,6 +1094,7 @@ test.describe('Built-in runtime chat workflows', () => {
       },
     });
     // ...and the runtime opens an approval request for it.
+    const approval = await listApproval(page, threadId, 'req-1');
     await emitMockOrchestrationEvent(page, 'orchestration:event', {
       event: {
         provider: 'claude',
@@ -1079,6 +1146,7 @@ test.describe('Built-in runtime chat workflows', () => {
     expect(respond.threadId).toBe(threadId);
 
     // Resolving the request clears the approval prompt.
+    approval.settle();
     await emitMockOrchestrationEvent(page, 'orchestration:event', {
       event: {
         provider: 'claude',
