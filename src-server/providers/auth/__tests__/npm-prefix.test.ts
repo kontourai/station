@@ -5,10 +5,13 @@
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { findCliBinary, setPersistedPathReaderForTest } from '../cli-auth.js';
 import { npmPrefixBinDirectory, readNpmPrefix } from '../npm-prefix.js';
+
+// Test runs keep Station's search to the PATH; here the rest of it is the point.
+vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '0');
 
 const temp = trackTempDirs();
 const windows = process.platform === 'win32';
