@@ -243,7 +243,9 @@ describe('usePluginManagementViewModel', () => {
     mocks.previewMutate.mockReset().mockImplementation((_source, options) => {
       mocks.previewOnSuccess = options.onSuccess;
     });
-    mocks.reloadPlugins.mockReset().mockResolvedValue(undefined);
+    mocks.reloadPlugins
+      .mockReset()
+      .mockResolvedValue({ success: true, loaded: 1 });
     mocks.reloadClientRegistry.mockReset().mockResolvedValue('ready');
     mocks.revokePermission.mockReset().mockResolvedValue({
       granted: [],
@@ -501,6 +503,48 @@ describe('usePluginManagementViewModel', () => {
     expect(mocks.deselectPlugin).not.toHaveBeenCalled();
   });
 
+  test('opens the repaired app and says when a part of it could not start', async () => {
+    mocks.selectedId = 'rejected:repairable';
+    mocks.pluginsData = [
+      {
+        status: 'rejected',
+        name: 'repairable',
+        displayName: 'repairable',
+        rejection: {
+          code: 'malformed-json',
+          reason: 'plugin.json contains malformed JSON.',
+          recovery: {
+            kind: 'repair-manifest',
+            instruction: 'Repair plugin.json, then choose Reload plugins.',
+          },
+        },
+      },
+    ];
+    mocks.reloadPlugins.mockResolvedValueOnce({
+      success: true,
+      loaded: 0,
+      notLoaded: ['repairable'],
+    });
+    mocks.refetchPlugins.mockResolvedValueOnce({
+      data: [
+        { name: 'repairable', displayName: 'Reading list', version: '2.0.0' },
+      ],
+      isError: false,
+      error: null,
+    });
+    const { result } = renderViewModel();
+
+    await act(async () => {
+      await result.current.reloadRejectedPlugin();
+    });
+
+    expect(mocks.selectPlugin).toHaveBeenCalledWith('repairable');
+    expect(result.current.message).toEqual({
+      type: 'error',
+      text: "Part of Reading list could not start. Station's log says why.",
+    });
+  });
+
   test('does not overwrite user navigation while repaired selection reconciliation is in flight', async () => {
     mocks.selectedId = 'rejected:repairable';
     mocks.pluginsData = [
@@ -682,8 +726,8 @@ describe('usePluginManagementViewModel', () => {
     let releaseCollectionReload!: () => void;
     mocks.reloadPlugins.mockImplementationOnce(
       () =>
-        new Promise<void>((resolve) => {
-          releaseServerReload = resolve;
+        new Promise((resolve) => {
+          releaseServerReload = () => resolve({ success: true, loaded: 1 });
         }),
     );
     mocks.reloadClientRegistry.mockImplementationOnce(
@@ -1918,7 +1962,9 @@ describe('#2323 S4 reinstall from source', () => {
     });
     mocks.installOnSuccess = null;
     mocks.previewOnSuccess = null;
-    mocks.reloadPlugins.mockReset().mockResolvedValue(undefined);
+    mocks.reloadPlugins
+      .mockReset()
+      .mockResolvedValue({ success: true, loaded: 1 });
     mocks.reloadClientRegistry.mockReset().mockResolvedValue('ready');
     mocks.proposal = null;
     mocks.proposalError = null;
