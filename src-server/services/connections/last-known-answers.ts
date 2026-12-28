@@ -22,6 +22,8 @@ export interface LastKnownAnswersDeps<Row extends { id: string }> {
   saved(): Promise<readonly Row[]>;
   /** Differs once a saved change makes an earlier answer worthless. An answer has the version of the settings it was given for. */
   version(row: Row): string;
+  /** Differs once an answer should be asked for again, though it still holds. */
+  stand?(row: Row): string;
   /** Asks one provider or engine. It rejects when no answer came. */
   check(row: Row, signal: AbortSignal): Promise<Row>;
   /** A read would now differ. Called at most once a second. */
@@ -38,6 +40,7 @@ export interface LastKnownAnswersDeps<Row extends { id: string }> {
 
 interface Answer<Row> {
   version: string;
+  stand: string | undefined;
   /** Of the check it came from: that one says it is silent only once. */
   order: number;
   at: number;
@@ -52,12 +55,18 @@ interface Answer<Row> {
 
 interface Check<Row> {
   version: string;
+  stand: string | undefined;
   saved: Row;
   order: number;
   stop: AbortController;
   /** An answer came, or the limit passed. The check may still be running. */
   settled: Promise<void>;
 }
+
+/** The same answer at another time is no change that a page must read. */
+const TIMES = new Set(['checkedAt', 'fetchedAt', 'lastCheckedAt']);
+const withoutTimes = (name: string, value: unknown) =>
+  TIMES.has(name) ? undefined : value;
 
 const FIRST_SIGNAL_MS = 250;
 const NEXT_SIGNAL_MS = 1_000;
@@ -74,15 +83,17 @@ export class LastKnownAnswers<Row extends { id: string }> {
   constructor(private readonly deps: LastKnownAnswersDeps<Row>) {}
 
   /** Every saved row, in its saved order, as far as it is known now. */
-  async read(): Promise<KnownRow<Row>[]> {
-    const rows = await this.deps.saved();
+  async read(saved = this.deps.saved()): Promise<KnownRow<Row>[]> {
+    const rows = await saved;
     this.forgetAllBut(rows);
     return rows.map((row) => {
       const known = this.known(row);
       const answer = this.answers.get(row.id);
       if (
         known.readiness === 'checking' ||
-        (answer && Date.now() - answer.at >= this.deps.freshMs)
+        (answer &&
+          (Date.now() - answer.at >= this.deps.freshMs ||
+            answer.stand !== this.deps.stand?.(row)))
       )
         this.ask(row);
       return known;
@@ -146,13 +157,16 @@ export class LastKnownAnswers<Row extends { id: string }> {
   private ask(row: Row): Promise<void> {
     if (this.disposed) return Promise.resolve();
     const version = this.deps.version(row);
+    const stand = this.deps.stand?.(row);
     const running = this.checks.get(row.id);
-    if (running?.version === version) return running.settled;
+    if (running?.version === version && running.stand === stand)
+      return running.settled;
     this.stopCheck(row.id);
     this.stopRetry(row.id);
     this.lastOrder += 1;
     const check: Check<Row> = {
       version,
+      stand,
       saved: row,
       order: this.lastOrder,
       stop: new AbortController(),
@@ -196,11 +210,12 @@ export class LastKnownAnswers<Row extends { id: string }> {
 
   private keepAnswer(id: string, check: Check<Row>, row: Row): void {
     const before = this.answers.get(id);
-    const text = JSON.stringify(row);
+    const text = JSON.stringify(row, withoutTimes);
     // The settings may have changed while it was asked: it answered for these.
     const version = this.deps.version(row);
     this.answers.set(id, {
       version,
+      stand: check.stand,
       order: check.order,
       at: Date.now(),
       saved: check.saved,
@@ -223,6 +238,7 @@ export class LastKnownAnswers<Row extends { id: string }> {
     const text = row ? same!.text : '';
     this.answers.set(id, {
       version: check.version,
+      stand: check.stand,
       order: check.order,
       at: Date.now(),
       saved: check.saved,

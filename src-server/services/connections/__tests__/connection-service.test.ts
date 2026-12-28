@@ -5566,6 +5566,74 @@ describe('ConnectionService — model inventory membership (station#3747)', () =
   });
 });
 
+describe('asking one provider beside everything else', () => {
+  const provider = {
+    id: 'proxy',
+    type: 'controlled-llm',
+    name: 'Proxy',
+    enabled: true,
+    capabilities: ['llm'],
+    config: { apiKey: 'sk-saved' },
+  };
+  const create = () =>
+    createConnectionServiceForTest(
+      {
+        listProviderConnections: () => [provider],
+        saveProviderConnection: vi.fn(),
+        deleteProviderConnection: vi.fn(),
+        checkHealth: vi.fn(async () => true),
+      },
+      () => [],
+      async () => [],
+      () => ({ connections: [] }),
+      async () => ({}),
+      vi.fn(),
+    );
+  beforeEach(() => {
+    vi.useFakeTimers();
+    return () => vi.useRealTimers();
+  });
+
+  test('silence is no answer, unless it passed its test without a list', async () => {
+    catalogControl.mode.set('proxy', 'manual');
+    const service = create();
+    const ask = () =>
+      service.askModelProvider('proxy', new AbortController().signal);
+
+    const silent = expect(ask()).rejects.toThrow('gave no answer');
+    await vi.advanceTimersByTimeAsync(30_000);
+    await silent;
+
+    expect(await service.testConnection('proxy')).toMatchObject({
+      healthy: true,
+    });
+    const tested = ask();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(await tested).toMatchObject({ check: { status: 'passed' } });
+  });
+
+  test('its models are kept, and what is saved is read anew', async () => {
+    catalogControl.mode.set('proxy', 'live');
+    const service = create();
+    const [saved] = service.savedModelProviders();
+    // It tells one key from another without holding either.
+    expect(JSON.stringify(saved)).not.toContain('sk-saved');
+    expect(service.describeModelProvider('proxy')).not.toHaveProperty(
+      'readinessEvidence',
+    );
+    const answer = await service.askModelProvider(
+      'proxy',
+      new AbortController().signal,
+    );
+    expect(service.describeModelProvider('proxy', answer)).toMatchObject({
+      name: 'Proxy',
+      status: 'ready',
+      config: { modelOptions: [{ id: 'model-a' }] },
+      readinessEvidence: { check: { status: 'passed' } },
+    });
+  });
+});
+
 describe('ordinary engine inventory and dispatch admission', () => {
   const providerService = {
     listProviderConnections: () => [],
@@ -5603,7 +5671,7 @@ describe('ordinary engine inventory and dispatch admission', () => {
           vi.fn(),
         );
         const requester = new AbortController();
-        const response = createConnectionRoutes(service).request('/agents', {
+        const response = createConnectionRoutes(service).request('/', {
           signal: requester.signal,
         });
         await vi.advanceTimersByTimeAsync(0);
@@ -5624,7 +5692,7 @@ describe('ordinary engine inventory and dispatch admission', () => {
         expect(listModels.mock.calls[0]?.[0].signal?.aborted).toBe(true);
         expect(listModels).toHaveBeenCalledOnce();
 
-        const retry = await createConnectionRoutes(service).request('/agents');
+        const retry = await createConnectionRoutes(service).request('/');
         expect(retry.status).toBe(200);
         expect(await retry.json()).toMatchObject({
           success: true,
@@ -5672,7 +5740,7 @@ describe('ordinary engine inventory and dispatch admission', () => {
       vi.fn(),
     );
     const app = createConnectionRoutes(service);
-    const requests = Array.from({ length: 3 }, () => app.request('/agents'));
+    const requests = Array.from({ length: 3 }, () => app.request('/'));
     try {
       await vi.waitFor(() => expect(pending).toHaveLength(3));
       pending.forEach((settle, i) =>
@@ -5743,7 +5811,7 @@ describe('ordinary engine inventory and dispatch admission', () => {
       async () => ({}),
       vi.fn(),
     );
-    const response = await createConnectionRoutes(service).request('/agents');
+    const response = await createConnectionRoutes(service).request('/');
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       success: true,

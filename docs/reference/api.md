@@ -5450,8 +5450,13 @@ authority-scoped clients and older-host behavior.
 that fails discovery is represented in `failures`; an empty `data` array alone
 does not establish that no providers exist. Provider-reported
 `config.modelOptions` is a discovery projection, not editable connection config.
-A provider that does not answer its check within 3.5 seconds is still in `data`,
-as `degraded` with an `unreachable` check, so it can be edited or turned off.
+
+The list waits for no provider. Until one has answered, its row is `degraded` and
+has `readiness`: `checking` while Station asks it, `no-answer` after 12 seconds
+without an answer. Station then goes on asking by itself. Its models and check
+evidence are left out until they are known. `readiness` is absent once it has
+answered, and on a provider that is turned off. `agents:changed` says when to
+read the list again. `POST /api/connections/:id/test` asks that one again.
 
 <a id="list-runtime-connections"></a>
 
@@ -5459,9 +5464,12 @@ as `degraded` with an `unreachable` check, so it can be edited or turned off.
 
 `GET /api/connections/agents` returns `{success: true, data, failures}`. The old
 `/api/connections/runtimes` spelling is not registered here.
+Its rows have the same `readiness` as the providers, and it waits for no engine
+either. An engine can be ready before it has listed its models: until then
+`runtimeCatalog` is absent, which is not an empty list.
 `GET /api/connections/agents/catalog` returns the Agent App catalog separately.
 
-The ordinary combined and Agent App listings have a five-second deadline and
+`GET /api/connections` and the Agent App catalog do wait. They have a five-second deadline and
 propagate caller cancellation. On deadline they return HTTP 504 with
 `connection_inventory_timed_out` and no inventory payload. Readiness checks end
 after 3.5 seconds: a connection that has not answered by then is listed as

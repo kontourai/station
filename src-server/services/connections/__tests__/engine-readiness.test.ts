@@ -12,6 +12,8 @@ type Options = Parameters<
 let engines: Array<{
   saved: { id: string } & Record<string, unknown>;
   answer?: Record<string, unknown>;
+  /** What it answers when it is asked for its models, too. */
+  offer?: Record<string, unknown>;
 }>;
 let asked: string[];
 let changed: ReturnType<typeof vi.fn<() => void>>;
@@ -28,6 +30,8 @@ const row = (facts: { id: string } & Record<string, unknown>) =>
     // Reads as ready because nobody was asked; it must never be shown.
     status: 'ready',
     config: {},
+    prerequisites: [],
+    setup: { state: 'ready', detected: true, configured: true },
     ...facts,
   }) as unknown as AgentConnectionView;
 
@@ -35,7 +39,14 @@ const listRuntimeConnections = async (options: Options = {}) => {
   if (options.includePrerequisites === false)
     return engines.map(({ saved }) => row(saved));
   const engine = engines.find(({ saved }) => saved.id === options.only)!;
+  if (options.includeModelCatalog && engine.saved.enabled !== false) {
+    if (engine.offer)
+      return [row({ ...engine.saved, ...engine.answer, ...engine.offer })];
+    return new Promise<never>(() => undefined);
+  }
   asked.push(engine.saved.id);
+  // Only Station's own engine depends on what a provider says.
+  expect(options.includeModelConnections).toBe(engine.saved.id === 'own');
   if (!engine.answer)
     return new Promise<never>((_, stopped) =>
       options.signal!.addEventListener('abort', () => stopped(new Error())),
@@ -109,7 +120,10 @@ describe('how the engines stand, without waiting for any', () => {
       'refused missing_prerequisites',
     ]);
     await pass(300);
-    expect(asked).toEqual([]);
+    expect(await states()).toEqual([
+      'off disabled',
+      'refused missing_prerequisites',
+    ]);
   });
 
   test('a check that could not be finished is no answer', async () => {
@@ -141,7 +155,7 @@ describe('how the engines stand, without waiting for any', () => {
 
   test.each([
     ['a sign-out', () => engineAccountChanged('codex')],
-    ['a sign-in or "Check again"', () => forgetCliProbes()],
+    ['a sign-in', () => forgetCliProbes()],
     ['a switch to another account', () => accounts.set('codex', 'work')],
     ['turning it off', () => (engines[0]!.saved.enabled = false)],
     ['removing it', () => engines.splice(0, 1)],
@@ -177,6 +191,89 @@ describe('how the engines stand, without waiting for any', () => {
     await pass(300);
     providersChanged();
     expect(await states()).toEqual(['own checking', 'codex ready']);
+  });
+
+  test('the list says an engine is ready before its models are there', async () => {
+    const models = { source: 'live', models: [{ id: 'm', name: 'M' }] };
+    engines = [
+      { saved: { id: 'slow' }, answer: { status: 'ready' } },
+      {
+        saved: { id: 'codex' },
+        answer: { status: 'ready' },
+        offer: { runtimeCatalog: models },
+      },
+    ];
+    await readiness.list();
+    await pass(300);
+    const [slow, codex] = await readiness.list();
+    expect(slow).toMatchObject({ id: 'slow', status: 'ready' });
+    expect(slow).not.toHaveProperty('readiness');
+    // Not an empty list: nobody has said yet that there are none.
+    expect(slow).not.toHaveProperty('runtimeCatalog');
+    expect(codex).toMatchObject({ status: 'ready', runtimeCatalog: models });
+  });
+
+  test('the list claims nothing about an engine that has not answered', async () => {
+    const unasked = {
+      runtimeCatalog: { source: 'none', models: [] },
+      readinessEvidence: { summary: 'Prerequisites are satisfied.' },
+      config: { readinessReason: 'Ready.', readinessState: 'ready' },
+    };
+    engines = [
+      { saved: { id: 'codex', ...unasked } },
+      {
+        saved: { id: 'off', enabled: false, status: 'disabled', ...unasked },
+        answer: { status: 'disabled' },
+      },
+    ];
+    const [codex, off] = await readiness.list();
+    for (const [engine, state] of [
+      [codex, { status: 'degraded', readiness: 'checking' }],
+      [off, { status: 'disabled' }],
+    ]) {
+      expect(engine).toMatchObject({
+        ...state,
+        config: {},
+        prerequisites: [],
+        setup: { state: 'configured', detected: false, configured: true },
+      });
+      expect(engine).not.toHaveProperty('runtimeCatalog');
+      expect(engine).not.toHaveProperty('readinessEvidence');
+    }
+    expect(off).not.toHaveProperty('readiness');
+    await pass(300);
+    // Whether one that is off is on this computer is found all the same.
+    expect((await readiness.list())[1]!.setup.detected).toBe(true);
+  });
+
+  test('"Check again" on one engine leaves the others as they are', async () => {
+    engines = [
+      { saved: { id: 'codex' }, answer: { status: 'ready' } },
+      { saved: { id: 'claude' }, answer: { status: 'ready' } },
+    ];
+    await states();
+    await pass(300);
+    await readiness.askAgain('codex');
+    expect(await states()).toEqual(['codex checking', 'claude ready']);
+    await pass(300);
+    expect(await states()).toEqual(['codex ready', 'claude ready']);
+  });
+
+  test('a message sent to try an engine renews its answer without unsaying it', async () => {
+    const codex = {
+      saved: { id: 'codex' } as { id: string } & Record<string, unknown>,
+      answer: { status: 'ready' },
+    };
+    engines = [codex];
+    await states();
+    await pass(300);
+    codex.saved.readinessEvidence = { smoke: { testedAt: 'just now' } };
+    expect(await states()).toEqual(['codex ready']);
+    await pass(300);
+    expect((await readiness.read())[0]!.readinessEvidence).toEqual(
+      codex.saved.readinessEvidence,
+    );
+    expect(asked).toEqual(['codex', 'codex']);
   });
 
   test('once ended, it asks nobody any more', async () => {

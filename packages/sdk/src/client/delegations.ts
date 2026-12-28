@@ -361,6 +361,8 @@ export interface DelegationTargetOption {
   engineConnectionId?: string;
   engineId?: EngineId;
   engineName?: string;
+  /** Not refused: its engine has not answered yet, and it may be chosen. */
+  readiness?: 'checking' | 'no-answer';
   unavailableReason?: string;
   defaultModel?: string;
   models: Array<{ id: string; name: string; originalId: string }>;

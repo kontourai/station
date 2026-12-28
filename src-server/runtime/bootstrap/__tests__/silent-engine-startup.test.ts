@@ -320,24 +320,29 @@ describe('starting while an engine or model server is silent', () => {
           },
         ],
       });
-      const response = await within(
-        Promise.resolve(
-          createConnectionRoutes(runtime.connectionService).request(path),
-        ),
-      );
-      expect(response.status).toBe(200);
-      const { data } = (await response.json()) as {
-        data: Array<{ id: string; status: string }>;
+      const app = createConnectionRoutes(runtime.connectionService);
+      const statuses = async () => {
+        const response = await within(Promise.resolve(app.request(path)));
+        expect(response.status).toBe(200);
+        const { data } = (await response.json()) as {
+          data: Array<{ id: string; status: string }>;
+        };
+        return Object.fromEntries(data.map((row) => [row.id, row.status]));
       };
-      const status = Object.fromEntries(
-        data.map((row) => [row.id, row.status]),
-      );
+      const waitsForChecks = path === '/' || path === '/agents/catalog';
+      const status = waitsForChecks
+        ? await statuses()
+        : await vi.waitFor(async () => {
+            const known = await statuses();
+            if (path === '/agents') expect(known.codex).toBe('ready');
+            return known;
+          });
       if (path === '/' || path === '/models')
         expect(status['local-models']).toBe('degraded');
       if (path !== '/models')
         expect(status).toMatchObject({ claude: 'degraded', codex: 'ready' });
       // Checks end before the route's own five seconds do.
-      expect(Math.max(...requested)).toBeLessThan(5_000);
+      if (waitsForChecks) expect(Math.max(...requested)).toBeLessThan(5_000);
     },
   );
 
