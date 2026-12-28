@@ -114,6 +114,7 @@ const state = vi.hoisted(() => {
     firstSend: vi.fn(),
     agents: [] as unknown[],
     agentUpdatedAt: 0,
+    retryAgents: vi.fn(async () => ({})),
     agentRead: 'ready' as
       | 'ready'
       | 'pending'
@@ -182,7 +183,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     error:
       state.agentRead === 'failed' ? new Error('Agents unavailable') : null,
     dataUpdatedAt: state.agentRead === 'pending' ? 0 : state.agentUpdatedAt,
-    refetch: async () => ({}),
+    refetch: state.retryAgents,
   }),
   // The error shape is the real one: no data, not loading, not success.
   useProjectRunLocationsQuery: () => ({
@@ -433,6 +434,7 @@ beforeEach(() => {
   state.agents = [CLAUDE, CODEX];
   state.agentRead = 'ready';
   state.agentUpdatedAt = Date.now();
+  state.retryAgents.mockClear();
   state.projects = [STATION];
   state.projectsLoading = false;
   state.projectsError = false;
@@ -1175,8 +1177,23 @@ describe('an Agent that is not set up is never selected for you', () => {
         for (const box of boxes) expect(looking(box)).toBeTruthy();
       };
       quiet();
+      state.agentRead = 'failed';
+      ui.rerender();
+      expect(screen.queryAllByText(missing)).toHaveLength(0);
+      for (const box of boxes) {
+        expect(within(box).queryByRole('alert')).toBeNull();
+        fireEvent.click(
+          within(formOf(box)).getByRole('button', {
+            name: 'Retry loading agents',
+          }),
+        );
+      }
+      expect(state.retryAgents).toHaveBeenCalledTimes(2);
+      act(() => publishStationReachability(false));
+      quiet();
+      expect(screen.queryAllByRole('alert')).toHaveLength(0);
+      act(() => publishStationReachability(true));
       for (const read of [
-        'failed',
         'placeholder',
         'refreshing',
         'reconciling',

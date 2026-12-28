@@ -196,7 +196,7 @@ function StartAttachButton({
  * Model it will use; a chip never shows a guess (label vs derivation).
  */
 export type StartAgentChip =
-  | { status: 'loading' }
+  | { status: 'loading'; retry?: (() => void) | null }
   | {
       status: 'ready';
       /** Absent when this context has no Agent to offer. */
@@ -563,6 +563,7 @@ export function StartComposer({
     };
   }, [compact, fieldRef, nativeContentSizing]);
   const readyAgent = agent.status === 'ready' ? agent : undefined;
+  const retryAgents = agent.status === 'loading' && agent.retry;
   const agentName = readyAgent?.agent?.name;
   const [choiceNeeded, setChoiceNeeded] = useState(false);
   const remote =
@@ -930,7 +931,12 @@ export function StartComposer({
               {firstRun && projectControl}
             </span>
             <StartRunGroup stacked={firstRun}>
-              {!startBlockedReason && (
+              {!startBlockedReason && retryAgents && (
+                <Button variant="ghost" tone="link" onClick={retryAgents}>
+                  Retry loading agents
+                </Button>
+              )}
+              {!startBlockedReason && !retryAgents && (
                 <fieldset
                   className="composer-choices start-composer__chips"
                   data-needs-model={(remote && choiceNeeded) || undefined}

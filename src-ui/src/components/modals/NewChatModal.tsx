@@ -1862,7 +1862,7 @@ export function NewChatModal({
     // search shows.
     (choosingAgent &&
       !scopedAgents.some((agent) => agentRunnability(agent).runnable))
-      ? { status: 'loading' }
+      ? { status: 'loading', retry: selectionModel.retryPreviousAgent }
       : {
           status: 'ready',
           agent: draftAgent,
@@ -2674,7 +2674,13 @@ export function NewChatModal({
                 {startRecovery.action.label}
               </Button>
             )}
-            {(selectFeedback || returnError || setupError) && (
+            {(selectFeedback ||
+              returnError ||
+              (setupError &&
+                !(
+                  agentChip.status === 'loading' &&
+                  agentChip.retry !== undefined
+                ))) && (
               // The same alert the Home composer draws: warning tone, and a
               // retry for a failed read (a choice's own feedback has none).
               <p role="alert" className="start-composer__alert">

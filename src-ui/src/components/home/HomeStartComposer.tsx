@@ -606,7 +606,7 @@ export function HomeStartComposer({
       !(viewModel.scopedAgents ?? []).some(
         (entry) => agentRunnability(entry).runnable,
       ))
-      ? { status: 'loading' }
+      ? { status: 'loading', retry: selection.retryPreviousAgent }
       : {
           status: 'ready',
           agent,
@@ -1246,22 +1246,26 @@ export function HomeStartComposer({
             </div>
           </fieldset>
         )}
-        {!feedback && setupError && (
-          // A failed setup read offers its own retry beside the sentence; it
-          // used to be bare text under the composer with no way forward.
-          <p role="alert" className="start-composer__alert">
-            <span>{describeReadFailure(setupError)}</span>
-            <Button
-              variant="link"
-              // A retry that fails again leaves `setupError` saying so; the
-              // rethrown error's own message is the parser text this
-              // alert exists to hide.
-              onClick={() => void refreshSetup().catch(() => undefined)}
-            >
-              Retry
-            </Button>
-          </p>
-        )}
+        {!feedback &&
+          setupError &&
+          !(
+            agentChip.status === 'loading' && agentChip.retry !== undefined
+          ) && (
+            // A failed setup read offers its own retry beside the sentence; it
+            // used to be bare text under the composer with no way forward.
+            <p role="alert" className="start-composer__alert">
+              <span>{describeReadFailure(setupError)}</span>
+              <Button
+                variant="link"
+                // A retry that fails again leaves `setupError` saying so; the
+                // rethrown error's own message is the parser text this
+                // alert exists to hide.
+                onClick={() => void refreshSetup().catch(() => undefined)}
+              >
+                Retry
+              </Button>
+            </p>
+          )}
         {!loading && setupAgent && (
           <LazyBoundary
             load={loadHomeChatSetupHelper}

@@ -513,6 +513,18 @@ export function useNewChatSelectionModel({
     agentCatalog.error ??
     projectCatalog.error ??
     selectedProjectQuery.error;
+  // Keep the error in the start checks. If only the Agent list failed,
+  // offer its retry in the space already held for the remembered Agent.
+  const retryPreviousAgent =
+    missing &&
+    agentCatalog.error &&
+    setupError === agentCatalog.error &&
+    !projectCatalog.error &&
+    !selectedProjectQuery.error
+      ? reachable && !agentCatalog.isFetching
+        ? () => void agentCatalog.refetch()
+        : null
+      : undefined;
   const setupFetching = Boolean(
     runtimeFetching ||
       modelsFetching ||
@@ -565,6 +577,7 @@ export function useNewChatSelectionModel({
     /** Station is updating its Agents; what nobody picked waits for them. */
     agentsUpdating: agentsUpdating || Boolean(missing && !catalogConfirmed),
     previousAgentMissing,
+    retryPreviousAgent,
     /** The Agent the Station's default for new chats names, if one is recorded. */
     newChatDefaultSlug,
     /**
