@@ -1,3 +1,4 @@
+import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
 import {
   CHILD_WORK_SUMMARY_MAX_CHARS,
   type ChildWorkItem,
@@ -5,12 +6,13 @@ import {
   childWorkDisplayStatus,
   childWorkKindOf,
 } from '@kontourai/station-contracts/child-work';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
   useInterruptDelegatedTaskMutation,
   useOrchestrationSessionActivityQuery,
   useStopProviderTaskMutation,
 } from '@kontourai/station-sdk';
-import { type CSSProperties, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { ChildWorkActivity } from '../../components/chat/ChildWorkActivity';
 import { ChildWorkIdentity } from '../../components/chat/ChildWorkIdentity';
@@ -18,9 +20,11 @@ import { DelegatedWorkCard } from '../../components/chat/DelegatedWorkCard';
 import { useOptionalConversationConnection } from '../../components/conversation/ConversationConnectionContext';
 import { ConversationStopControl } from '../../components/conversation/ConversationStopControl';
 import {
+  AgentGlyph,
   ArrowDownGlyph,
   ArrowRightGlyph,
   InfoGlyph,
+  MessageGlyph,
   TerminalGlyph,
 } from '../../components/icons/Glyph';
 import type { StationConnection } from '../../connections/station-connection';
@@ -104,6 +108,9 @@ export function ChildWorkRow({
   agent,
   stationName,
   station,
+  branch,
+  compact,
+  outcome,
   inChatPanel,
 }: {
   /** The chat's Station when the list is that chat's sheet (see the pane). */
@@ -111,6 +118,9 @@ export function ChildWorkRow({
   row: ChildWorkRowModel;
   stationName?: string;
   agent?: SessionIconAgent;
+  branch?: string;
+  compact?: boolean;
+  outcome?: ReactNode;
   inChatPanel?: boolean;
   now: number;
   showProvenance: boolean;
@@ -191,7 +201,9 @@ export function ChildWorkRow({
       ? `Open on ${station.stationName} to ${action}`
       : undefined;
   const openable =
-    (isDelegate || Boolean(sessionHandle || transcript)) && !unavailable;
+    (isDelegate ||
+      Boolean(sessionHandle || transcript || item.controls?.steer)) &&
+    !unavailable;
   const open = () => {
     if (onOpenChild) onOpenChild(item, row.title);
     else onOpenSession(sessionHandle?.threadId ?? item.childId);
@@ -242,6 +254,64 @@ export function ChildWorkRow({
   const status = childWorkCutOff(item)
     ? 'cut-off'
     : childWorkDisplayStatus(item);
+  if (compact) {
+    const engineId = parseEngineId(row.provider);
+    const engine = engineId ? engineDisplayLabel(engineId) : undefined;
+    const kind = isDelegate ? 'Delegated chat' : 'Sub-agent';
+    const state = row.attention ?? childWorkStatusLabel(item);
+    const detail = [engine, branch, model && modelName(model.id), agent?.name]
+      .filter(Boolean)
+      .join(' · ');
+    return (
+      <li
+        className="agent-line"
+        data-nested={row.level > 0}
+        data-status={status}
+        data-waiting={!!row.attention}
+        style={
+          row.level
+            ? ({ '--agent-depth': Math.min(row.level, 4) } as CSSProperties)
+            : undefined
+        }
+      >
+        <button
+          className="agent-line__open"
+          type="button"
+          disabled={!openable}
+          title={
+            unavailableHint('view this work') ??
+            [row.title, kind, state, detail].filter(Boolean).join(' · ')
+          }
+          onClick={open}
+        >
+          {openable && <span className="sr-only">Open </span>}
+          {isDelegate ? <MessageGlyph /> : <AgentGlyph />}
+          <span className="agent-line__body">
+            <strong>{row.title}</strong>
+            <span className="agent-line__meta">
+              <span className="agent-line__state">{state}</span>
+              {elapsedMs !== undefined && (
+                <span> · {formatChildWorkElapsed(elapsedMs)}</span>
+              )}
+              <span> · {kind}</span>
+              {detail && (
+                <span className="agent-line__engine"> · {detail}</span>
+              )}
+            </span>
+            {outcome}
+            {!isDelegate && summary && (
+              <span className="agents-pane__result">{summary}</span>
+            )}
+            {unavailable && <span>{unavailableHint('view this work')}</span>}
+            {!openable && !unavailable && <span>Transcript unavailable</span>}
+          </span>
+          {openable && <ArrowRightGlyph />}
+        </button>
+        {stopControl}
+        {stopHint}
+      </li>
+    );
+  }
   // What ran it, in the words the composer uses: the model, then the kind.
   // A command or monitor has no model; its kind says it is not an agent.
   const identity = [

@@ -4,10 +4,11 @@ import {
   linkedPullRequestDescription,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
-import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
-import { useMemo } from 'react';
+import { useOrchestrationSessionActivityQuery } from '@kontourai/station-sdk';
+import { useEffect, useMemo, useRef } from 'react';
 import { LinkedPullRequestMark } from '../../components/pull-requests/LinkedPullRequestMark';
 import { PULL_REQUEST_CHECKS_LABEL } from '../../components/pull-requests/pull-request-checks-label';
+import type { StationConnection } from '../../connections/station-connection';
 import type { BackgroundTaskEntry } from '../../contexts/background-tasks-store';
 import { markdownPreviewLine } from '../../utils/markdownPreviewLine';
 import { sessionFailureText } from '../../utils/sessionFailure';
@@ -21,15 +22,50 @@ import { latestReplyText } from './chatRollup';
 export function DelegateOutcome({
   entry,
   session,
-  events,
+  station,
   pullRequests,
 }: {
   entry: BackgroundTaskEntry;
   session?: OrchestrationSessionSummary;
-  /** The delegate's latest turn, as its row already reads it. */
-  events: readonly CanonicalRuntimeEvent[] | undefined;
+  station?: StationConnection;
   pullRequests?: readonly ConversationPullRequestLinkObservation[];
 }) {
+  const activity = useOrchestrationSessionActivityQuery(
+    entry.delegateThreadId ?? entry.id,
+    station?.targetApiBase,
+    {
+      ...(station ? { readTarget: station } : {}),
+      enabled: entry.state !== 'running',
+      staleTime: 30_000,
+      retry: false,
+      cancelWhenInactive: true,
+    },
+  );
+  const events = useMemo(
+    () => activity.data?.events.map(({ event }) => event),
+    [activity.data],
+  );
+  // A cached activity read may predate settlement. Read the missing end once.
+  const readEnd = useRef(false);
+  const { refetch } = activity;
+  useEffect(() => {
+    if (
+      entry.state === 'running' ||
+      readEnd.current ||
+      !events ||
+      events.some(({ method }) =>
+        [
+          'turn.completed',
+          'turn.aborted',
+          'runtime.error',
+          'session.exited',
+        ].includes(method),
+      )
+    )
+      return;
+    readEnd.current = true;
+    void refetch();
+  }, [entry.state, events, refetch]);
   const result = useMemo(() => {
     if (entry.state === 'running') return undefined;
     const failure =

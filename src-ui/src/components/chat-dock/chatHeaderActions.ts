@@ -104,8 +104,8 @@ export function actionsForSurface(
 
 function backgroundTasksLabel(runningCount: number, limited?: boolean): string {
   return runningCount > 0
-    ? `Background tasks (${runningCount} running${limited ? ' shown' : ''})`
-    : 'Background tasks';
+    ? `Agents (${runningCount} running${limited ? ' shown' : ''})`
+    : 'Agents';
 }
 
 export function buildChatActions(

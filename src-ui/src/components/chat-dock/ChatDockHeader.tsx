@@ -79,7 +79,7 @@ export interface ChatDockWorkspaceControls {
    */
   inboxWorkingCount?: number;
   onToggleInbox: () => void;
-  /** station#1301 slice 1: the Background tasks sheet's desktop anchor. */
+  /** station#1301 slice 1: the Agents sheet's desktop anchor. */
   backgroundTasksTriggerRef: React.RefObject<HTMLButtonElement | null>;
   backgroundTasksRunningCount: number;
   backgroundTasksLimited?: boolean;
@@ -170,7 +170,7 @@ interface ChatDockHeaderProps {
   sessionContextChip?: React.ReactNode;
   /**
    * The session context card is beside the transcript and carries the
-   * background-task count and Background tasks, so the More menu repeats
+   * background-task count and Agents, so the More menu repeats
    * neither (the count on its trigger nor the row).
    */
   backgroundTasksBadgeHidden?: boolean;
@@ -291,8 +291,8 @@ export function ChatDockHeader({
             key: 'background-tasks',
             label:
               backgroundTasksCount > 0
-                ? `Background tasks — ${backgroundTasksCount} ${runningLabel}`
-                : 'Background tasks',
+                ? `Agents — ${backgroundTasksCount} ${runningLabel}`
+                : 'Agents',
             ...(tasks.backgroundTasksOpensPane
               ? {}
               : {
@@ -363,7 +363,7 @@ export function ChatDockHeader({
   const workingLabel = workingChatsLabel(workingCount, unreadCount);
   const backgroundTasksLabel =
     backgroundTasksCount > 0
-      ? `${backgroundTasksCount} background task${backgroundTasksCount === 1 ? '' : 's'} ${runningLabel}`
+      ? `${backgroundTasksCount} agent${backgroundTasksCount === 1 ? '' : 's'} ${runningLabel}`
       : undefined;
 
   // No "Chat Dock" label: the dock is the only thing this chrome can belong
@@ -372,7 +372,7 @@ export function ChatDockHeader({
   // ChatDockMobileHeader instead of this component, so mobile-only branches
   // here are unreachable (#1066).
   //
-  // #1536 F: the chat-settings gear, Background tasks,
+  // #1536 F: the chat-settings gear, Agents,
   // Session inventory and the bare ⌘D keycap that sat here are rows of the
   // More menu in the actions cluster now. #1529 (#928 C2b) took the occupant
   // picker with the legacy docked-Home path. #2046 2b took the placement grab
@@ -493,10 +493,10 @@ export function ChatDockHeader({
           // the working and unread counts ride this trigger instead, the way
           // the phone's Chat actions trigger carries them.
           status={showInboxToggle ? undefined : workingLabel}
-          // Only return focus to More when it offers Background tasks.
+          // Only return focus to More when it offers Agents.
           // With the inline card, the sheet captures its Activity button.
           triggerRef={tasks?.backgroundTasksTriggerRef}
-          // Folding Background tasks into the menu took its running-count badge
+          // Folding Agents into the menu took its running-count badge
           // off the bar with it, and a count that only exists inside a closed
           // menu is not a signal. It rides the trigger instead.
           badgeCount={backgroundTasksCount}

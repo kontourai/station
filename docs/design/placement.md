@@ -1297,6 +1297,18 @@ after its row's last poll has that activity read once more, so its reply is not
 left out. A phone sheet mounts the pane outside the conversation, so the chat is
 resolved on the Station the sheet names. A missing fact is omitted.
 
+**Chat-scoped Agents amendment (2026-12-28).** This supersedes the scope,
+grouping and opening rules above. The saved occurrence remains valid and
+ignores old scope preferences. The panel follows the chat beside it. A
+sheet receives that chat’s identity and Station directly. Without a chat it
+offers no activity from elsewhere. The Work inspector retains tools, commands
+and monitors. Agents follows reported relationships, keeps waiting families
+first and exposes three recent results before the disclosure. The summary and
+the dock use the same agent selection. Delegated chats use the standard
+session-opening policy. An engine sub-agent opens in the child reader, with
+Stop available only for independent control. A writable Codex parent can
+receive a visible, addressed request when direct steering is unavailable.
+
 **Implemented by #1969 (the Device pane), 2026-09-14.** A captured
 simulator or emulator screen as a dock tab (`device`, `exposure: 'catalog'`,
 no chord, dock regions only, `right` by default because a device screen is

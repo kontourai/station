@@ -1,48 +1,34 @@
 import type { ChildWorkItem } from '@kontourai/station-contracts/child-work';
+import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import {
   childChatTarget,
   useChildChatNavigation,
 } from '../../components/chat-dock/ChildChatNavigationContext';
 import { useOptionalConversationConnection } from '../../components/conversation/ConversationConnectionContext';
+import { sessionChatOpenTarget } from '../../components/session-detail/sessionDetailPresentation';
+import { openChatsStore } from '../../contexts/open-chats-store';
 import { useShowSurface } from '../../contexts/useShowSurface';
 
-/**
- * Open a child's own chat, one way for every Agents row that can: over its
- * parent in place when the pane is that chat's sheet, else through Chat,
- * which opens the parent with the child over it. A delegate whose parent is
- * unknown opens as a chat of its own.
- */
+/** Delegates use the same writable-chat policy as session details. */
 export function useOpenChildWork(
-  parentOf: (threadId: string) => string | undefined,
-): (item: ChildWorkItem, title: string) => void {
+  sessions: readonly OrchestrationSessionSummary[],
+) {
   const openChild = useChildChatNavigation();
   const connection = useOptionalConversationConnection();
   const showSurface = useShowSurface();
-  return (item, title) => {
-    if (openChild && connection) {
+  return (item: ChildWorkItem, title: string) => {
+    if (item.producer === 'station-delegate') {
+      const session = sessions.find((s) => s.threadId === item.childId);
+      const target = session && sessionChatOpenTarget(session);
+      if (target) openChatsStore.focus(target);
+      else showSurface('chat', { session: item.childId });
+    } else if (openChild && connection) {
       openChild({ ...childChatTarget(item, connection), title });
-      return;
-    }
-    if (item.producer !== 'station-delegate') {
+    } else
       showSurface('chat', {
         session: item.reporterThreadId,
         childId: item.childId,
         childTitle: title,
       });
-      return;
-    }
-    const handle = item.result?.handle;
-    const sessionId =
-      handle?.kind === 'session' ? handle.threadId : item.childId;
-    const parent =
-      item.reporterThreadId !== sessionId
-        ? item.reporterThreadId
-        : parentOf(sessionId);
-    showSurface(
-      'chat',
-      parent
-        ? { session: parent, childSessionId: sessionId, childTitle: title }
-        : { session: sessionId },
-    );
   };
 }

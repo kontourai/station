@@ -157,9 +157,7 @@ describe('header inbox toggle (from #1064 AC1/AC2)', () => {
     expect(screen.queryByRole('button', { name: 'Hide chats' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Show chats' })).toBeNull();
     // Its neighbours are still there, so an empty menu cannot pass this.
-    expect(
-      screen.getByRole('menuitem', { name: 'Background tasks' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Agents' })).toBeTruthy();
   });
 });
 
@@ -170,7 +168,7 @@ describe('header background tasks button (from #1064 AC3)', () => {
     openMoreMenu();
 
     const row = await screen.findByRole('menuitem', {
-      name: 'Background tasks',
+      name: 'Agents',
     });
     expect(row.getAttribute('aria-haspopup')).toBe('dialog');
     expect(row.getAttribute('aria-expanded')).toBe('true');
@@ -195,7 +193,7 @@ describe('header background tasks button (from #1064 AC3)', () => {
     openMoreMenu();
 
     const row = await screen.findByRole('menuitem', {
-      name: 'Background tasks',
+      name: 'Agents',
     });
     expect(row.getAttribute('aria-haspopup')).toBeNull();
     expect(row.getAttribute('aria-expanded')).toBeNull();
@@ -213,7 +211,7 @@ describe('header background tasks button (from #1064 AC3)', () => {
 
     expect(
       await screen.findByRole('menuitem', {
-        name: 'Background tasks — 3 running',
+        name: 'Agents — 3 running',
       }),
     ).toBeTruthy();
   });
@@ -233,7 +231,7 @@ describe('header background tasks button (from #1064 AC3)', () => {
     });
 
     const trigger = screen.getByRole('button', {
-      name: 'More dock actions — 3 background tasks running',
+      name: 'More dock actions — 3 agents running',
     });
     expect(trigger.querySelector('.chat-dock__more-badge')?.textContent).toBe(
       '3',
@@ -250,7 +248,7 @@ describe('header background tasks button (from #1064 AC3)', () => {
     });
     expect(
       screen.getByRole('button', {
-        name: 'More dock actions — 1 background task running',
+        name: 'More dock actions — 1 agent running',
       }),
     ).toBeTruthy();
     unmount();
@@ -371,9 +369,7 @@ describe('one-bar rule (#3309)', () => {
     expect(
       screen.queryByRole('menuitemcheckbox', { name: 'Hide chats' }),
     ).toBeNull();
-    expect(
-      screen.queryByRole('menuitem', { name: 'Background tasks' }),
-    ).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Agents' })).toBeNull();
   });
 
   /**
@@ -610,7 +606,7 @@ describe('working chats ride the inbox toggle and the one More menu', () => {
   test('the background-task count is a number on the menu, beside the open list’s name', async () => {
     renderWorking({ backgroundTasksRunningCount: 1 });
     const trigger = await screen.findByRole('button', {
-      name: 'More dock actions — 1 background task running',
+      name: 'More dock actions — 1 agent running',
     });
     expect(trigger.querySelector('.chat-dock__more-badge')?.textContent).toBe(
       '1',
@@ -702,9 +698,7 @@ describe('ChatDockHeader More menu groups', () => {
     expect(controls.backgroundTasksTriggerRef.current).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^More dock actions/ }));
     const menu = screen.getByRole('menu');
-    expect(
-      within(menu).queryByRole('menuitem', { name: /Background tasks/ }),
-    ).toBeNull();
+    expect(within(menu).queryByRole('menuitem', { name: /Agents/ })).toBeNull();
     expect(
       within(menu).queryByRole('menuitem', { name: 'Chat settings' }),
     ).toBeNull();
@@ -756,7 +750,7 @@ describe('ChatDockHeader More menu groups', () => {
       '—',
       'Changed files',
       'Make this a Task',
-      'Background tasks',
+      'Agents',
       '—',
       'Copy chat ID',
       '—',

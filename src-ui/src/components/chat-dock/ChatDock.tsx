@@ -62,6 +62,7 @@ import { refreshListQueries, useListRefresh } from '../refresh/ListRefresh';
 import { createUpdatingSource } from '../refresh/updatingSource';
 import { WorkListsUpdatingProbe } from '../refresh/WorkListsUpdatingProbe';
 import { pairedStationName } from '../StationRunLabel';
+import { sessionChatOpenTarget } from '../session-detail/sessionDetailPresentation';
 import { ChildChatNavigation } from './ChildChatNavigation';
 import type {
   ChildChatController,
@@ -188,11 +189,9 @@ import { useACPConnections } from '../../hooks/useACPConnections';
 import { useSendMessage } from '../../hooks/useActiveChatSessionMessaging';
 import { useRehydrateSessions } from '../../hooks/useActiveChatSessions';
 import { useActiveProject } from '../../hooks/useActiveProject';
-import {
-  useChatBackgroundTasksLimited,
-  useChatBackgroundTasksRunningCount,
-} from '../../hooks/useBackgroundTasks';
+import { useChatBackgroundTasksRunningCount } from '../../hooks/useBackgroundTasks';
 import { useCatalogModelLabel } from '../../hooks/useCatalogModelLabel';
+import { useChatAgentCounts } from '../../hooks/useChatAgentCounts';
 import {
   type OpenConversationOptions,
   useChatDockActions,
@@ -1825,15 +1824,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   }, [mobileInboxShown, activeSession, closeMobileInbox]);
   // station#1301 slice 1: the active session's running-background-task count,
   // for the tab bar's badge and the Background tasks rows' labels.
-  const backgroundTasksRunningCount = useChatBackgroundTasksRunningCount(
+  const runningWorkCount = useChatBackgroundTasksRunningCount(
     activeSessionId,
     conversationConnection ?? apiBase,
     activeOrchestrationSession,
   );
-  const backgroundTasksLimited = useChatBackgroundTasksLimited(
+  const agentCounts = useChatAgentCounts(
     activeSessionId,
     conversationConnection ?? apiBase,
+    orchestrationSessions,
   );
+  const backgroundTasksRunningCount = agentCounts.running + agentCounts.waiting;
+  const backgroundTasksLimited = false;
 
   useEffect(() => {
     if (!isFullscreenPlacement && activeSession?.taskShaping)
@@ -5054,7 +5056,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
    * `useShowSurface` rather than the region model, because Chat is a pane
    * renderer and pane renderers do not read region state.
    */
-  const backgroundTasksOpensPane = !dockBottomOnly;
+  const backgroundTasksOpensPane =
+    !dockBottomOnly &&
+    !inChatsRoute &&
+    (!conversationConnection || conversationConnection.routeKind === 'host');
   // Two meanings, kept apart: the More-menu row TOGGLES the sheet it
   // announces as a dialog, while the phone's ⋯ sheet row (which dismisses its
   // own sheet) and the transcript banner OPEN it. Folding them into one toggle
@@ -5277,7 +5282,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     gitStatus,
     sessionContextStatus,
     backgroundTasksRunningCount,
-    backgroundTasksLimited,
     sessionContextPendingMessages,
     sessionContextConversationId,
     activeChatAgent,
@@ -5850,7 +5854,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         }
       : undefined;
   const runningWork =
-    activeSessionId && backgroundTasksRunningCount > 0 ? (
+    activeSessionId && runningWorkCount > 0 ? (
       <LazyBoundary
         load={loadRunningWork}
         componentProps={{
@@ -7005,12 +7009,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           importedSessionId,
         ])}
         title={presentationTitle}
+        openDelegate={(threadId) => {
+          const delegate = orchestrationSessions.find(
+            (session) => session.threadId === threadId,
+          );
+          const target = delegate && sessionChatOpenTarget(delegate);
+          if (target) openChatsStore.focus(target);
+          else showSurface('chat', { session: threadId });
+        }}
         writableParent={
           canInstructChild
             ? {
                 threadId: activeSession.currentSessionId ?? activeSession.id,
                 apiBase: conversationConnection?.targetApiBase ?? apiBase,
                 authorityKey: parentRequestScope.authorityKey,
+                ask: chatInput.askParent,
               }
             : undefined
         }
@@ -8361,8 +8374,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               // The Agents pane itself, in the shared phone sheet.
               <LazyBoundary
                 load={loadAgentsSheet}
+                surface={{ id: 'agents-sheet', label: 'agents' }}
                 componentProps={{
                   station: conversationConnection ?? undefined,
+                  chatId: activeSessionId,
                   returnFocusTarget: backgroundTasksTriggerRef.current,
                   onClose: closeBackgroundTasks,
                 }}

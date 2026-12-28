@@ -1,0 +1,74 @@
+.child-parent-bar {
+  display: grid;
+  gap: var(--k-space-2);
+  max-height: min(100%, var(--chat-visual-viewport-height, 100dvh));
+  padding: var(--k-space-3);
+  overflow-y: auto;
+  border: 1px solid var(--k-line-strong);
+  border-radius: var(--st-radius-card);
+  background: var(--k-panel-raised);
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.child-parent-bar__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+.child-parent-bar__row strong {
+  color: var(--k-text);
+}
+.child-parent-bar__field {
+  display: grid;
+  gap: var(--k-space-1);
+  border: 1px solid var(--k-line-strong);
+  padding: var(--k-space-2) var(--k-space-3);
+  border-radius: var(--st-radius-control);
+  background: var(--k-panel);
+  color: var(--k-text);
+}
+.child-parent-bar__field:focus-within {
+  border-color: var(--k-focus);
+}
+.child-parent-bar__field textarea {
+  width: 100%;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  border: none;
+  outline: none;
+  resize: vertical;
+  max-height: 25dvh;
+}
+.child-parent-bar__feedback {
+  min-height: 1.5em;
+}
+.child-parent-bar__feedback:empty {
+  visibility: hidden;
+}
+.child-parent-bar details p {
+  white-space: pre-wrap;
+}
+@media (pointer: coarse) {
+  .child-parent-bar button {
+    min-height: 44px;
+  }
+  .child-parent-bar__field textarea {
+    font-size: max(16px, var(--k-text-base));
+  }
+}
+@media (max-height: 480px) {
+  .child-parent-bar {
+    gap: var(--k-space-1);
+    padding: var(--k-space-2);
+  }
+  .child-parent-bar__actions {
+    position: sticky;
+    bottom: 0;
+    background: var(--k-panel-raised);
+  }
+}

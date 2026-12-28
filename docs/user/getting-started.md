@@ -2360,14 +2360,22 @@ how Station preserves the same work identity through retries and response loss.
 
 ## Read Child Conversations
 
-While agents run, the status above the composer says how many, with each
-engine's mark. Tap it to open **Agents**: beside the chat on a wide screen, or
-as a sheet on a phone that you can drag up to full height. **This chat** lists
-the agents this chat started, running and finished, with their model, latest
-activity and time; **All chats** lists every chat's. Tap an agent to read it,
-or use its round stop button to stop it.
+Open **Agents** from the chat menu or the status above the composer. The
+panel follows the open chat. On a phone it opens as a sheet. Agents that
+need your answer appear first, with their children indented below them.
+The three latest results are visible. Choose **older results** to see more.
+Tool calls stay in the transcript. The **Work** inspector also lists running
+commands and monitors.
 
-Choose an agent in **Agents**, or **Open chat** on a subagent card, to read its
+A **Delegated chat** opens as its own conversation. You can reply there
+when you have access. A **Sub-agent** runs inside the parent chat. Its
+**Stop** button appears only if the engine can stop it independently.
+Choose **Open parent** to return. When Codex cannot take a direct message,
+**Ask through parent** sends your words with the sub-agent’s name to the
+parent as a visible message. The parent decides whether to pass it on.
+A busy parent may queue the message. Its existing draft and files stay put.
+
+Choose a sub-agent in **Agents**, or **Open chat** on a subagent card, to read its
 transcript in the chat pane, laid out like any chat: the subagent's prompt,
 then its tool calls and answers. The title becomes **Parent chat / Subagent**;
 choose an ancestor to return to that chat without losing its draft or reading

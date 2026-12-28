@@ -230,6 +230,13 @@ vi.mock('../hooks/useActiveProject', () => ({
   useActiveProject: () => ({ projectSlug: undefined }),
 }));
 
+vi.mock('../hooks/useChatAgentCounts', () => ({
+  useChatAgentCounts: () => ({
+    running: fixture.backgroundRunning,
+    waiting: 0,
+    finished: 0,
+  }),
+}));
 vi.mock('../hooks/useBackgroundTasks', () => ({
   useChatBackgroundTasksLimited: () => false,
   useChatBackgroundTasksRunningCount: () => fixture.backgroundRunning,
@@ -624,9 +631,7 @@ const expectMoreCarriesRunning = (count: number) => {
   expect(moreBadge()).not.toBeNull();
   expect(
     screen.getByRole('button', {
-      name: new RegExp(
-        `^More dock actions — .*${count} background tasks running`,
-      ),
+      name: new RegExp(`^More dock actions — .*${count} agents running`),
     }),
   ).toBeTruthy();
 };
@@ -680,7 +685,7 @@ describe('session context card visibility follows the dock body width', () => {
     const aside = card()!;
     expect(aside.textContent).toContain('feature/parser');
     expect(aside.textContent).toContain('2 changed files');
-    expect(aside.textContent).toContain('Background tasks — 2 running');
+    expect(aside.textContent).toContain('Agents — 2 running');
     expect(aside.textContent).toContain('1 pending message');
     expect(aside.textContent).toContain('Demo project');
   });
@@ -886,13 +891,11 @@ describe('each row opens the existing surface', () => {
     ).not.toBeNull();
   });
 
-  test('Activity opens Background tasks', async () => {
+  test('Activity opens Agents', async () => {
     renderDock();
     await waitFor(() => expect(card()).not.toBeNull());
     showSurfaceStub.mockClear();
-    fireEvent.click(
-      screen.getByRole('button', { name: /Background tasks — 2 running/ }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: /Agents — 2 running/ }));
     // A desktop dock places the Agents pane (#2050) rather than the sheet.
     expect(showSurfaceStub).toHaveBeenCalledWith('workspace-agents');
   });
@@ -1167,13 +1170,13 @@ describe('the card owns what it shows, so the More menu drops it', () => {
       'Changed files (2)',
       'Task context',
       'History',
-      'Background tasks — 2 running',
+      'Agents — 2 running',
       'Chat inventory',
       'Browse turns',
     ]);
   });
 
-  test("beside the transcript: Copy and Background tasks are the card's, not the menu's", async () => {
+  test("beside the transcript: Copy and Agents are the card's, not the menu's", async () => {
     fixture.surfaceWidth = 1200;
     renderDock();
     await waitFor(() => expect(card()).not.toBeNull());
@@ -1182,16 +1185,16 @@ describe('the card owns what it shows, so the More menu drops it', () => {
     ).toBeTruthy();
     const rows = menuRows();
     expect(rows).not.toContain('Copy chat ID');
-    expect(rows.some((row) => row.startsWith('Background tasks'))).toBe(false);
+    expect(rows.some((row) => row.startsWith('Agents'))).toBe(false);
   });
 
-  test('folded behind the chip: Copy leaves the menu, Background tasks stays with its count', async () => {
+  test('folded behind the chip: Copy leaves the menu, Agents stays with its count', async () => {
     fixture.surfaceWidth = 919;
     renderDock();
     await waitFor(() => expect(chip()).not.toBeNull());
     const rows = menuRows();
     expect(rows).not.toContain('Copy chat ID');
-    expect(rows.some((row) => row.startsWith('Background tasks'))).toBe(true);
+    expect(rows.some((row) => row.startsWith('Agents'))).toBe(true);
     expectMoreCarriesRunning(2);
   });
 
@@ -1202,7 +1205,7 @@ describe('the card owns what it shows, so the More menu drops it', () => {
     await screen.findByText("Couldn't load this part of Station.");
     const rows = menuRows();
     expect(rows).toContain('Copy chat ID');
-    expect(rows.some((row) => row.startsWith('Background tasks'))).toBe(true);
+    expect(rows.some((row) => row.startsWith('Agents'))).toBe(true);
   });
 });
 

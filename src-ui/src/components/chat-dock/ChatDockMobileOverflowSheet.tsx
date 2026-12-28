@@ -229,8 +229,8 @@ export function ChatDockMobileOverflowSheet({
             onClick={() => run(overflow.onOpenBackgroundTasks!)}
           >
             {(overflow.backgroundTasksRunningCount ?? 0) > 0
-              ? `Background tasks — ${overflow.backgroundTasksRunningCount} running${overflow.backgroundTasksLimited ? ' shown' : ''}`
-              : 'Background tasks'}
+              ? `Agents — ${overflow.backgroundTasksRunningCount} running${overflow.backgroundTasksLimited ? ' shown' : ''}`
+              : 'Agents'}
           </button>
         )}
         {overflow.onOpenProject && (

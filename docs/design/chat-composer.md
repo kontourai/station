@@ -1689,6 +1689,11 @@ in the same dock. A host with no Agents list keeps the pill's own activity
 details, centered above the status pill. A writable child uses the regular message editor, Send arrow,
 Return-key preference and run identity control. Sending addresses the current
 child turn. A child that advertises image steering shows the usual paperclip for images and screenshots. The text-only child composer omits it. The child’s reported model is available in Agent & model.
+A sub-agent without a writable turn shows **Open parent**. When a Codex
+child cannot take instructions, **Ask through parent** uses the verified
+parent chat's regular send and queue path. The address stays visible in the
+request and the parent's own draft and files remain intact. A delegated chat
+opens with its own conversation controls when available.
 Once work finishes, the pill shows **Waiting** and the earliest armed check-back
 time. Approval requests keep their own actions.
 The shared work-status selector keeps a settled conversation with an armed

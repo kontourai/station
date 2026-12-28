@@ -143,23 +143,18 @@ test('the pane lists the ACTIVE chat’s running and finished work', () => {
     'chat-1',
     'http://station.test',
   );
-  expect(
-    screen.getByRole('heading', { name: 'Working · 1 agent' }),
-  ).toBeTruthy();
-  expect(
-    screen.getByRole('heading', { name: 'Finished · 1 agent' }),
-  ).toBeTruthy();
+  expect(screen.getByText('1 running')).toBeTruthy();
+  expect(screen.getByText('1 finished')).toBeTruthy();
   expect(screen.getByText('Investigate flaky test')).toBeTruthy();
   expect(screen.getByText('Rebuild index')).toBeTruthy();
   // Elapsed comes from `startedAt`, which IS carried.
-  expect(screen.getByText('Agent · 1m 5s')).toBeTruthy();
+  expect(screen.getByText(/1m 5s/)).toBeTruthy();
 });
 
-test('no chat shows every conversation’s work; an empty chat says so rather than showing zeroes', () => {
+test('no chat shows no work; an empty chat says so rather than showing zeroes', () => {
   activeChat = null;
   mount({ running: [], finished: [] });
-  // #2459: with no chat there is no "this conversation" — the pane reads All.
-  expect(screen.getByText('No agent work yet')).toBeTruthy();
+  expect(screen.getByText('Nothing here yet')).toBeTruthy();
   expect(useChatBackgroundTasks).toHaveBeenCalledWith(
     null,
     'http://station.test',
@@ -167,7 +162,7 @@ test('no chat shows every conversation’s work; an empty chat says so rather th
   cleanup();
   activeChat = 'chat-1';
   mount({ running: [], finished: [] });
-  expect(screen.getByText('No subagents running')).toBeTruthy();
+  expect(screen.getByText('No agents yet')).toBeTruthy();
   expect(screen.queryByText(/Running \(/)).toBeNull();
 });
 
@@ -188,17 +183,11 @@ test('a task the provider reported no tokens for shows no token clause', () => {
   const { container } = render(
     <AgentsWorkspacePane station={conversationConnection('relay')} />,
   );
-  fireEvent.click(screen.getByRole('button', { expanded: false }));
-  // The two zeroes are not the same zero. Tool uses are counted by Station
-  // from `tool.completed`, so zero there is a measurement and prints;
-  // `totalTokens` is absent from the fold entirely, so no token figure
-  // exists to print. `usageTokens ?? 0` would print one anyway, and this is
-  // the assertion that reds for it.
+  expect(container.textContent).not.toContain('tokens');
   expect(
-    container.querySelector('.background-tasks-sheet__usage')?.textContent,
-  ).toBe('0 tool uses');
+    screen.queryByRole('button', { name: /^Open Investigate/ }),
+  ).toBeNull();
 });
-
 test('a running delegate can be stopped; a provider task with no session thread cannot', () => {
   mount({
     running: [
@@ -218,7 +207,7 @@ test('a running delegate can be stopped; a provider task with no session thread 
   // One Stop: the delegate's. The provider subagent carries no
   // `sessionThreadId`, so there is nothing to send a stop to, and a button
   // that could not act must not be offered.
-  expect(screen.getAllByText('Stop')).toHaveLength(1);
+  expect(screen.getAllByRole('button', { name: /^Stop / })).toHaveLength(1);
 });
 
 test('tapping a delegate opens its chat; the row is not a disclosure', () => {
@@ -232,19 +221,19 @@ test('tapping a delegate opens its chat; the row is not a disclosure', () => {
     finished: [],
   });
   const open = screen.getByRole('button', {
-    name: 'Open Investigate flaky test',
+    name: /^Open Investigate flaky test/,
   });
   expect(open.hasAttribute('aria-expanded')).toBe(false);
   // The row is the way in; its Stop stays.
   expect(screen.queryByText('Open chat')).toBeNull();
-  expect(screen.getByText('Stop')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^Stop / })).toBeTruthy();
   fireEvent.click(open);
   expect(showSurface).toHaveBeenCalledWith('chat', {
     session: 'delegate-1',
   });
 });
 
-test('inside a chat, tapping a delegate opens it over that chat', () => {
+test('inside a chat, tapping a delegate opens its own chat', () => {
   const openChild = vi.fn();
   useChatBackgroundTasks.mockReturnValue({
     running: [entry({ delegateThreadId: 'delegate-1' })],
@@ -259,20 +248,11 @@ test('inside a chat, tapping a delegate opens it over that chat', () => {
     </ChildChatContext.Provider>,
   );
   fireEvent.click(
-    screen.getByRole('button', { name: 'Open Investigate flaky test' }),
+    screen.getByRole('button', { name: /^Open Investigate flaky test/ }),
   );
-  expect(openChild).toHaveBeenCalledWith(
-    expect.objectContaining({
-      threadId: 'delegate-1',
-      title: 'Investigate flaky test',
-      running: true,
-      connection,
-    }),
-  );
-  expect(openChild.mock.calls[0]?.[0]).not.toHaveProperty('childId');
-  expect(showSurface).not.toHaveBeenCalled();
+  expect(openChild).not.toHaveBeenCalled();
+  expect(showSurface).toHaveBeenCalledWith('chat', { session: 'delegate-1' });
 });
-
 vi.mock('../../hooks/useActiveStationName', () => ({
   useActiveStationName: () => 'Fixture Station',
 }));

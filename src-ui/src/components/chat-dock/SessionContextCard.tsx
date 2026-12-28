@@ -48,7 +48,7 @@ import { branchHeading, branchLabel } from '../../utils/branchLabel';
  * What the session context card shows. Every field is something the dock
  * already computes for its own chrome — the project and directory the
  * header's badge names, the git status behind its branch badge, the inbox
- * row's status line, the Background tasks count, the composer's pending
+ * row's status line, the Agents count, the composer's pending
  * queue — and every action opens a surface that already exists. The card adds
  * no read of its own except the pull request links, which share the one
  * cache entry Chat details and the Coding pull requests panel read, the
@@ -665,8 +665,8 @@ export function SessionContextRows({
           {(!details || backgroundTasksRunning > 0) && (
             <span className="session-context-card__secondary">
               {backgroundTasksRunning > 0
-                ? `Background tasks — ${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`
-                : 'No background tasks running'}
+                ? `Agents — ${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`
+                : 'No agents running'}
             </span>
           )}
           {pendingMessages > 0 ? (
