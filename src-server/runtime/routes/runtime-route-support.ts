@@ -96,6 +96,7 @@ import { FileAttentionSnoozeStore } from '../../services/projects/attention-snoo
 import { PersonalSnoozes } from '../../services/projects/personal-snoozes.js';
 import { defaultedProjectWorkingDirectory } from '../../services/projects/project-service.js';
 import type {
+  InterruptedRunFollower,
   ScheduledProjectHold,
   ScheduledProjectRunner,
   ScheduledTurnAdapter,
@@ -743,6 +744,8 @@ export function configureRuntimeSupportServices(
      * Absent (hosted, or no inbox): such a job fails without invoking.
      */
     conversationRuns?: ScheduledConversationRunner;
+    /** Follows runs a restart cut off to their result in their chats. */
+    interruptedRuns?: InterruptedRunFollower;
     jobRefusal?: import('../../services/scheduling/builtin-scheduler.js').BuiltinSchedulerOptions['jobRefusal'];
     /** #5070: runs a Project job as a Task. Absent: no Project jobs. */
     projectRuns?: ScheduledProjectRunner;
@@ -1057,6 +1060,9 @@ export function configureRuntimeSupportServices(
     builtin: {
       notificationService,
       jobRefusal: options.jobRefusal,
+      ...(options.interruptedRuns
+        ? { interruptedRuns: options.interruptedRuns }
+        : {}),
       turnAdapter: createScheduledTurnAdapter(context.activeAgents, (slug) =>
         context.agentService.assertMayWork(slug),
       ),

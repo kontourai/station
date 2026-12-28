@@ -139,6 +139,11 @@ number until its time, or until something new needs the person. Chats that one
 restart cut off are one row (`restart`), and each of them counts. Such a chat
 does not leave because somebody opened it: it leaves when the person continues it,
 writes in it or marks it done, and comes back if another restart cuts it off again.
+The card, the alert on a phone, Home, the list of chats and the chat itself say what
+happened in the same words (`INTERRUPTION_SENTENCES`): Station restarted while it was
+running or before the person answered, or the agent stopped. Recovery writes which one
+into its record, and the Session's summary carries it (`interruptedWork`). A request
+that never held the work up does not count as waiting (`isRequestCutOff`).
 A failed chat counts as opened when the person has viewed it after it failed.
 One that stopped for want of a sign-in stays until its engine is signed in or it
 is marked done. The Station records when it began to count failures
@@ -857,7 +862,9 @@ The Station side mirrors Web Push (`push-routes.ts`, `WebPushChannel`):
   session also projects `queued` and stays off the card), `running` →
   `running`, an approval request (`review_pending`, which the lifecycle fold
   derives from an unresolved non-input `request.opened`) →
-  `waiting_for_approval`, `needs_input` → `waiting_for_input`, `blocked` →
+  `waiting_for_approval`, `needs_input` → `waiting_for_input`, as is a question
+  an engine sent as an approval (`sessionAttentionKind`; its alert is titled
+  "Question" and does not carry the question's text), `blocked` →
   `stale` (live, but not counted as attention: the phone's attention means an
   approval or input request), `completed` → `completed` (`running` while the
   finish is held, see "Finished alerts" above), `failed` → `failed`;

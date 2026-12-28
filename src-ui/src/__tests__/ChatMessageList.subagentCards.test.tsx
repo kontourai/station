@@ -82,7 +82,7 @@ vi.mock('../hooks/orchestration/useSessionEventWindow', () => ({
 }));
 
 import { ChatMessageList } from '../components/chat/ChatMessageList';
-import { CheckGlyph, WarningGlyph } from '../components/icons/Glyph';
+import { CheckGlyph, InfoGlyph } from '../components/icons/Glyph';
 import { ActiveChatsProvider } from '../contexts/ActiveChatsContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { backgroundTasksStore } from '../contexts/background-tasks-store';
@@ -471,7 +471,7 @@ describe('subagent transcript cards', () => {
   });
 
   // The transcript renders the producer's terminal cut-off fact at the spawning call.
-  test('a child whose settle says its reply was cut off reads Cut off with the warning mark, at the spawning call', async () => {
+  test('a child whose settle says its reply was cut off reads Cut off with a neutral mark, at the spawning call', async () => {
     windowEvents.current = [...spawningTurn(), settlesCutOff()];
     renderTranscript();
     const card = await findCard();
@@ -485,7 +485,7 @@ describe('subagent transcript cards', () => {
         .hasAttribute('disabled'),
     ).toBe(false);
     const status = card.querySelector('.subagent-card__status svg');
-    expect(status?.outerHTML).toBe(renderToStaticMarkup(<WarningGlyph />));
+    expect(status?.outerHTML).toBe(renderToStaticMarkup(<InfoGlyph />));
     expect(status?.outerHTML).not.toBe(renderToStaticMarkup(<CheckGlyph />));
   });
 

@@ -1,6 +1,8 @@
 /** @vitest-environment jsdom */
 
 import type { ChildWorkItem } from '@kontourai/station-contracts/child-work';
+import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
+import { isInputRequestEvent } from '@kontourai/station-shared/input-request';
 import {
   act,
   cleanup,
@@ -24,7 +26,10 @@ vi.mock('../LiveStatusGlyph', async (importOriginal) => {
   };
 });
 
+import { attentionKindLabel } from '../../../utils/notificationLabels';
 import { loadToolNameWords } from '../../../utils/tool-name-words';
+import { shortWorkWord } from '../../../views/home/work-status';
+import { sessionWorkStatus } from '../../../views/sessions/sessions-lane-model';
 import { CHAT_STATUS_CELEBRATE_MS, ChatStatusPill } from '../ChatStatusPill';
 import { type ChatStatusInput, deriveChatStatus } from '../chatStatus';
 
@@ -395,7 +400,7 @@ describe('ChatStatusPill', () => {
     expect(reveal).toHaveBeenCalledTimes(1);
   });
 
-  test('an input request still reads "Needs you", without Review', () => {
+  test('an input request reads "Question", without Review', () => {
     render(
       <ChatStatusPill
         status={deriveChatStatus({ ...base, inputCount: 1 })}
@@ -403,9 +408,9 @@ describe('ChatStatusPill', () => {
       />,
     );
     const pill = screen.getByRole('button', {
-      name: 'Needs you — show the request',
+      name: 'Question — show the request',
     });
-    expect(pill.textContent).toBe('Needs you');
+    expect(pill.textContent).toBe('Question');
   });
 
   test.each([
@@ -480,8 +485,79 @@ describe('ChatStatusPill', () => {
   });
 });
 
+test('a question an engine sent as an approval is called a question in the lists, in the open chat and in the bell', () => {
+  const form = {
+    schema: 'station.input-request/v1',
+    source: 'harness:opencode',
+    requester: 'OpenCode',
+    message: 'The agent has questions for you',
+    body: {
+      kind: 'form',
+      fields: [
+        {
+          name: 'Gate',
+          title: 'Which gate?',
+          kind: 'choice',
+          required: true,
+          options: [
+            { value: 'a', label: 'North gate' },
+            { value: 'b', label: 'South gate' },
+          ],
+        },
+      ],
+    },
+  };
+  const read = (payload: Record<string, unknown>) => {
+    const kind = isInputRequestEvent({ requestType: 'approval', payload })
+      ? ('input' as const)
+      : ('approval' as const);
+    return {
+      row: sessionWorkStatus(
+        {
+          provider: 'acp',
+          threadId: 'meeting',
+          status: 'running',
+          lifecycleState: 'review_pending',
+          pendingReview: true,
+          openRequestIds: ['one'],
+          blockingOpenRequestIds: ['one'],
+          openRequestKinds: { one: kind },
+          answerability: { answerable: true },
+          controlMode: 'station-owned',
+          isLoaded: true,
+          isPersisted: true,
+          eventCount: 2,
+          createdAt: '2026-12-27T20:00:00Z',
+          updatedAt: '2026-12-27T20:00:00Z',
+        } as OrchestrationSessionSummary,
+        [],
+        Date.parse('2026-12-27T20:01:00Z'),
+      ),
+      header: deriveChatStatus({
+        ...base,
+        approvalCount: kind === 'approval' ? 1 : 0,
+        inputCount: kind === 'input' ? 1 : 0,
+      })?.label,
+    };
+  };
+  const question = read({ toolName: 'question', inputRequest: form });
+  for (const item of [{ kind: 'orchestration' }, { kind: 'task' }] as const)
+    expect(shortWorkWord(item, question.row)).toBe('Question');
+  expect(question.header).toBe('Question');
+  expect(attentionKindLabel({ kind: 'approval', asksQuestion: true })).toBe(
+    'Question',
+  );
+  // Something to allow or deny is not one, whatever it is called.
+  const tool = read({ toolName: 'Bash', toolInput: { command: 'ls' } });
+  expect(tool.row.rung).toBe('approval');
+  for (const item of [{ kind: 'orchestration' }, { kind: 'task' }] as const)
+    expect(shortWorkWord(item, tool.row)).toBe('Needs approval');
+  expect(tool.header).toBe('Needs approval');
+  expect(attentionKindLabel({ kind: 'approval' })).toBe('Needs approval');
+});
+
 test.each([
-  [{ inputCount: 1 }, 'Needs you'],
+  [{ inputCount: 1 }, 'Question'],
   [{ inputCount: 2, approvalCount: 1 }, 'Needs approval'],
   [
     {

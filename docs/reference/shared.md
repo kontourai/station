@@ -953,12 +953,13 @@ interface SchedulerLogEntry {
   output?: string;
   error?: string;
   state?: 'running' | 'completed' | 'failed' | 'indeterminate';
-  skipped?: 'late'; // a targeted occurrence recorded missed, not a failure
+  skipped?: 'late' | 'chat-waiting' | 'chat-busy'; // recorded missed, or taken out of its chat's queue; not a failure
+  interrupted?: 'waiting' | 'working'; // Station restarted during it; state is 'indeterminate', not a failure
 }
 
 interface SchedulerEvent {
   event: 'job.started' | 'job.completed' | 'job.failed' | 'job.retrying'
-    | 'job.deferred' | 'job.missed' | 'monitor.observed' | 'monitor.actionable'
+    | 'job.deferred' | 'job.missed' | 'job.skipped' | 'job.interrupted' | 'monitor.observed' | 'monitor.actionable'
     | 'monitor.blocked' | 'monitor.terminal' | 'monitor.restarted' | 'monitor.resolved';
   job: string;
   provider?: string;

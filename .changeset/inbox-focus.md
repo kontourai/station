@@ -32,6 +32,10 @@ the invitation see it under **For you**. It never interrupts.
 The list of recent pop-up messages is gone. With quiet alerts, Station still tells
 you when something you did failed.
 
+A chat that asks something says **Question** everywhere: in the lists, in the open
+chat, on Home, in the Inbox and in alerts. One that waits for you to allow or deny
+something says **Needs approval**.
+
 Adds `AUTOMATIONS_NOT_RUNNING`, `isAttentionRequest`, `readAttentionItem`, `NoticeAttentionItem`,
 `AttentionItemBase.earlier`, `FollowUpDueAttentionItem`,
 `automationsNeedingPerson`, `needsYouKey`,

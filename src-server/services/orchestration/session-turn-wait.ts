@@ -4,6 +4,8 @@ import {
   type CanonicalRuntimeEvent,
   isProviderTriggeredTurn,
 } from '@kontourai/station-contracts/runtime-events';
+import type { InterruptedWork } from '@kontourai/station-contracts/session-attention';
+import { interruptedWorkOf } from '@kontourai/station-shared/runtime-event-projection';
 import {
   advanceOpenTurnId,
   isInvocationlessRecoveryAbort,
@@ -86,6 +88,8 @@ export interface SessionInterruptedTurn {
   readonly turnId: string;
   readonly sequence: number;
   readonly eventId: string;
+  /** What cut it off (`INTERRUPTION_SENTENCES`), where Station knows. */
+  readonly work?: InterruptedWork;
 }
 
 /**
@@ -159,8 +163,17 @@ export function evaluateSessionWait(
       before !== undefined &&
       open === undefined &&
       !isProviderTriggeredTurn(event)
-    )
-      interrupted = { turnId: before, sequence, eventId: event.eventId };
+    ) {
+      const work = interruptedWorkOf(
+        event.method === 'turn.aborted' ? event.reason : undefined,
+      );
+      interrupted = {
+        turnId: before,
+        sequence,
+        eventId: event.eventId,
+        ...(work ? { work } : {}),
+      };
+    }
     let settledInvocation = invocationId;
     const ordinary =
       ['turn.completed', 'turn.aborted', 'runtime.error'].includes(

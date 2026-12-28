@@ -50,9 +50,10 @@ import { isShallowEqual } from '../../utils/isShallowEqual';
 import type { OwnerAttribution } from '../../utils/ownerAttribution';
 import {
   chatWaitsOnUser,
+  requestAttentionKind,
   requestsWaitingOnUser,
 } from '../../utils/waiting-approvals';
-import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
+import { askingWord } from '../../views/home/work-status';
 import {
   supportsHostAnswerActions,
   useAutomationChatHeld,
@@ -3701,7 +3702,9 @@ function ChatMessageListComponent({
                               (activeSession.orchestrationStatus ===
                                 'awaiting-approval' &&
                                 chatWaitsOnUser(activeSession))
-                                ? WORK_STATUS_WORDS.needsYou
+                                ? askingWord(
+                                    requestAttentionKind(activeSession),
+                                  )
                                 : undefined
                             }
                             attributionAgent={streamingAttributionAgent}

@@ -255,7 +255,7 @@ describe('the row says exactly what the ladder says', () => {
       pendingReview: true,
     });
     renderRow(row, { onActivate, onSnoozeWake: vi.fn() });
-    expect(statusText()).toBe('Needs you');
+    expect(statusText()).toBe('Needs approval');
     expect(screen.queryByRole('button', { name: /approve|deny/i })).toBeNull();
     screen
       .getByRole('button', { name: /^Migrate sessions table.*station/ })
@@ -276,7 +276,7 @@ describe('the row says exactly what the ladder says', () => {
         transitionReason: 'review_requested',
         pendingReview: true,
       },
-      word: 'Needs you',
+      word: 'Needs approval',
       kind: 'needs-you',
       shape: 'path[d="M8 3v6m0 3v1"]',
     },
@@ -285,7 +285,7 @@ describe('the row says exactly what the ladder says', () => {
         lifecycleState: 'needs_input',
         transitionReason: 'input_requested',
       },
-      word: 'Needs you',
+      word: 'Question',
       kind: 'needs-you',
       shape: 'path[d="M8 3v6m0 3v1"]',
     },
@@ -2119,7 +2119,7 @@ it('renders the answer rung for an input request after server projection', () =>
       pendingReview: false,
     }),
   );
-  expect(statusText()).toBe('Needs you');
+  expect(statusText()).toBe('Question');
 });
 
 describe('a collapsed inbox section that holds the open chat', () => {

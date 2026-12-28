@@ -39,6 +39,9 @@ export function NeedMark({
   );
 }
 
+/** A line that wraps ends with the dot; the next one never starts with it. */
+const DOT = '\u00a0· ';
+
 /**
  * One waiting thing: what it is, whose, since when, and the one button that
  * leads to where it is dealt with. It never decides anything itself.
@@ -82,19 +85,53 @@ export function NeedRow({
     },
   });
   const since = need.at !== undefined && relativeTime(need.at, now);
+  // "Answer" on the button already says that it needs one.
+  const what =
+    need.what && (need.several || need.kind !== 'answer') && need.what;
+  // "Station restarted" and "before you answered": where a single line is all
+  // there is, the first half says enough, and is not cut.
+  const [happened, then] =
+    need.interrupted && what ? what.split(/(?= (?:before|while) )/) : [what];
+  // The time stands in a narrow row, who it is by in a wide one: never both.
+  // Without a place either is the first word, and parts itself from the reason.
+  const aside = (words: string) =>
+    need.place ? `${DOT}${words}` : what ? `${words}${DOT}` : words;
+  const draft = 'work' in target && <WorkDraft item={target.work} />;
+  const from = [need.place, need.by].filter((name) => name);
   const text = (
     <>
       <span className="need-row__title">{need.title}</span>{' '}
-      {(need.place || 'work' in target) && (
-        <span className="need-row__detail">
-          {need.place}
-          {since && <span className="need-row__since"> · {since}</span>}
-          {'work' in target && <WorkDraft item={target.work} />}
-          {need.by && <span className="need-row__by"> · {need.by}</span>}
-          {/* "Answer" on the button already says that it needs one. */}
-          {need.what &&
-            (need.several || need.kind !== 'answer') &&
-            ` · ${need.what}`}
+      {(need.place || need.what || 'work' in target) && (
+        <span
+          className="need-row__detail"
+          data-sentence={need.interrupted && need.what ? '' : undefined}
+        >
+          {need.interrupted && what ? (
+            <>
+              <span className="need-row__from">
+                {from.join(DOT)}
+                {draft}
+              </span>
+              <span className="need-row__what">
+                {from.length > 0 && (
+                  <span className="need-row__dot">{DOT}</span>
+                )}
+                {happened}
+                {then && <span className="need-row__then">{then}</span>}
+              </span>
+            </>
+          ) : (
+            <>
+              {need.place && <span>{need.place}</span>}
+              {since && <span className="need-row__since">{aside(since)}</span>}
+              {draft}
+              {need.by && (
+                <span className="need-row__by">{aside(need.by)}</span>
+              )}
+              {what && need.place && DOT}
+              {what}
+            </>
+          )}
         </span>
       )}
     </>

@@ -88,7 +88,7 @@ export function HomeNeeds({
   return (
     <section
       className="home-board__needs"
-      data-calm={calm || undefined}
+      data-empty={(needs.length === 0 && expected === 0) || undefined}
       aria-labelledby="home-needs-you-heading"
     >
       <HomeHeading
@@ -270,9 +270,5 @@ function WorkNotice({ model }: Pick<HomeBoardProps, 'model'>) {
   if (away.length === 0) return null;
   // A computer that is asleep is no fault: one quiet line, which goes by
   // itself once the Station answers again.
-  return (
-    <p className="home-board__aside" role="status">
-      {named(away)} can’t be reached
-    </p>
-  );
+  return <p role="status">{named(away)} can’t be reached</p>;
 }

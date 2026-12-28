@@ -807,7 +807,9 @@ for (const [mode, width, theme, decision] of [
       width === 390
         ? page.getByRole('region', { name: 'Chats', exact: true })
         : page.getByRole('complementary', { name: 'Chats', exact: true });
-    const row = inbox.getByTestId('inbox-row').filter({ hasText: 'Needs you' });
+    const row = inbox
+      .getByTestId('inbox-row')
+      .filter({ hasText: 'Needs approval' });
     await expect(row).toBeVisible();
     await (await inspected).finished();
     await page.locator('.station-startup').first().waitFor({ state: 'hidden' });
@@ -819,7 +821,7 @@ for (const [mode, width, theme, decision] of [
       await expect(row.getByText(APPROVAL_BODY)).toHaveCount(0);
       await row
         .getByRole('button', {
-          name: 'Stored pricing review Station Default Needs you 5m ago',
+          name: 'Stored pricing review Station Default Needs approval 5m ago',
           exact: true,
         })
         .click();

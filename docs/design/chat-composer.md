@@ -1477,17 +1477,19 @@ reader hides) keeps its row as one line, **No reply**, or **Canceled** when it
 was stopped, with the turn's actions at the end of that line, so both are the
 same height. The engine's stop reason is not drawn in its place. When the
 person did not stop it, a second short line says why: "No progress for too
-long" when Station's stall detection stopped it, "Station restarted mid-turn"
-after recovery, or the engine's own reason (a known one as a short line, any
+long" when Station's stall detection stopped it, what cut the turn off after
+recovery (`INTERRUPTION_SENTENCES`, without the full stop), or the engine's own reason (a known one as a short line, any
 other cut to one line with the full text as its tooltip). Who stopped it comes
 from Station's `session.stop-settled` record and the recovery abort's marker,
 not from the reason text. Recovery's restart notice is dropped under a row that
-already says "Station restarted mid-turn"; a partial answer keeps it as its own
+already says the same; a partial answer keeps it as its own
 line. A stopped turn that has text ends with the same words in italics:
 *Canceled* for the person's own Stop, otherwise the short line. Where it shows,
 the restart notice is one of Station's transcript markers, not a
-message: **Interrupted when Station restarted**, or **Interrupted when the
-agent exited** with "Nothing is running now." when the engine process ended
+message, in the words the Inbox, Home, the list of chats and a phone's alert use:
+**Station restarted while this was running**, **Station restarted before you
+answered**, or the same two of **The agent stopped** with "Nothing is running
+now." when the engine process ended
 under a Station that kept running. Any other stored reason reads
 **Interrupted**, with the stored text folded behind **What Station recorded**
 (`interruptionMarker`). That notice (or
@@ -1510,7 +1512,7 @@ preview, Station itself may send that note for Task-dispatched or delegated
 work after a restart (#4512), under the same key, so a tap after it joins the
 same turn. The note is Station's fixed text whoever sent it, so its row is
 never drawn as a message the person typed: it is a marker labelled
-**Continued after restart** (**Continued after the agent exited** for the
+**Continued after restart** (**Continued after the agent stopped** for the
 engine-ended note), with the note folded behind one line, "Station asked the
 agent to check its work first", or for Station's own send
 (`stationRestartContinuation`) "Station continued this work and asked the agent
@@ -2879,4 +2881,4 @@ The dev UI proxy uses the production unavailable envelope during API restarts.
 The access screen retries temporary unavailability while visible, preserving
 the existing session; an authentication refusal still requires sign-in.
 
-When a permission waits, alone or with input requests, the status pill says **Needs approval · Review**; a tap brings the request's card on screen, or opens its row in the Inbox when the chat can't show the card. Input requests alone say **Needs you**. Its badge counts permissions only; opening the requests shows both kinds. Home, Inbox and Sessions refine a `review_pending` summary to **Needs input** only when every remaining blocking request is known to be input. Home and Inbox exclude requests already answered on this device; mixed or unknown request kinds remain approvals. The replay transcript keeps **Waiting for approval** for permissions and uses **Needs input** for known questions. This is display wording; it does not change the runtime lifecycle.
+When a permission waits, alone or with input requests, the status pill says **Needs approval · Review**; a tap brings the request's card on screen, or opens its row in the Inbox when the chat can't show the card. Input requests alone say **Question**. Its badge counts permissions only; opening the requests shows both kinds. Home, Inbox and Sessions refine a `review_pending` summary to **Question** only when every remaining blocking request is known to be input. Home and Inbox exclude requests already answered on this device; mixed or unknown request kinds remain approvals. The replay transcript keeps **Waiting for approval** for permissions and uses **Question** for known questions. This is display wording; it does not change the runtime lifecycle.

@@ -502,7 +502,7 @@ test('an AskUserQuestion form keeps an exact Attention inspection route and inpu
       />
     </>,
   );
-  expect(screen.getAllByText('Needs you').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('Question').length).toBeGreaterThan(0);
   fireEvent.click(screen.getByRole('button', { name: 'Inspect request' }));
   expect(
     await screen.findByText('Respond to this request in the chat.'),

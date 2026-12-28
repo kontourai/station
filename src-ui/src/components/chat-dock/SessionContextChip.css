@@ -94,10 +94,10 @@
 
 /* The ladder's colour discipline (InboxRow.css), on the dot only. */
 .session-context-chip[data-tone="attention"] .session-context-chip__dot {
-  background: var(--accent-primary);
+  background: var(--st-warning);
 }
 .session-context-chip[data-tone="caution"] .session-context-chip__dot {
-  background: var(--warning-text);
+  background: var(--k-text-muted);
 }
 .session-context-chip[data-tone="active"] .session-context-chip__dot {
   background: var(--success-text);

@@ -398,7 +398,7 @@ export function taskWorkNowWords(
         case 'approval':
           return {
             text: `${agent} needs your approval`,
-            short: 'Needs your approval',
+            short: SESSION_STATUS_WORDS.approval,
           };
         case 'interrupted':
           return { text: `${agent} was interrupted`, short: 'Interrupted' };
@@ -407,7 +407,7 @@ export function taskWorkNowWords(
         default:
           return {
             text: `${agent} needs your answer`,
-            short: 'Needs your answer',
+            short: SESSION_STATUS_WORDS.answer,
           };
       }
     case 'working':

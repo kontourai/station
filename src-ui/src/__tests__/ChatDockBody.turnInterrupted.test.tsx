@@ -220,7 +220,7 @@ function buildSession(overrides: Partial<ChatSession>): ChatSession {
 const BANNER_TEXT =
   'Turn interrupted — the process restarted while this turn was in progress.';
 /** What the transcript's marker says for that reason. */
-const MARKER_LABEL = 'Interrupted when Station restarted';
+const MARKER_LABEL = 'Station restarted while this was running';
 
 function renderDock(session: ChatSession) {
   const queryClient = new QueryClient({
@@ -448,7 +448,7 @@ describe('ChatDockBody Continue after a restart', () => {
     const marker = action.closest('.transcript-change--interrupted');
     expect(
       within(marker as HTMLElement).getByText(
-        'Interrupted when the agent exited',
+        'The agent stopped while this was running',
       ),
     ).toBeTruthy();
     expect(screen.queryByText(MARKER_LABEL)).toBeNull();
@@ -478,7 +478,7 @@ describe('ChatDockBody Continue after a restart', () => {
       }),
     ).sendComposedMessage;
 
-    expect(await screen.findByText('Station restarted mid-turn')).toBeTruthy();
+    expect(await screen.findByText(MARKER_LABEL)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(sendComposed).toHaveBeenCalledWith(
       PROMPT,

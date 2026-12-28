@@ -1623,7 +1623,8 @@ condition holds or `--timeout` (1–86400 seconds, default 3600) runs out.
 | 130 | `cancelled` (Ctrl-C) |
 
 A turn that a Station restart cut off is reported as `restart-interrupted`,
-with its `interruptedTurn`. It is never reported as settled, and never as a
+with its `interruptedTurn`, and says so in the words the chat uses ("Station
+restarted before you answered."). It is never reported as settled, and never as a
 silent idle, because nothing proves its work completed. With no cursor, it is
 reported only while it is still the Session's newest turn end and nothing is
 running.
@@ -4316,8 +4317,8 @@ started without the supervisor is refused with the `station start --force`
 remedy.
 
 A restart interrupts every agent turn that is running: engines do not survive
-the swap, and each of those chats shows **Interrupted when Station restarted**
-afterwards.
+the swap, and each of those chats shows **Station restarted while this was running**
+or **Station restarted before you answered** afterwards.
 Before the handoff, `restart` prints how many turns are running and will be
 interrupted, with up to ten of the titles this device may read and a count of
 the rest. It reads them from the instance

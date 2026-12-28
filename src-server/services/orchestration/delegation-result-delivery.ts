@@ -112,6 +112,10 @@ import type {
   SessionStateChangedEvent,
 } from '@kontourai/station-contracts/runtime-events';
 import {
+  INTERRUPTION_SENTENCES,
+  type InterruptedWork,
+} from '@kontourai/station-contracts/session-attention';
+import {
   isSessionLifecycleState,
   isSessionLifecycleStateAtRest,
 } from '@kontourai/station-contracts/session-lifecycle';
@@ -2036,7 +2040,7 @@ const OUTCOME_WORDS: Record<DelegationResultOutcome, string> = {
   completed: 'finished its turn',
   'needs-input': 'needs the person',
   'pull-request-status': 'received a pull request update',
-  interrupted: 'was interrupted when Station restarted, before it finished',
+  interrupted: 'was interrupted',
   aborted: 'was stopped',
   error: 'failed',
   exited: 'ended when its Session exited',
@@ -2070,6 +2074,8 @@ function composeDelegationResultText(input: {
   readonly outcome: DelegationResultOutcome;
   readonly output: DelegatedOutput;
   readonly reason?: string;
+  /** For `interrupted`: what cut it off, where Station knows. */
+  readonly work?: InterruptedWork;
 }): string {
   const who = `${input.agent ? `agent ${JSON.stringify(flat(input.agent))}, ` : ''}Session ${JSON.stringify(flat(input.childSessionId))}`;
   const header = `${HEADER_OPEN} Task ${JSON.stringify(flat(input.taskId))} (${who}) ${OUTCOME_WORDS[input.outcome]}.`;
@@ -2078,7 +2084,7 @@ function composeDelegationResultText(input: {
   if (input.outcome === 'not_started')
     return `${header}${input.reason ? ` Reason: ${JSON.stringify(flat(input.reason))}.` : ''}]`;
   if (input.outcome === 'interrupted')
-    return `${header} Read the task's Session for any partial work.]`;
+    return `${header}${input.work ? ` ${INTERRUPTION_SENTENCES[input.work]}` : ''} Read the task's Session for any partial work.]`;
   if (!output)
     return `${header} It recorded no text output; read the task for details.]`;
   const lines = output
@@ -3388,6 +3394,7 @@ export class DelegationResultDelivery {
           childSessionId: thread,
           outcome: 'interrupted',
           output: NO_OUTPUT,
+          ...(interrupted.work ? { work: interrupted.work } : {}),
         }),
       },
       { caughtUp: source === 'caught-up' },

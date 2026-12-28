@@ -2,6 +2,7 @@ import {
   CheckGlyph,
   CloseGlyph,
   glyph,
+  InfoGlyph,
   RefreshGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
@@ -16,6 +17,8 @@ export const NeedsYouGlyph = /* @__PURE__ */ glyph('M8 3v6m0 3v1');
 const WORK_GLYPHS = {
   [WORK_STATUS_WORDS.working]: 'working',
   [WORK_STATUS_WORDS.needsYou]: 'needs-you',
+  [WORK_STATUS_WORDS.approval]: 'needs-you',
+  [WORK_STATUS_WORDS.question]: 'needs-you',
   [WORK_STATUS_WORDS.idle]: 'idle',
   [WORK_STATUS_WORDS.archived]: 'archived',
   [WORK_STATUS_WORDS.canceled]: 'canceled',
@@ -53,7 +56,8 @@ const ICONS = {
   canceled: CanceledGlyph,
   reconnecting: RefreshGlyph,
   attention: WarningGlyph,
-  'cut-off': WarningGlyph,
+  // Over, and nobody has to act: the triangle asks for that.
+  'cut-off': InfoGlyph,
   done: CheckGlyph,
   failed: CloseGlyph,
 };

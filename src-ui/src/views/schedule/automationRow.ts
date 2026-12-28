@@ -48,6 +48,11 @@ function wasMissed(job: SchedulerJob): boolean {
   return job.recentOutcomes?.outcomes.at(-1) === 'skipped';
 }
 
+/** A finished one-time automation whose run Station's restart cut off. */
+function wasInterrupted(job: SchedulerJob): boolean {
+  return job.recentOutcomes?.outcomes.at(-1) === 'interrupted';
+}
+
 function shortDate(ms: number): string {
   return runInstant(ms, { date: true });
 }
@@ -104,6 +109,7 @@ export type AutomationStatus =
   | 'Paused'
   | 'Running'
   | 'Done'
+  | 'Interrupted'
   | 'Missed';
 
 export function automationStatus(
@@ -112,7 +118,10 @@ export function automationStatus(
   now: number,
 ): AutomationStatus {
   if (running) return 'Running';
-  if (hasFinished(job, now)) return wasMissed(job) ? 'Missed' : 'Done';
+  if (hasFinished(job, now)) {
+    if (wasMissed(job)) return 'Missed';
+    return wasInterrupted(job) ? 'Interrupted' : 'Done';
+  }
   if (job.enabled && job.projectHold) return 'Held';
   if (job.enabled && job.stoppedAtTool) return NEEDS_A_DECISION;
   return job.enabled ? 'Active' : 'Paused';
@@ -125,7 +134,7 @@ export function statusClass(status: AutomationStatus): string {
 
 /**
  * Where a row sorts: what needs the person first, then active, then paused,
- * then done or missed. `waiting`: its run is held up by a question.
+ * then done, interrupted or missed. `waiting`: its run is held up by a question.
  */
 export function statusRank(
   job: SchedulerJob,
@@ -158,6 +167,7 @@ const OUTCOME_WORDS: Record<SchedulerRunOutcome, string> = {
   worked: 'worked',
   failed: 'failed',
   skipped: 'skipped',
+  interrupted: 'interrupted',
   unknown: 'outcome unknown',
 };
 
@@ -173,7 +183,9 @@ export function outcomesSummary(job: SchedulerJob): string {
   const counts = new Map<SchedulerRunOutcome, number>();
   for (const outcome of outcomes)
     counts.set(outcome, (counts.get(outcome) ?? 0) + 1);
-  const parts = (['worked', 'failed', 'skipped', 'unknown'] as const)
+  const parts = (
+    ['worked', 'failed', 'interrupted', 'skipped', 'unknown'] as const
+  )
     .filter((outcome) => counts.has(outcome))
     .map((outcome) => `${counts.get(outcome)} ${OUTCOME_WORDS[outcome]}`);
   const runs = outcomes.length === 1 ? 'run' : `${outcomes.length} runs`;

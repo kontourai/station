@@ -2480,8 +2480,8 @@ function LiveConversationBody({
     ],
   );
 
-  // The stopped row that says "Station restarted mid-turn" in place of the
-  // restart notice offers the notice's Continue under it.
+  // The stopped row that says what the restart notice would, in its place,
+  // offers the notice's Continue under it.
   const renderAfterMessage = useCallback(
     (msg: ChatMessage): React.ReactNode | null => {
       if (msg.role !== 'assistant') return null;

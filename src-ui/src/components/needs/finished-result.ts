@@ -45,7 +45,11 @@ export function finishedResult(notification: Notification): string | undefined {
 export function finishedOutcome(
   notification: Notification,
 ): 'done' | 'stopped' | 'failed' {
-  if (notification.category === 'turn-stopped') return 'stopped';
+  if (
+    notification.category === 'turn-stopped' ||
+    notification.category === 'job-interrupted'
+  )
+    return 'stopped';
   return classifyNotificationCategory(notification.category) === 'failed'
     ? 'failed'
     : 'done';

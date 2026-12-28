@@ -1429,8 +1429,7 @@ describe('SchedulerLedger', () => {
 
   test('reports a run abandoned by a dead owner so somebody can announce it', () => {
     // Reconciliation runs inside a claim read, far from any executing code,
-    // and it writes a run the Schedule page will render as Failed. Before
-    // this the run simply appeared, with no broadcast and no notification.
+    // and the run it writes has nobody else to tell the person about it.
     const abandoned: Array<{ id: string; job: string; error?: string }> = [];
     const owner = createSchedulerLedger({ directory: tempDir });
     owner.create({
@@ -1460,8 +1459,7 @@ describe('SchedulerLedger', () => {
       {
         id: `${claim.id}-1`,
         job: 'owner-died',
-        error:
-          'Scheduler process stopped after this run was claimed; invocation was not replayed automatically.',
+        error: 'Station restarted while this was running.',
       },
     ]);
     // Exactly what the durable log says — the announcement cannot describe a
@@ -1604,7 +1602,8 @@ describe('SchedulerLedger', () => {
     const terminal = read(restarted.allLogs())[0]!;
     expect(projectSchedulerLogToRun('built-in', terminal)).toMatchObject({
       status: 'failed',
-      failureMessage: expect.stringContaining('not replayed'),
+      failureMessage: 'Station restarted while this was running.',
+      metadata: expect.objectContaining({ interrupted: 'working' }),
     });
     restarted.close();
   });

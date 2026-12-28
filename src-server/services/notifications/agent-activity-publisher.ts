@@ -56,7 +56,9 @@ import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import {
   isRecordedInterruption,
   sessionAttentionDisposition,
+  sessionAttentionKind,
 } from '@kontourai/station-contracts/session-attention';
+import { isInputRequestEvent } from '@kontourai/station-shared/input-request';
 import { errorMessage } from '../../utils/error-message.js';
 import { KeyedCoalescingWorker } from '../infra/keyed-coalescing-worker.js';
 import type { EventBus } from '../orchestration/event-bus.js';
@@ -270,6 +272,9 @@ export function agentActivityRowFromSummary(
       ? {
           transitionReason: summary.transitionReason,
           transitionSource: summary.transitionSource,
+          ...(summary.interruptedWork
+            ? { interruptedWork: summary.interruptedWork }
+            : {}),
           threadId: summary.threadId,
           ...(summary.currentSessionId
             ? { currentSessionId: summary.currentSessionId }
@@ -291,6 +296,9 @@ export function agentActivityRowFromSummary(
       : {}),
     isLoaded: summary.isLoaded,
     ...(summary.draft !== undefined ? { draft: summary.draft } : {}),
+    ...(sessionAttentionKind(summary) === 'answer'
+      ? { asksQuestion: true as const }
+      : {}),
     ...(summary.lastEventAt ? { lastEventAt: summary.lastEventAt } : {}),
     ...(summary.lastTurnCutOff ? { cutOff: true as const } : {}),
   };
@@ -386,7 +394,7 @@ function phaseEntryFromEvents(
   if (phase === 'waiting_for_approval' || phase === 'waiting_for_input') {
     const wantInput = phase === 'waiting_for_input';
     const open = [...collectOpenRequests([...events]).values()].filter(
-      (request) => (request.requestType === 'input') === wantInput,
+      (request) => isInputRequestEvent(request) === wantInput,
     );
     event = latestOf(open, ['request.opened']);
     if (event?.method === 'request.opened') key = `request:${event.requestId}`;
@@ -829,7 +837,12 @@ export function wireAgentActivityPublisher(
           ? { quietFinish: true as const }
           : {}),
         ...(phase === 'waiting_for_input' && isRecordedInterruption(row)
-          ? { interrupted: true as const }
+          ? {
+              interrupted: row.interruptedWork ?? ('unknown' as const),
+            }
+          : {}),
+        ...(phase === 'waiting_for_input' && row.asksQuestion
+          ? { asksQuestion: true as const }
           : {}),
         ...(phase === 'completed' && row.cutOff === true
           ? { cutOff: true as const }

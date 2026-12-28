@@ -621,6 +621,10 @@
   background: var(--k-text-muted);
 }
 
+.automations-row__status--interrupted .automations-row__status-dot {
+  background: var(--k-caution);
+}
+
 .automations-row__status--missed .automations-row__status-dot {
   border: 1.5px dashed var(--k-text-muted);
   background: transparent;

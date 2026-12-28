@@ -17,6 +17,7 @@ type Scope = NonNullable<AttentionInboxController['authority']>;
 
 const SCHEDULER_CATEGORIES = [
   'job-failure',
+  'job-interrupted',
   'external-monitor',
   'scheduler-unhealthy',
 ];

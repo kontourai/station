@@ -143,7 +143,7 @@ describe('ChatDockInboxPanel', () => {
     const task: HomeWorkItem = {
       ...item('question-task', 'Needs attention', NOW - 60_000),
       kind: 'task',
-      kindLabel: 'Task · Needs input',
+      kindLabel: 'Task · Question',
     };
     renderPanel({
       items: [task],

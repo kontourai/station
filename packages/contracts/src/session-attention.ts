@@ -106,6 +106,33 @@ export function isRecordedInterruption(
   );
 }
 
+/**
+ * What a person reads about work a Station restart cut off: `waiting` had
+ * asked something and nobody had answered yet, `working` was under way.
+ */
+export const RESTART_INTERRUPTION_SENTENCES = {
+  waiting: 'Station restarted before you answered.',
+  working: 'Station restarted while this was running.',
+} as const;
+
+/**
+ * The same for all cut-off work: an agent can also stop under a Station that
+ * keeps running. The one place for these words; the Inbox, the phone's alert,
+ * Home, the list of chats and the chat itself read them from here.
+ */
+export const INTERRUPTION_SENTENCES = {
+  ...RESTART_INTERRUPTION_SENTENCES,
+  agentStoppedWaiting: 'The agent stopped before you answered.',
+  agentStopped: 'The agent stopped while this was running.',
+} as const;
+
+/** What cut work off, and what it was doing then. */
+export type InterruptedWork = keyof typeof INTERRUPTION_SENTENCES;
+
+/** The same words where a line stands by itself: a pill, a row, a second line. */
+export const interruptionLine = (work: InterruptedWork): string =>
+  INTERRUPTION_SENTENCES[work].slice(0, -1);
+
 /** Which door an `awaiting` session came through — and, server-side, which attention kind it projects. */
 export type SessionAwaitingVia = 'needs_input' | 'review_pending' | 'blocked';
 
@@ -320,7 +347,7 @@ export function sessionAttentionKind(
  */
 export const SESSION_STATUS_WORDS = {
   approval: 'Needs approval',
-  answer: 'Needs input',
+  answer: 'Question',
   waiting: 'Waiting on you',
   queued: 'Queued to send',
   blocked: 'Blocked',

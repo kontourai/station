@@ -44,6 +44,7 @@ const OUTCOME_WORDS: Record<AutomationRun['outcome'], string> = {
   worked: 'Worked',
   failed: 'Failed',
   skipped: 'Skipped',
+  interrupted: WORK_STATUS_WORDS.interrupted,
   unknown: 'Outcome unknown',
   running: WORK_STATUS_WORDS.working,
 };
@@ -142,7 +143,9 @@ function RunRow({
           </span>
         )}
         {row.outcome === 'skipped' && (
-          <span className="automation-page__muted">{skippedReason()}</span>
+          <span className="automation-page__muted">
+            {skippedReason(row.run)}
+          </span>
         )}
         {row.reason && (
           <span className="automation-page__muted automation-page__run-reason">

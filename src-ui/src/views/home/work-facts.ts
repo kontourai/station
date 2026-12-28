@@ -120,6 +120,8 @@ export interface WorkFacts {
   askedIn?: OrchestrationSessionSummary['askedIn'];
   attention?: WorkAttentionKind;
   attentionStartedAt?: number;
+  /** What cut the work off, where `attention` is `interrupted`. */
+  interruptedWork?: OrchestrationSessionSummary['interruptedWork'];
   /**
    * How many requests of this row stand open in the bell. Absent while the
    * bell has not answered, and for a chat on another Station: then the row's
@@ -456,6 +458,8 @@ export function buildWorkFacts({
         ),
       );
       if (attention) entry.attention = attention;
+      if (attention === 'interrupted' && session?.interruptedWork)
+        entry.interruptedWork = session.interruptedWork;
     }
     if (item.lifecycleLabel === 'Running') {
       if (session?.ownedWork) {

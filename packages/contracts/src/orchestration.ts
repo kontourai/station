@@ -34,6 +34,7 @@ import type {
   CanonicalRuntimeEvent,
   TurnObservationLoss,
 } from './runtime-events.js';
+import type { InterruptedWork } from './session-attention.js';
 import type {
   SessionLifecycleState,
   SessionTransitionReason,
@@ -1764,6 +1765,11 @@ export interface OrchestrationSessionSummary extends ProviderSession {
   lifecycleChangedAt?: string;
   transitionReason?: SessionTransitionReason;
   transitionSource?: SessionTransitionSource;
+  /**
+   * How the latest turn was cut off, while that is the Session's state
+   * (`isRecordedInterruption`). Absent for a reason Station does not know.
+   */
+  interruptedWork?: InterruptedWork;
   pendingReview?: boolean;
   /** Current turn only. A matching committed terminal supersedes the loss. */
   turnObservationLost?: TurnObservationLoss;

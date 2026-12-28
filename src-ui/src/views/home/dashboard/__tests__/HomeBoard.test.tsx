@@ -106,6 +106,7 @@ vi.mock('../../../../hooks/useActiveStationName', () => ({
 
 import { unsentHere } from '../../../../components/notifications/unsent-here';
 import { deviceSettingsStore } from '../../../../lib/device-settings-store';
+import { HomeBoardFrame } from '../../HomeBoardFrame';
 import type { HomeLaneItem } from '../../home-lane-model';
 import { HomeBoard, type HomeBoardProps } from '../HomeBoard';
 
@@ -1002,6 +1003,30 @@ describe('the page keeps its shape', () => {
         .querySelector<HTMLElement>('.home-board__room')
         ?.style.getPropertyValue('--rows-narrow'),
     );
+
+  test('"Needs you" is as empty before its code as with it', () => {
+    const empty = () =>
+      [...document.querySelectorAll('.home-board__needs')].map((section) =>
+        section.hasAttribute('data-empty'),
+      );
+    for (const needs of [0, 2]) {
+      const frame = render(
+        <HomeBoardFrame
+          rooms={{ needs, elsewhere: 0, working: 0, finished: 0, projects: 1 }}
+          none={false}
+          charts={[]}
+        />,
+      );
+      expect(empty()).toEqual([needs === 0]);
+      frame.unmount();
+      writeCardSizes(scope.apiBase, { ...kept, needs });
+      // Nothing has answered, so the card still has the frame's height.
+      reads.sessions.mockReturnValue(new Promise(() => {}));
+      const board = mount({}, { ...out, workLoading: true });
+      expect(empty()).toEqual([needs === 0]);
+      board.unmount();
+    }
+  });
 
   test('every list keeps its room while nothing has answered', () => {
     writeCardSizes(scope.apiBase, kept);

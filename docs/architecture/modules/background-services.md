@@ -506,6 +506,11 @@ Starter Work uses `prepareStarterManualIntent` to bind one operation to an exact
 run before activation. Its durable index admits 100 identities without eviction,
 checks replay before capacity, and exposes activate/release only to the owner.
 Pre-invocation restart reclaims that run; possible invocation stays indeterminate.
+A run that a stop or a crash cut off is recorded as `interrupted` and is never
+started again. Once interrupted-turn recovery has finished, the scheduler reads
+the run's chat ([reader](../../../src-server/services/scheduling/interrupted-scheduled-runs.ts))
+at start, when a turn starts or ends and on its tick. While the turn that Continue
+started goes on, the run is running again; then it takes that turn's result. It reads only, and only while such a run exists.
 Recovery reads the stored Starter operation identity rather than reconstructing
 one from a newer UI definition.
 
@@ -594,7 +599,10 @@ guard rule), and admits every edit, run, enable, disable or delete of a
 targeted job against its stored target the same way. A target refuses
 monitors and retries. The ledger records a targeted occurrence more than six
 hours late as missed (`skipped: 'late'`, with every passed-over occurrence in
-`missedCount`, stamped so the failure outbox skips it). Fatigue disables a
+`missedCount`, stamped so the failure outbox skips it). A run still in its
+chat's queue at its limit is withdrawn there and settled the same way
+(`skipped: 'chat-waiting'` or `'chat-busy'`); the inbox itself refuses one that
+an earlier process left behind (`scheduledRunPlacementRefusal`). Fatigue disables a
 job after five consecutive failed occurrences (retries of one occurrence count
 once; a re-enable resets the count) through `applyFatigue`, one transaction
 that disables the job and records its owed notification

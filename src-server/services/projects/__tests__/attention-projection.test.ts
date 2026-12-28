@@ -1544,14 +1544,14 @@ describe('AttentionProjectionService', () => {
 
       test('is listed by name as interrupted, though the connection is closed', async () => {
         const { items, needsYouCount } = await makeService({
-          sessions: [cutOff()],
+          sessions: [cutOff({ interruptedWork: 'working' })],
         }).list();
         expect(needsYouCount).toBe(1);
         expect(items[0]).toEqual(
           expect.objectContaining({
             kind: 'needs_input',
             title: 'Check the contact pages',
-            body: 'Interrupted when Station restarted.',
+            body: 'Station restarted while this was running.',
             interrupted: { conversationId: 'thread-cut-off' },
           }),
         );
@@ -1569,56 +1569,20 @@ describe('AttentionProjectionService', () => {
         });
       });
 
-      test('says a waiting approval ended, without repeating what it asked for', async () => {
-        const { items } = await makeService({
-          sessions: [cutOff()],
-          sessionEvents: {
-            'thread-cut-off': [
-              requestOpened({ title: 'npm run publish-site' }),
-              requestResolved({
-                status: 'expired',
-                createdAt: cutOffAt,
-                response: { reason: 'turn-interrupted' },
-              }),
-            ],
-          },
-        }).list();
-        expect(items[0]?.body).toBe(
-          'Interrupted when Station restarted, while it waited for your approval. Continue the chat to be asked again.',
-        );
-        expect(JSON.stringify(items[0])).not.toContain('publish-site');
-        expect(items[0]).not.toHaveProperty('requestReference');
-      });
-
       test.each([
-        ['as an input', { requestType: 'input' as const }],
-        [
-          'as an approval with a form',
-          {
-            requestType: 'approval' as const,
-            payload: {
-              toolName: 'question',
-              inputRequest: {
-                schema: 'station.input-request/v1',
-                source: 'harness:opencode',
-                requester: 'OpenCode',
-                message: 'The agent has questions for you',
-                body: {
-                  kind: 'form',
-                  fields: [{ name: 'q', kind: 'string', required: true }],
-                },
-              },
-            },
-          },
-        ],
-      ])(
-        'says a waiting question ended, when it was asked %s',
-        async (_how, asked) => {
+        ['waiting', 'Station restarted before you answered.'],
+        ['working', 'Station restarted while this was running.'],
+        ['agentStopped', 'The agent stopped while this was running.'],
+        ['agentStoppedWaiting', 'The agent stopped before you answered.'],
+        [undefined, undefined],
+      ] as const)(
+        'says what cut it off (%s), without repeating what it asked for',
+        async (interruptedWork, sentence) => {
           const { items, needsYouCount } = await makeService({
-            sessions: [cutOff()],
+            sessions: [cutOff({ interruptedWork })],
             sessionEvents: {
               'thread-cut-off': [
-                requestOpened({ title: 'Which gate?', ...asked }),
+                requestOpened({ title: 'npm run publish-site' }),
                 requestResolved({
                   status: 'expired',
                   createdAt: cutOffAt,
@@ -1630,9 +1594,11 @@ describe('AttentionProjectionService', () => {
           expect(needsYouCount).toBe(1);
           expect(items[0]).toMatchObject({
             title: 'Check the contact pages',
-            body: 'Interrupted when Station restarted, while it waited for your answer. Continue the chat to be asked again.',
             interrupted: { conversationId: 'thread-cut-off' },
           });
+          expect(items[0]?.body).toBe(sentence);
+          expect(JSON.stringify(items[0])).not.toContain('publish-site');
+          expect(items[0]).not.toHaveProperty('requestReference');
         },
       );
 
@@ -1646,6 +1612,53 @@ describe('AttentionProjectionService', () => {
         const { items, needsYouCount } = await service.list();
         expect(needsYouCount).toBe(1);
         expect(items[0]).not.toHaveProperty('acknowledgedAt');
+      });
+
+      test('an automation that is paused or deleted takes its own cut-off chats along, and nothing else', async () => {
+        const acknowledgementStore = store();
+        const sessions = (later?: string) => [
+          cutOff({
+            conversationId: 'chat-automation',
+            ...(later ? { lifecycleChangedAt: later, updatedAt: later } : {}),
+          }),
+          cutOff({ threadId: 'thread-mine', conversationId: 'chat-mine' }),
+          baseSession({
+            threadId: 'thread-asks',
+            conversationId: 'chat-asks',
+            status: 'ready',
+            lifecycleState: 'review_pending',
+          }),
+        ];
+        const asks = {
+          'thread-asks': [
+            requestOpened({
+              requestId: 'open-question',
+              requestType: 'input',
+              title: 'Which gate?',
+            }),
+          ],
+        };
+        const now = (later?: string) =>
+          makeService({
+            sessions: sessions(later),
+            sessionEvents: asks,
+            acknowledgementStore,
+          });
+        const waiting = async (service = now()) =>
+          (await service.list()).items
+            .filter((item) => !item.acknowledgedAt)
+            .map((item) => item.sessionId)
+            .sort();
+        const everything = ['thread-asks', 'thread-cut-off', 'thread-mine'];
+        expect(await waiting()).toEqual(everything);
+        await now().acknowledgeCutOffChats([]);
+        expect(await waiting()).toEqual(everything);
+        // The open question is still one, also in a chat that is named.
+        await now().acknowledgeCutOffChats(['chat-automation', 'chat-asks']);
+        expect(await waiting()).toEqual(['thread-asks', 'thread-mine']);
+        expect(await waiting(now('2026-12-24T08:00:00.000Z'))).toEqual(
+          everything,
+        );
       });
 
       test('leaves once it is marked done, until another restart cuts it off', async () => {

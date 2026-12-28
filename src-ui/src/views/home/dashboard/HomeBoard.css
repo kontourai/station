@@ -105,7 +105,7 @@
 }
 /* Something waits: the one card on the page that is not quiet. */
 .home-board__card[data-waiting] {
-  border-color: color-mix(in oklab, var(--k-caution) 45%, var(--k-line));
+  border-color: var(--st-warning-line);
 }
 .home-projects__last:hover .home-projects__work > :first-child {
   text-decoration: underline;
@@ -314,6 +314,10 @@ span.home-projects__days {
     display: block;
     white-space: nowrap;
   }
+  /* Cut-off work then says what happened, whole; the rest is in the entry. */
+  .home-board__card[data-tight] .need-row__then {
+    display: none;
+  }
   .home-projects__row {
     position: relative;
   }
@@ -412,8 +416,10 @@ span.home-projects__days {
     block-size: auto;
     min-block-size: max(var(--st-control-h), var(--touch-target-min, 0px));
   }
-  .home-board__projects > .home-board__heading:has([data-short]) > h2,
-  .home-board__stats > .home-board__heading > h2 {
+  .home-board
+    > :is(.home-board__projects, .home-board__stats)
+    > .home-board__heading
+    > h2 {
     flex: none;
   }
   .home-board__stats .home-board__heading-actions {
@@ -424,7 +430,12 @@ span.home-projects__days {
   .home-board__heading > .info-tip {
     margin-inline-start: 0;
   }
-  .home-board__heading > p:not(.home-board__aside) {
+  /* Their links need the room. What the other headings say has no other
+     place on a narrow page. */
+  .home-board
+    > :is(.home-board__projects, .home-board__stats)
+    > .home-board__heading
+    > p {
     display: none;
   }
   /* Read out, not shown: the words would run under the heading's link. */

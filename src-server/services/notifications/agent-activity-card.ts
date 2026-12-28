@@ -20,6 +20,8 @@ import {
 } from '@kontourai/station-contracts/native-push';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import {
+  INTERRUPTION_SENTENCES,
+  type InterruptedWork,
   isRecordedInterruption,
   SESSION_STATUS_WORDS,
   type SessionAttentionSubject,
@@ -98,6 +100,13 @@ export interface AgentActivitySessionFacts extends SessionAttentionSubject {
   /** `true` only for a session nothing was ever sent to. */
   draft?: boolean;
   /**
+   * What it waits on a person for is a question (`sessionAttentionKind`), also
+   * where the engine sent it as an approval with a form.
+   */
+  asksQuestion?: true;
+  /** `OrchestrationSessionSummary.interruptedWork`. */
+  interruptedWork?: InterruptedWork;
+  /**
    * The turn ended but its completion episode has not been released
    * (`finished-alert-episodes.ts`): running work holds it, or its
    * confirmation window is open. An attached session reads Running, so
@@ -128,7 +137,8 @@ export interface AgentActivitySessionFacts extends SessionAttentionSubject {
  * - The approval signal is the `review_pending` door: the lifecycle fold
  *   turns an unresolved non-input `request.opened` (a tool/permission
  *   approval) and a runtime `awaiting-approval` state into `review_pending`
- *   plus `pendingReview` (session-lifecycle-service.ts). `needs_input` is an
+ *   plus `pendingReview` (session-lifecycle-service.ts). A question an engine
+ *   sent that way (`asksQuestion`) is input all the same. `needs_input` is an
  *   input request. `blocked` waits on the user too but has no plugin phase of
  *   its own; it reads `stale` ("Waiting"). It is not counted as attention:
  *   the phone's attention count means an approval or input request.
@@ -164,12 +174,16 @@ export function agentActivityPhaseFor(
   if (!facts.isLoaded && !isRecordedInterruption(facts)) return null;
   if (disposition.state === 'awaiting') {
     if (disposition.via === 'needs_input') return 'waiting_for_input';
-    if (disposition.via === 'review_pending') return 'waiting_for_approval';
+    if (disposition.via === 'review_pending')
+      return facts.asksQuestion ? 'waiting_for_input' : 'waiting_for_approval';
     return 'stale';
   }
   if (facts.lifecycleState === 'running') return 'running';
   return facts.hasActiveTurn === true ? 'starting' : null;
 }
+
+/** `unknown`: cut off for a reason Station has no sentence for. */
+export type CutOffWork = InterruptedWork | 'unknown';
 
 export interface AgentActivitySnapshot {
   sessionId: string;
@@ -195,7 +209,9 @@ export interface AgentActivitySnapshot {
   /** Done, but the latest reply stopped at the output limit (`AgentActivitySessionFacts.cutOff`). */
   cutOff?: true;
   /** Cut off by a restart; nobody is asking anything. Leaves like a finish. */
-  interrupted?: true;
+  interrupted?: CutOffWork;
+  /** A question waits for an answer (`AgentActivitySessionFacts.asksQuestion`). */
+  asksQuestion?: true;
 }
 
 /** One alertable entry: an approval/input request, or a recent finish. */
@@ -212,7 +228,8 @@ export interface AgentActivityAlertEntry {
   /** A `completed` entry whose latest reply stopped at the output limit. */
   cutOff?: true;
   /** Work a restart cut off (`AgentActivitySnapshot.interrupted`). */
-  interrupted?: true;
+  interrupted?: CutOffWork;
+  asksQuestion?: true;
 }
 
 /** A session a tap opens: sent only when both parts pass the contract grammar. */
@@ -315,11 +332,14 @@ function isCutOff(entry: {
 function statusLabel(entry: {
   phase: AgentActivityPhase;
   cutOff?: true;
-  interrupted?: true;
+  interrupted?: CutOffWork;
 }): string {
   if (entry.interrupted) return INTERRUPTED_STATUS;
   return isCutOff(entry) ? CUT_OFF_STATUS : PHASE_STATUS[entry.phase];
 }
+
+/** The Inbox's word for it. */
+const QUESTION_ALERT_TITLE = SESSION_STATUS_WORDS.answer;
 
 const ALERT_TITLE: Partial<Record<AgentActivityPhase, string>> = {
   waiting_for_approval: 'Approval needed',
@@ -399,7 +419,8 @@ export function buildAgentActivityCard(input: {
         project: clean(s.project, PROJECT_MAX),
         enteredAt: s.enteredAt,
         ...(isCutOff(s) ? { cutOff: true as const } : {}),
-        ...(s.interrupted ? { interrupted: true as const } : {}),
+        ...(s.interrupted ? { interrupted: s.interrupted } : {}),
+        ...(s.asksQuestion ? { asksQuestion: true as const } : {}),
       };
     });
   return {
@@ -427,6 +448,9 @@ export function agentActivityAlertFields(
   const [first] = entries;
   if (!first) return {};
   if (entries.length === 1) {
+    const about = first.project
+      ? `${first.title} · ${first.project}`
+      : first.title;
     return {
       alert_id: first.id,
       ...(first.allowedDecisions
@@ -437,11 +461,15 @@ export function agentActivityAlertFields(
           ? 'Work interrupted'
           : isCutOff(first)
             ? CUT_OFF_ALERT_TITLE
-            : (ALERT_TITLE[first.phase] ?? 'Agent activity'),
+            : first.asksQuestion
+              ? QUESTION_ALERT_TITLE
+              : (ALERT_TITLE[first.phase] ?? 'Agent activity'),
         ALERT_TITLE_MAX,
       ),
       alert_body: clean(
-        first.project ? `${first.title} · ${first.project}` : first.title,
+        first.interrupted && first.interrupted !== 'unknown'
+          ? `${about} · ${INTERRUPTION_SENTENCES[first.interrupted]}`
+          : about,
         ALERT_BODY_MAX,
       ),
       ...sessionReferenceFields('alert', first.session),

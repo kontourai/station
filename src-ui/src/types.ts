@@ -234,7 +234,7 @@ export interface ChatMessage {
   rewound?: boolean;
   /**
    * The interrupted-turn boundary this row reports: the restart notice, or
-   * the stopped row that says "Station restarted mid-turn" in its place.
+   * the stopped row that says the same in its place.
    * Continue keys its send on it.
    */
   interruptedTurnBoundaryId?: string;

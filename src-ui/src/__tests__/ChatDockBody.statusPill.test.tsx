@@ -671,13 +671,13 @@ function WindowQuestionPill({
   return <>{pill}</>;
 }
 
-test('a question found only in the event window renders Needs you without snapshot metadata', async () => {
+test('a question found only in the event window says Question without snapshot metadata', async () => {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <WindowQuestionPill />
     </QueryClientProvider>,
   );
-  await waitFor(() => expect(pill()?.textContent).toContain('Needs you'));
+  await waitFor(() => expect(pill()?.textContent).toContain('Question'));
 });
 
 test('known window input outranks an older conservative approval hint', async () => {
@@ -686,7 +686,7 @@ test('known window input outranks an older conservative approval hint', async ()
       <WindowQuestionPill approvalHint />
     </QueryClientProvider>,
   );
-  await waitFor(() => expect(pill()?.textContent).toContain('Needs you'));
+  await waitFor(() => expect(pill()?.textContent).toContain('Question'));
 });
 
 // Last in the file: these settled chats start the transcript reader, whose

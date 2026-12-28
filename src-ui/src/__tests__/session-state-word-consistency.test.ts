@@ -35,7 +35,13 @@ import {
 const LANE_VOCABULARY: Record<SessionLaneId, ReadonlySet<string>> = {
   // Started in another app; this Station cannot answer in it.
   external: new Set(['Read only']),
-  needsYou: new Set(['Needs you', 'Interrupted', 'Blocked']),
+  needsYou: new Set([
+    'Needs approval',
+    'Question',
+    'Needs you',
+    'Interrupted',
+    'Blocked',
+  ]),
   // Busy execution or retained cleanup; custody words do not claim progress.
   running: new Set([
     'Working',
@@ -284,8 +290,6 @@ describe('a row word can never contradict its lane heading', () => {
       ['Running', 'Working'],
       ['Done', 'Idle'],
       ['Stopped', 'Canceled'],
-      ['Needs approval', 'Needs you'],
-      ['Needs input', 'Needs you'],
       ['Waiting on you', 'Needs you'],
     ]);
     const refinements = /^(\d+ sub-agents?|Quiet)$/;
@@ -335,7 +339,7 @@ describe('a row word can never contradict its lane heading', () => {
     expect(wordOf('a1-idle-running')).toBe('Idle');
 
     expect(laneOf('a1-review-while-running')).toBe('needsYou');
-    expect(wordOf('a1-review-while-running')).toBe('Needs you');
+    expect(wordOf('a1-review-while-running')).toBe('Needs approval');
 
     expect(laneOf('a1-closed-while-running')).toBe('recentlyFinished');
     expect(wordOf('a1-closed-while-running')).toBe('Idle');
@@ -487,7 +491,9 @@ const RETIRED: ReadonlyArray<[retired: string, use: string]> = [
   ['Approval required', 'Needs approval'],
   ['Approval needed', 'Needs approval'],
   ['approvals needed', 'Needs approval (n)'],
-  ['Needs your answer', 'Needs input'],
+  ['Needs your answer', 'Question'],
+  ['Needs input', 'Question'],
+  ['Needs an answer', 'Question'],
   ['Engine complete', 'Done'],
   ['Engine running', 'Running'],
   ['Tool activity running', 'Running · tool'],
@@ -541,6 +547,8 @@ const RETIRED_ALLOWED: ReadonlyArray<[file: string, retired: string]> = [
   ['components/home/FoundEngineRows.tsx', 'This week'],
   // The literal the model resolver returns, filtered OUT here, never shown.
   ['components/chat-dock/ChatInboxHoverCard.tsx', 'Model not reported'],
+  // A sentence about a Task's question, not a status word.
+  ['components/chat-dock/TaskInboxAttention.tsx', 'Needs an answer'],
   ['components/chat-start/StartComposer.tsx', 'Model not reported'],
   ['components/chat-dock/command-launcher-model.ts', 'Model not reported'],
   ['views/home/home-view-model.ts', 'Model not reported'],
@@ -636,7 +644,7 @@ describe('one vocabulary on the work surfaces', () => {
     // "Needs approval"; nothing else may spell a rung's word.
     const WORDS = [
       "'Needs approval'",
-      "'Needs input'",
+      "'Question'",
       "'Interrupted'",
       "'Read only'",
       "'Idle'",

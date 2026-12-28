@@ -11,10 +11,12 @@
  * "Work until it stops" runs one tool after another until the mode changes.
  * "Ask which gate" asks the person a question and waits for the answer.
  * "Say <word>" runs a tool on the word and answers with it.
+ * While a `hold` file is there, every other answer waits until it is gone.
  */
 import { randomUUID } from 'node:crypto';
 import {
   appendFileSync,
+  existsSync,
   readFileSync,
   realpathSync,
   writeFileSync,
@@ -156,6 +158,10 @@ function converse() {
       refused ? { error: 'authentication_failed' } : {},
     );
     finish(text, refused);
+  };
+  const released = async () => {
+    while (existsSync(join(state, 'hold')))
+      await new Promise((resolve) => setTimeout(resolve, 100));
   };
   const work = async () => {
     for (let step = 1; signedIn(); step += 1) {
@@ -303,7 +309,7 @@ function converse() {
       if (words === 'Work until it stops.') void work();
       else if (words === 'Ask which gate.') ask();
       else if (words.startsWith('Say ')) repeat(words.slice(4));
-      else end();
+      else void released().then(end);
     })
     .on('close', () => process.exit(signedIn() ? 0 : 1));
 }

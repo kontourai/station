@@ -800,7 +800,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
         expect(within(needsYou).queryByText('Child outcome')).toBeNull();
       }
       const child = within(needsYou).getByRole('button', {
-        name: /^Security review.*Needs you/,
+        name: /^Security review.*Needs approval/,
       });
       // A chat without a Project says nothing about one.
       expect(child.textContent).not.toContain('No project');
@@ -1195,7 +1195,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
 
   it.each([
     ['Harbor Helper is working', 'Running', 'Working'],
-    ['Harbor Helper needs your approval', 'Needs attention', 'Needs you'],
+    ['Harbor Helper needs your approval', 'Needs attention', 'Needs approval'],
     ['In progress · nobody working', 'Ready', 'In progress'],
     ['To do', 'Ready', 'To do'],
   ] as const)(

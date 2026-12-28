@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  *
  * A child that finished but whose latest reply stopped at the engine's output
- * limit (`cutOff` on a `completed` item) reads "Cut off" with a warning mark,
+ * limit (`cutOff` on a `completed` item) reads "Cut off" with a neutral mark,
  * never "Run finished" with a check; a batch counts it apart from the whole
  * ones. The items are fixtures: no producer sends the card a cut-off child
  * yet (a delegate has no card in its parent's transcript, and engine
@@ -18,7 +18,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, test } from 'vitest';
 import { SubagentCardsForCalls } from '../components/chat/SubagentTranscriptCard';
 import { TranscriptChildrenContext } from '../components/chat/transcript-child-work';
-import { CheckGlyph, WarningGlyph } from '../components/icons/Glyph';
+import { CheckGlyph, InfoGlyph } from '../components/icons/Glyph';
 
 const TOOL_CALL = 'call_delegate_1';
 const queryClient = new QueryClient();
@@ -86,7 +86,7 @@ afterEach(() => {
 });
 
 describe('a delegated task whose latest reply was cut off', () => {
-  test('reads Cut off with a warning mark, not Run finished with a check', () => {
+  test('reads Cut off with a neutral mark, not Run finished with a check', () => {
     renderChildren([delegate('a', { cutOff: true })]);
     const card = screen.getByTestId('subagent-card');
     expect(card.getAttribute('data-status')).toBe('cut-off');
@@ -96,9 +96,9 @@ describe('a delegated task whose latest reply was cut off', () => {
     expect(status?.classList.contains('subagent-card__status--cut-off')).toBe(
       true,
     );
-    // The warning mark itself, not any icon: swapping it for the check fails.
+    // The mark itself, not any icon: swapping it for the check fails.
     expect(status?.querySelector('svg')?.outerHTML).toBe(
-      renderToStaticMarkup(<WarningGlyph />),
+      renderToStaticMarkup(<InfoGlyph />),
     );
     expect(status?.querySelector('svg')?.outerHTML).not.toBe(
       renderToStaticMarkup(<CheckGlyph />),

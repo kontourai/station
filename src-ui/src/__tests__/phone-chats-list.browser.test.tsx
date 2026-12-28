@@ -45,7 +45,7 @@ window.opened = [];
 // A Task whose question can be answered in the list: a card with buttons,
 // which rest while choosing.
 const tasks = [0].map((index) => ({
-  id: 'task-' + index, kind: 'task', kindLabel: 'Task · Needs input', title: 'Task ' + index + ' asks something',
+  id: 'task-' + index, kind: 'task', kindLabel: 'Task · Question', title: 'Task ' + index + ' asks something',
   projectSlug: 'station', projectLabel: 'Station', agentSlug: 'codex', agentLabel: 'Codex',
   modelLabel: 'GPT', updatedAt: now, lifecycleLabel: 'Needs attention',
 }));

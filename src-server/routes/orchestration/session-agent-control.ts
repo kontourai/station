@@ -1241,12 +1241,14 @@ async function answerWait(
         : {}),
       ...state,
       ...(waitingOnPerson ? { waitingOnPerson } : {}),
-      // Its turn id and the sequence that closed it; the event id stays in.
+      // Its turn id, the sequence that closed it and what did; the event id
+      // stays in.
       ...(interruptedTurn
         ? {
             interruptedTurn: {
               turnId: interruptedTurn.turnId,
               sequence: interruptedTurn.sequence,
+              ...(interruptedTurn.work ? { work: interruptedTurn.work } : {}),
             },
           }
         : {}),

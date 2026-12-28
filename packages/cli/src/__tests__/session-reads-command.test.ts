@@ -806,15 +806,15 @@ describe('the session reads over HTTP', () => {
             settled: true,
             timedOut: false,
             state: 'idle',
-            interruptedTurn: { turnId: 'turn-9', sequence: 4 },
+            interruptedTurn: { turnId: 'turn-9', sequence: 4, work: 'waiting' },
           }),
         },
       },
     ];
     const code = await runExpectingExit(['sessions', 'wait', 'session-1']);
     expect(code).toBe(3);
-    expect(printed()).toMatch(
-      /turn-9 was interrupted when Station restarted, before it finished/,
+    expect(printed()).toContain(
+      'turn-9 was interrupted. Station restarted before you answered.',
     );
   });
 

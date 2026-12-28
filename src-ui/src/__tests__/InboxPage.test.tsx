@@ -2610,7 +2610,7 @@ test('work a restart cut off is named, and offers Continue and Mark done', async
       id: 'needs_input:cut-off',
       kind: 'needs_input',
       title: 'Check the contact pages',
-      body: 'Interrupted when Station restarted.',
+      body: 'Station restarted while this was running.',
       createdAt: time,
       updatedAt: time,
       openHref: '/?chat=cut-off&dock=open',
@@ -2623,9 +2623,7 @@ test('work a restart cut off is named, and offers Continue and Mark done', async
   const row = screen
     .getByText('Check the contact pages')
     .closest<HTMLElement>('.need-row')!;
-  expect(
-    within(row).getByText(/Interrupted when Station restarted/),
-  ).toBeTruthy();
+  expect(row.textContent).toContain('Station restarted while this was running');
   expect(
     within(row).getByRole('button', {
       name: 'Continue: Check the contact pages',

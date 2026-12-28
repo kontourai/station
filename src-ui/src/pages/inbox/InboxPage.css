@@ -181,7 +181,7 @@
 }
 
 .inbox-page__card--needs {
-  border-color: color-mix(in srgb, var(--st-accent) 40%, var(--k-line));
+  border-color: var(--st-warning-line);
 }
 
 :is(.inbox-page__card--needs, .inbox-page__card--updates) > * {
@@ -206,15 +206,22 @@
   color: var(--k-positive);
 }
 
-/* Something waits: a notice, in the space that was already there. */
-.inbox-page__calm[data-waiting],
+/* Something waits behind the filter: the colour of what needs the person. */
+.inbox-page__calm[data-waiting] {
+  border-color: var(--st-warning-line);
+}
+
+.inbox-page__calm[data-waiting] > .finished-row__mark {
+  color: var(--st-warning);
+}
+
+/* Something came in: a notice, in the space that was already there. */
 .button.inbox-page__show-new {
   border-color: var(--st-accent);
   background: color-mix(in oklab, var(--st-accent) 12%, var(--k-panel));
   color: var(--k-text);
 }
 
-.inbox-page__calm[data-waiting] > .finished-row__mark,
 .inbox-page__show-new > svg {
   color: var(--st-accent);
 }

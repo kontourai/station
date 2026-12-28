@@ -58,6 +58,22 @@
   border: 1.5px solid var(--k-text-muted);
 }
 
+/* Cut in two: an outline with a bar across it. */
+.automations-strip__cell--interrupted {
+  border: 1.5px solid var(--k-caution);
+}
+
+.automations-strip__cell--interrupted::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--k-caution);
+}
+
 .automations-strip__cell--unknown {
   border: 1.5px dashed var(--k-text-muted);
 }

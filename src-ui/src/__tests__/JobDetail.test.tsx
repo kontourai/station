@@ -87,6 +87,19 @@ describe('JobDetail run-history status column', () => {
     expect(screen.queryByText('Indeterminate')).toBeNull();
   });
 
+  test('a run a restart cut off is interrupted, neither failed nor unknown', () => {
+    renderWithRuns([
+      {
+        ...makeRun('failed', 'r1'),
+        metadata: { schedulerState: 'indeterminate', interrupted: 'waiting' },
+      },
+    ]);
+    expect(statusCell('Interrupted').className).toContain(
+      'schedule__log-status--attention',
+    );
+    expect(screen.queryByText('Outcome unknown')).toBeNull();
+  });
+
   test.each<[RunStatus, string]>([
     ['queued', 'Queued'],
     ['starting', 'Starting'],

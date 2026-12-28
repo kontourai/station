@@ -828,7 +828,7 @@
   position: relative;
 }
 /* Open, it lies over what follows: also where a container stacks alone. */
-.start-line:has(> [data-open]) {
+.start-line:has(.start-composer[data-open]) {
   z-index: var(--layer-sticky);
 }
 .start-line::before {
@@ -969,7 +969,7 @@
     block-size: calc(92px + 2 * var(--k-space-2) + 2 * var(--k-border-thin));
   }
   /* Somebody new has a job suggested on a second line (`StartSuggestion.css`). */
-  .start-line:has(> [data-new])::before {
+  .start-line:has(.start-composer[data-new])::before {
     margin-block-end: 36px;
   }
   .start-composer[data-new] .start-composer__input {

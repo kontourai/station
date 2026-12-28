@@ -211,7 +211,7 @@
   > .inbox-row__status[data-tone="caution"]
   :is(.inbox-row__word, .inbox-row__status-glyph),
 .chat-row__timing .chat-row__quiet {
-  color: var(--st-warning-ink);
+  color: var(--k-text-muted);
 }
 
 .chat-row__right .linked-pr-mark__glyph,

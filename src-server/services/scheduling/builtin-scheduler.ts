@@ -36,6 +36,7 @@ import {
   announceSchedulerJobFailure,
   executeSchedulerJobAttempt,
   type SchedulerExecutionResult,
+  TARGETED_JOB_TIMEOUT,
 } from './builtin-scheduler-execution.js';
 import {
   decideExternalMonitor,
@@ -46,6 +47,8 @@ import type { ScheduledConversationRunner } from './scheduled-conversation-runs.
 import {
   type AttachedMonitorTrigger,
   createSchedulerLedger,
+  type InterruptedRunFinding,
+  type InterruptedSchedulerRun,
   type MonitorProbeTerminalAnnouncement,
   type MonitorProbeTerminalAnnouncementOutbox,
   type MonitorTerminal,
@@ -277,7 +280,18 @@ export type ScheduledTurnOutcome =
       error: string;
       failureCode?: SchedulerLogEntry['failureCode'];
     }
-  | { kind: 'indeterminate'; error: string };
+  /** Taken out of its chat's queue before it was sent (targeted runs only). */
+  | {
+      kind: 'skipped';
+      error: string;
+      skipped: NonNullable<SchedulerLogEntry['skipped']>;
+    }
+  | {
+      kind: 'indeterminate';
+      error: string;
+      /** Station is stopping under it: see `SchedulerLogEntry.interrupted`. */
+      interrupted?: SchedulerLogEntry['interrupted'];
+    };
 
 export interface ScheduledTurnAdapter {
   invoke(input: {
@@ -313,6 +327,8 @@ export interface ScheduledProjectRunner {
        * `undefined`: the job has no owner and must not start a Task.
        */
       createdBy: SchedulerAutomationCreator | undefined;
+      /** The Task's chat, once there is one; the run's turn goes there. */
+      onConversation?(conversationId: string): void;
     },
   ): Promise<ScheduledTurnOutcome>;
 }
@@ -353,6 +369,15 @@ function projectScheduleHolds(hold: ScheduledProjectHold) {
   }
 }
 
+export interface InterruptedRunFollower {
+  /** Settles once this start has recorded which turns the restart cut off. */
+  readonly recovered: Promise<unknown>;
+  /** What a run's chat says about it now; undefined for nothing yet. */
+  read(run: InterruptedSchedulerRun): InterruptedRunFinding | undefined;
+  /** Tells that some chat's turn started or ended. */
+  onTurnChanged(listener: () => void): () => void;
+}
+
 export interface BuiltinSchedulerOptions {
   logger?: Logger;
   ledger?: SchedulerLedger;
@@ -373,6 +398,12 @@ export interface BuiltinSchedulerOptions {
    */
   conversationRuns?: ScheduledConversationRunner;
   jobRefusal?(job: StoredSchedulerJob): string | undefined;
+  /**
+   * Follows runs a Station restart cut off to what became of them in their
+   * chats. Reads only; no run is ever started again from here. Absent: such a
+   * run stays recorded as interrupted.
+   */
+  interruptedRuns?: InterruptedRunFollower;
   notificationService?: NotificationService | null;
   integrationSecretResolver?: IntegrationSecretResolver;
   onActionableMonitor?: (input: {
@@ -537,6 +568,10 @@ export class BuiltinScheduler implements ISchedulerProvider {
     ReturnType<typeof setTimeout>
   >();
   private reconcilingMonitorTerminals = false;
+  /** Which chats' records can be trusted yet, and whether any is waited for. */
+  private interruptionsRecorded = false;
+  private mayHaveInterruptedRuns = true;
+  private stopFollowingTurns: (() => void) | undefined;
   private automationPoll: Promise<void> | null = null;
 
   constructor(private readonly options: BuiltinSchedulerOptions) {
@@ -548,7 +583,14 @@ export class BuiltinScheduler implements ISchedulerProvider {
         // Schedule page. Nothing is executing when reconciliation writes it,
         // so the ledger reports it here and it takes the same route to the
         // user as an invocation failure.
-        onAbandonedRun: (entry) => this.announceFailedRun(entry),
+        onAbandonedRun: (entry) => {
+          this.mayHaveInterruptedRuns = true;
+          this.options.logger?.warn(
+            'Scheduler process stopped after this run was claimed; it is not started again',
+            { jobId: entry.jobId, runId: entry.id },
+          );
+          return this.announceFailedRun(entry);
+        },
         // One unreadable job record no longer stops every other job's tick,
         // so it must be said once rather than vanish from the schedule.
         onQuarantinedJob: (job) =>
@@ -609,10 +651,13 @@ export class BuiltinScheduler implements ISchedulerProvider {
       );
     });
     this.tick();
+    this.followInterruptedRuns();
   }
 
   async stop() {
     this.stopping = true;
+    this.stopFollowingTurns?.();
+    this.stopFollowingTurns = undefined;
     clearTimeout(this.oneShotTimer);
     this.stopController.abort(new Error('Scheduler is stopping'));
     for (const timer of this.monitorDeadlineTimers.values())
@@ -654,12 +699,100 @@ export class BuiltinScheduler implements ISchedulerProvider {
         label: this.jobLabels().get(entry.job),
         id: entry.id,
         error: entry.error ?? 'Failed without a recorded reason',
+        interrupted: entry.interrupted !== undefined,
         broadcast: (event) => this.broadcast(event),
         notificationService: this.notificationService,
         outbox: this.announcementOutbox,
         announcedRunIds: this.announcedRunIds,
       }),
     );
+  }
+
+  private followInterruptedRuns(): void {
+    const follower = this.options.interruptedRuns;
+    if (!follower) return;
+    this.stopFollowingTurns = follower.onTurnChanged(() =>
+      // After the event's own writes, and never inside its publication.
+      setImmediate(() => this.settleInterruptedRuns()),
+    );
+    void follower.recovered
+      .then(() => {
+        this.interruptionsRecorded = true;
+        this.settleInterruptedRuns();
+      })
+      .catch((error) =>
+        this.options.logger?.warn(
+          'Interrupted automation runs could not be looked after',
+          { error: errorMessage(error) },
+        ),
+      );
+  }
+
+  /**
+   * The chats that stand cut off by a run of this job, and by nothing newer: a
+   * turn somebody started there since is not the job's.
+   */
+  chatsCutOffBy(jobId: string): string[] {
+    const follower = this.options.interruptedRuns;
+    const runs = follower && this.ledger.interruptedRuns();
+    if (runs?.kind !== 'available') return [];
+    return [
+      ...new Set(
+        runs.value.flatMap((run) => {
+          if (run.jobId !== jobId) return [];
+          const finding = follower!.read(run);
+          return finding?.kind === 'interrupted' && finding.isChatsLatest
+            ? [run.conversationId]
+            : [];
+        }),
+      ),
+    ];
+  }
+
+  /**
+   * Gives each run a restart cut off the result its chat has for it by now.
+   * Costs nothing while no run is recorded as interrupted.
+   */
+  private settleInterruptedRuns(): void {
+    const follower = this.options.interruptedRuns;
+    if (
+      !follower ||
+      !this.interruptionsRecorded ||
+      !this.mayHaveInterruptedRuns ||
+      this.stopping ||
+      this.closed
+    )
+      return;
+    const runs = this.ledger.interruptedRuns();
+    if (runs.kind !== 'available') return;
+    this.mayHaveInterruptedRuns = runs.value.length > 0;
+    let failed = false;
+    for (const run of runs.value) {
+      try {
+        const finding = follower.read(run);
+        if (!finding) continue;
+        const changed = this.ledger.resolveInterruptedRun(run.id, finding);
+        if (changed.kind !== 'available' || !changed.value) continue;
+        failed ||= finding.kind === 'failed' || finding.kind === 'unknown';
+        if (finding.kind === 'failed' && finding.neverSent)
+          void this.announceFailedRun(changed.value);
+        else
+          this.observe(() =>
+            this.broadcast({
+              event: 'job.interrupted',
+              job: run.jobName,
+              provider: this.id,
+              id: run.id,
+            }),
+          );
+      } catch (error) {
+        this.options.logger?.warn('An interrupted run could not be read', {
+          runId: run.id,
+          error: errorMessage(error),
+        });
+      }
+    }
+    if (failed) void this.trackAnnouncement(this.reconcileFatigue());
   }
 
   /**
@@ -981,6 +1114,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     // stop Automation sources from being observed.
     this.pollAutomations();
     this.dispatchDue(false);
+    this.settleInterruptedRuns();
   }
 
   // One timer covers the next minute. The regular tick also covers clock
@@ -1235,6 +1369,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
               // The claimed receipt's own job, so an edit between claim and
               // run never changes who this run acts as.
               createdBy: input.receipt.job.createdBy,
+              onConversation: (conversationId) =>
+                this.ledger.recordRunConversation(
+                  input.receipt.id,
+                  conversationId,
+                ),
             })
           : Promise.resolve({
               kind: 'definitely-not-invoked',
@@ -1510,9 +1649,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
               ? this.projectTurnAdapter(job.projectId, job.name)
               : this.options.turnAdapter,
             // A Project run waits for its Task's turn, like a targeted run.
-            ...(job.projectId
-              ? { timeoutMs: AUTOMATION_RUN_POLICY.turnDeadlineMs + 60_000 }
-              : {}),
+            ...(job.projectId ? { timeoutMs: TARGETED_JOB_TIMEOUT } : {}),
             ...(job.target
               ? {
                   conversationRuns: this.options.conversationRuns,

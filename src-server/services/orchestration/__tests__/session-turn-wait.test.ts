@@ -1,4 +1,5 @@
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { TURN_INTERRUPTED_WAITING_MESSAGE } from '@kontourai/station-shared/runtime-event-projection';
 import { describe, expect, test } from 'vitest';
 import { EventStore } from '../event-store.js';
 import { captureTurnIntent } from '../prepared-turn-intent.js';
@@ -609,8 +610,13 @@ describe('a restart-interrupted turn, for a wait that asks (#3427)', () => {
           turnId,
           invocationId: `inv-${turnId}`,
         }),
-      recoveryAbort: (turnId: string) =>
-        push({ method: 'turn.aborted', turnId, recoveryTerminal: true }),
+      recoveryAbort: (turnId: string, reason?: string) =>
+        push({
+          method: 'turn.aborted',
+          turnId,
+          recoveryTerminal: true,
+          ...(reason ? { reason } : {}),
+        }),
       /** A turn the engine opened on its own, and how it ended. */
       engineTurn: (turnId: string, end: 'completed' | 'restart') => {
         push({
@@ -648,12 +654,12 @@ describe('a restart-interrupted turn, for a wait that asks (#3427)', () => {
       afterEventCursor: 1,
       reportInterrupted: true,
     });
-    session.recoveryAbort('turn-1');
+    session.recoveryAbort('turn-1', TURN_INTERRUPTED_WAITING_MESSAGE);
     const outcome = await pending;
     expect(outcome).toMatchObject({
       kind: 'settled',
       state: 'idle',
-      interruptedTurn: { turnId: 'turn-1', sequence: 2 },
+      interruptedTurn: { turnId: 'turn-1', sequence: 2, work: 'waiting' },
     });
     expect(outcome).not.toHaveProperty('settledTurn');
   });

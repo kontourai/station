@@ -112,7 +112,14 @@ function renderHeader(data: unknown) {
       .map(({ state }) => state.status);
 }
 
-const item = { id: 'approval:1', kind: 'approval' };
+const item = {
+  id: 'approval:1',
+  kind: 'approval',
+  title: 'Run a command',
+  createdAt: '2026-10-28T12:00:00.000Z',
+  updatedAt: '2026-10-28T12:00:00.000Z',
+  source: { notificationId: '1', notificationSource: 'approval-inbox' },
+};
 
 test('the bell shows the number of a readable answer', async () => {
   renderHeader({ items: [item], pendingCount: 1, needsYouCount: 1 });

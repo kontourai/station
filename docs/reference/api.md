@@ -8761,12 +8761,17 @@ instruction to execute a job.
 job `name`, provider-neutral schedule information, an automation's `target`
 and `createdBy.userId`, and the derived `consecutiveFailures`,
 `lastSuccessAt`, `recentOutcomes` (the last 12 finished runs, oldest first,
-each `worked`, `failed`, `skipped` or `unknown`, and `more` when older ones
+each `worked`, `failed`, `skipped`, `interrupted` or `unknown`, and `more` when older ones
 exist) and `pausedItself` (`{failures, at, reason?, reasonsDiffered?}` while Station keeps the
 job turned off for repeated failures and no person has turned it back on;
 `reason` is the one failure those runs shared, as each recorded it, and is
-absent when they differed). A run's `metadata` also says `skipped: "late"` for
-a late occurrence recorded missed. An
+absent when they differed). A run's `metadata` also says `skipped`: `"late"` for
+a late occurrence recorded missed, `"chat-waiting"` or `"chat-busy"` for a run
+taken out of its chat's queue at its limit, behind a question nobody answered or
+behind other work. It says `interrupted` for a run a Station restart cut off:
+`"waiting"` when it had asked a person something, `"working"` otherwise; the
+run is running again while its chat continues it, and then has that result without
+the field. None of them counts as a failure. An
 agent sees jobs targeting its own conversation; a person
 sees jobs for conversations they can read, plus untargeted jobs. Project jobs
 require a person with current Project `view` or Station operator access.
@@ -10034,9 +10039,11 @@ but a deployment account). Anything out of reach is `404` `session_not_found`.
   type?, title?}]}`, newest three, titles bounded) is present only while
   `state` is `running` and the Session has unresolved approval or input
   requests ([#6292](https://github.com/kontourai/station/issues/6292)): the
-  turn will not move until someone answers them. `interruptedTurn` (`{turnId, sequence}`) names a turn a
-  restart-recovery abort closed, when that is the newest way a turn ended after
-  the cursor. With no cursor (`idle`), it counts only while nothing is running.
+  turn will not move until someone answers them. `interruptedTurn`
+  (`{turnId, sequence, work?}`) names a turn a restart-recovery abort closed; `work` (`waiting`,
+  `working`, `agentStoppedWaiting` or `agentStopped`) says what cut it off. It is
+  present when that is the newest way a turn ended after the cursor. With no cursor
+  (`idle`), it counts only while nothing is running.
   It ends a `turn-settled` wait with `settled: true` and no `settledTurn`,
   because it acknowledges no work. `wait_session` does not carry
   it. A person holds at most 4 waits at once (`429` `wait_capacity`), counted

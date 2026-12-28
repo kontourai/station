@@ -270,7 +270,7 @@ test('the 340px Chats column answers its own approval beside the current reader'
   }
 });
 
-test('only the quiet duration in a Chats row uses the caution color', async () => {
+test('a quiet run’s duration in a Chats row is neutral, never the colour of what needs the person', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(fixture, [], {
     viewport: { width: 1224, height: 900 },
   });
@@ -289,19 +289,24 @@ test('only the quiet duration in a Chats row uses the caution color', async () =
     await active.waitFor();
     const readColors = (node: HTMLElement | SVGElement) => {
       const sample = document.createElement('span');
-      sample.style.color = 'var(--st-warning-ink)';
       node.appendChild(sample);
+      const painted = (color: string) => {
+        sample.style.color = color;
+        return getComputedStyle(sample).color;
+      };
       const colors = {
         text: getComputedStyle(node).color,
-        caution: getComputedStyle(sample).color,
+        neutral: painted('var(--k-text-muted)'),
+        amber: [painted('var(--st-warning)'), painted('var(--st-warning-ink)')],
       };
       sample.remove();
       return colors;
     };
     const quietColor = await quiet.evaluate(readColors);
     const activeColor = await active.evaluate(readColors);
-    expect(quietColor.text).toBe(quietColor.caution);
-    expect(activeColor.text).not.toBe(activeColor.caution);
+    expect(quietColor.text).toBe(quietColor.neutral);
+    expect(quietColor.amber).not.toContain(quietColor.text);
+    expect(activeColor.amber).not.toContain(activeColor.text);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

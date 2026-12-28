@@ -1234,11 +1234,16 @@ import { RemoteTaskCredentials } from '../../services/remote-task-engines/creden
 import { resolveRemoteTaskRepository } from '../../services/remote-task-engines/repository.js';
 import { RemoteTaskEngineService } from '../../services/remote-task-engines/service.js';
 import { RemoteTaskTracker } from '../../services/remote-task-engines/tracker.js';
+import type { InterruptedRunFollower } from '../../services/scheduling/builtin-scheduler.js';
+import { readInterruptedScheduledRun } from '../../services/scheduling/interrupted-scheduled-runs.js';
 import {
   conversationAutomationsFrom,
   dedicatedConversationOwnersFrom,
+  readStoredPersonWait,
   readStoredScheduledTurnTerminal,
+  SCHEDULED_TURN_TERMINAL_METHODS,
   ScheduledConversationRuns,
+  scheduledRunPlacementRefusal,
 } from '../../services/scheduling/scheduled-conversation-runs.js';
 import { workspaceOfSchedule } from '../../services/scheduling/scheduler-ledger.js';
 import type { SchedulerService } from '../../services/scheduling/scheduler-service.js';
@@ -9190,6 +9195,16 @@ export function configureRuntimeRoutes(
         eventStore.conversationSessions(conversationId).length > 0,
       entry: (conversationId, clientTurnId) =>
         inbox.entry(conversationId, clientTurnId),
+      withdraw: (conversationId, clientTurnId, userId) =>
+        inbox.cancelQueued(conversationId, [clientTurnId], userId).length > 0,
+      personWait: (sessionId) => readStoredPersonWait(eventStore, sessionId),
+      waitsForPerson: (conversationId) =>
+        readStoredPersonWait(
+          eventStore,
+          context.orchestrationService.currentConversationSessionId(
+            conversationId,
+          ) ?? conversationId,
+        ).waitingSince !== undefined,
       turnTerminal: (sessionId, turnId) =>
         readStoredScheduledTurnTerminal(eventStore, sessionId, turnId),
       startDedicated: stationServerEntry(
@@ -9213,6 +9228,38 @@ export function configureRuntimeRoutes(
           onlyWhenTitleStartsWith,
         ),
     });
+  }
+
+  /** Reads what became, in its chat, of a run a restart cut off. */
+  function createInterruptedRunFollower(
+    inbox: ThreadInboxDelivery,
+    eventStore: EventStore,
+  ): InterruptedRunFollower {
+    return {
+      recovered: context.orchestrationService.whenInterruptedTurnsRecovered(),
+      read: (run) =>
+        readInterruptedScheduledRun(
+          {
+            store: eventStore,
+            turnKey: standingAgentRoutineTurnKey,
+            entry: (conversationId, clientTurnId) =>
+              inbox.entry(conversationId, clientTurnId),
+          },
+          run,
+        ),
+      onTurnChanged: (listener) =>
+        context.eventBus.subscribe((frame) => {
+          if (frame.event !== SERVER_EVENTS.ORCHESTRATION_EVENT) return;
+          const method = (frame.data?.event as { method?: unknown } | undefined)
+            ?.method;
+          if (
+            typeof method === 'string' &&
+            (method === 'turn.started' ||
+              SCHEDULED_TURN_TERMINAL_METHODS.includes(method))
+          )
+            listener();
+        }),
+    };
   }
 
   /** #3568: follow-ups a busy conversation holds until its turn ends. */
@@ -9245,6 +9292,7 @@ export function configureRuntimeRoutes(
         eventStore.conversationDeletions.isDeleted(conversationId),
       placementRefusal: (input) =>
         restartContinuation?.placementRefusal(input) ??
+        scheduledRunPlacementRefusal(input, Date.now()) ??
         standingAgents.placementRefusal(
           input.conversationId,
           input.clientTurnId,
@@ -9802,6 +9850,14 @@ export function configureRuntimeRoutes(
   const scheduledConversationRuns =
     threadInbox && context.orchestrationEventStore
       ? createScheduledConversationRuns(
+          threadInbox,
+          context.orchestrationEventStore,
+        )
+      : undefined;
+
+  const interruptedRuns =
+    threadInbox && context.orchestrationEventStore
+      ? createInterruptedRunFollower(
           threadInbox,
           context.orchestrationEventStore,
         )
@@ -17605,6 +17661,7 @@ export function configureRuntimeRoutes(
     ...(scheduledConversationRuns
       ? { conversationRuns: scheduledConversationRuns }
       : {}),
+    ...(interruptedRuns ? { interruptedRuns } : {}),
     jobRefusal: (job) => standingAgents.routineRefusal(job),
     ...(scheduledProjectRuns ? { projectRuns: scheduledProjectRuns } : {}),
     projectHold: projectLifecycle.projectHold,
@@ -18173,6 +18230,11 @@ export function configureRuntimeRoutes(
       mayReadAutomationJob: agentSchedule.mayReadAutomationJob,
       mayReadAutomationRun: agentSchedule.mayReadAutomationRun,
       jobOwner: agentSchedule.jobOwner,
+      putAwayCutOffChats: (c, conversationIds) =>
+        attentionProjection.acknowledgeCutOffChats(
+          conversationIds,
+          conversationReadAuthorityForRequest(c.req.raw),
+        ),
       // #5869: a held automation chat's Agent schedules no work outside it.
       heldCallerStartsOutside: (c, target) =>
         automationChatCallerStartsOutside(

@@ -44,7 +44,7 @@ function task(example: Example): HomeWorkItem {
     kind: 'task',
     kindLabel: (
       {
-        Reply: 'Task · Needs input',
+        Reply: 'Task · Question',
         Review: 'Task · In review',
         Retry: 'Task · Blocked',
       } as const

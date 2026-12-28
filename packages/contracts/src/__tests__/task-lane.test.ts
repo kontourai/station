@@ -191,7 +191,7 @@ describe('the lane table, one row at a time', () => {
       },
       'lane:needs_you',
       'answer',
-      'Needs input',
+      'Question',
       'Answer…',
     ],
     [
@@ -228,7 +228,7 @@ describe('the lane table, one row at a time', () => {
       { task: task({ openQuestionCount: 2 }) },
       'lane:needs_you',
       'taskQuestion',
-      'Needs input',
+      'Question',
       'Answer…',
     ],
     [
@@ -1008,7 +1008,7 @@ describe('who is working on a Task now', () => {
         task: task({ openQuestionCount: 1 } as Partial<TaskRecord>),
         chatWork: { runs: [], complete },
       }),
-    ).toBe('Needs input');
+    ).toBe('Question');
   });
 
   test('an open question in the chat marks the board as waiting on the person', () => {

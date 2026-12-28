@@ -103,8 +103,11 @@ function scheduledProjectRunSummary(input: {
     case 'failed':
       return `Scheduled run of "${input.jobName}" failed at ${when}: ${input.outcome.error}`;
     case 'definitely-not-invoked':
+    case 'skipped':
       return `Scheduled run of "${input.jobName}" did not start: ${input.outcome.error}`;
     case 'indeterminate':
+      if (input.outcome.interrupted)
+        return `Scheduled run of "${input.jobName}" was interrupted at ${when}: ${input.outcome.error}`;
       return `Scheduled run of "${input.jobName}" did not report an outcome by ${when}: ${input.outcome.error}`;
   }
 }
@@ -196,6 +199,7 @@ export class ScheduledProjectRuns implements ScheduledProjectRunner {
         kind: 'indeterminate',
         error: "The run's Task started but its chat could not be found.",
       };
+    input.onConversation?.(conversationId);
     const outcome = await this.ports.conversationRuns.run({
       jobId: input.principal.jobId,
       jobName: input.jobName,
@@ -249,8 +253,14 @@ export class ScheduledProjectRuns implements ScheduledProjectRunner {
           error: outcome.error,
           failureCode: outcome.failureCode,
         };
+      case 'skipped':
+        return { kind: 'failed', error: outcome.error };
       case 'indeterminate':
-        return { kind: 'indeterminate', error: outcome.error };
+        return {
+          kind: 'indeterminate',
+          error: outcome.error,
+          ...(outcome.interrupted ? { interrupted: outcome.interrupted } : {}),
+        };
     }
   }
 
