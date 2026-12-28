@@ -16,12 +16,13 @@ const keyOf = (scope: { apiBase: string; authorityKey: string }) =>
   JSON.stringify([PREFIX, scope.apiBase, scope.authorityKey]);
 
 function read(key: string): string {
-  const known = seen.get(key);
-  if (known !== undefined) return known;
+  const known = seen.get(key) ?? '';
   try {
-    return localStorage.getItem(key) ?? '';
+    // Another window may have shown the list since.
+    const stored = localStorage.getItem(key) ?? '';
+    return stored > known ? stored : known;
   } catch {
-    return '';
+    return known;
   }
 }
 
