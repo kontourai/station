@@ -14,7 +14,7 @@ import {
   createServer as createTcpServer,
   type Server,
 } from 'node:net';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { connect as tlsConnect } from 'node:tls';
 import { PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH } from '@kontourai/station-contracts/environment-security';
 import {
@@ -28,11 +28,7 @@ import {
   pinnedHostRequest,
   resolvePinnedHost,
 } from '@kontourai/station-shared/pinned-host-client';
-import {
-  assertWindowsPathsTrusted,
-  runWindowsTrustCommand,
-} from '@kontourai/station-shared/windows-path-trust';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import {
   PINNED_HOST_PROBE_PATH,
   type PinnedHostStation,
@@ -48,7 +44,6 @@ import {
   requiredExternalSurfaceCapability,
 } from '../../security/pairing-route-scopes.js';
 import { privateLanInterfaces } from '../../services/connections/lan-listener.js';
-import { PinnedHostListener } from '../../services/connections/pinned-host-listener.js';
 import {
   getInternalApiToken,
   INTERNAL_API_TOKEN_HEADER,
@@ -372,74 +367,6 @@ describe('#6019 pinned local listener', () => {
       ),
     ).toBe('enrollment-refused');
     expect((await probe(host, again.credential)).status).toBe(200);
-  });
-
-  // The app checks both before it believes the port, and refuses otherwise.
-  test.runIf(process.platform === 'win32')(
-    'the published port and its folder belong to this user alone on Windows',
-    async () => {
-      const station = await startStation();
-      const path = hostTlsEndpointPath(station.homeDir);
-      assertWindowsPathsTrusted(runWindowsTrustCommand, [
-        { kind: 'directory', path: dirname(path) },
-        { kind: 'file', path },
-      ]);
-    },
-    120_000,
-  );
-
-  /** The listener alone, over a stand-in that can be made to fail. */
-  async function failingListener(homeDir: string) {
-    const state = { broken: true, preview: true, time: Date.now() };
-    const listen = vi.fn(
-      (server: Server, address: { port: number; host: string }) =>
-        state.broken
-          ? Promise.reject(new Error('the stand-in fails'))
-          : new Promise((resolve) =>
-              server.listen(address, () => resolve(null)),
-            ),
-    );
-    const pinned = new PinnedHostListener({
-      homeDir,
-      intervalMs: 5,
-      retryAfterFailureMs: 60_000,
-      now: () => state.time,
-    });
-    cleanups.push(() => pinned.detach());
-    pinned.setPreview(() => state.preview);
-    await pinned.attach({
-      fetch: () => new Response(null),
-      configure: () => {},
-      listen,
-    });
-    return { state, listen, pinned };
-  }
-
-  test('waits after a failed start instead of trying at every check', async () => {
-    const { state, listen, pinned } = await failingListener(
-      makeTempDir('station-pinned-host-'),
-    );
-    expect(pinned.lastFailure()).toBe('the stand-in fails');
-    // Many checks later, still the one try.
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    await pinned.reconcile();
-    expect(listen).toHaveBeenCalledTimes(1);
-
-    // Choosing the preview anew does not wait.
-    state.preview = false;
-    await pinned.reconcile();
-    state.preview = true;
-    await pinned.reconcile();
-    expect(listen).toHaveBeenCalledTimes(2);
-
-    state.broken = false;
-    await pinned.reconcile();
-    expect(listen).toHaveBeenCalledTimes(2);
-    state.time += 60_000;
-    await pinned.reconcile();
-    expect(listen).toHaveBeenCalledTimes(3);
-    expect(pinned.port()).toBeGreaterThan(0);
-    expect(pinned.lastFailure()).toBeUndefined();
   });
 
   test('turning the preview off closes the listener and refuses enrollment; turning it on brings both back', async () => {

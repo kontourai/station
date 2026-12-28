@@ -52,6 +52,7 @@ jobs:
           retention-days: 7
   rust:
     name: The app's own tests
+    needs: build # one machine after the other while trains wait
     runs-on: windows-latest
     timeout-minutes: 150
     steps:
