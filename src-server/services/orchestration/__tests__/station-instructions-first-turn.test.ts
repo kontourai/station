@@ -341,7 +341,7 @@ describe('Station orchestration instructions on the first turn', () => {
     expect(first?.input).toContain(
       'Handshake, sign-in, chat and Station-tool delivery are separate facts',
     );
-    expect(first?.input).toContain('chooses Add Station tools if needed');
+    expect(first?.input).toContain('chooses Add knowledge and docs if needed');
     expect(first?.input).toContain(
       'Read `list_agents` after setup; use its actual Agent id.',
     );
