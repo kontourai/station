@@ -66,6 +66,7 @@ export interface ChatDockInboxPanelProps {
   /** The saved status filter, offered on the Chats page. The dock's list omits it. */
   status?: InboxPanelControllerOptions['status'];
   mapSource?: ChatMapSource;
+  onMapCovered?: (covered: boolean) => void;
   onOpenConversation: InboxPanelControllerOptions['onOpenConversation'];
   onOpenSession: (threadId: string) => void;
   /** See WorkItemOpenHandlers.agentsLoaded (station#3687). */
@@ -137,7 +138,7 @@ function useListWidth(ref: RefObject<HTMLElement | null>) {
     const measure = () => {
       const { height, width } = panel.getBoundingClientRect();
       // Nothing laid out: hidden, or no layout engine.
-      if (height <= 0) return;
+      if (height <= 0 || panel.hasAttribute('data-chat-map')) return;
       frame?.style.setProperty('--chat-list-width', `${Math.round(width)}px`);
     };
     measure();
@@ -167,6 +168,7 @@ function ChatDockInboxPanelImpl({
   authority,
   status,
   mapSource,
+  onMapCovered,
   onOpenFailed,
   onCloseChat,
   onAcknowledgeConversation,
@@ -235,6 +237,11 @@ function ChatDockInboxPanelImpl({
   const online = useOnline();
   const listRef = useRef<HTMLDivElement>(null);
   const map = useChatMap(mapSource);
+  useLayoutEffect(() => {
+    if (!map.showing || !onMapCovered) return;
+    onMapCovered(true);
+    return () => onMapCovered(false);
+  }, [map.showing, onMapCovered]);
   const controller = useInboxPanelController({
     items,
     open: !exiting,

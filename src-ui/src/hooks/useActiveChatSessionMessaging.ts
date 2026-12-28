@@ -2343,6 +2343,7 @@ export function useSendMessage(
             status: 'queued',
             abortController: undefined,
           });
+          options?.onQueued?.();
           options?.onAdmission?.('accepted');
           return false;
         }

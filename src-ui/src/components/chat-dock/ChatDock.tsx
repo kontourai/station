@@ -1659,8 +1659,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [mobileInboxToolsHost, setMobileInboxToolsHost] =
     useState<HTMLDivElement | null>(null);
   const [isChildReaderOpen, setIsChildReaderOpen] = useState(false);
+  const [mapCovered, setMapCovered] = useState(false);
   const readerCovered =
-    mobileInboxShown || showNewChatModal || isChildReaderOpen;
+    mobileInboxShown || mapCovered || showNewChatModal || isChildReaderOpen;
   useLayoutEffect(() => {
     if (isMobile) setMobileInboxOpen(!activeChat && !showNewChatModal);
   }, [activeChat, isMobile, showNewChatModal, setMobileInboxOpen]);
@@ -8100,7 +8101,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             componentProps={{
                               ...desktopInboxPanelProps,
                               status: workspaceStatus,
-                              mapSource: chatMapSource,
+                              mapSource: showNewChatModal
+                                ? undefined
+                                : chatMapSource,
+                              onMapCovered: setMapCovered,
                               onNewChat: openNewChatFromDesktopInbox,
                             }}
                             pending={<SkeletonBlock label="Loading chats" />}
@@ -8110,7 +8114,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         className="chat-dock__reader"
                         ref={readerRef}
                         hidden={mobileInboxShown}
-                        inert={mobileInboxShown}
+                        inert={mobileInboxShown || mapCovered}
                       >
                         <ChildChatOutlet />
                         <div
