@@ -523,6 +523,17 @@ const RETIRED: ReadonlyArray<[retired: string, use: string]> = [
   ['This week', 'Earlier (the lane; the row time says when)'],
 ];
 
+/**
+ * Case-blind: a retired word is retired at the start of a label and
+ * mid-sentence alike ("Awaiting approval", "2 awaiting approval"). Whole words
+ * only: "this weekend" does not say "This week".
+ */
+const says = (source: string, words: string) =>
+  new RegExp(
+    `(?<![a-z0-9])${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9])`,
+    'i',
+  ).test(source);
+
 /** Where a retired string may still legitimately appear, and why. */
 const RETIRED_ALLOWED: ReadonlyArray<[file: string, retired: string]> = [
   // The allowance's own window ("62% of this week left"), not a dated history
@@ -597,11 +608,8 @@ describe('one vocabulary on the work surfaces', () => {
     for (const file of files) {
       const name = relative(SRC_ROOT, file).replaceAll('\\', '/');
       const source = withoutComments(readFileSync(file, 'utf8'));
-      // Case-blind: a retired word is retired at the start of a label and
-      // mid-sentence alike ("Awaiting approval", "2 awaiting approval").
-      const folded = source.toLowerCase();
       for (const [retired, use] of RETIRED) {
-        if (!folded.includes(retired.toLowerCase())) continue;
+        if (!says(source, retired)) continue;
         if (RETIRED_ALLOWED.some(([f, r]) => f === name && r === retired))
           continue;
         offenders.push(`${name}: "${retired}" — write "${use}"`);
@@ -612,6 +620,13 @@ describe('one vocabulary on the work surfaces', () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  test('a retired word is found in any case and inside a sentence, but not inside another word', () => {
+    expect(says("label: 'This week'", 'This week')).toBe(true);
+    expect(says('62% of this week left', 'This week')).toBe(true);
+    expect(says('2 awaiting approval', 'Awaiting approval')).toBe(true);
+    expect(says('Plan an app for this weekend', 'This week')).toBe(false);
   });
 
   test('the ladder is the only module that spells its words', () => {
