@@ -635,6 +635,7 @@ describe('App home profile routes (#896)', () => {
     }>(applyRes);
     expect(applyBody).toMatchObject({
       success: false,
+      persisted: false,
       data: { capability: 'unsupported', outcome: 'unsupported' },
     });
     expect(service.applyCredentialProfile).not.toHaveBeenCalled();
@@ -875,6 +876,31 @@ describe('App home profile routes (#896)', () => {
       success: false,
     });
   });
+
+  test.each([
+    ['an account that is gone', 'codex', 'profile-gone', 404],
+    ['an engine that is gone', 'no-such-engine', 'profile-a', 404],
+  ])(
+    'a switch refused for %s says that nothing was changed',
+    async (_why, id, ref, status) => {
+      const { service } = credentialRecoveryFixture();
+      const app = createAppHomeRoutes({ connectionService: service as any });
+      const res = await app.request(
+        `/agent/${id}/credential-recovery/profiles/${ref}/apply`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmed: true }),
+        },
+      );
+      expect(res.status).toBe(status);
+      expect(await readJson<unknown>(res)).toMatchObject({
+        success: false,
+        persisted: false,
+      });
+      expect(service.applyCredentialProfile).not.toHaveBeenCalled();
+    },
+  );
 
   test('credential recovery apply rejects a rolled-back application rather than claiming success', async () => {
     const { service } = credentialRecoveryFixture();
