@@ -4,7 +4,10 @@ import {
   useEngineAccountsQuery,
 } from '@kontourai/station-sdk/engine-accounts';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
+import {
+  type BackgroundStatusOutcome,
+  useBackgroundStatusReconciliation,
+} from '../../hooks/useBackgroundStatusReconciliation';
 import {
   isAccountSignInEngine,
   SIGN_IN_QUERIES,
@@ -37,7 +40,7 @@ export function useSignInElsewhere(engineId: string): void {
     intervalsMs: LOOKS_MS,
     recheckOnFocus: true,
     eventDebounceMs: 1_500,
-    check: async () => {
+    check: async (): Promise<BackgroundStatusOutcome> => {
       if (document.visibilityState === 'hidden') return 'pending';
       if (asks) {
         const { data, error } = await refetch();
