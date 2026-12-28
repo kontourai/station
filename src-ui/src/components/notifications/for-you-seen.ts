@@ -1,6 +1,6 @@
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
-import { type RefObject, useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 
 /**
@@ -16,12 +16,13 @@ const keyOf = (scope: { apiBase: string; authorityKey: string }) =>
   JSON.stringify([PREFIX, scope.apiBase, scope.authorityKey]);
 
 function read(key: string): string {
-  const known = seen.get(key);
-  if (known !== undefined) return known;
+  const known = seen.get(key) ?? '';
   try {
-    return localStorage.getItem(key) ?? '';
+    // Another window may have shown the list since.
+    const stored = localStorage.getItem(key) ?? '';
+    return stored > known ? stored : known;
   } catch {
-    return '';
+    return known;
   }
 }
 
@@ -53,17 +54,16 @@ function remember(key: string, upTo: string) {
 
 /**
  * Remembers that these entries were seen, once their list is really in view:
- * in the bell it can lie below everything that needs the person.
+ * in the bell it can lie below everything that needs the person. Returns the
+ * list's `ref`, because it may be drawn only after its entries are known.
  */
-export function useForYouSeen(
-  items: readonly Notification[],
-  list: RefObject<HTMLElement | null>,
-) {
+export function useForYouSeen(items: readonly Notification[]) {
+  const [list, setList] = useState<HTMLElement | null>(null);
   const scope = useHostRequestAuthorityScope();
   const key = scope && keyOf(scope);
   const upTo = newest(items);
   useEffect(() => {
-    const first = list.current?.firstElementChild;
+    const first = list?.firstElementChild;
     if (!key || !upTo || !first) return;
     if (typeof IntersectionObserver === 'undefined') {
       remember(key, upTo);
@@ -79,6 +79,7 @@ export function useForYouSeen(
     observer.observe(first);
     return () => observer.disconnect();
   }, [key, upTo, list]);
+  return setList;
 }
 
 /** Whether something is new here that no list has shown yet. */

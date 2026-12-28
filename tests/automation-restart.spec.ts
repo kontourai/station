@@ -147,7 +147,7 @@ test.describe
 
     /** At both widths and in both looks, for a person to look at. */
     async function pictures(page: Page, name: string) {
-      const folder = process.env.STATION_WALK_PICTURES;
+      const testInfo = test.info();
       for (const [width, height] of [
         [1440, 900],
         [390, 844],
@@ -162,11 +162,10 @@ test.describe
             ),
             `${name} is wider than ${width}`,
           ).toBeLessThanOrEqual(1);
-          if (folder)
-            await page.screenshot({
-              path: join(folder, `${name}-${width}-${colorScheme}.png`),
-              animations: 'disabled',
-            });
+          await page.screenshot({
+            path: testInfo.outputPath(`${name}-${width}-${colorScheme}.png`),
+            animations: 'disabled',
+          });
         }
       }
       await page.emulateMedia({ colorScheme: 'light' });

@@ -183,8 +183,7 @@ function NotificationHistoryPanel({
     inPanel,
   ).rows;
   const newestForYou = sent.slice(0, FOR_YOU_LIMIT).map(({ item }) => item);
-  const forYouList = useRef<HTMLUListElement>(null);
-  useForYouSeen(newestForYou, forYouList);
+  const forYouList = useForYouSeen(newestForYou);
   const done = useHeldRows(
     lists.finished,
     inbox.notificationsComplete && !aboveLoading,
@@ -273,7 +272,7 @@ function NotificationHistoryPanel({
   ]);
   const finished = done.rows.slice(0, FINISHED_LIMIT).map(({ item }) => item);
   const completable = finished.map(finishedUpdate).filter(completion.eligible);
-  const linkToInbox = (words: string) => (
+  const openLink = (
     <a
       href={INBOX_PATH}
       className="exact-request__link"
@@ -284,11 +283,9 @@ function NotificationHistoryPanel({
         onClose();
       }}
     >
-      {words}
+      Open inbox
     </a>
   );
-  const openLink = linkToInbox('Open inbox');
-  const allLink = linkToInbox('See all in the Inbox');
   const { error, authority } = inbox;
   const title = total ? `Needs you · ${total}` : 'Inbox';
   const content = (
@@ -464,7 +461,6 @@ function NotificationHistoryPanel({
               <section aria-labelledby="notification-history-for-you">
                 <div className="notification-history__updates-heading">
                   <h3 id="notification-history-for-you">For you</h3>
-                  {sent.length > newestForYou.length && allLink}
                 </div>
                 <ul className="needs-list" ref={forYouList}>
                   {newestForYou.map((item) => (

@@ -1,5 +1,5 @@
 import type { Notification } from '@kontourai/station-contracts/notification';
-import { type ReactNode, useRef } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from '../../../components/Button';
 import { AgentGlyph, PeopleGlyph } from '../../../components/icons/Glyph';
 import { useForYouSeen } from '../../../components/notifications/for-you-seen';
@@ -24,8 +24,7 @@ export function ForYouRows({
   nameOf: (slug: unknown) => string | undefined;
   onOpen: (item: Notification) => void;
 }) {
-  const list = useRef<HTMLUListElement>(null);
-  useForYouSeen(rows, list);
+  const list = useForYouSeen(rows);
   return (
     <ul ref={list} className="invited-home__card">
       {rows.map((item) => {
