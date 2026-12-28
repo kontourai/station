@@ -383,7 +383,7 @@ export function composeStationInstructions(
         ? 'Use `open_engine_setup` for that id; check navigation or give setupPath.'
         : 'Give setupPath to the person.',
       'The person installs/signs in on the Station host (may differ from the client), reviews launch arguments in place, and chooses Add knowledge and docs if needed. Never request OAuth codes/tokens in chat, edit Station home config, or bypass with shell login.',
-      'Ask the person to return here; re-read `list_engine_setup`. Handshake, sign-in, chat and Station-tool delivery are separate facts; report only observed facts.',
+      'Ask the person to return; re-read `list_engine_setup`. Handshake, sign-in, chat and Station-tool delivery are separate facts; report only observed facts.',
     ];
     if (has('list_agents'))
       lines.push('Read `list_agents` after setup; use its actual Agent id.');

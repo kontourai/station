@@ -290,6 +290,17 @@
   white-space: nowrap;
 }
 
+/* The menu keeps its full width for titles on several lines. */
+.branch-toolbar__menu:has(.branch-toolbar__menu-item--agent) {
+  inline-size: 320px;
+}
+
+/* Two of one chat differ only at the end of the title. */
+.branch-toolbar__menu-item--agent .branch-toolbar__menu-item-name {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .branch-toolbar__menu-item-note {
   flex: none;
   margin-inline-start: auto;

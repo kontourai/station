@@ -19,6 +19,12 @@
   margin-bottom: var(--space-8);
 }
 
+/* A label is inline by itself, and an inline box takes no margin below it.
+   No stronger than the class, so the row variant stays a row. */
+:where(label).editor-field {
+  display: block;
+}
+
 .editor-field--row {
   display: flex;
   align-items: center;

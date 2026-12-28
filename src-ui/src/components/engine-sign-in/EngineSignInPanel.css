@@ -19,6 +19,22 @@
   border: 0;
   background: transparent;
 }
+/* The short heading leaves room for both controls on a phone. Reserve the
+   check's space while it is unavailable and while its spinner is visible. */
+.engine-sign-in-section .page-section__heading {
+  flex-basis: auto;
+}
+.engine-sign-in-section .status-pill {
+  min-inline-size: 5.75rem;
+  justify-content: center;
+}
+.page-section__actions > .engine-sign-in__check,
+.engine-sign-in__status > .engine-sign-in__check {
+  min-inline-size: 5.5rem;
+}
+.engine-sign-in__check[aria-hidden="true"] {
+  visibility: hidden;
+}
 .engine-sign-in h3 {
   margin: 0;
   font-size: var(--k-text-md);

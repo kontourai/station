@@ -3515,7 +3515,8 @@ export class TaskGraphService {
     if (
       existing.projectId !== input.projectId.trim() ||
       existing.title !== input.title.trim() ||
-      (existing.description ?? undefined) !==
+      // Stored as an empty text when none was given.
+      (existing.description || undefined) !==
         (normalizeText(input.description) || undefined) ||
       existing.priority !== (input.priority ?? 'normal') ||
       existing.agentId !== (normalizeText(input.agentId) || undefined)

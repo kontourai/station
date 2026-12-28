@@ -1,0 +1,13 @@
+{
+  "revision": "e3e6d0055f7e66ffe29485adb7e8aa652fa547d7",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"The agents' setup instructions lost one filler word (\"return here\" became \"return\"). Read the steps on this page against them: the tools, their order and what the person does are unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-server/runtime/agents/station-orchestration-instructions.ts"]},
+
+    {"path":"docs/user/html-replies.md","note":"The sentence on pictures from the Station host now describes a Windows path in words instead of an example. Read it against chat-host-images.ts: a path with a drive letter is still accepted.","inputs":["docs/user/html-replies.md"]},
+
+    {"path":"docs/user/settings.md","note":"html-replies.md only words a Windows picture path differently. This page's description of the setting is unaffected.","inputs":["docs/user/settings.md","docs/user/html-replies.md"]},
+
+    {"path":"scripts/evals/station-control-tool-use/README.md","note":"The agents' setup instructions lost one filler word. The evaluation this page describes does not depend on it.","inputs":["scripts/evals/station-control-tool-use/README.md","src-server/runtime/agents/station-orchestration-instructions.ts"]}
+  ]
+}

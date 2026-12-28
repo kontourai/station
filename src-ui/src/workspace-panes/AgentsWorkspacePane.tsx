@@ -88,6 +88,7 @@ import {
   uniqueChatKey,
   workCountLabel,
 } from './agents/childWorkSelectors';
+import { DelegateBranches } from './agents/DelegateKeptWork';
 import { DelegateOutcome } from './agents/DelegateOutcome';
 import { withReportedChildWork } from './agents/reportedChildWork';
 import { useOpenChildWork } from './agents/useOpenChildWork';
@@ -584,11 +585,16 @@ function AgentsPane({ station, runningFor, onNavigate }: AgentsPaneProps) {
           ? {
               attention: attentionOf(entry),
               agentName: agent?.name,
+              footer: (!station || station.routeKind === 'host') &&
+                session?.status === 'closed' && (
+                  <DelegateBranches session={session} />
+                ),
               renderOutcome: (events) => (
                 <DelegateOutcome
                   entry={entry}
                   session={session}
                   events={events}
+                  readsHost={!station || station.routeKind === 'host'}
                   pullRequests={pullRequestsByConversation.get(
                     session?.conversationId ?? entry.delegateThreadId ?? '',
                   )}

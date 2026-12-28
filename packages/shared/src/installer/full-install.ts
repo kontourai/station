@@ -853,13 +853,17 @@ function serviceRunsFromHere(paths: Paths): boolean {
   return launcherIsRunning(runtime);
 }
 
+/** Its process doesn't tell which data folder it has, so nobody claims one. */
+const unknownLauncher = (paths: Paths) =>
+  `another Station launcher runs from this installation, and no service in ${paths.stationHome} belongs to it. Nothing was changed.`;
+
 /** install.sh's uninstall refusal: services first, then the install. */
 function refuseArchiveServices(paths: Paths): void {
   const services = archiveServicesOf(paths);
   if (services.length === 0) {
     if (serviceRunsFromHere(paths))
       fail(
-        `a Station service runs from this installation with another data folder than ${paths.stationHome}. Remove it first with: ${paths.launcher} service uninstall --instance=<name> --base=<its data folder>. Nothing was changed`,
+        `${unknownLauncher(paths)} Stop it and try again. If it runs a service with another data folder, remove that first with: ${paths.launcher} service uninstall --instance=<name> --base=<its data folder>`,
       );
     return;
   }
@@ -921,7 +925,7 @@ export async function installArchive(context: Context): Promise<number> {
   // keeps running from here unseen, and a second Station would start beside it.
   if (services.length === 0 && serviceRunsFromHere(paths))
     fail(
-      `a Station service runs from this installation with another data folder than ${paths.stationHome}, so this installer can't update it. Nothing was changed. To update it, open that Station and choose Check for server updates in Settings > Advanced > System`,
+      `${unknownLauncher(paths)} Stop it and try again. If it runs a service with another data folder, open that Station instead and choose Check for server updates in Settings > Advanced > System`,
     );
   const active: string[] = [];
   const registered: string[] = [];

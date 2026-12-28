@@ -74,6 +74,19 @@ describe('the lines of a changed Plan', () => {
     ]);
   });
 
+  test('one line has one device: the phone does not go on in the line of the computer', () => {
+    const phone = { ...MAYA, cameFrom: 'phone-1' };
+    save(MAYA, '', 'a');
+    save(phone, 'a', 'ab');
+    save(phone, 'ab', 'abc');
+    save(MAYA, 'abc', 'abcd');
+    expect(lines()).toEqual([
+      ['Maya', '', 'a'],
+      ['Maya', 'a', 'abc'],
+      ['Maya', 'abc', 'abcd'],
+    ]);
+  });
+
   test("another person's words never stand in somebody's line", () => {
     save(MAYA, '', 'a');
     save(TOM, 'a', 'ab');

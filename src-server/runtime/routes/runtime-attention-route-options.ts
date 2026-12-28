@@ -340,6 +340,9 @@ export function runtimePairingDecisionFor(
   return {
     ...decision,
     deviceOwner,
+    ...(pairing.scopeGivesOwnerStanding(entry.scope)
+      ? { ownDeviceActsAsOwner: true as const }
+      : {}),
     ...(login && pairing.ownLogin() === login.toLowerCase()
       ? { ownerHostLogin: true as const }
       : {}),

@@ -38,6 +38,7 @@ const SOURCE_JOBS = new Set([
   'Pinned actionlint artifact',
   'fast-checks plan',
   'fast-checks statics',
+  'fast-checks journeys',
   'PR title status publisher',
   'UI entry bundle delta (report only)',
   'Fork pull-request smoke',

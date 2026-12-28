@@ -307,9 +307,8 @@ interface ChatInputAreaProps {
     showEffect?: boolean;
   };
   /**
-   * a Stop request is in flight. The control stays visible (the
-   * turn is still the thing on screen) but is disabled and labelled with what
-   * is actually happening, so a second press cannot dispatch a second cancel.
+   * Keep Stop visible and disabled until the reply on screen settles, even
+   * if the server has already acknowledged the request.
    */
   stopPending?: boolean;
   modelSupportsAttachments: boolean;
@@ -1240,12 +1239,9 @@ function ChatInputAreaContent({
     Boolean(showSendMode) &&
     hasSendableDraft &&
     Boolean(onQueueFollowUp);
-  const phoneWhisperStop =
-    phoneCompact &&
-    Boolean(turnInFlight) &&
-    hasSendableDraft &&
-    Boolean(onCancel) &&
-    !stopInActivity;
+  const composerCancel =
+    (turnInFlight || stopPending) && !stopInActivity && onCancel;
+  const phoneWhisperStop = phoneCompact && hasSendableDraft && !!composerCancel;
   const startPending = sendQueuedForUploads === 'start';
   // The phone bar's `+` always holds Attach and the draft actions. While a
   // chat opens or resolves, the conversation withholds its own actions
@@ -2593,9 +2589,9 @@ function ChatInputAreaContent({
               className="chat-input__whisper-controls"
               data-follow-up-mode={steeringSelected ? 'steer' : 'queue'}
             >
-              {phoneWhisperStop && onCancel && (
+              {phoneWhisperStop && composerCancel && (
                 <ConversationStopControl
-                  onCancel={onCancel}
+                  onCancel={composerCancel}
                   stopPending={stopPending}
                 />
               )}
@@ -3528,9 +3524,9 @@ function ChatInputAreaContent({
             className="chat-input__send-group"
             data-stop-placement={isMobile ? 'trailing' : undefined}
           >
-            {turnInFlight && onCancel && !stopInActivity && !isMobile && (
+            {composerCancel && !isMobile && (
               <ConversationStopControl
-                onCancel={onCancel}
+                onCancel={composerCancel}
                 stopPending={stopPending}
               />
             )}
@@ -3654,16 +3650,12 @@ function ChatInputAreaContent({
                 </button>,
               )}
             </div>
-            {turnInFlight &&
-              onCancel &&
-              !stopInActivity &&
-              isMobile &&
-              !phoneWhisperStop && (
-                <ConversationStopControl
-                  onCancel={onCancel}
-                  stopPending={stopPending}
-                />
-              )}
+            {composerCancel && isMobile && !phoneWhisperStop && (
+              <ConversationStopControl
+                onCancel={composerCancel}
+                stopPending={stopPending}
+              />
+            )}
           </div>
           {sendModeOpen && !canSteer && showSendMode && (
             <ResponsiveDialogSurface

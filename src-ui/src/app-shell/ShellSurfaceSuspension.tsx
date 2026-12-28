@@ -17,7 +17,7 @@ const NO_SURFACES: readonly string[] = [];
  * suspended re-derives the hosts instead of remounting them.
  */
 function useShellSuspendedSurfaces(): readonly string[] {
-  const centerOwnsChat = useLayoutChatPlacement() === 'center';
+  const centerOwnsChat = useLayoutChatPlacement() !== 'none';
   const { hiddenSurfaces } = usePaneRelations();
   return useMemo(() => {
     if (!centerOwnsChat) return hiddenSurfaces;

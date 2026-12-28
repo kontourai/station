@@ -20,6 +20,7 @@ import { DockShell } from '../components/chat-dock/DockShell';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { SkeletonBlock } from '../components/Skeleton';
 import { Empty } from '../components/state';
+import { useChatFileOrigin } from '../contexts/ChatFileOrigin';
 import { navigationStore } from '../contexts/navigation-store';
 import { usePaneRelations } from '../contexts/PaneRelationsContext';
 import { useRegionModelOptional } from '../contexts/RegionModelContext';
@@ -473,9 +474,10 @@ export function RegionPaneHost({
   // the instance ids do not change, so `reconcileRegionPaneHostDocument`
   // (ids only) is not what carries it.
   const { projectId, projectSlug, pending: projectPending } = useDockProject();
+  const chatFile = useChatFileOrigin();
   const context = useMemo<RegionPaneContext>(
-    () => ({ projectId, projectSlug }),
-    [projectId, projectSlug],
+    () => ({ projectId, projectSlug, chatFile }),
+    [projectId, projectSlug, chatFile],
   );
   const document = useMemo(
     () => createRegionPaneHostDocument(documentId, panes, selected, context),

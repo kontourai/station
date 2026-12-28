@@ -2,6 +2,7 @@ import {
   approvalRefusalRemedy,
   defaultKeptScope,
   keptScopeForApproval,
+  requestedScopeTokens,
 } from '@kontourai/station-connect';
 import {
   confirmOtherLogin,
@@ -852,7 +853,9 @@ function DevicePairingActions({
           {pairingApprovalRemedy(
             item,
             operatorCli,
-            defaultKeptScope(item.requestedScope ?? ''),
+            item.unchosenScope
+              ? new Set(requestedScopeTokens(item.unchosenScope))
+              : defaultKeptScope(item.requestedScope ?? ''),
           )}
         </div>
       )}

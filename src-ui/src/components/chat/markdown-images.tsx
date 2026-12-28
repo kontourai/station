@@ -3,6 +3,7 @@ import {
   type ChatHostImage,
   chatHostImageRefusalText,
   hostImagePathFromDestination,
+  windowsPathAsWritten,
 } from '@kontourai/station-contracts/chat-host-images';
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
@@ -35,7 +36,8 @@ const INLINE_IMAGE_DATA_URL =
  * `<img src>` data URL cannot run script, so it is admitted for images only;
  * links and every other attribute keep the default policy.
  *
- * A `file:` image URL that names a host image is never passed through: it
+ * A `file:` image URL or a Windows drive path that names a host image is never
+ * passed through: it
  * becomes {@link HOST_IMAGE_SRC_PREFIX} plus the encoded path, a scheme no
  * browser loads, so even a renderer without `MarkdownImage` cannot emit an
  * `<img>` that reads a local file. `MarkdownImage` decodes it to look the
@@ -56,13 +58,45 @@ function hostPathOfSource(source: string | undefined): string | null {
 export const chatUrlTransform: UrlTransform = (url, key, node) => {
   if (key === 'src' && node.tagName === 'img') {
     if (INLINE_IMAGE_DATA_URL.test(url)) return url;
-    if (/^file:/i.test(url)) {
+    // `//server/x.png` names another computer, as `\\\\server` does on Windows.
+    if (/^(?:[\\/]|%5C){2}/i.test(url)) return '';
+    if (/^(?:file|[a-z]):/i.test(url)) {
       const path = hostImagePathFromDestination(url);
       if (path) return `${HOST_IMAGE_SRC_PREFIX}${encodeURIComponent(path)}`;
     }
   }
   return defaultUrlTransform(url);
 };
+
+type SourceNode = {
+  type: string;
+  url?: string;
+  position?: { start: { offset?: number }; end: { offset?: number } };
+  children?: SourceNode[];
+};
+
+/**
+ * Gives an image's Windows path back the backslashes Markdown read as escapes
+ * (`C:\dev\.shots`), as the Station that kept the picture read it.
+ */
+export function remarkWindowsImagePaths() {
+  return (tree: SourceNode, file: unknown) => {
+    const source = String(file);
+    const visit = (node: SourceNode) => {
+      if (node.type === 'image' || node.type === 'definition') {
+        const { url, position } = node;
+        if (url && position)
+          node.url =
+            windowsPathAsWritten(
+              source.slice(position.start.offset, position.end.offset),
+              url,
+            ) ?? url;
+      }
+      node.children?.forEach(visit);
+    };
+    visit(tree);
+  };
+}
 
 function mediaTypeOf(src: string): string {
   const match = /^data:([^;,]+)/i.exec(src);

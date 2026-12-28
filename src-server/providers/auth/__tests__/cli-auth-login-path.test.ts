@@ -77,6 +77,8 @@ describe('login-shell PATH fallback', () => {
     existsSyncMock.mockReset().mockImplementation(() => false);
     execFileMock.mockReset();
     vi.unstubAllEnvs();
+    // Test runs keep Station's search to the PATH; here the rest of it is the point.
+    vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '0');
   });
 
   afterEach(() => {
@@ -393,6 +395,8 @@ describe('detect-only readiness on a POSIX host', () => {
     existsSyncMock.mockReset().mockImplementation(() => false);
     execFileMock.mockReset();
     vi.unstubAllEnvs();
+    // Test runs keep Station's search to the PATH; here the rest of it is the point.
+    vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '0');
   });
 
   afterEach(() => {

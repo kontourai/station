@@ -28,6 +28,8 @@ let activeChat: string | null = null;
 let sessions: Partial<OrchestrationSessionSummary>[] = [];
 let inventory: Partial<ConversationListItem>[] = [];
 let replies: Record<string, unknown[]> = {};
+let copies: Record<string, unknown> = {};
+const readCopy = vi.fn();
 const showSurface = vi.fn();
 const inventoryConfig = vi.fn();
 const refetchActivity = vi.fn();
@@ -57,6 +59,12 @@ vi.mock('../../contexts/ApiBaseContext', () => ({
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useQueryClient: () => ({}),
+}));
+vi.mock('../../components/chat-dock/useSessionWorktree', () => ({
+  useSessionWorktreeFacts: (threadId: string, options: object) => {
+    readCopy(threadId, options);
+    return { data: copies[threadId] };
+  },
 }));
 vi.mock('../../hooks/useCatalogModelLabel', async () => {
   const { modelIdentityLabel } = await import('../../utils/modelCapabilities');
@@ -181,6 +189,7 @@ beforeEach(() => {
   sessions = [];
   inventory = [];
   replies = {};
+  copies = {};
   activeChat = CONVERSATION;
   openChat(STORE_KEY, {
     conversationId: CONVERSATION,
@@ -392,6 +401,65 @@ test('a delegate row names its agent, its last reply and its pull request’s ch
   expect(inventoryConfig).toHaveBeenCalled();
   for (const [config] of inventoryConfig.mock.calls)
     expect(config).toMatchObject({ enabled: false });
+});
+
+test('a finished delegate whose copy holds work nobody else has says so', () => {
+  delegate('del-kept', 'Write the parser', 'turn.completed');
+  delegate('del-clean', 'Read the parser', 'turn.completed');
+  delegate('del-idle', 'Test the parser', 'turn.completed');
+  sessions = ['del-kept', 'del-clean', 'del-idle'].map((id) =>
+    session(id, {
+      hasActiveTurn: false,
+      status: id === 'del-idle' ? 'ready' : 'closed',
+      lastEventAt: at(40),
+    }),
+  );
+  copies = {
+    'del-kept': {
+      preserved: { reason: 'unsaved-work', unsaved: { files: 2, commits: 1 } },
+    },
+    'del-clean': { settlement: { state: 'settled' } },
+  };
+  render(<AgentsWorkspacePane />);
+  expect(
+    within(row('Write the parser')).getByRole('button', {
+      name: 'Open Write the parser',
+      description: /2 files and 1 commit aren’t saved anywhere else/,
+    }),
+  ).toBeTruthy();
+  expect(screen.getAllByText(/saved anywhere else/)).toHaveLength(1);
+  expect(readCopy).toHaveBeenCalledWith('del-kept', { endedAt: at(40) });
+  // Its Session hasn't ended, so Station hasn't looked at its copy yet.
+  expect(readCopy.mock.calls.map(([id]) => id)).not.toContain('del-idle');
+});
+
+test('the commits a removed copy left are said under its agent, one press from their changes', () => {
+  delegate('del-gone', 'Write the parser', 'turn.completed');
+  sessions = [session('del-gone', { hasActiveTurn: false, status: 'closed' })];
+  const branch = 'station/session/write-the-parser';
+  copies = {
+    'del-gone': {
+      // An old reason is no longer true once the folder went.
+      preserved: { reason: 'unsaved-work', unsaved: { files: 1, commits: 0 } },
+      settlement: {
+        state: 'settled',
+        outcome: 'cleaned-up-without-decision',
+        evidence: { branchesLeft: [{ branch, commits: 1 }] },
+      },
+    },
+  };
+  render(<AgentsWorkspacePane />);
+  const item = row('Write the parser');
+  // For a person; the name is there for whoever uses Git.
+  const line = within(item).getByText('1 commit is on a branch of its own');
+  expect(line.title).toBe(branch);
+  expect(item.textContent).not.toContain(branch);
+  expect(within(item).queryByText(/saved anywhere else/)).toBeNull();
+  const press = within(item).getByRole('button', {
+    name: 'Show changes',
+  });
+  // A control of its own, not one inside the row that opens the chat.
+  expect(press.parentElement?.closest('button')).toBeNull();
 });
 
 test('one child stays calm: no count line, and facts nobody holds are left out', () => {

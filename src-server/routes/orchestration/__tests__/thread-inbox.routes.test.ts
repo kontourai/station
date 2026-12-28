@@ -230,8 +230,9 @@ describe('coordination wakes through the inbox harness', () => {
 });
 
 describe('POST /chat whenBusy queue (#3568)', () => {
-  const station = createInboxHarness();
+  // First, so that its folders go after the harness has closed its stores.
   const makeTempDir = trackTempDirs();
+  const station = createInboxHarness();
 
   test.each(['queued', 'capacity'] as const)(
     'records the patch comment only after successful inbox placement (%s)',
@@ -2535,8 +2536,9 @@ describe('restart continuation and the person’s Continue (#4512)', () => {
 });
 
 describe('a chat whose engine refused the model it was moved to', () => {
-  const station = createInboxHarness();
+  // First, so that its folders go after the harness has closed its stores.
   const makeTempDir = trackTempDirs();
+  const station = createInboxHarness();
   const on = (model: string) => ({
     target: {
       environment: { kind: 'current' },

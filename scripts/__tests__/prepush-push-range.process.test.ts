@@ -33,6 +33,7 @@ const HARNESS_SCRIPTS = [
   'prepush-pure-merge.mjs',
   'prepush-main-conflict.mjs',
   'check-prepush-push-range.mjs',
+  'test-realtime-wait-gate.mjs',
   'diff-whitespace-gate.mjs',
   'test-temp-dir-ratchet.mjs',
   'heavy-check-slot.mjs',
@@ -122,6 +123,10 @@ function fixture() {
     ),
   );
   mkdirSync(bin);
+  // Isolate the hook from the developer's SSH config and live network.
+  mkdirSync(join(root, '.ssh'));
+  writeFileSync(join(root, '.ssh/config'), 'Host juniper-tower\n');
+  writeFileSync(join(bin, 'tailscale'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
   const record = `require('node:fs').appendFileSync(${JSON.stringify(report)}, gate + '\\n');`;
   writeFileSync(
     join(bin, 'npm'),
@@ -185,6 +190,7 @@ if (args[0] === 'scripts/commit-message-gate.mjs') {
     writeFileSync(report, '');
     const pushEnv: NodeJS.ProcessEnv = {
       ...env,
+      HOME: root,
       PATH: `${bin}:${process.env.PATH ?? ''}`,
       STATION_HEAVY_CHECK_SLOT_DIR: slotDir,
       ...extraEnv,
@@ -250,6 +256,31 @@ describe.skipIf(process.platform === 'win32')(
           ...RECORDED_GATES,
           'scripts/commit-message-gate.mjs',
         ]);
+      },
+      TIMEOUT,
+    );
+
+    it(
+      'refuses a local name in committed text without printing the line and allows just that location',
+      () => {
+        const f = fixture();
+        const head = f.commit(
+          { 'docs/notes.md': 'notes\nRuns on Juniper Tower.\n' },
+          'docs: example',
+        );
+        f.write('docs/notes.md', 'uncommitted correction\n');
+        const result = f.push();
+        expect(result.status).not.toBe(0);
+        expect(f.remoteHas('feat')).toBe('');
+        expect(result.output).toContain(
+          'docs/notes.md:2: a name of this computer',
+        );
+        expect(result.output).not.toMatch(/juniper|Runs on/i);
+        const allowed = f.push(['feat'], {
+          STATION_ALLOW_LOCAL_NAME: 'docs/notes.md:2',
+        });
+        expect(allowed.status, allowed.output).toBe(0);
+        expect(f.remoteHas('feat')).toBe(head);
       },
       TIMEOUT,
     );

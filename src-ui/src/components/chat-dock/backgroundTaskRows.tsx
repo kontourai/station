@@ -158,6 +158,7 @@ export function TaskRow({
   attention,
   agentName,
   renderOutcome,
+  footer,
   onOpenTranscript,
   onOpen,
   agent,
@@ -187,6 +188,8 @@ export function TaskRow({
   renderOutcome?: (
     events: readonly CanonicalRuntimeEvent[] | undefined,
   ) => ReactNode;
+  /** Under the row, where it can hold a control of its own. */
+  footer?: ReactNode;
   onOpenTranscript: (threadId: string, title?: string) => void;
 }) {
   const chatWorkspace = useChatWorkspacePreview().enabled;
@@ -441,6 +444,7 @@ export function TaskRow({
           {expanded && !opens ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
         </span>
       </button>
+      {footer}
       {expanded && !opens && (
         <div className="background-tasks-sheet__detail">
           <dl className="background-tasks-sheet__facts">

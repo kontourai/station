@@ -8,6 +8,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useLayoutChatPlacement } from '../app-shell/chat-placement';
 import { Button } from '../components/Button';
 import { Empty } from '../components/state';
+import { useChatFileOrigin } from '../contexts/ChatFileOrigin';
 import { useNavigationActions } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
 import { describeRelatedOpenRefusal } from '../contexts/openRelatedFilePreview';
@@ -17,7 +18,11 @@ import { toastStore } from '../contexts/ToastContext';
 import { useShowSurface } from '../contexts/useShowSurface';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { paneFenceAdmission, readPaneFence } from '../regions/pane-fence';
-import type { PaneOpener, PaneRelation } from '../regions/pane-relations';
+import {
+  openerSelectionKey,
+  type PaneOpener,
+  type PaneRelation,
+} from '../regions/pane-relations';
 import {
   occupiedRegion,
   type RegionArrangement,
@@ -420,6 +425,45 @@ function OpenerUp({
   }
 }
 
+function keepPreview(
+  relations: ReturnType<typeof usePaneRelations>,
+  instanceId: string,
+) {
+  void relations.keep(instanceId).then((outcome) => {
+    if (!outcome.ok)
+      toastStore.show(describeRelatedOpenRefusal(outcome.reason), {
+        tone: 'warning',
+      });
+  });
+}
+
+/** Only fold Up into Back for the exact conversation under this phone layer.
+ * A kept file can have a different original opener, even with the same title. */
+export function usePhoneChatPreview(instanceId: string) {
+  const origin = useChatFileOrigin();
+  const layer = useRegionModelOptional()?.phoneLayer;
+  const relations = usePaneRelations();
+  if (layer?.surfaceId !== instanceId || origin?.surfaceId !== instanceId)
+    return null;
+  const relation = relations.relationOf(instanceId);
+  if (
+    !relation ||
+    relation.stationId !== relations.stationId ||
+    relation.opener.source.kind !== 'conversation'
+  )
+    return null;
+  const selection = openerSelectionKey(relation.opener);
+  const current = relations.currentSelection(relation.opener.occurrenceId);
+  if (
+    selection !== origin.selection ||
+    (current !== undefined && current !== selection)
+  )
+    return null;
+  return {
+    keep: relation.kept ? undefined : () => keepPreview(relations, instanceId),
+  };
+}
+
 /**
  * The pane's relation as a reader sees it: Up returns to EXACTLY the opener
  * the pane was opened from — structural, not a history entry, and through the
@@ -431,14 +475,7 @@ export function RelatedPaneStrip({ instanceId }: { instanceId: string }) {
   const relations = usePaneRelations();
   const relation: PaneRelation | undefined = relations.relationOf(instanceId);
   if (!relation || relations.stationId !== relation.stationId) return null;
-  const keep = () => {
-    void relations.keep(instanceId).then((outcome) => {
-      if (!outcome.ok)
-        toastStore.show(describeRelatedOpenRefusal(outcome.reason), {
-          tone: 'warning',
-        });
-    });
-  };
+  const keep = () => keepPreview(relations, instanceId);
   return (
     // biome-ignore lint/a11y/useSemanticElements: a labelled group of two controls, not a form fieldset.
     <div
