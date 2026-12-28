@@ -247,3 +247,32 @@ test('a line under the new-chat box comes and goes without moving the box', asyn
     await browser.close();
   }
 });
+
+test('the box shows no ring when it takes the focus itself, and its controls do', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(draftFixture);
+  try {
+    const box = page.locator('.start-composer');
+    await box.waitFor();
+    // What `return-focus.ts` does once the pressed control is gone.
+    await page.keyboard.press('Tab');
+    const ring = await box.evaluate((element: HTMLElement) => {
+      element.tabIndex = -1;
+      element.focus();
+      return {
+        focused: document.activeElement === element,
+        keyboard: element.matches(':focus-visible'),
+        style: getComputedStyle(element).outlineStyle,
+      };
+    });
+    expect(ring).toEqual({ focused: true, keyboard: true, style: 'none' });
+    await page.keyboard.press('Tab');
+    expect(
+      await page.evaluate(
+        () => getComputedStyle(document.activeElement!).outlineStyle,
+      ),
+    ).toBe('solid');
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});

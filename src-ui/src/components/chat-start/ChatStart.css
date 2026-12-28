@@ -214,16 +214,17 @@
   flex-basis: auto;
 }
 
-/* Where there is room, a line under the box hangs below it: the box stays in
-   the middle and where it is when the line comes or goes. In a short dock, and
-   beside the setup card, it takes its place and scrolls with the rest. */
-@container new-chat-draft (min-height: 36rem) {
-  .new-chat-modal:not(:has(.chat-start__setup))
-    > .start-composer
-    > .start-composer__note:last-child {
-    block-size: 0;
-    margin-block-end: calc(-1 * var(--k-space-3));
-  }
+/* From 36rem of height a line under the box hangs below it: the box stays in
+   the middle and where it is when the line comes or goes. In a shorter dock,
+   and beside the setup card, it takes its place and scrolls with the rest. */
+.new-chat-modal:not(:has(.chat-start__setup))
+  > .start-composer
+  > .start-composer__note:last-child {
+  max-block-size: clamp(0px, calc((36rem - 100cqh) * 999), 100rem);
+  margin-block-end: calc(
+    -1 *
+    clamp(0px, calc((100cqh - 36rem) * 999), var(--k-space-3))
+  );
 }
 /* The dock's landscape is too strong for small words: the line stands on the
    box's own ground there, with its words still on the box's text edge. */
