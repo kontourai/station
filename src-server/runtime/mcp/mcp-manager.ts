@@ -80,6 +80,7 @@ import {
 } from './station-control-native-tools.js';
 import { createNativeStationKnowledgeTools } from './station-knowledge-native-tools.js';
 import { callAgentTool, callAgentToolWithForm } from './tool-call-deadline.js';
+import { trackToolCall } from './tool-calls-under-way.js';
 import {
   describeLoaderFailure,
   isLoaderProgrammingFailure,
@@ -283,8 +284,8 @@ function toolServerOpener(
         throw error;
       }
     },
-    check: async (connection, timeoutMs) => {
-      const tools = await connection.readTools?.(timeoutMs);
+    check: async (connection, timeoutMs, whileBusy) => {
+      const tools = await connection.readTools?.(timeoutMs, { whileBusy });
       if (tools) connection.tools = tools;
       return connection.isUsable?.() !== false;
     },
@@ -1189,12 +1190,14 @@ function callToolWithRoute(
 ): Promise<unknown> {
   const run = (wire?: AbortSignal) =>
     callAgentTool(connection.client, name, args ?? {}, wire);
-  if (!route || !connection.withElicitationRoute) return run(signal);
-  return signal
-    ? callAgentToolWithForm(route, signal, (answer, wire) =>
-        connection.withElicitationRoute!(answer, () => run(wire)),
-      )
-    : connection.withElicitationRoute(route, () => run());
+  return trackToolCall(connection, () => {
+    if (!route || !connection.withElicitationRoute) return run(signal);
+    return signal
+      ? callAgentToolWithForm(route, signal, (answer, wire) =>
+          connection.withElicitationRoute!(answer, () => run(wire)),
+        )
+      : connection.withElicitationRoute(route, () => run());
+  });
 }
 
 interface ToolTurnOptions {

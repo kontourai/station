@@ -12,6 +12,10 @@ export interface ToolServerFixture {
   silence(): void;
   /** Answer from now on, beginning with whatever is still waiting. */
   answer(): void;
+  /** Answer the tool calls that wait, and nothing else. */
+  answerCalls(): void;
+  /** End every open connection, as a server that dies does. */
+  drop(): void;
   setTools(names: string[]): void;
 }
 
@@ -29,7 +33,7 @@ export function toolServerFixtures(): (options?: {
     let names = tools;
     let starts = 0;
     let calls = 0;
-    const held: Array<() => void> = [];
+    let held: Array<{ method: string; reply(): void }> = [];
     const reply = (id: unknown, method: string, response: ServerResponse) => {
       if (response.destroyed) return;
       if (id === undefined) {
@@ -76,7 +80,7 @@ export function toolServerFixtures(): (options?: {
       // The client's first request; an older server is then asked again.
       if (method === 'server/discover') starts += 1;
       if (answering) reply(id, method, response);
-      else held.push(() => reply(id, method, response));
+      else held.push({ method, reply: () => reply(id, method, response) });
     });
     await new Promise<void>((resolve) =>
       server.listen(0, '127.0.0.1', resolve),
@@ -94,8 +98,14 @@ export function toolServerFixtures(): (options?: {
       },
       answer: () => {
         answering = true;
-        for (const release of held.splice(0)) release();
+        for (const request of held.splice(0)) request.reply();
       },
+      answerCalls: () => {
+        const calls = held.filter(({ method }) => method === 'tools/call');
+        held = held.filter(({ method }) => method !== 'tools/call');
+        for (const request of calls) request.reply();
+      },
+      drop: () => server.closeAllConnections(),
       setTools: (next) => {
         names = next;
       },

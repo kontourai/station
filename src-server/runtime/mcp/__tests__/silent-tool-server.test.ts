@@ -20,6 +20,7 @@ import {
   LateToolServers,
 } from '../late-tool-servers.js';
 import { beginToolServerConnections, loadAgentTools } from '../mcp-manager.js';
+import { closeWhenIdle } from '../tool-calls-under-way.js';
 import {
   type ToolServerConnectionStatus,
   type ToolServerLimits,
@@ -61,6 +62,7 @@ function station(
     waitMs: WAIT,
     attemptMs: 5_000,
     checkMs: 200,
+    busyMs: 10_000,
     firstAnswerMs: 5_000,
     retryDelaysMs: [50],
     ...limits,
@@ -125,6 +127,7 @@ function station(
     logger: () => logger,
   });
   const subject = {
+    agents,
     connections,
     custody,
     late,
@@ -166,7 +169,8 @@ function station(
         for (const [id, connection] of connected) published.set(id, connection);
         tools.clear();
         for (const [slug, built] of next) tools.set(slug, built);
-        for (const [, connection] of retired) await connection.disconnect();
+        for (const [, connection] of retired)
+          await closeWhenIdle(connection, () => undefined);
         connections.retain(new Set(Object.values(agents).flat()));
         return performance.now() - startedAt;
       }),
@@ -439,5 +443,127 @@ describe('a tool server that has answered', () => {
       EVENTUALLY,
     );
     expect(subject.published.get('server')).not.toBe(connection);
+  });
+});
+
+describe('a tool server that is running a tool', () => {
+  /** One that does one thing at a time: during a call it answers nothing. */
+  async function running(limits: Partial<ToolServerLimits> = {}) {
+    const server = await toolServer();
+    const subject = station(
+      [at('server', server.endpoint)],
+      { a: ['server'] },
+      limits,
+    );
+    await subject.load();
+    const connection = subject.published.get('server')!;
+    server.silence();
+    const call: Promise<unknown> = subject.tools.get('a')![0].execute({});
+    let ended = false;
+    void call.then(
+      () => (ended = true),
+      () => (ended = true),
+    );
+    // Long enough that saving a setting would check the server.
+    await new Promise((resolve) => setTimeout(resolve, WAIT + 50));
+    return { server, subject, connection, call, ended: () => ended };
+  }
+
+  test('is left alone when a setting is saved, and the tool ends as it would have', async () => {
+    const { server, subject, connection, call, ended } = await running();
+
+    expect(await subject.load()).toBeLessThan(WAIT);
+    expect(subject.published.get('server')).toBe(connection);
+    expect(subject.toolsOf('a')).toEqual(['server_echo']);
+    expect(ended()).toBe(false);
+
+    server.answer();
+    await expect(call).resolves.toBeDefined();
+    expect(server.starts()).toBe(1);
+    expect(connection.isUsable!()).toBe(true);
+  });
+
+  test('is checked as soon as the tool has ended', async () => {
+    const { server, subject, connection, call } = await running();
+    await subject.load();
+    server.setTools(['echo', 'added']);
+    server.answer();
+    await call;
+    await vi.waitFor(
+      () =>
+        expect(
+          connection.tools.map(({ originalName }) => originalName),
+        ).toEqual(['echo', 'added']),
+      EVENTUALLY,
+    );
+
+    // This time it answers its tool and nothing after it.
+    const second = await running();
+    await second.subject.load();
+    second.server.answerCalls();
+    await second.call;
+    await new Promise((resolve) => setTimeout(resolve, WAIT + 50));
+    second.server.answer();
+    await second.subject.load();
+    expect(second.server.starts()).toBe(2);
+    expect(second.subject.published.get('server')).not.toBe(second.connection);
+  });
+
+  test('after a long time new calls get a new connection, and the running tool keeps its own', async () => {
+    const { server, subject, connection, call, ended } = await running({
+      busyMs: 100,
+    });
+
+    await subject.load();
+    expect(subject.published.get('server')).toBeUndefined();
+    expect(ended()).toBe(false);
+    expect(connection.isUsable!()).toBe(true);
+
+    server.answer();
+    await expect(call).resolves.toBeDefined();
+    await vi.waitFor(
+      () => expect(subject.toolsOf('a')).toEqual(['server_echo']),
+      EVENTUALLY,
+    );
+    expect(subject.published.get('server')).not.toBe(connection);
+    await vi.waitFor(
+      () => expect(connection.isUsable!()).toBe(false),
+      EVENTUALLY,
+    );
+  });
+
+  test('is replaced at once when a person changes it', async () => {
+    const { subject, call, ended } = await running();
+    const failed = expect(call).rejects.toThrow();
+    await subject.custody.mutate('server', async () => {
+      subject.saved.set('server', {
+        ...subject.saved.get('server')!,
+        enabled: false,
+      });
+    });
+    await failed;
+    expect(ended()).toBe(true);
+    await subject.load();
+    expect(subject.toolsOf('a')).toEqual([]);
+  });
+
+  test('that dies ends the tool at once', async () => {
+    const { server, call } = await running();
+    const failed = expect(call).rejects.toThrow();
+    server.drop();
+    await failed;
+  });
+
+  test('an Agent that no longer has the server does not end the tool', async () => {
+    const { server, subject, connection, call } = await running();
+    subject.agents.a = [];
+    await subject.load();
+    expect(subject.toolsOf('a')).toEqual([]);
+    server.answer();
+    await expect(call).resolves.toBeDefined();
+    await vi.waitFor(
+      () => expect(connection.isUsable!()).toBe(false),
+      EVENTUALLY,
+    );
   });
 });
