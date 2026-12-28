@@ -13,7 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   adoptNativeEngineConnection,
@@ -24,6 +24,7 @@ import {
   withoutReservedStationBinding,
 } from '../../../domain/agent-registry.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
+import { forgetCliProbes } from '../../../providers/auth/shared-cli-probe.js';
 import {
   ADOPTION_PROBE_TIMEOUT_MS,
   NATIVE_ENGINE_CANDIDATES,
@@ -86,6 +87,8 @@ const createLoader = () => {
   return new ConfigLoader({ projectHomeDir: home });
 };
 
+// A Keychain answer serves for a minute, and the cases share one login.
+beforeEach(() => forgetCliProbes());
 afterEach(() => {
   keychain.home = undefined;
   keychain.password = undefined;
