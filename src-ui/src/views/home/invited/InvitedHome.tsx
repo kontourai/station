@@ -9,8 +9,8 @@ import { useNavigationActions } from '../../../contexts/NavigationContext';
 import { useKeepTrying } from '../../../hooks/useKeepTrying';
 import { useOwnFailure } from '../../../hooks/useOwnFailure';
 import { OVERVIEW_PRODUCT_NAME } from '../../../lib/productNames';
-import { relativeTime } from '../../../utils/relativeTime';
 import { HOME_LIST_ROWS, rowsShown } from '../home-card-sizes';
+import { ForYouRows } from './ForYouRows';
 import { useSharedWithMe } from './useSharedWithMe';
 import '../../../components/needs/row-words.css';
 import './InvitedHome.css';
@@ -19,8 +19,8 @@ const projectPath = (slug: string) => `/projects/${encodeURIComponent(slug)}`;
 const tasksPath = (slug: string) => `${projectPath(slug)}/layouts/tasks`;
 
 /**
- * Home for a person who isn't this Station's owner: where somebody mentioned
- * them and what is shared with them. It asks Station for nothing they can't
+ * Home for a person who isn't this Station's owner: what others sent them and
+ * what is shared with them. It asks Station for nothing they can't
  * use, and offers nothing they can't do.
  */
 export function InvitedHome() {
@@ -87,40 +87,7 @@ export function InvitedHome() {
           </Button>
         )}
       </div>
-      <ul className="invited-home__card">
-        {rows.map((item) => {
-          const project = nameOf(item.metadata?.projectSlug);
-          const since = relativeTime(Date.parse(item.createdAt), Date.now());
-          return (
-            <li key={item.id} className="invited-home__mention">
-              <span className="invited-home__mark" aria-hidden="true">
-                @
-              </span>
-              <span className="invited-home__words">
-                <span className="need-row__title">{item.title}</span>
-                {(project || item.body) && (
-                  <span className="need-row__detail">
-                    {project}
-                    <span className="invited-home__since">
-                      {project ? ` · ${since}` : `${since} · `}
-                    </span>
-                    {project && item.body && ' · '}
-                    {item.body}
-                  </span>
-                )}
-              </span>
-              <span className="need-row__time">{since}</span>
-              <Button
-                size="sm"
-                aria-label={`Open: ${item.title}`}
-                onClick={() => open(item)}
-              >
-                Open
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
+      <ForYouRows rows={rows} nameOf={nameOf} onOpen={open} />
     </section>
   );
   return (
