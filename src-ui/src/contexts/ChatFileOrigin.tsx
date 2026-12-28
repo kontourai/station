@@ -1,66 +1,17 @@
-import {
-  createContext,
-  type ReactNode,
-  useContext,
-  useLayoutEffect,
-  useState,
-} from 'react';
-import type { RegionModelValue } from './RegionModelContext';
+import type { WorkspaceFilePreviewPaneState } from '@kontourai/station-contracts/workspace-file-preview';
+import { usePaneRelations } from './PaneRelationsContext';
 
-interface FileOrigin {
+/** Kept in this window only. A pull request needs a return but has no file. */
+export interface ChatFileOrigin {
   surfaceId: string;
   stationId: string;
-  projectId: string;
-  projectSlug: string;
-  /** The file, where the link opened one; a pull request names itself. */
-  path?: string;
-  thread?: string;
-  trigger: HTMLElement;
   selection?: string | null;
+  projectFor(state: WorkspaceFilePreviewPaneState): string | null;
+  returnFocus(): void;
   /** A link reports an unreadable file at the chip. Changed files keep the deletion diff. */
   refuse?: (reason: string) => void;
 }
 
-const Origin = createContext<FileOrigin | null>(null);
-const Remember = createContext<((origin: FileOrigin) => void) | null>(null);
-export const useChatFileOrigin = () => useContext(Origin);
-export const useRememberChatFileOrigin = () => useContext(Remember);
-
-/** The last chip that opened a pane in this window. The region owns visibility and Back. */
-export function ChatFileOriginProvider({
-  children,
-  model,
-  stationId,
-}: {
-  children: ReactNode;
-  model: RegionModelValue | null;
-  stationId: string | null;
-}) {
-  const [origin, remember] = useState<FileOrigin | null>(null);
-  const showing =
-    origin &&
-    stationId === origin.stationId &&
-    model &&
-    Object.values(model.regions).some(
-      (region) => region.visible && region.occupant === origin.surfaceId,
-    );
-  useLayoutEffect(() => {
-    if (!origin || showing) return;
-    remember(null);
-    // A deliberate tab switch already has a focus target. Only recover
-    // focus when removing the preview left the reader without one.
-    if (
-      origin.stationId === stationId &&
-      origin.trigger.isConnected &&
-      document.activeElement === document.body
-    )
-      origin.trigger.focus({ preventScroll: true });
-  }, [origin, showing, stationId]);
-  return (
-    <Remember.Provider value={remember}>
-      <Origin.Provider value={showing ? origin : null}>
-        {children}
-      </Origin.Provider>
-    </Remember.Provider>
-  );
-}
+export const useChatFileOrigin = () => usePaneRelations().chatFile ?? null;
+export const useRememberChatFileOrigin = () =>
+  usePaneRelations().rememberChatFile ?? null;

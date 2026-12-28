@@ -144,10 +144,7 @@ export interface RegionPaneContext {
   /** A file opened by this chat, independent of the dock’s remembered Project. */
   chatFile?: {
     surfaceId: string;
-    projectId: string;
-    projectSlug: string;
-    path?: string;
-    thread?: string;
+    projectFor(state: WorkspaceFilePreviewPaneState): string | null;
   } | null;
   /** The active project's id, or null when the dock has none. */
   projectId: string | null;
@@ -444,16 +441,15 @@ function filePreviewSurfacePane(
       : {}),
     instance: ({ projectId, projectSlug, chatFile }) => {
       if (!state) return null;
-      if (chatFile?.surfaceId === surfaceId) {
-        return state.projectSlug === chatFile.projectSlug &&
-          state.path === chatFile.path &&
-          state.thread === chatFile.thread
-          ? createFilePreviewPaneInstance(state, chatFile.projectId, nonce)
-          : null;
-      }
-      return projectId !== null && state.projectSlug === projectSlug
-        ? createFilePreviewPaneInstance(state, projectId, nonce)
-        : null;
+      const owner =
+        chatFile?.surfaceId === surfaceId
+          ? chatFile.projectFor(state)
+          : state.projectSlug === projectSlug
+            ? projectId
+            : null;
+      return owner === null
+        ? null
+        : createFilePreviewPaneInstance(state, owner, nonce);
     },
     isCanonical: (instance) =>
       String(instance.instanceId) === surfaceId &&
