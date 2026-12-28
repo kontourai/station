@@ -5,7 +5,10 @@ import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
-import { setClientCredentialResolver } from '@kontourai/station-sdk';
+import {
+  _setApiBase,
+  setClientCredentialResolver,
+} from '@kontourai/station-sdk';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -441,6 +444,7 @@ beforeEach(() => {
     origin: authority.apiBase,
     requestAuthority: authority,
   }));
+  _setApiBase(authority.apiBase);
   gone = vi.spyOn(navigationStore, 'navigate').mockImplementation(() => {});
   vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
     const { pathname } = new URL(String(input), authority.apiBase);
@@ -451,6 +455,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   setClientCredentialResolver(undefined);
+  _setApiBase('');
   Object.assign(feed, { items: [], notifications: [], person: [], jobs: [] });
   localStorage.clear();
   decided.mockReset();
@@ -511,9 +516,14 @@ const landed = () => {
     return 'the entry itself';
   const [path, query] = (gone.mock.calls.at(-1) ?? []) as [
     string?,
-    Record<string, string>?,
+    Record<string, string | null>?,
   ];
-  const search = new URLSearchParams(query).toString();
+  // A value of null takes that part out of the address.
+  const search = new URLSearchParams(
+    Object.entries(query ?? {}).flatMap(([key, value]) =>
+      value === null ? [] : [[key, value]],
+    ),
+  ).toString();
   return search ? `${path}?${search}` : path;
 };
 
