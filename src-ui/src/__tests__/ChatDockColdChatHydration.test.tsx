@@ -652,10 +652,9 @@ test('phone Chats Back returns to the existing list entry and Forward reopens it
 // The report: on a phone, Back to chats showed the list and then the Open
 // chat dialog over it. The bar's drag gesture answers a tap by clicking the
 // control, the list replaces the chat, and the browser sends the tap's own
-// click to what is under the finger by then: Search chats, which the list
-// draws in its own toolbar until its bar has loaded. jsdom sends no click of
-// its own, so this one is fired where Chromium sends it
-// (`phone-bar-tap-once.browser.test.tsx`).
+// click to what is under the finger by then. The list's tools come with its
+// bar and never stand in the list meanwhile, so that click meets none of them
+// (`phone-bar-tap-once.browser.test.tsx` has the real touch).
 test('a phone tap on Back to chats shows the Chats list and opens no dialog over it', async () => {
   // Nothing behind the chat, so Back replaces the entry in the same commit.
   mountExistingRouteChat({ mobile: true, listBehind: false });
@@ -665,20 +664,21 @@ test('a phone tap on Back to chats shows the Chats list and opens no dialog over
   await waitFor(() =>
     expect(document.querySelector('.mobile-inbox')).not.toBeNull(),
   );
-  const searchChats = () =>
-    screen.getByRole('button', { name: 'Search chats' });
 
   fireEvent.pointerDown(back, { pointerId: 1, clientY: 80 });
   fireEvent.pointerUp(window, { pointerId: 1, clientY: 80 });
   expect(window.location.pathname).toBe('/chats');
-  fireEvent.click(searchChats(), { detail: 1 });
+  expect(screen.queryByRole('button', { name: 'Search chats' })).toBeNull();
 
-  expect(searchChats().getAttribute('aria-expanded')).toBe('false');
+  const searchChats = await screen.findByRole('button', {
+    name: 'Search chats',
+  });
+  expect(searchChats.getAttribute('aria-expanded')).toBe('false');
   expect(screen.queryByRole('dialog', { name: 'Open chat' })).toBeNull();
 
   // The person's own tap on Search chats is what opens that dialog.
-  fireEvent.pointerDown(searchChats(), { pointerId: 2, clientY: 80 });
-  fireEvent.click(searchChats(), { detail: 1 });
+  fireEvent.pointerDown(searchChats, { pointerId: 2, clientY: 80 });
+  fireEvent.click(searchChats, { detail: 1 });
   expect(await screen.findByRole('dialog', { name: 'Open chat' })).toBeTruthy();
 });
 

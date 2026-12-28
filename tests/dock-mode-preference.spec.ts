@@ -205,13 +205,22 @@ async function seedRoutes(page: import('@playwright/test').Page) {
 
 async function settleDock(page: Page) {
   const dock = page.locator('.chat-dock');
-  await expect(dock).toBeVisible();
+  // The page load has its own allowance.
+  await expect(dock).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => document.fonts.ready);
   await dock.evaluate(async (element) => {
     await Promise.allSettled(
       element.getAnimations().map((animation) => animation.finished),
     );
   });
+}
+
+/** Closed, a computer's bottom dock is one button in the corner. */
+async function openClosedDock(page: Page) {
+  await settleDock(page);
+  await page.getByRole('button', { name: /^Show Chats/ }).click();
+  await expect(page.locator('.chat-dock__header')).toBeVisible();
+  await settleDock(page);
 }
 
 test.describe('Dock Mode Preference', () => {
@@ -225,21 +234,14 @@ test.describe('Dock Mode Preference', () => {
     await page.goto('/');
     await settleDock(page);
 
-    // The collapsed, empty bar offers the one New chat action, icon-only,
-    // and no second "Start a chat" wording (owner, 2026-10).
-    const collapsedNew = page
-      .locator('.chat-dock__header')
-      .getByRole('button', { name: 'New chat', exact: true });
-    await expect(collapsedNew).toHaveCount(1);
-    await expect(collapsedNew).toHaveClass(/new-chat-action--icon/);
-    await expect(
-      page.locator('.chat-dock__header').getByText('Start a chat'),
-    ).toHaveCount(0);
+    // Closed, it covers nothing of the page: one button that shows the chats.
+    // New chat is in the left panel.
+    await expect(page.locator('.chat-dock').getByRole('button')).toHaveCount(1);
+    await expect(page.locator('.chat-dock__header')).toHaveCount(0);
 
     // An empty dock opens on the New chat page, whose bar does not offer the
     // page it is already on.
-    await page.locator('.chat-dock__header').click();
-    await settleDock(page);
+    await openClosedDock(page);
     const legacyDock = page.locator('#chat-dock');
     await expect(
       legacyDock.getByRole('region', { name: 'New chat', exact: true }),
@@ -651,7 +653,7 @@ test.describe('Dock Mode Preference', () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await page.locator('.chat-dock__header').click();
+    await openClosedDock(page);
 
     await dragDockTo(page, 'left');
     await expect(page.locator('.chat-dock')).toHaveClass(/chat-dock--left/);
@@ -688,10 +690,10 @@ test.describe('Dock Mode Preference', () => {
   test('the placement menu opens within the window on a BOTTOM dock', async ({
     page,
   }) => {
-    // The configuration the defect lived in, and the default one. The handle
-    // is in the dock's header and a bottom dock IS the bottom of the viewport,
-    // so a menu anchored downward measured y=895 with a height of 102 in a
-    // 900px viewport — five pixels on screen.
+    // The default placement. The handle is in the dock's header. When a closed
+    // dock still had one, at the bottom of the viewport, a menu anchored
+    // downward measured y=895 with a height of 102 in a 900px viewport — five
+    // pixels on screen. A low dock can still put it there.
     //
     // `toBeVisible` cannot see this: Playwright calls a non-empty box with
     // visible CSS visible even when it sits off the bottom of the window, so
@@ -700,6 +702,7 @@ test.describe('Dock Mode Preference', () => {
     await page.goto('/');
     await settleDock(page);
     await expect(page.locator('.chat-dock')).toHaveClass(/chat-dock--bottom/);
+    await openClosedDock(page);
 
     await page.locator('.chat-dock__header').hover();
     await page.getByRole('button', { name: 'Move the dock' }).click();
@@ -724,7 +727,7 @@ test.describe('Dock Mode Preference', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await page.locator('.chat-dock__header').click();
+    await openClosedDock(page);
 
     const handle = page.getByRole('button', { name: 'Move the dock' });
     const box = await handle.boundingBox();
@@ -749,8 +752,7 @@ test.describe('Dock Mode Preference', () => {
     page,
   }) => {
     await page.goto('/');
-    await settleDock(page);
-    await page.locator('.chat-dock__header').click();
+    await openClosedDock(page);
     await page.locator('.chat-dock__header').hover();
     await page.getByRole('button', { name: 'Move the dock' }).click();
     await page

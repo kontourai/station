@@ -233,6 +233,8 @@ export const INTERNAL_NOTIFICATION_SOURCES: ReadonlySet<string> = new Set([
   'device-pairing',
   // Project-room mentions of a person (#4799).
   'project-room',
+  // Somebody accepted an invitation to a Project.
+  'project-membership',
   'scheduler',
   'work-follow-up',
   TURN_COMPLETION_NOTIFICATION_SOURCE,
