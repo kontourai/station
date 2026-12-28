@@ -761,8 +761,9 @@ for (const width of [1440, 390]) {
             .getByRole('button', { name: 'Notification settings' })
             .click({ trial: true });
         }
-        // Its time stops while the pointer is on it, however slow the rest is.
-        await notices.getByText('2 updates marked done').hover();
+        // Undo works until its time is over, which stops while the pointer is
+        // here. Nothing is saved: the Station doesn't know these two entries.
+        await notices.getByText('Marking 2 updates done…').hover();
         await capture(page, testInfo, `inbox-undo-${width}-${theme}`);
         await undo.click();
         await expect(
