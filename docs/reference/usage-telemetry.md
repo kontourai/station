@@ -646,8 +646,9 @@ and the delivery status carries the policy sentence as `managedDenial` on the
 product and OTel rows.
 
 Status reads require `orchestration:read`; connection checks require
-`access:manage`, including paired callers. Status responses contain presence
-and counters, not addresses, credentials, source IDs or receipt IDs. Requests
+`access:manage`, including paired callers. Status responses contain presence,
+counters and the collector's host (`otel.host`), never its path, credentials or
+query, and no source IDs or receipt IDs. Requests
 and caches remain bound to the selected Station authority.
 
 OTLP exporter callback acceptance and empty OTLP connection probes have their

@@ -742,7 +742,9 @@ read is `null`, never 0. The Task count includes records saved with the Project'
 ID or slug. If a slug matches another Project's ID, the ID takes precedence.
 `DELETE` holds the Project and stops its running turns as Pause does.
 If a chat is still running at the deadline, Delete returns 409 and leaves the
-Project and schedules on hold. Retry once the chat stops. Station reads the
+Project and schedules on hold. Retry once the chat stops. If Delete fails with
+an error before the Project is removed, it takes back the hold it set; a Project
+that was paused or archived before stays so. Station reads the
 Project's jobs before removing the exact revision it put on hold. A Resume,
 edit or replacement while chats stop or jobs are read returns 409 without
 deleting jobs or Library uploads. If the Project's Library folder changes while
@@ -7767,8 +7769,9 @@ all attachment media.
 `{success: true, data: {modelId, region, inputTokenPrice, outputTokenPrice, currency}}`.
 The region defaults through current app config, environment, and `us-east-1`.
 
-This handler makes one AWS Pricing `GetProducts` request with `MaxResults: 100`,
-then matches model-name text and reads the first price dimension in each
+Without an enabled Bedrock connection this handler doesn't contact AWS: it
+answers 200 with both prices `null` and a `warning`. Otherwise it makes one AWS
+Pricing `GetProducts` request with `MaxResults: 100`, then matches model-name text and reads the first price dimension in each
 matching item. It does not follow pagination or normalize the unit; unmatched
 input/output values remain null. It is not an exhaustive price quote or the
 same implementation as `/bedrock/pricing`.
