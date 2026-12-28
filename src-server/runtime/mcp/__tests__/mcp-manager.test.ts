@@ -684,11 +684,29 @@ describe('Station-owned MCP manager', () => {
       description: 'Decide a review item.',
       _meta: { ui: { resourceUri: 'ui://review/panel' } },
     });
-    await first[0].execute?.({ decision: 'accept' });
-    expect(callTool).toHaveBeenCalledWith({
-      name: 'decide',
-      arguments: { decision: 'accept' },
-    });
+    const controller = new AbortController();
+    const execution = first[0].execute?.(
+      { decision: 'accept' },
+      { abortController: controller },
+    );
+    await vi.waitFor(() => expect(callTool).toHaveBeenCalledOnce());
+    expect(callTool).toHaveBeenCalledWith(
+      {
+        name: 'decide',
+        arguments: { decision: 'accept' },
+      },
+      expect.objectContaining({
+        timeout: 65 * 60_000,
+        resetTimeoutOnProgress: true,
+        onprogress: expect.any(Function),
+        signal: expect.any(AbortSignal),
+      }),
+    );
+    const signal = callTool.mock.calls[0][1].signal;
+    expect(signal.aborted).toBe(false);
+    controller.abort();
+    expect(signal.aborted).toBe(true);
+    await execution;
     expect(second).toHaveLength(1);
     expect(first.map((tool) => tool.name)).not.toContain('review_app_action');
     expect(mcpNegotiations.add).toHaveBeenCalledWith(
