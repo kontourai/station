@@ -198,9 +198,7 @@ describe('useSendMessage: durable before the request', () => {
       }),
       true,
     );
-    sendExecutionMessageMock
-      .mockRejectedValueOnce(error)
-      .mockResolvedValueOnce(receipt());
+    sendExecutionMessageMock.mockRejectedValueOnce(error);
     const { result } = renderHook(() => useSendMessage('http://api.test'));
     const content = 'Keep my message';
     await act(async () => {
@@ -222,6 +220,7 @@ describe('useSendMessage: durable before the request', () => {
     });
     expect(await outboundDispatch.snapshot()).toEqual([]);
     expect(sendExecutionMessageMock).toHaveBeenCalledOnce();
+    sendExecutionMessageMock.mockResolvedValueOnce(receipt());
     await act(async () => {
       await result.current(chat, 'codex', undefined, content);
     });

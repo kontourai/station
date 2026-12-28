@@ -1274,7 +1274,7 @@ describe('Chat Routes', () => {
         },
       } as any);
 
-      const response = await app.request('/default/chat', {
+      const response = await app.request('/station/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ input: 'ping' }),

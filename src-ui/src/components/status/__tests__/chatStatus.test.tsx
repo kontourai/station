@@ -88,6 +88,7 @@ describe('deriveChatStatus — one status, by priority', () => {
     expect(
       deriveChatStatus({
         ...base,
+        turnLive: true,
         sendAwaitingTurnStart: true,
         agentsRefreshing: true,
       }),
@@ -101,7 +102,8 @@ describe('deriveChatStatus — one status, by priority', () => {
       action: 'details',
     });
     expect(
-      deriveChatStatus({ ...base, agentsRefreshing: true })?.label,
+      deriveChatStatus({ ...base, turnLive: true, agentsRefreshing: true })
+        ?.label,
     ).not.toBe('Loading agents');
     const received = deriveChatStatus({
       ...base,
