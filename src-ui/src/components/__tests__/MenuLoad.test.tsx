@@ -177,6 +177,10 @@ test('a touch hold still selects the row without loading desktop commands', () =
   act(() => {
     vi.advanceTimersByTime(500);
   });
+  // Complete the hold. Its document guard must swallow the click on lift
+  // and leave the next gesture alone, even if the row later unmounts.
+  fireEvent.pointerUp(row, { pointerType: 'touch', isPrimary: true });
+  expect(fireEvent.click(row)).toBe(false);
   expect(hold).toHaveBeenCalledTimes(1);
   expect(select).not.toHaveBeenCalled();
   expect(request.load).not.toHaveBeenCalled();
@@ -206,6 +210,7 @@ test('a cold row scan opens at the original point with the visible action first'
   const select = vi.fn();
   render(<MarkedRow select={select} />);
   rightClick();
+  expect(screen.getByRole('status').textContent).toBe('Loading actions…');
   expect(screen.queryByRole('menuitem')).toBeNull();
   await act(async () => request.resolve(realPanels));
   const menu = screen.getByRole('menu', { name: 'More notes actions' });
@@ -222,6 +227,7 @@ test('Escape abandons a pending row scan and More opens without it', async () =>
   const select = vi.fn();
   render(<MarkedRow select={select} />);
   rightClick();
+  expect(screen.getByRole('status').textContent).toBe('Loading actions…');
   fireEvent.keyDown(document, { key: 'Escape' });
   const more = screen.getByRole('button', { name: 'More notes actions' });
   expect(document.activeElement).toBe(more);
