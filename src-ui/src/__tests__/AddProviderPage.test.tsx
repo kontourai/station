@@ -303,9 +303,11 @@ describe('Add provider: pick a service', () => {
         config: { baseUrl: 'http://localhost:8317', isProxy: true },
       },
     ]);
-    expect(screen.getByLabelText('Address')).toBeTruthy();
     expect(
-      screen.getByText(/Station connects from its own computer/),
+      screen.getByRole('textbox', {
+        name: 'Address',
+        description: /Station connects from its own computer/,
+      }),
     ).toBeTruthy();
   });
 

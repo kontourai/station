@@ -366,9 +366,9 @@ function KeyStep({
   const authId = useId();
   const profileId = useId();
   const choiceId = useId();
-  const addressErrorId = useId();
-  const regionErrorId = useId();
-  const keyErrorId = useId();
+  const addressNoteId = useId();
+  const regionNoteId = useId();
+  const keyNoteId = useId();
   const [key, setKey] = useState('');
   // Counts the refusals that emptied the key field; the button that had focus
   // is disabled by then, so focus moves to the field.
@@ -552,8 +552,8 @@ function KeyStep({
       : field === 'address' && endpoint && addressTouched && addressEmpty
         ? EMPTY_ADDRESS_WORDS
         : undefined;
-  // The refusal is announced and read as the field's description, so a screen
-  // reader hears it after a check and again on the field.
+  // Field replaces the hint with its error. Both use the same description
+  // id so the input always points to the message the person can see.
   const refusalNote = (field: Refusal['field'], errorId: string) => {
     const words = errorFor(field);
     return words ? (
@@ -586,11 +586,13 @@ function KeyStep({
         <Field
           label="Address"
           htmlFor={addressId}
-          error={refusalNote('address', addressErrorId)}
+          error={refusalNote('address', addressNoteId)}
           hint={
-            endpoint
-              ? `Station connects from its own computer. That’s where localhost points.${way.id === 'proxy' ? ' Try http://localhost:8317 for CLIProxyAPI or http://localhost:4000 for LiteLLM.' : ''}`
-              : undefined
+            endpoint ? (
+              <span
+                id={addressNoteId}
+              >{`Station connects from its own computer. That’s where localhost points.${way.id === 'proxy' ? ' Try http://localhost:8317 for CLIProxyAPI or http://localhost:4000 for LiteLLM.' : ''}`}</span>
+            ) : undefined
           }
         >
           <Input
@@ -599,7 +601,9 @@ function KeyStep({
             value={address}
             placeholder="e.g. http://localhost:8317"
             invalid={Boolean(errorFor('address'))}
-            aria-describedby={errorFor('address') ? addressErrorId : undefined}
+            aria-describedby={
+              endpoint || errorFor('address') ? addressNoteId : undefined
+            }
             onChange={(event) => setAddress(event.target.value)}
             onBlur={() => setAddressTouched(true)}
           />
@@ -609,8 +613,12 @@ function KeyStep({
         <Field
           label="Region"
           htmlFor={regionId}
-          error={refusalNote('region', regionErrorId)}
-          hint={`Station uses the AWS sign-in already ${currentDeviceNoun().onStationComputer}.`}
+          error={refusalNote('region', regionNoteId)}
+          hint={
+            <span
+              id={regionNoteId}
+            >{`Station uses the AWS sign-in already ${currentDeviceNoun().onStationComputer}.`}</span>
+          }
         >
           <Input
             id={regionId}
@@ -618,7 +626,7 @@ function KeyStep({
             value={region}
             placeholder="e.g. us-east-1"
             invalid={Boolean(errorFor('region'))}
-            aria-describedby={errorFor('region') ? regionErrorId : undefined}
+            aria-describedby={regionNoteId}
             onChange={(event) => setRegion(event.target.value)}
           />
         </Field>
@@ -641,13 +649,21 @@ function KeyStep({
           label="AWS profile"
           htmlFor={profileId}
           hint={
-            awsProfiles.data?.profiles.length === 0
-              ? 'Add named profiles to ~/.aws/config on the computer Station runs on to choose one.'
-              : undefined
+            awsProfiles.data?.profiles.length === 0 ? (
+              <span id={`${profileId}-hint`}>
+                Add named profiles to ~/.aws/config on the computer Station runs
+                on to choose one.
+              </span>
+            ) : undefined
           }
         >
           <Select
             id={profileId}
+            aria-describedby={
+              awsProfiles.data?.profiles.length === 0
+                ? `${profileId}-hint`
+                : undefined
+            }
             value={profile}
             onChange={(event) => setProfile(event.target.value)}
           >
@@ -664,11 +680,13 @@ function KeyStep({
         <Field
           label={endpoint ? 'Key' : keyLabel}
           htmlFor={keyId}
-          error={refusalNote('key', keyErrorId)}
+          error={refusalNote('key', keyNoteId)}
           hint={
-            endpoint
-              ? 'Station can use an address without a key. Claude Code and Codex can only be routed through one that has a key.'
-              : "The key stays on this Station. Agents can't read it, and it never appears in chats."
+            <span id={keyNoteId}>
+              {endpoint
+                ? 'Station can use an address without a key. Claude Code and Codex can only be routed through one that has a key.'
+                : "The key stays on this Station. Agents can't read it, and it never appears in chats."}
+            </span>
           }
         >
           <Input
@@ -679,7 +697,7 @@ function KeyStep({
             value={key}
             disabled={busy}
             invalid={Boolean(errorFor('key'))}
-            aria-describedby={errorFor('key') ? keyErrorId : undefined}
+            aria-describedby={keyNoteId}
             placeholder="Paste the key"
             onChange={(event) => setKey(event.target.value)}
           />
@@ -719,10 +737,16 @@ function KeyStep({
         <Field
           label="Default model"
           htmlFor={choiceId}
-          hint="More than one model is installed. Choose the one Station should use by default."
+          hint={
+            <span id={`${choiceId}-hint`}>
+              More than one model is installed. Choose the one Station should
+              use by default.
+            </span>
+          }
         >
           <Select
             id={choiceId}
+            aria-describedby={`${choiceId}-hint`}
             value={model}
             onChange={(event) => setModel(event.target.value)}
           >
@@ -791,10 +815,16 @@ function KeyStep({
               <Field
                 label="Default model"
                 htmlFor={modelId}
-                hint="Station sends one short test message to it when the provider lists no models."
+                hint={
+                  <span id={`${modelId}-hint`}>
+                    Station sends one short test message to it when the provider
+                    lists no models.
+                  </span>
+                }
               >
                 <Input
                   id={modelId}
+                  aria-describedby={`${modelId}-hint`}
                   type="text"
                   value={model}
                   placeholder="e.g. glm-5.3"
