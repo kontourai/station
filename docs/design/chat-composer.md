@@ -1267,9 +1267,10 @@ is brought back into view only if the shorter view lost it, moved no further
 than that, unless the reader has scrolled away. That is measured on the tool
 batch or details they opened, wherever it sits in a long answer, not on the
 answer's first line. Their rows stay where they are as it
-appears. Content that finishes rendering while a finger rests on the transcript
-is not moved under it; once the touch is over the transcript returns to its
-end, unless a control the reader pressed grew its own row. A reader away from the end (scrolled up, or holding a row with the
+appears. While the reader holds a finger or mouse button down, streamed text
+stays still. On release, a reader at the end catches up to the last line even
+if no more text arrives. Scrolling away, selecting text or expanding a row
+keeps the reader in place. A reader away from the end (scrolled up, or holding a row with the
 end out of view) keeps the rows they are reading through whatever arrives: the
 transcript's window, which otherwise returns to its newest turns on each
 reload, keeps everything it holds while they are away, so a delivery, a turn
@@ -1289,10 +1290,14 @@ Scroll-button hover changes its background
 without enlarging its target. The desktop header exposes **Hide chats** and
 **Show chats** directly, as an icon button whose pressed state is available to assistive technology; its one labelled action is New, and "Open chat…" is the first row of its ⋯ menu.
 
-Pending tool permissions feed **Needs approval · Review**; questions and
-forms feed **Needs you**. Permission takes priority when both wait. The action opens the
-chat's request sheet. The Chat workspace preview also shows decisions on the
-first approval card and offers **Review all** when several approvals are waiting.
+Pending tool permissions feed **Needs approval · Review**. Questions and
+forms feed **Needs you**. Permission takes priority when both wait. With a
+single question in view, the dock hides its **Needs you** shortcut. Scrolling
+away brings it back. Several waiting questions keep a counted shortcut.
+Opening a short dock brings the first prompt into view. While the reader
+types an answer, new text above it leaves the field in place. The shortcut
+opens the chat's request sheet. The Chat workspace preview also shows
+decisions on the first approval card and offers **Review all** when several approvals are waiting.
 Opening the sheet asks Station about each
 request it lists and drops any already settled, from the sheet and the pill
 alike; a failed check keeps the request. While a reconnect replays missed
@@ -2900,4 +2905,4 @@ The dev UI proxy uses the production unavailable envelope during API restarts.
 The access screen retries temporary unavailability while visible, preserving
 the existing session; an authentication refusal still requires sign-in.
 
-When a permission waits, alone or with input requests, the status pill says **Needs approval · Review**, the app-wide approval pill's words; a tap brings the request's card on screen. Input requests alone say **Needs you**. Its badge counts permissions only; opening the requests shows both kinds. Home, Inbox and Sessions refine a `review_pending` summary to **Needs input** only when every remaining blocking request is known to be input. Home and Inbox exclude requests already answered on this device; mixed or unknown request kinds remain approvals. The replay transcript keeps **Waiting for approval** for permissions and uses **Needs input** for known questions. This is display wording; it does not change the runtime lifecycle.
+When a permission waits, alone or with input requests, the status pill says **Needs approval · Review**, the app-wide approval pill's words; a tap brings the request's card on screen. The badge counts permissions when any wait. With only input requests, **Needs you** shows a count when several wait. Opening the requests shows both kinds. Home, Inbox and Sessions refine a `review_pending` summary to **Needs input** only when every remaining blocking request is known to be input. Home and Inbox exclude requests already answered on this device; mixed or unknown request kinds remain approvals. The replay transcript keeps **Waiting for approval** for permissions and uses **Needs input** for known questions. This is display wording; it does not change the runtime lifecycle.
