@@ -153,6 +153,8 @@
 
 .project-room--compact .project-room__reason {
   flex-basis: 100%;
+  /* A finger can't point at it to read the rest. */
+  white-space: normal;
 }
 
 .project-room__delivery .button {
