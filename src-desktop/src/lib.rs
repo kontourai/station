@@ -8240,11 +8240,38 @@ fn station_profile_store_read_blocking(
     station_profile_store_read_with_host(&AppProfileWriteHost::new(app)?, authority)
 }
 
+/// The list when reading it changes nothing: every configured Station in it is
+/// already bound exactly as it stands there. The page asks every few seconds,
+/// and a lock is a file written each time, on Windows with a PowerShell start.
+/// The list is replaced whole, so a reader needs no lock to see a whole one.
+/// Everything else, also every doubt, gets None and is judged under the lock.
+fn station_profile_store_read_unchanged(
+    path: &std::path::Path,
+    authority: &NativeProfileAuthority,
+) -> Option<String> {
+    let contents = read_station_profile_store(path).ok()?;
+    let store = parse_station_profile_store(&contents).ok()?;
+    let state = authority.0.lock().ok()?;
+    profile_bindings_are_authorized(&state, &store).ok()?;
+    let observed = store
+        .profiles
+        .iter()
+        .filter(|profile| profile.configuration_state == "configured")
+        .filter_map(|profile| profile.credential_ref.as_ref())
+        .all(|reference| {
+            credential_reference_key(reference).is_ok_and(|key| state.bindings.contains_key(&key))
+        });
+    observed.then_some(contents)
+}
+
 fn station_profile_store_read_with_host(
     host: &impl ProfileWriteHost,
     authority: &NativeProfileAuthority,
 ) -> Result<String, String> {
     let path = host.path()?;
+    if let Some(contents) = station_profile_store_read_unchanged(&path, authority) {
+        return Ok(contents);
+    }
     let _lock = host.lock(&path)?;
     match read_station_profile_store(&path) {
         Ok(contents) => {
@@ -17424,6 +17451,7 @@ mod tests {
         staged_path: Option<std::path::PathBuf>,
         fail_invalidation: bool,
         fail_postpublication_trust: bool,
+        locks_taken: std::sync::atomic::AtomicUsize,
     }
 
     #[cfg(not(mobile))]
@@ -17436,6 +17464,8 @@ mod tests {
             Ok(())
         }
         fn lock(&self, path: &std::path::Path) -> Result<StationProfileLock, String> {
+            self.locks_taken
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             lock_station_profiles(path)
         }
         fn invalidate_removed_routes(
@@ -17512,6 +17542,7 @@ mod tests {
             staged_path: None,
             fail_invalidation: false,
             fail_postpublication_trust: false,
+            locks_taken: Default::default(),
         };
         (
             directory,
@@ -17574,6 +17605,58 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["one", "pending"]
         );
+    }
+
+    /// The open page reads the list every few seconds. Only a read that has
+    /// something to record, or to refuse, takes the lock.
+    #[cfg(not(mobile))]
+    #[test]
+    fn a_read_takes_the_lock_only_for_what_it_must_record_or_refuse() {
+        let (_directory, path, _observed, _pending, host, current) =
+            writer_with_stored_pending_profile();
+        let locks = || host.locks_taken.load(std::sync::atomic::Ordering::SeqCst);
+        let save = |store: &CredentialProfileStore| {
+            std::fs::write(&path, serde_json::to_string(store).unwrap()).unwrap();
+        };
+        let authority = NativeProfileAuthority::default();
+        let read = || station_profile_store_read_with_host(&host, &authority);
+
+        read().unwrap();
+        assert_eq!(locks(), 1, "the first read records the bindings");
+        assert_eq!(authority.0.lock().unwrap().bindings.len(), 2);
+
+        // Nothing new: no lock, even while a writer holds it.
+        let writer = lock_station_profiles(&path).unwrap();
+        for _ in 0..3 {
+            assert_eq!(read().unwrap(), std::fs::read_to_string(&path).unwrap());
+        }
+        drop(writer);
+        assert_eq!(locks(), 1);
+
+        // A change that concerns no credential is seen without the lock too.
+        let mut next = current.clone();
+        next.revision += 1;
+        next.default_profile = Some("two".into());
+        save(&next);
+        assert_eq!(read().unwrap(), serde_json::to_string(&next).unwrap());
+        assert_eq!(locks(), 1);
+
+        // A Station that became configured is recorded under the lock, once.
+        next.revision += 1;
+        next.profiles[2].configuration_state = "configured".into();
+        save(&next);
+        read().unwrap();
+        read().unwrap();
+        assert_eq!(locks(), 2);
+        assert_eq!(authority.0.lock().unwrap().bindings.len(), 3);
+
+        // A bound credential that now points elsewhere is refused, each time.
+        next.revision += 1;
+        next.profiles[0].endpoint = "https://elsewhere.example".into();
+        save(&next);
+        assert!(read().unwrap_err().contains("host-authorized"));
+        assert!(read().unwrap_err().contains("host-authorized"));
+        assert_eq!(locks(), 4);
     }
 
     /// #6020 L10: a connect that fails after its first saved-Station write
@@ -18182,6 +18265,7 @@ mod tests {
             staged_path: None,
             fail_invalidation: false,
             fail_postpublication_trust: false,
+            locks_taken: Default::default(),
         };
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());

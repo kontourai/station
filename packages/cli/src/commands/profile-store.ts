@@ -33,7 +33,10 @@ import {
   type StationProfileSetupSource,
   type StationProfileStore,
 } from '@kontourai/station-contracts';
-import { fsyncDirectorySync } from '@kontourai/station-shared/fs-windows-compat';
+import {
+  fsyncDirectorySync,
+  renamePathSyncRetrying,
+} from '@kontourai/station-shared/fs-windows-compat';
 import {
   lookupProcessBirthFingerprint,
   resolveOwnProcessIdentity,
@@ -1092,7 +1095,12 @@ export function writeProfileStore(
         fsyncSync(fd);
         closeSync(fd);
         fd = undefined;
-        renameSync(temporary, path);
+        // The open app reads the list without this lock. On Windows a file
+        // that is being read cannot be replaced at that moment.
+        renamePathSyncRetrying(temporary, path, {
+          rename: renameSync,
+          delayMs: 20,
+        });
         return next;
       } finally {
         if (fd !== undefined) closeSync(fd);
