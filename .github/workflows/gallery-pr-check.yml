@@ -26,7 +26,9 @@ name: "PR: Gallery"
 #
 # After composition, the UI import graph maps the changed UI files to their
 # screens. Targeted failures stay red (the base judge requires a full run).
-# Nightly and full-checks capture every screen. Other changed inputs, and a
+# Nightly, full-checks and trains (a combined pull request, branch `train/…`
+# of this repository) capture every screen whenever this job runs; a change
+# that the classifier calls irrelevant does not start it. Other changed inputs, and a
 # change whose UI files map to no specific screens, are left to Nightly.
 # PRs capture their head MERGED INTO THE CURRENT BASE, not the bare head.
 # #4898's last capture photographed a head that predated #4931's new
@@ -359,8 +361,9 @@ jobs:
             exit 1
           fi
           echo "node=${node_bin}" >> "$GITHUB_OUTPUT"
-          printf 'Captured the pull request head %s merged into main at %s (composed %s).\n' \
-            "$HEAD_SHA" "$BASE_SHA" "$(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+          # For the summary, whose first line says whether pictures were taken.
+          printf 'Composed: pull request head %s merged into main at %s (%s).\n' \
+            "$HEAD_SHA" "$BASE_SHA" "$(git rev-parse HEAD)" | tee "$RUNNER_TEMP/gallery-composed.txt"
 
       - name: Install dependencies
         run: |
@@ -400,21 +403,29 @@ jobs:
         continue-on-error: true
         env:
           BASE_SHA: ${{ steps.compose.outputs.base }}
-          FULL_GALLERY: ${{ contains(github.event.pull_request.labels.*.name, 'full-checks') }}
+          FULL_GALLERY: ${{ contains(github.event.pull_request.labels.*.name, 'full-checks') || startsWith(github.event.pull_request.head.ref, 'train/') && github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           set -euo pipefail
+          summarise() {
+            { printf '## %s\n\n%s\n\n' "$1" "$2"; cat "$RUNNER_TEMP/gallery-composed.txt"; } >> "$GITHUB_STEP_SUMMARY"
+          }
           screens=''
           if [[ "$FULL_GALLERY" != true ]]; then
             screens=$(node scripts/gallery-pr-selection.mjs "$BASE_SHA") || screens=''
           fi
           if [[ "$screens" == defer ]]; then
             echo 'deferred=true' >> "$GITHUB_OUTPUT"
-            echo 'This change does not map to specific screens, so nothing was captured here. Nightly captures every screen; add the full-checks label and push to capture them now.' | tee -a "$GITHUB_STEP_SUMMARY"
+            reason='A green check proves nothing about the screens here: the change does not map to specific screens. Nightly captures every screen; add the full-checks label and push to capture them now.'
+            summarise 'Gallery: no pictures taken' "$reason"
+            echo "$reason"
           elif [[ "$screens" =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]]; then
             printf 'screens=%s\n' "$screens" >> "$GITHUB_OUTPUT"
+            commas="${screens//[^,]/}"
+            summarise "Gallery: $((${#commas} + 1)) screens selected" 'The screens that the changed UI files load. Nightly captures every screen.'
             npm run test:e2e:screenshot -- --screens="$screens"
           else
             echo 'Capturing the full Gallery'
+            summarise 'Gallery: every screen selected' 'The full Gallery.'
             npm run test:e2e:screenshot
           fi
 
@@ -568,7 +579,7 @@ jobs:
             exit 1
           fi
           if [[ "$CAPTURE" == success && "$DEFERRED" == true ]]; then
-            echo '::notice title=Gallery deferred::No screens were captured for this change. Nightly captures every screen.'
+            echo '::warning title=Gallery: no pictures taken::This green check proves nothing about the screens. Nightly captures every screen; add the full-checks label and push to capture them now.'
             exit 0
           fi
           case "$CAPTURE" in

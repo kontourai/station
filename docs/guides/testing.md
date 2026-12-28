@@ -2509,8 +2509,11 @@ the selection. A PR that also changes other Gallery inputs, such as contracts
 or server code, captures only the screens its UI files load, and the job says
 so; Nightly covers what the other inputs reach. A shell, unmapped or deleted UI
 file, no changed UI file, or a selection over 500 screens captures nothing on
-the PR; Nightly covers it. The `full-checks` label, or a selector that fails,
-uses all screens.
+the PR; Nightly covers it. The job is green then, and its summary begins with
+**Gallery: no pictures taken**: it proves nothing about the screens. When the
+capture job runs, the `full-checks` label, a train (a combined PR on a `train/…`
+branch of this repository), or a selector that fails uses all screens. A train
+that changes no Gallery input, such as docs only, skips the job like any PR.
 When none of the selected screens has a reference picture, the comparison passes
 and names them for inspection; an empty baseline still fails.
 Attribution requires the exact requested set of screens and their capture

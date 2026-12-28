@@ -2232,6 +2232,12 @@ describe('CI verification workflow contracts', () => {
       ATTRIBUTION: `\${{ steps.attribution.outputs.verdict }}`,
       BASE_SHA: `\${{ steps.compose.outputs.base }}`,
     });
+    // When the capture job runs, a train of this repository shows every screen.
+    expect(
+      job.steps.find((step) => step.id === 'capture')?.env?.FULL_GALLERY,
+    ).toBe(
+      `\${{ contains(github.event.pull_request.labels.*.name, 'full-checks') || startsWith(github.event.pull_request.head.ref, 'train/') && github.event.pull_request.head.repo.full_name == github.repository }}`,
+    );
     const attribution = job.steps.find((step) => step.id === 'attribution');
     expect(job.steps.indexOf(attribution as Step)).toBe(assertionsIndex + 1);
     expect(attribution?.if).toBe(
