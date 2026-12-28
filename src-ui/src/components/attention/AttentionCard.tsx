@@ -16,7 +16,6 @@ import type {
   AttentionItem,
   DevicePairingAttentionItem,
   GateBlockedAttentionItem,
-  GateReviewAttentionItem,
   GateRouteBackAttentionItem,
   NeedsInputAttentionItem,
   PluginLifecycleProposalAttentionItem,
@@ -47,7 +46,6 @@ import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../../contexts/ApiBaseContext';
-import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import {
   publishInboxDecision,
@@ -136,6 +134,8 @@ export type InboxCardConfirmation = ExactRequestDecision | 'answered';
 
 type ProposalActions = ComponentType<{
   item: PluginLifecycleProposalAttentionItem;
+  /** Told when the card leads away, so a panel can close behind it. */
+  onOpen?: () => void;
 }>;
 
 export function AttentionCard({
@@ -496,6 +496,11 @@ function AttentionAction({
       ) {
         return <InboxOpenChat href={item.openHref} onOpen={onOpen} />;
       }
+      // No chat shows it whole, and nothing is allowed unseen.
+      if (!item.requestReference && !item.openHref)
+        return (
+          <ApprovalActions item={item} dismissInMenu={dismissInMenu} denyOnly />
+        );
       return dismissInMenu ? (
         <InboxApprovalDecision
           item={item}
@@ -564,18 +569,25 @@ function AttentionAction({
       );
     // #2064 D4: the two kinds that moved in from Review.
     case 'proposed-change':
-      return <ProposedChangeActions item={item} />;
+      return <ProposedChangeActions item={item} onOpen={onOpen} />;
     case 'gate-review':
-      return <GateReviewAction item={item} />;
+      // There is nothing to decide from a row: the review is read there.
+      return (
+        <OneStepThere
+          href={item.openHref}
+          label="Open review"
+          onOpen={onOpen}
+        />
+      );
     // #2323 S5: an agent asked for a plugin change it cannot make itself.
     // Loaded on demand: the summary stays off the first paint.
     case 'plugin-lifecycle-proposal':
       return ProposalActionsNow ? (
-        <ProposalActionsNow item={item} />
+        <ProposalActionsNow item={item} onOpen={onOpen} />
       ) : (
         <LazyBoundary
           load={loadPluginProposalActions}
-          componentProps={{ item }}
+          componentProps={{ item, onOpen }}
           pending={<SkeletonList count={1} label="Loading plugin proposal" />}
         />
       );
@@ -836,8 +848,10 @@ function pairingApprovalRemedy(
  */
 function ProposedChangeActions({
   item,
+  onOpen,
 }: {
   item: ProposedChangeAttentionItem;
+  onOpen?: () => void;
 }) {
   useDecisionSurface('proposed-change');
   const decision = useProposedChangeDecision(INBOX_DECISION_SURFACE);
@@ -870,43 +884,26 @@ function ProposedChangeActions({
       </WhileAway>
       {/* The diff itself is not in the inbox; deciding blind is not the only
           option offered. */}
-      <a
+      <OneStepThere
         className="button notice-action notice-action--secondary"
         href={item.openHref}
-      >
-        Open in review
-      </a>
+        label="Open in review"
+        onOpen={onOpen}
+      />
       <MutationError error={decision.error} />
     </>
-  );
-}
-
-/**
- * #2064 (D4): a paused gate review's only affordance is to go read it.
- *
- * There is nothing to decide from a row: the Review page makes no mutation
- * for these sessions either, and the continuation endpoint is driven from the
- * review workbench with the reviewer's own resolutions attached. An
- * Approve-shaped button here would claim an authority this surface does not
- * have.
- */
-function GateReviewAction({ item }: { item: GateReviewAttentionItem }) {
-  return (
-    <a
-      className="button notice-action notice-action--secondary"
-      href={item.openHref}
-    >
-      Open review
-    </a>
   );
 }
 
 function ApprovalActions({
   item,
   dismissInMenu = false,
+  denyOnly = false,
 }: {
   item: ApprovalAttentionItem;
   dismissInMenu?: boolean;
+  /** Station can't show the whole request, so nobody can allow it from here. */
+  denyOnly?: boolean;
 }) {
   const recordDecision = useRecordInboxDecision();
   const away = useAway();
@@ -943,13 +940,21 @@ function ApprovalActions({
       record,
     );
   };
+  const actions = (
+    item.source.notificationSource === 'approval-inbox'
+      ? actionsFromApprovalDecisions(item.allowedDecisions)
+      : item.actions
+  ).filter(({ id }) => !denyOnly || id === 'decline');
   return (
     <>
+      {denyOnly && (
+        <p className="attention-item__detail">
+          Station can't show everything it asks for, so it can only be denied
+          here.
+        </p>
+      )}
       <WhileAway away={away} className="notice-actions">
-        {(item.source.notificationSource === 'approval-inbox'
-          ? actionsFromApprovalDecisions(item.allowedDecisions)
-          : item.actions
-        ).map((action) => (
+        {actions.map((action) => (
           <NoticeAction
             key={action.id}
             type="button"
@@ -1378,11 +1383,11 @@ function GateRouteBackDetail({ item }: { item: GateRouteBackAttentionItem }) {
  */
 export function GateReEvaluateAction({
   item,
-  showConsoleLink = true,
+  showRunLink = true,
   authority,
 }: {
   item: GateRouteBackAttentionItem | GateBlockedAttentionItem;
-  showConsoleLink?: boolean;
+  showRunLink?: boolean;
   authority?: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }) {
   const queryClient = useQueryClient();
@@ -1412,7 +1417,9 @@ export function GateReEvaluateAction({
           Re-evaluate
         </NoticeAction>
       </div>
-      {showConsoleLink && <OpenFlowConsoleLink href={item.openHref} />}
+      {showRunLink && (
+        <OneStepThere href={item.openHref} label="Open the run" />
+      )}
       <MutationError error={mutation.error} />
       {mutation.data?.reopened && (
         <div className="attention-item__detail" role="status">
@@ -1438,18 +1445,20 @@ export function GateReEvaluateAction({
  * shows everything that is missing, and an agent's question in its Task. The
  * entry says what it is about and has the one step there.
  */
-function OneStepThere({
+export function OneStepThere({
   href,
   label,
   onOpen,
+  className = 'attention-open-link',
 }: {
   href: string;
   label: string;
   onOpen?: () => void;
+  className?: string;
 }) {
   return (
     <a
-      className="attention-open-link"
+      className={className}
       href={href}
       onClick={(event) => {
         if (!isPlainLeftClick(event)) return;
@@ -1507,17 +1516,6 @@ function OpenSessionLink({
       }}
     >
       {label}
-    </a>
-  );
-}
-
-/** No link while the Flow preview is off: the console would only say so. */
-function OpenFlowConsoleLink({ href }: { href: string }) {
-  const { flow } = useDeveloperFeatures();
-  if (!flow) return null;
-  return (
-    <a className="attention-open-link" href={href}>
-      Open flow console
     </a>
   );
 }

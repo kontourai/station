@@ -9,10 +9,12 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { CLIENT_DOCUMENT_SESSION_ID } from '../../hooks/clientDocumentSession';
 
-/** The records this list shows, by their category: a room mention (#4799), or somebody who joined. */
+/** The records this list shows, by their category: a room mention (#4799),
+ * somebody who joined, or an agent this person is asked to maintain. */
 const FOR_YOU_CATEGORIES: ReadonlySet<string> = new Set([
   'room-mention',
   'member-joined',
+  'agent-offer',
 ]);
 
 /** The same-origin path a record opens, or undefined. */
@@ -42,12 +44,14 @@ export function usePersonMentions() {
     feed.isError &&
     feed.error instanceof StationHttpError &&
     [403, 404].includes(feed.error.status);
-  const mentions = (base && !refused ? (feed.data ?? []) : []).filter(
-    (item) =>
-      FOR_YOU_CATEGORIES.has(item.category) &&
-      item.status === 'delivered' &&
-      !!targetPath(item),
-  );
+  const mentions = (base && !refused ? (feed.data ?? []) : [])
+    .filter(
+      (item) =>
+        FOR_YOU_CATEGORIES.has(item.category) &&
+        item.status === 'delivered' &&
+        !!targetPath(item),
+    )
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const open = (item: Notification) => {
     const path = targetPath(item);
     if (!path || !base?.isCurrent()) return;

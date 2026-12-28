@@ -55,6 +55,7 @@ a.chat-needs__title:hover {
 }
 
 .chat-needs[data-several] > .attention-item {
+  --decision-surface: var(--k-panel);
   padding: var(--k-space-3);
 }
 

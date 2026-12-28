@@ -16,7 +16,12 @@ import {
   runtimeRequestPrincipalMayAccessHttpRoute,
 } from '../../security/runtime-request-security.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
+import {
+  CHAT_COMMANDS_PATH,
+  mayCommandChat,
+} from '../../services/orchestration/chat-command-access.js';
 import type { WorkFollowUp } from '../../services/projects/work-follow-up.js';
+import { tenantExecutionContextForRequest } from '../bootstrap/runtime-tenant-context.js';
 import { isAgentOriginatedRequest } from '../mcp/station-control-caller.js';
 import type { StationControlDispatchScope } from '../mcp/station-control-dispatch-scope.js';
 import { pairingDecisionAuthority } from './pairing-decision-authority.js';
@@ -57,6 +62,8 @@ export interface RuntimeAttentionRouteDependencies {
   stoppedAutomations?: AttentionRouteOptions['viewerStoppedAutomations'];
   /** Read under the Task room's own rules. Absent on a hosted Station. */
   taskQuestions?: AttentionRouteOptions['viewerTaskQuestions'];
+  /** The chats, for whether a person may write in one. */
+  chats?: Parameters<typeof mayCommandChat>[0];
   /** Absent on a hosted Station, which keeps no follow-ups. */
   workFollowUp?: Pick<WorkFollowUp, 'due'>;
   /** When automations last ran, while they don't. Absent on a hosted Station. */
@@ -85,8 +92,35 @@ export function runtimeAttentionRouteOptions(
       return false;
     }
   };
+  const mayPost = (c: Context, path: string) =>
+    runtimeRequestPrincipalMayAccessHttpRoute(c.req.raw, deps.security, {
+      method: 'POST',
+      path,
+    });
+  const { chats } = deps;
   return {
     readAuthorityForRequest: deps.readAuthorityForRequest,
+    viewerMayPost: mayPost,
+    ...(chats
+      ? {
+          viewerMayCommandChat: (c, threadId) => {
+            try {
+              return mayCommandChat(
+                chats,
+                {
+                  mayPostCommands: mayPost(c, CHAT_COMMANDS_PATH),
+                  userId: deps.resolvePrincipal(c).id,
+                  tenant: tenantExecutionContextForRequest(c.req.raw),
+                },
+                threadId,
+              );
+            } catch {
+              // Whoever can't be told who they are is offered nothing.
+              return false;
+            }
+          },
+        }
+      : {}),
     ...(deps.stoppedAutomations
       ? { viewerStoppedAutomations: deps.stoppedAutomations }
       : {}),

@@ -243,13 +243,22 @@ describe('AttentionCard — approval kind', () => {
     expect(link.getAttribute('href')).toBe('/projects/demo?chat=thread-1');
   });
 
-  test('renders no "Open chat" action when metadata does not resolve a session (synthetic notification)', () => {
-    renderCard(baseApproval());
+  // No chat shows the whole of it, so nobody may allow it unseen.
+  test('an approval that belongs to no chat can only be denied, and says why', () => {
+    renderCard(
+      baseApproval({
+        actions: [
+          { id: 'accept', label: 'Allow once' },
+          { id: 'decline', label: 'Deny' },
+        ],
+      }),
+    );
 
     expect(screen.queryByRole('link', { name: 'Open chat' })).toBeNull();
-    // Title/body/actions still render normally.
     expect(screen.getByText('Approval needed')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+    expect(screen.getByText(/it can only be denied here/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Deny' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /allow/i })).toBeNull();
   });
 });
 
@@ -1026,50 +1035,26 @@ describe('AttentionCard — Flow gate cards and the device Flow preview', () => 
     ).toBeTruthy();
   });
 
-  test.each(cases)(
-    '$item.kind: with the Flow preview off, offers no flow console link but keeps the card and its action',
-    ({ item, action }) => {
-      // Developer tools on but the Flow switch off: still off on this device.
-      deviceSettingsStore.set('developerToolsEnabled', true);
-      deviceSettingsStore.set('experimentalFlowEnabled', false);
+  // The run says why it stopped, and its page opens whatever this device shows.
+  test.each(
+    cases.flatMap((row) =>
+      [true, false].map((preview) => ({ ...row, preview })),
+    ),
+  )(
+    '$item.kind leads to its run and keeps its action (Flow preview $preview)',
+    ({ item, action, preview }) => {
+      deviceSettingsStore.set('developerToolsEnabled', preview);
+      deviceSettingsStore.set('experimentalFlowEnabled', preview);
       renderCard(item);
 
-      expect(
-        screen.queryByRole('link', { name: 'Open flow console' }),
-      ).toBeNull();
+      const link = screen.getByRole('link', { name: 'Open the run' });
+      expect(link.getAttribute('href')).toBe(FLOW_HREF);
       expect(screen.getByText(item.title)).toBeTruthy();
       expect(screen.getByRole('button', { name: action })).toBeTruthy();
       if (item.kind === 'gate-route-back')
         expect(
           screen.getByText('Routes back to implement. Attempt 2 of 3.'),
         ).toBeTruthy();
-    },
-  );
-
-  test.each(cases)(
-    '$item.kind: with Developer tools off, offers no flow console link',
-    ({ item, action }) => {
-      deviceSettingsStore.set('developerToolsEnabled', false);
-      deviceSettingsStore.set('experimentalFlowEnabled', true);
-      renderCard(item);
-
-      expect(
-        screen.queryByRole('link', { name: 'Open flow console' }),
-      ).toBeNull();
-      expect(screen.getByRole('button', { name: action })).toBeTruthy();
-    },
-  );
-
-  test.each(cases)(
-    '$item.kind: with the Flow preview on, links to the run console',
-    ({ item, action }) => {
-      deviceSettingsStore.set('developerToolsEnabled', true);
-      deviceSettingsStore.set('experimentalFlowEnabled', true);
-      renderCard(item);
-
-      const link = screen.getByRole('link', { name: 'Open flow console' });
-      expect(link.getAttribute('href')).toBe(FLOW_HREF);
-      expect(screen.getByRole('button', { name: action })).toBeTruthy();
     },
   );
 

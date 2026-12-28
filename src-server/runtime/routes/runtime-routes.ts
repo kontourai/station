@@ -1060,6 +1060,7 @@ import { actionOperationActorForRequest } from '../../services/operations/action
 import type { ActionOperationService } from '../../services/operations/action-operation-service.js';
 import { attachedSessionsOutsideProjectsEnabled } from '../../services/orchestration/attached-session-follow-service.js';
 import { AttachmentStagingService } from '../../services/orchestration/attachment-staging-service.js';
+import { CHAT_COMMANDS_PATH } from '../../services/orchestration/chat-command-access.js';
 import { ChatsLeftInIndex } from '../../services/orchestration/chats-left-in-index.js';
 import { recoverCompletedTaskDispatches } from '../../services/orchestration/completed-task-dispatch-recovery.js';
 import {
@@ -10503,7 +10504,7 @@ export function configureRuntimeRoutes(
         runtimeRequestPrincipalMayAccessHttpRoute(
           request,
           context.environmentSecurityService,
-          { method: 'POST', path: '/api/orchestration/commands' },
+          { method: 'POST', path: CHAT_COMMANDS_PATH },
         ),
       mayRequestMemoryContinuation: (request, id) =>
         runtimeRequestPrincipalMayAccessHttpRoute(
@@ -18585,6 +18586,7 @@ export function configureRuntimeRoutes(
         resolvePrincipal: resolveOrchestrationRequestPrincipal,
         security: context.environmentSecurityService,
         stationControlDispatchScope,
+        chats: context.orchestrationService,
         pullRequestFeedback,
         taskQuestions: async (c) =>
           projectTaskRoomRuntime && !isHostedTenantExecutionRequired()

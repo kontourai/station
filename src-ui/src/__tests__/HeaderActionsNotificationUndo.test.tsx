@@ -50,6 +50,7 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   useAttentionQuery: () => ({ data: attention, isLoading: false }),
   useSchedulerJobs: () => ({ data: [], isPending: false, isLoading: false }),
   useDevicePresentation: () => undefined,
+  usePersonNotificationsQuery: () => ({ data: [], isSuccess: true }),
   useFeaturePreviewsQuery: () => ({ data: snoozePreviews }),
   useSnoozeAttentionItemMutation: () => ({
     mutate: snoozeAttention,

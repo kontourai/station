@@ -1,7 +1,6 @@
 import type { PullRequestFeedbackAttentionItem } from '@kontourai/station-contracts/attention';
 import { type ReactNode } from 'react';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
-import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 import { useMaySignInEngine } from '../../hooks/useMaySignInEngine';
 import { explainSessionFailure, isFlowGateKind } from '../../utils/attention';
 import { navigateToAttentionTarget } from '../../utils/attentionOpen';
@@ -56,7 +55,6 @@ export function InboxUpdateRows({
   const context = useInboxContext();
   const snooze = useInboxSnooze();
   const authority = inbox.authority;
-  const { flow } = useDeveloperFeatures();
   if (!authority?.isCurrent()) return null;
   return rows.map((row) => {
     const key = completion.key(row);
@@ -124,23 +122,9 @@ export function InboxUpdateRows({
     }
     const canReevaluate =
       item.kind === 'gate-route-back' || item.kind === 'gate-blocked';
-    if (canReevaluate && flow) {
-      menuItems.unshift({
-        id: 'open-flow',
-        label: 'Open flow console',
-        onSelect: () => {
-          if (!authority.isCurrent()) return;
-          navigateToAttentionTarget(item.openHref);
-          onOpen?.();
-        },
-      });
-    }
     const failure =
       item.kind === 'session-failed' ? explainSessionFailure(item) : undefined;
-    const chat =
-      'openHref' in item && (flow || !isFlowGateKind(item.kind))
-        ? item.openHref
-        : undefined;
+    const chat = 'openHref' in item ? item.openHref : undefined;
     const action = chat
       ? {
           href: chat,
@@ -152,7 +136,7 @@ export function InboxUpdateRows({
                 : 'environmentKind' in item && item.environmentKind === 'peer'
                   ? 'Open task'
                   : isFlowGateKind(item.kind)
-                    ? 'Open run'
+                    ? 'Open the run'
                     : 'Open chat',
         }
       : undefined;
@@ -175,11 +159,19 @@ export function InboxUpdateRows({
         updatedAt={item.updatedAt}
         openAction={
           canReevaluate ? (
-            <GateReEvaluateAction
-              item={item}
-              showConsoleLink={false}
-              authority={authority}
-            />
+            <>
+              <GateReEvaluateAction
+                item={item}
+                showRunLink={false}
+                authority={authority}
+              />
+              <UpdateLink
+                href={item.openHref}
+                label="Open the run"
+                authority={authority}
+                onOpen={onOpen}
+              />
+            </>
           ) : failure?.recovery === 'providers' ? (
             <ProviderAmbiguityRecovery
               target="active-station"

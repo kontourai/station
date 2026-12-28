@@ -245,6 +245,7 @@ import {
   AttachmentStageError,
   type AttachmentTurnBinding,
 } from '../../services/orchestration/attachment-staging-service.js';
+import { mayCommandChat } from '../../services/orchestration/chat-command-access.js';
 import {
   ConversationDeletedError,
   ConversationDeletionRefusedError,
@@ -3095,10 +3096,10 @@ export function createOrchestrationRoutes(
       deps.mayRespondToInputRequest?.(request) !== true
     )
       return false;
-    const { userId, tenant } = mutationIdentity(c);
-    return (
-      orchestrationService.canUserMutateSession(threadId, userId, tenant) &&
-      !orchestrationService.isReadOnlyAttachedSession(threadId)
+    return mayCommandChat(
+      orchestrationService,
+      { mayPostCommands: true, ...mutationIdentity(c) },
+      threadId,
     );
   };
   const projectEventsFor = (c: Context) => {

@@ -122,6 +122,7 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   useOrchestrationSessionsQuery: () => ({ data: [], isSuccess: true }),
   useDevicePresentation: () => undefined,
   useFeaturePreviewsQuery: () => ({ data: [] }),
+  usePersonNotificationsQuery: () => ({ data: [], isSuccess: true }),
   // Read at once: the bell holds its rows still from then on.
   useSchedulerJobs: () => ({
     data: jobsLoading ? undefined : jobs,

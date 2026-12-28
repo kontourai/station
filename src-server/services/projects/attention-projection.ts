@@ -96,6 +96,7 @@ import {
 } from '../flow/stopped-flow-runs.js';
 import { resolveNotificationOpenHref } from '../notifications/notification-deep-link.js';
 import type { NotificationService } from '../notifications/notification-service.js';
+import { CHAT_COMMANDS_PATH } from '../orchestration/chat-command-access.js';
 import {
   type ConversationAcknowledgementStore,
   conversationAcknowledgementKey,
@@ -695,6 +696,13 @@ export class AttentionProjectionService {
       taskQuestions?: () => Promise<readonly OpenTaskQuestion[]>;
       /** When automations last ran, while they don't and the caller can help. */
       automationsStandStillSince?: () => string | undefined;
+      /**
+       * Whether the caller may answer, allow or continue in this chat: the
+       * chat routes' own rule. Absent means nobody asked, and claims nothing.
+       */
+      mayCommandChat?: (threadId: string) => boolean;
+      /** Whether the caller's request may POST to this path at all. */
+      mayPost?: (path: string) => boolean;
     },
   ): Promise<AttentionProjection> {
     const readAuthority = authority ?? this.defaultReadAuthority();
@@ -935,6 +943,9 @@ export class AttentionProjectionService {
           ? { acknowledgedAt: version }
           : {}),
         ...(snoozedUntil ? { snoozedUntil } : {}),
+        ...(viewer && viewerMayAct(item, viewer) === false
+          ? { viewerCanAct: false as const }
+          : {}),
       };
     });
     const items = markRestarts(decorated).sort(compareAttentionItems);
@@ -2549,6 +2560,56 @@ export function buildSessionFailedItem(
       ? { failure: session.terminalFailure }
       : {}),
   };
+}
+
+/**
+ * Whether this reader can do what the item asks for. A kind whose routes have
+ * their own rule was judged by it when the item was built; what belongs to a
+ * chat goes by the chat's one rule. Undefined claims nothing: the item is sent
+ * only to those who can act on it, or nobody asked.
+ */
+function viewerMayAct(
+  item: AttentionItem,
+  viewer: {
+    mayDecidePairingRequests?: boolean;
+    mayChangePullRequestFeedback?: unknown;
+    mayCommandChat?: (threadId: string) => boolean;
+    mayPost?: (path: string) => boolean;
+  },
+): boolean | undefined {
+  switch (item.kind) {
+    case 'device-pairing':
+      return viewer.mayDecidePairingRequests === undefined
+        ? undefined
+        : item.viewerCanDecide;
+    case 'pull-request-feedback':
+      return viewer.mayChangePullRequestFeedback
+        ? item.viewerMayChange
+        : undefined;
+    case 'proposed-change':
+      return viewer.mayPost?.(
+        `/api/proposed-changes/${encodeURIComponent(item.source.proposedChangeId)}/approve`,
+      );
+    case 'gate-review':
+      return viewer.mayPost?.(
+        `/api/projects/${encodeURIComponent(item.source.projectSlug)}/flow/runs/run/reviews/continue`,
+      );
+    case 'approval':
+    case 'needs_input':
+    case 'review_pending':
+    case 'session-failed':
+    case 'gate-blocked':
+      // The engine's sign-in, and sent only to whoever can do that.
+      if (item.kind === 'session-failed' && item.signInNeeded) return undefined;
+      // Another Station's request has the rule of the route that answers it.
+      if ('viewerCanRespond' in item && item.viewerCanRespond !== undefined)
+        return item.viewerCanRespond;
+      return item.sessionId
+        ? viewer.mayCommandChat?.(item.sessionId)
+        : viewer.mayPost?.(CHAT_COMMANDS_PATH);
+    default:
+      return undefined;
+  }
 }
 
 /**

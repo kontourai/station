@@ -767,7 +767,15 @@ decision or answer a question bound to the paired
 Station's request and event. When the required access or request details
 are missing, the card directs you to the paired Station. The header
 badge is the number of entries under **Needs you**, which also counts chats
-and automations that failed.
+and automations that failed. It counts an entry only for someone who can act on
+it. Someone who may only read a chat sees in the chat list that it is waiting,
+without a number.
+A request that belongs to no chat, such as one from an app's panel, can only be
+denied from the Inbox, because Station can't show everything it asks for.
+
+**For you** lists what others sent: a mention, somebody who joined a Project, or
+an agent you are asked to maintain. The bell shows the newest three. A dot on
+the bell without a number means that one of them is new.
 In a chat, **Needs approval · Review** goes to the request's card. If the chat
 can't show that card, it opens the request's row in the Inbox. If the request
 isn't waiting there, the Inbox says so in one sentence above the list.

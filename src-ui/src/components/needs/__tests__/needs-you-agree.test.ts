@@ -53,6 +53,16 @@ test.each<[string, AttentionItem[], UnsentMessage[], number]>([
     1,
   ],
   [
+    'a question, an approval and cut-off work of chats the person may only read',
+    [
+      entry('needs_input', 'menu', { viewerCanAct: false }),
+      entry('approval', 'bread', { viewerCanAct: false }),
+      { ...cutOff('later'), viewerCanAct: false },
+    ],
+    [],
+    0,
+  ],
+  [
     'a question put off, its message not',
     [entry('needs_input', 'menu', { snoozedUntil: 'x' })],
     [unsent('menu')],
