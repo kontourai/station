@@ -5201,10 +5201,21 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
        4px the clip margin lends to the focus ring. */
     row-gap: 8px;
     flex: 1 1 0;
-    min-width: 22px;
+    /* The logo keeps its place before the page's name. Only in the narrowest
+       windows may it go, whole like the wordmark, where "Offline" and a full
+       Inbox badge would push the last button off the screen. */
+    min-width: clamp(0px, calc((100vw - 319px) * 999), 22px);
     max-width: max-content;
     height: 22px;
     overflow: hidden;
+  }
+  /* Starts the line, so that the logo can wrap out of it. */
+  .app-toolbar__lockup::before {
+    content: "";
+    flex: none;
+    width: 0;
+    height: 22px;
+    margin-inline-end: -10px;
   }
 
   /* Where supported, clip with a margin so the 2px + 2px focus ring of the home

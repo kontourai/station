@@ -255,7 +255,7 @@ const NEWS_STATES: ReadonlyArray<{
   {
     id: 'needs-repair (identity mismatch)',
     modifier: 'app-toolbar__conn--needs-repair',
-    accessibleName: `${STATION_NAME}, Station changed, Station menu`,
+    accessibleName: `${STATION_NAME}, Station changed, needs a look, Station menu`,
     said: null,
     // The REAL handshake, with only the identity field removed, so every other
     // check in `probeServerConnection` passes on the server's own live answer
@@ -700,10 +700,11 @@ function assertToolbarPreconditions(
       measurement.homeLinks,
       `exactly one home link\n${context}`,
     ).toHaveLength(1);
-    expect(
-      measurement.controls.map((control) => control.key),
-      context,
-    ).toContain(`${brand.text} home`);
+    // The logo is there whole, or in the narrowest windows not at all.
+    const keys = measurement.controls.map((control) => control.key);
+    if (brand.lockupRect.width >= 22 || measurement.viewportWidth >= 320)
+      expect(keys, context).toContain(`${brand.text} home`);
+    else expect(keys, context).not.toContain(`${brand.text} home`);
     expect(measurement.brandTabIndex, context).toBeNull();
     expect(measurement.brandAriaHidden, context).toBe('true');
   }
