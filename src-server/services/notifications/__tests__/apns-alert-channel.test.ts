@@ -22,12 +22,19 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { wireNotificationDelivery } from '../../../runtime/routes/notification-delivery-wiring.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { DevicePairingService } from '../../ssh/device-pairing-service.js';
-import { resolvePushGatewayConfig } from '../agent-activity-publisher.js';
+import {
+  resolvePushGatewayConfig,
+  wireAgentActivityPublisher,
+} from '../agent-activity-publisher.js';
 import {
   ApnsAlertChannel,
   apnsAlertCollapseId,
   composeApnsAlertPlaintext,
 } from '../delivery/apns-alert-channel.js';
+import {
+  getsNotificationPushes,
+  NativePushIosRegistrationStore,
+} from '../native-push-registration-store.js';
 import { PushSigningKeyStore } from '../push-signing-key-store.js';
 
 // Loaded by path at run time, as push-gateway-apns-contract.test.ts does:
@@ -102,6 +109,7 @@ function open(sealed: string, payloadKey: string, aad: string): unknown {
 async function harness(
   options: {
     alertToken?: string | null;
+    alertsOnly?: boolean;
     appleReply?: (nth: number) => Response;
     /** What Station holds of the record when an alert is tried again. */
     current?: () => Notification | undefined;
@@ -142,7 +150,7 @@ async function harness(
   const registration = pairing.setNativePush(
     deviceId,
     {
-      token: PUSH_TO_START,
+      ...(options.alertsOnly ? {} : { token: PUSH_TO_START }),
       packageName: 'io.kontourai.station',
       platform: 'ios',
       apnsEnvironment: 'production',
@@ -165,6 +173,15 @@ async function harness(
           ? new TextDecoder().decode(init.body)
           : String(init?.body ?? ''),
     });
+    if (String(input).includes('api-manage-broadcast')) {
+      if (init?.method === 'DELETE') return new Response(null, { status: 204 });
+      return new Response(null, {
+        status: 201,
+        headers: {
+          'apns-channel-id': Buffer.from('test-channel').toString('base64'),
+        },
+      });
+    }
     return (
       options.appleReply?.(appleCalls.length) ??
       new Response(null, { status: 200 })
@@ -250,6 +267,42 @@ async function harness(
     webPushSend,
     warn,
     iosRecord,
+    reopen: () =>
+      new NativePushIosRegistrationStore(homeDir).list().get(deviceId),
+    async startCard() {
+      const publisher = wireAgentActivityPublisher({
+        eventBus,
+        devicePairing: new DevicePairingService({
+          homeDir,
+          environmentId: ENVIRONMENT_ID,
+        }),
+        signingKey: keys,
+        sessionReaderFor: () => ({
+          principalId: 'reader',
+          listSessions: async () => [
+            {
+              sessionId: 's1',
+              lifecycleState: 'running',
+              status: 'running',
+              isLoaded: true,
+              entry: { key: 'started', at: NOW - 1000 },
+            },
+          ],
+        }),
+        gateway: GATEWAY,
+        getsNotificationPushes,
+        logger: { warn },
+        fetchImpl: stationFetch as unknown as typeof fetch,
+        now: () => NOW,
+        windowMs: 1,
+      });
+      try {
+        publisher.requestFlush();
+        await publisher.drain();
+      } finally {
+        await publisher.stop();
+      }
+    },
     /** Emits, then waits until the gateway has answered `exchanges` sends. */
     async emit(notification: Notification, exchangesAfter: number) {
       eventBus.emit(
@@ -604,7 +657,7 @@ describe('ApnsAlertChannel through the delivery router and the real gateway', ()
     await settle();
     expect(h.appleCalls).toHaveLength(3);
     expect(h.slept).toEqual([5_000, 15_000]);
-    // One notification to the phone, however often it was sent.
+    // Every attempt for this notification uses the same collapse ID.
     expect(
       new Set(h.appleCalls.map((call) => call.headers['apns-collapse-id']))
         .size,
@@ -647,6 +700,101 @@ describe('ApnsAlertChannel through the delivery router and the real gateway', ()
     await settle();
     expect(h.appleCalls).toHaveLength(1);
   });
+
+  test('a 410 for an alerts-only phone removes its registration on disk', async () => {
+    const h = await harness({
+      alertsOnly: true,
+      appleReply: () =>
+        Response.json({ reason: 'Unregistered' }, { status: 410 }),
+    });
+    expect(h.reopen()?.alertToken).toBe(ALERT_TOKEN);
+    await h.emit(approval(), 1);
+    expect(h.exchanges).toEqual([
+      { status: 410, answer: { result: 'unregistered' } },
+    ]);
+    expect(h.reopen()).toBeUndefined();
+    expect(h.pairing.nativePushRegistrationId(h.deviceId)).toBeNull();
+  });
+
+  test('after a failed alert the surviving token still starts a card', async () => {
+    const h = await harness({
+      appleReply: (nth) =>
+        nth === 1
+          ? Response.json({ reason: 'Unregistered' }, { status: 410 })
+          : new Response(null, { status: 200 }),
+    });
+    await h.emit(approval(), 1);
+    expect(h.reopen()).not.toHaveProperty('alertToken');
+    await h.startCard();
+    expect(h.exchanges.map((x) => x.status)).toEqual([410, 200]);
+    expect(h.reopen()).toMatchObject({
+      registrationId: h.registration.registrationId,
+      token: PUSH_TO_START,
+      activity: { channelId: expect.any(String) },
+    });
+  });
+
+  test('after a failed card start the surviving token still delivers an alert', async () => {
+    const h = await harness({
+      appleReply: (nth) =>
+        nth === 2
+          ? Response.json({ reason: 'Unregistered' }, { status: 410 })
+          : new Response(null, { status: 200 }),
+    });
+    await h.startCard();
+    expect(h.exchanges).toEqual([
+      { status: 410, answer: { result: 'unregistered' } },
+    ]);
+    expect(h.reopen()).not.toHaveProperty('token');
+    expect(h.reopen()).toMatchObject({
+      registrationId: h.registration.registrationId,
+      payloadKey: h.registration.payloadKey,
+      alertToken: ALERT_TOKEN,
+    });
+    await h.emit(approval(), 2);
+    expect(h.exchanges[1]).toEqual({ status: 200, answer: { result: 'sent' } });
+    expect(h.appleCalls.at(-1)?.url).toContain(`/3/device/${ALERT_TOKEN}`);
+  });
+
+  test.each(['alert', 'card'])(
+    'a delayed %s 410 cannot remove a new registration reusing the same token',
+    async (kind) => {
+      let replace: () => void;
+      const h = await harness({
+        appleReply: () => {
+          replace();
+          return Response.json({ reason: 'Unregistered' }, { status: 410 });
+        },
+      });
+      let replacementId: string | undefined;
+      replace = () => {
+        h.pairing.clearNativePush(h.deviceId);
+        replacementId = h.pairing.setNativePush(
+          h.deviceId,
+          {
+            platform: 'ios',
+            packageName: 'io.kontourai.station',
+            apnsEnvironment: 'production',
+            token: PUSH_TO_START,
+            alertToken: ALERT_TOKEN,
+          },
+          h.registration.stationKey,
+        ).registrationId;
+      };
+      if (kind === 'card') await h.startCard();
+      else await h.emit(approval(), 1);
+      expect(h.exchanges).toEqual([
+        { status: 410, answer: { result: 'unregistered' } },
+      ]);
+      expect(replacementId).toBeDefined();
+      expect(replacementId).not.toBe(h.registration.registrationId);
+      expect(h.reopen()).toMatchObject({
+        registrationId: replacementId,
+        token: PUSH_TO_START,
+        alertToken: ALERT_TOKEN,
+      });
+    },
+  );
 
   test('a phone re-registered with a new alert token keeps it after a 410 for the old one', async () => {
     const h = await harness();
@@ -709,7 +857,7 @@ describe('ApnsAlertChannel through the delivery router and the real gateway', ()
           ],
           unreadable: [],
         }),
-        clearNativePushAlertToken: vi.fn(),
+        clearNativePushIosToken: vi.fn(),
         environmentId: () => ENVIRONMENT_ID,
       },
       signingKey: h.keys,

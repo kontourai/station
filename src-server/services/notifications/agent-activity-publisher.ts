@@ -39,7 +39,8 @@
  * `/v1/apns/channels` (queued in the registration file, so a restart still
  * deletes it). Coalescing, the per-phone send interval, backoff, alert
  * bookkeeping and the per-principal read are shared with Android. A 410
- * `unregistered` clears the registration; a 410 `channel-gone` or 403
+ * `unregistered` clears the push-to-start token but preserves any alert
+ * token. A 410 `channel-gone` or 403
  * `channel-unauthorized` forgets the activity, and the next flush starts a
  * new one.
  */
@@ -517,6 +518,11 @@ export interface AgentActivityDevicePairing {
     registration: NativePushRegistration;
   }>;
   clearNativePush(deviceId: string, expectedToken?: string): unknown;
+  clearNativePushIosToken(
+    deviceId: string,
+    sent: NativePushIosRegistration,
+    field: 'token' | 'alertToken',
+  ): unknown;
   recordNativePushAlerts(
     deviceId: string,
     registrationId: string,
@@ -1318,20 +1324,6 @@ export function wireAgentActivityPublisher(
     }
   }
 
-  function clearDeadRegistration(
-    deviceId: string,
-    registration: NativePushRegistration,
-  ) {
-    devices.delete(deviceId);
-    try {
-      devicePairing.clearNativePush(deviceId, registration.token);
-    } catch (error) {
-      logger.warn('agent-activity: failed to clear a dead registration', {
-        error: errorMessage(error),
-      });
-    }
-  }
-
   /** False when the registration is gone or was re-registered. */
   function persistLiveActivity(
     deviceId: string,
@@ -1482,11 +1474,22 @@ export function wireAgentActivityPublisher(
         key,
       );
       if (outcome === 'unregistered') {
-        // At a start the gateway has already deleted the channel it made.
-        // Clearing the registration retires whatever else it still held (a
-        // live activity, channels queued by a rollover's end) into a
-        // tombstone, which this flush drains.
-        clearDeadRegistration(deviceId, registration);
+        // Only a start addresses the phone token. The gateway has already
+        // deleted the channel it made. Ordinary alerts use a different token.
+        if (step.event === 'start' && registration.token !== undefined) {
+          devices.delete(deviceId);
+          try {
+            devicePairing.clearNativePushIosToken(
+              deviceId,
+              registration,
+              'token',
+            );
+          } catch {
+            logger.warn(
+              'agent-activity: could not clear a rejected Live Activity token',
+            );
+          }
+        } else backOff(state, at);
         return;
       }
       if (outcome === 'channel-gone' && step.event !== 'start') {
@@ -1880,7 +1883,17 @@ export function wireAgentActivityPublisher(
         // channel. Not recoverable here without the previous key.
         devices.delete(deviceId);
         try {
-          devicePairing.clearNativePush(deviceId, registration.token);
+          // Passing undefined to clearNativePush would remove any replacement.
+          if (
+            registration.platform === 'ios' &&
+            registration.token === undefined
+          )
+            devicePairing.clearNativePushIosToken(
+              deviceId,
+              registration,
+              'alertToken',
+            );
+          else devicePairing.clearNativePush(deviceId, registration.token);
         } catch {}
         continue;
       }

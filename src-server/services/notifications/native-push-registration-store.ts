@@ -648,7 +648,16 @@ class RegistrationFileStore<R extends NativePushRegistration, Q> {
    * make every card in flight during a rotation unreadable.
    */
   upsert(deviceId: string, request: Q, stationKey: string, now: number): R {
-    const registrations = this.read();
+    return this.save(this.read(), deviceId, request, stationKey, now);
+  }
+
+  protected save(
+    registrations: Map<string, R>,
+    deviceId: string,
+    request: Q,
+    stationKey: string,
+    now: number,
+  ): R {
     const existing = registrations.get(deviceId);
     const registration = this.#spec.build(
       request,
@@ -710,6 +719,14 @@ class RegistrationFileStore<R extends NativePushRegistration, Q> {
       (expectedToken !== undefined && current.token !== expectedToken)
     )
       return false;
+    return this.remove(registrations, deviceId, current);
+  }
+
+  protected remove(
+    registrations: Map<string, R>,
+    deviceId: string,
+    current: R,
+  ): boolean {
     const { tombstones } = this.readAll();
     registrations.delete(deviceId);
     this.writeAll(registrations, [...tombstones, ...this.#retired([current])]);
@@ -835,19 +852,38 @@ export class NativePushIosRegistrationStore extends RegistrationFileStore<
     );
   }
 
-  /**
-   * Drops a registration's alert token after APNs said it no longer reaches
-   * the app, leaving its Live Activity alone. Only while `expectedAlertToken`
-   * is still the stored one: a phone that re-registered with a fresh token
-   * meanwhile keeps it. Returns whether it dropped one.
-   */
-  clearAlertToken(deviceId: string, expectedAlertToken: string): boolean {
+  /** A late APNs response must match both the registration and the token sent. */
+  clearToken(
+    deviceId: string,
+    sent: NativePushIosRegistration,
+    field: 'token' | 'alertToken',
+  ): boolean {
     const registrations = this.read();
     const current = registrations.get(deviceId);
-    if (!current || current.alertToken !== expectedAlertToken) return false;
-    const { alertToken: _dropped, ...rest } = current;
-    registrations.set(deviceId, rest);
-    this.write(registrations);
+    if (
+      !current ||
+      current.registrationId !== sent.registrationId ||
+      current.stationKey !== sent.stationKey ||
+      current.packageName !== sent.packageName ||
+      current.apnsEnvironment !== sent.apnsEnvironment ||
+      sent[field] === undefined ||
+      current[field] !== sent[field]
+    )
+      return false;
+    const next = { ...current };
+    delete next[field];
+    if (!next.token && !next.alertToken)
+      return this.remove(registrations, deviceId, current);
+
+    // Use the same transition as a phone switching off Live Activities.
+    // It preserves the alert key and queues any old channel for deletion.
+    this.save(
+      registrations,
+      deviceId,
+      next,
+      current.stationKey,
+      current.updatedAt,
+    );
     return true;
   }
 
@@ -925,6 +961,9 @@ export class NativePushIosRegistrationStore extends RegistrationFileStore<
     const registrations = this.read();
     const current = registrations.get(deviceId);
     if (!current || current.registrationId !== registrationId) return undefined;
+    // Live Activities may have been switched off while a start was in flight.
+    // Decline that start so the publisher ends it and releases its channel.
+    if (update.activity && current.token === undefined) return undefined;
     if (
       update.expectedRunId !== undefined &&
       current.activity?.runId !== update.expectedRunId

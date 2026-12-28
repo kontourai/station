@@ -39,8 +39,8 @@
  * - Info-level notifications are not carried either: fixed text for them
  *   would say nothing, and the policy's per-surface `minUrgency` still
  *   applies to the rest.
- * - A 410 `unregistered` drops the alert token only (the registration and
- *   its Live Activity stay), and only while it is still the token sent to.
+ * - A 410 `unregistered` drops the matching alert token. A phone with
+ *   a Live Activity token keeps its registration and its card.
  *   Never throws: every failure is caught and logged without the token.
  * - An attention or failed alert the gateway could not take now is tried
  *   again up to {@link MAX_RETRIES} times over some minutes, each time only
@@ -124,9 +124,10 @@ export interface ApnsAlertDevicePairing {
     }>;
     unreadable: Array<{ platform: 'android' | 'ios'; error: unknown }>;
   };
-  clearNativePushAlertToken(
+  clearNativePushIosToken(
     deviceId: string,
-    expectedAlertToken: string,
+    sent: NativePushIosRegistration,
+    field: 'token' | 'alertToken',
   ): unknown;
   environmentId(): string;
 }
@@ -312,13 +313,13 @@ export class ApnsAlertChannel implements DeliveryChannel {
       });
       return { ref, result: 'rejected' };
     }
-    return this.#send(ref, request, registration.alertToken, key);
+    return this.#send(ref, request, registration, key);
   }
 
   async #send(
     deviceId: string,
     request: ApnsAlertGatewayRequest,
-    alertToken: string,
+    registration: IosWithAlert,
     key: PushSigningKey,
   ): Promise<DeliveryOutcome> {
     const bytes = Buffer.from(JSON.stringify(request), 'utf8');
@@ -353,16 +354,16 @@ export class ApnsAlertChannel implements DeliveryChannel {
     });
     if (status === 410 && result === 'unregistered') {
       try {
-        this.#options.devicePairing.clearNativePushAlertToken(
+        this.#options.devicePairing.clearNativePushIosToken(
           deviceId,
-          alertToken,
+          registration,
+          'alertToken',
         );
-      } catch (error) {
-        this.#options.logger.warn('apns-alert: failed to drop a dead token', {
-          error: errorMessage(error),
-        });
+      } catch {
+        this.#options.logger.warn('apns-alert: failed to drop a dead token');
       }
-      this.#registrations.delete(deviceId);
+      if (this.#registrations.get(deviceId) === registration)
+        this.#registrations.delete(deviceId);
       return { ref: deviceId, result: 'gone' };
     }
     // A 410 naming nothing is not guessed at; 401 can be transient.

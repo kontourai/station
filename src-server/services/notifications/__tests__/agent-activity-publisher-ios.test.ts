@@ -1125,6 +1125,45 @@ describe('agent-activity publisher: iOS review regressions', () => {
     await h.publisher.stop();
   });
 
+  test('turning the card off during a start ends that activity and keeps alerts', async () => {
+    const alertToken = 'cd'.repeat(32);
+    const h = harness({
+      answer: (call) => {
+        if (call.body.event === 'start') {
+          h.pairing.setNativePush(
+            deviceId,
+            {
+              platform: 'ios',
+              packageName: 'io.kontourai.station',
+              apnsEnvironment: 'production',
+              alertToken,
+            },
+            registration.stationKey,
+          );
+        }
+        return undefined;
+      },
+    });
+    const { deviceId, registration } = await h.registerIos(
+      'phone',
+      IOS_TOKEN,
+      alertToken,
+    );
+    await h.change([row('s1', 'running', START - 1000)]);
+    expect(h.iosCalls().map(kind)).toEqual(['start', 'end', 'delete']);
+    expect(h.channels.size).toBe(0);
+    const stored = new NativePushIosRegistrationStore(h.homeDir)
+      .list()
+      .get(deviceId);
+    expect(stored).toMatchObject({
+      registrationId: registration.registrationId,
+      alertToken,
+    });
+    expect(stored).not.toHaveProperty('activity');
+    expect(stored).not.toHaveProperty('token');
+    await h.publisher.stop();
+  });
+
   test('revoked while its start is in flight: the activity that start made is still ended and its channel deleted', async () => {
     let deviceId = '';
     let revoked = false;
