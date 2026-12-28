@@ -554,7 +554,8 @@ describe.each([
               body: 'The report fixture did not respond.',
             }),
           );
-          expect(shared.needsYouCount).toBe(0);
+          // A failed chat needs whoever has it in their list, until they open it.
+          expect(shared.needsYouCount).toBe(1);
           expect((await read('outside-reader')).items).toEqual([]);
 
           await scheduler.addJob({
