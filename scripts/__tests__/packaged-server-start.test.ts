@@ -11,6 +11,7 @@ import { describe, expect, test } from 'vitest';
 import { parse } from 'yaml';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs';
 import { startPackagedServer } from '../packaged-server-start.mjs';
+import { evaluateIf } from './helpers/github-if.js';
 
 const makeTempDir = trackTempDirs();
 
@@ -154,16 +155,55 @@ describe('the Nightly reports it and holds nothing back', () => {
       expect(value).toContain(`jobs.${mac}.outputs.server_start`);
   });
 
-  test.each(['desktop-server-start', 'desktop-app-start'])(
-    '%s also runs on a night when a later Mac took over',
-    (id) => {
-      const job = workflow('nightly.yml').jobs[id];
-      expect(job.needs).toContain('native-reservation');
-      expect(job.if).toContain(
-        "|| needs['native-reservation'].outputs.stage == 'recovered')",
-      );
-    },
-  );
+  const reports = ['desktop-server-start', 'desktop-app-start'];
+
+  test.each(reports)('%s runs only when every native build is there', (id) => {
+    const { if: condition } = workflow('nightly.yml').jobs[id];
+    const runs = (result: string, build: string, stage: string) =>
+      evaluateIf(condition, {
+        needs: {
+          'test-gate': { result: 'success', outputs: {} },
+          'native-stage': { result, outputs: { build } },
+          'native-reservation': { result: 'success', outputs: { stage } },
+        },
+      });
+    expect(runs('success', 'true', 'ready')).toBe(true);
+    // A later Mac took over, and GitHub lost what the stage reported.
+    for (const result of ['', 'abandoned', 'cancelled', 'failure'])
+      expect(runs(result, '', 'recovered')).toBe(true);
+    // Nothing to build, no Mac at all, or a lost build that gets its retry:
+    // a red report there would take the retry away (`nightly-retry.mjs`).
+    expect(runs('success', '', '')).toBe(false);
+    for (const stage of ['no-mac', 'incomplete', 'unverified', 'ios', ''])
+      expect(runs('failure', '', stage)).toBe(false);
+  });
+
+  test('a red report holds nothing back and can publish nothing', () => {
+    const { jobs } = workflow('nightly.yml');
+    const waitsFor = (id: string, seen = new Set<string>()) => {
+      for (const needed of [jobs[id].needs ?? []].flat())
+        if (!seen.has(needed)) waitsFor(needed, seen.add(needed));
+      return seen;
+    };
+    for (const id of Object.keys(jobs))
+      if (id !== 'retry')
+        for (const report of reports)
+          expect([...waitsFor(id)], id).not.toContain(report);
+    // Nothing waits for the retry decision either.
+    expect(
+      Object.keys(jobs).filter((id) => waitsFor(id).has('retry')),
+    ).toEqual([]);
+    expect(jobs['desktop-server-start'].permissions).toEqual({});
+    expect(jobs['desktop-app-start'].permissions).toEqual({ contents: 'read' });
+    for (const id of reports) {
+      expect(jobs[id].environment).toBeUndefined();
+      expect(JSON.stringify(jobs[id])).not.toMatch(/secrets\.|github\.token/);
+      for (const { uses = '' } of jobs[id].steps)
+        expect(uses).toMatch(
+          /^$|^actions\/(checkout|download-artifact|upload-artifact)@/,
+        );
+    }
+  });
 
   test('its own job turns red unless the outcome is success, and no publisher waits for it', () => {
     const { jobs } = workflow('nightly.yml');
