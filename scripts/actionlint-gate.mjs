@@ -3957,6 +3957,7 @@ const PR_SOURCE_FIFO_GROUPS = {
 export function legacyActionlintSources(workflows) {
   const expected = {
     '.github/workflows/browser-specs.yml': 'browser-specs-by-hand',
+    '.github/workflows/focused-tests.yml': 'browser-specs-by-hand',
     '.github/workflows/delivery-validation.yml': 'station-background-compute',
     '.github/workflows/full-regression.yml': BACKGROUND_QUALIFICATION_GROUP,
     '.github/workflows/main-guardian.yml': 'main-guardian-main',

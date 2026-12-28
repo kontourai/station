@@ -1,0 +1,98 @@
+name: "Tool: Focused tests"
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Public branch in kontourai/station
+        required: true
+        type: string
+      files:
+        description: Exact test file paths separated by spaces or commas
+        type: string
+      typecheck:
+        description: One type check instead of files, e.g. typecheck:ui
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+# Share the three Linux places with Browser specs across both workflows.
+concurrency:
+  group: browser-specs-by-hand
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  choose:
+    if: github.repository == 'kontourai/station' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      sha: ${{ steps.branch.outputs.sha }}
+      parts: ${{ steps.plan.outputs.parts }}
+    steps:
+      - &tools
+        name: Check out the dispatch revision of main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Give priority to pull requests and the merge queue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/browser-specs-by-hand.mjs wait --minutes=20
+      - id: branch
+        env:
+          BRANCH: ${{ inputs.branch }}
+        run: node scripts/focused-tests-by-hand.mjs branch
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ steps.branch.outputs.sha }}
+          persist-credentials: false
+          path: code
+      - id: plan
+        env:
+          FILES: ${{ inputs.files }}
+          TYPECHECK: ${{ inputs.typecheck }}
+        run: node scripts/focused-tests-by-hand.mjs plan
+
+  run:
+    name: Focused group ${{ matrix.part }}
+    needs: choose
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include: ${{ fromJSON(needs.choose.outputs.parts) }}
+    steps:
+      - *tools
+      - *node
+      - name: Give way if a required job is waiting
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/browser-specs-by-hand.mjs wait --minutes=5
+      - uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.choose.outputs.sha }}
+          persist-credentials: false
+          path: code
+          fetch-depth: 0
+      - id: setup
+        working-directory: code
+        run: npm run dependencies:ci && npm run build:connect && npm run build:sdk
+      - name: Report each requested check
+        if: ${{ !cancelled() && steps.setup.outcome != 'skipped' }}
+        env:
+          CHECKS: ${{ toJSON(matrix.checks) }}
+          REVISION: ${{ needs.choose.outputs.sha }}
+          SETUP: ${{ steps.setup.outcome }}
+        run: node scripts/focused-tests-by-hand.mjs run
