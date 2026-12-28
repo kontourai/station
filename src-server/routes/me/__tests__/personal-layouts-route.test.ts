@@ -74,6 +74,8 @@ const knownAgents = [{ slug: 'helper' as never, project: undefined }];
 function seeded(
   options: {
     canSeePlugin?: (pluginId: string) => boolean;
+    /** Absent: every Project right is held. */
+    canUseProject?: (projectSlug: string, action: string) => boolean;
     now?: () => string;
   } = {},
 ) {
@@ -109,7 +111,8 @@ function seeded(
     // can reach; `ghost-agent` deliberately is NOT in this list, which is what
     // makes the refusal case below a refusal rather than a typo.
     listAgents: async () => knownAgents,
-    canUseProject: async () => true,
+    canUseProject: async (_c: unknown, projectSlug: string, action: string) =>
+      options.canUseProject?.(projectSlug, action) ?? true,
     // #2090. Absent by default, which is the point: every other case in this
     // file must keep answering exactly as it did before the verdict existed.
     ...(options.canSeePlugin
@@ -1112,6 +1115,26 @@ describe('promote a Board into a project (#2062)', () => {
       ]);
     },
   );
+
+  // Moving one's own Board into a Project needs the right to manage that
+  // Project's layouts: viewing or editing it is not enough.
+  test('a Board moves into a Project only with the right to manage its layouts', async () => {
+    const { app } = await seededWithProjects({
+      canUseProject: (projectSlug, action) =>
+        projectSlug === 'demo' || action !== 'manage-layouts',
+    });
+    await createBoard(app, 'alice-laptop', { slug: 'daily', name: 'Daily' });
+    const refused = await promote(app, 'alice-laptop', 'daily', {
+      projectSlug: 'other',
+    });
+    expect(refused.status).toBe(403);
+    // Still the person's own Board, unmoved.
+    expect((await readBoard(app, 'alice-laptop', 'daily')).status).toBe(200);
+    const moved = await promote(app, 'alice-laptop', 'daily', {
+      projectSlug: 'demo',
+    });
+    expect(moved.status, await moved.clone().text()).toBe(200);
+  });
 
   test('a promote body may name only the destination project', async () => {
     const { app } = await seededWithProjects();

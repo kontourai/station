@@ -1,0 +1,7 @@
+{
+  "revision": "1bf8a027a5e332d66e552fc9b950699234feac08",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Checked the citing page: it links the threat model generally; the added RD-1 rule does not change what it describes.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

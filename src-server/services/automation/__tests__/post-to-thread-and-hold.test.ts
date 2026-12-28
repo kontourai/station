@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createAutomationActionsRuntime } from '../../../runtime/automation-actions-runtime.js';
 import type { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import type { ThreadInboxDelivery } from '../../orchestration/thread-inbox.js';
@@ -193,6 +194,7 @@ describe('post-to-thread action + closeOn + human-promoted hold lift', () => {
         recordPersonTakeover: () => undefined,
         hasActiveTurn: () => false,
         currentConversationSessionId: (id) => id,
+        sessionRecordedOwnerId: () => LOCAL_OPERATOR_PRINCIPAL_ID,
         sessionSteppedAutomationGround: () => undefined,
         sessionEngineProvider: () => undefined,
         configureSteppedModelProviders: () => undefined,
@@ -206,6 +208,7 @@ describe('post-to-thread action + closeOn + human-promoted hold lift', () => {
           ordinal: 1,
           createdAt: new Date(0).toISOString(),
         }),
+        conversationSessions: () => [],
         readProjectTaskRoomExecutionBinding: () => undefined,
         taskMemoryStore: () => ({ listOpenQuestions: () => [] }) as never,
         readTurnDigestFacts: () => ({ turns: [], hasMore: false }) as never,
@@ -714,6 +717,7 @@ describe('post-to-thread action + closeOn + human-promoted hold lift', () => {
         recordPersonTakeover: () => undefined,
         hasActiveTurn: () => false,
         currentConversationSessionId: (id) => id,
+        sessionRecordedOwnerId: () => LOCAL_OPERATOR_PRINCIPAL_ID,
         sessionSteppedAutomationGround: () => undefined,
         sessionEngineProvider: () => undefined,
         configureSteppedModelProviders: () => undefined,
@@ -731,6 +735,7 @@ describe('post-to-thread action + closeOn + human-promoted hold lift', () => {
                 createdAt: new Date(0).toISOString(),
               }
             : undefined,
+        conversationSessions: () => [],
         readProjectTaskRoomExecutionBinding: () => undefined,
         taskMemoryStore: () => ({ listOpenQuestions: () => [] }) as never,
         readTurnDigestFacts: () => ({ turns: [], hasMore: false }) as never,

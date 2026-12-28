@@ -22,6 +22,7 @@ import {
   type TaskOutputCreateInput,
   type TaskOutputRecord,
 } from '@kontourai/station-contracts';
+import { withStorableClientOrigins } from '@kontourai/station-contracts/client-origin';
 import {
   type HtmlReplyReference,
   isHtmlReplyReference,
@@ -887,7 +888,10 @@ export class TaskOutputModule {
 
   private writeStore(store: Store): void {
     assertStore(store);
-    const encoded = Buffer.from(JSON.stringify(store));
+    // In the origin shape every Station version reads (see the contract).
+    const encoded = Buffer.from(
+      JSON.stringify(withStorableClientOrigins(store)),
+    );
     if (encoded.length > STORE_MAX_BYTES)
       throw new TaskOutputUnavailableError('Task output storage unavailable');
     const temporary = join(this.root, `.index-${randomUUID()}.tmp`);

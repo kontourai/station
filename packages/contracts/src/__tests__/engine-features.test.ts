@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { agentEngineValidationFindings } from '../agent-validation.js';
 import {
   deliversAuthoredToolServers,
   ENGINE_CAPABILITY_MATRICES,
@@ -53,6 +54,29 @@ describe('engineFeatures', () => {
           expect(entry.sentence).toMatch(/^[A-Z].*\.$/);
         }
       }
+    },
+  );
+
+  test.each([
+    [
+      'codex',
+      "It can't look up your skills by itself. You can still call one with /.",
+    ],
+    ['remote-task', "It doesn't get your skills."],
+  ] as const)(
+    '%s explains skill delivery the same way in the editor and on the engine page',
+    (id, sentence) => {
+      const findings = agentEngineValidationFindings(
+        ENGINE_CAPABILITY_MATRICES[id],
+        { prompt: false, skills: true, tools: false, commands: false },
+        'It',
+      );
+      expect(findings).toEqual([
+        { capability: 'skills', engineId: id, message: sentence },
+      ]);
+      expect(
+        feature(engineFeatures({ id, name: 'It', engineId: id }), 'skills'),
+      ).toMatchObject({ sentence });
     },
   );
 

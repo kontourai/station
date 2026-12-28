@@ -744,11 +744,13 @@ The Station side mirrors Web Push (`push-routes.ts`, `WebPushChannel`):
   lifecycle events (never streamed content), coalesces per Station, and reads
   the session read model once per reading principal: each phone reads with
   the read authority its own device credential carries
-  (`pairedDevicePrincipal` — the device's tailnet person binding, else the
-  operator for a credential minted with home-possession or a device holding
-  [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02), else the device
-  itself), so a card never holds a session that credential may not
-  read. Only a person's device with `orchestration:read`, not bound to a
+  (`pairedDevicePrincipal` — the device's person binding, else the
+  operator: a device with no person binding is the operator's, narrowed by
+  its scope, with or without
+  [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02),
+  unless the startup migration left it awaiting the operator's confirmation,
+  when it reads as itself and receives none of the owner's notices),
+  so a card never holds a session that credential may not read. Only a person's device with `orchestration:read`, not bound to a
   deployment account, may register or be read for; a device narrowed below
   that gets one final empty card and then nothing. A scope change requests
   a flush (`DevicePairingService.onDeviceAccessChanged`), so that card goes
@@ -757,11 +759,10 @@ The Station side mirrors Web Push (`push-routes.ts`, `WebPushChannel`):
   its registration (`cardShown`), so a restart before that flush still sends
   the final card, and a phone that never showed a row is never sent one. A
   revoked or replaced device has no registration left to send to; its last
-  card expires on its own, within two hours. A phone
-  paired by code but reached through Tailscale Serve lists sessions as its
-  WhoIs person, and a local-UI device's requests resolve to the local
-  operator, so either one's in-app list can differ from its card; the card
-  never exceeds what the device credential may read. The registration file
+  card expires on its own, within two hours. Tailscale Serve does not
+  change whose sessions an owner’s phone can read. A local UI grant also
+  acts as the operator. A card never exceeds what the device credential
+  may read. The registration file
   is cached in memory and re-read when its file identity changes, which covers
   `station environment reset` from another process; two processes writing it
   in the same instant can still lose one write. It sends one card per registered

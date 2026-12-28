@@ -80,6 +80,7 @@ import type {
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
 import { fullAccessGrantForTesting } from '../../../security/coding-authority.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import {
@@ -2165,14 +2166,18 @@ describe('TaskGraphService workspace binding — migrated onto resolveProjectRes
     // home)" — and half 1 alone would not notice.
     const chat = createChatHarness(adapter);
     try {
-      await chat.orchestration.dispatch({
-        type: 'startSession',
-        input: {
-          threadId: 'pin-1501-scope-only',
-          provider: 'claude',
-          metadata: { projectSlug: 'scope-only' },
+      // The Station's owner starts the chat.
+      await chat.orchestration.dispatch(
+        {
+          type: 'startSession',
+          input: {
+            threadId: 'pin-1501-scope-only',
+            provider: 'claude',
+            metadata: { projectSlug: 'scope-only' },
+          },
         },
-      });
+        { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+      );
       const started = chat.engine.startSession.mock.calls.at(-1)?.[0];
       expect(started?.cwd).toBe(homedir());
       expect(started?.cwdDefaulted).toBe(true);

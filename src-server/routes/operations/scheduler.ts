@@ -4,7 +4,10 @@
 
 import {
   automationTargetConversationId,
+  SCHEDULER_JOB_AGENT_UNKNOWN,
   SCHEDULER_JOB_NAME_TAKEN,
+  SCHEDULER_JOB_OWNER_ONLY,
+  SCHEDULER_JOB_WONT_RUN,
   type SchedulerAutomationCreator,
   type SchedulerAutomationTarget,
   type SchedulerJob,
@@ -20,10 +23,16 @@ import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import {
   SchedulerJobConflictError,
   SchedulerJobNotFoundError,
+  SchedulerJobNotOwnersError,
+  SchedulerJobRunningError,
   type SchedulerProposalCreate,
   SchedulerRequestKeyExpiredError,
   SchedulerRequestKeyReusedError,
 } from '../../services/scheduling/builtin-scheduler.js';
+import {
+  JOB_IS_THE_OWNERS_TO_SET,
+  JOB_WONT_RUN_REASON,
+} from '../../services/scheduling/job-owner-hold.js';
 import { readableRunOutcomes } from '../../services/scheduling/readable-run-outcomes.js';
 import { SchedulerStorageUnavailableError } from '../../services/scheduling/scheduler-ledger.js';
 import {
@@ -78,7 +87,8 @@ function observeSchedulerManagement(
     | 'run_job'
     | 'enable_job'
     | 'disable_job'
-    | 'delete_job',
+    | 'delete_job'
+    | 'take_over_job',
 ) {
   try {
     schedulerManagementOperations.add(1, { op });
@@ -170,6 +180,8 @@ function admitTarget(
 export type AutomationJobAdmission = (
   c: Context,
   job: SchedulerJob,
+  /** Pausing or deleting it: this ends its runs and starts none. */
+  ending?: boolean,
 ) =>
   | {
       readonly ok: true;
@@ -185,6 +197,19 @@ export type AutomationJobAdmission = (
       readonly code: string;
       readonly error: string;
     };
+
+/** Who a taken-over job runs as from now on, and where; or why it can't be. */
+export type JobTakeOver = (
+  c: Context,
+  job: SchedulerJob,
+) => Promise<
+  | {
+      readonly owner: SchedulerAutomationCreator;
+      /** Only when its runs landed in a chat the owner can't send to. */
+      readonly runTarget?: SchedulerAutomationTarget;
+    }
+  | { readonly refused: 'not-the-owner' | 'agent-unknown' }
+>;
 
 export function createSchedulerReadProjection(
   schedulerService: SchedulerService,
@@ -284,6 +309,7 @@ export function createSchedulerRoutes(
   options: {
     /** Runtime composition derives this only from trusted request ingress. */
     readAuthorityForRequest?: (request: Request) => SessionReadAuthority;
+    isRequestPrincipalCurrent?: (request: Request) => boolean;
     /**
      * Approving an agent's job proposal: decides whether this request may
      * create the job a proposal names. Absent: a body naming a proposal is
@@ -308,6 +334,14 @@ export function createSchedulerRoutes(
     projectJobsPreview?: {
       select<T>(branches: { enabled: () => T; disabled: () => T }): T;
     };
+    /**
+     * Whether this request acts for the Station's owner, whose Agents alone a
+     * job may run. Absent (hosted): anybody's jobs run.
+     */
+    actsForOwner?: (c: Context) => boolean;
+    /** The owner in person takes over a job that won't run. */
+    mayTakeOver?: (c: Context) => boolean;
+    takeOver?: JobTakeOver;
     /** Absent: every action on a job with a stored target is refused. */
     admitAutomationJob?: AutomationJobAdmission;
     mayReadAutomationJob?: (c: Context, job: SchedulerJob) => boolean;
@@ -369,6 +403,37 @@ export function createSchedulerRoutes(
   const findJobByName = async (name: string) =>
     (await schedulerService.listJobs()).find((job) => job.name === name);
 
+  const ownerOnly = (c: Context) =>
+    c.json(
+      {
+        success: false,
+        code: SCHEDULER_JOB_OWNER_ONLY,
+        error: JOB_IS_THE_OWNERS_TO_SET,
+        persisted: false,
+      },
+      403,
+    );
+
+  /**
+   * Why this request may not make the job run (edit it, start it, turn it on),
+   * decided once the job is one it may see. Turning it off and deleting it
+   * start nothing, so they stay with whoever had them.
+   */
+  const refusesToRun = (c: Context, job: SchedulerJob) => {
+    if (options.actsForOwner?.(c) === false) return ownerOnly(c);
+    return job.wontRun
+      ? c.json(
+          {
+            success: false,
+            code: SCHEDULER_JOB_WONT_RUN,
+            error: `${JOB_WONT_RUN_REASON[job.wontRun]} Take it over first.`,
+            persisted: false,
+          },
+          409,
+        )
+      : undefined;
+  };
+
   /**
    * Returns the stored job the caller may act on, or a refusal. A legacy
    * ownerless job without a target or Project keeps its operator authority.
@@ -381,6 +446,8 @@ export function createSchedulerRoutes(
       readonly edit?: { readonly target?: unknown };
       /** Answer a Project job like a missing one, before owner admission. */
       readonly hidesProjectJobs?: boolean;
+      /** Pausing or deleting it ({@link AutomationJobAdmission}). */
+      readonly ending?: boolean;
     } = {},
   ): Promise<SchedulerJob | Response> => {
     const job = await findJobByName(name);
@@ -417,7 +484,11 @@ export function createSchedulerRoutes(
             },
         503,
       );
-    const admitted = options.admitAutomationJob(c, job);
+    const admitted = options.admitAutomationJob(
+      c,
+      job,
+      optionsForAction.ending === true,
+    );
     if (!admitted.ok)
       return c.json(
         { success: false, code: admitted.code, error: admitted.error },
@@ -472,8 +543,23 @@ export function createSchedulerRoutes(
   // SSE endpoint for real-time job events
   app.get('/events', (c) => {
     return streamSSE(c, async (stream) => {
+      const isCurrent = () => {
+        try {
+          return options.isRequestPrincipalCurrent?.(c.req.raw) ?? true;
+        } catch (error) {
+          logger.error('Scheduler stream access check failed', { error });
+          return false;
+        }
+      };
+      const maySend = () => {
+        if (stream.aborted || stream.closed) return false;
+        if (isCurrent()) return true;
+        stream.abort();
+        return false;
+      };
       const unsub = schedulerService.subscribe((data) => {
         void (async () => {
+          if (!maySend()) return;
           const event = JSON.parse(data) as {
             job?: unknown;
             provider?: unknown;
@@ -489,7 +575,7 @@ export function createSchedulerRoutes(
               candidate.name === event.job &&
               candidate.provider === event.provider,
           );
-          if (!job) return;
+          if (!maySend() || !job) return;
           if (typeof event.id === 'string') {
             const logs = await schedulerService.getJobLogsForProvider(
               event.provider,
@@ -497,25 +583,27 @@ export function createSchedulerRoutes(
               50,
             );
             const run = logs.find((entry) => entry.id === event.id);
-            if (!run || !options.mayReadAutomationRun?.(c, job, run)) return;
+            if (
+              !maySend() ||
+              !run ||
+              !options.mayReadAutomationRun?.(c, job, run)
+            )
+              return;
           } else if (!canReadJob(c, job)) return;
           await stream.writeSSE({ data });
         })().catch((e) => logger.error('SSE write failed', { error: e }));
       });
       const stopKeepAlive = sseKeepalive(stream, undefined, {
+        isCurrent,
         onWriteError: (e) => logger.error('SSE ping failed', { error: e }),
       });
-      // Wait until client disconnects
       try {
-        await new Promise((_, reject) => {
-          stream.onAbort(() => reject(new Error('aborted')));
-        });
-      } catch (e) {
-        logger.debug('SSE client disconnected', { error: e });
-        /* client disconnected */
+        if (!stream.aborted)
+          await new Promise<void>((resolve) => stream.onAbort(resolve));
+      } finally {
+        stopKeepAlive();
+        unsub();
       }
-      stopKeepAlive();
-      unsub();
     });
   });
 
@@ -621,10 +709,17 @@ export function createSchedulerRoutes(
 
   app.get('/status', async (c) => {
     try {
-      const [data, jobs] = await Promise.all([
+      const [status, jobs] = await Promise.all([
         schedulerService.getStatus(),
         visibleJobs(c),
       ]);
+      // Whether a job this person sets up would run, so nobody is offered one
+      // that wouldn't.
+      const data = {
+        ...status,
+        maySetUp: options.actsForOwner?.(c) ?? true,
+        mayTakeOver: options.mayTakeOver?.(c) ?? false,
+      };
       for (const [provider, status] of Object.entries(data.providers)) {
         status.jobCount = jobs.filter(
           (job) => job.provider === provider,
@@ -733,6 +828,7 @@ export function createSchedulerRoutes(
     validate(addJobSchema, { writeRefusal: true }),
     async (c) => {
       try {
+        if (options.actsForOwner?.(c) === false) return ownerOnly(c);
         const { proposalId, requestKey, ...body } = getBody(c) as {
           proposalId?: string;
         } & Parameters<SchedulerService['addJob']>[0];
@@ -888,6 +984,8 @@ export function createSchedulerRoutes(
         edit: opts,
       });
       if (job instanceof Response) return job;
+      const wontRun = refusesToRun(c, job);
+      if (wontRun) return wontRun;
       // The target the job will have: the edit's, else the stored one.
       const held = heldStart(
         c,
@@ -925,6 +1023,8 @@ export function createSchedulerRoutes(
         requiresProjectExecute: true,
       });
       if (job instanceof Response) return job;
+      const wontRun = refusesToRun(c, job);
+      if (wontRun) return wontRun;
       const held = heldStart(c, job.target);
       if (held) return held;
       observeSchedulerManagement('run_job');
@@ -1022,6 +1122,8 @@ export function createSchedulerRoutes(
       const target = param(c, 'target');
       const job = await admitStoredJob(c, target, { hidesProjectJobs: true });
       if (job instanceof Response) return job;
+      const wontRun = refusesToRun(c, job);
+      if (wontRun) return wontRun;
       const held = heldStart(c, job.target);
       if (held) return held;
       const output = await schedulerService.restartMonitor(target, job);
@@ -1076,6 +1178,8 @@ export function createSchedulerRoutes(
         requiresProjectExecute: true,
       });
       if (job instanceof Response) return job;
+      const wontRun = refusesToRun(c, job);
+      if (wontRun) return wontRun;
       const held = heldStart(c, job.target);
       if (held) return held;
       observeSchedulerManagement('enable_job');
@@ -1090,10 +1194,68 @@ export function createSchedulerRoutes(
     }
   });
 
+  // The job as the owner saw it is the one they take: its id names it, and
+  // nobody but the owner can change what it does.
+  app.post('/jobs/:target/take-over', async (c) => {
+    try {
+      const name = param(c, 'target');
+      const body = (await c.req.json().catch(() => undefined)) as
+        | { jobId?: unknown }
+        | null
+        | undefined;
+      const job = await findJobByName(name);
+      const taken = job
+        ? await options.takeOver?.(c, job)
+        : options.actsForOwner?.(c) === true
+          ? undefined
+          : { refused: 'not-the-owner' as const };
+      // Before anything about the job, which somebody else may not know of.
+      if (taken && 'refused' in taken && taken.refused === 'not-the-owner')
+        return ownerOnly(c);
+      if (
+        !job?.wontRun ||
+        !taken ||
+        body?.jobId !== job.unattendedPrincipal?.jobId ||
+        typeof body?.jobId !== 'string'
+      )
+        return jobNotFound(c);
+      if ('refused' in taken)
+        return c.json(
+          {
+            success: false,
+            code: SCHEDULER_JOB_AGENT_UNKNOWN,
+            error:
+              "It writes in somebody else's chat, and Station can't tell which Agent answers there. Create it again as your own.",
+            persisted: false,
+          },
+          409,
+        );
+      observeSchedulerManagement('take_over_job');
+      await schedulerService.takeOverJob(name, {
+        jobId: body.jobId,
+        owner: taken.owner,
+        ...(taken.runTarget ? { runTarget: taken.runTarget } : {}),
+      });
+      return c.json({ success: true });
+    } catch (error: unknown) {
+      logger.error('Failed to take over job', { error });
+      return c.json(
+        {
+          success: false,
+          ...(error instanceof SchedulerJobRunningError
+            ? { code: error.code }
+            : {}),
+          error: errorMessage(error),
+        },
+        schedulerErrorStatus(error),
+      );
+    }
+  });
+
   app.put('/jobs/:target/disable', async (c) => {
     try {
       const name = param(c, 'target');
-      const job = await admitStoredJob(c, name);
+      const job = await admitStoredJob(c, name, { ending: true });
       if (job instanceof Response) return job;
       observeSchedulerManagement('disable_job');
       await schedulerService.disableJob(name, job);
@@ -1110,7 +1272,7 @@ export function createSchedulerRoutes(
   app.delete('/jobs/:target', async (c) => {
     try {
       const name = param(c, 'target');
-      const job = await admitStoredJob(c, name);
+      const job = await admitStoredJob(c, name, { ending: true });
       if (job instanceof Response) return job;
       observeSchedulerManagement('delete_job');
       await schedulerService.removeJob(name, job);
@@ -1127,7 +1289,10 @@ export function createSchedulerRoutes(
   return app;
 }
 
-function schedulerErrorStatus(error: unknown): 400 | 404 | 409 | 500 | 503 {
+function schedulerErrorStatus(
+  error: unknown,
+): 400 | 403 | 404 | 409 | 500 | 503 {
+  if (error instanceof SchedulerJobNotOwnersError) return 403;
   // #1536 R3: a schedule the projector cannot evaluate is the CALLER's, so it
   // is a 400 carrying `validateSchedule`'s own message — not a 500 that reads
   // as a server fault for an operator's typo in a zone name.
@@ -1137,6 +1302,7 @@ function schedulerErrorStatus(error: unknown): 400 | 404 | 409 | 500 | 503 {
   )
     return 400;
   if (error instanceof SchedulerJobConflictError) return 409;
+  if (error instanceof SchedulerJobRunningError) return 409;
   if (error instanceof SchedulerRequestKeyReusedError) return 409;
   if (error instanceof SchedulerRequestKeyExpiredError) return 409;
   if (error instanceof SchedulerJobNotFoundError) return 404;

@@ -208,7 +208,7 @@ function settlementRoute(
     createWorktreeOutputSettlementRoutes({
       orchestration: {
         canUserReadSession: allowed,
-        canUserMutateSession: allowed,
+        canUserEndSession: allowed,
         successorConversationId: () => undefined,
         readSession: async () =>
           ({

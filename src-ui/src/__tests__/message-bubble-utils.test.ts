@@ -215,7 +215,7 @@ describe('resolveTurnModelIdentity (station#1410 review finding SF5, closed in s
         {
           slot: 'agreed',
           label: 'Model',
-          value: 'Fable 5',
+          value: 'Claude Fable 5',
           description:
             'Station requested this model and the engine reported it (claude-fable-5)',
         },

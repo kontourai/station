@@ -204,6 +204,11 @@ interface AppliedApprovalPosture {
   startConfinement?: StationConfinement;
   fromAutopilot?: true;
   preAutopilotMode?: ApprovalMode;
+  /**
+   * The mode before a turn whose sender may not use full access. A later turn
+   * of somebody who may returns to it where no decision is recorded.
+   */
+  beforeRefusal?: ApprovalMode;
 }
 
 export class ApprovalPosture {
@@ -518,6 +523,13 @@ export class ApprovalPosture {
      * metadata (carrying parent delegation lineage) has not yet been written.
      */
     autopilotActive?: boolean;
+    /**
+     * This turn's sender may not use the full access that stands here
+     * (`OrchestrationService.fullAccessRefusal`). It is passed over for
+     * the turn and stays recorded: the defaults apply, else Ask. The caller
+     * passes `workspace` as `confinement`.
+     */
+    fullAccessRefused?: boolean;
   }): Promise<Record<string, unknown> | undefined> {
     if (!approvalKnobSupported(input.provider, input.acpControl))
       return input.modelOptions;
@@ -536,6 +548,7 @@ export class ApprovalPosture {
     const prior = this.stationApplied.get(input.threadId);
     const { approvalMode: carried, ...rest } = input.modelOptions ?? {};
     const autopilot =
+      !input.fullAccessRefused &&
       !ceilingRulesOutFullAccess() &&
       (input.autopilotActive !== undefined
         ? input.autopilotActive
@@ -553,6 +566,17 @@ export class ApprovalPosture {
           (input.phase === 'start'
             ? await this.defaultPosture(input)
             : concreteWithinCeiling(input.inherited)));
+    } else if (
+      input.fullAccessRefused &&
+      (!decision || decision.approvalMode === 'never')
+    ) {
+      // As a Default pick would resolve, and never "nothing": the engine
+      // still runs what it ran for whoever may use full access.
+      const { inherited: _inherited, project: _project, ...own } = input;
+      mode =
+        (await this.defaultPosture(
+          input.phase === 'start' && !decision ? input : own,
+        )) ?? 'ask';
     } else if (decision) {
       mode = await this.decidedMode(decision, {
         ...input,
@@ -572,6 +596,8 @@ export class ApprovalPosture {
             : {}),
         })) ??
         'ask';
+    } else if (input.phase === 'turn' && prior?.beforeRefusal) {
+      mode = concreteWithinCeiling(prior.beforeRefusal);
     } else {
       // #4518: a carried posture is the default channel (a client's default,
       // an automation's or a webhook's), so it is lowered, not refused.
@@ -598,11 +624,15 @@ export class ApprovalPosture {
     if (!mode) return Object.keys(rest).length > 0 ? rest : undefined;
     const startConfinement =
       input.phase === 'start' ? input.confinement : prior?.startConfinement;
+    const beforeRefusal = prior?.fromAutopilot
+      ? prior.preAutopilotMode
+      : (prior?.beforeRefusal ?? prior?.mode);
     this.stationApplied.set(input.threadId, {
       mode,
       ...(startConfinement ? { startConfinement } : {}),
       ...(fromAutopilot ? { fromAutopilot: true as const } : {}),
       ...(fromAutopilot && preAutopilotMode ? { preAutopilotMode } : {}),
+      ...(input.fullAccessRefused && beforeRefusal ? { beforeRefusal } : {}),
     });
     return {
       ...rest,
@@ -650,8 +680,14 @@ export class ApprovalPosture {
   async effectiveLevel(input: {
     threadId: string;
     agentSlug?: string;
+    /** The chat's running turn passed its full access over (`resolve`). */
+    fullAccessRefused?: boolean;
   }): Promise<ApprovalMode | undefined> {
-    const decision = this.decision(input.threadId);
+    const recorded = this.decision(input.threadId);
+    const decision =
+      input.fullAccessRefused && recorded?.approvalMode === 'never'
+        ? undefined
+        : recorded;
     const applied = this.stationApplied.get(input.threadId);
     const appliedMode = applied?.fromAutopilot
       ? applied.preAutopilotMode

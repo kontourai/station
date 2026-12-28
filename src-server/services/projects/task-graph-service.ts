@@ -44,6 +44,7 @@ import {
 import {
   type ClientOrigin,
   isClientOrigin,
+  withStorableClientOrigins,
 } from '@kontourai/station-contracts/client-origin';
 import { projectEffortApplies } from '@kontourai/station-contracts/project';
 import type {
@@ -2028,7 +2029,14 @@ function createTaskGraphStore(storePath: string, maxReadBytes?: number) {
       declaredPullRequestKeeps: [],
       declaredPullRequestKeepTombstones: [],
     },
-    { onCorruption: 'throw', durableAtomicWrite: true, maxReadBytes },
+    {
+      onCorruption: 'throw',
+      durableAtomicWrite: true,
+      maxReadBytes,
+      // An older Station refuses the whole graph for an origin it does not
+      // read; going back a version must never make every Task unreadable.
+      prepareForWrite: withStorableClientOrigins,
+    },
   );
 }
 

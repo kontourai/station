@@ -19,6 +19,12 @@ import { discordGatewayEvents } from '../../telemetry/metrics.js';
 import { isRecord } from '../../utils/is-record.js';
 import type { Logger } from '../../utils/logger.js';
 import { ChatAppCore, splitChatText } from '../chat-apps/chat-app-core.js';
+import { isOperatorOwner } from '../identity/operator-owner.js';
+import { principalKind } from '../identity/principal-kinds.js';
+import {
+  ENGINE_OWNER_ONLY_CODE,
+  ENGINE_OWNER_ONLY_REASON,
+} from '../orchestration/coding-engine-for-others.js';
 import type { StandingAgentsService } from '../orchestration/standing-agents-service.js';
 import type { DiscordAuthorizationResult } from './discord-authorization.js';
 import { DiscordAuthorizationService } from './discord-authorization.js';
@@ -139,6 +145,19 @@ function gatewayResumeUrl(value: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Whether a linked identity names a person: the owner by the exact id, or
+ * somebody else by theirs. The configuration takes any text. A bare name reads
+ * as the owner's in older records, and `station:` as another Station with its
+ * own rules, so neither may start anything from a channel.
+ */
+function namesSomebodyHere(stationIdentity: string): boolean {
+  return (
+    isOperatorOwner(stationIdentity) ||
+    principalKind(stationIdentity) === 'person'
+  );
 }
 
 /**
@@ -656,6 +675,16 @@ export class DiscordGatewayService {
       return;
     }
 
+    if (!namesSomebodyHere(result.stationIdentity)) {
+      recordGatewayEvent('turn_refused');
+      await this.deliverAcknowledgement(
+        payload.guild_id,
+        payload.channel_id,
+        'Station does not know the person this Discord account is linked to. Ask the owner to correct the link.',
+      );
+      return;
+    }
+
     this.dispatchingSessions.add(binding.sessionId);
     try {
       if (
@@ -734,13 +763,17 @@ export class DiscordGatewayService {
         isRecord(error) &&
         error.code === FOREGROUND_MESSAGE_INDETERMINATE_CODE &&
         error.outcome === 'indeterminate';
+      const ownerOnly =
+        isRecord(error) && error.code === ENGINE_OWNER_ONLY_CODE;
       recordGatewayEvent(indeterminate ? 'turn_indeterminate' : 'turn_refused');
       await this.deliverAcknowledgement(
         payload.guild_id,
         payload.channel_id,
         indeterminate
           ? 'Station could not confirm that this turn started. Do not retry automatically.'
-          : 'Station could not start this turn.',
+          : ownerOnly
+            ? ENGINE_OWNER_ONLY_REASON
+            : 'Station could not start this turn.',
       );
     } finally {
       this.dispatchingSessions.delete(binding.sessionId);

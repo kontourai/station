@@ -198,7 +198,8 @@ export interface StoredBatch {
   generation: number;
   state: StoredBatchState;
   message: string;
-  actor: { userId: string };
+  /** `outsideText`: see `Candidate`; kept for a message handed over again. */
+  actor: { userId: string; outsideText?: true };
   reasonCode?: string;
   createdAt: string;
   settledAt?: string;

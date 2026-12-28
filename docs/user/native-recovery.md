@@ -115,6 +115,15 @@ you choose, so nothing gets overwritten:
   from before the update is known to be missing. The earlier copy is kept.
 - **Quit** changes nothing. Closing the message is the same.
 
+Neither choice changes the files in your Projects' folders. A Project that you
+added after the update isn't listed after **Restore earlier data…**, but its
+folder is still there.
+
+Earlier versions made one mistake here: going back also reset the separate
+copies of a Project cloned by Station. If work in such a copy is missing, look
+in `service/kept-data` in your Station home. The newer files are there, in a
+folder called `checkout-1-worktrees`.
+
 The first two ask again and show where the other copy is kept. If a choice
 can't work, the message says why and doesn't offer it. Afterwards Station
 restarts. If Station was closed before a choice was finished, it finishes that

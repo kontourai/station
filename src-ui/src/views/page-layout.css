@@ -149,10 +149,10 @@
   overflow-wrap: anywhere;
 }
 
-/* A short command shares the title line. Separating the description lets
-   the title and command wrap on their own merits, even in a narrow pane. */
+/* A short command or a count shares the title line. Separating the description
+   lets the title and command wrap on their own merits, even in a narrow pane. */
 .page-section__header:has(
-  > .page-section__actions > :is(button, a):only-child
+  > .page-section__actions > :is(button, a, .count-pill):only-child
 ) {
   & > .page-section__heading {
     display: contents;
@@ -532,9 +532,14 @@
 }
 .page-row__chevron {
   display: inline-flex;
-  /* The glyph's own margin, so the arrow ends where the row's line ends. */
-  margin-inline-end: calc(-1 * var(--k-space-1));
+  /* Without the glyph's empty edge, so the arrow ends where the row ends and
+     nothing of it lies outside. */
+  overflow: clip;
   color: var(--k-text-muted);
+}
+.page-row__chevron > svg {
+  flex: none;
+  margin-inline-end: calc(-1 * var(--k-space-1));
 }
 
 @media (max-width: 640px) {

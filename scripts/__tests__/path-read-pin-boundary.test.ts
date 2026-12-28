@@ -663,6 +663,10 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
   // the workspace or temp fixture object.
   'scripts/__tests__/heavy-check-slots.test.ts': TEMP_VIA_FIXTURE,
   'scripts/__tests__/verification-coordinator.test.ts': TEMP_VIA_FIXTURE,
+  'scripts/__tests__/desktop-scenes-windows.test.ts':
+    'lists scripts/desktop-scenes/windows, to hold each script against the Nightly job that runs it',
+  // Lists the temporary folder its stand-in app was unpacked in.
+  'scripts/__tests__/packaged-server-start.test.ts': TEMP_VIA_FIXTURE,
   // Lists the trackTempDirs folders it hands the runner as PATH and as the
   // probe directory, to prove what the run could reach.
   'scripts/__tests__/e2e-host-engines.test.ts': TEMP_VIA_FIXTURE,
@@ -706,6 +710,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
   'packages/cli/src/__tests__/supervised-lifecycle.real.test.ts':
     "lists its temporary Station home's logs/server directory to find a generation's boot record",
   'packages/shared/src/__tests__/workspace-package.test.ts': TEMP_VIA_FIXTURE,
+  'src-server/runtime/__tests__/owner-after-update-startup.test.ts':
+    'lists only permissions and upload files in a temporary Station home',
   'src-server/runtime/__tests__/pinned-host-enrollment.test.ts':
     'lists the host enrollment request directory under its temporary Station home to prove a completed enrollment leaves no request file',
   'scripts/__tests__/android-channel-release-generation.test.ts':

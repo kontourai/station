@@ -1,5 +1,107 @@
 [
   {
+    "timestampUtc": "2026-12-28T13:42:05Z",
+    "channel": "nightly-desktop",
+    "version": "0.2.0-nightly.20261228.1",
+    "sha": "3e8867ad387ac8e6e4887a1540d21ef52998d200",
+    "artifactBuiltAt": "2026-12-28T12:43:36.339Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/52295135320",
+    "artifacts": [
+      "github-release:nightly-desktop (cohort-finalized)"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 52295135320)"
+    ],
+    "changelog": {
+      "previousSha": "0d9cd00210ec0e9544bea8c8506fa8acaaeff882",
+      "groups": {
+        "feat": [
+          "[#7112](https://github.com/kontourai/station/pull/7112) feat: messages stand at their control, a steadier Stop, and fifteen backlog issues",
+          "[#7111](https://github.com/kontourai/station/pull/7111) feat: one Privacy page, Projects where you find them, and automations that wait for you",
+          "[#7108](https://github.com/kontourai/station/pull/7108) feat: documents keep their text, readable model names in more places, and steadier starts and updates"
+        ],
+        "fix": [
+          "[#7109](https://github.com/kontourai/station/pull/7109) fix(plugins): give iPhone companions the available project pane height",
+          "[#7103](https://github.com/kontourai/station/pull/7103) fix(ci): let the secret scan retry stalled history fetches"
+        ],
+        "ci": [
+          "[#7110](https://github.com/kontourai/station/pull/7110) ci: retry missing iOS runners without restarting the merge queue"
+        ],
+        "docs": [],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 6
+    }
+  },
+  {
+    "timestampUtc": "2026-12-28T13:42:05Z",
+    "channel": "nightly-android",
+    "version": "0.2.0-nightly.20261228.1",
+    "sha": "3e8867ad387ac8e6e4887a1540d21ef52998d200",
+    "artifactBuiltAt": "2026-12-28T12:36:42.604Z",
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/52295135320",
+    "artifacts": [
+      "play-internal-aab:cohort-finalized"
+    ],
+    "gateResult": "native cohort final receipt complete",
+    "notes": [
+      "ios: TestFlight delivery success (run 52295135320)"
+    ],
+    "changelog": {
+      "previousSha": "0d9cd00210ec0e9544bea8c8506fa8acaaeff882",
+      "groups": {
+        "feat": [
+          "[#7112](https://github.com/kontourai/station/pull/7112) feat: messages stand at their control, a steadier Stop, and fifteen backlog issues",
+          "[#7111](https://github.com/kontourai/station/pull/7111) feat: one Privacy page, Projects where you find them, and automations that wait for you",
+          "[#7108](https://github.com/kontourai/station/pull/7108) feat: documents keep their text, readable model names in more places, and steadier starts and updates"
+        ],
+        "fix": [
+          "[#7109](https://github.com/kontourai/station/pull/7109) fix(plugins): give iPhone companions the available project pane height",
+          "[#7103](https://github.com/kontourai/station/pull/7103) fix(ci): let the secret scan retry stalled history fetches"
+        ],
+        "ci": [
+          "[#7110](https://github.com/kontourai/station/pull/7110) ci: retry missing iOS runners without restarting the merge queue"
+        ],
+        "docs": [],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 6
+    }
+  },
+  {
+    "timestampUtc": "2026-12-28T12:44:21Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261228.52295135320",
+    "sha": "3e8867ad387ac8e6e4887a1540d21ef52998d200",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/52295135320",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261228.52295135320 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "d99907f20e96a8240b461c6abb88de11595eec9f",
+      "groups": {
+        "feat": [
+          "[#7112](https://github.com/kontourai/station/pull/7112) feat: messages stand at their control, a steadier Stop, and fifteen backlog issues",
+          "[#7111](https://github.com/kontourai/station/pull/7111) feat: one Privacy page, Projects where you find them, and automations that wait for you"
+        ],
+        "fix": [],
+        "ci": [],
+        "docs": [],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 2
+    }
+  },
+  {
     "timestampUtc": "2026-12-28T03:33:07Z",
     "channel": "nightly-npm",
     "version": "0.13.0-nightly.20261228.52216000907",

@@ -1,0 +1,7 @@
+{
+  "revision": "0735289aa5e6301a69e7c280cbbda34fedd296af",
+
+  "notes": [
+    {"path":"docs/guides/nightly.md","note":"Read the guide's passages on the retry, the Mac app's server and the installed Windows app against the changed test: it now names the Mac app's report among the jobs that read outputs a lost build can empty. The guide already says that this report can be lost and is then a warning.","inputs":["scripts/__tests__/portable-nightly-publish-workflow.test.ts"]}
+  ]
+}

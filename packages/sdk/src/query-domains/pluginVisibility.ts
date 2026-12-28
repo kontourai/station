@@ -4,8 +4,9 @@ import type {
 } from '@kontourai/station-contracts/plugin-visibility';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
+import { envelopeError, StationHttpError } from '../client/api-error-message';
 import { authenticatedFetch } from '../client/http';
-import { rethrowDeadline } from '../client/request-deadline';
+import { rethrowDeadline, unlessDeadline } from '../client/request-deadline';
 import type { QueryConfig } from '../query-core';
 
 /**
@@ -26,10 +27,14 @@ import type { QueryConfig } from '../query-core';
  */
 
 /** A 403 from the visibility family: a credential was presented and refused. */
-export class PluginVisibilityForbiddenError extends Error {
-  readonly status = 403;
-  constructor() {
-    super('Only the Station operator can change plugin visibility.');
+export class PluginVisibilityForbiddenError extends StationHttpError {
+  declare readonly status: 403;
+  constructor(refusal?: StationHttpError) {
+    super(
+      403,
+      'Only the Station operator can change plugin visibility.',
+      refusal,
+    );
     this.name = 'PluginVisibilityForbiddenError';
   }
 }
@@ -45,7 +50,14 @@ interface ApiEnvelope<T> {
 }
 
 async function unwrap<T>(response: Response, defaultError: string): Promise<T> {
-  if (response.status === 403) throw new PluginVisibilityForbiddenError();
+  if (response.status === 403) {
+    const body: unknown = await response
+      .json()
+      .catch(unlessDeadline(() => undefined));
+    throw new PluginVisibilityForbiddenError(
+      envelopeError(response, body, defaultError),
+    );
+  }
   let result: ApiEnvelope<T>;
   try {
     result = (await response.json()) as ApiEnvelope<T>;

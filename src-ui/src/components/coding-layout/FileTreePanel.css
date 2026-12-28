@@ -104,13 +104,19 @@
   padding-left: calc(8px + var(--k-text-sm) + 4px + var(--depth, 0) * 12px);
 }
 
-.file-tree-row:not(.file-tree-row--note):hover {
+.file-tree-row:not(.file-tree-row--note, [data-context-menu-open]):hover {
   background: var(--bg-hover);
 }
 
-.file-tree-row--selected {
+.file-tree-row--selected,
+.file-tree-row[data-context-menu-open] {
   background: var(--bg-selected, var(--bg-hover));
   color: var(--text-primary);
+}
+
+.file-tree-row[data-context-menu-open] {
+  outline: 1px solid var(--k-action);
+  outline-offset: -1px;
 }
 
 /* One column for both, so names on one level share their left edge. */

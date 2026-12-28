@@ -41,6 +41,7 @@ import {
   modelSelectionReceipt,
   NATIVE_RESUME_BINDING_METADATA_KEY,
   NATIVE_RESUME_IDENTITY_METADATA_KEY,
+  READ_BY_OTHERS_METADATA_KEY,
   readApprovalMode,
   SESSION_CAPABILITY_DELIVERY_METADATA_KEY,
   SYSTEM_PROMPT_CAPABILITY_ID,
@@ -265,7 +266,11 @@ import {
   SHUTDOWN_KILL_CONFIRM_MS,
   SHUTDOWN_LATE_GRACE_MS,
 } from './claude-code-spawn.js';
-import { claudeInstructionFilesSettings } from './claude-instruction-files.js';
+import {
+  claudeInstructionFilesSettings,
+  claudePersonalInstructionFiles,
+  claudeWithoutPersonalSkills,
+} from './claude-instruction-files.js';
 import {
   type ClaudeToolServerSkip,
   resolveClaudeMcpServers,
@@ -5149,17 +5154,21 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     const modelOptions = claudeAppliedModelOptions(input.modelOptions);
     // AGENTS.md beside CLAUDE.md, unless the user chose otherwise in the
     // config home this spawn reads (claude-instruction-files.ts).
-    const instructionFiles = claudeInstructionFilesSettings(
-      // A relative CLAUDE_CONFIG_DIR is resolved by the engine against the cwd
-      // it is spawned in (the SDK's default is this process's cwd).
-      claudeSpawnConfigHome(
-        appHomeEnv,
-        connectionEnv,
-        augmentedEnv,
-        input.cwd ?? process.cwd(),
-      ),
-      { managedRoot: this.options.managedSettingsRoot },
+    // A relative CLAUDE_CONFIG_DIR is resolved by the engine against the cwd
+    // it is spawned in (the SDK's default is this process's cwd).
+    const configHome = claudeSpawnConfigHome(
+      appHomeEnv,
+      connectionEnv,
+      augmentedEnv,
+      input.cwd ?? process.cwd(),
     );
+    const instructionFiles = claudeInstructionFilesSettings(configHome, {
+      managedRoot: this.options.managedSettingsRoot,
+    });
+    // Others read this session's answers: the owner's personal instructions,
+    // skills and subagents and Claude's memory of the folder stay out. Their settings stay, since
+    // what they forbid and their hooks protect them here too.
+    const readByOthers = input.metadata?.[READ_BY_OTHERS_METADATA_KEY] === true;
     if (!instructionFiles.settings)
       (this.options.logger ?? console).debug?.(
         `[claude] AGENTS.md loading left to the engine's setting: ${instructionFiles.reason}`,
@@ -5406,6 +5415,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         // After every caller/ambient layer: the Station setting owns this
         // key (see `claudeArtifactsSpawnEnv`).
         ...artifactsEnv,
+        ...(readByOthers ? { CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' } : {}),
         TMPDIR: sessionTmpDir ?? ensureEngineSpawnTmpDir(),
       }),
       // #2932: the SDK reads stdout from the process this returns, after
@@ -5972,7 +5982,8 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       settings:
         modelOptions.fastMode !== undefined ||
         modelOptions.autoMode !== undefined ||
-        instructionFiles.settings
+        instructionFiles.settings ||
+        readByOthers
           ? {
               ...(modelOptions.fastMode !== undefined
                 ? { fastMode: modelOptions.fastMode }
@@ -5981,6 +5992,15 @@ export class ClaudeAdapter implements ProviderAdapterShape {
                 ? { disableAutoMode: 'disable' as const }
                 : {}),
               ...instructionFiles.settings,
+              ...(readByOthers
+                ? {
+                    ...claudeWithoutPersonalSkills(configHome),
+                    claudeMdExcludes: claudePersonalInstructionFiles(
+                      configHome,
+                      input.cwd ?? process.cwd(),
+                    ),
+                  }
+                : {}),
             }
           : undefined,
     };

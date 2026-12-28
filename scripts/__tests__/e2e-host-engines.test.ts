@@ -16,7 +16,7 @@ import {
   HOST_ENGINE_PROGRAMS,
   hiddenHostEnginesEnv,
 } from '../lib/e2e-host-engines.mjs';
-import { suiteUsesHostEngines } from '../run-e2e-suite.mjs';
+import { selectAccountRunnableSpecs } from '../run-e2e-suite.mjs';
 
 const makeTempDir = trackTempDirs();
 const folder = () => makeTempDir('e2e-host-engines-');
@@ -51,7 +51,7 @@ describe('a browser suite cannot reach the engines on this computer', () => {
     expect(readdirSync(probe)).toEqual([]);
     expect(readdirSync(shown)).toEqual(['node']);
     expect(existsSync(join(shown, 'node'))).toBe(true);
-    expect(rest).toEqual([plain, '/not/there']);
+    expect(rest).toEqual([plain]);
     // Without this Station also reads the login shell and the install folders.
     expect(hidden.env.STATION_DISABLE_LOGIN_PATH_RESOLVE).toBe('1');
   });
@@ -68,7 +68,7 @@ describe('a browser suite cannot reach the engines on this computer', () => {
       OPENAI_API_KEY: 'key',
     };
     const { env } = hiddenHostEnginesEnv(signedIn, folder());
-    const given: Record<string, string | undefined> = { ...signedIn, ...env };
+    const given: Record<string, string | undefined> = env;
     // The Keychain is asked for this name.
     expect(given.USER).toBe('station-e2e');
     expect(given.LOGNAME).toBe('station-e2e');
@@ -79,10 +79,20 @@ describe('a browser suite cannot reach the engines on this computer', () => {
     ).toEqual([]);
   });
 
-  test('only the live smoke keeps them', () => {
-    expect(suiteUsesHostEngines('smoke-live')).toBe(true);
-    for (const suite of ['product', 'extended', 'pr-smoke', 'screenshot'])
-      expect(suiteUsesHostEngines(suite)).toBe(false);
+  test('no suite inherits sign-ins by default', () => {
+    const path = 'tests/agents-new-cli-turn.spec.ts';
+    const env = { STATION_CI_ACCOUNTS: 'present', STATION_E2E_HOST_SPEC: path };
+    for (const suite of [
+      'smoke-live',
+      'product',
+      'extended',
+      'pr-smoke',
+      'screenshot',
+    ])
+      expect(
+        selectAccountRunnableSpecs(suite, [path], { env, log: vi.fn() })
+          .useHostEngines,
+      ).toBe(false);
   });
 
   const answers = (...bodies: unknown[]) => {

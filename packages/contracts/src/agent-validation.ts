@@ -6,7 +6,6 @@ import {
   type EngineCapabilityMatrix,
   resolveEngineCapabilityMatrix,
 } from './engine-capability-matrix.js';
-import { skillsNotLookedUpSentence } from './engine-features.js';
 
 /**
  * archive#1003: matrix-driven replacement for the
@@ -100,6 +99,19 @@ const SURFACE_TO_MATRIX_KEY: Record<
   tools: 'toolServers',
   commands: 'commands',
 };
+
+/**
+ * What an engine that can't look up skills does with them, said the same way
+ * on the engine's page and in an agent's settings.
+ */
+export function skillsNotLookedUpSentence(
+  matrix: EngineCapabilityMatrix,
+  name: string,
+): string {
+  return matrix.commands.state !== 'unsupported'
+    ? `${name} can't look up your skills by itself. You can still call one with /.`
+    : `${name} doesn't get your skills.`;
+}
 
 const MESSAGE_BUILDERS: Record<
   AgentCapabilitySurface,

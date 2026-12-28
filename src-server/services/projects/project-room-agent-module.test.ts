@@ -11,6 +11,7 @@ import {
   createGateTestRegistry,
   GateTestAdapter,
 } from '../../__test-utils__/orchestration-gate-test-harness.js';
+import { testUsesOwnerIds } from '../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { mapTurnFinishReason } from '../../providers/adapters/codex-adapter-events.js';
 import { projectRoomAgentExecution } from '../../runtime/routes/project-room-agent-runtime.js';
@@ -22,9 +23,13 @@ import { createSessionAgentResolver } from '../orchestration/session-agent-resol
 import {
   createProjectRoomAgentRuntime,
   type ProjectRoomAgentExecution,
+  ProjectRoomAgentModule,
 } from './project-room-agent-module.js';
 import { createProjectRoomAgentPublication } from './project-room-agent-publication.js';
 import { createProjectRoomRuntime } from './project-room-store.js';
+
+// The person who asks is the Station's owner: their coding engines run.
+testUsesOwnerIds('owner');
 
 describe('Project Room explicit agent participation', () => {
   const makeTempDir = trackTempDirs();
@@ -595,6 +600,7 @@ describe('Project Room explicit agent participation', () => {
         });
         const execution = projectRoomAgentExecution({
           assertExecutionRoot: async () => {},
+          readByOthers: () => routing === 'invocation',
           agents: {
             async getAgent() {
               return {
@@ -680,6 +686,10 @@ describe('Project Room explicit agent participation', () => {
           publication.watch(observerAuthority, handle.requestId);
           expect(launchError).toBeUndefined();
           const sessionId = start.mock.calls[0][0].threadId;
+          // Recorded where others read the channel, and only there.
+          expect(start.mock.calls[0][0].metadata?.stationReadByOthers).toBe(
+            routing === 'invocation' ? true : undefined,
+          );
           const base = {
             ...(routing === 'invocation'
               ? { invocationId: send.mock.calls[0][0].invocationId }
@@ -991,6 +1001,92 @@ describe('Project Room explicit agent participation', () => {
           f.module.reconcile(f.authority, handle.requestId),
         ).rejects.toThrow();
       expect(f.room.store.history(f.authority.scope).messages).toHaveLength(0);
+    }
+  });
+});
+
+describe('a database as an earlier version left it', () => {
+  const makeTempDir = trackTempDirs();
+  it('gains the session index on open and finds the Project of a run already captured', () => {
+    const path = join(
+      realpathSync(makeTempDir('room-agent-older-')),
+      'agent.sqlite',
+    );
+    const older = new DatabaseSync(path);
+    older.exec(
+      'CREATE TABLE project_room_agent_captures (request_id TEXT PRIMARY KEY, record TEXT NOT NULL) STRICT',
+    );
+    older.prepare('INSERT INTO project_room_agent_captures VALUES (?, ?)').run(
+      'request-1',
+      JSON.stringify({
+        sessionId: 'session-1',
+        scope: { localProjectSlug: 'garden' },
+      }),
+    );
+    older.close();
+
+    const db = new DatabaseSync(path);
+    try {
+      const module = new ProjectRoomAgentModule(db, {} as never, {} as never);
+      expect(
+        db
+          .prepare(
+            "SELECT name FROM sqlite_schema WHERE type='index' AND name='project_room_agent_captures_session'",
+          )
+          .get(),
+      ).toEqual({ name: 'project_room_agent_captures_session' });
+      expect(module.projectOfRun('session-1')).toBe('garden');
+      expect(module.projectOfRun('session-2')).toBeUndefined();
+    } finally {
+      db.close();
+    }
+  });
+
+  it('opens over a damaged row, still finds a valid run by the index, and forgets the damaged row', () => {
+    const path = join(
+      realpathSync(makeTempDir('room-agent-damaged-')),
+      'agent.sqlite',
+    );
+    const older = new DatabaseSync(path);
+    older.exec(
+      'CREATE TABLE project_room_agent_captures (request_id TEXT PRIMARY KEY, record TEXT NOT NULL) STRICT',
+    );
+    const insert = older.prepare(
+      'INSERT INTO project_room_agent_captures VALUES (?, ?)',
+    );
+    insert.run('damaged', 'not json at all');
+    insert.run(
+      'request-1',
+      JSON.stringify({
+        sessionId: 'session-1',
+        scope: { localProjectSlug: 'garden' },
+      }),
+    );
+    older.close();
+
+    const db = new DatabaseSync(path);
+    try {
+      const module = new ProjectRoomAgentModule(db, {} as never, {} as never);
+      expect(module.projectOfRun('session-1')).toBe('garden');
+      expect(module.projectOfRun('session-2')).toBeUndefined();
+      const plan = db
+        .prepare(
+          "EXPLAIN QUERY PLAN SELECT json_extract(record,'$.scope.localProjectSlug') FROM project_room_agent_captures WHERE CASE WHEN json_valid(record) THEN json_extract(record,'$.sessionId') END=?",
+        )
+        .all('session-1')
+        .map((row) => String(row.detail));
+      expect(plan.join(' ')).toContain('project_room_agent_captures_session');
+      expect(module.forget(['damaged'])).toBe(true);
+      expect(
+        db
+          .prepare(
+            'SELECT request_id FROM project_room_agent_captures ORDER BY request_id',
+          )
+          .all()
+          .map((row) => row.request_id),
+      ).toEqual(['request-1']);
+    } finally {
+      db.close();
     }
   });
 });

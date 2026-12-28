@@ -339,7 +339,7 @@ test.describe('subagent transcript cards', () => {
       await card.getByRole('button', { expanded: false }).click();
       await expect(card.getByText('a.test.ts')).toHaveCount(1);
       await expect(
-        card.getByRole('button', { name: /Claude Code · Opus 5\.5/ }),
+        card.getByRole('button', { name: /Claude Code · Claude Opus 5\.5/ }),
       ).toBeVisible();
       const box = await group.boundingBox();
       expect(box!.x).toBeGreaterThanOrEqual(0);

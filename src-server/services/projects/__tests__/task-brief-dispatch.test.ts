@@ -224,6 +224,9 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       logger: { debug: vi.fn(), warn: vi.fn() },
       // #4005: a dispatched start runs as the Task's Agent.
       resolveSessionAgent: fixtureTaskAgentSessionResolver,
+      // Another person's Session runs only on Station's own engine, and only
+      // for an Agent without such tools.
+      agentReachesComputer: () => false,
     });
     const root = join(tmp, 'graph');
     mkdirSync(root, { recursive: true });
@@ -414,7 +417,12 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       const started = await service.startSessionInternal(
         {
           type: 'start-session',
-          input: { threadId: successor, provider: 'claude', cwd: tmp },
+          input: {
+            threadId: successor,
+            provider: 'claude',
+            cwd: tmp,
+            metadata: { userId: owner },
+          },
         },
         { userId: owner },
         {
@@ -948,7 +956,7 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
     await graph.updateTaskStatus(first.task.id, 'blocked');
     await graph.updateTaskStatus(first.task.id, 'ready');
     // Another person dispatches the same Task.
-    const second = await dispatch('claude', {
+    const second = await dispatch('station-agent', {
       taskId: first.task.id,
       ownerUserId: 'human:local:carol',
     });
@@ -956,8 +964,8 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       type: 'sendTurn',
       input: { threadId: second.sessionId, input: 'Go.' },
     });
-    const input = adapters.find((a) => a.provider === 'claude')!.sendTurn.mock
-      .calls[0]![0].input as string;
+    const input = adapters.find((a) => a.provider === 'station-agent')!.sendTurn
+      .mock.calls[0]![0].input as string;
     // The brief is built before the new Session is recorded on the Task, so
     // the only other Session is the first, which carol may not read.
     expect(input).toContain(
@@ -967,13 +975,13 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
     // The same owner's next dispatch does name it.
     await graph.updateTaskStatus(first.task.id, 'blocked');
     await graph.updateTaskStatus(first.task.id, 'ready');
-    const third = await dispatch('station-agent', { taskId: first.task.id });
+    const third = await dispatch('claude', { taskId: first.task.id });
     await service.dispatch({
       type: 'sendTurn',
       input: { threadId: third.sessionId, input: 'Go.' },
     });
-    const own = adapters.find((a) => a.provider === 'station-agent')!.sendTurn
-      .mock.calls[0]![0].input as string;
+    const own = adapters.find((a) => a.provider === 'claude')!.sendTurn.mock
+      .calls[0]![0].input as string;
     expect(own).toContain(`- ${first.sessionId} (codex)`);
     expect(own).not.toContain(`- ${second.sessionId}`);
   });
@@ -1009,6 +1017,7 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
         provider: 'codex',
         cwd: tmp,
         metadata: {
+          userId: 'human:local:operator',
           stationTaskBrief: {
             version: 'station.task-brief/v1',
             digest: 'f'.repeat(64),

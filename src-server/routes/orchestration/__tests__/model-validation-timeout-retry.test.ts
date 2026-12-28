@@ -19,6 +19,7 @@ import {
   createGateTestRegistry,
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import type { ProviderAdapterMetadata } from '../../../providers/adapter-shape.js';
 import {
   type ExecutionTargetExecutionDependencies,
@@ -29,6 +30,8 @@ import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 
 const OWNER = 'validation-timeout-owner';
+// The test's user stands for the Station's owner.
+testUsesOwnerIds(OWNER);
 
 /**
  * #2424, through the real foreground seam (`executeForegroundMessage`) and the

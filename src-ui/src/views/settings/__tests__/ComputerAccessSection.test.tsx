@@ -125,6 +125,23 @@ test('names an actionable blocker such as Wayland', async () => {
   expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
 });
 
+test('says plainly that a helper program is missing, and names it behind Details', async () => {
+  fetchMock.mockImplementation(() =>
+    respond({
+      ok: true,
+      status: status({
+        enabled: true,
+        host: { ...status().host, blockers: ['driver-missing'] },
+      }),
+    }),
+  );
+  renderSection();
+  expect(await screen.findByText('A helper program is missing.')).toBeTruthy();
+  expect(screen.getByText(/Install cua-driver/).closest('details')?.open).toBe(
+    false,
+  );
+});
+
 test('approves a request for the exact chosen window with control', async () => {
   const request = {
     requestId: '11111111-1111-4111-8111-111111111111',

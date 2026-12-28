@@ -157,7 +157,9 @@ export function ResponsiveDialogHeader({
   return (
     <div className="responsive-dialog-header">
       <div>
-        <strong id={titleId}>{title}</strong>
+        <strong id={titleId} className="responsive-dialog-header__title">
+          {title}
+        </strong>
         {subtitle && <span>{subtitle}</span>}
       </div>
       <ResponsiveDialogCloseButton label={closeLabel} onClick={onClose} />

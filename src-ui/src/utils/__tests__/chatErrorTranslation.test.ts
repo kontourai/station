@@ -905,10 +905,20 @@ describe('model refusal (model_not_advertised)', () => {
       "ACP model value unsupported: connection 'opencode' did not advertise 'gpt-6.1-sol' for this session.",
   };
 
+  it('preserves an unknown selector in full when the engine refuses it', () => {
+    const id = `custom-${'a'.repeat(80)}`;
+    const message = refusal.message.replace('gpt-6.1-sol', id);
+    expect(translateChatError({ ...refusal, message }).body).toBe(
+      `${message} Nothing was sent.`,
+    );
+  });
+
   it('is deterministic and names nothing as started: not retryable, no "temporary" hint', () => {
     const translated = translateChatError(refusal);
     expect(translated.title).toBe("This engine doesn't offer that model");
-    expect(translated.body).toBe(`${refusal.message} Nothing was sent.`);
+    expect(translated.body).toBe(
+      "ACP model value unsupported: connection 'opencode' did not advertise 'GPT 6.1 Sol' for this session. Nothing was sent.",
+    );
     expect(translated.hint).toContain('Choose a model this engine offers');
     expect(translated.hint).toContain('send again');
     // The conversation continues in a successor session: not a terminal chat.

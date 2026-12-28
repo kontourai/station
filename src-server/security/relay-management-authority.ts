@@ -6,6 +6,7 @@ import {
   isPrincipalRef,
   type PrincipalRef,
 } from '@kontourai/station-contracts/principal';
+import { deviceBoundPrincipal } from '../services/access/device-binding-principal.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../services/identity/principal-resolver.js';
 import type { DevicePairingService } from '../services/ssh/device-pairing-service.js';
 import type { EnvironmentSecurityService } from '../services/ssh/environment-security-service.js';
@@ -54,6 +55,19 @@ export function hasRelayManagementAuthority(
   );
 }
 
+function operatorBoundDevice(
+  principal: ReturnType<typeof getRuntimeAuthenticatedRequestPrincipal>,
+  pairing: Pick<DevicePairingService, 'identifyDevice'>,
+): boolean {
+  if (principal?.authority !== 'device-credential') return false;
+  const device = pairing.identifyDevice(principal.credential);
+  return (
+    device?.kind === 'device' &&
+    device.credentialKind !== 'personal-token' &&
+    deviceBoundPrincipal(device).kind === 'operator'
+  );
+}
+
 const APPROVAL_ORIGIN = Symbol('relay-management-approval');
 /** A current management grant bound to one native enrollment, not a claim of raw credential possession. */
 export class RelayManagementApproval {
@@ -86,7 +100,7 @@ export function captureRelayManagementApproval(
   request: Request,
   subjectId: string,
   security: Security,
-  pairing: Pick<DevicePairingService, 'deviceHoldsScope'>,
+  pairing: Pick<DevicePairingService, 'deviceHoldsScope' | 'identifyDevice'>,
   actor: PrincipalRef,
   currency?: RelayManagementActorCurrency,
 ): RelayManagementApproval {
@@ -101,7 +115,15 @@ export function captureRelayManagementApproval(
     principal?.authority === 'operator-credential' ||
     isBoundRuntimeOwner(request);
   if (!currency && !owner) throw new Error('relay_management_actor_required');
-  if (!owner && actor.id === LOCAL_OPERATOR_PRINCIPAL_ID)
+  // RD-2: a device bound to the operator ("This is my device") acts as the
+  // operator narrowed by its scope, and `relay:manage` (checked above) is
+  // that scope; no host shell is needed. Any other request naming the
+  // operator without owner standing is refused.
+  if (
+    !owner &&
+    actor.id === LOCAL_OPERATOR_PRINCIPAL_ID &&
+    !operatorBoundDevice(principal, pairing)
+  )
     throw new Error('relay_management_actor_required');
   return new RelayManagementApproval(
     APPROVAL_ORIGIN,

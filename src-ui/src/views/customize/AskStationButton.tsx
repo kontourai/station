@@ -5,7 +5,6 @@ import { selectHelpPromptTarget } from '../../components/agent-selection-policy'
 import { Button } from '../../components/Button';
 import { MessageGlyph } from '../../components/icons/Glyph';
 import { GLOBAL_CONTEXT } from '../../components/modals/new-chat-modal-utils';
-import { useNewChatDefaultChoices } from '../../components/NewChatDefaultChooser';
 import { PageFrameActions } from '../../components/page-frame';
 import { useAgents } from '../../contexts/AgentsContext';
 import {
@@ -27,10 +26,10 @@ const SET_UP = {
 };
 
 /**
- * "Ask Station to set something up": opens a new chat on the Agent that
- * answers the header's Ask Station prompts, with the request above in the
- * composer, and sends nothing. With no Agent that can start a chat it opens
- * Engines, where one is added, exactly as the header does.
+ * "Ask Station to set something up": opens a new chat on the Assistant, with
+ * the request above in the composer, and sends nothing. When the Assistant
+ * can't start, the draft says what it needs. Only a Station that lists no
+ * Assistant opens Engines, exactly as the header does.
  *
  * The request carries `fillOnlyIfEmpty`: the dock pane that takes it looks at
  * its own open draft. An empty one (no text, no attachments) is filled with the
@@ -42,19 +41,12 @@ export function AskStationButton() {
   const { navigate } = useNavigation();
   const { setDockState } = useNavigationActions();
   const agents = useAgents();
-  const newChatDefault = useNewChatDefaultChoices();
   const { data: agentConnections = [] } = useEngineConnectionsQuery() as {
     data?: ConnectionConfig[];
   };
 
   const ask = () => {
-    const target = selectHelpPromptTarget({
-      agents,
-      agentConnections,
-      // The page names the Agent new chats start on just below: when the
-      // Assistant cannot start, the draft opens on that Agent.
-      preferredAgentSlug: newChatDefault.current?.slug,
-    });
+    const target = selectHelpPromptTarget({ agents, agentConnections });
     if (!target) {
       navigate('/customize/engines');
       telemetry.track('ui.chat.entry', {
@@ -69,7 +61,7 @@ export function AskStationButton() {
       // The pane that takes this decides from its own draft: an empty one is
       // filled, anything in it (text or attachments) is kept and focused.
       fillOnlyIfEmpty: true,
-      selection: { context: GLOBAL_CONTEXT, agentSlug: target.slug },
+      selection: { context: GLOBAL_CONTEXT, agentSlug: target.agent.slug },
     };
     // A draft, never a start: no `startWithDefault`, so the dock opens its
     // composer with the text and the Agent chosen and waits for Send.

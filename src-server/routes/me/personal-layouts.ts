@@ -63,6 +63,7 @@ import {
   pluginPaneAppBoards,
 } from '../../services/layouts/plugin-pane-app-boards.js';
 import type { InstalledPluginWorkspacePaneContribution } from '../../services/plugins/distribution-profile-service.js';
+import { WORKING_DIRECTORY_KEY } from '../projects/layout-working-directory.js';
 import {
   personalBoardDismissSchema,
   personalBoardProposalSchema,
@@ -889,10 +890,13 @@ export function createPersonalLayoutRoutes(
       if (!(await deps.canUseProject?.(c, input.projectSlug, 'view')))
         return noSuchBoard(c);
       try {
-        const source = store.getOwnedLayout(
+        // A layout saved by an older Station still names the Project's folder.
+        const stored = store.getOwnedLayout(
           { kind: 'project', projectSlug: input.projectSlug },
           input.layoutSlug,
         );
+        const { [WORKING_DIRECTORY_KEY]: _folder, ...config } = stored.config;
+        const source = { ...stored, config };
         // Even saving a template cannot use a hidden plugin as an existence oracle.
         if (
           !(await eligible(c, {

@@ -1,0 +1,7 @@
+{
+  "revision": "1bf8a027a5e332d66e552fc9b950699234feac08",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the API reference: operator-only plugin, registry, marketplace, publish and commit/push routes now need owner-device standing as well as the operator principal; the plugin section says a narrower-paired device of the operator's is refused.","inputs":["src-server/routes/plugins/plugin-identity-enumeration.ts"]}
+  ]
+}

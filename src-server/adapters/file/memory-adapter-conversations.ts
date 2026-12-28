@@ -22,7 +22,12 @@ export function applyConversationQueryOptions(
 
   let filtered = conversations.slice();
 
-  if (options.userId) {
+  if (options.userIds) {
+    const userIds = new Set(options.userIds);
+    filtered = filtered.filter((conversation) =>
+      userIds.has(conversation.userId),
+    );
+  } else if (options.userId) {
     filtered = filtered.filter(
       (conversation) => conversation.userId === options.userId,
     );
@@ -272,6 +277,10 @@ export function createMemoryConversationStore(options: {
       const updated: Conversation = {
         ...current,
         ...patch,
+        // Which chat it is and whose never changes, whatever a patch says: the
+        // file is named by the one, and who may open it follows the other.
+        id: current.id,
+        userId: current.userId,
         resourceId: current.resourceId,
         createdAt: current.createdAt,
         updatedAt: new Date().toISOString(),

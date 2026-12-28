@@ -331,9 +331,9 @@ const cardTitles = (card: Record<string, string> | undefined) =>
 test('each phone reads as the principal its own requests resolve to', async () => {
   const f = await fixture();
   // Literal expectations, then parity with the runtime's resolver.
-  expect(await f.whoami(f.phone.credential)).toBe(
-    `human:device:${f.phone.device.id}`,
-  );
+  // RD-2 (inverted): a phone the operator paired without naming a person is
+  // the operator's.
+  expect(await f.whoami(f.phone.credential)).toBe(LOCAL_OPERATOR_PRINCIPAL_ID);
   expect(await f.whoami(f.alicePhone.credential)).toBe(
     'human:tailscale-serve:alice@example.com',
   );
@@ -348,13 +348,19 @@ test('each phone reads as the principal its own requests resolve to', async () =
 test("each phone's card lists exactly the sessions that phone's own session list returns", async () => {
   const f = await fixture();
   await f.flush();
-  for (const paired of [f.phone, f.alicePhone]) {
+  // Alice's phone is tied to Alice, another person, so it lists only her
+  // own conversations, never the operator's. The operator's own phone reads the
+  // operator's personal account, including the history of every device and
+  // requester the operator approved.
+  for (const [paired, expected] of [
+    [
+      f.phone,
+      ['Operator CLI task', 'Task Alice started', 'Task started on the phone'],
+    ],
+    [f.alicePhone, ['Task Alice started']],
+  ] as const) {
     const listed = await f.ownList(paired.credential);
-    expect(listed).toEqual([
-      'Operator CLI task',
-      'Task Alice started',
-      'Task started on the phone',
-    ]);
+    expect(listed).toEqual(expected);
     const delivered = f.cards.get(paired.device.id) ?? [];
     expect(delivered).toHaveLength(1);
     expect(cardTitles(delivered[0])).toEqual(listed);

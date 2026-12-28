@@ -146,6 +146,8 @@ export function customAppearanceVisualCss(
       'background-color: var(--st-decoration-surface, transparent) !important; }',
       // A decision keeps the scene but never shows it through its own surface.
       `:is(${DECISION_SURFACE_SELECTOR}) { background-color: var(--k-panel) !important; }`,
+      // In a sheet the opaque surface already extends to the edges.
+      '.request-sheet__body > .input-request-card { background-color: var(--k-panel-raised) !important; }',
       // The approval card keeps its caution wash, laid over the opaque panel.
       '.tool-call:has(.approval-review-card) {',
       'background-image: linear-gradient(var(--st-warning-soft), var(--st-warning-soft)) !important; }',
@@ -158,30 +160,38 @@ export function customAppearanceVisualCss(
       `:root { --station-page-veil-share: ${veil}%; }`,
       // A phone turns the share into its veil (`--station-page-veil`, with
       // the phone's other tokens in index.css); a wide window's is whole.
-      ':where(.main-content :is(.route-transition > *, .page-frame)) {',
+      // A framed page has one veil, its frame's, so its middle is no darker.
+      ':where(.main-content :is(.route-transition > *, .page-frame):not(.page-frame *)) {',
       'background-image: linear-gradient(to bottom, color-mix(in srgb,',
       'var(--k-bg) var(--station-page-veil, 100%), transparent)',
       'calc(100% - var(--k-space-6)), transparent); }',
       // A wide window's page colour reaches from edge to edge, the scroll
       // bar's room included, so it is drawn behind the scroller. It is
       // anchored to the content's end and fades out below it, never under
-      // text. A browser without anchors keeps the column above alone.
+      // text. A browser without anchors keeps the column above alone. A
+      // narrow window draws only the bar's room there, in its veil: beside
+      // the content, and nothing where the bar takes none (index.css).
+      ':where(.main-content .route-transition) { anchor-name: --station-outlet; }',
       ':where(.main-content .route-transition > *) { anchor-name: --station-route; }',
       ':where(.main-content .page-frame) { anchor-name: --station-frame; }',
+      ':where(.main-content > .content-view) { anchor-name: --station-scroller; }',
       // Two layers, the colour and its soft end, and neither may reach below
       // the page area: a layer there lets the area itself scroll when a field
       // takes the focus, and nobody can scroll its top back into view.
       '@supports (bottom: anchor(--a bottom)) {',
       '.main-content::before, .main-content::after {',
-      "content: var(--station-page-layer, ''); position: absolute; inset: 0;",
-      'z-index: -1; pointer-events: none; }',
-      '.main-content::before { background: var(--k-bg);',
-      'bottom: max(0px, min(anchor(--station-route bottom, 100%),',
-      'anchor(--station-frame bottom, 100%))); }',
-      '.main-content::after { --page-fade: clamp(24px, 15vw - 130px, 160px);',
+      "content: ''; position: absolute; z-index: -1; pointer-events: none;",
+      'inset: 0 0 var(--station-page-floor, 0px) var(--station-page-from, 0);',
+      '--page-colour: color-mix(in srgb, var(--k-bg) var(--station-page-veil, 100%), transparent); }',
+      '.main-content::before { background: var(--page-colour);',
+      'bottom: max(var(--station-page-floor, 0px),',
+      'min(anchor(--station-route bottom, 100%),',
+      'anchor(--station-frame bottom, 100%)) + var(--station-page-inset, 0px)); }',
+      '.main-content::after {',
+      '--page-fade: var(--station-page-fade, clamp(24px, 15vw - 130px, 160px));',
       'top: min(100%, max(anchor(--station-route bottom, 0%),',
-      'anchor(--station-frame bottom, 0%)) - 1px);',
-      'background: linear-gradient(to bottom, var(--k-bg), transparent)',
+      'anchor(--station-frame bottom, 0%)) - var(--station-page-inset, 1px));',
+      'background: linear-gradient(to bottom, var(--page-colour), transparent)',
       '0 0 / 100% var(--page-fade) no-repeat; } }',
     );
   }

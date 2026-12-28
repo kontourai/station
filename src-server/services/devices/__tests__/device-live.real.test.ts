@@ -4,6 +4,7 @@ import { promisify } from 'node:util';
 import type { LiveSurfaceStreamParams } from '@kontourai/station-contracts/live-surface';
 import type { MobileDeviceSummary } from '@kontourai/station-contracts/mobile-device';
 import { afterAll, describe, expect, test } from 'vitest';
+import { testProcessLimit } from '../../../../scripts/__tests__/helpers/test-process.js';
 import { jpegSize } from '../../live-surface/jpeg-size.js';
 import {
   dispatchHumanInput,
@@ -49,6 +50,7 @@ function record(fact: Record<string, unknown>): void {
     );
 }
 const run = promisify(execFile);
+const commandOptions = { windowsHide: true, ...testProcessLimit() };
 const PARAMS: LiveSurfaceStreamParams = {
   maxFps: 10,
   quality: 60,
@@ -164,10 +166,11 @@ async function liveEvidence(
   // A just-booted simulator ignores HID until SpringBoard is up: wait for
   // the boot to finish (test setup, not product code).
   if (device.platform === 'ios')
-    await run('xcrun', ['simctl', 'bootstatus', device.deviceId], {
-      windowsHide: true,
-      timeout: 120_000,
-    }).catch((error) =>
+    await run(
+      'xcrun',
+      ['simctl', 'bootstatus', device.deviceId],
+      commandOptions,
+    ).catch((error) =>
       record({ step: 'bootstatus-failed', error: String(error) }),
     );
   if (device.platform === 'android')
@@ -177,7 +180,7 @@ async function liveEvidence(
           await run(
             'adb',
             ['-s', device.deviceId, 'shell', 'getprop', 'sys.boot_completed'],
-            { windowsHide: true },
+            commandOptions,
           ).catch(() => ({ stdout: '' }))
         ).stdout.trim() === '1'
           ? true
@@ -189,9 +192,7 @@ async function liveEvidence(
     await run(
       'xcrun',
       ['simctl', 'launch', device.deviceId, 'com.apple.Preferences'],
-      {
-        windowsHide: true,
-      },
+      commandOptions,
     ).catch((error) =>
       record({ step: 'launch-settings-failed', error: String(error) }),
     );
@@ -207,7 +208,7 @@ async function liveEvidence(
         '-a',
         'android.settings.SETTINGS',
       ],
-      { windowsHide: true },
+      commandOptions,
     ).catch((error) =>
       record({ step: 'launch-settings-failed', error: String(error) }),
     );
@@ -226,7 +227,7 @@ async function liveEvidence(
               'activity',
               'activities',
             ],
-            { windowsHide: true, maxBuffer: 8 * 1024 * 1024 },
+            { ...commandOptions, maxBuffer: 8 * 1024 * 1024 },
           )
         ).stdout
           .split('\n')
@@ -332,12 +333,12 @@ describe('real ffmpeg decode (Android pipeline, no device)', () => {
       const { stdout: encoders } = await run(
         ffmpeg,
         ['-hide_banner', '-loglevel', 'error', '-encoders'],
-        { encoding: 'utf8', windowsHide: true },
+        { encoding: 'utf8', ...commandOptions },
       );
       const { stdout: formats } = await run(
         ffmpeg,
         ['-hide_banner', '-loglevel', 'error', '-formats'],
-        { encoding: 'utf8', windowsHide: true },
+        { encoding: 'utf8', ...commandOptions },
       );
       if (!/\blibx264\b/.test(encoders) || !/\blavfi\b/.test(formats)) {
         context.skip(
@@ -370,7 +371,7 @@ describe('real ffmpeg decode (Android pipeline, no device)', () => {
           'h264',
           'pipe:1',
         ],
-        { encoding: 'buffer', maxBuffer: 16 * 1024 * 1024, windowsHide: true },
+        { encoding: 'buffer', maxBuffer: 16 * 1024 * 1024, ...commandOptions },
       );
       const provider = createFfmpegDecoderProvider({
         locate: async () => ffmpeg,
@@ -378,7 +379,7 @@ describe('real ffmpeg decode (Android pipeline, no device)', () => {
         spawn: (command, args) => {
           const proc = spawn(command, args, {
             stdio: ['pipe', 'pipe', 'pipe'],
-            windowsHide: true,
+            ...commandOptions,
           });
           return { proc, release: () => {} };
         },

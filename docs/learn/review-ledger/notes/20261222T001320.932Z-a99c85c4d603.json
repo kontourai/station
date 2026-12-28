@@ -1,0 +1,7 @@
+{
+  "revision": "9ac82800a11e83ba0db468bdfbb78d1d6cf65aab",
+
+  "notes": [
+    {"path":"docs/security/remote-access-threat-model.md","note":"Edited in round 4 of the authority model v2 follow-up; reviewed the edited sections against station-people.ts and device-owner-migration.ts.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

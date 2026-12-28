@@ -472,7 +472,7 @@ const VERBS: Record<string, VerbSpec> = {
       'station environment show',
       'station environment credential show|rotate [--force]',
       'station environment reset [--force]',
-      'station environment offer [--scope=<scope,…>] [--require-approval] [--browser-url=<web-origin>] [--tailscale] [--tailscale-serve-port=<port>]',
+      'station environment offer [--scope=<scope,…>] [--require-approval|--my-device|--bind-person] [--browser-url=<web-origin>] [--tailscale] [--tailscale-serve-port=<port>]',
       ...ENVIRONMENT_ACCESS_ACTIONS.map(({ usage }) => usage),
       'station environment operator passkeys [list] [--json] [--api-base=<loopback-url>|--station=<name>]',
       'station environment operator passkeys approve <code> [--device=<id-prefix>] [--api-base=<loopback-url>|--station=<name>]',

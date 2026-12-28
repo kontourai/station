@@ -15,6 +15,7 @@ import type {
   ProviderTurnStartResult,
 } from '../../../providers/adapter-shape.js';
 import { foregroundMessageObjectSchema } from '../../../routes/orchestration/orchestration.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -59,19 +60,27 @@ async function boot() {
     adapter.events.close();
     store.close();
   });
-  await service.dispatch({
-    type: 'startSession',
-    input: { threadId: THREAD, provider: 'claude' },
-  });
+  // The chat is the Station owner's own; its Continue is sent from it.
+  const owner = { userId: LOCAL_OPERATOR_PRINCIPAL_ID };
+  await service.dispatch(
+    {
+      type: 'startSession',
+      input: { threadId: THREAD, provider: 'claude', metadata: owner },
+    },
+    owner,
+  );
   const continueTurn = (boundaryId: string) =>
-    service.dispatch({
-      type: 'sendTurn',
-      input: {
-        threadId: THREAD,
-        input: TURN_INTERRUPTED_CONTINUE_PROMPT,
-        clientTurnId: turnInterruptedContinueClientTurnId(boundaryId),
+    service.dispatch(
+      {
+        type: 'sendTurn',
+        input: {
+          threadId: THREAD,
+          input: TURN_INTERRUPTED_CONTINUE_PROMPT,
+          clientTurnId: turnInterruptedContinueClientTurnId(boundaryId),
+        },
       },
-    }) as Promise<ProviderTurnStartResult>;
+      owner,
+    ) as Promise<ProviderTurnStartResult>;
   return { adapter, continueTurn };
 }
 

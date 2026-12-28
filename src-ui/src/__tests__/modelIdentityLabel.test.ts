@@ -76,8 +76,8 @@ describe('modelIdentityLabel', () => {
   });
 
   test('never hands back a bare internal id it can prettify', () => {
-    expect(modelIdentityLabel('claude-opus-5')).toBe('Opus 5');
-    expect(modelIdentityLabel('claude-opus-5[1m]')).toBe('Opus 5 (1M)');
+    expect(modelIdentityLabel('claude-opus-5')).toBe('Claude Opus 5');
+    expect(modelIdentityLabel('claude-opus-5[1m]')).toBe('Claude Opus 5 (1M)');
   });
 
   test('says nothing was reported rather than inventing a name', () => {
@@ -131,7 +131,7 @@ describe('an offered name and the same id read alike', () => {
     [
       'the id it stands for as its name',
       offered('fast', 'claude-opus-5', 'claude-opus-5'),
-      'Opus 5',
+      'Claude Opus 5',
     ],
     ['an empty name', offered('scripted-long', ''), 'Scripted Long'],
     ['a name of its own', offered('claude-opus-5', 'Shop Opus'), 'Shop Opus'],

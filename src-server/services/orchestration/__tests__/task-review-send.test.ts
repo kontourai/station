@@ -16,6 +16,7 @@ import type {
   ProviderTurnStartResult,
 } from '../../../providers/adapter-shape.js';
 import { inboxPlacementStartPort } from '../../../runtime/routes/conversation-start-ports.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { derivedConversationTitle } from '../conversation-title.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
@@ -29,7 +30,8 @@ import { ThreadInboxDelivery } from '../thread-inbox.js';
 
 const makeTempDir = trackTempDirs();
 const LEAD = 'review-lead';
-const OWNER = 'human:local:owner';
+/** The lead's recorded owner: the Station's owner, who leads the Task. */
+const OWNER = LOCAL_OPERATOR_PRINCIPAL_ID;
 const write = {
   taskId: 'task-review',
   taskCreatedAt: '2026-10-25T00:00:00.000Z',
@@ -234,10 +236,11 @@ async function emit(
     ).toBe(true),
   );
 }
+/** Started as a Task dispatch starts its lead: the owner in `metadata.userId`. */
 async function lead(w: ReturnType<typeof boot>) {
   await w.service.dispatch({
     type: 'startSession',
-    input: { threadId: LEAD, provider: 'claude' },
+    input: { threadId: LEAD, provider: 'claude', metadata: { userId: OWNER } },
   });
   await emit(w, 'session.started', {
     sessionId: LEAD,
@@ -510,10 +513,11 @@ describe('Task review send over the durable inbox', () => {
   });
   test('a lead without a recorded owner is unavailable before Sent', async () => {
     const w = boot(join(makeTempDir('review-send-'), 'events.sqlite'));
-    await w.service.dispatch({
-      type: 'startSession',
-      input: { threadId: LEAD, provider: 'claude' },
-    });
+    // The owner starts it, but the engine's start record names nobody.
+    await w.service.dispatch(
+      { type: 'startSession', input: { threadId: LEAD, provider: 'claude' } },
+      { userId: OWNER },
+    );
     await emit(w, 'session.started', { sessionId: LEAD, metadata: {} });
     const id = thread(w);
     expect(await send(w, id)).toMatchObject({

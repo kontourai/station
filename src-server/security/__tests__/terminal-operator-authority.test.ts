@@ -62,6 +62,10 @@ test.each([
   ],
   ['a revoked device', { ...operatorsPhone, revokedAt: 1 }],
   [
+    'a device the owner has not confirmed as theirs',
+    { ...operatorsPhone, ownerConfirmation: 'unconfirmed' },
+  ],
+  [
     'a credential that resolves to a different device',
     { ...operatorsPhone, id: 'tablet' },
   ],

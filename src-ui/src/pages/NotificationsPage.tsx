@@ -27,7 +27,10 @@ import {
   InboxMarkTile,
   notificationMark,
 } from '../components/notifications/inboxPresentation';
-import { PersonMentionsSection } from '../components/notifications/PersonMentionsSection';
+import {
+  MENTIONS_EMPTY,
+  PersonMentionsSection,
+} from '../components/notifications/PersonMentionsSection';
 import {
   formatSnoozeUntil,
   isDeferredNotification,
@@ -301,6 +304,25 @@ export function NotificationsPage() {
       }
     />
   );
+
+  // RD-7: a Project member's Inbox is their own mentions. Requests and the
+  // Station's activity go to its owner, so the page says so rather than
+  // showing a queue it cannot read.
+  if (inbox.member) {
+    return (
+      <div className="notifications-page">
+        <div className="notifications-page__panel">
+          <p className="notifications-page__member-note">
+            Requests and Station activity go to this Station's owner. Mentions
+            of you in your Projects are here.
+          </p>
+          <PersonMentionsSection
+            empty={<Empty variant="prominent" {...MENTIONS_EMPTY} />}
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (current && flags.has('notification-inbox')) {
     return (

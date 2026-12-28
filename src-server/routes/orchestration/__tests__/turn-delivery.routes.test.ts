@@ -26,6 +26,7 @@ import {
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   type ProviderAdapterMetadata,
@@ -41,6 +42,7 @@ import {
   type ExecutionTargetExecutionDependencies,
   executeForegroundMessage,
 } from '../../../services/execution-target/execution-target-execution.js';
+import { ENGINE_OWNER_ONLY_REASON } from '../../../services/orchestration/coding-engine-for-others.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
@@ -58,6 +60,8 @@ import { createOrchestrationRoutes } from '../orchestration.js';
 
 const OWNER = 'delivery-owner';
 const STRANGER = 'delivery-stranger';
+// The test's user stands for the Station's owner.
+testUsesOwnerIds(OWNER);
 const ENVIRONMENT = 'delivery-station';
 const AGENT = agentId('claude');
 const OBSERVATION: CoordinatorClientObservation = {
@@ -500,7 +504,31 @@ describe('foreground delivery lookup (GET /conversations/:id/turn-deliveries/:ke
         foreignSessionId,
         'foreign-setup',
       );
-      expect(foreignStart.status, await foreignStart.clone().text()).toBe(200);
+      // Another person's run starts no coding engine.
+      expect(foreignStart.status).toBe(400);
+      expect(await foreignStart.json()).toMatchObject({
+        success: false,
+        error: ENGINE_OWNER_ONLY_REASON,
+      });
+      expect(adapter.turns).toHaveLength(0);
+      // Their Session is on record all the same, as one that ran before.
+      const recordedAt = new Date().toISOString();
+      store.upsertSession({
+        provider: 'claude',
+        threadId: foreignSessionId,
+        status: 'closed',
+        createdAt: recordedAt,
+        updatedAt: recordedAt,
+      });
+      store.appendEvent({
+        eventId: `${foreignSessionId}:start`,
+        threadId: foreignSessionId,
+        sessionId: foreignSessionId,
+        provider: 'claude',
+        method: 'session.started',
+        createdAt: recordedAt,
+        metadata: { userId: STRANGER },
+      } as CanonicalRuntimeEvent);
       const foreignAuthority = sessionReadAuthorityFromRequest(
         STRANGER,
         undefined,
@@ -604,7 +632,7 @@ describe('foreground delivery lookup (GET /conversations/:id/turn-deliveries/:ke
       });
       expect(
         adapter.turns.filter((turn) => turn.threadId === foreignSessionId),
-      ).toHaveLength(1);
+      ).toHaveLength(0);
     },
   );
 

@@ -329,18 +329,20 @@ the unreadable turn stays blocked until reconciliation can confirm it.
 
 Chat hides brief revision links and presence events. Details retains the raw
 history. Owner history rebuilds display names and run identities from durable
-principal, agent and Session sources. The Project shared-work history projection
-retains anonymized Participant/Agent labels and filters owner status and thread
-fragments. Direct personal Task-room history for an admitted member is a separate
-projection of room-published history; opening a private Session still needs its
-own authority.
+principal, agent and Session sources. In both the Project's shared Task view
+and direct Task-room history, signed members see only what people wrote.
+Agent activity, status, thread replies, files and chat, turn and run IDs stay
+out of that history. Members read [published answers](../reference/api.md#shared-task-agent-requests)
+separately. Opening a private Session still needs its own authority.
 Answers are clamped with Show more, and Keep remains disabled after confirmation.
 The Chat tab groups replies to an agent answer by its Session. The thread replaces
 the desktop rail and fills the room on narrow screens. A reply uses
 `POST /api/orchestration/delegations/:sessionId/continue` with `taskRoomReply`
 (Task identity, creation time and operation ID). The server verifies the exact
-journal and execution binding before invoking the continuation. The human reply
-is appended only after a successful continuation; a refused or failed send remains visibly Not delivered
+journal and execution binding before invoking the continuation. Once others
+can read the Task, a Session started in private cannot continue there. Ask
+again to start a fresh Session without private memory. The human reply is
+appended only after a successful continuation. A refused or failed send remains visibly Not delivered
 in the thread with its draft retained. Existing continuation authority owns
 provider effects. Unknown acknowledgements require full-run inspection instead
 of an automatic resend. The operation ID remains stable for the same send.

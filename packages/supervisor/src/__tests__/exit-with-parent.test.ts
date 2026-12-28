@@ -6,9 +6,9 @@
  */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
+import { freeTestPort } from '../../../../src-server/__test-utils__/no-running-station.js';
 import {
   FAKE_CORE,
-  freePort,
   makeShortHome,
   SUPERVISOR_MAIN,
   trackHome,
@@ -86,7 +86,7 @@ function startLauncher(home: string, port: number): ChildProcess {
 describe('supervisor --exit-with-parent (child processes)', () => {
   it('drains and exits, with its core, once its launcher is SIGKILLed', async () => {
     const home = trackHome(makeShortHome());
-    const launcher = startLauncher(home, await freePort());
+    const launcher = startLauncher(home, await freeTestPort());
     const seen: { value: { pid: number; core: number } | null } = {
       value: null,
     };

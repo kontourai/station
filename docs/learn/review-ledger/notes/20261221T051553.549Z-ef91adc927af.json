@@ -1,0 +1,7 @@
+{
+  "revision": "dfded9f63d7f17d9995979420ad9fdc717b32fed",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Rechecked against the station-connection edit (an older source Station reads its remote Station principal in the older human:device form); this page's references remain accurate.","inputs":["docs/design/station-connection.md"]}
+  ]
+}

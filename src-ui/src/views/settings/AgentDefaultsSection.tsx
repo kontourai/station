@@ -12,10 +12,10 @@ import {
 } from '@kontourai/station-sdk';
 import type { ReactNode } from 'react';
 import { Button } from '../../components/Button';
+import { InlineLink } from '../../components/InlineLink';
 import { CloseGlyph } from '../../components/icons/Glyph';
 import { ModelSelector } from '../../components/ModelSelector';
 import { ProvenanceBadge } from '../../components/ProvenanceBadge';
-import { useNavigation } from '../../contexts/NavigationContext';
 import type { AppConfig } from '../../types';
 import {
   preferredChatRuntime,
@@ -165,7 +165,6 @@ export function AgentDefaultsSection({
   /** Rows above the model and prompt editors. */
   first?: ReactNode;
 }) {
-  const { navigate } = useNavigation();
   const { data: agentConnections = [] } = useEngineConnectionsQuery() as {
     data?: AgentConnectionView[];
   };
@@ -236,13 +235,7 @@ export function AgentDefaultsSection({
               </span>
               <span className="settings__field-hint">
                 Projects and agents can choose their own model.{' '}
-                <button
-                  type="button"
-                  className="button button--link"
-                  onClick={() => navigate('/agents')}
-                >
-                  Open Agents
-                </button>
+                <InlineLink to="/agents">Open Agents</InlineLink>
               </span>
             </>
           )}
@@ -277,13 +270,7 @@ export function AgentDefaultsSection({
             </span>
             <span className="settings__field-hint">
               Agents can choose their own region.{' '}
-              <button
-                type="button"
-                className="button button--link"
-                onClick={() => navigate('/agents')}
-              >
-                Open Agents
-              </button>
+              <InlineLink to="/agents">Open Agents</InlineLink>
             </span>
           </div>
         ) : null}

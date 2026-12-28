@@ -174,6 +174,18 @@ function runtimeContext(app: Hono, homeDir: string) {
               : undefined,
           verifyOperatorCredential: (candidate: string) =>
             candidate === OPERATOR_CREDENTIAL,
+          identifyDevice: (candidate: string) =>
+            candidate === 'paired-device-credential'
+              ? {
+                  id: 'device-1',
+                  kind: 'device',
+                  revokedAt: null,
+                  principalBinding: {
+                    provider: 'tailscale-serve',
+                    subject: 'bob@example.test',
+                  },
+                }
+              : null,
         },
         {
           get(target, property) {
@@ -326,7 +338,7 @@ describe('configureRuntimeRoutes — Automation episode Task status wiring', () 
         source: 'bearer',
       },
       {},
-      'operator_required',
+      'station_owner_only',
     ],
     [
       'the operator’s credential used from an agent’s tool call',

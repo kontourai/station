@@ -1,0 +1,327 @@
+{
+  "revision": "6aeb484c9ab9cafbc42d1f84ad034ab9a067204e",
+
+  "notes": [
+    {"path":"docs/security/remote-access-threat-model.md","note":"Added 'Addresses outside Projects', checked against personRouteAllowed and its wiring.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/bootstrap/account-bound-device-gate.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Replaced the not-yet-covered list with the person list, checked against personRouteAllowed.","inputs":["docs/design/project-membership.md","src-server/runtime/bootstrap/account-bound-device-gate.ts","src-server/runtime/bootstrap/agent-audience-gate.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/user/settings.md","note":"What a Project member sees in Settings, the Inbox and a Task, checked against SettingsView, NotificationsPage and TaskWorkspaceView.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/design/automations.md","note":"Checked citing pages: the new 'Addresses outside Projects' section adds the person list; no citing page's summary is contradicted.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked citing pages: one paragraph on what a member sees; summaries hold.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked citing pages: one paragraph on what a member sees; summaries hold.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked citing pages: one paragraph on what a member sees; summaries hold.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked: the held-to-Project-roles check is awaited; api.md's stats and metrics sections hold.","inputs":["src-server/routes/operations/monitoring.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked: the held-to-Project-roles check is awaited; api.md's stats and metrics sections hold.","inputs":["src-server/routes/operations/monitoring.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked: the held-to-Project-roles check is awaited; api.md's stats and metrics sections hold.","inputs":["src-server/routes/operations/monitoring.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked: personRouteAllowed is the one list for every person; the account-bound list is unchanged for account-bound devices except the own-record and member surfaces now open to them too (not to tokens). project-membership.md and the threat model describe it; other citing pages' claims hold.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked: isAgentAudienceSurface exports the gate's own classification; project-membership.md and api.md hold.","inputs":["src-server/runtime/bootstrap/agent-audience-gate.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked: isAgentAudienceSurface exports the gate's own classification; project-membership.md and api.md hold.","inputs":["src-server/runtime/bootstrap/agent-audience-gate.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked: the new tests pin the person list; citing pages describe the same rule.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked each citing page against the latest changes: the person gate's wiring (anyone held to Project roles, with a credential, on a personal Station) and the awaited monitoring check. Pages describing members now say outside Projects they reach only the reviewed list; no other citing page's claims change. The operator S4 captures show the operator's sign-in, which is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked: an engine-supplied origin and principal on a turn start are dropped; the citing page's description of Station-stamped origins holds.","inputs":["src-server/services/orchestration/client-origin-propagation.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked: tokens a device made end once it is no longer a device record, settleDeviceBecameStation, a removed operator device's id kept for history, and It's mine covering its login. Citing pages' claims about pairing and removal hold; api.md and the threat model already state what ends with a device.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked: a member's dock skips the host's conversations and remote work; the owner's dock that citing pages describe is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked: a member's dock skips the host's conversations and remote work; the owner's dock that citing pages describe is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked: a member's dock skips the host's conversations and remote work; the owner's dock that citing pages describe is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked: a member's dock skips the host's conversations and remote work; the owner's dock that citing pages describe is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked: a member's dock skips the host's conversations and remote work; the owner's dock that citing pages describe is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked: a member's dock skips the host's conversations and remote work; the owner's dock that citing pages describe is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked: a member's dock skips the host's conversations and remote work; the owner's dock that citing pages describe is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked: a member's dock skips the host's conversations and remote work; the owner's dock that citing pages describe is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked: a member's dock skips the host's conversations and remote work; the owner's dock that citing pages describe is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked: a member's dock skips the host's conversations and remote work; the owner's dock that citing pages describe is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked: a member's dock skips the host's conversations and remote work; the owner's dock that citing pages describe is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked: a member's dock skips the host's conversations and remote work; the owner's dock that citing pages describe is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked: a member skips the attention queue and activity feed; the owner's Inbox is unchanged.","inputs":["src-ui/src/hooks/useAttentionInbox.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked: a member skips the Station's notification feed; the owner's behavior is unchanged.","inputs":["src-ui/src/hooks/useTurnNotificationReads.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked: an owner-only refusal is not retried; nothing citing pages describe changes for the owner.","inputs":["src-ui/src/lib/queryDefaults.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked: an owner-only refusal is not retried; nothing citing pages describe changes for the owner.","inputs":["src-ui/src/lib/queryDefaults.ts"]},
+
+    {"path":"docs/user/work-board.md","note":"Checked: an owner-only refusal is not retried; nothing citing pages describe changes for the owner.","inputs":["src-ui/src/lib/queryDefaults.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked: one style for the member note; the owner's Inbox layout is unchanged.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked: one style for the member note; the owner's Inbox layout is unchanged.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked: one style for the member note; the owner's Inbox layout is unchanged.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked: one style for the member note; the owner's Inbox layout is unchanged.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked: one style for the member note; the owner's Inbox layout is unchanged.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked: a member's Inbox shows their mentions and says requests go to the owner (docs/user/settings.md); the owner's Inbox, as the inspect-request capture shows, is unchanged.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked: a member's Inbox shows their mentions and says requests go to the owner (docs/user/settings.md); the owner's Inbox, as the inspect-request capture shows, is unchanged.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked: a member's Inbox shows their mentions and says requests go to the owner (docs/user/settings.md); the owner's Inbox, as the inspect-request capture shows, is unchanged.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked: a member's Inbox shows their mentions and says requests go to the owner (docs/user/settings.md); the owner's Inbox, as the inspect-request capture shows, is unchanged.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked: a member's Inbox shows their mentions and says requests go to the owner (docs/user/settings.md); the owner's Inbox, as the inspect-request capture shows, is unchanged.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked: a member sees only Appearance and Keyboard shortcuts (docs/user/settings.md says so); the owner's Settings that citing pages describe are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked: a member sees only Appearance and Keyboard shortcuts (docs/user/settings.md says so); the owner's Settings that citing pages describe are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked: a member sees only Appearance and Keyboard shortcuts (docs/user/settings.md says so); the owner's Settings that citing pages describe are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked: a member sees only Appearance and Keyboard shortcuts (docs/user/settings.md says so); the owner's Settings that citing pages describe are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked: a member sees only Appearance and Keyboard shortcuts (docs/user/settings.md says so); the owner's Settings that citing pages describe are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked: a member sees only Appearance and Keyboard shortcuts (docs/user/settings.md says so); the owner's Settings that citing pages describe are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Checked: a member sees only Appearance and Keyboard shortcuts (docs/user/settings.md says so); the owner's Settings that citing pages describe are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked: only a Project member's view changed (a Task opens from its Project); the owner's Task page, as the shared-task capture shows, is unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked: only a Project member's view changed (a Task opens from its Project); the owner's Task page, as the shared-task capture shows, is unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked: only a Project member's view changed (a Task opens from its Project); the owner's Task page, as the shared-task capture shows, is unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked: only a Project member's view changed (a Task opens from its Project); the owner's Task page, as the shared-task capture shows, is unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked: only a Project member's view changed (a Task opens from its Project); the owner's Task page, as the shared-task capture shows, is unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked: only a Project member's view changed (a Task opens from its Project); the owner's Task page, as the shared-task capture shows, is unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked: only a Project member's view changed (a Task opens from its Project); the owner's Task page, as the shared-task capture shows, is unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked: only a Project member's view changed (a Task opens from its Project); the owner's Task page, as the shared-task capture shows, is unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/plans/remote-delegation-recovery.md","note":"Checked: only a Project member's view changed (a Task opens from its Project); the owner's Task page, as the shared-task capture shows, is unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked: only a Project member's view changed (a Task opens from its Project); the owner's Task page, as the shared-task capture shows, is unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked: only a Project member's view changed (a Task opens from its Project); the owner's Task page, as the shared-task capture shows, is unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked: only a Project member's view changed (a Task opens from its Project); the owner's Task page, as the shared-task capture shows, is unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked: a member's Home skips host conversations and remote work; the owner's Home is unchanged.","inputs":["src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked: a member's Home skips host conversations and remote work; the owner's Home is unchanged.","inputs":["src-ui/src/views/home/useHomeViewModel.ts"]}
+  ]
+}

@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useState } from 'react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '../Button';
 import { Empty, FilteredEmpty } from '../state';
 import { RoomAvatar } from './RoomAvatar';
@@ -37,7 +37,7 @@ export function findRoomMention(
 /**
  * Picker state for a room composer: which `@` query is open, the filtered
  * people and agents, and the keyboard rules (arrows move, Enter or Tab picks,
- * Escape closes). Whoever can answer comes first, so Enter picks somebody;
+ * Escape closes, and so does a press outside the composer). Whoever can answer comes first, so Enter picks somebody;
  * on one who can't, it says why. The room decides what picking does.
  */
 export function useRoomMention({
@@ -137,23 +137,40 @@ export function RoomMentionPicker({
   state,
   loading = false,
   failed = false,
+  agents = true,
   onClearQuery,
 }: {
   id: string;
   state: ReturnType<typeof useRoomMention>;
   loading?: boolean;
   failed?: boolean;
+  /** False where only people can be mentioned. */
+  agents?: boolean;
   onClearQuery(): void;
 }) {
+  const list = useRef<HTMLDivElement>(null);
+  const { open, close } = state;
+  // The list lies over the newest messages, and a phone has no Escape: a press
+  // anywhere outside the composer closes it. What is typed stays.
+  useEffect(() => {
+    if (!open) return;
+    const onPress = (event: PointerEvent) => {
+      const composer = list.current?.closest('.room-composer');
+      if (event.target instanceof Node && !composer?.contains(event.target))
+        close();
+    };
+    document.addEventListener('pointerdown', onPress);
+    return () => document.removeEventListener('pointerdown', onPress);
+  }, [open, close]);
   if (!state.open || !state.mention) return null;
   const { filtered, selected, mention } = state;
   const refused = state.refused ? filtered[selected] : undefined;
   const none = !loading && !filtered.length;
   const nothing = mention.query
-    ? `No people or agents match “${mention.query}”`
+    ? `No ${agents ? 'people or agents' : 'people'} match “${mention.query}”`
     : 'Nothing available';
   return (
-    <div className="room-mention-picker">
+    <div ref={list} className="room-mention-picker">
       {/* One region says what the list can't: the list itself may hold only
           its options, and is there only while it has some. */}
       <span className="sr-only" role="status">
@@ -184,7 +201,7 @@ export function RoomMentionPicker({
         <div
           id={id}
           role="listbox"
-          aria-label="Mention a person or agent"
+          aria-label={agents ? 'Mention a person or agent' : 'Mention a person'}
           className="room-mention-picker__options"
         >
           {filtered.map((candidate, index) => (

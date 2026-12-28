@@ -8,9 +8,10 @@
  */
 import { spawn } from 'node:child_process';
 import { chmodSync, writeFileSync } from 'node:fs';
-import { connect, createServer } from 'node:net';
+import { connect } from 'node:net';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { freeTestPort } from '../../src-server/__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs';
 
 const repoRoot = resolve(import.meta.dirname, '../..');
@@ -22,14 +23,6 @@ afterEach(() => {
   for (const child of children.splice(0))
     if (child.exitCode === null) child.kill('SIGKILL');
 });
-
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  const { port } = server.address() as { port: number };
-  await new Promise<void>((done) => server.close(() => done()));
-  return port;
-}
 
 function policyFile(): string {
   const path = join(makeTempDir('station-vite-policy-'), 'policy.json');
@@ -145,7 +138,7 @@ describe('vite dev under a managed policy without remote clients', () => {
   test('refuses a wildcard or LAN --host before listening', async () => {
     const policy = policyFile();
     for (const host of ['0.0.0.0', '::', '192.168.1.20', 'localhost']) {
-      const port = await freePort();
+      const port = await freeTestPort();
       const result = await viteDev(host, port, policy);
       expect(result.outcome, result.output).toBe('exited');
       expect(result.output).toContain("Acme's policy manages remote access");
@@ -154,9 +147,13 @@ describe('vite dev under a managed policy without remote clients', () => {
   }, 240_000);
 
   test('starts on loopback, and without the policy the override is untouched', async () => {
-    const loopback = await viteDev('127.0.0.1', await freePort(), policyFile());
+    const loopback = await viteDev(
+      '127.0.0.1',
+      await freeTestPort(),
+      policyFile(),
+    );
     expect(loopback.outcome, loopback.output).toBe('listening');
-    const open = await viteDev('0.0.0.0', await freePort());
+    const open = await viteDev('0.0.0.0', await freeTestPort());
     expect(open.outcome, open.output).toBe('listening');
     expect(open.output).not.toContain('manages remote access');
   }, 240_000);
@@ -165,7 +162,7 @@ describe('vite dev under a managed policy without remote clients', () => {
     'a Tailscale Serve TCP route to the loopback port refuses it, and a request made while that is checked is never served',
     async () => {
       // Round 2, fix 2: the loopback bind alone is not enough.
-      const port = await freePort();
+      const port = await freeTestPort();
       const run = viteDev('127.0.0.1', port, policyFile(), tcpServeTo(port, 3));
       const ready = await run;
       // Vite announces the port as soon as it is bound; admission (the
@@ -184,7 +181,7 @@ describe('vite dev under a managed policy without remote clients', () => {
   test.skipIf(process.platform === 'win32')(
     'a Serve route to another port admits the server, and a held request is answered',
     async () => {
-      const port = await freePort();
+      const port = await freeTestPort();
       const run = viteDev(
         '127.0.0.1',
         port,

@@ -106,8 +106,15 @@ describe('pairedDevicePrincipal matches the request resolver', () => {
       { localGrant: true },
       LOCAL_OPERATOR_PRINCIPAL_ID,
     ],
-    ['an unbound pairing-code phone', {}, undefined],
-    ['a tailnet-bound phone', { tailnetLogin: 'housemate@github' }, undefined],
+    // RD-2 (inverted): a phone the operator approved without naming a person
+    // is the operator's, narrowed by its scope. It used to act as an
+    // anonymous per-device principal, which no longer exists.
+    ['an unbound pairing-code phone', {}, LOCAL_OPERATOR_PRINCIPAL_ID],
+    [
+      'a tailnet-bound phone',
+      { tailnetLogin: 'housemate@github' },
+      'human:tailscale-serve:housemate@github',
+    ],
   ] as const)('%s', (label, options, expected) => {
     const { pairing, requestPrincipal } = setup();
     const paired = pair(pairing, label, options);
@@ -117,8 +124,7 @@ describe('pairedDevicePrincipal matches the request resolver', () => {
       pairing.deviceLocality(paired.device.id),
     );
     expect(background.id).toBe(fromRequest.id);
-    if (expected) expect(background.id).toBe(expected);
-    else expect(background.id).not.toBe(LOCAL_OPERATOR_PRINCIPAL_ID);
+    expect(background.id).toBe(expected);
   });
 
   // #5869: a request a paired Station forwards arrives on its delegation
@@ -172,6 +178,11 @@ describe('pairedDevicePrincipal matches the request resolver', () => {
       req: { raw, header: () => undefined },
     });
     expect(principal.id).not.toBe(LOCAL_OPERATOR_PRINCIPAL_ID);
+    // RD-10: a remote Station is never a person.
+    expect(principal).toMatchObject({
+      id: `station:${peer.device.id}`,
+      kind: 'station',
+    });
     expect(principal.id).toBe(pairedDevicePrincipal(peer.device, undefined).id);
   });
 

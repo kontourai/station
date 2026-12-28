@@ -36,6 +36,8 @@ type ReadInput = {
   purpose: 'list' | 'sizes';
   includeUnrecorded: boolean;
   mayDiscard: boolean;
+  /** The caller is a device paired with limited access (RD-1). */
+  narrowed: boolean;
 };
 type Listing = Awaited<ReturnType<typeof readVerifiedWorktrees>>;
 type RepositoryRead =
@@ -248,7 +250,7 @@ export function createProjectKeptWorktreeReader(deps: {
     | 'firstStartedMetadataOfThread'
     | 'currentConversationSessionId'
     | 'canUserReadSession'
-    | 'canUserMutateSession'
+    | 'canUserEndSession'
   >;
   taskCheckoutDirectories: () => readonly string[];
   eventStore: Pick<
@@ -336,7 +338,8 @@ export function createProjectKeptWorktreeReader(deps: {
     previous: RecentScan | undefined,
     remember: (scan: RecentScan) => void,
   ) => {
-    const { project, authority, includeUnrecorded, mayDiscard } = input;
+    const { project, authority, includeUnrecorded, mayDiscard, narrowed } =
+      input;
     const orchestration = deps.orchestrationService;
     const roots = shared.starts.records.map(({ threadId }) => threadId);
     const rows =
@@ -429,10 +432,11 @@ export function createProjectKeptWorktreeReader(deps: {
             folderState: state,
             canDiscard:
               mayDiscard &&
-              orchestration.canUserMutateSession(
+              orchestration.canUserEndSession(
                 row.conversationId,
                 authority.userId,
                 authority.tenantExecutionContext,
+                narrowed,
               ),
           } satisfies ProjectWorktreesRead['kept'][number],
         };

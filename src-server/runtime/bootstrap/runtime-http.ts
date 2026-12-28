@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
   ACCOUNT_AUTHENTICATION_FAILURE_HEADER,
+  ACCOUNT_SIGN_OUT_HELPS,
   APPLICATION_SESSION_BASE_PATH,
   APPLICATION_SESSION_HEADER,
   APPLICATION_SESSION_NATIVE_HEADER,
@@ -12,6 +13,7 @@ import { CLIENT_ORIGIN_HEADER } from '@kontourai/station-contracts/client-origin
 import { DEPLOYMENT_AUTHENTICATION_BASE_PATH } from '@kontourai/station-contracts/deployment-authentication';
 import {
   CLIENT_PROTOCOL_HEADER,
+  PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
   PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
   PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
   PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
@@ -26,6 +28,7 @@ import {
 } from '@kontourai/station-contracts/http';
 import { NATIVE_DEVICE_PROOF_HEADER } from '@kontourai/station-contracts/native-device-proof';
 import { NATIVE_RELAY_ENROLLMENT_PATHS } from '@kontourai/station-contracts/native-relay-enrollment';
+import type { PersonalTokenWaiting } from '@kontourai/station-contracts/personal-tokens';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import {
   MEDIA_UPLOAD_POLICIES,
@@ -68,7 +71,15 @@ import {
   requiredExternalSurfaceCapability,
   setGrantedPairingScope,
 } from '../../security/pairing-route-scopes.js';
-import { isHostEnrolledMintKind } from '../../security/pinned-host-scope.js';
+import {
+  peerUnderstandsStationPrincipals,
+  STATION_PRINCIPAL_KINDS_HEADER,
+  translateStationPrincipalsForOlderPeer,
+} from '../../security/peer-principal-compat.js';
+import {
+  isHostEnrolledMintKind,
+  transferPinnedHostRequest,
+} from '../../security/pinned-host-scope.js';
 import {
   attestedProxyPeerAddress,
   bindRuntimeLocalOperator,
@@ -110,6 +121,7 @@ import {
   OPERATOR_SESSION_IDLE_MS,
   parseOperatorSessionCookie,
 } from '../../services/identity/operator-sessions.js';
+import { PrincipalUnresolvedError } from '../../services/identity/principal-resolver.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import { RELAYED_RESPONSE_HEADER } from '../../services/remote-stations/remote-station-forwarder.js';
 import { HOST_STATION_COMPATIBILITY } from '../../services/ssh/environment-security-service.js';
@@ -132,6 +144,7 @@ import {
   codexToolRequestIsBound,
   transferCodexToolRequestProof,
 } from '../mcp/codex-bound-request.js';
+import { STATION_OWNER_ONLY_SIGNED_IN } from './account-bound-device-gate.js';
 import { installRequestRecordRoute } from './request-record-route.js';
 import {
   buildRuntimeRouteVocabulary,
@@ -163,6 +176,18 @@ const RUNTIME_ROUTE_CAPABILITY_VAR = 'stationRuntimeRouteCapability';
  */
 type RuntimeRouteLabeler = ((path: string) => string) & {
   mounted?: (method: string, path: string) => boolean;
+};
+
+/** What the refusal of a waiting access token says, for the script's own log. */
+const UNKNOWN_TOKEN_MAKER =
+  'Token stopped: Station can’t tell which device made it. Make a new one in Settings on your phone, or the Station’s owner can keep this one under People.';
+const WAITING_TOKEN_MESSAGES: Record<PersonalTokenWaiting, string> = {
+  'maker-not-recorded': UNKNOWN_TOKEN_MAKER,
+  'maker-not-found': UNKNOWN_TOKEN_MAKER,
+  'maker-unconfirmed':
+    'This token waits for the answer about the device that made it. Open Devices with access on Station’s computer.',
+  'maker-narrowed':
+    'This access token doesn’t work: the device that made it may not read here any more.',
 };
 
 const SAFE_AUTH_CLIENT_MESSAGES = new Map<string, string>([
@@ -382,6 +407,13 @@ export function configureRuntimeHttp({
     if (isRouteError(err)) {
       return routeErrorResponse(c, logger, err);
     }
+    // A request whose principal cannot be resolved acts for no one (a device
+    // whose person binding conflicts with the proof it arrived with, an
+    // account-bound device without its account): refused, never a server
+    // fault. The cause stays out of the answer.
+    if (err instanceof PrincipalUnresolvedError) {
+      return c.json({ success: false, error: { code: 'forbidden' } }, 403);
+    }
     const authMessage = allowlistedAuthClientMessage(err);
     if (authMessage) {
       return c.json({ success: false, error: authMessage }, 401);
@@ -398,6 +430,26 @@ export function configureRuntimeHttp({
     } catch (error) {
       return unexpectedRuntimeErrorResponse(c, logger, error);
     }
+  });
+  // RD-10 across versions: a remote Station that does not declare the
+  // `station` principal kind reads its own principal in the older
+  // `human:device:` form (`peer-principal-compat.ts`).
+  app.use('*', async (c, next) => {
+    await next();
+    const principal = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
+    if (
+      principal?.authority !== 'device-credential' ||
+      principal.deviceKind !== 'delegation' ||
+      !principal.deviceId ||
+      peerUnderstandsStationPrincipals(
+        c.req.header(STATION_PRINCIPAL_KINDS_HEADER),
+      )
+    )
+      return;
+    c.res = await translateStationPrincipalsForOlderPeer(
+      c.res,
+      principal.deviceId,
+    );
   });
 
   app.use('*', async (c, next) => {
@@ -686,6 +738,13 @@ async function admitTelemetryProducerRequest(call: {
   // records no failure, so it cannot lock out the other producers on this
   // address. Only an admitted token clears the budget; an expired token is
   // kept until revoked, and must not be a standing reset for guessers.
+  // A token a paired device made ends with that device, or when that
+  // device's owner changes.
+  if (
+    producer.madeByDevice &&
+    security.deviceMakerCurrent?.(producer.madeByDevice) !== true
+  )
+    return refused(401, 'authentication_required', 'credential_invalid');
   if (producers.isExpired(producer))
     return refused(
       403,
@@ -1363,6 +1422,56 @@ function configureRuntimeSecurity(
     // pairing candidate. Configured origins keep account pairing as it was.
     const ambientAccountAuthentication =
       !addressProbe && verdict !== 'pairing-only' && verdict !== 'bearer-only';
+    // Pairing can proceed without an account if its cookie expired.
+    // Otherwise an invalid cookie or unavailable provider is refused before
+    // admission, except when a request may carry the operator's
+    // own proof (the operator credential, an operator session, a home
+    // credential), for which no account counts. Admission decides who asks,
+    // and the account service answers "no account" for the operator's proof;
+    // for anyone else the same refusal follows then.
+    let deferredAccountRefusal: (() => Response) | undefined;
+    const presentedCredential = (): string | undefined =>
+      parseStrictBearer(c.req.header('authorization')) ??
+      presentedDeviceCookie(c, security);
+    const refuseInvalidAccount = (reason: string) => {
+      c.header(ACCOUNT_AUTHENTICATION_FAILURE_HEADER, 'account');
+      const retryAfter = accountFailures.retryAfterSeconds(callerNetwork);
+      if (retryAfter !== undefined) {
+        c.header('Retry-After', String(retryAfter));
+        return c.json({ error: { code: AUTH_RATE_LIMITED_ERROR_CODE } }, 429);
+      }
+      accountFailures.recordFailure(callerNetwork);
+      // On a device no account holds, it is usable again once this sign-in,
+      // which counts for nothing any more, is gone from it.
+      const device = presentedCredential();
+      const helps =
+        device !== undefined &&
+        security.resolveCredentialDeviceKind?.(device) === 'device' &&
+        security.isCredentialBoundToAccount?.(device) === false;
+      return c.json(
+        {
+          error: { code: 'account_authentication_invalid', reason },
+          ...(helps ? { details: ACCOUNT_SIGN_OUT_HELPS } : {}),
+        },
+        401,
+      );
+    };
+    const refuseUnavailableAccount = () =>
+      c.json({ error: { code: 'authentication_unavailable' } }, 503);
+    const mayBeOperatorProof = (): boolean => {
+      const candidate = presentedCredential();
+      return (
+        candidate !== undefined &&
+        (security.resolveCredentialAuthority?.(candidate) ===
+          'operator-credential' ||
+          security.resolveCredentialLocality?.(candidate) === 'home-possession')
+      );
+    };
+    const accountStillRefused = (): Response | undefined =>
+      deferredAccountRefusal !== undefined &&
+      security.deploymentAuthentication?.current(c.req.raw)?.kind !== 'absent'
+        ? deferredAccountRefusal()
+        : undefined;
     if (
       security.deploymentAuthentication &&
       !accountOperation &&
@@ -1373,11 +1482,15 @@ function configureRuntimeSecurity(
       // the checks; only a session it found invalid counts here.
       const account = await security.deploymentAuthentication.authenticate(
         c.req.raw,
+        c.req.method === 'POST' &&
+          (isPairingOnlyRequest(c) ||
+            (security.localAccountsEnabled &&
+              c.req.path === PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH))
+          ? 'pairing'
+          : undefined,
       );
       if (account.kind === 'invalid') {
-        const browser =
-          parseStrictBearer(c.req.header('authorization')) ??
-          presentedDeviceCookie(c, security);
+        const browser = presentedCredential();
         if (browser && security.recognizeRevokedCredential?.(browser)) {
           // Signing in again would not help a browser that was removed. It is
           // told so, exactly as when no account comes with it.
@@ -1404,27 +1517,13 @@ function configureRuntimeSecurity(
             ? c.json({ error: { code: 'authentication_required' } }, 401)
             : c.json({ error: { code: AUTH_RATE_LIMITED_ERROR_CODE } }, 429);
         }
-        // Named on both answers: a person who is limited must still learn that
-        // signing in again is what helps.
-        c.header(ACCOUNT_AUTHENTICATION_FAILURE_HEADER, 'account');
-        const retryAfter = accountFailures.retryAfterSeconds(callerNetwork);
-        if (retryAfter !== undefined) {
-          c.header('Retry-After', String(retryAfter));
-          return c.json({ error: { code: AUTH_RATE_LIMITED_ERROR_CODE } }, 429);
-        }
-        accountFailures.recordFailure(callerNetwork);
-        return c.json(
-          {
-            error: {
-              code: 'account_authentication_invalid',
-              reason: account.reason,
-            },
-          },
-          401,
-        );
+        if (!mayBeOperatorProof()) return refuseInvalidAccount(account.reason);
+        deferredAccountRefusal = () => refuseInvalidAccount(account.reason);
       }
-      if (account.kind === 'unavailable')
-        return c.json({ error: { code: 'authentication_unavailable' } }, 503);
+      if (account.kind === 'unavailable') {
+        if (!mayBeOperatorProof()) return refuseUnavailableAccount();
+        deferredAccountRefusal = refuseUnavailableAccount;
+      }
     }
     if (
       requiredCapability.capability === 'public' ||
@@ -1434,11 +1533,13 @@ function configureRuntimeSecurity(
       requiredCapability.capability === 'stage-grant' ||
       requiredCapability.capability === 'analytics-grant'
     ) {
-      return next();
+      return accountStillRefused() ?? next();
     }
     // Ingest leaves stay `pairing-scope` for paired credentials; a producer
     // token is the additional, narrower credential they also accept.
     if (producerSecret !== undefined) {
+      const staleAccount = accountStillRefused();
+      if (staleAccount) return staleAccount;
       return admitTelemetryProducerRequest({
         c,
         secret: producerSecret,
@@ -1505,6 +1606,18 @@ function configureRuntimeSecurity(
           security.resolveCredentialAuthority?.(candidate) ===
           'device-credential',
       );
+      // Beside somebody's account a passkey session is nobody's proof: the
+      // owner may have confirmed and handed the device back. Only the browser
+      // on Station's own computer is the owner's whoever is signed in there.
+      if (
+        security.deploymentAuthentication?.hasCredential(c.req.raw) &&
+        (!deviceCredential ||
+          security.resolveCredentialLocality?.(deviceCredential) !==
+            'home-possession')
+      )
+        return allowDeviceFallback
+          ? undefined
+          : c.json(STATION_OWNER_ONLY_SIGNED_IN, 403);
       // Session expiry withdraws the added read scope, not the independently
       // admitted Device. A 401 would make SDK clients discard its credential.
       const bindingDeviceAdmitted =
@@ -1567,6 +1680,8 @@ function configureRuntimeSecurity(
         deriveBudgetPrincipal('session', deviceCredential),
       );
       operatorSessionServed = true;
+      const staleAccount = accountStillRefused();
+      if (staleAccount) return staleAccount;
       await next();
       return c.res;
     };
@@ -1654,7 +1769,7 @@ function configureRuntimeSecurity(
         c as unknown as PairingScopeContextStore,
         deriveBudgetPrincipal('loopback'),
       );
-      return next();
+      return accountStillRefused() ?? next();
     }
 
     if (
@@ -1709,8 +1824,9 @@ function configureRuntimeSecurity(
       // The pairing store owns which devices qualify; see
       // `DevicePairingService.credentialHasOwnerStanding`.
       const ownerStanding =
-        authority === 'device-credential' &&
-        security.resolveCredentialOwnerStanding?.(credential!) === true;
+        authority === 'device-credential'
+          ? security.resolveCredentialOwnerStanding?.(credential!)
+          : undefined;
       setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
         kind: 'credential',
         credential: credential!,
@@ -1724,7 +1840,11 @@ function configureRuntimeSecurity(
         // possession proof behind it; the store never resolves that
         // combination, and this site refuses to construct it either.
         ...(locality && mintKind ? { mintKind } : {}),
-        ...(ownerStanding ? { standing: 'owner-device' as const } : {}),
+        ...(ownerStanding === true
+          ? { standing: 'owner-device' as const }
+          : ownerStanding === false && deviceKind === 'device' && !locality
+            ? { standing: 'narrowed' as const }
+            : {}),
       });
       bindRuntimeLocalOperator(c.req.raw);
       if (authority !== undefined) {
@@ -1750,7 +1870,7 @@ function configureRuntimeSecurity(
             path: c.req.path,
           },
           authority === 'operator-credential',
-          locality === 'home-possession' || ownerStanding,
+          locality === 'home-possession' || ownerStanding === true,
         );
       if (
         permitted &&
@@ -1843,7 +1963,7 @@ function configureRuntimeSecurity(
           ? deriveBudgetPrincipal('session', cookieCredential)
           : deriveBudgetPrincipal('bearer', bearerCredential),
       );
-      return next();
+      return accountStillRefused() ?? next();
     }
 
     const recognizedCredential =
@@ -1931,11 +2051,22 @@ function configureRuntimeSecurity(
       limiter.clear(limiterKey);
       return sessionResponse;
     }
-    failures.recordFailure(failureKey);
+    // A token that waits for the owner is genuine, not a guess: a script that
+    // keeps calling must not lock out everybody else at its address, and its
+    // log should say what to do.
+    const waiting =
+      sessionResponse || !credential
+        ? undefined
+        : security.waitingTokenReason?.(credential);
+    if (!waiting) failures.recordFailure(failureKey);
     emitSecurityAudit(security, c, routeLabeler, {
       event: 'station.auth.failure',
       outcome: 'denied',
-      reason: credential ? 'credential_invalid' : 'credential_missing',
+      reason: waiting
+        ? 'access_token_waiting'
+        : credential
+          ? 'credential_invalid'
+          : 'credential_missing',
       routeClass,
       peerClass: effectivePeerClass,
       transport: 'http',
@@ -1943,7 +2074,20 @@ function configureRuntimeSecurity(
     });
     return (
       sessionResponse ??
-      c.json({ error: { code: 'authentication_required' } }, 401)
+      c.json(
+        {
+          error: {
+            code: 'authentication_required',
+            ...(waiting
+              ? {
+                  reason: 'access_token_waiting',
+                  message: WAITING_TOKEN_MESSAGES[waiting],
+                }
+              : {}),
+          },
+        },
+        401,
+      )
     );
   });
 
@@ -2076,6 +2220,7 @@ function configureRuntimeSecurity(
         duplex: 'half',
       });
       transferCodexToolRequestProof(raw, c.req.raw);
+      transferPinnedHostRequest(raw, c.req.raw);
       if (
         nativePeer &&
         !transferVerifiedNativeVirtualApplicationRequest(raw, c.req.raw)

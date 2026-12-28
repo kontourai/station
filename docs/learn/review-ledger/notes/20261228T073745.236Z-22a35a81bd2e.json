@@ -1,0 +1,15 @@
+{
+  "revision": "f2bd765b48592984c2ab9d4a4fb2b37f364c0451",
+
+  "notes": [
+    {"path":"README.md","note":"The CLI reference gained one clause in the update section: checkout-N-worktrees is neither copied nor rolled back. These pages link to other parts of it (setup, chat, home reset, local conversation server, triage), which did not change.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The CLI reference gained one clause in the update section: checkout-N-worktrees is neither copied nor rolled back. These pages link to other parts of it (setup, chat, home reset, local conversation server, triage), which did not change.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"The CLI reference gained one clause in the update section: checkout-N-worktrees is neither copied nor rolled back. These pages link to other parts of it (setup, chat, home reset, local conversation server, triage), which did not change.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The CLI reference gained one clause in the update section: checkout-N-worktrees is neither copied nor rolled back. These pages link to other parts of it (setup, chat, home reset, local conversation server, triage), which did not change.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"The CLI reference gained one clause in the update section: checkout-N-worktrees is neither copied nor rolled back. These pages link to other parts of it (setup, chat, home reset, local conversation server, triage), which did not change.","inputs":["docs/reference/cli.md"]}
+  ]
+}

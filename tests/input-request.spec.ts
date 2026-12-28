@@ -289,11 +289,13 @@ async function openForm(
     return { form, actions: form };
   }
   const card = page.getByRole('region', {
-    name: `${requester} needs your input`,
+    name: requester === 'fixture' ? 'fixture needs your input' : requester,
+    exact: true,
   });
   await card.getByRole('button', { name: 'Answer', exact: true }).click();
   const sheet = page.getByRole('dialog', {
-    name: `${requester} needs your input`,
+    name: requester === 'fixture' ? 'fixture needs your input' : requester,
+    exact: true,
   });
   await expect(sheet).toBeVisible();
   return { form, actions: sheet };
@@ -308,7 +310,7 @@ for (const [label, viewport] of VIEWPORTS) {
     }, testInfo) => {
       const health = await monitorBrowserHealth(page);
       const posted = await openChatWith(page, FORM_EVENTS, viewport);
-      const { form, actions } = await openForm(page, 'Claude', phone);
+      const { form, actions } = await openForm(page, 'Claude Code', phone);
       await expect(form.getByText('Where should we deploy?')).toBeVisible();
 
       // Required-field error: nothing chosen, Send refused on the fields.
@@ -329,7 +331,7 @@ for (const [label, viewport] of VIEWPORTS) {
         checks.locator('.input-request-card__field-header'),
       ).toHaveText('Checks');
       await expect(
-        target.getByText('Where should we deploy? is required.'),
+        target.getByText('Choose an answer.', { exact: true }),
       ).toBeVisible();
       await expect(form.getByRole('radio', { name: /Staging/ })).toBeFocused();
       expect(answers(posted)).toEqual([]);
@@ -558,7 +560,7 @@ for (const [label, viewport] of VIEWPORTS) {
         threadId: 'session-1',
       };
       const posted = await openChatWith(page, [...TURN, stored], viewport);
-      const { form, actions } = await openForm(page, 'Claude', phone);
+      const { form, actions } = await openForm(page, 'Claude Code', phone);
       await expect(
         form.getByRole('group', { name: /Which checks should run first\?/ }),
       ).toBeVisible();

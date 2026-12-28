@@ -189,6 +189,11 @@ test('runtime visual reply actions follow the current preview, Session and Task 
             }
           : undefined,
       canUserReadSession: canRead,
+      // Both chats are the owner's: they may change what they may read, so a
+      // refused pin below is about the widget, not about the chat.
+      ownerWritesInSomebodyElses: () => false,
+      canUserMutateSession: (sessionId: string, userId: string) =>
+        canRead(sessionId, { userId }),
       firstStartedMetadataOfThread: () => undefined,
     }),
     storageAdapter: deepStub({

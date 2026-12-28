@@ -1,5 +1,5 @@
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
-import { isDeploymentAccountPrincipalId } from '../services/identity/deployment-authentication-service.js';
+import { heldToProjectRoles } from '../services/identity/principal-kinds.js';
 import type { ProjectMembershipService } from '../services/projects/project-membership-service.js';
 import type { ProjectSharedTaskStore } from '../services/projects/project-shared-task-store.js';
 import { createTaskMemberAdmission } from './routes/task-member-admission.js';
@@ -15,6 +15,12 @@ export function createCanonicalTaskSourceReader(options: {
     | Pick<ProjectMembershipService, 'admissionsForResolvedPrincipal'>
     | undefined;
   portableProjectId(slug: string): string | undefined;
+  /**
+   * v2: whether a recorded principal is the operator's (the operator, or the
+   * retired device principal of a device bound to the operator). Every other
+   * principal is held to its Project role.
+   */
+  isOperatorOwnerId?: (principalId: string) => boolean;
 }) {
   const members = createTaskMemberAdmission({
     task: options.readTask,
@@ -34,7 +40,7 @@ export function createCanonicalTaskSourceReader(options: {
     },
   ): boolean => {
     if (
-      !isDeploymentAccountPrincipalId(principalId) ||
+      !heldToProjectRoles(principalId, options.isOperatorOwnerId) ||
       admission.operatorInPerson
     )
       return true;

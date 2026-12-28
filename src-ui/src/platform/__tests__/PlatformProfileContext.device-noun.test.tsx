@@ -64,10 +64,16 @@ async function renderUnderBootstrap() {
   const { IntegrationEnvironment } = await import(
     '../../views/integrations/IntegrationEnvironment'
   );
+  const { StationHttpError } = await import('@kontourai/station-sdk/client');
+  const elsewhere = new StationHttpError(403, 'refused', {
+    code: 'account_identity_conflict',
+    details: { connectedForSomeoneElse: true },
+  });
   render(
     <PlatformBootstrap>
       <AccountIdentityConflict
         apiBase="https://station.example.test"
+        cause={elsewhere}
         onRecovered={() => {}}
       />
       <BrowserScreenshot
@@ -85,7 +91,7 @@ async function renderUnderBootstrap() {
       />
     </PlatformBootstrap>,
   );
-  await screen.findByText(/is signed in to a Station account/);
+  await screen.findByText(/is connected for someone else/);
 }
 
 describe('current-device copy under each platform profile', () => {
@@ -150,9 +156,7 @@ describe('current-device copy under each platform profile', () => {
       await renderUnderBootstrap();
 
       expect(
-        screen.getByText(
-          `${sentenceStart} is signed in to a Station account. Sign out of that account to use owner controls.`,
-        ),
+        screen.getByText(`${sentenceStart} is connected for someone else`),
       ).toBeTruthy();
       expect(
         screen.getByText(`Screenshot ready. Copy is unavailable ${location}.`),

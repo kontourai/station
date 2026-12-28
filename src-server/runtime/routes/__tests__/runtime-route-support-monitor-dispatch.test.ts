@@ -37,9 +37,6 @@ const { configureRuntimeSupportServices } = await import(
 const { EventBus } = await import(
   '../../../services/orchestration/event-bus.js'
 );
-const { LOCAL_OPERATOR_PRINCIPAL_ID } = await import(
-  '../../../services/identity/principal-resolver.js'
-);
 
 const makeTempDir = trackTempDirs();
 const shutdowns: Array<() => Promise<unknown>> = [];
@@ -86,6 +83,7 @@ test("an external monitor's Task session is the operator's to read and acts for 
     projectId: 'project-1',
     agentId: 'agent-1',
     prompt: 'look',
+    createdBy: { userId: 'human:device:owners-old-phone' },
     principal: { kind: 'scheduled-job', jobId: 'job-1', runId: 'run-1' },
     monitor: {
       signal: new AbortController().signal,
@@ -109,7 +107,8 @@ test("an external monitor's Task session is the operator's to read and acts for 
       // #4005: a monitor keeps its seeded Session; with an Agent and no
       // provider the dispatch would start the Agent's engine.
       provider: 'task-dispatch',
-      ownerUserId: LOCAL_OPERATOR_PRINCIPAL_ID,
+      // Whoever set the job up, as recorded; the monitored source acts for no one.
+      ownerUserId: 'human:device:owners-old-phone',
       ownerAttribution: 'unattributed-agent',
     }),
   );

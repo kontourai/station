@@ -221,7 +221,9 @@ inline and offers **Download** for the rest.
 - **Add files** or **Add a folder** uploads into the Project. A folder keeps its
   layout; hidden files (such as `.git` or `.env`) and installed-package folders are
   skipped. Each file can be up to 25 MB, with up to 2,000 uploads and 2 GiB
-  of uploaded data in each Project.
+  of uploaded data in each Project. If you lose access during an upload,
+  Station stops sending the remaining files. Check the Library to see
+  which files arrived before you try again.
 - To remove an upload, open its **More actions** menu and choose **Remove…**.
   Confirm to delete the Library copy. The original file stays in your folder.
   If removal fails, check the file list before trying again.

@@ -1,9 +1,8 @@
 # Browser workspace
 
 The Browser pane shows a real Chromium page that runs on your Station host.
-You, an Agent and other people with access can watch and drive the same
-session. The page does not use your own browser's profile, cookies or
-extensions.
+You and an Agent can work in the same session across your devices.
+The page does not use your own browser's profile, cookies or extensions.
 
 Limits, refusal codes, network rules and evidence live in the
 [Browser reference](../reference/browser-and-devices.md#browser).
@@ -12,8 +11,8 @@ Limits, refusal codes, network rules and evidence live in the
 
 - Use a personal Station and a Project. Hosted Stations do not offer the
   Browser.
-- You need to be the Station operator, or an admin or owner of the Project.
-  Contributors and viewers cannot open Browser sessions.
+- Open the Browser as the Station owner. A Project role alone gives no access,
+  even for a Project admin or owner.
 - Station uses Chrome, Edge or Chromium if it finds one. Otherwise the
   operator can approve a one-time Chromium download from the pane.
 
@@ -72,8 +71,9 @@ elsewhere** (another device of yours).
   away from you.
 - Choose the chip, then **Hand back to agent** (or **Release control**) when
   you are done.
-- Agents use the built-in `station-browser` tools. Every tool except
-  `browser_status` asks for approval. In a Claude Session, answer **Allow the
+- Agents use the built-in `station-browser` tools, except in a turn sent or
+  steered from a device paired with limited access, which is refused and told
+  why. Every tool except `browser_status` asks for approval. In a Claude Session, answer **Allow the
   Station browser for this session** to approve the rest of that Session's
   browser calls at once.
 - Agents cannot run JavaScript in your pages until someone allows it with
@@ -240,10 +240,9 @@ See [Task clips](walkthroughs.md#record-a-task-clip).
 
 ## Profiles and network reach
 
-Each Project has its own browser profile for the operator and for each
-Project admin, so cookies and logins stay separate. The operator's profile
-can reach local and private addresses. A Project admin's profile can reach
-public sites and the local servers the operator shared with the Project.
+Each Project keeps the operator's browser profile separate from any
+Project admin profiles. The operator's profile can reach local and private
+addresses. A saved admin profile does not give the admin access to the pane.
 Station's own ports are always blocked. See
 [Profiles and network reach](../reference/browser-and-devices.md#profiles-and-network-reach).
 

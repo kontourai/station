@@ -35,6 +35,7 @@
  * values (kind, GitHub id, ref, login, class, time, outcome), then the
  * author's text quoted (`> `) and cut to about 1,000 characters.
  */
+
 import { createHash } from 'node:crypto';
 import {
   CLIENT_ORIGIN_VERSION,
@@ -46,6 +47,8 @@ import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { canonicalGitHubWorkItemRef } from '@kontourai/station-contracts/work-item-provider';
 import { errorMessage } from '../../utils/error-message.js';
 import { quotedLines } from '../orchestration/quoted-text.js';
+import { UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION } from '../orchestration/session-owner-attribution.js';
+import { OUTSIDE_TEXT_CLIENT_ORIGIN } from '../orchestration/station-turn-handoff.js';
 import type { TaskLeadState } from '../orchestration/task-question-wake.js';
 import type {
   ThreadInboxPayload,
@@ -102,6 +105,14 @@ export function isWakeableFollowUp(
     item.actorClass === 'member' &&
     item.author.toLowerCase() !== viewerLogin.toLowerCase()
   );
+}
+
+/**
+ * Whether the wake quotes somebody who may not write in the repository. A
+ * check's name comes from the branch, and whose branch it is isn't recorded.
+ */
+function quotesOutsider(item: TaskFollowUpObservation): boolean {
+  return item.actorClass !== 'member';
 }
 
 export interface TaskFollowUpWakePorts {
@@ -340,8 +351,18 @@ export class TaskFollowUpWake {
         clientTurnId,
         payload: {
           message: composeWakeText(record, pending),
-          actor: { userId: lead.ownerUserId },
-          clientOrigin: WAKE_CLIENT_ORIGIN,
+          ...(pending.some(quotesOutsider)
+            ? {
+                actor: {
+                  userId: lead.ownerUserId,
+                  ownerAttribution: UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION,
+                },
+                clientOrigin: OUTSIDE_TEXT_CLIENT_ORIGIN,
+              }
+            : {
+                actor: { userId: lead.ownerUserId },
+                clientOrigin: WAKE_CLIENT_ORIGIN,
+              }),
         },
       });
       if (submitted.outcome !== 'queued')

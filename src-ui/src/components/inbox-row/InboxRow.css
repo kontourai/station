@@ -903,9 +903,17 @@
   font-size: var(--k-text-sm);
 }
 
+.inbox-row__open[data-context-menu-open],
+.inbox-row:has(
+    > .inbox-row__actions [aria-haspopup="menu"][aria-expanded="true"]
+  )
+  > .inbox-row__open,
 .inbox-row.is-current .inbox-row__open {
   background: color-mix(in srgb, var(--st-accent) 14%, var(--k-panel));
   border-color: color-mix(in srgb, var(--k-action) 60%, var(--k-line));
+}
+
+.inbox-row.is-current .inbox-row__open {
   box-shadow: inset 3px 0 0 var(--k-action);
 }
 .inbox-row__time {

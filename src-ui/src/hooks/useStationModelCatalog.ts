@@ -8,12 +8,13 @@ import {
 } from '../utils/modelCapabilities';
 import { useExecutionStations } from './useExecutionStationCatalog';
 
-// Only the model picker and handoff dialog need the remote engine bindings.
+// Read the remote engine bindings only for a chosen Station or an open picker.
 // Keep the initial Station list independent of this on-demand code.
 export function useStationModelCatalog(
   profile: AgentData,
   environmentId: string,
   projectSelected = false,
+  forStart = false,
 ) {
   const scope = useHostRequestAuthorityScope();
   const { enabled, stations, nameFor, stationsUnavailable, retryStations } =
@@ -27,8 +28,9 @@ export function useStationModelCatalog(
     ],
     enabled: enabled && environmentId !== 'current',
     staleTime: 0,
-    refetchOnMount: 'always',
-    retry: false,
+    // Opening the picker from the start box shares its live read.
+    refetchOnMount: (query) => query.getObserversCount() <= 1 && 'always',
+    retry: forStart ? 1 : false,
     queryFn: () => {
       if (!scope?.isCurrent())
         throw new Error(
@@ -99,6 +101,8 @@ export function useStationModelCatalog(
     stations,
     models,
     profileExecutionAgentId: profileEngine?.id,
+    engineName: profileEngine?.engineName,
+    retry: query.refetch,
     loading: environmentId !== 'current' && query.isFetching,
     error: query.error,
     unmatched: environmentId !== 'current' && sameEnvironment && !counterpart,

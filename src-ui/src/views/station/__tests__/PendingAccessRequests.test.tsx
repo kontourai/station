@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  approvalCard,
+  missingLoginAnswer,
+} from '../../../../../tests/helpers/pairing-replies';
 import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
 
 const state = vi.hoisted(() => ({
@@ -105,6 +109,134 @@ beforeEach(() => {
 });
 
 describe('a device asking for access, at the top of the page', () => {
+  it.each([undefined, 'owner@example.test'])(
+    'explains owner access only without a verified login (login %s)',
+    (requesterLogin) => {
+      state.requests = [request({ deviceOwner: 'operator', requesterLogin })];
+      render(<PendingAccessRequests focusRequest="req-1" />);
+      const dialog = within(screen.getByRole('dialog'));
+      expect(dialog.getByRole('button', { name: 'Approve' })).toBeTruthy();
+      const notice = dialog.queryByText(
+        'This device will be yours. It acts as you, the Station owner, with the access you approve here.',
+      );
+      expect(Boolean(notice)).toBe(!requesterLogin);
+    },
+  );
+
+  it.each([false, true])(
+    'requires a login answer and sends it with the number (bind = %s)',
+    (bindVerifiedIdentity) => {
+      const login = `app-${bindVerifiedIdentity}@example.test`;
+      state.requests = [approvalCard(login)];
+      render(<PendingAccessRequests focusRequest="req-1" />);
+      const dialog = within(screen.getByRole('dialog'));
+      expect(dialog.getByText(`Asking as ${login}`)).toBeTruthy();
+      expect(dialog.getByText('Whose device is this?')).toBeTruthy();
+      const warning = `Choose “This is my device” only if ${login} is your own. Everything under it will act as you, the Station owner, and can run commands on Station’s computer.`;
+      expect(dialog.queryByText(warning)).toBeNull();
+      expect(
+        dialog.getByText('Choose whose device this is first.'),
+      ).toBeTruthy();
+      expect(document.activeElement).toBe(
+        dialog.getByRole('radio', { name: 'This is my device' }),
+      );
+      const approve = dialog.getByRole<HTMLButtonElement>('button', {
+        name: 'Approve',
+      });
+      fireEvent.change(dialog.getByRole('textbox'), {
+        target: { value: '482913' },
+      });
+      expect(approve.disabled).toBe(true);
+      fireEvent.click(
+        dialog.getByRole('radio', {
+          name: bindVerifiedIdentity
+            ? 'Somebody else’s device'
+            : 'This is my device',
+        }),
+      );
+      expect(Boolean(dialog.queryByText(warning))).toBe(!bindVerifiedIdentity);
+      expect(
+        dialog.queryByText('Choose whose device this is first.'),
+      ).toBeNull();
+      fireEvent.click(approve);
+      expect(state.confirm.mock.calls[0]?.[0]).toMatchObject({
+        matchNumber: '482913',
+        bindVerifiedIdentity,
+      });
+      act(() =>
+        state.confirm.mock.calls[0]?.[1].onError(
+          new DevicePairingRequestActionError(
+            missingLoginAnswer.status,
+            missingLoginAnswer.body.error,
+          ),
+        ),
+      );
+      expect(
+        dialog.getByText(
+          /Reload this page, or approve it on the computer Station runs on/,
+        ),
+      ).toBeTruthy();
+    },
+  );
+
+  it('warns about the computer’s sign-in only when giving that device to somebody else', () => {
+    state.requests = [
+      request({
+        requesterLogin: 'app-true@example.test',
+        deviceOwner: 'ask',
+        viewerCanApprove: true,
+        numberEntry: 'here',
+        ownerHostLogin: true,
+      }),
+    ];
+    render(<PendingAccessRequests focusRequest="req-1" />);
+    const card = within(screen.getByRole('dialog'));
+    const warning = /is the sign-in of Station’s computer/;
+    expect(card.queryByText(warning)).toBeNull();
+    fireEvent.click(
+      card.getByRole('radio', { name: /Somebody else’s device/ }),
+    );
+    expect(card.getByText(warning)).toBeTruthy();
+    fireEvent.click(card.getByRole('radio', { name: 'This is my device' }));
+    expect(card.queryByText(warning)).toBeNull();
+  });
+
+  it('directs an unanswered phone to the computer instead of suggesting a smaller grant', () => {
+    render(<PendingAccessRequests focusRequest="req-1" />);
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: '123456' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    act(() =>
+      state.confirm.mock.calls[0]?.[1].onError(
+        new DevicePairingRequestActionError(403, 'owner_login_unconfirmed'),
+      ),
+    );
+    expect(
+      screen.getByText(/Answer that under Needs you on Station’s computer/),
+    ).toBeTruthy();
+  });
+
+  it('points a passkey viewer to the owner surfaces in the list and the open card', () => {
+    state.requests = [
+      request({
+        requesterLogin: 'someone@example.test',
+        deviceOwner: 'operator-required',
+        viewerCanApprove: false,
+        viewerCanDeny: true,
+      }),
+    ];
+    render(<PendingAccessRequests focusRequest="req-1" />);
+    const direction =
+      /Only the Station owner can answer this: on Station’s computer, or on a phone of theirs with full access/;
+    expect(
+      within(screen.getByRole('dialog')).getByText(direction),
+    ).toBeTruthy();
+    expect(screen.getAllByText(direction)).toHaveLength(2);
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+  });
+
   it('shows nothing when no device is asking', () => {
     state.requests = [];
     const { container } = render(<PendingAccessRequests />);

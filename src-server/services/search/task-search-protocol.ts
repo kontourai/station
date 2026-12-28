@@ -10,6 +10,9 @@ import { UNIFIED_SEARCH_LIMITS } from './unified-search-service.js';
 
 export const MAX_TASK_PROJECT_REFS = 512;
 const MAX_PROJECT_REF_LENGTH = 256;
+/** Far above what one Station shares (512 Tasks), so it never limits a search. */
+const MAX_TASK_REFS = 8192;
+const MAX_TASK_REF_LENGTH = 128;
 
 export type TaskSearchProviderRequest = Omit<
   UnifiedSearchProviderRequest,
@@ -17,6 +20,8 @@ export type TaskSearchProviderRequest = Omit<
 > & {
   filters?: UnifiedSearchProviderRequest['filters'] & {
     projectRefs?: readonly string[];
+    /** Only these Tasks: what is shared with whoever isn't the owner. */
+    taskRefs?: readonly string[];
   };
 };
 
@@ -29,8 +34,11 @@ export interface TaskSearchProvider extends UnifiedSearchProvider {
 
 export const TASK_SEARCH_LIMITS = Object.freeze({
   fileBytes: 8 * 1024 * 1024,
-  // JSON can escape each byte of a project reference.
-  requestBytes: 2048 + MAX_TASK_PROJECT_REFS * (MAX_PROJECT_REF_LENGTH * 2 + 3),
+  // JSON can escape each byte of a Project or Task reference.
+  requestBytes:
+    2048 +
+    MAX_TASK_PROJECT_REFS * (MAX_PROJECT_REF_LENGTH * 2 + 3) +
+    MAX_TASK_REFS * (MAX_TASK_REF_LENGTH * 2 + 3),
   responseBytes: 20 * 1024,
   deadlineMs: UNIFIED_SEARCH_LIMITS.providerTimeoutMs,
   closeWaitMs: 100,
@@ -45,6 +53,7 @@ interface TaskSearchRequest {
   includeTasks: boolean;
   projectId?: string;
   projectRefs?: readonly string[];
+  taskRefs?: readonly string[];
   taskId?: string;
 }
 
@@ -106,7 +115,13 @@ export function taskReadRequest(
   const filters =
     record.filters === undefined
       ? {}
-      : data(record.filters, ['kinds', 'projectId', 'projectRefs', 'taskId']);
+      : data(record.filters, [
+          'kinds',
+          'projectId',
+          'projectRefs',
+          'taskRefs',
+          'taskId',
+        ]);
   if (!filters) return null;
   let includeTasks = true;
   if (filters.kinds !== undefined) {
@@ -152,17 +167,18 @@ export function taskReadRequest(
     ...(filters.projectRefs === undefined
       ? {}
       : { projectRefs: filters.projectRefs }),
+    ...(filters.taskRefs === undefined ? {} : { taskRefs: filters.taskRefs }),
     ...(filters.taskId === undefined ? {} : { taskId: filters.taskId }),
   });
   return parsed?.type === 'task-search' ? parsed : null;
 }
 
-function validProjectRefs(value: unknown): boolean {
-  if (
-    !Array.isArray(value) ||
-    types.isProxy(value) ||
-    value.length > MAX_TASK_PROJECT_REFS
-  )
+function validRefs(
+  value: unknown,
+  maximum: number,
+  maximumLength: number,
+): boolean {
+  if (!Array.isArray(value) || types.isProxy(value) || value.length > maximum)
     return false;
   const descriptors = Object.getOwnPropertyDescriptors(value);
   if (Reflect.ownKeys(descriptors).length !== value.length + 1) return false;
@@ -171,7 +187,7 @@ function validProjectRefs(value: unknown): boolean {
     if (
       !descriptor ||
       !('value' in descriptor) ||
-      !boundedTaskText(descriptor.value, MAX_PROJECT_REF_LENGTH)
+      !boundedTaskText(descriptor.value, maximumLength)
     )
       return false;
   }
@@ -187,6 +203,7 @@ export function parseTaskReadRequest(value: unknown): TaskReadRequest | null {
     'includeTasks',
     'projectId',
     'projectRefs',
+    'taskRefs',
     'taskId',
   ]);
   if (record?.type === 'task-open') {
@@ -210,7 +227,13 @@ export function parseTaskReadRequest(value: unknown): TaskReadRequest | null {
     (record.projectId !== undefined &&
       !boundedTaskText(record.projectId, UNIFIED_SEARCH_LIMITS.idBytes)) ||
     (record.projectRefs !== undefined &&
-      !validProjectRefs(record.projectRefs)) ||
+      !validRefs(
+        record.projectRefs,
+        MAX_TASK_PROJECT_REFS,
+        MAX_PROJECT_REF_LENGTH,
+      )) ||
+    (record.taskRefs !== undefined &&
+      !validRefs(record.taskRefs, MAX_TASK_REFS, MAX_TASK_REF_LENGTH)) ||
     (record.taskId !== undefined &&
       !boundedTaskText(record.taskId, UNIFIED_SEARCH_LIMITS.idBytes))
   )

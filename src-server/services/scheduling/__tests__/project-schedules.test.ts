@@ -647,6 +647,9 @@ describe("a Project job's run acts as its creator (#5126)", () => {
         },
       },
       creatorMayRunInProject: projectJobCreatorMayRun(may),
+      // As the runtime wires it: only the Station owner's jobs run an Agent.
+      creatorIsStationOwner: (creatorId) =>
+        creatorId === LOCAL_OPERATOR_PRINCIPAL_ID,
       logger: { warn: vi.fn() } as unknown as Logger,
     });
     const ledger = createSchedulerLedger({
@@ -742,11 +745,11 @@ describe("a Project job's run acts as its creator (#5126)", () => {
     });
 
     const refused = await world.scheduler.runJob('members-job');
+    // A member's job is refused before its Project permission is asked: an
+    // Agent answers only its owner.
     expect(refused).toMatchObject({
       outcome: 'failed',
-      message: expect.stringContaining(
-        "The job's creator may no longer start work in this Project",
-      ),
+      message: expect.stringContaining('An Agent answers only its owner'),
     });
     // Nothing was created, started or sent for the member.
     expect(world.graph.listTasks()).toEqual([]);
@@ -805,31 +808,24 @@ describe("a Project job's run acts as its creator (#5126)", () => {
     ]);
   });
 
-  test('a member who may execute there: the Task belongs to them and the turn is sent as them', async () => {
+  // Changed: this used to run a member's job as the member, on the
+  // owner's engines. An Agent answers only its owner, so a job anybody else
+  // set up starts nothing, even where they may execute.
+  test('a member who may execute there: their job starts no Agent run, and says why', async () => {
     const project = await membershipWorld();
     await project.makeContributor();
     const world = runWorld(project);
     await world.addJob('members-job', { userId: member.id });
 
-    const ran = await world.scheduler.runJob('members-job');
+    const refused = await world.scheduler.runJob('members-job');
 
-    expect(ran).toMatchObject({ outcome: 'completed' });
-    expect(world.dispatches).toHaveLength(1);
-    const [intent] = world.dispatches;
-    expect(intent).toMatchObject({
-      taskId: world.graph.listTasks('atlas')[0]?.id,
-      agentId: 'writer',
-      ownerUserId: member.id,
-      fullAccessGrant: null,
+    expect(refused).toMatchObject({
+      outcome: 'failed',
+      message: expect.stringContaining('An Agent answers only its owner'),
     });
-    // A person's job acts for that person: no attribution marker.
-    expect(intent).not.toHaveProperty('ownerAttribution');
-    expect(world.turns).toEqual([
-      expect.objectContaining({
-        target: { kind: 'conversation', conversationId: 'chat-of-task-1' },
-        createdBy: { userId: member.id },
-      }),
-    ]);
+    expect(world.graph.listTasks()).toEqual([]);
+    expect(world.dispatches).toEqual([]);
+    expect(world.turns).toEqual([]);
   });
 
   test("an operator-created job's run is the operator's Task, acting for the operator", async () => {

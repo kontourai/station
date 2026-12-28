@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
 import { JSON_SCHEMA, load } from 'js-yaml';
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { spawnSyncBounded } from '../lib/bounded-capture.mjs';
 import { decideHeavyChecks } from '../pr-heavy-checks-decision.mjs';
@@ -1810,15 +1810,30 @@ describe('the pinned actionlint provisioning text, executed (#4748)', () => {
     };
   }
 
-  test('the fixtures run on GNU sha256sum and GNU tar, so a host without them fails here instead of passing vacuously', () => {
+  /** Why this computer is not like GitHub's, where the steps really run. */
+  const unlikeGitHub = (() => {
     for (const [tool, banner] of [
       ['sha256sum', /GNU coreutils/],
       ['tar', /GNU tar/],
     ] as const) {
-      const result = bounded(`${tool} --version`, tool, ['--version']);
-      expect(result.status, tool).toBe(0);
-      expect(`${result.stdout}${result.stderr}`, tool).toMatch(banner);
+      const { error, stdout, stderr } = spawnSync(tool, ['--version'], {
+        encoding: 'utf8',
+        timeout: 30_000,
+        windowsHide: true,
+      });
+      const said = error ? error.message : `${stdout}${stderr}`;
+      if (!banner.test(said))
+        return `needs GNU ${tool}, and this computer has: ${said.split('\n')[0]}`;
     }
+    return undefined;
+  })();
+  // GitHub must have them: a skip there would hide that nothing was proven.
+  beforeEach((context) => {
+    if (unlikeGitHub && !process.env.GITHUB_ACTIONS) context.skip(unlikeGitHub);
+  });
+
+  test('the fixtures run on GNU sha256sum and GNU tar, so GitHub fails here instead of passing vacuously', () => {
+    expect(unlikeGitHub).toBeUndefined();
   });
 
   describe('the producer download step', () => {

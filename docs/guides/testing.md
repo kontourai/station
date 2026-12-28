@@ -190,9 +190,8 @@ Use this route for weak-test cleanup, fixture repairs, and performance work. The
 
 The E2E runner confines external-session observation to temporary history roots
 using `STATION_EXTERNAL_CODEX_SOURCE_ROOT`,
-`STATION_EXTERNAL_CLAUDE_SOURCE_ROOT` and `STATION_EXTERNAL_OPENCODE_SOURCE_ROOT`. The `smoke-live` server retains the host's
-CLI authentication configuration so installed-CLI journeys can execute real
-turns. Other suites also isolate the CLI configuration directories. Fixture
+`STATION_EXTERNAL_CLAUDE_SOURCE_ROOT` and `STATION_EXTERNAL_OPENCODE_SOURCE_ROOT`. All browser suites isolate CLI configuration by default.
+Only a named account spec with explicit permission can use the host's sign-in. Fixture
 writers always receive temporary provider directories; never seed test history
 into the host's authenticated CLI home or treat an empty auth directory as
 evidence that the host is logged out.
@@ -2109,8 +2108,9 @@ so it opens the pages people will get.
 
 #### Engines installed on the computer that runs a suite
 
-Except for `smoke-live`, a browser suite never sees the engines installed on
-the computer it runs on. The runner gives its Station and its tests a `PATH`
+By default, every browser suite, including `smoke-live`, uses a temporary
+home, separate configuration folders and a test user name. The runner gives
+its Station and its tests a `PATH`
 without those programs and turns off the lookup in the login shell and the usual
 install folders. It also hides the ways to a real sign-in: the macOS Keychain,
 which is looked up by user name, and variables such as `ANTHROPIC_API_KEY`. Then
@@ -2129,13 +2129,13 @@ requirement where its own metadata lives:
 
 - an E2E spec: `requiresAccount: '<the account>'` on its `tests/e2e-manifest.mjs`
   entry;
-- a core-loop journey: the `requiresAccount` option of `runJourney` in
-  `tests/live/core-loop-journeys.mjs`;
+- a core-loop journey in `CORE_LOOP_ACCOUNT_JOURNEYS` in
+  `scripts/lib/account-requirement.mjs`;
 - the semantic image review in `scripts/usability-feedback.mjs`.
 
 Accounts are absent when `STATION_CI_ACCOUNTS=absent`, or when it is unset and
-`CI=true` or `GITHUB_ACTIONS=true`; `STATION_CI_ACCOUNTS=present` runs them
-anyway, and any other value is refused. The affected workflows set `absent`
+`CI=true` or `GITHUB_ACTIONS=true`. The value `present` declares an available
+account. It does not grant browser tests access. Other values are refused. The affected workflows set `absent`
 explicitly. A declared check is then skipped before it starts (a spec is
 dropped before any Station boots; a journey never begins; the image reviewer
 makes no request), with the reason "requires a signed-in account; disabled in
@@ -2143,12 +2143,24 @@ CI until #2318". It appears under **Disabled in CI (requires account)** in the
 step summary, the coverage coordinator's summary and the latest-E2E manifest
 (`buckets[].disabled`), and the usability report, where its status is
 `DISABLED`. It is not a pass, and it does not make the job exit non-zero;
-`NOT_VERIFIED` from any other cause still exits 2. Outside CI, declared checks
-run as before, except an E2E spec whose manifest entry also says
-`sendsRealTurns: true`. It would send messages on whichever account the machine
-is signed in to, so it runs only with `STATION_CI_ACCOUNTS=present`. Named on
-its own without that, the runner exits 1 before it starts a Station. Declare a check only when it cannot run for want of an
-account, not when a tool is merely missing from the runner.
+`NOT_VERIFIED` from any other cause still exits 2.
+
+A full browser suite leaves account specs out even on a signed-in host. To
+authorize a single `smoke-live` account spec, name it with `--spec` and set
+`STATION_E2E_HOST_SPEC` to its exact manifest path for that invocation only.
+A spec marked `sendsRealTurns: true` also requires `STATION_CI_ACCOUNTS=present`.
+A missing permission or a mixed selection stops the runner with exit 1 before
+Station starts. Keep new stand-in specs in a suite such as `product`. Declare
+an account requirement only if the check needs the login.
+
+The CLI agent, Tauri shell, live walkthrough, terminal and journey runners
+also start children in a private environment. The Tauri build can find the
+installed Rust toolchain. Browser reporters receive their output paths.
+A full core-loop run exercises pairing and lists the engine journeys as disabled.
+For a real turn, name one account journey in `CORE_LOOP_JOURNEYS` and grant that
+same ID through `STATION_E2E_HOST_SPEC` for this invocation. It requires
+`STATION_CI_ACCOUNTS=present` as well. The engine requirement flags alone
+cannot authorize a sign-in.
 
 For a local review using the installed Muse CLI and its configured provider,
 set `UI_REVIEW_BACKEND=muse`. This does not require the CI review API key.
@@ -2684,7 +2696,10 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
   a modal `<dialog>`, or the expanded chat dock. Content behind, or partly
   under, a covering sheet, including the non-modal expanded chat dock, is
   cleared; a user can still tap the visible part of such content, which
-  this check accepts. Scroll position is not credited, so content a user
+  this check accepts. A control under an open list (`role="listbox"`) is
+  cleared too, when only one of the two is in a list and the list takes the
+  press across the whole visible overlap; one that shows through at an edge is
+  reported. Scroll position is not credited, so content a user
   could scroll clear of a bar is still reported (conservative by design);
   controls the UA does not render, inside a closed `<details>`, are
   skipped; accepted limitation: the sheet test trusts markup, so a bar that
@@ -2718,8 +2733,10 @@ own sticky header or footer over its own content is reported. A popup is
 open when it is a shown popover or non-modal `<dialog>`, or when a trigger
 outside it has `aria-expanded="true"` and names it (`aria-controls`,
 `aria-owns`, `aria-describedby`) or, controlling nothing else on the page,
-has the matching `aria-haspopup`; a dialog, tooltip or listbox role nobody
-opened is not exempt. Content outside an open modal, and content under a
+has the matching `aria-haspopup`. A listbox is also open while a text field
+outside it points at one of its own options (`aria-activedescendant`), unless
+the field has `aria-expanded="false"` or controls something else. A dialog, tooltip or
+listbox role nobody opened is not exempt. Content outside an open modal, and content under a
 full-viewport scrim while a dialog is shown, is exempt too. A row in a
 scroll area that can bring it fully above the layer is credited as it is
 for the dock. No other scroll position is credited.
@@ -2984,6 +3001,22 @@ A screen whose fixture keeps state across `beforeGoto` calls can behave differen
 chunk delivery fail intermittently, or only on a screen's first visit, passes
 each such screen as a transient with a warning, and fails only once more than
 five screens in one run need a second capture.
+
+A screen can also come up without one of Station's own files (a script, a style or
+a font) and show no error surface: on 2026-12-27 two screens of 612 had lost
+`HeaderBreadcrumb` and passed with a page name cut to one letter. Lost means that
+the showing document asked for the file and never got it; a request that was
+cancelled while the same file arrived anyway does not count, and in that capture 28
+screens had one. Such a screen is captured once more, within a limit of its own
+(`MAX_LOST_FILE_CAPTURES`, 5 for each shard). If every file comes, it passes with a
+`::warning` and a `LOST FILE <screen>: ...` line in the summary, so that one can see
+how often it happens; `lostFileCaptures` in `capture.json` has the record and
+`gallery/transients/` the first image. There is never a third capture, so a file that
+the second one lacks is the finding `lost-file:<its name without the hash>`, also
+when an app error surface was the reason for the second capture. The record keeps
+both captures' files and compares their exact paths: `lost-again` means that one was
+lost both times, `lost-other` that all were lost the second time alone. Past the
+limit the first capture stands, and the line says so.
 
 Each screen's page is replaced with an empty one before its `cleanup` runs, so a
 cleanup puts back stored values, routes and server data and never uses the app.

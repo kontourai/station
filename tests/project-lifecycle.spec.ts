@@ -500,7 +500,9 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
       await expect(
         page
           .getByRole('alert')
-          .getByText('It was deleted, or you no longer have access.'),
+          .getByText(
+            'It was deleted, or you don’t have access to it on this device.',
+          ),
       ).toBeVisible();
       await expect(
         page.getByRole('button', { name: 'Go home', exact: true }),

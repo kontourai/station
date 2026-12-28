@@ -448,8 +448,11 @@ R's answer as S's. Do not change that middleware's trust semantics.
 ### Failure attribution and ownership on R
 
 The [request-principal owner](../../src-server/runtime/bootstrap/orchestration-request-principal.ts)
-resolves the peer credential to R's device principal labelled with S's name,
-or an independently bound person where that resolver establishes one. S's
+resolves a delegation credential to S's remote Station principal on R
+(`station:<deviceId>`, labelled with S's name), never a person (RD-10). An S
+released before that kind does not send `X-Station-Principal-Kinds: station`,
+so R's JSON answers name it in the older `human:device:<deviceId>` form it
+parses. S's
 people generally share that owner on R. Its inventory can include S's portable
 delegated work. Do not show this as a per-person private inbox or fabricate
 person attribution, presence, personal defaults or verified human authorship.

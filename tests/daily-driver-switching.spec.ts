@@ -605,11 +605,11 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       await expect(said).toHaveCount(0);
       await send(2, 'And on Saturday?', SONNET);
       await expect(said).toHaveText([
-        'Asked for Opus 5.6, Claude Sonnet 5.6 answered',
+        'Asked for Claude Opus 5.6, Claude Sonnet 5.6 answered',
       ]);
       await send(3, 'And on Sunday?', SONNET);
       await expect(said).toHaveText([
-        'Asked for Opus 5.6, Claude Sonnet 5.6 answered',
+        'Asked for Claude Opus 5.6, Claude Sonnet 5.6 answered',
       ]);
       await picture(page, testInfo, 'answered');
     });
@@ -644,7 +644,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       );
       await openChat(page, SWITCH_CONVERSATION);
       const gone = page.getByText(
-        'Opus 4.1 is no longer offered. Using Claude Sonnet 5.6.',
+        'Claude Opus 4.1 is no longer offered. Using Claude Sonnet 5.6.',
       );
       await expect(gone).toBeVisible({ timeout: 15_000 });
       await picture(page, testInfo, 'gone');

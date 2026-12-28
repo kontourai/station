@@ -1,0 +1,7 @@
+{
+  "revision": "84ea539319c4cd6f417545ba403a8adab961c848",
+
+  "notes": [
+    {"path":"docs/security/remote-access-threat-model.md","note":"Edited: RD-1 narrowed-device rule (operator-only actions, approvals capped at the approver's own scope, per-turn agent standing, the Station app's device owner answer) and its limit: it governs what Station offers and accepts, not an unconfined same-user process; links the accepted same-user boundary and confinement.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/operations/voice.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/mcp/station-control-caller.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/security/runtime-request-security.ts","src-server/services/ssh/device-pairing-service.ts","src-server/services/ssh/environment-security-service.ts"]}
+  ]
+}

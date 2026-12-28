@@ -11,6 +11,7 @@ import { pendingMatchNumberDescription } from '@kontourai/station-contracts/matc
 import { telemetry } from '@kontourai/station-sdk';
 import {
   type ComponentProps,
+  type ReactNode,
   useEffect,
   useId,
   useLayoutEffect,
@@ -85,7 +86,7 @@ const helpLaunch = {
   selectTarget: selectHelpPromptTarget,
   resolveExecution: resolveAgentExecution,
   track: (
-    outcome: 'no-target' | 'launched' | 'send-failed',
+    outcome: 'no-target' | 'draft-opened' | 'launched' | 'send-failed',
     projectScoped: boolean,
   ) =>
     telemetry.track('ui.chat.entry', {
@@ -96,6 +97,9 @@ const helpLaunch = {
 };
 interface HeaderActionsProps {
   currentView?: NavigationView;
+  /** A phone's search button. The Station button stands before it, so that
+      "Offline" grows into the page's name and moves no button. */
+  search?: ReactNode;
   showHelp: boolean;
   /** Where focus goes when Help closes and its opener is gone. */
   helpOpener?: HTMLElement | null;
@@ -234,6 +238,7 @@ function StationSwitchShortcut({ onToggle }: { onToggle: () => void }) {
 
 export function HeaderActions({
   currentView,
+  search,
   showHelp,
   helpOpener,
   showNotifications,
@@ -558,6 +563,8 @@ export function HeaderActions({
           onClose={() => setConnectionNameAnchor(null)}
         />
       )}
+
+      {search}
 
       <HeaderBell
         buttonRef={bellRef}

@@ -1,0 +1,7 @@
+{
+  "revision": "f2bd765b48592984c2ab9d4a4fb2b37f364c0451",
+
+  "notes": [
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Reread the paragraph on update snapshots: it names the separate copies beside an acquired checkout now, as the store registry has them. A full home backup still includes both, as its test shows.","inputs":["docs/architecture/modules/runtime-and-infra.md"]}
+  ]
+}
