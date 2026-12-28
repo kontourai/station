@@ -1,0 +1,25 @@
+{
+  "revision": "f0c4cb03979bd470e3383834a05195cff31fb5d0",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the join: two reports more after the native stage, the Mac app's server and the installed Windows app. They also run when a later Mac took over, no publisher waits for them, and the retry reads them. What is built, signed and published, and by which Mac, is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the join: two reports more after the native stage, the Mac app's server and the installed Windows app. They also run when a later Mac took over, no publisher waits for them, and the retry reads them. What is built, signed and published, and by which Mac, is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the join: two reports more after the native stage, the Mac app's server and the installed Windows app. They also run when a later Mac took over, no publisher waits for them, and the retry reads them. What is built, signed and published, and by which Mac, is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the join: two reports more after the native stage, the Mac app's server and the installed Windows app. They also run when a later Mac took over, no publisher waits for them, and the retry reads them. What is built, signed and published, and by which Mac, is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the join: two reports more after the native stage, the Mac app's server and the installed Windows app. They also run when a later Mac took over, no publisher waits for them, and the retry reads them. What is built, signed and published, and by which Mac, is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the join: two reports more after the native stage, the Mac app's server and the installed Windows app. They also run when a later Mac took over, no publisher waits for them, and the retry reads them. What is built, signed and published, and by which Mac, is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the join: two reports more after the native stage, the Mac app's server and the installed Windows app. They also run when a later Mac took over, no publisher waits for them, and the retry reads them. What is built, signed and published, and by which Mac, is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the join: two reports more after the native stage, the Mac app's server and the installed Windows app. They also run when a later Mac took over, no publisher waits for them, and the retry reads them. What is built, signed and published, and by which Mac, is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/reference/station-weight.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the join: two reports more after the native stage, the Mac app's server and the installed Windows app. They also run when a later Mac took over, no publisher waits for them, and the retry reads them. What is built, signed and published, and by which Mac, is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"scripts/README.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the join: two reports more after the native stage, the Mac app's server and the installed Windows app. They also run when a later Mac took over, no publisher waits for them, and the retry reads them. What is built, signed and published, and by which Mac, is unchanged.","inputs":[".github/workflows/nightly.yml"]}
+  ]
+}
