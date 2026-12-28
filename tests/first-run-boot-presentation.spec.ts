@@ -1,3 +1,4 @@
+import { copyFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, type Page, type Route, type TestInfo } from '@playwright/test';
 import { NATIVE_ENGINE_INSTALLS } from '../src-server/providers/llm/native-engine-installs';
@@ -206,13 +207,13 @@ const CASES = [
   { width: 390, height: 844, scheme: 'light', delayMs: 400 },
 ] as const;
 
-const picture = (page: Page, testInfo: TestInfo, moment: string) => {
-  const directory = process.env.STATION_GUIDED_SETUP_CAPTURE_DIR;
+const picture = async (page: Page, testInfo: TestInfo, moment: string) => {
   const name = `first-home-${moment}.png`;
-  return page.screenshot({
-    path: directory ? join(directory, name) : testInfo.outputPath(name),
-    fullPage: true,
-  });
+  await page.screenshot({ path: testInfo.outputPath(name), fullPage: true });
+  const directory = process.env.STATION_GUIDED_SETUP_CAPTURE_DIR;
+  if (!directory) return;
+  await mkdir(directory, { recursive: true });
+  await copyFile(testInfo.outputPath(name), join(directory, name));
 };
 
 test.describe('First launch of an unconfigured Station', () => {
