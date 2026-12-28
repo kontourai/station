@@ -187,7 +187,7 @@ function AuthenticationFacts({
           </dd>
           <dt>Account</dt>
           <dd>
-            {authentication?.account ?? 'Not reported'}
+            <span>{authentication?.account ?? 'Not reported'}</span>
             {signIn === 'signed-in' ? (
               <>
                 {' · '}

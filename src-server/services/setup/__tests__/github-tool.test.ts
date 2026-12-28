@@ -10,7 +10,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { installationsFixture } from '../../../__test-utils__/installations-fixture.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -237,7 +237,7 @@ test('Station’s copy is looked for last, so the person’s own comes first', a
     expect(wellKnownInstallDirCandidates().at(-1)).toBe(githubToolFolder(home));
     writeFileSync(join(mine, NAME), 'mine', { mode: 0o755 });
     const found = findCliBinary('gh');
-    expect(found).toBe(join(mine, NAME));
+    expect(resolve(found as string)).toBe(resolve(mine, NAME));
     expect(isStationsGitHubTool(found as string)).toBe(false);
     expect(isStationsGitHubTool(join(githubToolFolder(home), NAME))).toBe(true);
   } finally {
