@@ -3215,7 +3215,8 @@ restore marker `update-restore.json` (which the service and its updates own),
 versioned re-acquirable `media-tools/` and `engines/` (pinned engine installs),
 the project directories an earlier Station made under
 `workspaces/`, its acquired working-copy
-directories at `repository-acquisitions/<request UUID>/checkout-N`, and the
+directories at `repository-acquisitions/<request UUID>/checkout-N` with their
+separate copies in `checkout-N-worktrees`, and the
 browser's `browser/chromium` and `browser/profiles`: an update neither copies
 nor rolls them back. Acquisition receipts and mutation files remain backed-up
 Station state. Checkout edits and new attempts made during a trial remain in

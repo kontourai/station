@@ -1,0 +1,7 @@
+{
+  "revision": "f2bd765b48592984c2ab9d4a4fb2b37f364c0451",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Reread the update section: the list of directories an update neither copies nor rolls back names the separate copies of an acquired checkout, as the store registry and its test have them.","inputs":["docs/reference/cli.md"]}
+  ]
+}
