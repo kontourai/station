@@ -130,7 +130,11 @@ import {
 import type { OpenFilePreviewIntent } from './openFilePreviewIntent';
 import { isSeparateCopy, PlacedTool } from './PanelPlace';
 import { ProjectTaskRoomConversation } from './ProjectTaskRoomConversation';
-import { FencedRelatedPane, RelatedPaneStrip } from './RelatedPaneStrip';
+import {
+  FencedRelatedPane,
+  RelatedPaneStrip,
+  usePhoneChatPreview,
+} from './RelatedPaneStrip';
 import { TaskRoomEditorPane } from './TaskRoomEditorPane';
 import { usePanelFolder } from './usePanelFolder';
 import { usePanelThread } from './usePanelThread';
@@ -903,6 +907,7 @@ function FilePreviewWorkspacePane(props: BuiltinWorkspacePaneProps) {
 }
 
 function FilePreviewWorkspaceReader({ instance }: BuiltinWorkspacePaneProps) {
+  const phonePreview = usePhoneChatPreview(String(instance.instanceId));
   const identity = useResolvedPaneIdentity(instance, false);
   const stateKey = instance.stateKey;
   // SUBSCRIBED, not read at render time (#2085). The read was never stale —
@@ -932,13 +937,16 @@ function FilePreviewWorkspaceReader({ instance }: BuiltinWorkspacePaneProps) {
     );
   return (
     <div className="related-pane">
-      <RelatedPaneStrip instanceId={String(instance.instanceId)} />
+      {!phonePreview && (
+        <RelatedPaneStrip instanceId={String(instance.instanceId)} />
+      )}
       <Suspense
         fallback={
           <SkeletonBlock count={3} label="Loading bounded file preview" />
         }
       >
         <LazyFilePreviewPane
+          onKeepOpen={phonePreview?.keep}
           projectSlug={identity.project.slug}
           stateKey={instance.stateKey}
           state={state}

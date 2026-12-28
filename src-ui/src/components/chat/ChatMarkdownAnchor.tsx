@@ -4,12 +4,16 @@ import {
   type AnchorHTMLAttributes,
   type MouseEvent,
   type ReactNode,
+  useCallback,
   useContext,
+  useEffect,
   useRef,
+  useState,
 } from 'react';
 import { useLayoutChatPlacement } from '../../app-shell/chat-placement';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { getLegacyPathRedirect } from '../../app-shell/routing';
+import { useRememberChatFileOrigin } from '../../contexts/ChatFileOrigin';
 import { navigationStore } from '../../contexts/navigation-store';
 import {
   type PaneRelationsValue,
@@ -20,14 +24,16 @@ import {
   clearSurfaceDeepLinkParams,
   parseSurfaceDeepLink,
 } from '../../contexts/surface-deep-link';
-import { toastStore } from '../../contexts/ToastContext';
 import { UnsavedGuardOwnerContext } from '../../contexts/UnsavedGuardOwnerContext';
 import { openPullRequestInRegion } from '../../contexts/useOpenInRegion';
+import { useAnchoredPopover } from '../../hooks/useAnchoredPopover';
 import {
   hostOwnsExternalLinks,
   openNativeExternalLink,
 } from '../../platform/openExternalLink';
 import type { PaneOpener } from '../../regions/pane-relations';
+import { AnchoredMenu } from '../AnchoredMenu';
+import { AttachedNotice } from '../state/AttachedNotice';
 import {
   chipFor,
   LinkHostBadge,
@@ -44,6 +50,7 @@ import {
   type MarkdownLinkTarget,
 } from './markdownLinkTarget';
 import {
+  chatFileReturn,
   dockHoldsConversation,
   linkOpener,
   openConversationPath,
@@ -143,19 +150,19 @@ function activate(
   /** The region model as of NOW, for the related open's post-guard steps. */
   latestModel: () => ReturnType<typeof useRegionModelOptional>,
   preferCodingPreview: boolean,
+  remember: ReturnType<typeof useRememberChatFileOrigin>,
+  refuse: (reason: string) => void,
 ) {
   if (!isPlainClick(event)) return;
   if (!link) return;
   if (!target) {
-    if (event.currentTarget.getAttribute('href')?.startsWith('/')) {
+    const href = event.currentTarget.getAttribute('href');
+    if (href && (href.startsWith('/') || href.split('/').includes('..'))) {
       event.preventDefault();
-      toastStore.show(
-        'This file is outside the session workspace and cannot be previewed here.',
-        undefined,
-        5000,
-        undefined,
-        undefined,
-        'warning',
+      refuse(
+        link.remote
+          ? 'This file is on another computer.'
+          : 'This file is outside the Project folder.',
       );
     }
     return;
@@ -172,12 +179,19 @@ function activate(
   if (target.kind === 'pull-request') {
     // A refused open falls through to the browser below rather than being a
     // click that does nothing.
-    if (
-      dockHoldsConversation(model, link) &&
-      openPullRequestInRegion(model, target.key, link.projectId).ok
-    ) {
-      event.preventDefault();
-      return;
+    if (dockHoldsConversation(model, link)) {
+      const opened = openPullRequestInRegion(model, target.key, link.projectId);
+      if (opened.ok) {
+        event.preventDefault();
+        // On the full Chats page only what its links opened has a panel.
+        chatFileReturn(
+          remember,
+          link,
+          relations,
+          event.currentTarget,
+        )?.(opened.surfaceId);
+        return;
+      }
     }
     // No pane for it here. A review still has a home — the host's browser —
     // and on the web that is the anchor's own default.
@@ -194,15 +208,12 @@ function activate(
   // reads as a broken link. Mentions never reach here: they are not linked
   // at all in that scope.
   const scope = fileScope(link);
-  if (!scope.resolvable) {
+  if (link.remote || !scope.resolvable) {
     event.preventDefault();
-    toastStore.show(
-      "This file is in the session's own directory, which can't be previewed here.",
-      undefined,
-      5000,
-      undefined,
-      undefined,
-      'warning',
+    refuse(
+      link.remote
+        ? 'This file is on another computer.'
+        : 'This chat’s folder can’t be previewed here.',
     );
     return;
   }
@@ -214,15 +225,8 @@ function activate(
     link.openPathInMain(target.path, target.lineRange);
     return;
   }
-  // Beside the conversation where the dock may hold it, else the layout route
-  // when this session has one. With neither, the click is refused on BOTH
-  // hosts rather than followed. A repo-relative href names a file in a
-  // checkout; resolved against Station's own origin it is a route Station does
-  // not have. On Tauri that replaces the running application and loses every
-  // open conversation (`openExternalLink.ts`, the failure the external branch
-  // above exists to prevent); on the web it drops the conversation's query
-  // pointer, recoverable only by Back.
   event.preventDefault();
+  const trigger = event.currentTarget;
   openConversationPath({
     link,
     model,
@@ -232,6 +236,16 @@ function activate(
     path: target.path,
     lineRange: target.lineRange,
     thread: scope.thread,
+    refuse,
+    onOpened: chatFileReturn(
+      remember,
+      link,
+      relations,
+      trigger,
+      target.path,
+      scope.thread,
+      refuse,
+    ),
   });
 }
 
@@ -275,7 +289,7 @@ export function ChatMarkdownAnchor({ href, children, ...props }: AnchorProps) {
   const visualPath = workspaceVisualPath(href);
   // #4266: only a link the reply wrote previews inline. A path named in
   // prose or inline code stays in its sentence as a mention.
-  if (link?.projectSlug && visualPath && !isMention) {
+  if (link?.projectSlug && !link.remote && visualPath && !isMention) {
     return (
       <WorkspaceFileReply path={visualPath}>{children}</WorkspaceFileReply>
     );
@@ -285,7 +299,12 @@ export function ChatMarkdownAnchor({ href, children, ...props }: AnchorProps) {
     // it names a file in the directory that conversation's session works in,
     // and only once the server has said the file is there. Until then it is
     // the text it was.
-    if (!link?.projectSlug || !scope.resolvable || target?.kind !== 'path')
+    if (
+      !link?.projectSlug ||
+      link.remote ||
+      !scope.resolvable ||
+      target?.kind !== 'path'
+    )
       return <>{children}</>;
     return (
       <PathMentionAnchor
@@ -299,7 +318,7 @@ export function ChatMarkdownAnchor({ href, children, ...props }: AnchorProps) {
       </PathMentionAnchor>
     );
   }
-  if (target?.kind === 'repo-file' && link?.projectSlug) {
+  if (target?.kind === 'repo-file' && link?.projectSlug && !link.remote) {
     return (
       <RepoFileAnchor
         anchorProps={anchorProps}
@@ -372,7 +391,15 @@ function LinkAnchor({
       : null;
   const title = realHost && url ? url : undefined;
   const hostBadge = realHost ? <LinkHostBadge host={realHost} /> : null;
-  const onClick = (event: MouseEvent<HTMLAnchorElement>) =>
+  const remember = useRememberChatFileOrigin();
+  const [failure, setFailure] = useState<{
+    trigger: HTMLElement;
+    text: string;
+  } | null>(null);
+  const dismiss = useCallback(() => setFailure(null), []);
+  const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    const trigger = event.currentTarget;
+    setFailure(null);
     activate(
       event,
       clickTarget,
@@ -382,7 +409,11 @@ function LinkAnchor({
       linkOpener(link, owner),
       () => modelRef.current,
       chatPlacement === 'center' && !preview.enabled,
+      remember,
+      (text) => setFailure({ trigger, text }),
     );
+  };
+  const notice = failure && <FileLinkNotice {...failure} dismiss={dismiss} />;
   // A web URL the handler lets through (no dock for a pull request, an
   // external site, a forge file) must not replace the running Station tab;
   // #2049 specified "a new tab on web". Paths never leave, so they get none.
@@ -394,16 +425,19 @@ function LinkAnchor({
   const newTab = leaves ? { target: '_blank', rel: 'noopener noreferrer' } : {};
   if (!chip) {
     return (
-      <a
-        {...anchorProps}
-        {...newTab}
-        href={href}
-        onClick={onClick}
-        {...(title ? { title } : {})}
-      >
-        {children}
-        {hostBadge}
-      </a>
+      <>
+        <a
+          {...anchorProps}
+          {...newTab}
+          href={href}
+          onClick={onClick}
+          {...(title ? { title } : {})}
+        >
+          {children}
+          {hostBadge}
+        </a>
+        {notice}
+      </>
     );
   }
   const className = [
@@ -414,31 +448,80 @@ function LinkAnchor({
     .filter(Boolean)
     .join(' ');
   return (
-    <a
-      {...anchorProps}
-      {...newTab}
-      className={className}
-      href={href}
-      onClick={onClick}
-      title={title ?? anchorProps.title ?? chip.title}
+    <>
+      <a
+        {...anchorProps}
+        {...newTab}
+        className={className}
+        href={href}
+        onClick={onClick}
+        title={title ?? anchorProps.title ?? chip.title}
+      >
+        {chip.icon}
+        {chip.label ? (
+          <span className="chat-link-chip__label">{chip.label}</span>
+        ) : (
+          children
+        )}
+        {hostBadge}
+        {target?.kind === 'pull-request' && link?.conversationId ? (
+          <PullRequestLinkState
+            conversationId={link.conversationId}
+            host={target.key.host}
+            owner={target.key.owner}
+            repository={target.key.repository}
+            pullRequestRef={target.key.ref}
+          />
+        ) : null}
+      </a>
+      {notice}
+    </>
+  );
+}
+
+function FileLinkNotice({
+  trigger,
+  text,
+  dismiss,
+}: {
+  trigger: HTMLElement;
+  text: string;
+  dismiss: () => void;
+}) {
+  const anchor = useCallback(() => trigger, [trigger]);
+  const bounds = useAnchoredPopover({ anchor, width: 356, height: 128 });
+  useEffect(() => {
+    const timeout = window.setTimeout(dismiss, 6000);
+    document.addEventListener('scroll', dismiss, true);
+    return () => {
+      window.clearTimeout(timeout);
+      document.removeEventListener('scroll', dismiss, true);
+    };
+  }, [dismiss]);
+  if (!bounds) return null;
+  const rect = trigger.getBoundingClientRect();
+  // Leave the composer below the last message clear whenever the notice fits above.
+  const above =
+    rect.top - (window.visualViewport?.offsetTop ?? 0) >= bounds.height + 16;
+  return (
+    <AnchoredMenu
+      anchor={trigger}
+      role="presentation"
+      focusOnOpen={false}
+      onClose={dismiss}
+      layer="--layer-popover"
+      style={{
+        left: bounds.left,
+        top: above ? rect.top - 4 : rect.bottom + 4,
+        width: bounds.width,
+      }}
     >
-      {chip.icon}
-      {chip.label ? (
-        <span className="chat-link-chip__label">{chip.label}</span>
-      ) : (
-        children
-      )}
-      {hostBadge}
-      {target?.kind === 'pull-request' && link?.conversationId ? (
-        <PullRequestLinkState
-          conversationId={link.conversationId}
-          host={target.key.host}
-          owner={target.key.owner}
-          repository={target.key.repository}
-          pullRequestRef={target.key.ref}
-        />
-      ) : null}
-    </a>
+      <AttachedNotice
+        place="over"
+        side={above ? 'top' : 'bottom'}
+        notice={{ tone: 'warning', text, onDismiss: dismiss }}
+      />
+    </AnchoredMenu>
   );
 }
 

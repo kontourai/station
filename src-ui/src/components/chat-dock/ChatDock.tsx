@@ -5960,6 +5960,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     () => ({
       projectSlug: conversationProjectSlug,
       projectId: conversationProjectId,
+      remote: !hostConversation,
       dockProjectSlug,
       // The project checkout, and the directory the session runs in with the
       // thread the server reads it through (#2476).
@@ -5971,7 +5972,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       conversationId,
       openerLabel,
       openPathInMain:
-        conversationProjectSlug && fileLayoutSlug
+        !inChatsRoute && conversationProjectSlug && fileLayoutSlug
           ? (path: string, lineRange?: { start: number; end: number }) =>
               setLayout(conversationProjectSlug, fileLayoutSlug, {
                 openFilePreviewIntent: {
@@ -5984,6 +5985,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     }),
     [
       fileLayoutSlug,
+      inChatsRoute,
+      hostConversation,
       conversationId,
       openerLabel,
       conversationProjectDirectory,

@@ -946,16 +946,21 @@ modified or non-primary click, a middle click, an already-prevented event,
 and every anchor outside a conversation. Chat links such as
 `/activity?session=<id>` and `/?surface=chat&session=<id>` use Station's
 navigation history. Older addresses resolve through the same redirect as a
-direct visit. The CONVERSATION's project resolves
-a path, not the dock's binding; where they differ the link keeps the
-`setLayout` route it had, because a dock pane binds the DOCK's project and
-rebinding would name a file in a checkout the conversation never mentioned.
-(Bottom-only devices used to keep that route too; since the phone layer they
-open the pane like any other device — see below.) A path with NEITHER a dock
-pane nor that route is refused rather than followed, on both hosts: a
-repo-relative href resolved against Station's own origin is a route Station
-does not have, which on Tauri replaces the running application and on the
-web is a same-origin route-miss that drops the conversation pointer.
+direct visit.
+
+A file link opens the copy in the conversation’s Project, through its
+session when the session has its own directory. The dock can have another
+Project selected or no Project at all. Opening a file leaves that choice
+alone. On the full Chats page, the existing region host shows the requested
+preview beside the chat on a computer or over it on a phone. The preview
+takes keyboard focus. Escape or Back returns focus to the link. Selecting
+another tab leaves focus on that tab.
+
+A contributed layout that owns Chat can still open a checkout file in its
+own viewer. It cannot read a separate session directory. If the file is
+gone, outside the allowed folder or on another computer, the link shows
+the reason. Station prevents navigation to a local path on both desktop
+and web so the conversation stays open.
 
 External links open in the host's browser ON TAURI, where a plain anchor
 navigated the webview away from the running application — that is the fix
@@ -1011,7 +1016,10 @@ preview is the exception to the minted tab's removal (`retainLayerPane`): Keep,
 or beginning an edit, makes the layer's pane an ordinary tab of Chat's region,
 so Back, "‹ Chat" and a later replacement leave it placed. The control uses
 the verified relation's captured opener label for conversations, routes and
-plugin panes. A preview replacing docked Files says **Back** because it
+plugin panes. When Back already returns to the same chat that opened the
+file, the phone shows that return once. **More file actions** offers
+**Keep open** under **Preview**. A different opener retains its own **Up**
+control. A preview replacing docked Files says **Back** because it
 leaves both layers. **Up to Files** returns to the tree. Without a verified
 relation the control says Chat
 ([pane relationships](pane-relationships.md)). A related pane's Up to its

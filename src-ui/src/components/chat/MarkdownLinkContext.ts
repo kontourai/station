@@ -25,6 +25,8 @@ export interface MarkdownLinkContextValue {
   projectId: string | null;
   /** The project this dock is bound to, for the same comparison. */
   dockProjectSlug: string | null;
+  /** A connected Station owns these paths. Never resolve them on this host. */
+  remote?: boolean;
   /**
    * The route a file preview took before #2049 and still takes wherever a
    * dock pane is not the answer: navigate `main` to the session's coding

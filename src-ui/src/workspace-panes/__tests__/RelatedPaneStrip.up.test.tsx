@@ -698,6 +698,36 @@ describe('Up from a pane shown over Chat on a phone', () => {
     navigationStore.navigate('/', { dock: 'open', maximize: null });
   });
 
+  test.each([
+    { label: 'Home', pathname: '/' },
+    { label: 'Inbox', pathname: '/inbox' },
+  ])(
+    'a phone preview opened from $label keeps its own Up control',
+    async ({ label, pathname }) => {
+      seedRelation({
+        occurrenceId: 'route',
+        label,
+        source: { kind: 'route', pathname, search: '' },
+      });
+      writeFilePreviewPaneState(localStorage, ID, {
+        version: '1.0',
+        projectSlug: 'alpha',
+        path: 'src/a.ts',
+        wrap: true,
+      });
+      mount();
+      await waitFor(() => expect(model).not.toBeNull());
+      act(() => {
+        model?.openSurfaceInRegion(ID);
+      });
+      await waitFor(() => expect(model?.phoneLayer?.surfaceId).toBe(ID));
+      act(() => screen.getByRole('button', { name: `Up to ${label}` }).click());
+      await waitFor(() => expect(window.location.pathname).toBe(pathname));
+      if (pathname === '/')
+        await waitFor(() => expect(model?.phoneLayer).toBeNull());
+    },
+  );
+
   test('the layer’s own guard is asked once; Cancel keeps the layer and the conversation, continue returns to the opener', async () => {
     seedRelation({
       occurrenceId: 'chat',
