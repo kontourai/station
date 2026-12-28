@@ -1405,8 +1405,8 @@ evidence-check registration, generated-output, documentation,
 verification-policy, lint, governance and typecheck invariants. It is not
 the full static/build chain or full Vitest corpus.
 Hosted CI splits that work: `fast-checks-plan` selects once, zero to sixteen planned
-`fast-checks-shard` jobs run the affected tests, and `fast-checks-statics` runs
-the fixed invariants and performance smoke. [Browser smoke](../testing/browser-smoke.md)
+`fast-checks-shard` jobs run the affected tests, and the `fast-checks-statics`
+matrix runs the fixed invariants and performance smoke alongside browser journeys. [Browser smoke](../testing/browser-smoke.md)
 enforces the entry CSS budget on runtime PRs and viable queue candidates.
 The `fast-checks` result combines job outcomes with exact-plan shard receipts;
 the required `Source verification policy` context reconciles it (the

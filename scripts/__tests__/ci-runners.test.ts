@@ -165,7 +165,7 @@ describe('CI runner switch', () => {
             },
           },
         },
-        { shard: 1 },
+        { shard: 1, part: 'statics' },
         (pattern: string, ...values: unknown[]) =>
           pattern.replace(/\{(\d+)\}/g, (_match, index) =>
             String(values[Number(index)] ?? ''),

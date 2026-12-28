@@ -34,6 +34,11 @@ it('stops expensive work only for a confirmed failure on this candidate and atte
       }),
     ),
   ).toBe('Repository source scans');
+  expect(
+    await failedQueueCheck(env, async () =>
+      Response.json({ jobs: [{ ...failure, name: 'fast-checks journeys' }] }),
+    ),
+  ).toBe('fast-checks journeys');
   expect(request).toHaveBeenCalledWith(
     'https://api.github.com/repos/kontourai/station/actions/runs/291/attempts/2/jobs?per_page=100',
     expect.anything(),

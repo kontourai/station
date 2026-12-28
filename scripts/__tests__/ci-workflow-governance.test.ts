@@ -109,10 +109,15 @@ jobs:
         with:
           if-no-files-found: error
   fast-checks-statics:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [statics, journeys]
     needs: [classify, pr-admission, actionlint-artifact]
     if: ${REQUIRED_FAST_CHECKS_STATICS_CONDITION}
     steps:
       - name: Run fast CI
+        if: matrix.part == 'statics'
         env:
           STATION_CI_FAST_SCOPE: statics
         run: npm run ci:fast
@@ -928,10 +933,16 @@ describe('the required fast-checks aggregator cannot pass over a missing part (#
       'Required fast-checks-statics must admit PR and merge candidates without swallowing failures.',
     ],
     [
+      'a missing journeys leg',
+      'part: [statics, journeys]',
+      'part: [statics]',
+      'fast-checks-statics must run one statics lane and one journeys lane.',
+    ],
+    [
       'a statics lane that is not scoped to statics',
       'STATION_CI_FAST_SCOPE: statics',
       'STATION_CI_FAST_SCOPE: all',
-      'fast-checks-statics must run the statics-only ci:fast lane once, unconditionally.',
+      'fast-checks-statics must run one statics lane and one journeys lane.',
     ],
     [
       'a legacy branch that skips the plan and statics results',
