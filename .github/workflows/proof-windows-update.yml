@@ -11,6 +11,7 @@ env:
 jobs:
   build:
     name: Build the installer
+    if: false # this round only runs the app's tests; the trials ran in 52205622099
     runs-on: windows-latest
     timeout-minutes: 120
     steps:
@@ -88,7 +89,7 @@ jobs:
         run: cargo test --manifest-path src-desktop/Cargo.toml --lib -- --test-threads=4
       # With so much time per case that a slow PowerShell start is no reason to be red, only what a lock really does.
       - name: The command's own tests of the list and its locks
-        if: always()
+        if: false # unchanged since 52205622099
         continue-on-error: true
         shell: pwsh
         run: node node_modules/vitest/vitest.mjs run packages/cli/src/__tests__/profile.test.ts packages/cli/src/__tests__/profile-lock-owner-birth.test.ts src-server/tools/__tests__/instance-registry-bridge.test.ts --testTimeout=300000 --hookTimeout=300000 --reporter=verbose

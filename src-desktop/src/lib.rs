@@ -17682,6 +17682,8 @@ mod tests {
         let root = directory.path();
         ensure_station_profile_store_root(root).unwrap();
         std::fs::create_dir(root.join("config")).unwrap();
+        // As in the app: on Windows the list is only read below protected folders.
+        prepare_station_profile_directories(root).unwrap();
         write_profile_store_genesis_marker(root).unwrap();
         let path = root.join("config/profiles.json");
         write_empty_station_profile_store(&path).unwrap();
@@ -18428,6 +18430,8 @@ mod tests {
         let root = directory.path();
         ensure_station_profile_store_root(root).unwrap();
         std::fs::create_dir(root.join("config")).unwrap();
+        // As in the app: on Windows the list is only read below protected folders.
+        prepare_station_profile_directories(root).unwrap();
         write_profile_store_genesis_marker(root).unwrap();
         let path = root.join("config/profiles.json");
         write_empty_station_profile_store(&path).unwrap();
@@ -27228,12 +27232,13 @@ mod tests {
         for _ in 1..EMPTY_LOCK_LOOKS {
             assert!(!look(&mut watch));
         }
-        std::fs::write(&lock, record_bytes().unwrap()).unwrap();
+        let record = record_bytes().unwrap();
+        std::fs::write(&lock, &record).unwrap();
         age(hour);
         for _ in 0..EMPTY_LOCK_LOOKS * 2 {
             assert!(!look(&mut watch), "a named owner that lives keeps its lock");
         }
-        assert_eq!(std::fs::read(&lock).unwrap(), record_bytes().unwrap());
+        assert_eq!(std::fs::read(&lock).unwrap(), record);
 
         // A young one stays, and so does one that is new since the last look.
         lay(Duration::from_secs(5));
