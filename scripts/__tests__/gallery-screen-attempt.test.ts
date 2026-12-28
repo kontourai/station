@@ -6,16 +6,19 @@ import type {
 } from '../../tests/helpers/gallery-app-error-state';
 import {
   type AttemptOutcome,
+  appErrorSummary,
   attemptScreen,
   captureScreen,
   captureScreens,
   createRetryBudget,
   failedScreenFields,
+  MAX_LOST_FILE_CAPTURES,
   MAX_SECOND_CAPTURES,
   MAX_SETTLE_WINDOW_MS,
   readSettleWindow,
   requireEveryScreen,
   type ScreenAttemptPorts,
+  withLostFiles,
 } from '../../tests/helpers/gallery-screen-attempt';
 
 // The per-screen order the Gallery capture runs (tests/screenshots.spec.ts is
@@ -408,6 +411,238 @@ describe('the second capture', () => {
     await expect(run([new Error('page crashed')])).rejects.toThrow(
       'page crashed',
     );
+  });
+});
+
+describe("a screen that comes up without one of Station's own files", () => {
+  const file = {
+    path: '/assets/HeaderBreadcrumb-DDGWUae_.js',
+    error: 'net::ERR_ABORTED',
+  };
+  /** Runs one screen whose attempts lose these files. */
+  const run = async (
+    losses: Array<(typeof file)[]>,
+    budget = createRetryBudget(MAX_LOST_FILE_CAPTURES),
+  ) => {
+    const log: string[] = [];
+    let attempts = 0;
+    const result = await captureScreen(
+      'room',
+      async (n) => {
+        attempts++;
+        const { ports } = fakePorts();
+        const evidence = ports.evidence();
+        return attemptScreen({
+          ...ports,
+          evidence: () => ({ ...evidence, lostOwnFiles: losses[n - 1] ?? [] }),
+        });
+      },
+      createRetryBudget(),
+      { keepFirstImage: () => 'transients/room.png', log: (l) => log.push(l) },
+      budget,
+    );
+    const audit = result.final.ok
+      ? withLostFiles<{ findings: { identity: string; detail: string }[] }>(
+          result.final.audit,
+          result as never,
+        )
+      : null;
+    return {
+      result,
+      attempts,
+      log,
+      findings: audit?.findings.map(({ identity }) => identity),
+      details: audit?.findings.map(({ detail }) => detail),
+    };
+  };
+  const style = { path: '/assets/index-abcdefgh.css', error: 'HTTP 404' };
+
+  it('is captured once more, and passes with a note when the file comes', async () => {
+    const { result, attempts, log, findings } = await run([[file], []]);
+    expect(attempts).toBe(2);
+    expect(result.final.ok).toBe(true);
+    expect(findings).toEqual([]);
+    expect(result.record).toBeNull();
+    expect(result.lostFiles).toEqual({
+      screen: 'room',
+      files: [file],
+      secondFiles: [],
+      firstFile: 'transients/room.png',
+      second: 'passed',
+    });
+    expect(log).toEqual([
+      "::warning title=Gallery lost one of Station's files::room came up without HeaderBreadcrumb-<hash>.js (net::ERR_ABORTED); fine on the second capture",
+    ]);
+  });
+
+  it('has a finding with the name when the file is lost again', async () => {
+    const { result, attempts, findings } = await run([[file], [file]]);
+    expect(attempts).toBe(2);
+    expect(result.final.ok).toBe(true);
+    expect(result.lostFiles?.second).toBe('lost-again');
+    expect(findings).toEqual(['lost-file:/assets/HeaderBreadcrumb-<hash>.js']);
+  });
+
+  it('reports another file that only the second capture lost, and not the first', async () => {
+    const { result, findings, details, log } = await run([[file], [style]]);
+    expect(result.lostFiles).toMatchObject({
+      files: [file],
+      secondFiles: [style],
+      second: 'lost-other',
+    });
+    expect(findings).toEqual(['lost-file:/assets/index-<hash>.css']);
+    expect(details).toEqual([
+      "one of Station's own files did not load, on the second capture alone (HTTP 404)",
+    ]);
+    expect(log[0]).toContain(
+      'came up without HeaderBreadcrumb-<hash>.js (net::ERR_ABORTED); lost only on the second capture: index-<hash>.css (HTTP 404)',
+    );
+    expect(log[0]).not.toContain('both captures');
+  });
+
+  it('tells a file lost twice from one lost the second time alone', async () => {
+    const { result, findings, details, log } = await run([
+      [file],
+      [file, style],
+    ]);
+    expect(result.lostFiles).toMatchObject({
+      files: [file],
+      secondFiles: [file, style],
+      second: 'lost-again',
+    });
+    expect(findings).toEqual([
+      'lost-file:/assets/HeaderBreadcrumb-<hash>.js',
+      'lost-file:/assets/index-<hash>.css',
+    ]);
+    expect(details).toEqual([
+      "one of Station's own files did not load, on both captures (net::ERR_ABORTED)",
+      "one of Station's own files did not load, on the second capture alone (HTTP 404)",
+    ]);
+    expect(log[0]).toContain(
+      'lost on both captures: HeaderBreadcrumb-<hash>.js (net::ERR_ABORTED); lost only on the second capture: index-<hash>.css (HTTP 404)',
+    );
+  });
+
+  it('compares exact files, not names without their hash', async () => {
+    const twin = { ...file, path: '/assets/HeaderBreadcrumb-abcdefgh.js' };
+    const other = await run([[file], [twin]]);
+    expect(other.result.lostFiles?.second).toBe('lost-other');
+    expect(other.details?.[0]).toContain('on the second capture alone');
+    // Two files of one name are one finding, which says both.
+    const both = await run([[file], [file, twin]]);
+    expect(both.findings).toEqual([
+      'lost-file:/assets/HeaderBreadcrumb-<hash>.js',
+    ]);
+    expect(both.details?.[0]).toContain(
+      'on both captures (net::ERR_ABORTED); on the second capture alone (net::ERR_ABORTED)',
+    );
+  });
+
+  /** An error surface with a lost chunk, then a screen that comes up. */
+  const afterAppError = async (
+    first: (typeof file)[],
+    second: (typeof file)[],
+  ) => {
+    const log: string[] = [];
+    const attempts: number[] = [];
+    const result = await captureScreen(
+      'room',
+      async (n) => {
+        attempts.push(n);
+        const { ports } = fakePorts(
+          n === 1 ? { surfaces: [row], failedRequests: [chunkFailure] } : {},
+        );
+        const evidence = ports.evidence();
+        return attemptScreen({
+          ...ports,
+          evidence: () => ({
+            ...evidence,
+            lostOwnFiles: n === 1 ? first : second,
+          }),
+        });
+      },
+      createRetryBudget(),
+      { keepFirstImage: () => 'transients/room.png', log: (l) => log.push(l) },
+    );
+    if (!result.final.ok) throw new Error('the second capture came up');
+    const { findings } = withLostFiles<{ findings: { identity: string }[] }>(
+      result.final.audit,
+      result as never,
+    );
+    return {
+      result,
+      attempts,
+      log,
+      findings: findings.map(({ identity }) => identity),
+    };
+  };
+
+  it('reports a file still lost after an app error, and takes no third capture', async () => {
+    const { result, attempts, log, findings } = await afterAppError(
+      [file],
+      [file],
+    );
+    expect(attempts).toEqual([1, 2]);
+    expect(result.record?.second).toBe('passed');
+    expect(result.lostFiles).toEqual({
+      screen: 'room',
+      files: [file],
+      secondFiles: [file],
+      firstFile: 'transients/room.png',
+      second: 'lost-again',
+    });
+    expect(findings).toEqual(['lost-file:/assets/HeaderBreadcrumb-<hash>.js']);
+    expect(log).toHaveLength(1);
+    expect(log[0]).toMatch(
+      /^::warning title=Gallery lost one of Station's files::room came up on its second capture after app-error-surface: /,
+    );
+    expect(log[0]).toContain('lost on both captures: HeaderBreadcrumb');
+  });
+
+  it('reports another file lost after an app error, and none when all came', async () => {
+    const other = await afterAppError([file], [style]);
+    expect(other.attempts).toEqual([1, 2]);
+    expect(other.result.lostFiles?.second).toBe('lost-other');
+    expect(other.findings).toEqual(['lost-file:/assets/index-<hash>.css']);
+    const whole = await afterAppError([file], []);
+    expect(whole.result.lostFiles).toBeUndefined();
+    expect(whole.findings).toEqual([]);
+    expect(whole.log[0]).toMatch(
+      /^::warning title=Gallery transient app error::/,
+    );
+  });
+
+  it('is not counted as passed in the line on app errors', async () => {
+    const short = (await afterAppError([file], [file])).result;
+    const whole = (await afterAppError([file], [])).result;
+    const records = [
+      { ...whole.record!, screen: 'home' },
+      { ...short.record!, screen: 'room' },
+      { screen: 'task', second: 'app-error-surface' as const },
+      { screen: 'chat', second: 'budget-exhausted' as const },
+    ];
+    expect(appErrorSummary(records, [short.lostFiles!])).toBe(
+      "Gallery app error surfaces with a failed chunk request: 4 screen(s); 1 passed a second capture (transient), 1 came up on it without one of Station's own files (a finding), 1 failed it, 1 not captured again (budget of 5).",
+    );
+    expect(appErrorSummary([], [short.lostFiles!])).toBeNull();
+  });
+
+  it('is captured once when nothing was lost', async () => {
+    const { result, attempts, log } = await run([[]]);
+    expect(attempts).toBe(1);
+    expect(result.lostFiles).toBeUndefined();
+    expect(log).toEqual([]);
+  });
+
+  it('keeps the first capture, with a note, once the limit is used up', async () => {
+    const budget = createRetryBudget(1);
+    await run([[file], []], budget);
+    const { result, attempts, findings, log } = await run([[file]], budget);
+    expect(attempts).toBe(1);
+    expect(result.final.ok).toBe(true);
+    expect(result.lostFiles?.second).toBe('budget-exhausted');
+    expect(findings).toEqual([]);
+    expect(log[0]).toContain('not captured again (1 this run)');
   });
 });
 
