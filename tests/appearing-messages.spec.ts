@@ -69,6 +69,31 @@ type Case = (page: Page) => Promise<{
   message: Locator;
 }>;
 
+/** The title and controls of its own row that a message lies on. */
+const coveredBy = (message: Locator) =>
+  message.evaluate((element) => {
+    const strip = element
+      .closest('.attached-notice__strip')
+      ?.getBoundingClientRect();
+    const own = element
+      .closest('.page-row')
+      ?.querySelectorAll(
+        '.page-row__label, .page-row__control :is(button, select, input)',
+      );
+    if (!strip || !own) return [];
+    // The title's line is two pixels taller than its letters.
+    return [...own]
+      .filter((part) => {
+        const box = part.getBoundingClientRect();
+        return (
+          Math.min(box.bottom, strip.bottom) - Math.max(box.top, strip.top) >
+            2 &&
+          Math.min(box.right, strip.right) - Math.max(box.left, strip.left) > 2
+        );
+      })
+      .map((part) => part.className || part.tagName);
+  });
+
 const row = (inside: Locator) =>
   inside.locator(
     'xpath=ancestor::*[contains(concat(" ", @class, " "), " page-row ")][1]',
@@ -174,6 +199,7 @@ for (const viewport of [
         await settled(page);
         await refuseWrites(page);
         await expectNothingMoves(page, { control, action, message });
+        expect(await coveredBy(message)).toEqual([]);
       });
 
     test('a form that could not be sent', async ({ page }) => {

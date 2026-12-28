@@ -120,6 +120,7 @@ const rowFixture = `
   function Page() {
     const [failed, setFailed] = useState(false);
     const [shortFailed, setShortFailed] = useState(false);
+    const [settingsFailed, setSettingsFailed] = useState(false);
     const row = {label: 'Import preferences', description: 'Fills choices you haven’t saved yet.'};
     return <main style={{padding: 16}}>
       <PageRow {...row} label="First" />
@@ -130,6 +131,13 @@ const rowFixture = `
       <PageRow label="Claude" className="says-short" control={<button id="choose" className="button" onClick={() => setShortFailed(true)}>Default</button>}
         notice={shortFailed ? {tone: 'warning', text: 'This choice may not be saved.', action: {label: 'Reload', onClick() {}}} : null} />
       <PageRow label="After" className="after" />
+      <section className="settings__section"><div className="page-section__body">
+        <PageRow label="Before" />
+        <PageRow label="Codex" className="settings-plain" control={<button className="button">Default</button>} />
+        <PageRow label="Claude" className="settings-says" control={<button id="settings-choose" className="button" onClick={() => setSettingsFailed(true)}>Default</button>}
+          notice={settingsFailed ? {tone: 'warning', text: 'This may not be saved in Settings.', action: {label: 'Reload', onClick() {}}} : null} />
+        <PageRow label="After" className="settings-after" />
+      </div></section>
       <p>Below</p>
     </main>;
   }
@@ -142,7 +150,11 @@ for (const width of [390, 1440])
       viewport: { width, height: 844 },
     });
     try {
-      for (const sheet of ['index.css', 'views/page-layout.css'])
+      for (const sheet of [
+        'index.css',
+        'views/page-layout.css',
+        'views/SettingsView.css',
+      ])
         await page.addStyleTag({
           content: resolveCssImports(resolve('src-ui/src', sheet)),
         });
@@ -178,20 +190,38 @@ for (const width of [390, 1440])
       expect(await reaches(middle - half)).toBe('Reload');
       expect(await reaches(middle + half)).toBe('Reload');
 
-      // Without a description it fills the gap under the control.
-      expect((await box('.says-short')).height).toBe(
-        (await box('.plain-short')).height,
-      );
-      await expectNothingMoves(page, {
-        control: page.locator('.says-short'),
-        action: () => page.locator('#choose').click(),
-        message: page.getByText('This choice may not be saved.'),
-      });
-      const over = await box('.says-short .attached-notice__strip');
-      expect(over.y).toBeGreaterThanOrEqual((await box('#choose')).bottom - 1);
-      expect(over.bottom).toBeLessThanOrEqual(
-        (await box('.after .page-row__label')).y + 1,
-      );
+      // Without a description it fills the gap under the control, also where
+      // the rows have no padding of their own at the end.
+      for (const [plain, says, control, after, text] of [
+        [
+          '.plain-short',
+          '.says-short',
+          '#choose',
+          '.after',
+          'This choice may not be saved.',
+        ],
+        [
+          '.settings-plain',
+          '.settings-says',
+          '#settings-choose',
+          '.settings-after',
+          'This may not be saved in Settings.',
+        ],
+      ]) {
+        expect((await box(says)).height).toBe((await box(plain)).height);
+        await expectNothingMoves(page, {
+          control: page.locator(says),
+          action: () => page.locator(control).click(),
+          message: page.getByText(text),
+        });
+        const over = await box(`${says} .attached-notice__strip`);
+        expect(over.y, says).toBeGreaterThanOrEqual(
+          (await box(control)).bottom - 1,
+        );
+        expect(over.bottom, says).toBeLessThanOrEqual(
+          (await box(`${after} .page-row__label`)).y + 1,
+        );
+      }
     } finally {
       await browser.close();
     }

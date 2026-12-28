@@ -397,6 +397,7 @@
   border-top: 1px solid var(--k-line);
 }
 .settings__section > .page-section__body > .page-row {
+  --page-row-end: 0px;
   padding-bottom: 0;
   border-bottom: 0;
 }

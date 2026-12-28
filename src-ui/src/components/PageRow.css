@@ -44,10 +44,14 @@
     var(--k-border-thin)
   );
 }
-/* Without a description: from the control's edge down, over this row's padding
-   and the next one's. */
+/* Without a description: from the control's edge down, over the gap to the next
+   row. A list whose rows have no padding of their own at the end says so in
+   `--page-row-end`, or the notice would lie on the control. */
 .page-row--notice {
   position: relative;
+}
+.page-row--notice:last-child {
+  --page-row-end: 0px;
 }
 .page-row--notice > .attached-notice {
   --attached-notice-line: max(
@@ -56,7 +60,7 @@
     3 *
     var(--k-space-1)
   );
-  inset-block-start: calc(100% - var(--k-space-4));
+  inset-block-start: calc(100% - var(--page-row-end, var(--k-space-4)));
 }
 /* It fills the gap; a shadow would only dim the next row's title. */
 .page-row--notice > .attached-notice > .attached-notice__strip[data-tone] {
