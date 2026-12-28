@@ -137,7 +137,6 @@ import './chat.css';
 import '../control-surfaces.css';
 import { TEXT_HAS_NO_ROOM } from '../../utils/storage-is-full';
 import { SkeletonBlock, SkeletonList } from '../state';
-import { AttachedNotice } from '../state/AttachedNotice';
 
 const AgentModelPicker = React.lazy(() =>
   import('../agent-model/AgentModelPicker').then((module) => ({

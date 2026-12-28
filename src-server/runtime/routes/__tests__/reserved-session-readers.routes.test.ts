@@ -32,7 +32,7 @@ const as = (userId: string) =>
 function startedFresh(people: readonly string[]) {
   const home = tempDir('reserved-readers-');
   const store = new EventStore(join(home, 'orchestration.sqlite'));
-  onTestFinished(() => store.close());
+  onTestFinished(() => void store.close());
   const threads = people.map((_, index) => (index ? `chat:${index}` : 'chat'));
   for (const [index, threadId] of threads.entries()) {
     if (index)
