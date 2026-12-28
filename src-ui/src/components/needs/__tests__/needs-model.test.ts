@@ -368,6 +368,25 @@ describe('what needs the person', () => {
     // Also while the bell has not answered, beside the chats that wait.
     expect(rows().slice(1)).toEqual(theirs);
     expect(rows()[0]?.[0]).toBe('asks');
+
+    // Its row knows which chat holds the message, whatever else it stands for.
+    const held = (attention: AttentionItem[], messages: typeof unsent) =>
+      collectNeeds({
+        lanes: { ...lanes([waiting('asks')]), idle: [work('quiet')] },
+        attention,
+        unsent: messages,
+        projectNames: names,
+      }).map(({ title, unsentIn }) => [title, unsentIn]);
+    expect(
+      held(
+        [asks('asks')],
+        [message('asks'), message('later', { conversationId: 'quiet' })],
+      ),
+    ).toEqual([
+      ['asks', 'asks'],
+      ['quiet', 'quiet'],
+    ]);
+    expect(held([asks('asks')], [])).toEqual([['asks', undefined]]);
   });
 
   test('until the bell has answered, the chats that wait stand for it', () => {

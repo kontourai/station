@@ -53,6 +53,8 @@ export interface Need {
   engine?: { id: string; name: string };
   /** What the bell says of it, which is also what a snooze puts off. */
   attention?: AttentionItem;
+  /** The chat whose message this device could not send, as `showUnsent` names it. */
+  unsentIn?: string;
   target:
     | { work: HomeLaneItem }
     | { attention: AttentionItem }
@@ -303,6 +305,7 @@ function unsentNeed(
     ...(place ? { what: message.why } : {}),
     at: message.at,
     action: 'Open chat',
+    unsentIn: unsentChat(message),
     target: { chat: unsentChat(message) },
   };
 }
@@ -342,6 +345,7 @@ function together(needs: readonly Need[]): Need {
       : 'Open',
     // Each is answered, and put off, on its own.
     attention: undefined,
+    unsentIn: needs.find(({ unsentIn }) => unsentIn)?.unsentIn,
   };
 }
 
