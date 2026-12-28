@@ -23,9 +23,20 @@ afterEach(() => {
 const NOW = Date.parse('2026-08-02T03:30:00.000Z');
 
 describe('reportSelfUpdateRestartAtBoot (station#1903 AC: read the restart state on boot)', () => {
-  test('a non-source-checkout install is a no-op — nothing to read', () => {
+  test('a record around an install that is no source checkout is not its own', () => {
+    const gitRoot = tmpGitRoot();
+    writeSelfUpdateRestartRecord(restartStateFilePath(gitRoot), {
+      instanceId: 'default',
+      hash: 'abc1234',
+      pid: 4242,
+      port: 3141,
+      startedAt: '2026-08-02T03:20:00.000Z',
+      status: 'failed',
+      resolvedAt: '2026-08-02T03:21:30.000Z',
+      failureCode: 'health-unreachable',
+    });
     const log = { warn: vi.fn() };
-    reportSelfUpdateRestartAtBoot('/some/module/dir', log, {
+    reportSelfUpdateRestartAtBoot(join(gitRoot, 'src-server'), log, {
       resolveProvenance: () => ({
         installKind: 'desktop-bundle',
         stampPath: '/x',
@@ -44,7 +55,7 @@ describe('reportSelfUpdateRestartAtBoot (station#1903 AC: read the restart state
   test('no restart-state file at all is silent — nothing was ever attempted', () => {
     const gitRoot = tmpGitRoot();
     const log = { warn: vi.fn() };
-    reportSelfUpdateRestartAtBoot('/module/dir', log, {
+    reportSelfUpdateRestartAtBoot(join(gitRoot, 'src-server'), log, {
       resolveProvenance: () => ({
         installKind: 'source-checkout',
         gitRoot,
@@ -54,6 +65,16 @@ describe('reportSelfUpdateRestartAtBoot (station#1903 AC: read the restart state
       now: () => NOW,
     });
     expect(log.warn).not.toHaveBeenCalled();
+  });
+
+  test('without a record git is not asked, so an ordinary start never waits for it', () => {
+    const resolveProvenance = vi.fn();
+    reportSelfUpdateRestartAtBoot(
+      join(tmpGitRoot(), 'dist-server'),
+      { warn: vi.fn() },
+      { resolveProvenance, now: () => NOW },
+    );
+    expect(resolveProvenance).not.toHaveBeenCalled();
   });
 
   test('a verified prior restart is silent — the whole point is not to nag about a healthy update', () => {
@@ -68,7 +89,7 @@ describe('reportSelfUpdateRestartAtBoot (station#1903 AC: read the restart state
       resolvedAt: '2026-08-02T03:20:05.000Z',
     });
     const log = { warn: vi.fn() };
-    reportSelfUpdateRestartAtBoot('/module/dir', log, {
+    reportSelfUpdateRestartAtBoot(join(gitRoot, 'src-server'), log, {
       resolveProvenance: () => ({
         installKind: 'source-checkout',
         gitRoot,
@@ -91,7 +112,7 @@ describe('reportSelfUpdateRestartAtBoot (station#1903 AC: read the restart state
       status: 'pending',
     });
     const log = { warn: vi.fn() };
-    reportSelfUpdateRestartAtBoot('/module/dir', log, {
+    reportSelfUpdateRestartAtBoot(join(gitRoot, 'src-server'), log, {
       resolveProvenance: () => ({
         installKind: 'source-checkout',
         gitRoot,
@@ -116,7 +137,7 @@ describe('reportSelfUpdateRestartAtBoot (station#1903 AC: read the restart state
       failureCode: 'health-unreachable',
     });
     const log = { warn: vi.fn() };
-    reportSelfUpdateRestartAtBoot('/module/dir', log, {
+    reportSelfUpdateRestartAtBoot(join(gitRoot, 'src-server'), log, {
       resolveProvenance: () => ({
         installKind: 'source-checkout',
         gitRoot,
@@ -144,7 +165,7 @@ describe('reportSelfUpdateRestartAtBoot (station#1903 AC: read the restart state
       status: 'pending',
     });
     const log = { warn: vi.fn() };
-    reportSelfUpdateRestartAtBoot('/module/dir', log, {
+    reportSelfUpdateRestartAtBoot(join(gitRoot, 'src-server'), log, {
       resolveProvenance: () => ({
         installKind: 'source-checkout',
         gitRoot,
@@ -175,7 +196,7 @@ describe('reportSelfUpdateRestartAtBoot (station#1903 AC: read the restart state
       failureCode: 'identity-mismatch',
     });
     const log = { warn: vi.fn() };
-    reportSelfUpdateRestartAtBoot('/module/dir', log, {
+    reportSelfUpdateRestartAtBoot(join(gitRoot, 'src-server'), log, {
       resolveProvenance: () => ({
         installKind: 'source-checkout',
         gitRoot,
