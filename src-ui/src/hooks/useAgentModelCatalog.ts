@@ -15,6 +15,7 @@ import {
   profileCompatibilityReason,
   type SelectableModel,
 } from '../utils/modelCapabilities';
+import { connectionMayStart } from '../utils/readiness-wait';
 
 export interface ACPSelectionConnection {
   id: string;
@@ -65,9 +66,7 @@ export function stationEligibleModels(
   return modelConnections
     .filter(
       (candidate) =>
-        candidate.kind === 'model' &&
-        candidate.enabled &&
-        candidate.status === 'ready',
+        candidate.kind === 'model' && connectionMayStart(candidate),
     )
     .flatMap((candidate) =>
       runtimeCatalogVisibleModels(candidate).map((model) => ({
@@ -144,7 +143,7 @@ export function useAgentModelCatalog({
         const ready =
           stationEngine ||
           Boolean(binding.readiness) ||
-          (connection?.enabled && connection.status === 'ready');
+          (connection && connectionMayStart(connection));
         const incompatibility = override
           ? profileCompatibilityReason(
               profile.profileCapabilities,

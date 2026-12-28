@@ -33,6 +33,7 @@ import {
   peerPlacementRefusals,
   peerStationLabel,
 } from '../../utils/executionPlacement';
+import { mayTakeWork } from '../../utils/readiness-wait';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { stationSectionPath } from '../station/station-sections';
 
@@ -118,7 +119,7 @@ function Assignments({
   );
   const targets =
     chosen && agents.data?.environment.id === chosen.environmentId
-      ? agents.data.targets.filter((agent) => agent.ready)
+      ? agents.data.targets.filter(mayTakeWork)
       : [];
   const manifest = identity.data?.identity;
   const repos = manifest?.repos ?? [];

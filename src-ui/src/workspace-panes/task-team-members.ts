@@ -4,6 +4,7 @@ import {
   fetchAgentCatalog,
 } from '@kontourai/station-sdk/agent';
 import { isRecord } from '../utils/isRecord';
+import { mayTakeWork } from '../utils/readiness-wait';
 import { sha256Hex } from '../utils/sha256';
 
 export type TeamScope = ApiRequestScope & {
@@ -105,7 +106,7 @@ export async function readMembers(
           agent.available === false
             ? false
             : verified
-              ? target.ready
+              ? mayTakeWork(target)
               : undefined,
       };
     }),

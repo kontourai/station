@@ -162,6 +162,8 @@ export function modelsText(
   const options = provider.config.modelOptions;
   const count = Array.isArray(options) ? options.length : 0;
   if (count > 0) return `${count} ${count === 1 ? 'model' : 'models'}`;
+  // Nothing moves on the row once it has answered; the pill says the state.
+  if (health.verdict === 'waiting') return 'Models not known yet';
   if (health.verdict === 'ready' || health.verdict === 'degraded')
     return 'No model list';
   return holdsKey(provider)

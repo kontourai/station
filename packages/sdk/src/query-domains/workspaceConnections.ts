@@ -150,6 +150,16 @@ export function useConnectionsQuery(config?: QueryConfig<ConnectionConfig[]>) {
   );
 }
 
+/**
+ * `agents:changed` says when an engine or provider has answered. One that
+ * answers before this page listens is found by looking again; each is asked for
+ * twelve seconds at most, so this ends by itself.
+ */
+const recheckWhileAsked = (
+  rows: readonly Pick<ConnectionConfig, 'readiness'>[] | undefined,
+): number | false =>
+  rows?.some(({ readiness }) => readiness === 'checking') ? 5_000 : false;
+
 export function useModelConnectionsQuery(
   config?: QueryConfig<ModelConnectionConfig[]>,
 ) {
@@ -167,7 +177,10 @@ export function useModelConnectionsQuery(
         'model',
       );
     },
-    config,
+    {
+      ...config,
+      refetchIntervalForData: recheckWhileAsked,
+    },
   );
 }
 
@@ -471,7 +484,14 @@ export function useModelPickerCatalogQuery(
         excluded,
       };
     },
-    config,
+    {
+      ...config,
+      refetchIntervalForData: (catalog) =>
+        recheckWhileAsked([
+          ...(catalog?.agentConnections ?? []),
+          ...(catalog?.modelConnections ?? []),
+        ]),
+    },
   );
 }
 
@@ -492,7 +512,10 @@ export function useEngineConnectionsQuery(
         'engine',
       );
     },
-    config,
+    {
+      ...config,
+      refetchIntervalForData: recheckWhileAsked,
+    },
   );
 }
 

@@ -132,7 +132,9 @@ export async function resolveApiBase(apiBase?: string): Promise<string> {
 export function useApiQuery<T = any>(
   queryKey: (string | number | object | null)[],
   queryFn: (signal?: AbortSignal) => Promise<T>,
-  config?: QueryConfig<T>,
+  config?: QueryConfig<T> & {
+    refetchIntervalForData?: (data: T | undefined) => number | false;
+  },
 ) {
   return useApiQueryWithMountPolicy(queryKey, queryFn, config, undefined);
 }

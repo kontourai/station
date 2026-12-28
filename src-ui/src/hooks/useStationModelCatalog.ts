@@ -6,6 +6,7 @@ import {
   profileCompatibilityReason,
   type SelectableModel,
 } from '../utils/modelCapabilities';
+import { mayTakeWork } from '../utils/readiness-wait';
 import { useExecutionStations } from './useExecutionStationCatalog';
 
 // Only the model picker and handoff dialog need the remote engine bindings.
@@ -82,14 +83,15 @@ export function useStationModelCatalog(
           environmentId,
           expectedDefinitionFingerprint: profile.definitionFingerprint,
           available:
-            counterpart.ready &&
-            binding.executionReady === true &&
+            mayTakeWork(counterpart) &&
+            (binding.executionReady === true ||
+              binding.readiness !== undefined) &&
             !incompatibility,
           unavailableReason:
             incompatibility ??
-            (!counterpart.ready
+            (!mayTakeWork(counterpart)
               ? counterpart.unavailableReason
-              : binding.executionReady
+              : binding.executionReady || binding.readiness
                 ? undefined
                 : (binding.unavailableReason ?? 'Engine is not ready.')),
         }));

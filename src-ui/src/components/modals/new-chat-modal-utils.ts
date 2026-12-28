@@ -48,6 +48,7 @@ import {
   modelIdentityLabel,
   type SelectableModel,
 } from '../../utils/modelCapabilities';
+import { connectionMayStart } from '../../utils/readiness-wait';
 import {
   AGENT_NOT_SET_UP_LABEL,
   agentRunnability,
@@ -965,6 +966,7 @@ export function buildNewChatModalViewModel({
       connection.type !== 'acp' &&
       connection.enabled &&
       connection.capabilities.includes('agent-runtime') &&
+      !connection.readiness &&
       (connection.status === 'degraded' || connection.status === 'error'),
   );
   const compatibilityMessage = degradedRuntime
@@ -1018,7 +1020,7 @@ export function modelPickerProviders(
             (candidate) => candidate.id === model.providerId,
           );
           const available = connection
-            ? connection.enabled && connection.status === 'ready'
+            ? connectionMayStart(connection)
             : model.available !== false;
           return [
             model.providerId!,

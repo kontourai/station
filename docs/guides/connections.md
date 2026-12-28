@@ -1173,7 +1173,9 @@ Station shows its agents before their engines have answered. Until then an agent
 **Checking…**, or **No answer yet** once its engine stayed silent for twelve seconds. Neither
 means unavailable: you can start it, and Station finishes the check first. It asks a silent
 engine again by itself. With no default saved and several engines, a new chat waits for
-their answers before it takes one or asks you.
+their answers before it takes one or asks you. Engines and providers say the same on
+their own pages, where a healthy one will stand. One that stays silent is under **Needs
+attention** with **Connect again**, which asks it anew and sends no message.
 
 Station knows these engines by name. A detected engine is one whose command is
 on this computer's `PATH`; detection does not mean it is signed in or ready.

@@ -81,6 +81,8 @@ export interface EngineRowModel {
    */
   attention?: {
     retry: 'acp' | 'connection' | null;
+    /** The engine only stayed silent, so asking it again sends no message. */
+    silent?: true;
     fix?: { label: string; to: string };
   };
   /** The machine's policy does not allow this engine (an Off row). */
@@ -118,6 +120,7 @@ const VERDICT_TONE: Record<ConnectionHealth['verdict'], PillTone> = {
   degraded: 'caution',
   failing: 'negative',
   setup: 'caution',
+  waiting: 'neutral',
   off: 'neutral',
 };
 
@@ -156,13 +159,15 @@ function stationProviders(providers: readonly ProviderConnection[]) {
   const ready: string[] = [];
   const failing: string[] = [];
   const unchecked: string[] = [];
+  let waiting = false;
   for (const provider of providers) {
     const health = deriveConnectionHealth(modelHealthInput(provider));
     if (health.verdict === 'ready') ready.push(provider.name);
+    else if (provider.readiness === 'checking') waiting = true;
     else if (health.needsAttention) failing.push(provider.name);
     else unchecked.push(provider.name);
   }
-  return { ready, failing, unchecked };
+  return { ready, failing, unchecked, waiting };
 }
 
 /**
@@ -235,8 +240,29 @@ function savedEngineRow(
       ...(health.reason ? { reason: health.reason } : {}),
     };
 
+  const status = { label: health.label, tone: VERDICT_TONE[health.verdict] };
+  if (connection.readiness === 'no-answer' && health.verdict === 'waiting')
+    return {
+      ...base,
+      group: 'attention',
+      status,
+      ...(health.reason ? { reason: health.reason } : {}),
+      attention: {
+        retry: connection.type === 'acp' ? 'acp' : 'connection',
+        silent: true,
+      },
+    };
+
   if (builtIn) {
-    const { ready, failing, unchecked } = stationProviders(providers);
+    const { ready, failing, unchecked, waiting } = stationProviders(providers);
+    // It stands where it will be once it has answered, so nothing moves.
+    if (health.verdict === 'waiting' || (waiting && ready.length === 0))
+      return {
+        ...base,
+        group: 'running',
+        status: { label: 'Checking…', tone: 'neutral' },
+        runsThrough: { kind: 'providers', ready, failing },
+      };
     if (health.verdict === 'ready' && ready.length > 0)
       return {
         ...base,
@@ -295,6 +321,15 @@ function savedEngineRow(
       ? { kind: 'subscription', engine: engineId }
       : { kind: 'own' };
 
+  // Where a healthy one of its kind stands: only what is wrong moves later.
+  if (health.verdict === 'waiting')
+    return {
+      ...base,
+      group: runsThrough.kind === 'own' ? 'unchecked' : 'running',
+      runsThrough,
+      status,
+    };
+
   if (health.verdict === 'ready') {
     // Signed in is a checked fact. A proxy route shares the engine's sign-in
     // cell, which then cannot say anyone signed in: that engine is ready
@@ -338,7 +373,7 @@ function savedEngineRow(
     ...base,
     group: 'attention',
     runsThrough,
-    status: { label: health.label, tone: VERDICT_TONE[health.verdict] },
+    status,
     ...(health.reason ? { reason: health.reason } : {}),
     attention: { retry: null },
     ...(lastTried(connection) ? { lastTriedAt: lastTried(connection) } : {}),

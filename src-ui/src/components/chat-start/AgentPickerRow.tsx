@@ -10,12 +10,13 @@ import {
   ENGINE_DEFAULT_MODEL_LABEL,
   MODEL_NOT_REPORTED,
 } from '../../utils/modelCapabilities';
+import { waitLabel } from '../../utils/readiness-wait';
 import {
   type AgentFixRoute,
   AgentReadinessCell,
   agentFixLabel,
 } from '../AgentReadinessCell';
-import { agentRunnability, agentWaitLabel } from '../agent-runnability';
+import { agentRunnability } from '../agent-runnability';
 import { engineChipLabel } from '../badges/EngineChip';
 import { normalizedDisplayLabel } from '../chat/message-bubble/MessageAttribution';
 import { AgentIcon } from '../icons/AgentIcon';
@@ -190,7 +191,7 @@ function AgentPickerRow({
               When shown it is the SHORT state (archive#4521), the Agents
               list's own word, never the server's paragraph, which stays on
               the row's title and assistive node. */}
-          {(runnable ? agentWaitLabel(agent) : !agentFixLabel(agent)) && (
+          {(runnable ? waitLabel(agent) : !agentFixLabel(agent)) && (
             <AgentReadinessCell agent={agent} part="status" compact />
           )}
         </div>

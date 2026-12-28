@@ -1,7 +1,8 @@
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { DevicePresentation } from '@kontourai/station-contracts/system-status';
 import type { AgentData } from '../contexts/AgentsContext';
-import { agentRunnability, agentWaitLabel } from './agent-runnability';
+import { waitLabel } from '../utils/readiness-wait';
+import { agentRunnability } from './agent-runnability';
 import { hostActionCopy } from './host-action/host-action-copy';
 import { ProviderAmbiguityRecovery } from './ProviderAmbiguityRecovery';
 import { StatusChip } from './StatusChip';
@@ -90,7 +91,7 @@ export function agentReadinessState(
   if (runnability.runnable) {
     if (agent.signInExpired)
       return { label: SIGN_IN_EXPIRED_LABEL, tone: 'caution' };
-    const wait = agentWaitLabel(agent);
+    const wait = waitLabel(agent);
     if (!wait) return { label: 'Ready', tone: 'positive' };
     return {
       label: wait,

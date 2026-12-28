@@ -23,6 +23,7 @@ import {
   approvalModeLabel,
 } from '../../utils/approvalMode';
 import { runtimeCatalogVisibleModels } from '../../utils/execution';
+import { connectionMayStart } from '../../utils/readiness-wait';
 import { ProjectEngineAccount } from '../project-page/ProjectDefaultsCard';
 import type { ProjectForm, SetProjectField } from './types';
 import { globalAgentsOnly } from './utils';
@@ -162,9 +163,7 @@ export default function ChatDefaultsSection({
     defaultSelection.settledGone;
   const providers = modelConnections.filter(
     (connection) =>
-      connection.kind === 'model' &&
-      connection.enabled &&
-      connection.status === 'ready',
+      connection.kind === 'model' && connectionMayStart(connection),
   );
   const modelProvider = providers.find(
     ({ id }) => id === form.defaultProviderId,

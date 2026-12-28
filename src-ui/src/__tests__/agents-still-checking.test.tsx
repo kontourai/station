@@ -17,7 +17,14 @@ import { agentRunnability } from '../components/agent-runnability';
 import { selectChatReadyAgents } from '../components/agent-selection-policy';
 import { resolveNewChatDefaultSelection } from '../components/modals/new-chat-modal-utils';
 import type { AgentData } from '../contexts/AgentsContext';
-import { canAgentStartChat } from '../utils/execution';
+import {
+  readyEngineOptions,
+  unreadyEngineConnections,
+} from '../utils/engineBinding';
+import {
+  canAgentStartChat,
+  isAgentConnectionSelectable,
+} from '../utils/execution';
 import { buildAgentList } from '../views/agent-editor/agentListModel';
 
 afterEach(cleanup);
@@ -157,5 +164,41 @@ describe('what a new chat starts with meanwhile', () => {
     ]);
     expect(selection.stillChecking).toBe(false);
     expect(selection.needsChoice).toBe(true);
+  });
+});
+
+describe('a connection that has not answered yet', () => {
+  const claude = {
+    id: engineConnectionId('claude'),
+    kind: 'agent',
+    type: 'claude',
+    name: 'Claude Code',
+    enabled: true,
+    status: 'degraded',
+    capabilities: ['agent-runtime'],
+    prerequisites: [],
+    config: { engineId: 'claude' },
+  } as const;
+  test.each([CHECKING, NO_ANSWER])('may be started on: %o', (state) => {
+    const connection = { ...claude, ...state } as never;
+    expect(isAgentConnectionSelectable(connection)).toBe(true);
+    expect(
+      readyEngineOptions({
+        stationChatReady: false,
+        connections: [connection],
+      }).map(({ name }) => name),
+    ).toEqual(['Claude Code']);
+    expect(unreadyEngineConnections([connection])).toEqual([]);
+  });
+
+  test('one that answered "limited", or is off, is not', () => {
+    expect(isAgentConnectionSelectable(claude as never)).toBe(false);
+    expect(
+      isAgentConnectionSelectable({
+        ...claude,
+        ...CHECKING,
+        enabled: false,
+      } as never),
+    ).toBe(false);
   });
 });

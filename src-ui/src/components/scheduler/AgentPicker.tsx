@@ -5,7 +5,8 @@ import {
   useAgents,
 } from '../../contexts/AgentsContext';
 import { agentRunsOn } from '../../lib/agentRunsOn';
-import { agentRunnability, agentWaitLabel } from '../agent-runnability';
+import { waitLabel } from '../../utils/readiness-wait';
+import { agentRunnability } from '../agent-runnability';
 import { AgentIcon } from '../icons/AgentIcon';
 import { SearchableChoice } from '../SearchableChoice';
 import { SkeletonList } from '../state';
@@ -164,7 +165,7 @@ export function AgentPicker({
             [
               agentRunsOn(agent).text,
               tools > 0 && `${tools} tools`,
-              agentWaitLabel(agent),
+              waitLabel(agent),
             ]
               .filter(Boolean)
               .join(' · ')

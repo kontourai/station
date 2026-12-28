@@ -43,6 +43,7 @@ import {
   modelIdentityLabel,
   type SelectableModel,
 } from '../../utils/modelCapabilities';
+import { connectionMayStart, waitLabel } from '../../utils/readiness-wait';
 import { conversationWorkplace } from '../../workspace-panes/conversationWorkplace';
 
 type ModelOption = { id: string; name: string };
@@ -474,12 +475,10 @@ export function useChatDockViewModel({
             {
               id: runtimeConnection.id,
               name: runtimeConnection.name,
-              available:
-                runtimeConnection.enabled &&
-                runtimeConnection.status === 'ready',
-              detail: connectionStatusLabel(
-                runtimeConnection.status ?? 'unknown',
-              ),
+              available: connectionMayStart(runtimeConnection),
+              detail:
+                waitLabel(runtimeConnection) ??
+                connectionStatusLabel(runtimeConnection.status ?? 'unknown'),
             },
           ]
         : [];
@@ -492,8 +491,9 @@ export function useChatDockViewModel({
       .map((connection) => ({
         id: connection.id,
         name: connection.name,
-        available: connection.enabled && connection.status === 'ready',
-        detail: connectionStatusLabel(connection.status),
+        available: connectionMayStart(connection),
+        detail:
+          waitLabel(connection) ?? connectionStatusLabel(connection.status),
       }));
   }, [
     activeSessionForHook?.executionMode,
@@ -506,9 +506,7 @@ export function useChatDockViewModel({
         ? modelConnections
             .filter(
               (connection) =>
-                connection.kind === 'model' &&
-                connection.enabled &&
-                connection.status === 'ready',
+                connection.kind === 'model' && connectionMayStart(connection),
             )
             .flatMap((connection) =>
               runtimeCatalogVisibleModels(connection).map((model) => ({
@@ -531,9 +529,7 @@ export function useChatDockViewModel({
       providerConnection?.name ?? modelProviderLabel,
       providerConnection?.type ?? activeSessionForHook?.provider,
       activeSessionForHook?.executionMode !== EXECUTION_MODE.STATION &&
-        (!providerConnection ||
-          (providerConnection.enabled &&
-            providerConnection.status === 'ready')),
+        (!providerConnection || connectionMayStart(providerConnection)),
       providerConnection
         ? connectionStatusLabel(providerConnection.status)
         : undefined,
