@@ -169,7 +169,7 @@ test('the box stays clear of the page, a list without a row keeps one height, an
   }
 }, 60_000);
 
-test('Home shows the model and keeps setup actions reachable above a phone keyboard', async () => {
+test('Home keeps the full selection accessible and setup actions reachable above a phone keyboard', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(
     fixture,
     [],
@@ -189,9 +189,8 @@ test('Home shows the model and keeps setup actions reachable above a phone keybo
     await page.getByRole('button', { name: /isn’t available/ }).tap();
     const setup = page.getByRole('region', { name: 'Set up an engine' });
     await setup.waitFor();
-    const model = page
-      .getByTestId('run-setup-trigger')
-      .locator('.composer-run-control__model');
+    const trigger = page.getByTestId('run-setup-trigger');
+    const model = trigger.locator('.composer-run-control__model');
     for (const width of [390, 320, 360, 844, 1440]) {
       await page.setViewportSize({ width, height: width === 1440 ? 900 : 400 });
       for (const theme of ['light', 'dark']) {
@@ -204,19 +203,33 @@ test('Home shows the model and keeps setup actions reachable above a phone keybo
           animations: 'disabled',
         });
         const at = `${width} ${theme}`;
-        expect(await model.textContent()).toContain('GPT 5.3 Codex');
-        const fit = await model.evaluate((node) => {
-          const box = node.getBoundingClientRect();
-          const label = node.parentElement!.getBoundingClientRect();
-          return {
-            width: node.clientWidth,
-            content: node.scrollWidth,
-            visible: box.top >= label.top && box.bottom <= label.bottom + 1,
-          };
-        });
-        expect.soft(fit.visible, at).toBe(true);
-        expect.soft(fit.width, at).toBeGreaterThan(0);
-        expect.soft(fit.content, at).toBeLessThanOrEqual(fit.width);
+        expect(await trigger.getAttribute('aria-label'), at).toContain(
+          'Codex · GPT 5.3 Codex',
+        );
+        const visible = await trigger
+          .locator('.composer-run-control__label > :visible')
+          .allTextContents();
+        expect(visible, at).toEqual(
+          width < 390 ? ['Codex'] : ['Codex', ' · GPT 5.3 Codex'],
+        );
+        expect(await model.isVisible(), at).toBe(width >= 390);
+        const fit = await trigger
+          .locator('.composer-run-control__label')
+          .evaluate((node) => {
+            const line = node.getBoundingClientRect();
+            return [...node.children].every((child) => {
+              const box = child.getBoundingClientRect();
+              return (
+                !box.width ||
+                (box.top >= line.top &&
+                  box.bottom <= line.bottom + 1 &&
+                  box.left >= line.left &&
+                  box.right <= line.right &&
+                  child.scrollWidth <= child.clientWidth)
+              );
+            });
+          });
+        expect.soft(fit, at).toBe(true);
         const actions = setup.locator('button,summary');
         expect(await actions.count()).toBe(5);
         for (const action of await actions.all()) {

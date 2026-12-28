@@ -323,6 +323,65 @@ test('the start picker shows only whole names on one line and keeps the full sel
   }
 });
 
+test('a late model font restores the complete label in the same slot without jitter', async () => {
+  const station = fixture.replace("name:'OpenCode'", "name:'Station'");
+  const { browser, page, errors } = await scrollBrowserFixture(
+    station,
+    [],
+    {},
+    serveStationFonts,
+  );
+  try {
+    const trigger = page.getByTestId('run-setup-trigger');
+    await trigger.waitFor();
+    await page.setViewportSize({ width: 1440, height: 844 });
+    await page.evaluate(() =>
+      Reflect.get(window, 'setStart')({ model: 'Mini' }),
+    );
+    await page.addStyleTag({
+      content: `
+      .start-composer__run > .start-composer__chips { flex: none; width: 210px; }
+      .composer-run-control__model { font-family: LateModel, monospace; font-size: 18px; }
+    `,
+    });
+    await page.evaluate(() => document.fonts.ready);
+    await settled(page);
+    const slot = page.locator('.start-composer__run > .start-composer__chips');
+    const visible = () =>
+      trigger
+        .locator('.composer-run-control__label > :visible')
+        .allTextContents();
+    expect(await visible()).toEqual(['Station', ' · Mini']);
+    const edge = Math.floor((await trigger.boundingBox())!.width) - 1;
+    await slot.evaluate((node, width) => {
+      node.style.width = width + 'px';
+    }, edge);
+    await settled(page);
+    expect(await visible()).toEqual(['Station']);
+    expect(await trigger.getAttribute('aria-label')).toBe('Station · Mini');
+    const before = await slot.boundingBox();
+    await page.evaluate(async () => {
+      const font = new FontFace('LateModel', 'url(/fonts/dm-sans-latin.woff2)');
+      document.fonts.add(font);
+      await document.fonts.load('18px LateModel');
+      await document.fonts.ready;
+    });
+    await settled(page);
+    expect(await slot.boundingBox()).toEqual(before);
+    expect(await visible()).toEqual(['Station', ' · Mini']);
+    const final = await trigger.boundingBox();
+    expect(final!.width).toBeLessThanOrEqual(edge);
+    for (let frame = 0; frame < 4; frame++) {
+      await settled(page);
+      expect(await trigger.boundingBox()).toEqual(final);
+      expect(await visible()).toEqual(['Station', ' · Mini']);
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
 for (const theme of ['dark', 'light'] as const)
   test(`(${theme}) one control row at every width; the Agent leads and the model gives way first`, async () => {
     const { browser, page, errors } = await scrollBrowserFixture(fixture);

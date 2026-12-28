@@ -30,8 +30,11 @@ export function useAgentAlone(
     if (typeof ResizeObserver === 'undefined') return showAll;
     const observer = new ResizeObserver(measure);
     observer.observe(slot);
+    // Hidden words cannot report their new metrics when a font arrives.
+    document.fonts?.addEventListener('loadingdone', measure);
     for (const part of parts) observer.observe(part);
     return () => {
+      document.fonts?.removeEventListener('loadingdone', measure);
       observer.disconnect();
       showAll();
     };
