@@ -1540,7 +1540,10 @@ function hostReachabilityRouteOptions(
     },
     environmentId,
     runner: createTailscaleRunner(),
-    invalidate: () => ingress.invalidate(),
+    invalidate: () => {
+      ingress.invalidate();
+      lanDiscoveryFor(context.configLoader).appOriginChanged();
+    },
   };
 }
 
