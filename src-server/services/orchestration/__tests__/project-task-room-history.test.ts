@@ -2506,6 +2506,13 @@ describe('ProjectTaskRoomHistory v2', () => {
       process.stdout.write('ready\\n');await new Promise((resolve)=>process.stdin.once('data',resolve));
       const result=await room.append({grant:capability,intent:{proposalId:'shared-proposal',occurredAt:'2026-08-16T00:00:00.000Z',body:{kind:'human-message',text:process.argv[2]}}});
       const closed=await room.close();store.close();process.stdout.write(JSON.stringify({result,closed}),()=>process.exit(0));`;
+    // On Windows `isAlive` stays true until somebody proves that every
+    // descendant is gone. These children start none, so their own end counts.
+    const expectEnded = (execution: ReturnType<typeof executeOwnedProcess>) => {
+      if (process.platform === 'win32')
+        expect(execution.child.exitCode).not.toBeNull();
+      else expect(execution.isAlive()).toBe(false);
+    };
     const run = (text: string) => {
       const execution = executeOwnedProcess(
         process.execPath,
@@ -2579,8 +2586,7 @@ describe('ProjectTaskRoomHistory v2', () => {
         )
         .sort(),
     ).toEqual(['committed', 'duplicate']);
-    for (const { execution } of executions)
-      expect(execution.isAlive()).toBe(false);
+    for (const { execution } of executions) expectEnded(execution);
     const equivocation = run('different-content');
     await equivocation.ready;
     equivocation.release();
@@ -2607,7 +2613,7 @@ describe('ProjectTaskRoomHistory v2', () => {
       kind: 'rejected',
       reason: 'idempotency-conflict',
     });
-    expect(equivocation.execution.isAlive()).toBe(false);
+    expectEnded(equivocation.execution);
     const reopened = history(path);
     const replay = await reopened.read({ grant: grant('history-read') });
     expect(replay.kind).toBe('available');
