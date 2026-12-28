@@ -439,35 +439,35 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const list = (surface: 'page' | 'bell', client: QueryClient) => (
+  <QueryClientProvider client={client}>
+    <ConnectionsProvider defaultUrl={authority.apiBase}>
+      <NavigationProvider>
+        <PreviewProvider>
+          <ToastProvider>
+            {surface === 'page' ? (
+              <InboxPage onNavigate={() => {}} />
+            ) : (
+              <NotificationHistory
+                isOpen
+                onClose={() => {}}
+                onViewAll={() => {}}
+              />
+            )}
+          </ToastProvider>
+        </PreviewProvider>
+      </NavigationProvider>
+    </ConnectionsProvider>
+  </QueryClientProvider>
+);
 async function pressOn(
   surface: 'page' | 'bell',
   { press, after }: Pick<Way, 'press' | 'after'>,
 ) {
-  render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
-      <ConnectionsProvider defaultUrl={authority.apiBase}>
-        <NavigationProvider>
-          <PreviewProvider>
-            <ToastProvider>
-              {surface === 'page' ? (
-                <InboxPage onNavigate={() => {}} />
-              ) : (
-                <NotificationHistory
-                  isOpen
-                  onClose={() => {}}
-                  onViewAll={() => {}}
-                />
-              )}
-            </ToastProvider>
-          </PreviewProvider>
-        </NavigationProvider>
-      </ConnectionsProvider>
-    </QueryClientProvider>,
-  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const view = render(list(surface, client));
   const inside = within(
     document.querySelector<HTMLElement>(
       surface === 'page' ? '.inbox-page' : '.notification-history',
@@ -483,6 +483,7 @@ async function pressOn(
   way.focus();
   expect(document.activeElement).toBe(way);
   await userEvent.keyboard('{Enter}');
+  return { way, again: () => view.rerender(list(surface, client)) };
 }
 const landed = () => {
   if (screen.queryByRole('dialog', { name: /asking to connect/ }))
@@ -658,5 +659,45 @@ test.each(['page', 'bell'] as const)(
       expect.objectContaining({ id: 'app', actionId: 'decline' }),
     );
     expect(shown).toHaveBeenCalledWith(0, true);
+  },
+);
+
+// The page and the bell say the same as their number, at the same moment: the
+// sheet gives the focus back to the button it was opened from, and that must
+// not hold an entry that is over.
+test.each(['page', 'bell'] as const)(
+  'an entry leaves the %s with its number, although the focus is on it',
+  async (surface) => {
+    const chat = (id: string, extra: object = {}) => ({
+      id: `session-failed:${id}`,
+      kind: 'session-failed',
+      title: id,
+      body: 'It stopped.',
+      createdAt: time,
+      updatedAt: time,
+      openHref: CHAT,
+      source: { threadId: id },
+      engine: 'claude',
+      ...extra,
+    });
+    const refused = chat('Check the links', {
+      failureCode: ENGINE_SIGN_IN_REQUIRED_CODE,
+      signInNeeded: true,
+    });
+    feed.items = [refused, chat('Oven check')];
+    const { way, again } = await pressOn(surface, {
+      press: /^Sign in to Claude Code/,
+    });
+    way.focus();
+    feed.items = [chat('Oven check')];
+    again();
+    expect(screen.queryByText('Claude Code needs a sign-in')).toBeNull();
+
+    // The last one was opened on another device.
+    screen.getByRole('button', { name: /^See why: Oven check/ }).focus();
+    feed.items = [];
+    again();
+    expect(screen.queryByText('Oven check')).toBeNull();
+    expect(screen.getByText('Nothing needs you')).toBeTruthy();
   },
 );
