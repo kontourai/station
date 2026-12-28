@@ -8,7 +8,11 @@ import {
   type TaskPullRequestFactsProjection,
 } from '@kontourai/station-contracts/task-lane';
 import { StationHttpError } from '@kontourai/station-sdk';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -764,6 +768,45 @@ describe('a card’s right-click', () => {
     await refuse();
     rerender(show({ status: 'in_progress' }));
     expect(says()).not.toContain('Not moved');
+  });
+
+  test('after a refusal the board fetches the Task as it is, and its card goes there', async () => {
+    writeStatus.mockRejectedValue(
+      new StationHttpError(409, 'refused', {
+        code: 'task_status_transition_refused',
+        persisted: false,
+        details: { from: 'in_progress', to: 'blocked' },
+      }),
+    );
+    let stored = [task('todo', { status: 'todo' })];
+    given({ tasks: stored });
+    const answers: (() => void)[] = [];
+    const read = vi.fn(async () => {
+      if (read.mock.calls.length > 1)
+        await new Promise<void>((answer) => void answers.push(answer));
+      return stored;
+    });
+    function Page() {
+      const { data } = useQuery({ queryKey: ['tasks', 'demo'], queryFn: read });
+      return data ? <Harness tasks={data} /> : null;
+    }
+    render(<Page />);
+    const lane = () =>
+      screen
+        .getByRole('article')
+        .closest('section')
+        ?.getAttribute('aria-label');
+    await screen.findByRole('article');
+    expect(lane()).toBe('To do');
+    // Another device moves it; this page doesn't know yet.
+    stored = [task('todo', { status: 'in_progress' })];
+    rightClick('Work todo');
+    choose('Blocked');
+    expect(await screen.findByText('Not moved: now In progress.')).toBeTruthy();
+    expect(read).toHaveBeenCalledTimes(2);
+    await act(async () => answers.forEach((answer) => void answer()));
+    await vi.waitFor(() => expect(lane()).toBe('In progress'));
+    expect(screen.getByRole('article').textContent).not.toContain('Not moved');
   });
 
   test.each([

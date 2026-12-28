@@ -23,15 +23,28 @@ export function useTaskStatusWrite(task: TaskRecord) {
   const scope = useHostRequestAuthorityScope();
   const status = useUpdateTaskStatusMutation();
   const cache = useQueryClient();
+  const fetchAgain = () => {
+    void cache.invalidateQueries({
+      queryKey: taskQueries.graph(task.id).queryKey,
+    });
+    void cache.invalidateQueries({ queryKey: ['tasks'] });
+  };
   return useConfirmedWrite({
-    write: ({ to }: { from: TaskStatus; to: TaskStatus }) => {
+    async write({ to }: { from: TaskStatus; to: TaskStatus }) {
       if (!scope?.isCurrent())
         throw new Error('The Station connection changed.');
-      return status.mutateAsync({
-        taskId: task.id,
-        status: to,
-        requestScope: scope,
-      });
+      try {
+        return await status.mutateAsync({
+          taskId: task.id,
+          status: to,
+          requestScope: scope,
+        });
+      } catch (error) {
+        // The page offered what the Task can't do: it holds an older state.
+        if (error instanceof StationHttpError && error.persisted === false)
+          fetchAgain();
+        throw error;
+      }
     },
     async readBack({ to }) {
       if (!scope?.isCurrent()) return 'unknown';
@@ -66,11 +79,6 @@ export function useTaskStatusWrite(task: TaskRecord) {
         }),
       };
     },
-    onSaved() {
-      void cache.invalidateQueries({
-        queryKey: taskQueries.graph(task.id).queryKey,
-      });
-      void cache.invalidateQueries({ queryKey: ['tasks'] });
-    },
+    onSaved: fetchAgain,
   });
 }
