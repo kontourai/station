@@ -283,6 +283,7 @@ export function ChatStatusPill({
         : announcement,
     );
   }, [status?.action, status?.kind, announcement, onRecoveryFocus]);
+  const stopping = current?.kind === 'stopping';
   const currentLabel = current?.label;
   const currentCount = current?.count;
   const currentTool = current?.tool;
@@ -305,6 +306,8 @@ export function ChatStatusPill({
     if (
       previous === undefined ||
       previous === width ||
+      // The button shares this width. Keep it under a second press.
+      stopping ||
       prefersReducedMotion() ||
       typeof element.animate !== 'function'
     )
@@ -317,7 +320,7 @@ export function ChatStatusPill({
         easing: style.getPropertyValue('--ease-standard').trim(),
       },
     );
-  }, [currentLabel, currentCount, currentTool, hasClock]);
+  }, [currentLabel, currentCount, currentTool, hasClock, stopping]);
   const celebrate = current?.kind === 'resumed' || current?.kind === 'restored';
 
   const activate = () => {
@@ -397,7 +400,9 @@ export function ChatStatusPill({
       {current.action === 'resync' && onResync && !current.pending && (
         <>
           {' '}
-          <span className="chat-status-pill__action">Resync</span>
+          <span className="chat-status-pill__action">
+            {current.resyncLabel ?? 'Resync'}
+          </span>
         </>
       )}
     </span>
@@ -450,7 +455,7 @@ export function ChatStatusPill({
                       : current.action === 'repair'
                         ? `${current.label} — repair the connection`
                         : current.action === 'resync'
-                          ? `${current.label} — resync this conversation`
+                          ? `${current.label} — ${current.resyncLabel ?? 'resync this conversation'}`
                           : opensAgents
                             ? undefined
                             : hasCheckBack && current.kind === 'waiting'
