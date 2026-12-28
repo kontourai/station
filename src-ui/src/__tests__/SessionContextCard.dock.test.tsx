@@ -61,6 +61,7 @@ const fixture = vi.hoisted(() => ({
   // What Station answers about the chat's worktree, what a discard would
   // lose, and every discard asked for.
   worktree: { settlement: null, worktree: null } as Record<string, unknown>,
+  branchChanges: undefined as string | undefined,
   worktreeInspection: undefined as unknown,
   discards: [] as unknown[],
   // What Station answers the next discard with, when it refuses it.
@@ -135,6 +136,17 @@ vi.mock(
       ...fixture.worktree,
       ...(options?.inspect ? { inspection: fixture.worktreeInspection } : {}),
     }),
+    getWorktreeBranchChanges: async (
+      _apiBase: string,
+      _sessionId: string,
+      branch: string,
+    ) => {
+      if (fixture.branchChanges === undefined) throw new Error('gone');
+      return {
+        baseBranch: 'main',
+        diff: `${branch}: ${fixture.branchChanges}`,
+      };
+    },
     discardSessionWorktree: async (
       _apiBase: string,
       sessionId: string,
@@ -157,6 +169,10 @@ vi.mock(
     },
   }),
 );
+
+vi.mock('../components/coding-layout/DiffPanel', () => ({
+  ObservedDiffPanel: ({ diff }: { diff: string }) => <pre>{diff}</pre>,
+}));
 
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => [],
@@ -1283,6 +1299,12 @@ describe('linked pull requests', () => {
 // #5990: a chat in a worktree Project keeps its worktree until a person
 // discards it, here.
 describe('the chat’s own worktree', () => {
+  /** Nothing to decide: no grey button that can't do anything. */
+  function expectOnlyClose(dialog: HTMLElement) {
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    expect(within(close.parentElement!).getAllByRole('button').length).toBe(1);
+  }
+
   const kept = {
     settlement: null,
     worktree: {
@@ -1323,6 +1345,51 @@ describe('the chat’s own worktree', () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
     expect(card()!.textContent).not.toContain('Worktree');
+  });
+
+  test('a removed copy says where its commits are and shows their changes', async () => {
+    const own = `station/session/thread-1-${'a'.repeat(32)}`;
+    const settled = (branchesLeft: object[], more?: number) => ({
+      ...kept,
+      settlement: {
+        state: 'settled',
+        outcome: 'cleaned-up-without-decision',
+        evidence: {
+          branchesLeft,
+          ...(more ? { moreBranchesLeft: more } : {}),
+        },
+      },
+    });
+    fixture.authority = AUTHORITY;
+    fixture.worktree = settled(
+      [
+        { branch: own, commits: 12 },
+        { branch: `${own}-1`, commits: 1 },
+      ],
+      undefined,
+    );
+    const row = await worktreeRow();
+    expect(card()!.textContent).toContain('13 commits are on 2 branches');
+    expect(card()!.textContent).not.toContain('station/session');
+    fireEvent.click(row.getByRole('button', { name: 'Show changes' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Where the commits are',
+    });
+    fireEvent.click(within(dialog).getByText(`${own}-1`));
+    await screen.findByRole('dialog', { name: 'Changes on this branch' });
+    // Here is the whole name, with a press to copy it.
+    expect(within(dialog).getByText(`${own}-1`)).toBeTruthy();
+    within(dialog).getByRole('button', { name: 'Copy the branch name' });
+    await within(dialog).findByText('Could not read the changes');
+    fixture.branchChanges = 'parser';
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retry' }));
+    await within(dialog).findByText('Against main');
+    await within(dialog).findByText(`${own}-1: parser`);
+    fixture.branchChanges = undefined;
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'All branches' }),
+    );
+    expect(within(dialog).getByText(/12 commits/)).toBeTruthy();
   });
 
   test('Details explains why a leave-folder discard kept its branch', async () => {
@@ -1427,7 +1494,7 @@ describe('the chat’s own worktree', () => {
     fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
     const dialog = await screen.findByRole('alertdialog');
     await within(dialog).findByText(
-      'Nothing is lost: every commit is on main, and the folder holds nothing else.',
+      'Station could not check whether something in it is saved nowhere else.',
     );
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Discard worktree' }),
@@ -1437,6 +1504,79 @@ describe('the chat’s own worktree', () => {
       (fixture.discards[0] as { request: object }).request,
     ).not.toHaveProperty('acceptUncommittedLoss');
   });
+
+  test('a copy kept for its work says what is saved nowhere else', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.worktree = {
+      ...kept,
+      preserved: { reason: 'unsaved-work', unsaved: { files: 1, commits: 0 } },
+    };
+    await worktreeRow();
+    expect(card()!.textContent).toContain('1 file isn’t saved anywhere else');
+    expect(card()!.textContent).not.toContain('Kept for this chat');
+  });
+
+  test('a discard says in the same words what it loses, with the names behind a click', async () => {
+    fixture.authority = AUTHORITY;
+    fixture.worktree = kept;
+    fixture.worktreeInspection = {
+      ...present,
+      ignoredFiles: 4,
+      unsaved: {
+        files: 3,
+        commits: 1,
+        ignored: 1,
+        names: ['app/.env', 'notes.md'],
+        buildFolders: ['out', 'build', 'app/dist', 'app/out', 'obj'],
+      },
+    };
+    const row = await worktreeRow();
+    fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await within(dialog).findByText(
+      '.env, 2 more files and 1 commit aren’t saved anywhere else',
+    );
+    expect(dialog.textContent).toContain('Discarding deletes them.');
+    expect(dialog.textContent).not.toContain('files Git ignores');
+    within(dialog).getByText('Also deleted: out, build, app/dist and 2 more');
+    const names = within(dialog).getByText('Show the files').closest('details');
+    expect(names?.open).toBe(false);
+    expect(
+      [...(names?.querySelectorAll('li') ?? [])].map((li) => li.textContent),
+    ).toEqual(['app/.env', 'notes.md', 'And 1 more']);
+  });
+
+  test.each([
+    [undefined, ['Nothing is lost: everything in it is saved elsewhere.']],
+    [
+      ['out', 'build'],
+      ['Also deleted: out, build', 'Everything else in it is saved elsewhere.'],
+    ],
+  ])(
+    'a discard of a copy without work names its build folders (%s)',
+    async (buildFolders, lines) => {
+      fixture.authority = AUTHORITY;
+      fixture.worktree = kept;
+      fixture.worktreeInspection = {
+        ...present,
+        uncommittedChanges: false,
+        unsaved: {
+          files: 0,
+          commits: 0,
+          ...(buildFolders && { buildFolders }),
+        },
+      };
+      const row = await worktreeRow();
+      fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
+      const dialog = await screen.findByRole('alertdialog');
+      await within(dialog).findByText(lines[0]);
+      expect(
+        [...dialog.querySelectorAll('.worktree-discard__losses li')].map(
+          (li) => li.textContent,
+        ),
+      ).toEqual(lines);
+    },
+  );
 
   // Git does not call an ignored file a change, and removes it with the
   // folder: a local settings file or a database is a loss all the same.
@@ -1517,12 +1657,9 @@ describe('the chat’s own worktree', () => {
     await within(dialog).findByText(
       /A folder is still at this worktree’s path/,
     );
+    within(dialog).getByText('This worktree can’t be discarded yet');
     within(dialog).getByText('/work/demo-worktrees/thread-1');
-    const discardButton = within(dialog).getByRole('button', {
-      name: 'Discard worktree',
-    }) as HTMLButtonElement;
-    expect(discardButton.disabled).toBe(true);
-    fireEvent.click(discardButton);
+    expectOnlyClose(dialog);
     expect(fixture.discards).toHaveLength(0);
   });
 
@@ -1554,9 +1691,7 @@ describe('the chat’s own worktree', () => {
       fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
       const dialog = await screen.findByRole('alertdialog');
       await within(dialog).findByText(message);
-      expect(
-        within(dialog).getByRole('button', { name: 'Discard worktree' }),
-      ).toHaveProperty('disabled', true);
+      expectOnlyClose(dialog);
       expect(dialog.textContent).not.toContain(
         'The folder or its branch is already gone.',
       );
@@ -1585,15 +1720,14 @@ describe('the chat’s own worktree', () => {
       };
       const row = await worktreeRow();
       fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
-      const dialog = within(await screen.findByRole('alertdialog'));
+      const shown = await screen.findByRole('alertdialog');
+      const dialog = within(shown);
       await dialog.findByText(blockedDetail);
       expect(dialog.getByText('Lock reason')).toBeTruthy();
       const reason = dialog.getByText('<strong>External drive</strong>');
       expect(reason.tagName).toBe('BDI');
       expect(reason.querySelector('strong')).toBeNull();
-      expect(
-        dialog.getByRole('button', { name: 'Discard worktree' }),
-      ).toHaveProperty('disabled', true);
+      expectOnlyClose(shown);
       expect(fixture.discards).toHaveLength(0);
     },
   );
@@ -1607,12 +1741,11 @@ describe('the chat’s own worktree', () => {
     };
     const row = await worktreeRow();
     fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
-    const dialog = within(await screen.findByRole('alertdialog'));
+    const shown = await screen.findByRole('alertdialog');
+    const dialog = within(shown);
     await dialog.findByText('Git could not read this worktree’s branch.');
     expect(dialog.queryByText(/Station removes/)).toBeNull();
-    expect(
-      dialog.getByRole('button', { name: 'Discard worktree' }),
-    ).toHaveProperty('disabled', true);
+    expectOnlyClose(shown);
   });
 
   test.each([
@@ -1726,7 +1859,9 @@ describe('the chat’s own worktree', () => {
             : /Station.*leaves the folder/),
       });
       expect(document.activeElement).toBe(
-        within(dialog).getByRole('button', { name: 'Cancel' }),
+        within(dialog).getByRole('button', {
+          name: blocked ? 'Close' : 'Cancel',
+        }),
       );
       if (outcome === 'branch-gone') {
         expect(
@@ -1750,14 +1885,16 @@ describe('the chat’s own worktree', () => {
         expect(dialog.textContent).not.toContain('Station removes');
         expect(dialog.textContent).not.toContain('Something else is at');
       }
-      expect(
-        within(dialog).getByRole('button', {
-          name:
-            outcome === 'branch-gone'
-              ? 'Leave folder and finish'
-              : 'Leave folder, discard branch',
-        }),
-      ).toHaveProperty('disabled', Boolean(blocked));
+      if (blocked) expectOnlyClose(dialog);
+      else
+        expect(
+          within(dialog).getByRole('button', {
+            name:
+              outcome === 'branch-gone'
+                ? 'Leave folder and finish'
+                : 'Leave folder, discard branch',
+          }),
+        ).toHaveProperty('disabled', false);
     },
   );
 
@@ -1777,13 +1914,8 @@ describe('the chat’s own worktree', () => {
     );
     expect(dialog.querySelector('.worktree-discard__losses')).toBeNull();
     expect(dialog.textContent).not.toContain('Discarding can remove commits');
-    expect(
-      (
-        within(dialog).getByRole('button', {
-          name: 'Discard worktree',
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
+    within(dialog).getByText('This worktree is already gone');
+    expectOnlyClose(dialog);
   });
 
   // "Try again in a moment" hid the one thing a person could do. Git fails
@@ -1877,7 +2009,8 @@ describe('the chat’s own worktree', () => {
     );
     const row = await worktreeRow();
     fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
-    const dialog = within(await screen.findByRole('alertdialog'));
+    const shown = await screen.findByRole('alertdialog');
+    const dialog = within(shown);
     const discard = await dialog.findByRole('button', {
       name: 'Discard worktree and changes',
     });
@@ -1891,11 +2024,13 @@ describe('the chat’s own worktree', () => {
 
     expect((await dialog.findByRole('alert')).textContent).toBe(detail);
     await waitFor(() => {
-      expect(
-        dialog.getByRole('button', { name: 'Discard worktree' }),
-      ).toHaveProperty('disabled', true);
+      expectOnlyClose(shown);
       expect(dialog.getAllByText(detail)).toHaveLength(1);
     });
+    // The button that had the focus is gone.
+    expect(document.activeElement).toBe(
+      dialog.getByRole('button', { name: 'Close' }),
+    );
   });
 
   test.each([false, true])(
@@ -1951,11 +2086,7 @@ describe('the chat’s own worktree', () => {
     await within(dialog).findByText(
       'A turn is running here. Wait for it to finish.',
     );
-    const discardButton = within(dialog).getByRole('button', {
-      name: /^Discard worktree/,
-    }) as HTMLButtonElement;
-    expect(discardButton.disabled).toBe(true);
-    fireEvent.click(discardButton);
+    expectOnlyClose(dialog);
     expect(fixture.discards).toHaveLength(0);
   });
 });

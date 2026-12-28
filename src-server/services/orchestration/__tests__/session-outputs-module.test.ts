@@ -489,6 +489,23 @@ describe('SessionOutputsModule', () => {
     });
   });
 
+  test('says that the folder of a delivered file is gone', async () => {
+    const module = createSessionOutputsModule({
+      eventStore: source([row(0)]) as any,
+      canReadSession: () => true,
+      workspaceForSession: () =>
+        join(makeTempDir('station-output-gone-'), 'copy'),
+    });
+    await expect(
+      module.inspect({
+        sessionId: 'session-a',
+        eventId: 'event-0',
+        authority,
+        current: () => true,
+      }),
+    ).resolves.toEqual({ status: 'unavailable', folderGone: true });
+  });
+
   test.each([
     ['was edited', (path: string) => writeFileSync(path, 'no')],
     ['was deleted', (path: string) => rmSync(path)],

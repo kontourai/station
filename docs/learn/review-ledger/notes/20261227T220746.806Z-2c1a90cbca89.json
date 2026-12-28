@@ -1,0 +1,7 @@
+{
+  "revision": "97c49a087d0a9e0e44c95f26b8e032b61e78e533",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Only two cases of worktree-output-settlement.test.ts changed since the last review: the answer of a first discard (201), and an LFS store inside the folder that goes, now set with lfs.storage. Both match the cleanup policy, which says the content has to be in the LFS store and that the folder stays otherwise.","inputs":["docs/design/isolated-agent-runs.md","src-server/services/projects/__tests__/worktree-output-settlement.test.ts"]}
+  ]
+}

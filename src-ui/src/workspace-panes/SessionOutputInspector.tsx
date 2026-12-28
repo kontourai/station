@@ -54,6 +54,7 @@ export function SessionOutputInspector({
   const unreadable =
     error instanceof SessionOutputsRequestError && error.status === 503;
   const changed = unreadable && error.code === 'session-output-changed';
+  const folderGone = unreadable && error.code === 'session-output-folder-gone';
   const closes = !!error && !unreadable;
   useEffect(() => {
     if (closes) onUnavailable();
@@ -78,6 +79,11 @@ export function SessionOutputInspector({
         <ErrorState
           title="This isn't the file the agent delivered any more"
           description="It was changed, moved or deleted since. Ask the agent for it again."
+        />
+      ) : folderGone ? (
+        <ErrorState
+          title="The folder this file was in is gone"
+          description="Station has no copy of the file. Ask the agent for it again."
         />
       ) : unreadable ? (
         <ErrorState

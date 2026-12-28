@@ -1,0 +1,7 @@
+{
+  "revision": "5daaf879443a17169b8012c6ae7bd940641c70f4",
+
+  "notes": [
+    {"path":"docs/design/event-content-spill.md","note":"session-api.md gained one line above the cited passage, so its line numbers moved by one. Corrected them to 564-567 and compared the four lines with the ones cited before: the same text. The rest of the page takes nothing from the changed sentence.","inputs":["docs/design/event-content-spill.md"]}
+  ]
+}

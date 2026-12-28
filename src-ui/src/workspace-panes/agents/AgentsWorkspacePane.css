@@ -89,6 +89,11 @@
   font-size: var(--k-text-sm);
 }
 
+/* Under a finished agent, on the line of its texts. */
+.agents-pane__branches {
+  padding-inline: var(--k-space-3);
+}
+
 /* One chat's work in "All chats". */
 .agents-pane__group-header {
   display: flex;
