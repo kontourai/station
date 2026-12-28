@@ -444,8 +444,19 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
     let correctionFrame: number | undefined;
     let resizeObserver: ResizeObserver | undefined;
     let mutationObserver: MutationObserver | undefined;
+    // A list too short for the row's position leaves the browser at its end.
+    // That is not the reader's doing: the row is still to be brought back once
+    // the list is long enough. A hidden list has no end to compare with.
+    const leftAtTheEnd = () => {
+      const end = element.scrollHeight - element.clientHeight;
+      return (
+        element.clientHeight > 0 &&
+        (anchorScrollTopRef.current ?? 0) > end &&
+        Math.abs(element.scrollTop - end) <= 1
+      );
+    };
     const reconcile = () => {
-      if (readerMoved(element)) return;
+      if (readerMoved(element) && !leftAtTheEnd()) return;
       const node = [
         ...element.querySelectorAll<HTMLElement>('[data-transcript-row]'),
       ].find(
