@@ -28,59 +28,36 @@ import { api, jsonToolResult } from './station-control-shared.js';
 const DECLARE_PULL_REQUEST_API_PATH =
   '/api/orchestration/station-control/declare-pull-request';
 
-const DECLARE_PULL_REQUEST_DESCRIPTION =
-  "Declare a pull request this session opened or updated, so Station shows it with the Task's work. Call it once for each pull request you open, after the pull request exists. Give its exact forge identity. The pull request must be in this session's own repository, or the call fails. Returns `declared` (it is held for the rest of this turn, however long that runs, and recorded when the turn completes; a turn that is aborted, interrupted or ends in an error records nothing, and a Station restart before the turn completes drops it, so declare again in a later turn), `already-declared` (nothing to do), or `no-active-turn` (this session is not running a turn). It does not link, keep or close anything: a person keeps a declared pull request onto a Task.";
+const DECLARATION_RESULT =
+  '`declared` is pending until this turn succeeds. Retry after abort, interruption, error or restart. `already-declared` needs no action. `no-active-turn` means no turn is running.';
+
+const DECLARE_PULL_REQUEST_DESCRIPTION = `Declare each PR this session opened or updated in its own repo by exact forge identity. Only a person keeps it on a Task. This call never links, keeps or closes a PR. ${DECLARATION_RESULT}`;
 
 const DECLARE_FILE_API_PATH = '/api/orchestration/station-control/declare-file';
 
-const DECLARE_FILE_DESCRIPTION =
-  "Hand over a file that is a result for the person: a report, document, picture, export or other file they asked for or will want to open. Station keeps it with this chat, so it stays readable when the folder is gone. Call it once for each finished result, near the end of your work. Don't call it for source code, tests, configuration, logs or other files you merely touched: those already show as changes. The file must be a regular file of at most 5 MB inside this session's own folder (no link); save a result there first. Returns `declared` (recorded when this turn completes; a turn that is aborted, interrupted or ends in an error records nothing), `already-declared` (this version was handed over in this turn), or `no-active-turn` (this session is not running a turn). If you change the file afterwards, hand it over again: the person gets the version from the call.";
+const DECLARE_FILE_DESCRIPTION = `Hand over each finished file for the person (report, image, export). Exclude code, tests, config, logs and merely edited files. Use a regular file up to 5 MB in this session's folder, no links. The chat keeps the version at call time, even if the folder disappears. Declare again after edits. ${DECLARATION_RESULT}`;
 
 const declareFileShape = {
-  path: z
-    .string()
-    .min(1)
-    .max(4096)
-    .describe("The file's path in this session's folder, relative or full."),
-  mediaType: z
-    .string()
-    .min(1)
-    .max(160)
-    .optional()
-    .describe('Its type, e.g. "application/pdf".'),
-  label: z
-    .string()
-    .min(1)
-    .max(240)
-    .optional()
-    .describe('What the person should see instead of the file name.'),
+  path: z.string().min(1).max(4096).describe('Relative or absolute path.'),
+  mediaType: z.string().min(1).max(160).optional().describe('MIME type.'),
+  label: z.string().min(1).max(240).optional().describe('Display name.'),
 };
 
 const declarePullRequestShape = {
-  provider: z.string().min(1).max(255).describe('"github" or "gitlab".'),
-  host: z
-    .string()
-    .min(1)
-    .max(255)
-    .describe('The forge host, e.g. "github.com".'),
+  provider: z.string().min(1).max(255).describe('github or gitlab'),
+  host: z.string().min(1).max(255).describe('Forge host, e.g. github.com'),
   repository: z
     .object({
       owner: z.string().min(1).max(255),
       name: z.string().min(1).max(255),
     })
-    .strict()
-    .describe('The repository the pull request is in.'),
+    .strict(),
   ref: z
     .string()
     .regex(/^[1-9]\d*$/)
     .max(32)
-    .describe('The pull request number, as a string (no leading zeros).'),
-  label: z
-    .string()
-    .min(1)
-    .max(240)
-    .optional()
-    .describe('A short human label shown beside the pull request.'),
+    .describe('PR number.'),
+  label: z.string().min(1).max(240).optional().describe('Display label.'),
 };
 
 async function declarePullRequest(args: {

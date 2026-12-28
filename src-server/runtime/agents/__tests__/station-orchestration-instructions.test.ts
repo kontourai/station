@@ -327,6 +327,14 @@ describe('composition', () => {
     }
   });
 
+  test('file-only access distinguishes deliverables from edits without offering PRs', () => {
+    const { text } = compose(caps({ controlTools: new Set(['declare_file']) }));
+    expect(text).toContain('`declare_file` for finished deliverables only');
+    expect(text).toContain('Skip code and mere edits');
+    expect(text).toContain('mcp__station-control__declare_file');
+    expect(text).not.toContain('declare_pull_request');
+  });
+
   test('says when to delegate only as far as the offered tools allow', () => {
     const text = (names: string[], delegated = false) =>
       composeStationInstructions(
@@ -632,8 +640,9 @@ describe('digest and wrapper', () => {
 // below are the base commit's own output: `composeStationInstructions` of
 // `54be624b39` (`git show 54be624b39:` this module, run on 2026-12-18 against
 // these exact inputs), recorded as `sha256[0..16]:bytes` of the text. They
-// include a later update to the engine setup button name and return prompt
-// in the whole-catalog case. The guidance on when to delegate came
+// include the engine setup button and return prompt updates, and the
+// shorter Session and file handoff guidance in the whole-catalog case.
+// The guidance on when to delegate came
 // later and is said to every session that can delegate, so it is set aside
 // here, by its exact lines; anything else that changes still fails.
 describe('a session without the default set is told what the base commit told it', () => {
@@ -689,7 +698,7 @@ describe('a session without the default set is told what the base commit told it
         toolSearch: true,
         controlTools: new Set(CATALOG),
       },
-      'b5e11d2d596240c2:5412',
+      'a437ab5c913fa9b0:5233',
     ],
   };
 
