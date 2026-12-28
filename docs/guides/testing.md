@@ -220,14 +220,25 @@ captured document
 ([`opencode-serve-fingerprint.test.ts`](../../src-server/providers/__tests__/opencode-serve-fingerprint.test.ts)).
 Re-capture when a new OpenCode version is to be allowlisted.
 
-Real-binary process tests ask for the OpenCode major version they cover
-([`opencode-real-binary.ts`](../../src-server/providers/__tests__/opencode-real-binary.ts)).
-The 1.x ACP probes (`opencode-client-write`, `opencode-project-config`) skip on
-a 2.x `opencode`. `opencode-native.process.test.ts` drives a real 2.x server
-through the real pool. It uses `STATION_TEST_OPENCODE_2_BINARY` when set,
-otherwise `opencode` on `PATH`, and only a version on the allowlist. Each
-skips loudly, with the reason in its title, when no matching binary resolves.
-CI has none, so a skip there is not native evidence.
+A test never runs an engine program because one is installed: that program
+belongs to a person, with their settings and sign-in. Every Vitest run starts
+with a `PATH` that hides them and tells Station's own search to look nowhere
+else (`hideInstalledEngines` in [`vitest.global-setup.ts`](../../vitest.global-setup.ts)),
+so a computer with engines behaves like one without. A test that means a real
+program uses [`real-engine-program.ts`](../../src-server/__test-utils__/real-engine-program.ts),
+which runs only the one a setting names by its full path, with an empty home:
+
+| Setting | Tests |
+| --- | --- |
+| `STATION_TEST_CODEX_BINARY` | `codex-project-config` |
+| `STATION_TEST_OPENCODE_1_BINARY` | `opencode-client-write`, `opencode-project-config` (over ACP) |
+| `STATION_TEST_OPENCODE_2_BINARY` | `opencode-native`, a real 2.x server through the real pool |
+
+Without the setting each skips loudly, with the reason in its title. A setting
+that names an unusable program or another version is an error. CI sets none, so
+a skip there is no evidence about the real engine.
+[`no-installed-engines.test.ts`](../../scripts/__tests__/no-installed-engines.test.ts)
+fails when a test looks for an engine another way.
 
 Use the shared typed factory and assert the rendered engine/model/approval state before exercising that path. A chat titled “Claude” is not evidence that it runs in the external-engine mode. For restored chats, supply the authoritative conversation-open response and the conversation-scoped transcript endpoint; sessionStorage is only a client seed. In a mock API router, declare optional reads with their actual envelopes or a deliberate unavailable response. End an unknown branch with `rejectUnexpectedFixtureRequest` and use the audited `test` fixture so those failures cannot disappear at teardown.
 
