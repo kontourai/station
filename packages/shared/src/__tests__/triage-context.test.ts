@@ -420,7 +420,10 @@ describe('createTriageRunDirectory', () => {
     symlinkSync(outside, join(other, 'cache'));
     expect(() =>
       createTriageRunDirectory('6c6c6c6c-6c6c-4c6c-8c6c-6c6c6c6c6c6c', other),
-    ).toThrow('real directory');
+    ).toThrow(
+      // Windows refuses any link in the path, before that question.
+      process.platform === 'win32' ? 'reparse point' : 'real directory',
+    );
     expect(readdirSync(outside)).toEqual([]);
     // Windows starts PowerShell for every folder.
   }, 60_000);

@@ -181,8 +181,9 @@ describe('station triage', () => {
     const outside = mkdtempSync(join(tmpdir(), 'station-triage-outside-'));
     try {
       symlinkSync(outside, join(root, 'cache'));
+      // Windows refuses any link in the path, before that question.
       await expect(runTriageCommand(['--context-only'])).rejects.toThrow(
-        'real directory',
+        process.platform === 'win32' ? 'reparse point' : 'real directory',
       );
       expect(existsSync(join(outside, 'triage'))).toBe(false);
     } finally {
@@ -190,15 +191,23 @@ describe('station triage', () => {
     }
   });
 
-  test('allows a whole Station-root alias while keeping cache leaves exact', async () => {
+  test('allows a whole Station-root alias, except on Windows, while keeping cache leaves exact', async () => {
     const actualRoot = mkdtempSync(join(tmpdir(), 'station-triage-root-'));
     const alias = join(root, 'station-root-alias');
     try {
       symlinkSync(actualRoot, alias);
       process.env.STATION_ROOT = alias;
-      const result = await runTriageCommand(['--context-only'], {
-        newRunId: () => '12121212-1212-4121-8121-121212121212',
-      });
+      const run = () =>
+        runTriageCommand(['--context-only'], {
+          newRunId: () => '12121212-1212-4121-8121-121212121212',
+        });
+      // Stricter on purpose: there a link can be changed by somebody else.
+      if (process.platform === 'win32') {
+        await expect(run()).rejects.toThrow('reparse point');
+        expect(existsSync(join(actualRoot, 'cache'))).toBe(false);
+        return;
+      }
+      const result = await run();
       expect(result.runDir).toBe(
         join(
           realpathSync(actualRoot),
