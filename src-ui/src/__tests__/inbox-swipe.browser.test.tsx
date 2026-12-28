@@ -636,11 +636,19 @@ test('a list that opens under a resting mouse shows no card until the mouse move
     await chatRow(page).hover();
     await card.waitFor();
 
-    // The same list again, under the mouse where it is.
+    // A press, and the same list again under the mouse where it is.
+    await chatRow(page).click();
     await mount(page, true, false);
     await chatRow(page).waitFor();
+    // The browser knows it without a move of the mouse.
     await expect
-      .poll(() => chatRow(page).evaluate((row) => row.matches(':hover')))
+      .poll(
+        () =>
+          chatRow(page).evaluate((open) =>
+            open.closest('.inbox-row')!.matches(':hover'),
+          ),
+        { timeout: 5_000 },
+      )
       .toBe(true);
     await page.waitForTimeout(800);
     expect(await card.count()).toBe(0);
