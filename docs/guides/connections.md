@@ -2338,9 +2338,13 @@ anything there that should stay private.
 Many hosted and self-hosted inference servers expose an OpenAI-compatible API (`/v1/chat/completions`, `/v1/models`). Station connects to these as an **OpenAI-compatible** Provider.
 
 1. On **Customize → Providers**, select **Add provider** and choose a named service such as **OpenRouter**, **Hub or proxy** for one you run (CLIProxyAPI, LiteLLM), or **Add a custom endpoint** for any other server.
-2. Confirm the **server URL** for the service's API root (for example, the URL that serves `/chat/completions` and `/models`). The server URL is required: **Create** and **Save** stay unavailable while it is blank, and the server refuses such a save, so a connection with no address is never created. The one exception is a saved connection that is turned off: with **Enabled** cleared, **Save** works without a server URL, so a connection saved before this rule can be turned off. Turning it on again needs the server URL.
-3. Provide an **API key** if the endpoint requires one. Endpoints that need no auth can leave it blank.
-4. Verify the connection, then pick a model when editing a Station agent.
+2. For a hub or custom endpoint, enter the **Address** of the service's API root.
+   Station needs this address before **Check and add** is available.
+3. Enter the **Key** if the server requires one. Claude Code and Codex need a
+   saved key even when the server allows requests without one.
+4. Choose **Check and add**. To use the endpoint with an external engine,
+   [review and confirm its route](#route-an-engine-through-a-model-proxy).
+   For Station's own engine, choose the provider's model in a chat.
 
 ---
 
