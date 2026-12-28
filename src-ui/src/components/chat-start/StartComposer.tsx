@@ -40,7 +40,12 @@ import { AgentIcon } from '../icons/AgentIcon';
 import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
-import { AttachedNotice, type AttachedNoticeMessage, Skeleton } from '../state';
+import {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+  Skeleton,
+  SkeletonBlock,
+} from '../state';
 import { StartApprovalSummary } from './StartApprovalSummary';
 import { PENDING_START_DRAFT_REASON } from './startChatSelection';
 import './StartComposer.css';
@@ -869,9 +874,11 @@ export function StartComposer({
             load={loadRemoteStartModel}
             shareAcrossMounts
             pending={
-              <span className="start-composer__start-reason" role="status">
-                Checking models…
-              </span>
+              <SkeletonBlock
+                className="start-composer__start-reason"
+                count={1}
+                label="Checking models"
+              />
             }
             componentProps={remote}
           />
