@@ -69,6 +69,7 @@ vi.mock('../hooks/useResolvedProjectChatDefault', () => ({
     externalEngine: fixture.externalEngine,
     engineLabel: fixture.externalEngine ? 'Outside engine' : 'Station',
     providerLabel: 'Provider',
+    models: [{ id: 'custom-model', name: 'Shop Opus' }],
     engineConnectionId: fixture.externalEngine ? 'fixture-engine' : undefined,
     selection: {
       agentConnections: [
@@ -535,6 +536,20 @@ test('Pull requests waits for Save', async () => {
       }),
     ),
   );
+});
+
+test.each([
+  ['custom-model', 'Shop Opus'],
+  ['claude-opus-4-1', 'Claude Opus 4.1'],
+])('phone settings names the saved model %s in Chat defaults', (id, name) => {
+  fixture.mobile = true;
+  fixture.project.defaultModel = id;
+  settings();
+  expect(
+    rail().getByRole('link', {
+      name: `Chat defaults Station · ${name} · Station default`,
+    }),
+  ).toBeTruthy();
 });
 
 test('phone settings shows values in the section list and opens a detail with a back link', async () => {

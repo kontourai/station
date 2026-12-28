@@ -225,7 +225,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
           method: 'session.configured',
           threadId: 'old',
           eventId: 'one',
-          model: 'Haiku',
+          model: 'claude-haiku-4-5',
         },
       },
       {
@@ -234,7 +234,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
           method: 'session.configured',
           threadId: 'old',
           eventId: 'two',
-          model: 'Sonnet',
+          model: 'claude-sonnet-5-6',
         },
       },
       {
@@ -275,7 +275,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
       {
         sessionId: 'current',
         targetAgentId: 'release',
-        targetModelId: 'GPT-5',
+        targetModelId: 'gpt-5',
       },
     ],
   }),
@@ -458,8 +458,10 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
   ).toBeTruthy();
   expect(running.getByText('GPT-5').title).toBe('gpt-5');
   const lineage = within(screen.getByRole('region', { name: 'Lineage' }));
-  expect(await lineage.findByText('Haiku → Sonnet')).toBeTruthy();
-  expect(lineage.getByText('Release agent · GPT-5')).toBeTruthy();
+  expect(
+    (await lineage.findByText('Claude Haiku 4.5 → Claude Sonnet 5.6')).title,
+  ).toBe('claude-haiku-4-5 → claude-sonnet-5-6');
+  expect(lineage.getByText('Release agent · GPT 5').title).toBe('gpt-5');
   expect(lineage.getByText('Reviewer · Subagent')).toBeTruthy();
   fireEvent.click(lineage.getByRole('button', { name: 'Transcript polish' }));
   fireEvent.click(lineage.getByRole('button', { name: 'Review the fold' }));

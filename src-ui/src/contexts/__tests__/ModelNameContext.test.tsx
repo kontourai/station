@@ -31,6 +31,6 @@ test("a chat's lines use its provider's own name, and the readable id for a mode
 test('without a list the id is still readable', () => {
   render(<AnsweredByMarker change={change} />);
   expect(
-    screen.getByText('Asked for Opus 5, Scripted Long answered'),
+    screen.getByText('Asked for Claude Opus 5, Scripted Long answered'),
   ).toBeTruthy();
 });

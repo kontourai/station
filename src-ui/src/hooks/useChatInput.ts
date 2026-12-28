@@ -4,6 +4,7 @@ import {
 } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
+import { modelLabelParts } from '@kontourai/station-shared/model-label';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { CHAT_INPUT_MAX_CHARS } from '@shared/chat-input-limits';
 import {
@@ -221,7 +222,9 @@ function droppedModelNotice(
   const after = current
     ? modelIdentityLabel(current, models)
     : 'the default model';
-  if (current && before === after) {
+  // A short and full spelling of the same model (Opus 5, Claude Opus 5)
+  // is not a switch. Keep the full names when the providers differ.
+  if (current && modelLabelParts(before).rest === modelLabelParts(after).rest) {
     // Several connections can offer the same id. Don't guess which one ran.
     const provider = (id: string) => {
       const matches = models.filter((model) => model.id === id);
