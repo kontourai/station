@@ -110,6 +110,38 @@ describe('useSlashCommands — ACP command source (#149 orchestration cutover)',
     ]);
   });
 
+  it("lists the person's commands beside the engine's, and keeps the engine's own reachable where both have one word", () => {
+    useProviderCommandsQueryMock.mockReturnValue({
+      data: [
+        { name: 'review', description: 'Engine review', passthrough: false },
+        { name: 'plan', description: 'Show the plan', passthrough: false },
+      ],
+    });
+    agents = [
+      {
+        ...agents[0],
+        skills: ['review'],
+        commands: { explain: { name: 'explain', prompt: 'Explain.' } },
+      },
+    ];
+    skills = [
+      { name: 'review', command: { enabled: true, global: false } },
+      { name: 'elsewhere', command: { enabled: true, global: false } },
+    ];
+
+    const { result } = renderHook(() => useSlashCommands('kiro'));
+
+    expect(
+      result.current.commands.map(({ cmd, source }) => [cmd, source]),
+    ).toEqual([
+      ['/usage', 'builtin'],
+      ['/explain', 'custom'],
+      ['/review', 'skill'],
+      ['/engine:review', 'acp'],
+      ['/plan', 'acp'],
+    ]);
+  });
+
   it('keeps gated builtins in catalog with the named capability while excluding them from composer commands', () => {
     useProviderCommandsQueryMock.mockReturnValue({ data: [] });
     agents = [];

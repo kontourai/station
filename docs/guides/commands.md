@@ -1,6 +1,11 @@
-# Custom Slash Commands
+# Commands
 
-A slash command can run a Station UI action, expand a reusable prompt, or pass
+**A command is a skill you call with “/”.** Turn it on in the skill (**Customize ›
+Skills**, **Runnable as a slash command**), then type `/` and its word in a chat.
+Station fills in what you typed and sends the finished text, so it works with
+every engine you chat with. A remote task takes no commands.
+
+A slash command can also run a Station UI action, expand a reusable prompt, or pass
 text to the selected engine. Its behavior depends on the command source and
 engine connection. The command catalog shows the source and, where available,
 why a command is unavailable.
@@ -15,11 +20,18 @@ why a command is unavailable.
 | MCP prompt | A prompt offered by an MCP server in the Station agent's tool view, typed as `/<server>:<prompt>` | The server reads the prompt (`prompts/get`) with the typed arguments; its text is sent as the turn |
 | Engine command | Commands advertised by an engine connected through ACP | Raw command text sent to that engine |
 
-Station handles `/usage` before checking any other command source. ACP connections send the remaining slash commands to
-the engine directly. Other connections check authored commands, then offered
-command skills, then MCP prompts, then built-in handlers. Claude and Codex
-receive unrecognized commands, and other providers show an unknown-command notice. A command appearing
-in a catalog is not proof that a remote engine will accept it. A command that
+Station handles `/usage` before checking any other command source. Every
+connection then checks authored commands and offered command skills. An ACP
+connection sends any other slash command to the engine as typed. Other
+connections go on to MCP prompts, then built-in handlers.
+
+When your command and an ACP engine's have the same word, yours runs. The menu
+shows both: yours as `/review` and the engine's as `/engine:review`, which
+always goes to the engine as `/review`. Claude and Codex take `/engine:<name>`
+the same way, except `/engine:clear`.
+
+Claude and Codex receive unrecognized commands, and other providers show an
+unknown-command notice. A command appearing in a catalog is not proof that a remote engine will accept it. A command that
 runs takes its line out of the composer and out of the chat's saved draft,
 which keeps its quotes. One that does not run (unknown, refused, or a line the
 parser cannot read) stays in the composer, and saved, to be corrected.
@@ -105,7 +117,7 @@ word and keeps the rest of the message. Quote text that must be one argument:
 
 The non-ACP client parser groups single- or double-quoted words. A backslash
 escapes the next character outside single quotes. An unterminated quote shows
-an error without dispatching. ACP interprets its own commands. Station handles `/usage` and its alias locally.
+an error without dispatching. An ACP engine interprets its own commands. Station handles `/usage` and its alias locally.
 
 ## Parameter Expansion
 
@@ -185,7 +197,7 @@ transaction here.
 The [catalog](../../src-ui/src/hooks/useSlashCommands.ts) composes sources and
 availability; the [hook](../../src-ui/src/hooks/useSlashCommandHandler.ts)
 loads the [dispatcher](../../src-ui/src/slashCommands/dispatch.ts) when a
-command is submitted. ACP commands pass through without loading it. A failed
+command is submitted. An ACP engine's own commands pass through without loading it. A failed
 dispatcher load reports that nothing was sent. The dispatcher owns command
 precedence and authored expansion. The
 [catalog helpers](../../src-ui/src/utils/skill-command-catalog.ts) select
@@ -207,7 +219,8 @@ ranks offered commands with the shared
 only for a `/` that begins the message, using the
 [trigger detector](../../src-ui/src/lib/composerTrigger.ts).
 
-Existing [catalog tests](../../src-ui/src/__tests__/useSlashCommands.test.ts) and
+The [delivery tests](../../src-ui/src/slashCommands/__tests__/dispatch-person-commands.test.ts)
+pin the finished text for every engine and the same-word rule. Existing [catalog tests](../../src-ui/src/__tests__/useSlashCommands.test.ts) and
 [skill-handler tests](../../src-ui/src/__tests__/useSlashCommandHandler.skills.test.tsx)
 exercise synthetic chat state and bodies. The
 [ranking tests](../../src-ui/src/__tests__/SlashCommandSelector.ranking.test.tsx)

@@ -14,6 +14,7 @@ const skills: Skill[] = [
     installed: true,
     origin: 'user',
     stats: { runs: 3, successes: 3, failures: 0, qualityScore: null },
+    command: { enabled: true, name: 'note', global: false },
   },
   {
     id: 'search',
@@ -54,7 +55,12 @@ test('skills are rows with origin tags and run counts labelled all agents, never
   );
   expect(screen.getByText('Written by you')).toBeTruthy();
   expect(screen.getByText('Added using Browse')).toBeTruthy();
-  expect(screen.getByText('3 runs · all agents')).toBeTruthy();
+  expect(
+    screen.getByText('Call it with /note · 3 runs · all agents'),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(/A command is a skill you call with “\/”/),
+  ).toBeTruthy();
   expect(screen.queryByText('0 runs · all agents')).toBeNull();
 });
 
@@ -64,4 +70,30 @@ test('names the skills every agent also gets', () => {
   expect(
     screen.getByRole('link', { name: 'summary' }).getAttribute('href'),
   ).toBe('/skills/summary');
+});
+
+test('stays read-only for an engine that takes a skill neither way', () => {
+  const form = createEmptyAgentForm();
+  form.skills = ['notes'];
+  render(
+    <NavigationProvider>
+      <AgentEditorSkillsTab
+        form={form}
+        setForm={vi.fn()}
+        locked={false}
+        availableSkills={skills}
+        onOpenAddModal={vi.fn()}
+        finding={{
+          capability: 'skills',
+          engineId: 'unknown' as never,
+          message: "It doesn't get your skills.",
+        }}
+      />
+    </NavigationProvider>,
+  );
+  expect(screen.getByRole('status').textContent).toBe(
+    "It doesn't get your skills.",
+  );
+  expect(screen.queryByRole('button', { name: 'Add skill' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Remove notes' })).toBeNull();
 });

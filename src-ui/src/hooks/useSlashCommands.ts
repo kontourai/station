@@ -22,6 +22,7 @@ import {
 import {
   agentCommandSkills,
   declaredSkillCommandWord,
+  engineCommandAlias,
 } from '../utils/skill-command-catalog';
 
 export interface SlashCommand {
@@ -290,12 +291,28 @@ export function useSlashCommands(
       : [];
 
     if (isAcp) {
+      const own = new Set(
+        [...customCommands, ...skillCommands].map(({ cmd }) =>
+          cmd.toLowerCase(),
+        ),
+      );
       return mergeSlashCommandSources(
         [
           { source: 'builtin', commands: [usageSlashCommand] },
+          { source: 'custom', commands: customCommands },
+          { source: 'skill', commands: skillCommands },
+          ...disabledSkillGroups,
           {
             source: 'acp',
-            commands: acpCommands.filter(({ cmd }) => !isUsageCommand(cmd)),
+            // The person's command keeps the word; the engine's own stays in
+            // the menu under a name that always reaches the engine.
+            commands: acpCommands
+              .filter(({ cmd }) => !isUsageCommand(cmd))
+              .map((command) =>
+                own.has(command.cmd.toLowerCase())
+                  ? { ...command, cmd: engineCommandAlias(command.cmd) }
+                  : command,
+              ),
           },
         ],
         true,

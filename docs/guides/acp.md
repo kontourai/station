@@ -1505,7 +1505,10 @@ mechanism, not a general HTTP passthrough channel.
 
 ## Slash Commands
 
-A slash command is sent as **plain prompt text** unless the live session
+Your own commands come first: Station fills them in and sends their text (see
+[Commands](commands.md)). `/engine:<name>` always means the engine's own.
+
+An engine's slash command is sent as **plain prompt text** unless the live session
 routes it as the engine's own request
 ([acp-command-routes.ts](../../src-server/providers/adapters/acp-command-routes.ts),
 contract `@kontourai/station-contracts/engine-commands`). A route applies only

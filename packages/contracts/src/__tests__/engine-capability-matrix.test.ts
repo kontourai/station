@@ -275,7 +275,7 @@ describe('engine capability matrix', () => {
         },
       },
       skills: { state: 'unsupported' },
-      commands: { state: 'unsupported' },
+      commands: { state: 'session', channel: 'message-text' },
       modelSelection: { state: 'session', channel: 'wire' },
       // An Agent's session (the only one with a staged policy) runs over ACP.
       toolPolicy: {
@@ -299,6 +299,27 @@ describe('engine capability matrix', () => {
       skills: false,
       systemPrompt: false,
     });
+  });
+
+  test("every engine that takes chat text gets the person's commands as finished text; a remote task and an unknown engine do not", () => {
+    const commands = Object.fromEntries(
+      Object.entries(ENGINE_CAPABILITY_MATRICES).map(([id, matrix]) => [
+        id,
+        matrix.commands,
+      ]),
+    );
+    const text = { state: 'session', channel: 'message-text' };
+    expect(commands).toEqual({
+      station: { state: 'native' },
+      claude: text,
+      codex: text,
+      muse: text,
+      'copilot-sdk': text,
+      acp: text,
+      opencode: text,
+      'remote-task': { state: 'unsupported' },
+    });
+    expect(UNKNOWN_EXTERNAL_ENGINE_MATRIX.commands.state).toBe('unsupported');
   });
 
   test('an unknown external engine resolves to the all-unsupported conservative matrix, never silently editable surfaces', () => {
@@ -326,12 +347,8 @@ describe('engine capability matrix', () => {
       {
         capability: 'skills',
         engineId: 'codex',
-        message: "Codex can't receive skills from Station",
-      },
-      {
-        capability: 'commands',
-        engineId: 'codex',
-        message: "Codex can't run Station-defined slash commands",
+        message:
+          "Codex can't look up your skills by itself. You can still call one with /.",
       },
     ]);
     expect(

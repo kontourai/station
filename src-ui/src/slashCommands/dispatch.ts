@@ -7,7 +7,12 @@ import type { useActiveChatActions } from '../contexts/ActiveChatsContext';
 import type { useAgents } from '../contexts/AgentsContext';
 import type { ChatUIState } from '../contexts/active-chats-state';
 import type { BindingStatus } from '../utils/execution';
-import { findMatchingSkillCommand } from '../utils/skill-command-catalog';
+import {
+  engineCommandLine,
+  findMatchingSkillCommand,
+  isPersonCommand,
+  typedCommandWord,
+} from '../utils/skill-command-catalog';
 import {
   assignSkillVariableArgs,
   expandCommandTemplate,
@@ -85,13 +90,29 @@ export async function dispatchSlashCommand(
   };
   const keepLine = () => context.autocomplete.closeAll();
   const agent = agents.find((a) => a.slug === chatState.agentSlug);
-  // An Agent on a saved ACP connection takes every slash command as engine
-  // text, whichever provider runs its chat (`acp`, or `opencode` behind its
-  // Feature Preview): the connection's type stays `acp`. Without such an
-  // Agent, step 4 decides; it forwards only for Claude and Codex.
-  if (agent?.engineConnectionType === 'acp') {
+  // An Agent on a saved ACP connection takes a slash command as engine text,
+  // whichever provider runs its chat (`acp`, or `opencode` behind its Feature
+  // Preview): the connection's type stays `acp`. The person's own command
+  // comes first, there as everywhere; `/engine:<name>` still reaches the
+  // engine's. Without such an Agent, step 4 decides; it forwards only for
+  // Claude and Codex.
+  const engineLine = engineCommandLine(command);
+  const skills = queryClient.getQueryData<Skill[]>(['skills', 'local']);
+  if (
+    agent?.engineConnectionType === 'acp' &&
+    !isPersonCommand(typedCommandWord(command), agent, skills)
+  ) {
     cleanup();
-    return command;
+    return engineLine ?? command;
+  }
+  if (
+    engineLine &&
+    (chatState.provider === 'claude' || chatState.provider === 'codex') &&
+    // Never `/clear`: see below.
+    typedCommandWord(engineLine) !== 'clear'
+  ) {
+    cleanup();
+    return engineLine;
   }
 
   // ONE shell-style parse of the whole line (a whitespace
@@ -118,7 +139,10 @@ export async function dispatchSlashCommand(
     return true;
   }
 
-  const authored = agent?.commands?.[cmd];
+  const authored =
+    agent?.commands && Object.hasOwn(agent.commands, cmd)
+      ? agent.commands[cmd]
+      : undefined;
   if (authored) {
     const params = authored.params ?? [];
     const refuse = (reason: string) => {
@@ -152,8 +176,7 @@ export async function dispatchSlashCommand(
   }
 
   // 2. Check command skills
-  const cached = queryClient.getQueryData<Skill[]>(['skills', 'local']);
-  const match = findMatchingSkillCommand(cached, cmd, agent);
+  const match = findMatchingSkillCommand(skills, cmd, agent);
   if (match) {
     // The listing carries no bodies, so the text is read here — through
     // the same cache entry the editor fills, so a second `/command` in
@@ -284,7 +307,7 @@ export async function dispatchSlashCommand(
   // gone, and must not reach an engine either: Claude Code would clear its
   // own context while the transcript still shows everything, and Codex would
   // take it as an ordinary message.
-  if (cmd === 'clear') {
+  if (typedCommandWord(engineLine ?? command) === 'clear') {
     addEphemeralMessage(sessionId, {
       role: 'system',
       content: '/clear isn’t a Station command. Use /new for a new chat.',

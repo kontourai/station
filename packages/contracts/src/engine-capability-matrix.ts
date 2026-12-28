@@ -61,7 +61,11 @@ export type DeliveryChannel =
   // system prompt — Station prepends the authored prompt into the FIRST
   // turn's already-composed model input (orchestration's ambientContext
   // choke point) and every later turn on the same session is unchanged.
-  | 'first-turn';
+  | 'first-turn'
+  // Also ordinary turn text: Station fills in the person's command (an
+  // Agent's `commands` entry, or a skill called with `/`) and sends the
+  // finished text as the message. The `commands` capability's channel.
+  | 'message-text';
 
 /**
  * Which SAFE, non-secret-crossing mechanism (if any) this
@@ -999,7 +1003,11 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
       builtinStationControlDelivery: { mechanism: 'env', basis: 'declared' },
     },
     skills: { state: 'session', channel: 'workspace-overlay' },
-    commands: { state: 'unsupported' },
+    // Station fills the command in and sends its text, so no engine needs to
+    // know the feature. `dispatch-person-commands.test.ts` pins the finished
+    // text for every engine; each adapter's own tests pin that a turn's text
+    // reaches the engine unchanged. The same holds for the rows below.
+    commands: { state: 'session', channel: 'message-text' },
     modelSelection: { state: 'session', channel: 'flag' },
     // PreToolUse runs Station's shared staged evaluator before Claude executes,
     // while canUseTool remains the single interactive approval authority.
@@ -1132,7 +1140,7 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
       },
     },
     skills: { state: 'unsupported' },
-    commands: { state: 'unsupported' },
+    commands: { state: 'session', channel: 'message-text' },
     modelSelection: { state: 'session', channel: 'flag' },
     toolPolicy: {
       state: 'unsupported',
@@ -1298,9 +1306,9 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
         scope: 'default-tools',
       },
     },
-    // These two cells are about delivering Station-authored skills and
-    // commands, which muse has no channel for. Muse's OWN commands are a
-    // separate surface: `getCommands` lists `/compact` on serve as an
+    // These two cells are about delivering Station-authored skills, which muse
+    // has no channel for, and commands, which arrive as filled-in message
+    // text. Muse's OWN commands are a separate surface: `getCommands` lists `/compact` on serve as an
     // `adapter-action` route that `MuseAdapter` sends as MSP
     // `session/compact` (live 1.4.18: refused `run_active` mid-turn and
     // `compaction_unavailable` on the account's default model;
@@ -1309,7 +1317,7 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
     // adapter-wide and has no session to ask, and a short-lived discovery
     // host would have to start (and persist) a muse session to read them.
     skills: { state: 'unsupported' },
-    commands: { state: 'unsupported' },
+    commands: { state: 'session', channel: 'message-text' },
     // The one positively evidenced channel: `muse exec --model <ID>` is
     // validated by muse against its OWN catalog — an unknown id exits 1 with
     // "model `<id>` is not in the catalog" and emits no JSONL at all — so the
@@ -1449,7 +1457,7 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
       },
     },
     skills: { state: 'unsupported' },
-    commands: { state: 'unsupported' },
+    commands: { state: 'session', channel: 'message-text' },
     // `SessionConfig.model` at create and resume, over the SDK's JSON-RPC.
     modelSelection: { state: 'session', channel: 'wire' },
     // Approvals are answered per request (`copilot-sdk-approval.ts`); the
@@ -1538,7 +1546,7 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
       },
     },
     skills: { state: 'unsupported' },
-    commands: { state: 'unsupported' },
+    commands: { state: 'session', channel: 'message-text' },
     // The adapter applies start-time selection only when this session's fresh
     // catalog advertises the value: a model config option whose response
     // confirms the exact currentValue, else a `models` list switched with
@@ -1675,9 +1683,9 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
       },
     },
     skills: { state: 'unsupported' },
-    // Authored commands are not delivered on either transport; OpenCode's
-    // own commands run through `engine-command-dispatch.ts`.
-    commands: { state: 'unsupported' },
+    // A person's command arrives on either transport as filled-in message
+    // text; OpenCode's own commands run through `engine-command-dispatch.ts`.
+    commands: { state: 'session', channel: 'message-text' },
     // Native: `POST /api/session` carries `model: {providerID, id}`
     // after checking the model catalog; subsequent native turns switch with
     // `POST /api/session/{id}/model`. ACP fallback selects only at start.

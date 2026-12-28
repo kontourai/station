@@ -71,13 +71,23 @@ function instructions(
     : missing(`${name} doesn't get your instructions.`);
 }
 
+/**
+ * What an engine that can't look up skills does with them, said the same way
+ * on the engine's page and in an agent's settings.
+ */
+export function skillsNotLookedUpSentence(
+  matrix: EngineCapabilityMatrix,
+  name: string,
+): string {
+  return matrix.commands.state !== 'unsupported'
+    ? `${name} can't look up your skills by itself. You can still call one with /.`
+    : `${name} doesn't get your skills.`;
+}
+
 function skills(matrix: EngineCapabilityMatrix, name: string): FeatureState {
-  if (matrix.skills.state !== 'unsupported') return ARRIVES;
-  return missing(
-    matrix.commands.state !== 'unsupported'
-      ? `${name} can't look up your skills by itself. You can still call one with /.`
-      : `${name} doesn't get your skills.`,
-  );
+  return matrix.skills.state !== 'unsupported'
+    ? ARRIVES
+    : missing(skillsNotLookedUpSentence(matrix, name));
 }
 
 function steering(matrix: EngineCapabilityMatrix, name: string): FeatureState {
