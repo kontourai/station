@@ -669,6 +669,7 @@ describe('a part without a stored row', () => {
     await staysAsNotYours(CHAT);
     expect(store.listEvents(CHAT).length).toBeGreaterThan(0);
     actor = OWNER;
+    operatorStanding = true;
     expect((await remove()).body.data.outcome).toBe('deleted');
     expect(store.listEvents(CHAT)).toEqual([]);
   });

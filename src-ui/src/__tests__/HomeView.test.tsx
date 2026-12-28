@@ -509,7 +509,7 @@ vi.mock('../hooks/useUsageSharing', () => ({
   }),
 }));
 vi.mock('../contexts/NavigationContext', () => ({
-  useNavigation: () => ({ selectedProject: null }),
+  useNavigation: () => ({ selectedProject: null, setDockState: vi.fn() }),
   useNavigationActions: () => ({ navigate: vi.fn() }),
 }));
 // The selection model the start composer reads, as a double: the default

@@ -670,15 +670,13 @@ describe('a reason is readable in full on every surface', () => {
     expect(onSnoozeWake).not.toHaveBeenCalled();
   });
 
-  it('a row with no actions of its own still offers its chat and its link', () => {
+  it('a row with neither actions nor a link leaves the right-click to the browser', () => {
     renderRow(rowFor(), { hoverCard: true });
     const open = screen.getByRole('button', {
       name: /^Migrate sessions table/,
     });
-    expect(fireEvent.contextMenu(open)).toBe(false);
-    expect(
-      screen.getAllByRole('menuitem').map((entry) => entry.textContent),
-    ).toEqual(['Open chat', 'Open in a new tab', 'Copy link']);
+    expect(fireEvent.contextMenu(open)).toBe(true);
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('hover chrome offers no Details action: its card opens on hover and focus', () => {

@@ -12889,6 +12889,10 @@ export class OrchestrationService {
       );
     }
     if (
+      // A deletion gives the Agent no words, and has a rule of its own. Asked
+      // first: this check reads the archive, and only that rule says in words
+      // that an archive can't be read.
+      command.type !== 'deleteConversation' &&
       this.sessionAuthz.ownerWritesInSomebodyElses(
         commandThreadId,
         // A card in the notification list answers without naming who did: it
@@ -12899,8 +12903,6 @@ export class OrchestrationService {
             : undefined),
       ) &&
       !ENDING_COMMANDS.has(command.type) &&
-      // A deletion gives the Agent no words, and has a rule of its own.
-      command.type !== 'deleteConversation' &&
       // Declining only ends what waits.
       !(
         command.type === 'respondToRequest' &&

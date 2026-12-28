@@ -62,6 +62,7 @@ vi.mock('../views/home/invited/useSharedWithMe', () => ({
   }),
 }));
 
+import { NavigationProvider } from '../contexts/NavigationContext';
 import { HomeView } from '../views/HomeView';
 
 afterEach(() => {
@@ -77,7 +78,9 @@ test.each([
   async (_, shared) => {
     seam.shared = shared;
     const { container } = render(
-      <HomeView continuation={null} onNavigate={vi.fn()} />,
+      <NavigationProvider>
+        <HomeView continuation={null} onNavigate={vi.fn()} />
+      </NavigationProvider>,
     );
     await screen.findByRole('heading', {
       name: shared.length

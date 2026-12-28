@@ -341,11 +341,10 @@ test.each([
       </QueryClientProvider>,
       { wrapper: InApp },
     );
-    fireEvent.contextMenu(
-      await screen.findByRole('button', { name: /First selection/ }),
-    );
+    const title = await screen.findByText('First selection');
+    fireEvent.contextMenu(title.closest('.inbox-row__open')!);
     expect(
-      await screen.findByRole('menuitem', { name: 'Copy link' }),
+      await screen.findByRole('menuitem', { name: 'Open chat' }),
     ).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: /^Delete/ }) !== null).toBe(
       offered,
