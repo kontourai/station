@@ -19,6 +19,7 @@ export function AgentEditorSkillsTab({
   finding,
   engineDefaultSkillsHint,
   pinnedAdd,
+  callable = false,
 }: Pick<
   AgentEditorFormProps,
   'form' | 'setForm' | 'locked' | 'availableSkills' | 'onOpenAddModal'
@@ -26,8 +27,10 @@ export function AgentEditorSkillsTab({
   finding?: AgentEngineValidationFinding;
   engineDefaultSkillsHint?: number;
   pinnedAdd?: boolean;
+  /** The engine takes a skill called with `/`, even if it can't look one up. */
+  callable?: boolean;
 }) {
-  const editable = !locked && !finding;
+  const editable = !locked && (!finding || callable);
   const skills = new Map(availableSkills.map((skill) => [skill.name, skill]));
   const global = availableSkills.flatMap((skill) => {
     const command = resolveSkillCommandName(skill);
@@ -56,6 +59,7 @@ export function AgentEditorSkillsTab({
         <PageGroupList>
           {form.skills.map((name) => {
             const skill = skills.get(name);
+            const word = skill && resolveSkillCommandName(skill);
             const runs = skill?.statsUnavailable
               ? undefined
               : skill?.stats?.runs;
@@ -76,9 +80,14 @@ export function AgentEditorSkillsTab({
                 }
                 tag={skill && <Tag>{skillOriginTag(skill)}</Tag>}
                 description={
-                  runs === undefined
-                    ? undefined
-                    : `${runs} ${runs === 1 ? 'run' : 'runs'} · all agents`
+                  [
+                    word ? `Call it with /${word}` : undefined,
+                    runs === undefined
+                      ? undefined
+                      : `${runs} ${runs === 1 ? 'run' : 'runs'} · all agents`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || undefined
                 }
               >
                 {editable && (
@@ -116,8 +125,11 @@ export function AgentEditorSkillsTab({
         </p>
       )}
       <p className="editor-hint">
+        A command is a skill you call with “/” in a chat.
+      </p>
+      <p className="editor-hint">
         <InlineLink to="/skills">
-          Write new skills in Customize › Skills
+          Turn it on, or write a new skill, in Customize › Skills
         </InlineLink>
       </p>
     </div>

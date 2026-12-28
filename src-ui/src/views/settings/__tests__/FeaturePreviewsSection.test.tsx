@@ -333,7 +333,7 @@ describe('FeaturePreviewsSection', () => {
       expect(screen.queryByText("Couldn't confirm")).toBeNull();
     });
 
-    test('a stale read after a write that landed is Couldn’t confirm, never Not saved · Retry, and Check does not make it one', async () => {
+    test('a stale read after a write that landed proves nothing: Station goes on looking and never says Not saved', async () => {
       state.query.error = null;
       state.query.data = [memberPasskeys(false)];
       state.mutate.mockReset();
@@ -347,23 +347,16 @@ describe('FeaturePreviewsSection', () => {
       render(<FeaturePreviewsSection />);
       flip();
       expect(
-        await screen.findByText("Couldn't confirm", undefined, {
-          timeout: 4000,
-        }),
+        await screen.findByText('Still saving…', undefined, { timeout: 6000 }),
       ).toBeTruthy();
       expect(screen.queryByText('Not saved')).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: 'Check' }));
-      await waitFor(() =>
-        expect(state.query.refetch.mock.calls.length).toBeGreaterThan(3),
-      );
-      expect(screen.getByText("Couldn't confirm")).toBeTruthy();
-      expect(screen.queryByText('Not saved')).toBeNull();
-      // Nothing is sent again by Check: the person flips the switch to retry.
+      expect(screen.queryByRole('button', { name: /Check|again/ })).toBeNull();
+      expect(state.query.refetch.mock.calls.length).toBeGreaterThan(1);
+      // A lost change is only looked up here, never sent again by itself.
       expect(state.mutate).toHaveBeenCalledTimes(1);
     });
 
-    test('a read that cannot answer says Checking… then Couldn’t confirm · Check, and a later read that names the setting ends Saved', async () => {
+    test('a read that cannot answer keeps saving, and a later one that names the setting ends Saved without a press', async () => {
       state.query.error = null;
       state.query.data = [memberPasskeys(false)];
       state.mutate.mockReset();
@@ -373,17 +366,16 @@ describe('FeaturePreviewsSection', () => {
       render(<FeaturePreviewsSection />);
       flip();
       expect(
-        await screen.findByText("Couldn't confirm", undefined, {
-          timeout: 4000,
-        }),
+        await screen.findByText('Still saving…', undefined, { timeout: 6000 }),
       ).toBeTruthy();
       state.query.refetch.mockImplementation(async () => {
         state.query.data = [memberPasskeys(true)];
         queueMicrotask(() => act(() => state.refresh?.()));
         return { isError: false, data: [memberPasskeys(true)] };
       });
-      fireEvent.click(screen.getByRole('button', { name: 'Check' }));
-      await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy());
+      await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy(), {
+        timeout: 9000,
+      });
       expect(state.mutate).toHaveBeenCalledTimes(1);
     });
 
@@ -398,7 +390,7 @@ describe('FeaturePreviewsSection', () => {
       state.query.refetch.mockReset();
       render(<FeaturePreviewsSection />);
       flip();
-      expect(await screen.findByText('Checking…')).toBeTruthy();
+      expect(await screen.findByText('Saving…')).toBeTruthy();
       expect(screen.queryByText('Saved')).toBeNull();
       const switchEl = screen.getByRole('switch', {
         name: 'Enable Member passkeys',
@@ -406,7 +398,7 @@ describe('FeaturePreviewsSection', () => {
       expect(switchEl.getAttribute('aria-checked')).toBe('false');
     });
 
-    test('a refusal Station marked as made before it stored anything reads Not saved · Retry, with what it said', async () => {
+    test('a refusal Station marked as made before it stored anything reads Not saved · Save again, with what it said', async () => {
       state.query.error = null;
       state.query.data = [memberPasskeys(false)];
       state.mutate.mockReset();
@@ -423,7 +415,7 @@ describe('FeaturePreviewsSection', () => {
       expect(
         screen.getByTitle('It said: Another device changed it'),
       ).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Save again' })).toBeTruthy();
     });
   });
 });

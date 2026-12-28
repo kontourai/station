@@ -300,11 +300,12 @@ export function AgentDefaultsSection({
           <ManagedFieldset provenance={systemPromptProvenance}>
             <textarea
               id="systemPrompt"
+              aria-describedby="systemPrompt-help"
               value={config.systemPrompt || ''}
               onChange={(event) =>
                 onChange({ ...config, systemPrompt: event.target.value })
               }
-              placeholder="Instructions for prompts built by Station…"
+              placeholder="Leave empty to add nothing."
               rows={6}
             />
           </ManagedFieldset>
@@ -320,11 +321,12 @@ export function AgentDefaultsSection({
               {validationErrors.systemPrompt}
             </span>
           )}
-          <span className="settings__field-hint">
+          <span className="settings__field-hint" id="systemPrompt-help">
             {
               APP_SETTINGS_REGISTRY.find(({ key }) => key === 'systemPrompt')
                 ?.help
-            }
+            }{' '}
+            Claude Code, Codex and other engines use their own.
           </span>
         </div>
 

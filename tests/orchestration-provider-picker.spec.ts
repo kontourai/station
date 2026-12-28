@@ -184,7 +184,7 @@ test.describe('Orchestration Execution Settings', () => {
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
     await openChatRegion(page);
 
-    await page.getByPlaceholder(/^Type a message/).fill('Inspect the repo');
+    await page.getByPlaceholder(/^Write a message/).fill('Inspect the repo');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
 
     await expect.poll(() => executionRequests.length).toBe(1);

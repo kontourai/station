@@ -39,6 +39,7 @@ import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { CheckGlyph, WarningGlyph } from '../icons/Glyph';
+import { Keycap } from '../Keycap';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import {
   focusRenderedApprovalCard,
@@ -393,6 +394,7 @@ function ToastCard({
         .filter(Boolean)
         .join(' ')}
       data-testid="toast-card"
+      data-row-menu=""
       ref={cardRef}
       style={swipeToDismiss ? swipe.style : undefined}
       onPointerDown={swipe.onPointerDown}
@@ -510,7 +512,7 @@ function ToastCard({
             <div className="toast-card__conversation">
               <span>{notification.conversationTitle}</span>
               {shortcut && (
-                <kbd className="toast-card__shortcut">{shortcut}</kbd>
+                <Keycap className="toast-card__shortcut">{shortcut}</Keycap>
               )}
             </div>
           )}
@@ -539,7 +541,10 @@ function ToastCard({
       </div>
 
       {linkOnly && items.length > 0 && (
-        <div className="toast-card__actions">
+        <div
+          className="toast-card__actions"
+          data-row-buttons={isApproval ? undefined : ''}
+        >
           {firstVisible >= 0 && (
             <Button
               variant="ghost"
@@ -577,7 +582,11 @@ function ToastCard({
       )}
 
       {!linkOnly && notification.actions && notification.actions.length > 0 && (
-        <div className="toast-card__actions">
+        // Allow and Deny are pressed on the card, never from a menu.
+        <div
+          className="toast-card__actions"
+          data-row-buttons={isApproval ? undefined : ''}
+        >
           {ownActions.map((action, index) =>
             action.inMenu ? null : (
               <Button

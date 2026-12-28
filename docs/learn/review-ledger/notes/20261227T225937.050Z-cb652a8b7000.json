@@ -1,0 +1,9 @@
+{
+  "revision": "6e97f36e78bceb0f11b0833a27db55207d58c429",
+
+  "notes": [
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Train 9 join: merged text from both sides, checked against the joined sources.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Train 9 join: merged text from both sides, checked against the joined sources.","inputs":["docs/guides/connections.md"]}
+  ]
+}

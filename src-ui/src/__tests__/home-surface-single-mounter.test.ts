@@ -79,7 +79,7 @@ describe('HomeSurface has exactly one mounter reachable from the shell', () => {
     const importers: string[] = [];
     const mountSites: string[] = [];
     for (const file of sourceFiles(SRC)) {
-      const path = relative(SRC, file);
+      const path = relative(SRC, file).replaceAll('\\', '/');
       // The module's own definition is not a mounter of itself.
       if (path === 'views/home/HomeSurface.tsx') continue;
       const source = readFileSync(file, 'utf8');

@@ -60,7 +60,7 @@ describe('a policy that sets every enforced key at once', () => {
     expect(summary).toEqual({
       organization: 'Acme',
       supportUrl: 'https://help.example/station',
-      lockedSettings: ['defaultMaxTurns'],
+      lockedSettings: ['terminalHistoryMaxAgeDays'],
       limits: EVERY_KEY_SUMMARY_LIMITS,
       engines: EVERY_KEY_ENGINE_SUMMARY,
     });
@@ -78,7 +78,7 @@ describe('a policy that sets every enforced key at once', () => {
     expect(wire).not.toContain(EVERY_KEY_ENGINE_GATEWAY);
     expect(wire).not.toContain('/opt/acme');
     expect(wire).not.toContain(
-      String(EVERY_KEY_SETTINGS.checkoutStaleAfterDays.value),
+      String(EVERY_KEY_SETTINGS.terminalHistoryMaxTerminalMiB.value),
     );
 
     const status = parseManagedPolicyStatus(JSON.parse(wire));
@@ -89,7 +89,7 @@ describe('a policy that sets every enforced key at once', () => {
       summary: {
         organization: 'Acme',
         supportUrl: 'https://help.example/station',
-        lockedSettings: ['defaultMaxTurns'],
+        lockedSettings: ['terminalHistoryMaxAgeDays'],
         limits: EVERY_KEY_SUMMARY_LIMITS,
         engines: EVERY_KEY_ENGINE_SUMMARY,
       },

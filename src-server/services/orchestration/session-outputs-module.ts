@@ -49,7 +49,8 @@ type SessionOutputsReadOutcome =
 type SessionOutputInspectOutcome =
   | { status: 'found'; inspection: SessionOutputInspection }
   | { status: 'not-found' }
-  | { status: 'unavailable' };
+  /** `changed`: it was read, and is not what the agent delivered any more. */
+  | { status: 'unavailable'; changed?: true };
 type SessionOutputKeepOutcome =
   | {
       status: 'kept';
@@ -114,6 +115,9 @@ export interface SessionOutputsModule {
     >;
   }): Promise<SessionOutputKeepOutcome>;
 }
+
+/** Changed, moved or deleted since the agent delivered it. */
+class DeliveredFileChangedError extends Error {}
 
 function bounded(value: unknown, max: number): value is string {
   return typeof value === 'string' && Buffer.byteLength(value, 'utf8') <= max;
@@ -255,19 +259,31 @@ async function inspectFile(
   if (!isCanonicalPathStrictlyWithin(workspace.root, target))
     throw new Error('outside workspace');
   const parent = dirname(target);
-  const parentDirectories = await bindGuardedDirectories(parent);
-  const link = await lstat(target);
-  if (link.isSymbolicLink() || !link.isFile()) throw new Error('not regular');
-  if (constants.O_NOFOLLOW === undefined) throw new Error('no no-follow');
-  const file = await open(target, constants.O_RDONLY | constants.O_NOFOLLOW);
+  const gone = (error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR')
+      throw new DeliveredFileChangedError('the file is gone', { cause: error });
+    throw error;
+  };
+  const parentDirectories = await bindGuardedDirectories(parent).catch(gone);
+  const path = await lstat(target).catch(gone);
+  if (path.isSymbolicLink() || !path.isFile())
+    throw new DeliveredFileChangedError('it is a link or not a file');
+  // Windows has no O_NOFOLLOW. There the opened file is proven to be the one
+  // just looked at, and the path is looked at again after the read.
+  const file = await open(
+    target,
+    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+  ).catch(gone);
   try {
     const before = await file.stat();
     if (
       !before.isFile() ||
+      before.dev !== path.dev ||
+      before.ino !== path.ino ||
       before.size !== descriptor.length ||
       before.size > 5 * 1024 * 1024
     )
-      throw new Error('changed');
+      throw new DeliveredFileChangedError('it is another file or size');
     const bytes = Buffer.alloc(before.size);
     let offset = 0;
     while (offset < bytes.length) {
@@ -281,7 +297,7 @@ async function inspectFile(
       offset += read.bytesRead;
     }
     const after = await file.stat();
-    const final = await lstat(target);
+    const final = await lstat(target).catch(gone);
     if (
       offset !== before.size ||
       before.dev !== after.dev ||
@@ -293,7 +309,7 @@ async function inspectFile(
       final.ino !== before.ino ||
       createHash('sha256').update(bytes).digest('hex') !== descriptor.digest
     )
-      throw new Error('changed');
+      throw new DeliveredFileChangedError('its contents changed');
     await revalidateGuardedDirectories(parent, parentDirectories);
     await revalidateGuardedDirectories(
       workspace.root,
@@ -360,6 +376,11 @@ export function createSessionOutputsModule(input: {
     authority: SessionReadAuthority,
   ) => boolean;
   workspaceForSession: (sessionId: string) => string | undefined;
+  /** Why a permitted reader got `unavailable`, for Station's own log. */
+  reportUnavailable?: (
+    read: { action: 'list' | 'inspect'; sessionId: string; eventId?: string },
+    error: unknown,
+  ) => void;
   pullRequestResolver?: {
     readCurrent(input: {
       provider: string;
@@ -475,7 +496,11 @@ export function createSessionOutputsModule(input: {
           ...(next ? { cursor: next } : {}),
         };
         return { status: 'found', page: result };
-      } catch {
+      } catch (error) {
+        input.reportUnavailable?.(
+          { action: 'list', sessionId: request.sessionId },
+          error,
+        );
         return { status: 'unavailable' };
       }
     },
@@ -508,7 +533,7 @@ export function createSessionOutputsModule(input: {
             },
           };
         const root = input.workspaceForSession(request.sessionId);
-        if (!root) return { status: 'unavailable' };
+        if (!root) throw new Error('the chat has no working folder');
         const workspace = await bindWorkspace(root);
         const inspection = await inspectFile(
           workspace,
@@ -518,8 +543,23 @@ export function createSessionOutputsModule(input: {
         return permitted(request.sessionId, request.authority, request.current)
           ? { status: 'found', inspection }
           : { status: 'not-found' };
-      } catch {
-        return { status: 'unavailable' };
+      } catch (error) {
+        input.reportUnavailable?.(
+          {
+            action: 'inspect',
+            sessionId: request.sessionId,
+            eventId: request.eventId,
+          },
+          error,
+        );
+        if (!permitted(request.sessionId, request.authority, request.current))
+          return { status: 'not-found' };
+        return {
+          status: 'unavailable',
+          ...(error instanceof DeliveredFileChangedError
+            ? { changed: true }
+            : {}),
+        };
       }
     },
     async keep(request) {

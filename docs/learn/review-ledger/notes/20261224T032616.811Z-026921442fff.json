@@ -1,0 +1,11 @@
+{
+  "revision": "a4cac5a85e26724ea03b2d6b1d40fae7d6cffa4c",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Round 3 restructure: the /api route-namespace section and the reserved status id left with #6655; the Project defaultAgent paragraph (#5873) stays. No page links to the removed section.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Round 3 restructure: the /api route-namespace section and the reserved status id left with #6655; the Project defaultAgent paragraph (#5873) stays. No page links to the removed section.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Round 3 restructure: the /api route-namespace section and the reserved status id left with #6655; the Project defaultAgent paragraph (#5873) stays. No page links to the removed section.","inputs":["docs/reference/api.md"]}
+  ]
+}

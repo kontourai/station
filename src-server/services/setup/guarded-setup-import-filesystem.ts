@@ -108,8 +108,6 @@ export async function readGuardedUtf8(
 ): Promise<GuardedRead> {
   if (!isAbsolute(path) || !isAbsolute(options.parentDirectory))
     throw new Error('Guarded path must be absolute.');
-  if (!constants.O_NOFOLLOW)
-    throw new Error('No-follow descriptors unavailable.');
   const directories =
     options.directories ??
     (await bindGuardedDirectories(options.parentDirectory));
@@ -117,10 +115,23 @@ export async function readGuardedUtf8(
     ? revalidateGuardedDirectoryIdentities
     : revalidateGuardedDirectories;
   await revalidate(options.parentDirectory, directories);
-  const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  // Windows has no O_NOFOLLOW. There the opened file is proven to be the one
+  // just looked at, and the path is looked at again after the read.
+  const listed = await lstat(path);
+  const handle = await open(
+    path,
+    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+  );
   try {
     const stat = await handle.stat();
-    if (!stat.isFile() || stat.nlink !== 1 || stat.size > maxBytes)
+    if (
+      listed.isSymbolicLink() ||
+      listed.dev !== stat.dev ||
+      listed.ino !== stat.ino ||
+      !stat.isFile() ||
+      stat.nlink !== 1 ||
+      stat.size > maxBytes
+    )
       throw new Error('Guarded file is unsafe.');
     await options.afterOpenForTest?.();
     const bytes = Buffer.allocUnsafe(maxBytes + 1);

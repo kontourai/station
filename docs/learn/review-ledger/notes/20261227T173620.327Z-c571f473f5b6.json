@@ -1,0 +1,7 @@
+{
+  "revision": "7805208a91f77b8d68995afaa7053f9db6f46880",
+
+  "notes": [
+    {"path":"docs/design/event-content-spill.md","note":"Joined train 9: merged text of both sides; the event spill design it cites is unchanged.","inputs":["docs/architecture/modules/orchestration.md"]}
+  ]
+}

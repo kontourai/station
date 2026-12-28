@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { RowMenu } from '../RowMenu';
+import { AnchoredMenuActions } from '../../AnchoredMenuActions';
 
 afterEach(cleanup);
 
 test('choosing an item returns focus to the trigger', () => {
   const onSelect = vi.fn();
   render(
-    <RowMenu
+    <AnchoredMenuActions
       items={[
         {
           id: 'a',
@@ -34,7 +34,9 @@ test('choosing an item returns focus to the trigger', () => {
 
 test('Escape closes the menu back to its trigger', () => {
   render(
-    <RowMenu items={[{ id: 'd', label: 'Dismiss', onSelect: vi.fn() }]} />,
+    <AnchoredMenuActions
+      items={[{ id: 'd', label: 'Dismiss', onSelect: vi.fn() }]}
+    />,
   );
   const trigger = screen.getByRole('button', { name: 'More actions' });
   fireEvent.click(trigger);
@@ -52,12 +54,12 @@ test('deferred items stay current while open and stop resolving when closed', ()
   const updatedItems = vi.fn(() => [
     { id: 'action', label: 'Updated action', onSelect: updatedSelect },
   ]);
-  const { rerender } = render(<RowMenu items={initialItems} />);
+  const { rerender } = render(<AnchoredMenuActions items={initialItems} />);
   expect(initialItems).not.toHaveBeenCalled();
   const trigger = screen.getByRole('button', { name: 'More actions' });
   fireEvent.click(trigger);
   expect(screen.getByRole('menuitem', { name: 'Initial action' })).toBeTruthy();
-  rerender(<RowMenu items={updatedItems} />);
+  rerender(<AnchoredMenuActions items={updatedItems} />);
   expect(screen.queryByRole('menuitem', { name: 'Initial action' })).toBeNull();
   fireEvent.click(screen.getByRole('menuitem', { name: 'Updated action' }));
   expect(updatedSelect).toHaveBeenCalledWith(trigger);
@@ -65,6 +67,6 @@ test('deferred items stay current while open and stop resolving when closed', ()
   expect(document.activeElement).toBe(trigger);
   expect(screen.queryByRole('menu')).toBeNull();
   initialItems.mockClear();
-  rerender(<RowMenu items={initialItems} />);
+  rerender(<AnchoredMenuActions items={initialItems} />);
   expect(initialItems).not.toHaveBeenCalled();
 });

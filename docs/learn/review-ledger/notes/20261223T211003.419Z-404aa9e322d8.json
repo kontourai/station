@@ -1,0 +1,63 @@
+{
+  "revision": "fb0664561911b6c9dd0d57ee16396bdc9cc55632",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Checked the link to the Knowledge guide. The guide only renames the vault check and says where its answer shows; the decision is unchanged.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the KnowledgeStoreSection reference. It still owns store setup in Settings; only its messages and focus changed.","inputs":["docs/architecture/abstraction-review.md","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Settings, Knowledge and AccountPreferences owners. Ownership and links are unchanged; the preference save callback may now say it showed a failure itself.","inputs":["docs/architecture/module-map.md","src-ui/src/contexts/AccountPreferencesProvider.tsx","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Checked the Settings onboarding section. Create, connect and validate still run through the same mutations; the answer now shows under the path or button.","inputs":["docs/design/knowledge-foundation.md","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the notification stack reference. The stylesheet only lost a rule for the former save error at the top of Settings.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/LazyNotificationContainer.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Updated where a failed preference save shows. Checked the save model, scope and Save and Discard guard statements against SettingsView and AccountPreferencesSection.","inputs":["docs/design/settings-architecture.md","src-ui/src/contexts/AccountPreferencesContext.tsx","src-ui/src/contexts/AccountPreferencesProvider.tsx","src-ui/src/contexts/__tests__/AccountPreferencesContext.test.tsx","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/AccountPreferencesSection.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the Settings paths named here. SettingsView keeps the same sections and routes; only the save bar's message moved.","inputs":["docs/guides/browser-workspace.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Added the two message kinds and corrected when ErrorState applies, checked against the gate, its tests and baseline.","inputs":["docs/guides/code-hygiene.md","scripts/component-style-hygiene-baseline.json","scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the pin and preference statements against AccountPreferencesProvider. Reads, conflicts and pins behave as described.","inputs":["docs/guides/connections.md","src-ui/src/contexts/AccountPreferencesProvider.tsx","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the settings catalog test citation. Only its queries for status text and the save button changed.","inputs":["docs/guides/desktop-build.md","src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the manifest description. One product spec, appearing-messages, was added with its owner entry.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Replaced Validate with Check folder and said where the answer shows. Checked the store, folder and memory steps against KnowledgeStoreSection and MemoryReview.","inputs":["docs/guides/knowledge.md","src-ui/src/__tests__/KnowledgeStoreSection.test.tsx","src-ui/src/views/page-layout.css","src-ui/src/views/settings/KnowledgeStoreSection.tsx","src-ui/src/views/settings/MemoryReview.tsx","src-ui/src/views/settings/__tests__/MemoryReview.test.tsx","tests/knowledge-onboarding-smoke.spec.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the Settings paths named here. SettingsView keeps its sections; nothing about plugins changed.","inputs":["docs/guides/plugins.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the first-run answers. About you keeps its questions and storage; the preview now follows what is saved.","inputs":["docs/guides/starter-work.md","src-ui/src/views/page-layout.css","src-ui/src/views/settings/AboutYouSettings.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the component-style statements. The agent instructions gained one table row about messages; theming rules are unchanged.","inputs":["docs/guides/theming.md","src-ui/AGENTS.md"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Added the two message kinds to the component-style row, checked against the gate's remedies.","inputs":["docs/guides/ui-copy.md","scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Named AttachedNotice, WriteOutcome, LastingState and the movement test in the rule for messages that appear, checked against their source.","inputs":["docs/patterns/frontend.md","src-ui/AGENTS.md"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Checked the onboarding smoke row. The spec now presses Check folder; its coverage is unchanged.","inputs":["docs/plans/memory-and-sources.md","docs/guides/knowledge.md","tests/knowledge-onboarding-smoke.spec.ts"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Checked the browser specs named here. The manifest change adds an unrelated product spec.","inputs":["docs/plans/multiplayer-validation.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the manifest reference. The manifest change adds one product spec about messages that appear.","inputs":["docs/plans/whole-app-ux-campaign.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the section links and the unsaved-changes guard against SettingsView. Neither changed.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the Save and Discard bar statements against SettingsView. The bar keeps both; a refused save now says so on it.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the PR smoke contract. Its selected specs are unchanged; the new spec is in the full product lane.","inputs":["docs/testing/browser-smoke.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/user/getting-started.md","note":"Added that a choice that may not be saved says so on its row. Checked the preference and About you paragraphs against their sections.","inputs":["docs/user/getting-started.md","src-ui/src/views/page-layout.css","src-ui/src/views/settings/AboutYouSettings.tsx"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Checked the Settings steps for creating or connecting a store. They are unchanged.","inputs":["examples/knowledge-library/README.md","src-ui/src/views/page-layout.css","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Checked the diagnostics bundle step in Settings. It is unchanged.","inputs":["packages/shared/src/troubleshoot-playbook.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Added one table row for a message after an action. Checked the named owners exist in the shell.","inputs":["src-ui/AGENTS.md","docs/guides/ui-copy.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Checked that it still imports its paired AGENTS.md.","inputs":["src-ui/CLAUDE.md","src-ui/AGENTS.md"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Checked the fixture's spec references. The manifest change does not touch them.","inputs":["tests/fixtures/layout-stack-parity/README.md","tests/e2e-manifest.mjs"]}
+  ]
+}

@@ -11,6 +11,57 @@ interface CommandAgent {
   skills?: readonly string[];
 }
 
+/** What a typed line calls: its word, lowercase and without the slash. */
+export function typedCommandWord(line: string): string {
+  return (line.slice(1).trim().split(/\s+/)[0] ?? '').toLowerCase();
+}
+
+/**
+ * `/engine:review` names the engine's own `/review` where a person's command
+ * has the same word, as `/<server>:<prompt>` names an MCP server's prompt.
+ */
+const ENGINE_COMMAND_PREFIX = 'engine:';
+
+export function engineCommandAlias(cmd: string): string {
+  return `/${ENGINE_COMMAND_PREFIX}${cmd.slice(1)}`;
+}
+
+/** The line the engine gets for `/engine:<name> …`, or `null` for any other. */
+export function engineCommandLine(line: string): string | null {
+  const text = line.slice(1).trim();
+  if (!text.toLowerCase().startsWith(ENGINE_COMMAND_PREFIX)) return null;
+  const rest = text.slice(ENGINE_COMMAND_PREFIX.length);
+  return /^\S/.test(rest) ? `/${rest}` : null;
+}
+
+/**
+ * The agent's own command for a typed word. Words are matched in any letter
+ * case, so one saved as `Review` in `agent.json` answers to `/review`.
+ */
+export function findAuthoredCommand<T>(
+  commands: Readonly<Record<string, T>> | undefined,
+  word: string,
+): T | undefined {
+  return Object.entries(commands ?? {}).find(
+    ([name]) => name.toLowerCase() === word,
+  )?.[1];
+}
+
+/** Whether a word is the person's: this agent's own command or its skill. */
+export function isPersonCommand(
+  word: string,
+  agent:
+    | (CommandAgent & { commands?: Readonly<Record<string, unknown>> })
+    | null
+    | undefined,
+  skills: readonly Skill[] | undefined,
+): boolean {
+  return (
+    findAuthoredCommand(agent?.commands, word) !== undefined ||
+    findMatchingSkillCommand(skills, word, agent) !== undefined
+  );
+}
+
 /** Every command-enabled skill this agent can type, in list order. */
 export function agentCommandSkills(
   skills: readonly Skill[] | undefined,

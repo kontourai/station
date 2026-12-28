@@ -188,6 +188,7 @@ interface ChatMessageListProps {
   pendingSteerRef?: (element: HTMLDivElement | null) => void;
   /** The canonical window plus sequenced live events already renders this turn. */
   suppressStreamingRow?: boolean;
+  stoppingTurnId?: string;
   fontSize: number;
   /** Discrete dock/viewport height used to re-anchor before the resized frame paints. */
   layoutHeight?: number;
@@ -550,6 +551,7 @@ function ChatMessageListComponent({
   composerLayoutReservationRef,
   pendingSteerRef,
   suppressStreamingRow,
+  stoppingTurnId,
   fontSize,
   layoutHeight,
   showReasoning = true,
@@ -977,6 +979,9 @@ function ChatMessageListComponent({
   // on `isTurnStreamLive` for why `isSessionExecutionActive` was the wrong
   // derivation for THIS row specifically.
   const turnLive = isTurnStreamLive(activeSession);
+  // A stopped reply keeps the look of a running one until its end is known:
+  // then "Canceled" and what belongs under a finished reply come together.
+  const rowsLive = turnLive || !!stoppingTurnId;
   // The background banner below means "turn over, work continues", so it
   // reads turn liveness, not whether this row renders: suppression moves a
   // live turn into the transcript window without ending it (#2654).
@@ -3119,13 +3124,16 @@ function ChatMessageListComponent({
       followUpEnabled,
       // The server's open turn decides liveness (`isTurnStreamLive`), so it
       // also names the live turn; `openTurnId` is the pre-record fallback.
-      liveTurnId: turnLive
-        ? (activeSession.conversationActivity?.openTurn?.turnId ??
-          activeSession.openTurnId)
-        : undefined,
-      liveTailRow: turnLive && Boolean(suppressStreamingRow),
+      liveTurnId:
+        stoppingTurnId ??
+        (turnLive
+          ? (activeSession.conversationActivity?.openTurn?.turnId ??
+            activeSession.openTurnId)
+          : undefined),
+      liveTailRow: !stoppingTurnId && turnLive && Boolean(suppressStreamingRow),
     }),
     [
+      stoppingTurnId,
       turnLive,
       activeSession.conversationActivity?.openTurn?.turnId,
       activeSession.openTurnId,
@@ -3715,7 +3723,7 @@ function ChatMessageListComponent({
                     {/* Backgrounded provider tasks outlive the assistant turn: the
                 session is honestly idle, but work continues. Keep a live
                 affordance so the chat never looks done while it isn't. */}
-                    {!turnLive && (
+                    {!rowsLive && (
                       <ChatBackgroundStrip
                         chatThreadId={activeSession.id}
                         source={apiBase}

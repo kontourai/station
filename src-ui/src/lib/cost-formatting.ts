@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react';
 import { deviceSettingsStore } from './device-settings-store';
 
 const getShowEstimatedCosts = () =>
-  deviceSettingsStore.get('showEstimatedCosts');
+  deviceSettingsStore.get('replySignature').estimates ?? true;
 
 export function conversationCostSource(
   measurement: ConversationStatsMeasurement | undefined,
@@ -28,7 +28,10 @@ export function useShowEstimatedCosts(): boolean {
 }
 
 export function setShowEstimatedCosts(show: boolean): void {
-  deviceSettingsStore.set('showEstimatedCosts', show);
+  deviceSettingsStore.update('replySignature', (current) => ({
+    ...current,
+    estimates: show,
+  }));
 }
 
 export function formatMeasuredCostUsd(

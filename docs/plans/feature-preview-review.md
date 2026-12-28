@@ -200,7 +200,8 @@ not affect it, and daily rollups answer the same with either switch. The
 [attribution test](../../src-server/services/orchestration/__tests__/connection-usage-attribution.test.ts)
 covers the four switch combinations through the route, and
 [UsageViews.test.tsx](../../src-ui/src/components/usage-stats/UsageViews.test.tsx)
-covers saved Agent tabs kept while hidden. Keep the switch separate in the
+covers the fallback to **By day** and verifies that preset tabs leave old
+saved views untouched. Keep the switch separate in the
 API and combined with Usage views in the interface. Promote both once Usage
 views qualifies, after a live off, on and off check on an isolated Station.
 

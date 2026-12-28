@@ -728,6 +728,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // and waits for its exit before reclaiming the exact on-disk record. This is
   // a real child ownership boundary, so it belongs in the two-worker pool.
   'packages/cli/src/__tests__/profile.test.ts',
+  // Ends a real first use of the saved Stations after each of its file changes.
+  'packages/cli/src/__tests__/profile-store-cut-off.test.ts',
   'packages/cli/src/__tests__/service.integration.test.ts',
   // #2917: proves the reinstall remedy's shell escaping by handing the
   // rendered command to a REAL `sh -c` for word-splitting — simulating the
@@ -1962,6 +1964,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #3043: owns Chromium to measure the shared inbox row's height before
   // and during hover, and its action targets at desktop and phone viewports.
   'src-ui/src/components/inbox-row/__tests__/InboxRow.geometry.test.tsx',
+  // Owns Chromium to measure that the @ list of a room moves no message.
+  'src-ui/src/components/room/__tests__/RoomMentionPicker.geometry.test.tsx',
   // Owns Chromium to measure an agent's and a project's glyph icon font size
   // against the real BrandIcon cascade at two icon sizes.
   'src-ui/src/components/icons/__tests__/BrandIcon.glyph.geometry.test.tsx',
@@ -2414,8 +2418,8 @@ const BRACE_UNSAFE = /[*?[\]{}(),!+@\\]|\.\./;
 
 /**
  * The same exact files as fewer patterns: the files of one directory become
- * one brace alternation of their literal names, `dir/{a.test.ts,b.test.ts}`,
- * which matches those files and nothing else. A name holding a glob
+ * one brace alternation of their literal names, `dir/{a,b}.test.ts`, which
+ * matches those files and nothing else. A name holding a glob
  * metacharacter, or `..` (a range inside braces), stays a pattern of its own. Order is deterministic.
  */
 export function compactExactPaths(paths) {
@@ -2428,17 +2432,18 @@ export function compactExactPaths(paths) {
       literal.push(path);
       continue;
     }
-    const directory = path.slice(0, slash);
-    const names = byDirectory.get(directory) ?? [];
-    names.push(name);
-    byDirectory.set(directory, names);
+    // Said once for all of them: `.test.ts` or `.test.tsx`.
+    const ending = /\.test\.[a-z]+$/.exec(name)?.[0] ?? '';
+    const key = `${path.slice(0, slash)}/\0${ending}`;
+    const names = byDirectory.get(key) ?? [];
+    names.push(ending ? name.slice(0, -ending.length) : name);
+    byDirectory.set(key, names);
   }
   const compact = [];
-  for (const [directory, names] of byDirectory) {
+  for (const [key, names] of byDirectory) {
+    const [directory, ending] = key.split('\0');
     compact.push(
-      names.length === 1
-        ? `${directory}/${names[0]}`
-        : `${directory}/{${names.join(',')}}`,
+      `${directory}${names.length === 1 ? names[0] : `{${names.join(',')}}`}${ending}`,
     );
   }
   return [...compact, ...literal];

@@ -887,7 +887,6 @@ test.describe
         await expect(peerDocument).toHaveValue(converged);
         // The held response never arrives, so the editor repeats the same
         // edit without being asked. Listen before the first one ends.
-        await owner.unroute(batchPattern);
         const duplicateRequest = owner.waitForRequest(
           (request) =>
             request.method() === 'POST' &&
@@ -900,6 +899,9 @@ test.describe
         );
         await heldOwnerBatch.route.abort('connectionfailed');
         heldOwnerBatch.release();
+        // Only now: ending the hold sends every request still held to Station,
+        // the first one too, and lets the repeated one through.
+        await owner.unroute(batchPattern);
         expect((await duplicateRequest).postData()).toBe(heldOwnerBatch.body);
         const duplicateReceipt = await duplicateResponse;
         expect(duplicateReceipt.status()).toBe(200);
@@ -920,8 +922,9 @@ test.describe
         await expect(
           owner
             .getByRole('region', { name: 'Task room editor' })
-            .getByRole('status'),
-        ).toHaveText('Saved');
+            .getByRole('status')
+            .filter({ hasText: /^Saved$/ }),
+        ).toBeVisible();
         await expect(ownerDocument).toHaveValue(retryAuthoritative.text);
         await expect(ownerDocument).toHaveAttribute(
           'data-station-working-revision',

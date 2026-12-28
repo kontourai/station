@@ -31,6 +31,7 @@ import {
 import {
   isWindowsFixedDrive,
   verifyWindowsFileRead,
+  windowsProgramDataDirectory,
   withWindowsPlainAncestors,
 } from '@kontourai/station-shared/windows-file-security';
 import { windowsSystemUtilityPath } from '@kontourai/station-shared/windows-system-utility';
@@ -259,9 +260,11 @@ async function readAdmittedFile(
   hooks: HostImageCaptureHooks | undefined,
   requireOwner = true,
 ): Promise<{ bytes: Buffer } | Refused> {
+  // NTFS file IDs can differ in bits lost by a JavaScript number.
+  const identity = { bigint: process.platform === 'win32' };
   let before: Awaited<ReturnType<typeof lstat>>;
   try {
-    before = await lstat(realPath);
+    before = await lstat(realPath, identity);
   } catch {
     return { refused: 'unreadable' };
   }
@@ -284,7 +287,7 @@ async function readAdmittedFile(
     return { refused: 'unreadable' };
   }
   try {
-    const opened = await handle.stat();
+    const opened = await handle.stat(identity);
     if (
       !opened.isFile() ||
       opened.dev !== before.dev ||
@@ -302,7 +305,7 @@ async function readAdmittedFile(
       return { refused: 'other-owner' };
     // One byte past the bound detects a file that grew since the stat.
     const buffer = Buffer.alloc(
-      Math.min(opened.size, HOST_IMAGE_MAX_BYTES) + 1,
+      Math.min(Number(opened.size), HOST_IMAGE_MAX_BYTES) + 1,
     );
     let length = 0;
     while (length < buffer.length) {
@@ -319,7 +322,7 @@ async function readAdmittedFile(
     let after: Awaited<ReturnType<typeof lstat>>;
     let resolvedAfter: string;
     try {
-      after = await lstat(realPath);
+      after = await lstat(realPath, identity);
       resolvedAfter = await realpath(realPath);
     } catch {
       return { refused: 'unreadable' };
@@ -904,6 +907,7 @@ export async function hostImageCaptureRoots(input: {
     home: await resolvedOrSelf(input.home ?? homedir()),
     stationHome: await resolvedOrSelf(input.stationHome ?? resolveHomeDir()),
   };
+  let programData: string | undefined;
   // Why `directory` is not a root, or undefined when it is one.
   const refusal = async (
     directory: string,
@@ -915,6 +919,18 @@ export async function hostImageCaptureRoots(input: {
         ? await windowsImageDirectory(directory).catch(() => undefined)
         : await resolvedOrSelf(directory);
     if (!resolved || !sharedTemp) return 'windows-permissions';
+    if (process.platform === 'win32') {
+      try {
+        programData ??= await realpath(windowsProgramDataDirectory());
+      } catch {
+        return 'windows-permissions';
+      }
+      if (
+        relative(resolved, programData) === '' ||
+        isWithin(resolved, programData)
+      )
+        return 'windows-permissions';
+    }
     if (seatbeltWorkspaceRefusal(resolved, bounds))
       return 'home-or-station-data';
     if (await sharedTempRefusal(resolved, sharedTemp)) return 'shared-temp';

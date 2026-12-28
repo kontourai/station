@@ -1,0 +1,7 @@
+{
+  "revision": "1d2e26907f57cf729a3bfb439f3325db4e9e1aac",
+
+  "notes": [
+    {"path":"docs/guides/theming.md","note":"Compared the startup section with startup-animation.ts, startup-screen.css and StationPreparingSurface.css. The stage text has its place from the first frame now, set in CSS instead of by the animation, and only fades in; that is still the small entrance transition the page names. Visible intro time, reduced motion, hidden documents and the handoff are as described.","inputs":["docs/guides/theming.md","src-ui/src/index.css","src-ui/src/lib/startup-animation.ts","src-ui/src/__tests__/startup-presentation.browser.test.tsx"]}
+  ]
+}

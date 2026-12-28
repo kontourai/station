@@ -208,7 +208,6 @@ export function startStartupAnimation(
     const activity = reduced ? 1 : ease((time - 1.05) / 0.2);
     const falling = reduced ? 1 : ease((time - 1.05) / 0.55);
     const spread = reduced ? 1 : fraction((time - 1.6) / 1.15);
-    surface.style.setProperty('--startup-stage-top', `${trackY + 28 * fit}px`);
     if (activity === 0) return;
 
     context.save();

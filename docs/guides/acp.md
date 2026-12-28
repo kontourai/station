@@ -64,7 +64,11 @@ Closing setup leaves the chat intact. Only the Station operator can start, watch
 permission to run and view terminals; that notice links to **Device access**.
 Only Station’s own reviewed recipes (built-in engines, Claude Code and Codex)
 can run this way. Public/plugin listings retain their own inspection/install
-paths. Every installer starts with a clean environment, so it doesn’t see Station’s
+paths. Installers run in the system’s own shell (`/bin/sh`, or Windows
+PowerShell in System32), and a `winget` recipe starts App Installer’s own
+program by its full path. Station looks for them when you press Install. If one
+isn’t there, nothing starts and the engine’s install guide is offered. Every
+installer starts with a clean environment, so it doesn’t see Station’s
 keys or the tokens in your shell, and npm reads empty user and global config
 with the public registry; only your npm `prefix` carries over. An installer
 still runs as the account Station runs as, with that account’s access to your
@@ -1501,7 +1505,10 @@ mechanism, not a general HTTP passthrough channel.
 
 ## Slash Commands
 
-A slash command is sent as **plain prompt text** unless the live session
+Your own commands come first: Station fills them in and sends their text (see
+[Commands](commands.md)). `/engine:<name>` always means the engine's own.
+
+An engine's slash command is sent as **plain prompt text** unless the live session
 routes it as the engine's own request
 ([acp-command-routes.ts](../../src-server/providers/adapters/acp-command-routes.ts),
 contract `@kontourai/station-contracts/engine-commands`). A route applies only
@@ -1557,8 +1564,10 @@ GET /api/orchestration/providers/acp/commands
 This calls the adapter's `getCommands()` (`ProviderAdapterShape`), aggregating
 commands advertised by Sessions currently held in that adapter, deduplicated
 by command name. It is not a durable catalog of every configured connection;
-with no held Session it can be empty. The UI's command-autocomplete hook reads
-this generic provider surface.
+with no held Session it can be empty. Each entry's `connectionIds` names the
+engine connections that list it. The UI's command-autocomplete hook reads this
+generic provider surface when the chat opens and again when the `/` menu opens,
+and offers only the commands of the chat's own engine connection.
 
 ### Accepted gap: per-keystroke argument autocomplete
 

@@ -25,10 +25,12 @@ import {
   useReducer,
   useRef,
 } from 'react';
+import { idleAfterFirstView } from '../app-shell/after-home-paint';
 import { StartupScreen } from '../components/StartupScreen';
 import { useRetainedReadFailure } from '../components/state';
 import { applyAccentColor } from '../lib/accent-contrast';
 import { applyAccountPreferencePatch } from '../lib/account-preference-values';
+import { PreferenceOvertakenError } from '../lib/confirmed-writes/preference-overtaken';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { applyThemeMode, subscribeSystemThemeMode } from '../lib/theme-mode';
 import { AccountPreferencesContext } from './AccountPreferencesContext';
@@ -46,6 +48,16 @@ const SAVE_WAIT_MS = 8_000;
  * so it is remembered rather than asked again with every press.
  */
 const stationsRefusingPins = new Set<string>();
+
+/** Asked for after first view: once Station is away it cannot serve this. */
+const loadSettle = () =>
+  import('../lib/confirmed-writes/settle-account-preference').catch(
+    () => undefined,
+  );
+
+const isOvertaken = (error: unknown) =>
+  error instanceof PreferenceOvertakenError ||
+  (error instanceof StationHttpError && error.status === 409);
 
 /** Mounted inside the verified authority boundary; no account values persist to device storage. */
 export function AccountPreferencesProvider({
@@ -77,6 +89,7 @@ export function AccountPreferencesProvider({
     [queryKey],
   );
   const nextWrite = useRef(0);
+  const importedAnswers = useRef<typeof queryKey | null>(null);
   const [pendingVersion, publishPending] = useReducer(
     (value: number) => value + 1,
     0,
@@ -92,7 +105,11 @@ export function AccountPreferencesProvider({
     pending: PendingWrites;
     id: number;
     picker?: { revision?: string };
-    onResult?: (saved: boolean) => void;
+    /** Its answer got lost and Station is finding out how it ended. */
+    slow?: { stationAway: boolean };
+    /** Nobody chose it, so its failure is nobody's to repair. */
+    unasked?: boolean;
+    onResult?: (saved: boolean, overtaken?: boolean) => unknown;
   };
   const query = useQuery({
     queryKey,
@@ -112,19 +129,47 @@ export function AccountPreferencesProvider({
     // Preferences are designed to wait for the connection (see
     // `waitingForConnection`), unlike the app's fail-fast mutation default.
     networkMode: 'online',
-    mutationFn: (write: PendingWrite) => {
+    mutationFn: async (write: PendingWrite) => {
       if (!write.scope.isCurrent()) throw new Error('Account access changed.');
-      return patchAccountPreferences(
-        write.apiBase,
-        write.patch,
-        {
-          requestScope: write.scope,
-          ...(write.picker?.revision
-            ? { headers: { 'If-Match': write.picker.revision } }
-            : {}),
+      const before = write.client.getQueryData<AccountPreferencesView>(
+        write.queryKey,
+      )?.values;
+      const patch = () =>
+        patchAccountPreferences(
+          write.apiBase,
+          write.patch,
+          {
+            requestScope: write.scope,
+            ...(write.picker?.revision
+              ? { headers: { 'If-Match': write.picker.revision } }
+              : {}),
+          },
+          write.onlyMissing,
+        );
+      // The choice goes out at once; only finding out how it ended may have to
+      // wait for its code.
+      const sent = patch();
+      sent.catch(() => {});
+      const settling = await loadSettle();
+      if (!settling) return sent;
+      let first: typeof sent | undefined = sent;
+      return settling.settleAccountPreference({
+        send: () => {
+          const sending = first ?? patch();
+          first = undefined;
+          return sending;
         },
-        write.onlyMissing,
-      );
+        read: () =>
+          getAccountPreferences(write.apiBase, { requestScope: write.scope }),
+        patch: write.patch,
+        onlyMissing: write.onlyMissing === true,
+        before,
+        isCurrent: write.scope.isCurrent,
+        onSlow: (stationAway) => {
+          write.slow = { stationAway };
+          if (write.scope.isCurrent()) publishPending();
+        },
+      });
     },
     onMutate: async (write) => {
       await write.client.cancelQueries({ queryKey: write.queryKey });
@@ -142,15 +187,15 @@ export function AccountPreferencesProvider({
     },
     onError: (error, write) => {
       write.pending.delete(write.id);
-      write.onResult?.(false);
+      const told = write.onResult?.(false, isOvertaken(error));
+      write.unasked = told === 'unasked';
+      const shown = told === 'shown' || write.unasked;
       if (write.scope.isCurrent()) {
         publishPending();
-        // A refused pin leaves the list as it was before the press. Read what
-        // the Station holds now: another device may have changed it, which is
-        // often why a pin was refused. Other preferences are left as they were.
+        // Show what the Station holds now: another device may have changed it,
+        // which is often why a choice was refused.
         const pinWrite = Object.hasOwn(write.patch, 'customizePinOp');
-        if (pinWrite)
-          void write.client.invalidateQueries({ queryKey: write.queryKey });
+        void write.client.invalidateQueries({ queryKey: write.queryKey });
         // A schema refusal of a pin operation means this Station cannot store
         // pins. The card now says so, so no toast repeats it.
         if (
@@ -162,10 +207,12 @@ export function AccountPreferencesProvider({
           stationsRefusingPins.add(write.apiBase);
           return;
         }
+        // The row that was changed says so itself; a toast would repeat it.
+        if (shown) return;
         toastStore.show(
-          error instanceof StationHttpError && error.status === 409
-            ? 'Preferences changed on another device. Reload them in Settings before trying again.'
-            : 'Couldn’t confirm the preference was saved. Reload it in Settings.',
+          isOvertaken(error)
+            ? 'Your preference wasn’t saved: it was changed on another device.'
+            : 'Your preference isn’t saved. Choose it again.',
           undefined,
           0,
           undefined,
@@ -178,6 +225,7 @@ export function AccountPreferencesProvider({
   const mutate = mutation.mutate;
   // Callers waiting for the writes in flight to settle (`whenSaved`).
   const waiters = useRef(new Set<() => void>());
+  useEffect(() => idleAfterFirstView(() => void loadSettle()), []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: pendingVersion marks the queue changing in place.
   useEffect(() => {
     if (pending.size > 0) return;
@@ -208,7 +256,7 @@ export function AccountPreferencesProvider({
     (
       patch: AccountPreferencesPatch,
       onlyMissing = false,
-      onResult?: (saved: boolean) => void,
+      onResult?: (saved: boolean, overtaken?: boolean) => unknown,
     ) => {
       if (!eligible || !scope?.isCurrent()) {
         onResult?.(false);
@@ -256,6 +304,30 @@ export function AccountPreferencesProvider({
       mutate,
     ],
   );
+  useEffect(() => {
+    if (
+      !available ||
+      !scope?.isCurrent() ||
+      importedAnswers.current === queryKey
+    )
+      return;
+    const local = deviceSettingsStore.getEnvelope().values.replySignature;
+    if (!local) return;
+    importedAnswers.current = queryKey;
+    if (query.data?.values.replySignature) {
+      deviceSettingsStore.finishAnswerImport(local);
+      return;
+    }
+    // onlyMissing is checked under the server's file lock, including when two
+    // devices make their first connection at the same time.
+    save({ replySignature: local }, true, (saved) => {
+      if (saved && scope.isCurrent())
+        deviceSettingsStore.finishAnswerImport(local);
+      // It stays on this device and is tried again with the next opening.
+      return 'unasked';
+    });
+  }, [available, query.data, queryKey, save, scope]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: pendingVersion invalidates this projection after in-place queue mutations.
   const projected = useMemo(() => {
     if (!query.data) return undefined;
@@ -365,11 +437,14 @@ export function AccountPreferencesProvider({
   const retrying = eligible && query.fetchStatus !== 'idle';
   const waitingForConnection =
     pending.size > 0 && mutation.isPaused && !onlineManager.isOnline();
-  const error = mutation.isError;
-  const conflict =
-    mutation.isError &&
-    mutation.error instanceof StationHttpError &&
-    mutation.error.status === 409;
+  const error = mutation.isError && !mutation.variables.unasked;
+  const conflict = error && isOvertaken(mutation.error);
+  const slowWrite = [...pending.values()].find((write) => write.slow)?.slow;
+  const slow = slowWrite
+    ? slowWrite.stationAway
+      ? 'station-away'
+      : 'looking'
+    : undefined;
   const data = available ? projected : undefined;
   const pinsRefused = stationsRefusingPins.has(apiBase);
   const resetMutation = mutation.reset;
@@ -385,6 +460,7 @@ export function AccountPreferencesProvider({
       savingNonPickerPreferences,
       retrying,
       waitingForConnection,
+      slow,
       error,
       conflict,
       data,
@@ -400,6 +476,7 @@ export function AccountPreferencesProvider({
       savingNonPickerPreferences,
       retrying,
       waitingForConnection,
+      slow,
       error,
       conflict,
       data,

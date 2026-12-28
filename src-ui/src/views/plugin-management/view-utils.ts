@@ -6,6 +6,7 @@ import {
   isWorkspacePaneAppScreen,
   parseWorkspacePaneDescriptor,
 } from '@kontourai/station-contracts/workspace-pane';
+import type { ReviewedPermission } from '../../core/permission-vocabulary';
 import {
   isRejectedPlugin,
   type Plugin,
@@ -199,6 +200,22 @@ export function soleLayoutTargetProject<
   T extends { slug: string; name: string },
 >(projects: readonly T[]): T | null {
   return projects.length === 1 ? projects[0] : null;
+}
+
+/** Every permission an install still has to ask about, dependencies included. */
+export function pendingInstallPermissions(
+  permissions: NonNullable<PreviewData['permissions']>,
+  dependencies: PreviewData['dependencies'] = [],
+): ReviewedPermission[] {
+  return [
+    ...permissions.pendingConsent,
+    ...dependencies.flatMap(({ id, consent }) =>
+      (consent?.pendingConsent ?? []).map((entry) => ({
+        ...entry,
+        dependency: id,
+      })),
+    ),
+  ];
 }
 
 export interface ReinstallPermissionChange {

@@ -26,6 +26,7 @@ import { describeStationFailure } from '../utils/stationFailure';
 import { AccountPreferencesSection } from './settings/AccountPreferencesSection';
 import { DeveloperFeatures } from './settings/DeveloperFeatures';
 import { SettingsScopeBadge } from './settings/SettingsScopeBadge';
+import { YouCard } from './settings/YouCard';
 import './SettingsView.css';
 import {
   APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE,
@@ -71,9 +72,11 @@ import type { SectionNavItem } from '../components/SectionNav';
 import {
   ErrorState,
   FilteredEmpty,
+  LastingState,
   Skeleton,
   SkeletonBlock,
 } from '../components/state';
+import { AttachedNotice } from '../components/state/AttachedNotice';
 import { Toggle } from '../components/Toggle';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
@@ -415,11 +418,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     confirmConversationDelete,
     // #2144 decision 2: these had a device-settings contract row and no
     // Settings row, so the in-chat gear was the only place to change them.
-    showEstimatedCosts,
     chatDockAutoHide,
     dockSlotPlacement,
-    diffStyle,
-    diffWrap,
   } = useDeviceSettings();
   const { setDeviceSetting, resetDeviceSetting } = useDeviceSettingsActions();
   const platform = usePlatformProfile();
@@ -456,6 +456,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // compared against our own writes key by key rather than wholesale.
   const savedAtRef = useRef<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
+  const [saveTries, setSaveTries] = useState(0);
   const diagnosticsBundle = useMutation({
     mutationFn: async () => {
       const response = await authenticatedFetch(
@@ -589,6 +590,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const matches =
     results?.filter((entry) => !unavailableSettingsPlatform(entry, platform)) ??
     null;
+  const findDiffControls =
+    /^(?:diff(?: view)?(?: style| line wrap)?|wrap(?:(?: long)? lines)?|line wrap|unified|split(?: view)?|side by side|changed files)$/i.test(
+      searchQuery.trim(),
+    );
   const singleResult = results?.length === 1 ? results[0] : undefined;
   const requiredPlatform =
     singleResult && unavailableSettingsPlatform(singleResult, platform);
@@ -1099,6 +1104,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 
     saveInFlightRef.current = true;
     setIsSplitSaving(true);
+    setSaveTries((count) => (error ? count + 1 : 1));
     setError(null);
     let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -1249,21 +1255,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         className={`settings${hasChanges || overrideDirty ? ' settings--unsaved' : ''}`}
       >
         {highlightNotice}
-        {configData && !showOverview && error && (
-          <PageCallout
-            calloutId="settings-save-error"
-            tone="error"
-            role="alert"
-            ariaLabel="Settings save error"
-            action={
-              <Button variant="secondary" onClick={saveConfig}>
-                Retry
-              </Button>
-            }
-          >
-            {error}
-          </PageCallout>
-        )}
         <div className="section-nav-rail">
           <SettingsSectionNav
             overviewEnabled={overviewEnabled}
@@ -1395,31 +1386,41 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           onRetry={retryConfigRead}
         />
       )}
-      {searchQuery.trim() && visibleSections.size === 0 && (
-        <div role="status">
-          <FilteredEmpty
-            query={searchQuery}
-            title={
-              singleResult?.title ??
-              `No settings match “${searchQuery.trim()}”.`
-            }
-            description={
-              singleResult && requiredPlatform
-                ? settingsPlatformMessage(
-                    singleResult.id,
-                    requiredPlatform,
-                    locale,
-                  )
-                : undefined
-            }
-            clearLabel="Clear search"
-            onClear={() => {
-              setSearchQuery('');
-              searchRef.current?.focus();
-            }}
-          />
-        </div>
+      {findDiffControls && (
+        <LastingState>
+          <p role="status" className="settings__section-note">
+            Open a diff and choose Split view or Wrap lines in its toolbar or
+            menu.
+          </p>
+        </LastingState>
       )}
+      {!findDiffControls &&
+        searchQuery.trim() &&
+        visibleSections.size === 0 && (
+          <div role="status">
+            <FilteredEmpty
+              query={searchQuery}
+              title={
+                singleResult?.title ??
+                `No settings match “${searchQuery.trim()}”.`
+              }
+              description={
+                singleResult && requiredPlatform
+                  ? settingsPlatformMessage(
+                      singleResult.id,
+                      requiredPlatform,
+                      locale,
+                    )
+                  : undefined
+              }
+              clearLabel="Clear search"
+              onClear={() => {
+                setSearchQuery('');
+                searchRef.current?.focus();
+              }}
+            />
+          </div>
+        )}
       {stationReadOnly &&
         (stationGroupVisible('this-station') ||
           stationGroupVisible('control') ||
@@ -1432,6 +1433,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               ? 'Members can view Station settings. Owners can change them.'
               : 'Station settings are read-only while access is unverified.'}
           </PageCallout>
+        )}
+      {sectionVisible('account-preferences') &&
+        (!matches || matches.some((row) => row.id === 'your-profile')) && (
+          <YouCard />
         )}
       {/* #2144 slice 3: which document the page is showing values for.
       Outside every scope group because it re-attributes rows in more
@@ -1888,25 +1893,28 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   }
                 />
               )}
-              {chatWorkspace && (
-                <PageRow
-                  {...settingsRow('reply-signature')}
-                  description="Choose which fields appear below replies."
-                  control={
-                    <Button
-                      size="sm"
-                      onClick={() => setCustomizeReplySignature(true)}
-                    >
-                      Customize
-                    </Button>
-                  }
-                />
-              )}
-              {chatWorkspace && customizeReplySignature && (
+              <PageRow
+                {...settingsRow('under-each-answer')}
+                description={
+                  chatWorkspace
+                    ? 'Model, time, tokens and costs.'
+                    : 'Estimated costs.'
+                }
+                control={
+                  <Button
+                    size="sm"
+                    onClick={() => setCustomizeReplySignature(true)}
+                  >
+                    Customize
+                  </Button>
+                }
+              />
+              {customizeReplySignature && (
                 <LazyBoundary
                   load={loadReplySignatureCustomization}
                   pending={null}
                   componentProps={{
+                    estimatesOnly: !chatWorkspace,
                     onClose: () => setCustomizeReplySignature(false),
                   }}
                 />
@@ -1939,19 +1947,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       </option>
                     ))}
                   </Select>
-                }
-              />
-              <PageRow
-                {...settingsRow('show-estimated-costs')}
-                description="Show costs marked est. on this device."
-                control={
-                  <Toggle
-                    checked={showEstimatedCosts}
-                    onChange={(checked) =>
-                      setDeviceSetting('showEstimatedCosts', checked)
-                    }
-                    label={settingsRow('show-estimated-costs').title}
-                  />
                 }
               />
               <PageRow
@@ -2004,40 +1999,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       })
                     }
                     label={settingsRow('chat-auto-float-browser').title}
-                  />
-                }
-              />
-              {/* The diff rows belong to chat because the changed files a
-            reader opens arrive there. `DiffPanel` writes the same two
-            keys from its own controls. */}
-              <PageRow
-                {...settingsRow('diff-style')}
-                description="Show changes in one column or side by side."
-                control={
-                  <Select
-                    aria-label={settingsRow('diff-style').title}
-                    value={diffStyle}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      if (value !== 'unified' && value !== 'split') return;
-                      setDeviceSetting('diffStyle', value);
-                    }}
-                  >
-                    <option value="unified">Unified</option>
-                    <option value="split">Side by side</option>
-                  </Select>
-                }
-              />
-              <PageRow
-                {...settingsRow('diff-wrap')}
-                description="Wrap long lines in file changes."
-                control={
-                  <Toggle
-                    checked={diffWrap}
-                    onChange={(checked) =>
-                      setDeviceSetting('diffWrap', checked)
-                    }
-                    label={settingsRow('diff-wrap').title}
                   />
                 }
               />
@@ -2148,35 +2109,61 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       )}
     </>,
     <>
-      {(hasChanges || overrideDirty) && (
-        <div className="settings__save-pill" role="status" aria-live="polite">
-          <span className="settings__save-pill-text">Unsaved changes</span>
-          <button
-            type="button"
-            className="settings__save-pill-discard"
-            disabled={isSplitSaving}
-            onClick={() => {
-              setConfig(savedConfig);
-              setTelemetryConsentRevision(null);
-              setOverrideDraft({});
-            }}
-          >
-            Discard
-          </button>
-          <button
-            type="button"
-            className="settings__save-pill-btn"
-            onClick={saveConfig}
-            disabled={stationReadOnly || isSaving || isSplitSaving || !isValid}
-          >
-            {isSaving || isSplitSaving
-              ? 'Saving…'
-              : !isValid
-                ? 'Fix errors'
-                : 'Save'}
-          </button>
-        </div>
-      )}
+      {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would draw a frame. */}
+      <div
+        role="group"
+        className="settings__save-bar"
+        aria-label="Save settings"
+      >
+        <AttachedNotice
+          place="over"
+          side="top"
+          notice={
+            configData && !showOverview && error
+              ? {
+                  tone: 'warning',
+                  text: error,
+                  // The next step is Save, right below.
+                  attempt: hasChanges || overrideDirty ? saveTries : undefined,
+                  onDismiss: () => setError(null),
+                }
+              : null
+          }
+        />
+        {(hasChanges || overrideDirty) && (
+          <div className="settings__save-pill">
+            <span className="settings__save-pill-text" role="status">
+              Unsaved changes
+            </span>
+            <button
+              type="button"
+              className="settings__save-pill-discard"
+              disabled={isSplitSaving}
+              onClick={() => {
+                setConfig(savedConfig);
+                setTelemetryConsentRevision(null);
+                setOverrideDraft({});
+              }}
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              className="settings__save-pill-btn"
+              onClick={saveConfig}
+              disabled={
+                stationReadOnly || isSaving || isSplitSaving || !isValid
+              }
+            >
+              {isSaving || isSplitSaving
+                ? 'Saving…'
+                : !isValid
+                  ? 'Fix errors'
+                  : 'Save'}
+            </button>
+          </div>
+        )}
+      </div>
 
       <ConfirmModal
         isOpen={showResetModal}

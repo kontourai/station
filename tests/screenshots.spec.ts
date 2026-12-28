@@ -11831,17 +11831,18 @@ const SCREENS: Screen[] = [
             const box = await picker.boundingBox();
             expect(box!.x).toBeGreaterThanOrEqual(0);
             expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
-            // The picker owns its styles: opened from New chat (no reply chip
-            // loaded), its Agent rail is still a narrow column beside the
-            // models, not full-width rows.
+            // New chat loads the picker without the reply chip. Its named
+            // agent must still sit above the models on a phone.
             const rail = picker.getByRole('navigation', { name: 'Agents' });
             const railBox = (await rail.boundingBox())!;
             const modelsBox = (await picker
               .getByRole('region', { name: 'Models', exact: true })
               .boundingBox())!;
-            expect(railBox.width).toBeLessThan(80);
-            expect(railBox.x + railBox.width).toBeLessThanOrEqual(
-              modelsBox.x + 0.5,
+            await expect(
+              rail.getByText('Station', { exact: true }),
+            ).toBeVisible();
+            expect(railBox.y + railBox.height).toBeLessThanOrEqual(
+              modelsBox.y + 0.5,
             );
           },
           true,

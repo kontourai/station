@@ -1,0 +1,9 @@
+{
+  "revision": "7805208a91f77b8d68995afaa7053f9db6f46880",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Joined train 9: #4834's MR !n Activity case beside train 8's cases.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Joined train 9: #4834's MR !n Activity case beside train 8's cases.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]}
+  ]
+}

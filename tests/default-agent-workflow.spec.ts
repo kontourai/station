@@ -554,7 +554,7 @@ async function openDefaultAgentSession(
       'Chat ready.',
     );
     await expect(
-      page.locator('textarea[placeholder*="Type a message"]'),
+      page.locator('textarea[placeholder*="Write a message"]'),
     ).toBeVisible({ timeout: 10_000 });
   }
   // Check the accepted chat's reply trigger after the opening turn (#6559).
@@ -608,7 +608,7 @@ test.describe('Default agent workflow', () => {
       'open the chat',
     ]);
 
-    const textarea = page.locator('textarea[placeholder*="Type a message"]');
+    const textarea = page.locator('textarea[placeholder*="Write a message"]');
     const sendButton = page.getByRole('button', { name: 'Send', exact: true });
 
     for (const [command, matcher] of [
@@ -919,7 +919,7 @@ test.describe('Default agent workflow', () => {
       .toBe(1);
     await expect(page.getByText('The recorded basis.')).toBeVisible();
     await expect(
-      page.locator('textarea[placeholder*="Type a message"]'),
+      page.locator('textarea[placeholder*="Write a message"]'),
     ).toBeEnabled();
     await expect(page.getByText(/is read-only/)).toHaveCount(0);
 
@@ -931,7 +931,7 @@ test.describe('Default agent workflow', () => {
       .poll(() => openRequests, { message: 'reload revalidation request' })
       .toBeGreaterThanOrEqual(2);
     await expect(
-      page.locator('textarea[placeholder*="Type a message"]'),
+      page.locator('textarea[placeholder*="Write a message"]'),
     ).toBeEnabled();
     await expect(page.getByText(/is read-only/)).toHaveCount(0);
   });
@@ -949,7 +949,7 @@ test.describe('Default agent workflow', () => {
       answerWith: executionRequests,
     });
 
-    const textarea = page.locator('textarea[placeholder*="Type a message"]');
+    const textarea = page.locator('textarea[placeholder*="Write a message"]');
     await closeRunSetup(page);
     await textarea.fill('trigger failure');
     const refusal = page.waitForResponse(

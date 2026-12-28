@@ -774,11 +774,12 @@ and the [disclosure route test](../../src-server/runtime/routes/__tests__/runtim
 cover activation, inventory rejection, buffering and disclosure.
 The [UI route-seam tests](../../src-ui/src/views/settings/privacy/__tests__/usage-choices.routes.test.tsx)
 mount the real components against config and telemetry routes with real local
-persistence, and observe feedback transport before Off is persisted. They also
-exercise hidden notices, stale revisions, and dropped-payload presentation.
-The [gallery](../../tests/screenshots.spec.ts) defines desktop and 390px mobile
-usage-sharing choices (including Do Not Track, additional-endpoint and light-theme variants), outbox and feedback scenes. These are controlled local evidence;
-they do not establish a packaged native-shell or live-receiver deployment. They use
+persistence. They cover saved choices, a choice for one receiver that leaves the
+other alone, Detailed only where it can be sent, what a paired device may
+change, and the record of what was sent.
+The [gallery](../../tests/screenshots.spec.ts) has three scenes, each on a desktop
+and a 390px phone: Home's question, the Privacy & sharing page, and the usage
+numbers under Do Not Track. These are controlled local evidence; they do not establish a packaged native-shell or live-receiver deployment. They use
 controlled endpoints; a live ingestion deployment needs its own delivery evidence.
 
 # Event inventory

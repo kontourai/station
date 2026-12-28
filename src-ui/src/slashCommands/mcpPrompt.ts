@@ -3,7 +3,7 @@ import type {
   AgentMcpPromptOrigin,
 } from '@kontourai/station-contracts/mcp-prompts';
 import { runAgentMcpPrompt } from '@kontourai/station-sdk';
-import { assignSkillVariableArgs } from '../utils/skill-commands';
+import { assignSkillVariableArgs, neededValues } from '../utils/skill-commands';
 import { describeStationFailure } from '../utils/stationFailure';
 
 /**
@@ -26,7 +26,7 @@ export async function runMcpPromptCommand(
   );
   if (!assignment.ok)
     return {
-      refusal: `/${prompt.command}: ${assignment.error} — nothing was sent`,
+      refusal: `Nothing was sent. /${prompt.command} ${assignment.error}.`,
     };
   const provided = Object.fromEntries(
     Object.entries(assignment.provided).filter(
@@ -34,12 +34,12 @@ export async function runMcpPromptCommand(
         typeof entry[1] === 'string' && entry[1].trim() !== '',
     ),
   );
-  const missing = prompt.arguments
-    .filter((argument) => argument.required && !(argument.name in provided))
-    .map((argument) => `<${argument.name}>`);
+  const missing = prompt.arguments.filter(
+    (argument) => argument.required && !(argument.name in provided),
+  );
   if (missing.length)
     return {
-      refusal: `/${prompt.command} needs a value for ${missing.join(', ')} — nothing was sent`,
+      refusal: `Nothing was sent. /${prompt.command} needs: ${neededValues(missing)}.`,
     };
   try {
     const run = await runAgentMcpPrompt(agentSlug, {

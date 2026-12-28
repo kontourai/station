@@ -210,10 +210,13 @@ describe('/new and /clear', () => {
       },
     );
     await expect(result).resolves.toBe(true);
-    expect(addEphemeralMessage).toHaveBeenCalledWith('session-1', {
-      role: 'system',
-      endsWhen: 'next-send',
-      content: '/deploy didn’t run. Enter a value for env',
+    expect(addEphemeralMessage).not.toHaveBeenCalled();
+    expect(updateChat).toHaveBeenCalledWith('session-1', {
+      commandNotice: {
+        line: '/deploy',
+        text: 'Nothing was sent. /deploy needs: a value for “env”.',
+        attempt: 1,
+      },
     });
     expect(updateChat).not.toHaveBeenCalledWith(
       'session-1',

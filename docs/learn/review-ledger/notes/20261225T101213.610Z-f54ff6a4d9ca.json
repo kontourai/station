@@ -1,0 +1,7 @@
+{
+  "revision": "04695154a8b73659a7e97edcb5a76a7fe258be90",
+
+  "notes": [
+    {"path":"docs/testing/browser-smoke.md","note":"Only a comment in the manifest test changed. The pull request smoke contract and its journeys are unchanged.","inputs":["docs/testing/browser-smoke.md","scripts/__tests__/e2e-manifest.test.ts"]}
+  ]
+}

@@ -39,7 +39,7 @@ export interface FrameworkModelOptions {
   modelConnectionFailover?: ModelConnectionFailover;
   modelId: string;
   spec: Pick<AgentSpec, 'guardrails' | 'region'>;
-  appConfig: Pick<AppConfig, 'defaultMaxOutputTokens' | 'region'>;
+  appConfig: Pick<AppConfig, 'region'>;
 }
 
 /** Provider-specific cache hints are transport options, never dispatch authority. */
@@ -370,9 +370,7 @@ export async function createStrandsManagedModel(
       modelId: options.modelId,
       region: bedrockRegionFor(options),
       ...bedrockStrandsCredentials(resolveBedrockAuth(options)),
-      maxTokens:
-        options.spec.guardrails?.maxTokens ??
-        options.appConfig.defaultMaxOutputTokens,
+      maxTokens: options.spec.guardrails?.maxTokens,
       temperature: options.spec.guardrails?.temperature,
       topP: options.spec.guardrails?.topP,
     };
@@ -394,9 +392,7 @@ export async function createStrandsManagedModel(
   return durableStrandsModel(
     new VercelModel({
       provider: createManagedLanguageModel(options),
-      maxTokens:
-        options.spec.guardrails?.maxTokens ??
-        options.appConfig.defaultMaxOutputTokens,
+      maxTokens: options.spec.guardrails?.maxTokens,
       temperature: options.spec.guardrails?.temperature,
       topP: options.spec.guardrails?.topP,
     }),
@@ -492,9 +488,7 @@ export async function createStrandsAiSdkModel(
   return durableStrandsModel(
     new VercelModel({
       provider,
-      maxTokens:
-        options.spec.guardrails?.maxTokens ??
-        options.appConfig.defaultMaxOutputTokens,
+      maxTokens: options.spec.guardrails?.maxTokens,
       temperature: options.spec.guardrails?.temperature,
       topP: options.spec.guardrails?.topP,
     }),

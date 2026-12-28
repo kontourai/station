@@ -1,5 +1,4 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import { readWorkflowDocuments } from '../actionlint-gate.mjs';
@@ -575,10 +574,7 @@ async function runMainHealth(
         },
         {
           env: {
-            GITHUB_WORKSPACE: pathToFileURL(root.pathname).href.replace(
-              /\/$/,
-              '',
-            ),
+            GITHUB_WORKSPACE: root.href.replace(/\/$/, ''),
             ...resolveEnv(step.env, github),
           },
         },
@@ -1360,6 +1356,26 @@ describe('scheduled workflows that stop running', () => {
     expect(overdueLimitMs(6 * HOUR)).toBeGreaterThan(15.8 * HOUR);
     expect(overdueLimitMs(24 * HOUR)).toBeGreaterThan(28.6 * HOUR);
     expect(overdueLimitMs(168 * HOUR)).toBeGreaterThan(170.3 * HOUR);
+  });
+
+  it('flags one missed browser night but allows a late start and a new schedule', () => {
+    const now = Date.parse('2026-11-16T12:00:00Z');
+    const ago = (hours: number) => new Date(now - hours * HOUR).toISOString();
+    const browser = {
+      file: 'browser-journeys.yml',
+      intervalMs: 24 * HOUR,
+      now,
+    };
+    expect(decideOverdue({ ...browser, lastRunAt: ago(29) }).overdue).toBe(
+      false,
+    );
+    expect(decideOverdue({ ...browser, lastRunAt: ago(31) }).overdue).toBe(
+      true,
+    );
+    expect(
+      decideOverdue({ ...browser, lastRunAt: null, scheduleChangedAt: ago(2) })
+        .overdue,
+    ).toBe(false);
   });
 
   it('says when the schedule last ran and what the tolerance is', () => {

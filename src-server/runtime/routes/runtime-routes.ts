@@ -30,7 +30,6 @@ import {
 } from '@kontourai/station-contracts/pairing-copy';
 import { isPersonalTokenScope } from '@kontourai/station-contracts/personal-tokens';
 import { humanPrincipal as deploymentHumanPrincipal } from '@kontourai/station-contracts/principal';
-import { resolveProjectCheckoutStaleThresholds } from '@kontourai/station-contracts/project-checkout-freshness';
 import type { ProjectMembershipScope } from '@kontourai/station-contracts/project-membership';
 import { pullRequestFeedbackKey } from '@kontourai/station-contracts/pull-request-feedback';
 import {
@@ -937,6 +936,7 @@ import { TurnPatchComments } from '../../services/checkpoints/turn-patch-comment
 import { appHomeActive } from '../../services/connections/connection-env.js';
 import type { ConnectionService } from '../../services/connections/connection-service.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
+import { NO_ENGINE_CHECKS } from '../../services/connections/no-engine-checks.js';
 import { pinnedHostListenerFor } from '../../services/connections/pinned-host-listener.js';
 import type { ProviderService } from '../../services/connections/provider-service.js';
 import { createStationRoutesResolver } from '../../services/connections/station-routes.js';
@@ -1542,7 +1542,10 @@ function hostReachabilityRouteOptions(
     },
     environmentId,
     runner: createTailscaleRunner(),
-    invalidate: () => ingress.invalidate(),
+    invalidate: () => {
+      ingress.invalidate();
+      lanDiscoveryFor(context.configLoader).appOriginChanged();
+    },
   };
 }
 
@@ -11168,7 +11171,7 @@ export function configureRuntimeRoutes(
         engineIdentities: () =>
           context.connectionService.listEngineConnectionIdentities(),
         runtimeConnections: () =>
-          context.connectionService.listRuntimeConnections(),
+          context.connectionService.listRuntimeConnections(NO_ENGINE_CHECKS),
         resolveToolServer: (id) =>
           context.configLoader.loadIntegration(id).catch(() => null),
       }),
@@ -13977,14 +13980,11 @@ export function configureRuntimeRoutes(
         libraryUploads: projectLibrary?.project.uploads,
         checkoutFreshness: {
           preview: checkoutFreshnessPreview,
-          read: async (project) =>
+          read: (project) =>
             checkoutFreshnessReader.read(
               project.workingDirectory?.trim()
                 ? resolve(expandTilde(project.workingDirectory.trim()))
                 : undefined,
-              resolveProjectCheckoutStaleThresholds(
-                await context.configLoader.loadAppConfig(),
-              ),
             ),
         },
         // The caller's id is the one a chat start records under

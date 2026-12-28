@@ -20,8 +20,8 @@ const AREAS: readonly {
   },
   { setting: 'model-picker-preferences', title: 'Chat' },
   {
-    setting: 'show-estimated-costs',
-    title: 'Show estimates',
+    setting: 'under-each-answer',
+    title: 'Under each answer',
   },
   { setting: 'chat-dock-position', title: 'Chat layout' },
   { setting: 'push-notifications', title: 'Sounds', openPage: true },

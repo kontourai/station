@@ -64,7 +64,7 @@ Activity keeps the event explorer and adds expandable current session diagnostic
 Tool latency uses only measured result events in the loaded, filtered window;
 truncated or unreadable history is marked partial. Usage reads the receipt
 rollup and operator Station overview. The **Usage views** Feature Preview
-adds charts and saved views of the selected Station's usage. Context reads
+adds charts and tables of the selected Station's usage. Context reads
 the selected conversation's statistics, reporting missing
 occupancy explicitly and distinguishing engine observations from Station estimates.
 Missing-conversation placeholders do not produce an occupancy figure. Performance

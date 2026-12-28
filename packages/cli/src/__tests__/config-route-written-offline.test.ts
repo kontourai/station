@@ -26,7 +26,7 @@ function fixture() {
   const appPath = join(home, 'config', 'app.json');
   const before = JSON.stringify(
     {
-      defaultMaxTurns: 7,
+      terminalHistoryMaxAgeDays: 7,
       firstRun: { status: 'pending' },
       newChatDefault: { agent: 'codex', reason: 'first-signed-in' },
     },
@@ -131,11 +131,11 @@ describe('station config set --offline and route-written settings', () => {
     const result = home.run(
       'config',
       'set',
-      'defaultMaxTurns',
+      'terminalHistoryMaxAgeDays',
       '9',
       '--offline',
     );
     expect(result.status, result.output).toBe(0);
-    expect(JSON.parse(home.stored()).defaultMaxTurns).toBe(9);
+    expect(JSON.parse(home.stored()).terminalHistoryMaxAgeDays).toBe(9);
   });
 });
