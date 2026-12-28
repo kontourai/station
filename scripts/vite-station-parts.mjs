@@ -239,7 +239,13 @@ export function stationParts(pauses) {
                 .catch(again)
                 .catch(() => {});
             }),
-          );
+          ).catch(async (error) => {
+            // A lost dependency stops the import, so the module below never
+            // checks whether an update replaced this page. Ask once here.
+            if (error.lost && (await outdated()))
+              throw failed(url, { gone: true });
+            throw error;
+          });
       arriving.set(url, asked);
       // Only a piece that is here is remembered.
       asked.catch(() => arriving.delete(url));

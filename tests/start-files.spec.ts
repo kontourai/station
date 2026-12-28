@@ -1,5 +1,10 @@
+import {
+  DEPLOYMENT_AUTHENTICATION_BASE_PATH,
+  DEPLOYMENT_AUTHENTICATION_VERSION,
+  type DeploymentAuthenticationDescriptor,
+} from '@kontourai/station-contracts/deployment-authentication';
 import { expect, type Page } from '@playwright/test';
-import { test } from './helpers/fixture-audit';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { installMockOrchestrationSse } from './helpers/orchestration';
 import { mockTaskFirstHome } from './helpers/task-first-home';
 
@@ -35,16 +40,43 @@ async function station(page: Page) {
   return state;
 }
 const home = (page: Page) => page.locator('.home-view__start');
+const signIn = (page: Page) =>
+  page.getByRole('button', { name: 'Sign in', exact: true });
+
+async function signedOutAccount(page: Page) {
+  const path = DEPLOYMENT_AUTHENTICATION_BASE_PATH;
+  const provider: DeploymentAuthenticationDescriptor = {
+    version: DEPLOYMENT_AUTHENTICATION_VERSION,
+    issuer: 'station:test',
+    displayName: 'Example Station',
+    sessionCookies: ['account_session'],
+    login: { kind: 'email-password', signInPath: '/sign-in/email' },
+    endpoints: [
+      { path: '/sign-in/email', methods: ['POST'], operation: 'begin-login' },
+    ],
+  };
+  await page.route(`**${path}`, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: provider })
+      : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(`**${path}/session`, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ status: 401, json: { error: 'Not signed in' } })
+      : rejectUnexpectedFixtureRequest(route),
+  );
+}
 
 // A deep link as well: Station answers it only to somebody who asks for a page.
 for (const [address, opened] of [
-  ['/', (page: Page) => home(page)],
-  ['/account', (page: Page) => page.getByRole('main')],
+  ['/', home],
+  ['/account', signIn],
 ] as const)
   test(`a page whose own styles an update took loads itself anew at ${address}`, async ({
     page,
   }) => {
     const state = await station(page);
+    if (address === '/account') await signedOutAccount(page);
     state.updated = true;
     let asked = 0;
     await page.route(STYLES, (route) => {
@@ -127,12 +159,13 @@ test('somebody else answers for the app: a way out, and Station goes on by itsel
 const SHARED = /\/assets\/start-(guard|entry)-/;
 
 test('the sign-in page loads nothing of the workspace', async ({ page }) => {
+  await signedOutAccount(page);
   const files: string[] = [];
   page.on('request', (request) => {
     files.push(new URL(request.url()).pathname);
   });
   await page.goto('/account');
-  await expect(page.getByRole('main')).toBeVisible({ timeout: 40_000 });
+  await expect(signIn(page)).toBeVisible({ timeout: 40_000 });
   await page.waitForLoadState('networkidle');
   expect(files.some((file) => SCRIPT.test(file))).toBe(true);
   expect(

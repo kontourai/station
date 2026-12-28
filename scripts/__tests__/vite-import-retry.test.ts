@@ -485,20 +485,28 @@ describe('the pieces of a late part', () => {
     expect(await marks).toEqual({ lost: true, stuck: true });
   });
 
-  it('gives up after its tries, and starts clean the next time', async () => {
-    const tries = PAUSES_MS.length + 1;
-    const { asked, pieces } = parts([
-      ...Array<Answer>(tries * 3).fill('cut'),
-      'ok',
-    ]);
-    const lost = expect(pieces.piece(url)).rejects.toMatchObject({
-      lost: true,
-    });
-    await vi.runAllTimersAsync();
-    await lost;
-    expect(asked).toHaveLength(tries * 3);
-    await expect(pieces.piece(url)).resolves.toBeUndefined();
-  });
+  it.each([
+    ['other', { gone: true }],
+    ['same', { lost: true }],
+    ['a page', { lost: true }],
+    ['cut', { lost: true }],
+  ] as const)(
+    'checks the build once after a preload exhausts its retries, with entry %s, then starts clean',
+    async (entry, expected) => {
+      const attempts = Array(PAUSES_MS.length + 1)
+        .fill(['preload', 'fetch', 'station'])
+        .flat();
+      const { asked, pieces } = parts(
+        [...Array<Answer>(attempts.length).fill('cut'), 'ok'],
+        { entry },
+      );
+      const marks = pieces.piece(url).catch((error) => ({ ...error }));
+      await vi.runAllTimersAsync();
+      expect(await marks).toEqual(expected);
+      expect(asked).toEqual([...attempts, 'entry']);
+      await expect(pieces.piece(url)).resolves.toBeUndefined();
+    },
+  );
 });
 
 it('builds the helper into a page with on-demand files, and only there', async () => {
