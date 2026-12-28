@@ -139,6 +139,13 @@ export interface PackageMcpInstallation {
   readonly dataScope?: string;
   readonly origin?: string;
 }
+export type PackageMcpJournalCondition = {
+  /** Whether this Station knows when its own process began. */
+  ownStartTimeKnown: boolean;
+  recordReadable: boolean;
+  /** Why the last change was not written: a fixed text or a SQLite code. */
+  lastFailure?: string;
+};
 type RuntimeOwner = {
   id: string;
   pid: number;
@@ -237,6 +244,8 @@ export interface PackageMcpAdmissionJournal {
     purpose: PackageMcpPurpose,
   ): ReturnType<PackageMcpAdmissionJournal['reserve']>;
   installationRecorded(installation: PackageMcpInstallation): boolean;
+  /** What the log says about this record when it refused a change. */
+  condition?(): PackageMcpJournalCondition;
   admissionOpen(installation: PackageMcpInstallation): boolean;
   /**
    * #2998: where the one-time install trust migration stands, kept here so it
@@ -467,6 +476,17 @@ function validJournal(value: unknown): value is Journal {
   }
   return true;
 }
+/** This module's own fixed texts start with "Journal"; others may hold data. */
+function failureOf(error: unknown): string {
+  const { errcode, message } = error as {
+    errcode?: unknown;
+    message?: unknown;
+  };
+  if (typeof errcode === 'number') return `SQLite ${errcode}`;
+  return typeof message === 'string' && message.startsWith('Journal ')
+    ? message
+    : 'other';
+}
 function sameOwner(left: StoredOwner, right: StoredOwner) {
   return (
     left.id === right.id && left.pid === right.pid && left.birth === right.birth
@@ -512,6 +532,7 @@ export function createPackageMcpAdmissionJournal(
         }
       : undefined;
   let accepting = true;
+  let lastFailure: string | undefined;
   const initial = read();
   const journalId = initial?.id;
   function read(): { id: string; value: Journal } | undefined {
@@ -540,6 +561,7 @@ export function createPackageMcpAdmissionJournal(
     update: (state: Journal) => T,
   ): { state: 'committed'; result: T } | { state: 'unavailable' } {
     let began = false;
+    lastFailure = undefined;
     try {
       db.exec('BEGIN IMMEDIATE');
       began = true;
@@ -607,7 +629,8 @@ export function createPackageMcpAdmissionJournal(
       began = false;
       afterCommit?.();
       return { state: 'committed', result };
-    } catch {
+    } catch (error) {
+      lastFailure = failureOf(error);
       if (began) {
         try {
           db.exec('ROLLBACK');
@@ -1204,6 +1227,11 @@ export function createPackageMcpAdmissionJournal(
         ? { state: result.result }
         : { state: 'unavailable' };
     },
+    condition: () => ({
+      ownStartTimeKnown: capturedOwner !== undefined,
+      recordReadable: journalId !== undefined && read()?.id === journalId,
+      ...(lastFailure ? { lastFailure } : {}),
+    }),
     installationRecorded(installation) {
       return observe(() => {
         const loaded = read();

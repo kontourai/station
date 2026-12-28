@@ -87,8 +87,18 @@ export interface PluginDataScopeBackend {
     choice: 'preserve' | 'retain-and-reset',
   ): Promise<string>;
 }
+/** Which of the checks refused. For the log; it names no app and no path. */
+export type PluginInstallationConflictReason =
+  | 'record-changed'
+  | 'record-incomplete'
+  | 'record-missing'
+  | 'record-unavailable'
+  | 'record-stale'
+  | 'record-blocked'
+  | 'files-changed'
+  | 'files-incomplete';
 export class PluginInstallationConflict extends Error {
-  constructor() {
+  constructor(readonly reason: PluginInstallationConflictReason) {
     super(
       'Plugin installation changed or its authority is unavailable; inspect and retry.',
     );
@@ -169,7 +179,7 @@ export class PluginInstallationService {
       await this.materializations.select(installation, next, prior);
     }
     if (!same(await this.state.current(installation), selected))
-      throw new PluginInstallationConflict();
+      throw new PluginInstallationConflict('record-changed');
     return selected;
   }
   async install(input: {
@@ -190,7 +200,7 @@ export class PluginInstallationService {
       );
     await this.reconcile(input.installation);
     if (!same(await this.state.current(input.installation), input.expected))
-      throw new PluginInstallationConflict();
+      throw new PluginInstallationConflict('record-changed');
     if (
       input.activationPlan &&
       !same(input.activationPlan.previous, input.expected)
@@ -200,7 +210,7 @@ export class PluginInstallationService {
       );
     const prior = await this.materializations.current(input.installation);
     if (!matchesSelection(prior, input.expected))
-      throw new PluginInstallationConflict();
+      throw new PluginInstallationConflict('files-changed');
     if (
       input.expected &&
       (input.origin !== undefined || input.expected.origin !== undefined) &&
@@ -310,10 +320,10 @@ export class PluginInstallationService {
           expected.installation !== retained.installation)) ||
       !(await this.state.recorded(retained))
     )
-      throw new PluginInstallationConflict();
+      throw new PluginInstallationConflict('record-changed');
     await this.reconcile(retained.installation);
     if (!same(await this.state.current(retained.installation), expected))
-      throw new PluginInstallationConflict();
+      throw new PluginInstallationConflict('record-changed');
     const prior = await this.materializations.current(retained.installation);
     const materialization = await this.materializations.describe(
       retained.installation,
@@ -323,7 +333,7 @@ export class PluginInstallationService {
       materialization.artifact.digest !== retained.artifact.digest ||
       materialization.dataScope !== retained.dataScope
     )
-      throw new PluginInstallationConflict();
+      throw new PluginInstallationConflict('files-changed');
     const retainedPlan =
       input.activationPlan ?? (await this.state.activationPlan?.(retained));
     const activationPlan = retainedPlan
@@ -387,10 +397,10 @@ export class PluginInstallationService {
   async withdraw(expected: PluginInstallationRevision) {
     await this.reconcile(expected.installation);
     if (!same(await this.state.current(expected.installation), expected))
-      throw new PluginInstallationConflict();
+      throw new PluginInstallationConflict('record-changed');
     const prior = await this.materializations.current(expected.installation);
     if (prior?.reference !== expected.materialization)
-      throw new PluginInstallationConflict();
+      throw new PluginInstallationConflict('files-changed');
     const fence = await this.state.fence(expected);
     try {
       await this.materializations.select(expected.installation, null, prior);
@@ -411,7 +421,7 @@ export class PluginInstallationService {
           expected.installation,
         );
         if (!matchesSelection(pointer ?? prior, expected))
-          throw new PluginInstallationConflict();
+          throw new PluginInstallationConflict('files-changed');
         try {
           if (!pointer)
             await this.materializations.select(

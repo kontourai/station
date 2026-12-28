@@ -104,6 +104,7 @@ import {
   quiesceAllPluginPublicServerModules,
   quiescePluginPublicServerModule,
 } from '../../services/plugins/plugin-public-server.js';
+import { logRefusedPluginChange } from '../../services/plugins/plugin-refusal-log.js';
 import { pluginInstallationGeneration } from '../../services/plugins/plugin-runtime-artifact.js';
 import { checkPluginUpdates } from '../../services/plugins/plugin-update-check.js';
 import {
@@ -1295,6 +1296,7 @@ export function registerPluginLifecycleRoutes(
       ) {
         return c.json({ success: false, error: error.message }, 400);
       }
+      logRefusedPluginChange(logger, 'update', error, deps.packageMcpJournal);
       logger.error('Plugin update failed', {
         plugin: name,
         error: errorMessage(error),
@@ -1545,6 +1547,7 @@ export function registerPluginLifecycleRoutes(
       }
       if (error instanceof PluginChangedSinceReviewError)
         return c.json({ success: false, error: errorMessage(error) }, 409);
+      logRefusedPluginChange(logger, 'removal', error, deps.packageMcpJournal);
       return c.json({ success: false, error: errorMessage(error) }, 500);
     }
   });

@@ -79,6 +79,7 @@ import {
   requiredPermissionsForManifest,
 } from '../../services/plugins/plugin-permissions.js';
 import { listRetainedPluginBackups } from '../../services/plugins/plugin-recovery-inventory.js';
+import { logRefusedPluginChange } from '../../services/plugins/plugin-refusal-log.js';
 import { pluginInstallationGeneration } from '../../services/plugins/plugin-runtime-artifact.js';
 import {
   detectPluginConflicts,
@@ -1475,6 +1476,7 @@ export function registerPluginInstallRoutes(
           409,
         );
       }
+      logRefusedPluginChange(logger, 'install', error, deps.packageMcpJournal);
       logger.error('Plugin install failed', { error: errorMessage(error) });
       return c.json({ success: false, error: errorMessage(error) }, 500);
     }

@@ -4410,7 +4410,7 @@ async function installPluginFromSourceUnderContext(
         );
         // An unreadable journal is a conflict, as in captureLocalPluginInstallation.
         if (installed.state === 'unavailable')
-          throw new PluginInstallationConflict();
+          throw new PluginInstallationConflict('record-unavailable');
         if (installed.state !== 'observed') continue;
         const trust = deps.packageMcpJournal.registryAcquisition(
           installed.installation,
