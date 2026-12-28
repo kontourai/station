@@ -61,7 +61,6 @@ export interface HomeWorkItem {
   conversationId?: string;
   kind: 'task' | 'chat' | 'orchestration' | 'remote-session';
   kindLabel:
-    | 'Durable Task'
     | `Task · ${string}`
     | 'Direct chat'
     | 'Session'

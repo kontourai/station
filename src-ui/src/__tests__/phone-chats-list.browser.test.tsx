@@ -738,6 +738,26 @@ test('while choosing, a question and an approval rest where they are; afterwards
       row('task-0').locator('button', { hasText: 'View question' }),
     );
     await expect.poll(() => pressed('task-0')).toBe('true');
+    await picture('both-chosen');
+    // Chosen, both look the same: the whole row has the colour, as wide as the
+    // other's, the box stands at one place, and no menu stands beside them.
+    const looks = (id: string) =>
+      row(id).evaluate((part) => {
+        const { left, width } = part.getBoundingClientRect();
+        const mark = part.querySelector('.inbox-row__selection-mark')!;
+        return {
+          left,
+          width,
+          mark: mark.getBoundingClientRect().left,
+          fill: getComputedStyle(part).backgroundColor,
+          // “Snooze” may open one; a bare ⋯ beside the row may not.
+          menus: part.querySelectorAll('.inbox-row__actions').length,
+        };
+      });
+    const chosenChat = await looks('approval');
+    expect(chosenChat.menus).toBe(0);
+    expect(await looks('task-0')).toEqual(chosenChat);
+    expect(chosenChat.fill).not.toBe((await looks('plain-0')).fill);
     expect(answers).toBe(0);
     expect(await page.evaluate(() => Reflect.get(window, 'opened'))).toEqual(
       [],

@@ -39,7 +39,7 @@ function task(id: string, title: string): HomeWorkItem {
   return {
     id,
     kind: 'task',
-    kindLabel: 'Durable Task',
+    kindLabel: 'Task · To do',
     title,
     projectSlug: 'billing',
     projectLabel: 'Billing platform',

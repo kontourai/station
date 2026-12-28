@@ -271,7 +271,7 @@ describe('Open and Settled conversation responsibility', () => {
       item({
         id: 'task',
         kind: 'task',
-        kindLabel: 'Durable Task',
+        kindLabel: 'Task · To do',
         lifecycleLabel: 'Completed',
       }),
       item({ id: 'running', lifecycleLabel: 'Running' }),
@@ -315,7 +315,7 @@ describe('what each shelf holds, one row per state', () => {
     age = 5 * MINUTES,
     over: Partial<HomeWorkItem> = {},
   ) => item({ id, lifecycleLabel, updatedAt: now - age, ...over });
-  const task = { kind: 'task', kindLabel: 'Durable Task' } as const;
+  const task = { kind: 'task', kindLabel: 'Task · To do' } as const;
   const entries = [
     row('ask', 'Needs attention'),
     row('busy', 'Running'),

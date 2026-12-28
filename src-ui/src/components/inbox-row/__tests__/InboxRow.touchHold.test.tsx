@@ -38,7 +38,7 @@ const task: HomeWorkItem = {
   ...chat,
   id: 'task-1',
   kind: 'task',
-  kindLabel: 'Durable Task',
+  kindLabel: 'Task · To do',
   taskSessionId: 'task-1-session',
 };
 
