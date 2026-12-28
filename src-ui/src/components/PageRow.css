@@ -62,9 +62,11 @@
   );
   inset-block-start: calc(100% - var(--page-row-end, var(--k-space-4)));
 }
-/* It fills the gap; a shadow would only dim the next row's title. */
+/* It fills the gap; a shadow would only dim the next row's title. Two lines of
+   text, which wider letters or a longer message need on a phone, fit it too. */
 .page-row--notice > .attached-notice > .attached-notice__strip[data-tone] {
   box-shadow: none;
+  line-height: 1.2;
 }
 /* The rest of a thumb's height is below, not on the control. */
 .page-row--notice > .attached-notice .button::after {
