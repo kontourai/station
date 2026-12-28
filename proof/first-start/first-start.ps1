@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Installer,[Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][ValidateSet('count','locks','cuts-1','cuts-2','cuts-3','race','history','twice','both','orphan','look')][string]$Part,[switch]$Before,[switch]$NoScan)
+param([Parameter(Mandatory)][string]$Installer,[Parameter(Mandatory)][string]$Out,[Parameter(Mandatory)][ValidateSet('private','count','locks','cuts-1','cuts-2','cuts-3','race','history','twice','both','orphan','look')][string]$Part,[switch]$Before,[switch]$NoScan)
 # Does Station's very first start survive a hard end at any moment, and how often does it start PowerShell? Disposable machine only: it removes
 # every Station Nightly file of this user between tries.
 $ErrorActionPreference='Stop'
@@ -134,6 +134,25 @@ try {
     for($i=0;$i -lt 2;$i++){ Fresh; [IO.File]::WriteAllBytes($genesisLock,[byte[]]@()); (Get-Item $genesisLock -Force).LastWriteTime=(Get-Date).AddSeconds(-255); Start-Process $app.FullName | Out-Null; Outcome 'after a young lock' }
     $rows.Add([ordered]@{ before=[bool]$Before; tries=$script:tries; missing=$script:missing; ready=$script:ready }); Write-Host "list missing in $($script:missing) of $($script:tries), ready in $($script:ready)"
     if($Before){ Expect ($script:missing -gt 0) "without the fix it says so $($script:missing) times of $($script:tries)" } else { Expect ($script:ready -eq $script:tries) "with the fix it is ready $($script:ready) times of $($script:tries)" }
+  }
+  elseif ($Part -eq 'private') {
+    # The preview "Private connection for the Station app": what the real server writes for it, and whose it is.
+    $me=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; $sid=[Security.Principal.SecurityIdentifier]
+    function Whose([string]$path) { if(-not (Test-Path -LiteralPath $path)){ return [ordered]@{ name=(Split-Path $path -Leaf); there=$false } }
+      $item=Get-Item -LiteralPath $path -Force; $acl=if($item.PSIsContainer){[IO.FileSystemAclExtensions]::GetAccessControl([IO.DirectoryInfo]$item)}else{[IO.FileSystemAclExtensions]::GetAccessControl([IO.FileInfo]$item)}
+      $rules=@($acl.GetAccessRules($true,$true,$sid)); $own=$acl.GetOwner($sid).Value -eq $me
+      [ordered]@{ name=$item.Name; there=$true; ownerIsMe=$own; protected=$acl.AreAccessRulesProtected; entries=$rules.Count; onlyMe=[bool](@($rules | Where-Object { $_.IdentityReference.Value -ne $me }).Count -eq 0); mineAlone=[bool]($own -and $acl.AreAccessRulesProtected -and $rules.Count -eq 1 -and $rules[0].IdentityReference.Value -eq $me) } }
+    $station=Join-Path $root 'instances\nightly'; $wanted='security','security\host-identity.crt','security\host-identity.key','runtime','runtime\host-tls.json','runtime\local-grant.secret','runtime\host-enrollment'
+    Fresh; Start-Process $app.FullName | Out-Null; Expect ([bool](WaitReady)) 'a home to begin with'; Start-Sleep 10; StopOurs
+    Expect (Test-Path (Join-Path $station 'config')) 'the home is where this trial looks'
+    [IO.File]::WriteAllText((Join-Path $station 'config\feature-previews.json'),'{"pinned-local-host":{"enabled":true}}')
+    Remove-Item $logs -Recurse -Force -ErrorAction SilentlyContinue; Start-Process $app.FullName | Out-Null; $sec=WaitReady; Expect ([bool]$sec) "with the preview on: ready after $sec s"
+    $c=[Diagnostics.Stopwatch]::StartNew(); while($c.Elapsed.TotalSeconds -lt 40 -and -not (Test-Path (Join-Path $station 'runtime\host-tls.json'))){ Start-Sleep -Milliseconds 300 }; Start-Sleep 5
+    foreach($name in $wanted){ $one=Whose (Join-Path $station $name); $rows.Add($one); Write-Host "note: $($one | ConvertTo-Json -Compress)" }
+    Write-Host "note: also in runtime: $((Get-ChildItem (Join-Path $station 'runtime') -Force -ErrorAction SilentlyContinue).Name -join ', '); in security: $((Get-ChildItem (Join-Path $station 'security') -Force -ErrorAction SilentlyContinue).Name -join ', ')"
+    $file=Join-Path $station 'runtime\host-tls.json'; Expect (Test-Path $file) 'the server wrote the address file'
+    if(Test-Path $file){ $port=(Get-Content $file -Raw | ConvertFrom-Json).tlsPort; Expect ([bool](Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue)) 'and it listens on that port' }
+    Expect ([bool](Whose (Join-Path $station 'runtime')).mineAlone) 'its folder is mine alone'; Expect ([bool](Whose $file).mineAlone) 'the file is mine alone'; Shot 'private'
   }
   elseif ($Part -eq 'history') {
     # Real history whose list is gone: exactly one lock must not turn that into a new start.
