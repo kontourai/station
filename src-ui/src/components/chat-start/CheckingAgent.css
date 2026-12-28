@@ -8,7 +8,7 @@
   animation-delay: 1s;
 }
 .checking-agent > .checking-agent__label {
-  color: var(--k-text-secondary);
+  color: var(--k-text-muted);
   white-space: nowrap;
   opacity: 0;
   animation-name: checking-agent-in;
