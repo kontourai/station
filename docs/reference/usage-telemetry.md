@@ -463,7 +463,7 @@ uses a different endpoint and its own explicit consent.
 The [Worker guide](../../deploy/telemetry-worker/README.md#view-the-dashboards)
 owns dashboard operation. Station owns the receiver and app metrics;
 `kontourai/station-site` owns the landing page and website traffic configuration;
-`kontourai/kontourai-dns` owns the hostnames. Cloudflare account traffic graphs
+Kontour's own infrastructure owns the hostnames. Cloudflare account traffic graphs
 and browser beacons are separate from app telemetry.
 
 ### Sender timing and coverage
