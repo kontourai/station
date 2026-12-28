@@ -9,6 +9,7 @@ import {
 } from '../components/modals/project-form-utils';
 import type { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { userFacingErrorMessage } from '../utils/errorText';
+import { useGitMissing } from './useGitMissing';
 import type { useNewProjectModalState } from './useNewProjectModalState';
 import { useRepositoryAcquisition } from './useRepositoryAcquisition';
 
@@ -35,6 +36,8 @@ interface CloneFailure {
   nothingCreated: boolean;
   /** Try again starts a new clone rather than asking after the old one. */
   startFresh: boolean;
+  /** Whether the address may be what went wrong. */
+  address: boolean;
 }
 
 const COULDNT_CLONE = "Station couldn't clone this repository.";
@@ -109,6 +112,7 @@ export function useNewProjectClone({
     onRestoreSource: restoreSource,
     newProject: true,
   });
+  const gitMissing = useGitMissing(scope.apiBase, active);
   const { clear, record, restored, cancel: cancelMutation } = acquisition;
   const [stopRequested, setStopRequested] = useState(false);
   const [notice, setNotice] = useState('');
@@ -228,6 +232,10 @@ export function useNewProjectClone({
     if (failedRecord && !failedRecord.interrupted)
       return {
         title: COULDNT_CLONE,
+        ...(failedRecord.cause === 'git-missing'
+          ? { reason: "Git isn't installed on the Station computer." }
+          : {}),
+        address: failedRecord.cause !== 'git-missing',
         details: [
           `Operation ${failedRecord.request.requestId}`,
           failedRecord.error ?? '',
@@ -239,6 +247,7 @@ export function useNewProjectClone({
       return {
         title: COULDNT_CLONE,
         reason: acquisition.sourceFailure,
+        address: true,
         details: [],
         nothingCreated: true,
         startFresh: true,
@@ -248,6 +257,7 @@ export function useNewProjectClone({
         ? {
             title: COULDNT_CLONE,
             reason: 'Station has no record of this clone.',
+            address: false,
             details: [`Operation ${acquisition.requestId}`],
             nothingCreated: true,
             startFresh: true,
@@ -255,6 +265,7 @@ export function useNewProjectClone({
         : {
             title: "Station couldn't confirm the clone started.",
             reason: userFacingErrorMessage(acquisition.acquire.error),
+            address: false,
             details: [`Operation ${acquisition.requestId}`],
             nothingCreated: false,
             startFresh: false,
@@ -432,6 +443,8 @@ export function useNewProjectClone({
     cloning,
     create,
     failure,
+    /** No Git on the Station computer: said before a clone is tried. */
+    gitMissing,
     interrupted,
     notice,
     recovering,

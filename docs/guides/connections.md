@@ -2416,13 +2416,21 @@ operator. URLs containing HTTPS user information, passwords, query strings or
 fragments are refused. An absolute local mirror path is also supported, except
 for a repository added to an existing Project: the Project names it by an
 address other Stations can reach, so a path is refused before it is copied.
-If Station refuses the source or the clone fails, the form stays open beside
-the URL with **Try again**, **Use a folder instead** (only where a folder can be
-chosen) and **Details** (the operation id and the server's record), and the
-footer says nothing was created once the Station has confirmed it. A refusal
-(HTTP 400) carries its own plain sentence. A clone that failed is recorded with
-one fixed sentence that cannot say why, so the form reads "Station couldn't clone
-this repository." and does not guess. A request the Station never answered is
+Without Git on the Station computer, choosing **Clone from Git** says "Git isn't
+installed on" that Station, with **Use a folder** where a folder can be chosen,
+and **Add a repository** says the same. Station looks again every five seconds,
+so the form comes back once Git is there. On a Mac without Apple's developer
+tools it never starts `/usr/bin/git`, which would open Apple's install window.
+
+If Station refuses the source or the clone fails, the form stays open and the
+reason stands beside the URL, with **Use a folder instead** (only where a folder
+can be chosen) and **Details** (the operation id and the server's record).
+**Try again** is the form's own button, and the footer says nothing was created
+once the Station has confirmed it. A refusal (HTTP 400) carries its own plain
+sentence. A clone that failed is recorded with one fixed sentence, so the form
+reads "Station couldn't clone this repository." and asks to check the address
+and whether the Station's computer can open it. Only a clone that failed because
+Git is missing is recorded with that cause. A request the Station never answered is
 not called nothing-created: Try again asks the same operation again, and an
 operation the Station has no record of starts a fresh attempt.
 Two git operations keep the account's own configuration, because they are the only
