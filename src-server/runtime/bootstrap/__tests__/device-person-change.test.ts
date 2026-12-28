@@ -25,6 +25,8 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
+import { TerminalGateway } from '../../../services/terminal/terminal-gateway.js';
+import { TerminalSessionRefusal } from '../../../services/terminal/terminal-sessions.js';
 import { StationRuntime } from '../station-runtime.js';
 import {
   DIRECT_LISTENER_LINK,
@@ -401,88 +403,134 @@ describe('what is open to a device ends when somebody else signs in there', () =
     90_000,
   );
 
-  test('an open terminal shows nothing more, takes no typing and opens no other; what runs in it goes on', async () => {
-    const phone = await terminal('phone');
-    const attached = await phone.ask({ ...shell(), channel: 1 });
-    expect(attached).toMatchObject({ type: 'attached', readOnly: false });
-    const terminalId = attached.terminalId as string;
-    phone.type(
-      1,
-      1,
-      'i=0; while :; do i=$((i+1)); echo tick-$i; sleep 0.2; done\n',
-    );
-    await vi.waitFor(() => expect(phone.shown()).toContain('tick-3'), SOON);
-    const tablet = await terminal('tablet');
-    expect(
-      await tablet.ask({
-        type: 'attach',
-        channel: 1,
-        projectId,
-        bindingKey: 'project',
-        terminalId,
-      }),
-    ).toMatchObject({ type: 'attached' });
-    await vi.waitFor(() => expect(tablet.shown()).toContain('tick-3'), SOON);
-
-    const early = await call('POST', TERMINAL_TICKET_PATH, headersOf('phone'));
-    const cookie = await signIn('phone');
-    // A ticket the owner fetched a moment before opens no connection.
-    const { ticket } = (JSON.parse(early.text) as { data: { ticket: string } })
-      .data;
-    const late = new WebSocket(
-      `${base.replace('http', 'ws')}${TERMINAL_SOCKET_PATH}`,
-      [TERMINAL_SOCKET_PROTOCOL, `${TERMINAL_TICKET_PROTOCOL_PREFIX}${ticket}`],
-    );
-    open.push(() => late.terminate());
-    expect(
-      await new Promise((resolve) => {
-        late.once('open', () => resolve('opened'));
-        late.once('error', (error) => resolve(error.message));
-      }),
-    ).toContain('401');
-    // Everything is refused at once, with nothing typed in between.
-    expect(await phone.ask({ ...shell(), channel: 2 })).toMatchObject({
-      type: 'error',
-      code: 'terminal-refused',
-    });
-    // The open one says so by itself, and what it showed stays as it was.
-    await vi.waitFor(
-      () =>
-        expect(phone.said).toContainEqual({
-          type: 'error',
+  test.each(['channel', 'socket'] as const)(
+    'an open terminal stops showing output and taking input while the command continues (%s first)',
+    async (first) => {
+      const phone = await terminal('phone');
+      const attached = await phone.ask({ ...shell(), channel: 1 });
+      expect(attached).toMatchObject({ type: 'attached', readOnly: false });
+      const terminalId = attached.terminalId as string;
+      phone.type(
+        1,
+        1,
+        'i=0; while :; do i=$((i+1)); echo tick-$i; sleep 0.2; done\n',
+      );
+      await vi.waitFor(() => expect(phone.shown()).toContain('tick-3'), SOON);
+      const tablet = await terminal('tablet');
+      expect(
+        await tablet.ask({
+          type: 'attach',
           channel: 1,
-          code: 'terminal-refused',
+          projectId,
+          bindingKey: 'project',
+          terminalId,
         }),
-      SOON,
-    );
-    const last = phone.shown();
-    phone.type(1, 2, '\u0003');
+      ).toMatchObject({ type: 'attached' });
+      await vi.waitFor(() => expect(tablet.shown()).toContain('tick-3'), SOON);
 
-    // The command goes on, and the owner sees it on the other device.
-    const ticks = (text: string) => text.split('tick-').length;
-    const had = ticks(tablet.shown());
-    await vi.waitFor(
-      () => expect(ticks(tablet.shown())).toBeGreaterThan(had + 10),
-      SOON,
-    );
-    expect(phone.shown()).toBe(last);
-    // The connection itself closes at its next heartbeat, for good.
-    expect(await phone.closed).toBe(1008);
+      const early = await call(
+        'POST',
+        TERMINAL_TICKET_PATH,
+        headersOf('phone'),
+      );
+      // The socket heartbeat and the channel's next read race. Hold the
+      // heartbeat until the second open has answered. For socket-first, delay
+      // only delivery of a failed read. Successful output is never held back.
+      const heartbeat = vi
+        .spyOn(TerminalGateway.prototype as unknown as { ping(): void }, 'ping')
+        .mockImplementation(() => {});
+      const sessions = runtime['scopedTerminals'].sessions!;
+      const read = sessions.read.bind(sessions);
+      let delayedRefusal = false;
+      const reads = vi
+        .spyOn(sessions, 'read')
+        .mockImplementation(async (...args) => {
+          try {
+            return await read(...args);
+          } catch (error) {
+            if (first === 'socket' && error instanceof TerminalSessionRefusal) {
+              delayedRefusal = true;
+              await phone.closed;
+            }
+            throw error;
+          }
+        });
+      try {
+        const cookie = await signIn('phone');
+        const last = phone.shown();
+        // A ticket the owner fetched a moment before opens no connection.
+        const { ticket } = (
+          JSON.parse(early.text) as { data: { ticket: string } }
+        ).data;
+        const late = new WebSocket(
+          `${base.replace('http', 'ws')}${TERMINAL_SOCKET_PATH}`,
+          [
+            TERMINAL_SOCKET_PROTOCOL,
+            `${TERMINAL_TICKET_PROTOCOL_PREFIX}${ticket}`,
+          ],
+        );
+        open.push(() => late.terminate());
+        expect(
+          await new Promise((resolve) => {
+            late.once('open', () => resolve('opened'));
+            late.once('error', (error) => resolve(error.message));
+          }),
+        ).toContain('401');
+        // Everything is refused at once, with nothing typed in between.
+        expect(await phone.ask({ ...shell(), channel: 2 })).toMatchObject({
+          type: 'error',
+          code: 'terminal-refused',
+        });
+        const refusal = { type: 'error', channel: 1, code: 'terminal-refused' };
+        const errors = () =>
+          phone.said.filter(
+            (entry) => entry.channel === 1 && entry.type === 'error',
+          );
+        if (first === 'channel') {
+          await vi.waitFor(() => expect(errors()).toEqual([refusal]), SOON);
+        } else {
+          await vi.waitFor(() => expect(delayedRefusal).toBe(true), SOON);
+          expect(errors()).toEqual([]);
+        }
+        // Try to interrupt the command while the socket is still open, even
+        // when the channel hasn't yet received its own refusal.
+        const afterInput = [...errors(), refusal];
+        phone.type(1, 2, '\u0003');
+        await vi.waitFor(() => expect(errors()).toEqual(afterInput), SOON);
 
-    await signOut('phone', cookie);
-    const again = await terminal('phone');
-    expect(
-      await again.ask({
-        type: 'attach',
-        channel: 1,
-        projectId,
-        bindingKey: 'project',
-        terminalId,
-      }),
-    ).toMatchObject({ type: 'attached', readOnly: false });
-    again.type(1, 1, '\u0003');
-    await again.ask({ type: 'close', channel: 1 });
-  }, 120_000);
+        // The command goes on, and the owner sees it on the other device.
+        const ticks = (text: string) => text.split('tick-').length;
+        const had = ticks(tablet.shown());
+        await vi.waitFor(
+          () => expect(ticks(tablet.shown())).toBeGreaterThan(had + 10),
+          SOON,
+        );
+        expect(phone.shown()).toBe(last);
+        heartbeat.mockRestore();
+        expect(await phone.closed).toBe(1008);
+        expect(errors()).toEqual(afterInput);
+        expect(phone.shown()).toBe(last);
+
+        await signOut('phone', cookie);
+        const again = await terminal('phone');
+        expect(
+          await again.ask({
+            type: 'attach',
+            channel: 1,
+            projectId,
+            bindingKey: 'project',
+            terminalId,
+          }),
+        ).toMatchObject({ type: 'attached', readOnly: false });
+        again.type(1, 1, '\u0003');
+        await again.ask({ type: 'close', channel: 1 });
+      } finally {
+        reads.mockRestore();
+        heartbeat.mockRestore();
+      }
+    },
+    120_000,
+  );
 
   test('somebody signed in on the owner’s phone gets no new terminal ticket and none of the owner’s device views', async () => {
     // Before the sign-in the phone is the owner's: it gets a ticket, and the
