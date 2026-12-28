@@ -1,20 +1,28 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { copyToClipboard } from '../../lib/clipboard';
 import type { UnsentChannelMessage } from '../../lib/unsentChannelMessages';
 import { Button } from '../Button';
 import { useUnsentChannelMessages } from './useUnsentChannelMessages';
 import './UnsentChannelNotes.css';
 
+function NotSent({ why }: { why: string }) {
+  return (
+    <>
+      <b>Not sent</b> · {why}
+    </>
+  );
+}
+
 /** Why a channel message is still its author's to decide about. */
 export function unsentReason(
   { refused }: UnsentChannelMessage,
   mayWrite: boolean,
-): string {
+): ReactNode {
   // An archived channel takes nothing either, whatever became of the send.
   if (!mayWrite || refused === 'access')
-    return 'Not sent. You can’t write here any more.';
-  if (refused === 'other') return 'Not sent. Station didn’t accept it.';
-  return 'Send not confirmed.';
+    return <NotSent why="You can’t write here any more" />;
+  if (refused === 'other') return <NotSent why="Station didn’t accept it" />;
+  return 'Send not confirmed';
 }
 
 export function CopyWords({ text }: { text: string }) {

@@ -3172,6 +3172,43 @@ const inbox: KernelConformanceCase[] = [
       }),
   },
   {
+    name: 'inbox: listRefused returns every refused entry of every inbox, until it is submitted again or cancelled',
+    areas: ['inbox'],
+    run: (harness) =>
+      withSession(harness, async (session) => {
+        for (const inboxId of ['z', 'a'])
+          for (const key of ['one', 'two']) {
+            await session.run(submit(`${inboxId}-${key}`, { inboxId }));
+            await session.run(claimNext('s', inboxId));
+            await session.run({
+              ...settle(`${inboxId}-${key}`, 'refused'),
+              inboxId,
+            });
+          }
+        await session.run(submit('waiting', { inboxId: 'a' }));
+        const refused = async () => {
+          const listed = await session.run({ type: 'inbox.listRefused' });
+          return listed.kind === 'entries'
+            ? listed.entries.map((entry) => `${entry.inboxId}/${entry.key}`)
+            : [];
+        };
+        assert.deepEqual(await refused(), [
+          'a/a-one',
+          'a/a-two',
+          'z/z-one',
+          'z/z-two',
+        ]);
+        await session.run(submit('a-one', { inboxId: 'a' }));
+        await session.run({
+          type: 'inbox.cancel',
+          inboxId: 'z',
+          key: 'z-two',
+          now: 4,
+        });
+        assert.deepEqual(await refused(), ['a/a-two', 'z/z-one']);
+      }),
+  },
+  {
     name: 'inbox: only an unconfirmed entry is resolved, to placed or back to the queue',
     areas: ['inbox'],
     run: (harness) =>

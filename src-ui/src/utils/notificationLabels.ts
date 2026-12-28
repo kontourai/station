@@ -41,6 +41,8 @@ const NOTIFICATION_LABELS: Readonly<Record<string, string>> = {
   'task-question': SESSION_STATUS_WORDS.answer,
   'follow-up-due': 'Follow-up due',
   notice: 'Notice',
+  // A message the reader wrote that did not get to its agent.
+  'message-delivery': 'Not sent',
   // The attention kind and the notification category for the same fact:
   // pull request feedback paused, or its chat's agent stopped with it
   // waiting.

@@ -2,6 +2,7 @@
 import type { ConversationDeletionPreview } from '@kontourai/station-contracts/orchestration';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { chatDraftsStore } from '../../../contexts/chat-drafts-store';
 import { ChatDeleteConfirm } from '../ChatDeleteConfirm';
 import { describeChatDeletion } from '../chat-deletion-lines';
 
@@ -260,6 +261,19 @@ describe('the question', () => {
       ['claude:2'],
       ['claude:3'],
     ]);
+  });
+
+  it('takes the unsent text with it, and keeps it when nothing was deleted', async () => {
+    chatDraftsStore.set('claude:1', 'Half a thought');
+    remove.mockRejectedValueOnce(new Error('This chat is working.'));
+    remove.mockResolvedValue({ outcome: 'finishing' });
+    render(ask());
+    fireEvent.click(button('Delete chat'));
+    await screen.findByRole('alert');
+    expect(chatDraftsStore.get('claude:1')).toBe('Half a thought');
+    fireEvent.click(button('Delete chat'));
+    await waitFor(() => expect(onDeleted).toHaveBeenCalled());
+    expect(chatDraftsStore.get('claude:1')).toBe('');
   });
 
   it('stays open with the reason when it fails', async () => {

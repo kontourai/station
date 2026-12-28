@@ -2838,6 +2838,140 @@ function chatDetailsCasesScreens(): Screen[] {
 }
 
 /**
+ * The list of waiting messages: one that was not sent, with what its person can
+ * do, above two that go by themselves; and only waiting ones. At 390 and 1440
+ * in both themes, opened from the message box.
+ */
+function waitingMessagesScreens(): Screen[] {
+  const at = '2026-12-27T10:00:00.000Z';
+  const entry = (
+    clientTurnId: string,
+    message: string,
+    more: Record<string, unknown>,
+  ) => ({
+    conversationId: INVENTORY_CONVERSATION,
+    clientTurnId,
+    kind: 'follow-up',
+    state: 'queued',
+    message,
+    ownedByCaller: true,
+    createdAt: at,
+    updatedAt: at,
+    ...more,
+  });
+  const waiting = [
+    entry('waits-1', 'Mark the days with a spring tide.', { position: 1 }),
+    entry('waits-2', 'Write a short note for the Friday crew.', {
+      position: 2,
+    }),
+  ];
+  const unsent = entry(
+    'unsent',
+    'If high water moves past seven, keep the first sailing as it is and move the second one back by half an hour.',
+    {
+      state: 'refused',
+      canResend: true,
+      reasonCode: 'start_retry_limit',
+      reason: 'Station couldn’t start the reply.',
+    },
+  );
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      (['unsent', 'waiting'] as const).map((kind): Screen => {
+        let cleanups: (() => Promise<void>)[] = [];
+        const device = viewport === MOBILE ? 'mobile' : 'desktop';
+        return {
+          name: `chat-waiting-messages-${kind}-${theme}-${device}`,
+          title: `Waiting messages — ${kind}, ${theme} (${device})`,
+          path: `/?dock=open&chat=${INVENTORY_CONVERSATION}`,
+          viewport,
+          expectedTheme: theme,
+          beforeGoto: async (page) => {
+            await clearDockGalleryStorage(page);
+            await seedActiveChatSession(page, {
+              conversationId: INVENTORY_CONVERSATION,
+              agentSlug: 'demo-agent',
+              title: 'Ferry times',
+            });
+            await mockRuntimeConversation(page, {
+              id: INVENTORY_CONVERSATION,
+              agentSlug: 'demo-agent',
+              title: 'Ferry times',
+              provider: 'claude',
+              model: 'test-model',
+              canContinue: true,
+              turns: () =>
+                buildLongSessionTurns({
+                  threadId: INVENTORY_CONVERSATION,
+                  provider: 'claude',
+                  turnCount: 1,
+                  replyText: () => 'High water is at 18:40.',
+                }),
+            });
+            cleanups = [
+              await withRoute(
+                page,
+                '**/api/orchestration/sessions/read-model',
+                orchestrationSessionFixture({
+                  threadId: INVENTORY_CONVERSATION,
+                }),
+              ),
+              await withRoute(
+                page,
+                `**/api/orchestration/conversations/${INVENTORY_CONVERSATION}/inbox`,
+                (route) =>
+                  route.request().method() === 'GET'
+                    ? route.fulfill({
+                        json: {
+                          success: true,
+                          data: {
+                            queueControls: true,
+                            entries:
+                              kind === 'unsent'
+                                ? [unsent, ...waiting]
+                                : waiting,
+                          },
+                        },
+                      })
+                    : rejectUnexpectedFixtureRequest(route),
+              ),
+            ];
+          },
+          afterGoto: async (page) => {
+            await applyScreenTheme(page, theme);
+            await expect(
+              page.getByText('High water is at 18:40.', { exact: true }),
+            ).toBeVisible({ timeout: 20_000 });
+            await page
+              .getByRole('button', {
+                name:
+                  kind === 'unsent' ? '1 not sent, 2 waiting' : 'Waiting · 2',
+              })
+              .click();
+            const list = page.getByRole('dialog', { name: 'Waiting messages' });
+            await expect(
+              list.getByText('Mark the days with a spring tide.'),
+            ).toBeVisible();
+            for (const name of ['Send now', 'Discard']) {
+              const action = list.getByRole('button', { name, exact: true });
+              if (kind === 'waiting') {
+                await expect(action).toHaveCount(0);
+                continue;
+              }
+              await expect(action).toBeVisible();
+              if (viewport === MOBILE) await expectTouchTarget(action, name);
+            }
+          },
+          cleanup: async () => {
+            await runCleanups(cleanups.splice(0));
+          },
+        };
+      }),
+    ),
+  );
+}
+
+/**
  * The Station menu with a desktop's worth of saved Stations: the active one,
  * two that answer and two whose connections are refused, at 390 and 1440 in
  * both themes. Every extra Station is routed here. The menu calls a Station
@@ -5568,14 +5702,14 @@ function roomConversationScreens(): Screen[] {
               await composer.fill('Can we move the review to 4pm?');
               await roomRegion.getByRole('button', { name: /^Send/ }).click();
               await expect(
-                roomRegion.getByRole('button', { name: /Retry/ }),
+                roomRegion.getByRole('button', { name: 'Send now' }),
               ).toBeVisible();
               if (viewport.width === MOBILE.width) {
                 await expectTouchTarget(
                   roomRegion.getByRole('button', {
-                    name: 'Retry same message',
+                    name: 'Send now',
                   }),
-                  'Retry',
+                  'Send now',
                 );
                 await expectTouchTarget(
                   roomRegion.getByRole('button', { name: 'Discard' }),
@@ -12370,6 +12504,7 @@ const SCREENS: Screen[] = [
   })(),
   ...inventoryDrilldownScreens(),
   ...chatDetailsCasesScreens(),
+  ...waitingMessagesScreens(),
   ...childChatScreens(),
   ...agentsSheetScreens(),
   ...stationSwitcherScreens(),

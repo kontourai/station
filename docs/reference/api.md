@@ -3103,7 +3103,13 @@ binding, Task incarnation and current caller at the provider effect. A room
 reply cannot select another environment/model or replace its Session.
 An unavailable brief is a pre-invocation `409` with
 `code: task_room_context_unavailable`; it can be retried or explicitly omitted.
-Unknown execution errors must not be retried automatically.
+The same request with the same `operationId` can be sent again when no answer
+came, also after Station restarted: one turn starts and one room line is posted.
+`409` names what else a repeat can meet: `client_turn_in_flight`,
+`provider_session_starting` or `turn_start_busy` while something has not finished,
+and `client_turn_input_conflict` when that `operationId` was taken in with other
+text, for example because the attached brief changed. Never retry an unknown
+execution error under a new `operationId` automatically.
 
 `PATCH /api/tasks/:taskId/title` accepts `{title, expectedCreatedAt}` (1–512
 trimmed characters), refusing another Task incarnation. The existing status

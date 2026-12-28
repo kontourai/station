@@ -357,10 +357,62 @@ focusing it does not zoom the page. A 390px phone keeps the two choices on one
 line; at 360px the Station takes a line and the workspace choice shares the
 next with the folder.
 
+Enter or Start counts from the moment the box is there. While Station is away
+or still reads its Agents, models or Projects, the press is kept with the
+message ([useKeptStart](../../src-ui/src/components/chat-start/useKeptStart.ts))
+and carried out once, as soon as it can be:
+
+- The button says Starting…. After a second it is a greyed **Start** of its
+  usual width, and the box's last line says **Starts when Station is ready**,
+  with **Cancel**, in place of where the chat runs. A device without a network
+  says that it is the one offline. Nothing on the page moves. A read that fails
+  meanwhile is made again.
+- Another text, a press on any other choice in the box, Cancel or another
+  Station ends the wait. The message stays an ordinary draft.
+- If it turns out that this cannot start, the box says so. It starts only with
+  the Agent the box named at the press: is that one gone or signed out, the box
+  says which, and no other Agent gets the message. After ten minutes by
+  the clock, or a reload, it says **Not started. Your message is kept.** with
+  **Start now**. Files do not outlive a reload, so the box first names the ones
+  that are gone; **Start without it** goes on without them. Each window starts
+  only its own message: another one takes a message over only when no window
+  answers for it any more.
+- Leaving the page does not end the wait. The chat then starts in the
+  background ([WaitingStarts](../../src-ui/src/components/home/WaitingStarts.tsx)):
+  it appears in the list and a notice names it, and the page, the dock and the
+  open chat stay as they are. The same holds when another chat was opened over
+  Home meanwhile. Back on the page before that, the box still waits, with
+  Cancel. If it could not start, a notice leads back to the message.
+
+What is typed on Home, on a Project's page or in New chat survives a reload, a
+crash and an update of Station
+([useKeptText](../../src-ui/src/hooks/useKeptText.ts)). It is simply there again,
+with its Project, Agent, model and permission, for the same person on the same
+Station only ([textOwner](../../src-ui/src/lib/text-owner.ts)). Each Project's page and each tab has its own text. New
+chat finds one written for no Project on a Project's page, too, and starts it
+without a Project. A tab that is
+loaded again gets its own back. Any other window gets only the last text written
+in that place, within a day and only once no open window has it; older ones never
+follow it. The text goes when the chat has started or it is deleted, and in any
+case after a week. Files do not outlive the page: the
+box names the ones that are gone, and does not start without them unasked. A
+permission that is not allowed any more falls back to the usual approvals, and
+the box says so. Without a confirmed sign-in nothing is written down.
+
+No saved text is shortened: not here, not in a chat's own message box, not in
+**Saved drafts**. If the device's storage has no room for one, the box says that a
+reload would lose it, and every other saved text stays as it was. It leads to
+**Saved drafts**, where each one can be deleted; then the text is stored by itself.
+
+Unsent texts in chats and saved drafts belong to the person who wrote them, too.
+An unsent text goes with its chat when that is deleted on this device. A chat that
+is merely not listed or not found keeps it: it may only be out of reach.
+
 What is typed between Start and the new chat's message box goes into that box
 ([typing-ahead](../../src-ui/src/lib/typing-ahead.ts)): an unseen field holds the
 focus meanwhile, so a phone's keyboard stays open. If the chat does not start,
-the text returns behind the message in the start composer.
+the text returns behind the message in the start composer. So it does after a
+second of waiting, which makes the message an ordinary draft again.
 
 The start box, the reply composer's capsule and the Project Room composer's
 frame are one composer frame. Its border, corner radius (`--radius-xl`, which
@@ -586,15 +638,9 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   else the chat composer. After Start the new chat's composer takes focus and
   regains it across its loading disables until the chat is writable, unless
   the person moves focus or clicks away (a window switch does not count).
-- **Start on Home or a Project during an outage**: nothing starts. The text
-  stays in the field, and the box's last line says so in place of where the
-  chat runs: **Station is offline. Your message is kept.**, or **You're offline.
-  Your message is kept.** without a network. **Try again** asks for the Station
-  once more and starts the message if it answers; a second failure says how
-  often it was tried. A Station that returns by itself only changes the line to
-  **Connected again. You can press Start.** Typing puts it away. Nothing else
-  on the page moves
-  ([useKeptStart](../../src-ui/src/components/home/useKeptStart.ts)). A message
+- **Start on Home or a Project during an outage**: the message stays in its
+  field and starts by itself once the Station is back, as any Start pressed
+  before Station is ready does (above). A message
   sent in an open chat waits there as **Sends when connected**.
 
 The Project page opens on Overview and keeps its shared Project Room separate
@@ -1483,8 +1529,8 @@ announces the received fact. Exceptions keep one short line with their action,
 folded open in place (grid rows `0fr` to `1fr`, so neighbours do not jump):
 "Sends when connected", "No answer yet. Resends only if it never arrived.",
 "Waits for the unsent message above", "Waits for its own Station", "Queued.
-Sends after this reply.", "Not sent" with Retry and Edit (Discard is in the
-bubble's ⋯ menu), "May have reached the agent" with Check if it arrived, and
+Sends after this reply.", "Not sent" with Send now and Discard (Edit is in
+the bubble's ⋯ menu), "May have reached the agent" with Check if it arrived, and
 "Not confirmed" for this window's send with no answer. While Station still
 tries or looks by itself, the line has no button: copy, edit and Discard… are in
 its ⋯ menu, and nothing else in the chat repeats the line. The outline stays solid

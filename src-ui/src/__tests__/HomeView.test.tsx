@@ -10,6 +10,7 @@ import {
 } from '@tanstack/react-query';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   renderHook,
@@ -24,11 +25,13 @@ import {
   beforeEach,
   describe,
   expect,
+  onTestFinished,
   test,
   vi,
 } from 'vitest';
 import { RequiredSlotRecoveryKernel } from '../app-shell/RequiredSlotRenderRecovery';
 import { foundEnginesLede } from '../components/home/found-engines';
+import WaitingStarts from '../components/home/WaitingStarts';
 import { navigationStore } from '../contexts/navigation-store';
 import { openChatsStore } from '../contexts/open-chats-store';
 import { publishStationReachability } from '../hooks/useOwnFailure';
@@ -36,6 +39,13 @@ import {
   resetStartChoicesForTests,
   seedHomeStartProjectForTests,
 } from '../hooks/useStartSelection';
+import {
+  type BackgroundStart,
+  onBackgroundStart,
+} from '../lib/background-start';
+import { closeWindowForTests } from '../lib/kept-text';
+import type { NewChatIntent } from '../lib/newChatIntent';
+import { resetWaitingStartsForTests } from '../lib/waiting-start';
 import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
 import * as homeLanes from '../views/home/useHomeWorkLanes';
 import { peerRecordSummary } from './fixtures/peer-delegation-record';
@@ -871,88 +881,184 @@ describe('HomeView', () => {
     expect(onNavigate).toHaveBeenCalledWith({ type: 'project-new' });
   });
 
-  describe('while the Station cannot be reached', () => {
-    const KEPT = 'Station is offline. Your message is kept.';
-    const opened = vi.fn((event: Event) => event.preventDefault());
+  describe('Start while the Station cannot be reached', () => {
+    const WAITS = 'Starts when Station is ready';
+    const KEPT = 'Not started. Your message is kept.';
+    const MESSAGE = 'Help me plan my day';
+    const MINUTE = 60_000;
+    let started: Array<Partial<NewChatIntent & BackgroundStart>> = [];
+    let warm = false;
     const recheck = vi.fn();
-    beforeEach(() => {
-      opened.mockClear();
+    const opened = (event: Event) => {
+      event.preventDefault();
+      started.push((event as CustomEvent<NewChatIntent>).detail);
+    };
+    beforeEach(async () => {
+      started = [];
       recheck.mockClear();
+      if (!warm) {
+        // What says it and goes on is loaded after the first view, once.
+        await renderHomeView({ onNavigate: vi.fn() });
+        act(() => publishStationReachability(false));
+        fireEvent.change(box(), { target: { value: MESSAGE } });
+        fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+        await screen.findByText(WAITS, undefined, { timeout: 15_000 });
+        cleanup();
+        act(() => publishStationReachability(true));
+        resetWaitingStartsForTests();
+        closeWindowForTests();
+        warm = true;
+      }
+      vi.useFakeTimers({ shouldAdvanceTime: true });
       window.addEventListener('station:open-new-chat', opened);
-    });
+    }, 20_000);
     afterEach(() => {
+      // A Start that still waits must not go on into the next test.
+      cleanup();
+      vi.useRealTimers();
       window.removeEventListener('station:open-new-chat', opened);
       act(() => publishStationReachability(true));
     });
-    const press = async () => {
-      await renderHomeView({ onNavigate: vi.fn() });
-      act(() => publishStationReachability(false, recheck));
-      const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
+    const box = () =>
+      screen.getByRole<HTMLTextAreaElement>('textbox', {
         name: 'What would you like done?',
       });
-      fireEvent.change(field, { target: { value: 'Help me plan my day' } });
-      expect(screen.queryByText(KEPT)).toBeNull();
+    const pass = (ms: number) =>
+      act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+    const back = () => act(() => publishStationReachability(true, recheck));
+    const press = async () => {
+      const page = await renderHomeView({ onNavigate: vi.fn() });
+      act(() => publishStationReachability(false, recheck));
+      fireEvent.change(box(), { target: { value: MESSAGE } });
       fireEvent.click(screen.getByRole('button', { name: 'Start' }));
-      return field;
+      return page;
     };
 
-    test('Start keeps the message, says so once and asks for the Station again', async () => {
-      const field = await press();
-      expect(recheck).toHaveBeenCalledTimes(1);
-      expect(opened).not.toHaveBeenCalled();
-      expect(field.value).toBe('Help me plan my day');
-      expect(screen.getAllByText(KEPT)).toHaveLength(1);
-    });
-
-    test('says how often it failed, and that the Station is back without sending', async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
-      try {
-        const field = await press();
-        act(() => void vi.advanceTimersByTime(3_000));
-        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-        expect(recheck).toHaveBeenCalledTimes(2);
-        act(() => void vi.advanceTimersByTime(3_000));
-        expect(screen.getByText('Tried 2 times.')).toBeTruthy();
-
-        act(() => publishStationReachability(true));
-        expect(
-          screen.getByText('Connected again. You can press Start.'),
-        ).toBeTruthy();
-        expect(screen.queryByText(KEPT)).toBeNull();
-        expect(field.value).toBe('Help me plan my day');
-        expect(opened).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByRole('button', { name: 'Start' }));
-        expect(opened).toHaveBeenCalledTimes(1);
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    test('starts the message once when the Station answers the press', async () => {
+    test('it starts by itself, once, when the Station is back after a minute', async () => {
       await press();
-      act(() => publishStationReachability(true));
-      expect(opened).toHaveBeenCalledTimes(1);
-      expect(screen.queryByText(KEPT)).toBeNull();
+      expect(recheck).toHaveBeenCalledTimes(1);
+      await pass(MINUTE);
+      expect(started).toHaveLength(0);
+      expect(screen.getAllByText(WAITS)).toHaveLength(1);
+      expect(box().value).toBe(MESSAGE);
+      back();
+      await pass(MINUTE);
+      expect(started).toHaveLength(1);
+      expect(started[0]?.initialPrompt).toBe(MESSAGE);
+      act(() => started[0]?.onClosed?.('started'));
+      expect(box().value).toBe('');
+      // The next outage has nothing left to start.
+      act(() => publishStationReachability(false, recheck));
+      back();
+      await pass(MINUTE);
+      expect(started).toHaveLength(1);
     });
 
-    test('typing puts the notice away', async () => {
-      const field = await press();
-      fireEvent.change(field, { target: { value: 'Something else' } });
-      expect(screen.queryByText(KEPT)).toBeNull();
-      act(() => publishStationReachability(true));
-      expect(opened).not.toHaveBeenCalled();
+    test('presses during the outage and right after it make one chat', async () => {
+      await press();
+      const form = screen.getByRole('form', { name: 'Start work' });
+      fireEvent.submit(form);
+      await pass(2_000);
+      fireEvent.keyDown(box(), { key: 'Enter', metaKey: true });
+      back();
+      fireEvent.submit(form);
+      fireEvent.keyDown(box(), { key: 'Enter', metaKey: true });
+      await pass(MINUTE);
+      expect(started).toHaveLength(1);
     });
 
-    test('says that this device is offline when it has no network', async () => {
+    test.each([
+      [
+        'another text',
+        () => fireEvent.change(box(), { target: { value: 'Something else' } }),
+      ],
+      [
+        'Cancel',
+        () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' })),
+      ],
+    ])('%s ends the waiting', async (_name, stop) => {
+      await press();
+      await pass(2_000);
+      stop();
+      expect(screen.queryByText(WAITS)).toBeNull();
+      expect(box().value).not.toBe('');
+      back();
+      await pass(MINUTE);
+      expect(started).toHaveLength(0);
+    });
+
+    test('left for another page, it starts there without a move, once', async () => {
+      const client = new QueryClient();
+      const app = (home: boolean) => (
+        <QueryClientProvider client={client}>
+          {home ? (
+            <HomeView continuation={null} onNavigate={vi.fn()} />
+          ) : (
+            <h1>Tasks</h1>
+          )}
+          <WaitingStarts />
+        </QueryClientProvider>
+      );
+      onTestFinished(onBackgroundStart((detail) => void started.push(detail)));
+      const view = render(app(true));
+      await settleBoard();
+      act(() => publishStationReachability(false, recheck));
+      fireEvent.change(box(), { target: { value: MESSAGE } });
+      fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+      view.rerender(app(false));
+      await pass(MINUTE);
+      expect(started).toHaveLength(0);
+      back();
+      // Its code is loaded now, in real time.
+      await vi.waitFor(() => expect(started).toHaveLength(1), 10_000);
+      await pass(MINUTE);
+      expect(started).toHaveLength(1);
+      expect(started[0]?.start?.selection.initialMessage).toBe(MESSAGE);
+      expect(started[0]?.startWithDefault).toBeUndefined();
+      expect(screen.getByRole('heading', { name: 'Tasks' })).toBeTruthy();
+    });
+
+    test.each([
+      ['5 seconds before', -5_000, 1],
+      ['just before', -100, 1],
+      ['in the same moment', 0, 0],
+      ['just after', 100, 0],
+    ])(
+      'back %s the end of the ten minutes starts it once or not at all',
+      async (_when, offset, times) => {
+        await press();
+        await pass(10 * MINUTE + offset);
+        back();
+        await pass(MINUTE);
+        expect(started).toHaveLength(times);
+        expect(Boolean(screen.queryByText(KEPT))).toBe(!times);
+      },
+    );
+
+    test('a device without a network says that it is the one', async () => {
       act(() => onlineManager.setOnline(false));
       try {
         await press();
+        await pass(2_000);
         expect(
-          screen.getByText("You're offline. Your message is kept."),
+          screen.getByText('You’re offline. Starts when you’re back online.'),
         ).toBeTruthy();
       } finally {
         act(() => onlineManager.setOnline(true));
       }
+    });
+
+    test('after ten minutes the message stays and waits for the person', async () => {
+      await press();
+      await pass(10 * MINUTE);
+      expect(screen.getByText(KEPT)).toBeTruthy();
+      back();
+      await pass(MINUTE);
+      expect(started).toHaveLength(0);
+      expect(box().value).toBe(MESSAGE);
+      fireEvent.click(screen.getByRole('button', { name: 'Start now' }));
+      await pass(MINUTE);
+      expect(started).toHaveLength(1);
     });
   });
 
@@ -1384,10 +1490,18 @@ describe('HomeView', () => {
       within(form).getByRole('textbox', { name: 'What would you like done?' }),
       { target: { value: 'Help me' } },
     );
-    expect(within(form).getByRole('button', { name: 'Start' })).toHaveProperty(
-      'disabled',
-      true,
+    const opened = vi.fn((event: Event) => event.preventDefault());
+    window.addEventListener('station:open-new-chat', opened);
+    onTestFinished(() =>
+      window.removeEventListener('station:open-new-chat', opened),
     );
+    fireEvent.click(within(form).getByRole('button', { name: 'Start' }));
+    expect(
+      await within(form).findByText('Starts when Station is ready', undefined, {
+        timeout: 3_000,
+      }),
+    ).toBeTruthy();
+    expect(opened).not.toHaveBeenCalled();
   });
 
   test('uses honest identity fallbacks and selects exact orchestration continuation', async () => {

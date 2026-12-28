@@ -9,7 +9,7 @@ import {
 } from '@kontourai/station-contracts/environment-security';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { Context, Hono } from 'hono';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createAttentionRoutes } from '../../../routes/orchestration/attention.js';
 import {
@@ -309,6 +309,44 @@ test('a Task question reaches a person and never an agent', async () => {
       source: 'bearer',
     }),
   ).toEqual([]);
+});
+
+test('a person is told of their own unsent messages, and an agent of none', () => {
+  const read = vi.fn(() => [
+    {
+      conversationId: 'chat',
+      clientTurnIds: ['turn'],
+      firstAt: 'first',
+      lastAt: 'last',
+    },
+  ]);
+  const options = runtimeAttentionRouteOptions({
+    readAuthorityForRequest: () =>
+      sessionReadAuthorityFromRequest('default', undefined, undefined),
+    readableProjectSlugs: async () => new Set(),
+    isProjectMemberCaller: async () => false,
+    resolvePrincipal: () => ({ id: LOCAL_OPERATOR_PRINCIPAL_ID }),
+    security,
+    stationControlDispatchScope: undefined,
+    notSentMessages: read,
+  });
+  const told = (principal: RuntimeAuthenticatedRequestPrincipal) => {
+    const request = new Request('http://station.test/api/attention');
+    setRuntimeAuthenticatedRequestPrincipal(request, principal);
+    return options.viewerNotSentMessages!(new Context(request));
+  };
+
+  expect(told(principalFor(OPERATOR))).toHaveLength(1);
+  read.mockClear();
+  expect(
+    told({
+      kind: 'internal',
+      credential: 'internal',
+      authority: undefined,
+      source: 'bearer',
+    }),
+  ).toEqual([]);
+  expect(read).not.toHaveBeenCalled();
 });
 
 test('only a person who may post a Flow exception is offered it', async () => {

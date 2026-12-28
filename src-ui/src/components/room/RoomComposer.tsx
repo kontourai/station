@@ -4,6 +4,7 @@ import {
   type ReactNode,
   type Ref,
   type TextareaHTMLAttributes,
+  useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -19,6 +20,10 @@ import { Button } from '../Button';
 import { ComposerAttachmentStrip } from '../chat/ComposerAttachmentStrip';
 import { IconButton } from '../IconButton';
 import { AttachmentGlyph, PasteGlyph } from '../icons/Glyph';
+import {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+} from '../state/AttachedNotice';
 import { composerEnterAction, useTouchKeyboard } from './composerKeys';
 import './RoomComposer.css';
 import { useKeepAboveKeyboard } from './useKeepAboveKeyboard';
@@ -38,6 +43,30 @@ type InputProps = Omit<
   TextareaHTMLAttributes<HTMLTextAreaElement>,
   'value' | 'onChange' | 'placeholder' | 'id'
 >;
+
+export interface RoomNotice extends AttachedNoticeMessage {
+  /**
+   * How things stand, not the answer to a press. A short answer may cover it
+   * for a moment; when it is back, it is not read out again.
+   */
+  lasting?: true;
+}
+
+/** The lasting notice a screen reader has heard, until there is none. */
+function useReadOutOnce(notice: RoomNotice | null | undefined) {
+  const heard = useRef<string>(undefined);
+  const text = notice?.lasting ? notice.text : undefined;
+  const none = !notice;
+  useEffect(() => {
+    if (none) heard.current = undefined;
+    else if (text !== undefined) heard.current = text;
+  }, [none, text]);
+  if (!notice) return null;
+  const { lasting, ...shown } = notice;
+  return lasting && heard.current === notice.text
+    ? { ...shown, silent: true }
+    : shown;
+}
 
 /**
  * The one room composer (#4793): an auto-growing field, a round send button,
@@ -61,6 +90,8 @@ export function RoomComposer({
   disabled = false,
   textareaRef,
   inputProps,
+  edge,
+  notice,
   above,
   tools,
   below,
@@ -89,6 +120,14 @@ export function RoomComposer({
   textareaRef?: Ref<HTMLTextAreaElement>;
   /** Picker wiring and composition handlers. Its onKeyDown runs first. */
   inputProps?: InputProps;
+  /**
+   * The frame's last line, below the tools. A notice takes it over without
+   * moving anything or taking a tool away. A box that can have a notice and
+   * nothing to say here only has a slightly deeper margin.
+   */
+  edge?: ReactNode;
+  /** What became of the last message, on the `edge` line. Null: nothing. */
+  notice?: RoomNotice | null;
   /** Chips inside the frame, above the field (reply target, recipient). */
   above?: ReactNode;
   /** Controls beside the send button. */
@@ -112,6 +151,7 @@ export function RoomComposer({
     () => field.current as HTMLTextAreaElement,
     [],
   );
+  const shownNotice = useReadOutOnce(notice);
   const root = useRef<HTMLDivElement>(null);
   const touchKeyboard = useTouchKeyboard();
   const mobile = useIsMobile();
@@ -337,6 +377,14 @@ export function RoomComposer({
             )}
           </Button>
         </div>
+        {(edge || notice !== undefined) && (
+          <AttachedNotice
+            notice={shownNotice}
+            className={`room-composer__edge${edge ? '' : ' room-composer__edge--margin'}`}
+          >
+            {edge && <div className="room-composer__edge-rest">{edge}</div>}
+          </AttachedNotice>
+        )}
       </div>
       {port?.error && (
         <p className="room-composer__status" role="alert">

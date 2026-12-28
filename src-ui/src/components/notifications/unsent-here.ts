@@ -39,6 +39,28 @@ export const useUnsentHere = () =>
 export const unsentChat = (message: UnsentMessage): string =>
   message.conversationId ?? message.sessionId;
 
+/** The keys of the messages the Station itself says it could not deliver. */
+export const toldByStation = (
+  items: readonly AttentionItem[] = [],
+): ReadonlySet<string> =>
+  new Set(
+    items.flatMap((item) =>
+      item.kind === 'message-delivery' ? item.source.clientTurnIds : [],
+    ),
+  );
+
+/**
+ * Without the messages the Station tells about itself. This device can still
+ * hold one whose answer got lost, and it is one message all the same.
+ */
+export function unsentOnlyHere(
+  unsent: readonly UnsentMessage[],
+  items?: readonly AttentionItem[],
+): readonly UnsentMessage[] {
+  const told = toldByStation(items);
+  return told.size ? unsent.filter(({ id }) => !told.has(id)) : unsent;
+}
+
 /** The chats with such a message that nothing else has counted already. */
 export function unsentChatsBeside(
   unsent: readonly UnsentMessage[],
@@ -47,8 +69,11 @@ export function unsentChatsBeside(
   const counted = new Set(
     items.filter(isNeedsYouAttentionItem).map(needsYouKey),
   );
-  return new Set(unsent.map(unsentChat).filter((chat) => !counted.has(chat)))
-    .size;
+  return new Set(
+    unsentOnlyHere(unsent, items)
+      .map(unsentChat)
+      .filter((chat) => !counted.has(chat)),
+  ).size;
 }
 
 /** THE number of the bell, its list and Home: the Station's and this device's. */

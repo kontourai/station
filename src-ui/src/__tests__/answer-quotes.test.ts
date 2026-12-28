@@ -26,6 +26,20 @@ const quote: SavedAnswerQuote = {
   excerpt: 'Selected **text**\n![bad](https://invalid.test/image)',
 };
 
+const OWNER = 'env=home|person=sam';
+
+/** The drafts of the person of these tests, in a page opened now. */
+async function openDrafts() {
+  const { chatDraftsStore: chat } = await import(
+    '../contexts/chat-drafts-store'
+  );
+  const { portableDraftsStore: prompts } = await import(
+    '../contexts/portable-drafts-store'
+  );
+  chat.setPerson(OWNER);
+  return { chat, prompts };
+}
+
 const citation: SavedCitation = {
   version: 2,
   kind: 'citation',
@@ -86,17 +100,13 @@ test('requires the original Session, turn, message and text revision when compar
 });
 
 test('draft citations survive text edits and reload, and removal does not change words', async () => {
-  const { chatDraftsStore: store } = await import(
-    '../contexts/chat-drafts-store'
-  );
+  const { chat: store } = await openDrafts();
   store.set('reply-a', `existing words @[q:Selected text|${citation.id}] `);
   store.addQuote('reply-a', citation);
   store.set('reply-a', `edited words @[q:Selected text|${citation.id}] `);
   expect(store.getQuotes('reply-a')).toEqual([citation]);
   vi.resetModules();
-  const { chatDraftsStore: restored } = await import(
-    '../contexts/chat-drafts-store'
-  );
+  const { chat: restored } = await openDrafts();
   expect(restored.get('reply-a')).toBe(
     `edited words @[q:Selected text|${citation.id}] `,
   );
@@ -112,16 +122,17 @@ test('a v1 answer quote saved before citations reloads as an anchored citation',
   localStorage.setItem(
     'station:chat-drafts:v1',
     JSON.stringify({
-      sessions: {
-        'reply-old': { text: 'my words', quotes: [quote], updatedAt: 1 },
+      sessions: {},
+      people: {
+        [OWNER]: {
+          sessions: {
+            'reply-old': { text: 'my words', quotes: [quote], updatedAt: 1 },
+          },
+        },
       },
-      activitySessions: {},
-      portable: [],
     }),
   );
-  const { chatDraftsStore: store } = await import(
-    '../contexts/chat-drafts-store'
-  );
+  const { chat: store } = await openDrafts();
   const [migrated] = store.getQuotes('reply-old');
   expect(migrated).toMatchObject({
     kind: 'citation',
@@ -144,31 +155,33 @@ test('a v1 answer quote saved before citations reloads as an anchored citation',
   expect(sent).not.toContain('#station-quote=');
 });
 
-test('saving another chat leaves a full length legacy draft and its citation anchored on reload', async () => {
+test('saving another chat leaves an older long draft and its citation anchored on reload', async () => {
   const key = 'station:chat-drafts:v1';
   const original = { text: 'x'.repeat(20_000), quotes: [quote], updatedAt: 1 };
-  localStorage.setItem(key, JSON.stringify({ sessions: { old: original } }));
-  const { chatDraftsStore: store } = await import(
-    '../contexts/chat-drafts-store'
+  localStorage.setItem(
+    key,
+    JSON.stringify({
+      sessions: {},
+      people: { [OWNER]: { sessions: { old: original } } },
+    }),
   );
+  const { chat: store } = await openDrafts();
   const ids = citationAnchorIds(store.get('old'));
   expect(ids).toHaveLength(1);
   store.set('new', 'Edit in another chat');
   vi.resetModules();
-  const { chatDraftsStore: reloaded } = await import(
-    '../contexts/chat-drafts-store'
-  );
+  const { chat: reloaded } = await openDrafts();
   const [restored] = reloaded.getQuotes('old');
   expect(citationAnchorIds(reloaded.get('old'))).toEqual([
     isCitation(restored) ? restored.id : 'missing',
   ]);
-  expect(JSON.parse(localStorage.getItem(key)!).sessions.old).toEqual(original);
+  expect(
+    JSON.parse(localStorage.getItem(key)!).people[OWNER].sessions.old,
+  ).toEqual(original);
 });
 
 test('consuming a sent quote preserves a new quote added while delivery was pending', async () => {
-  const { chatDraftsStore: store } = await import(
-    '../contexts/chat-drafts-store'
-  );
+  const { chat: store } = await openDrafts();
   store.addQuote('reply-a', quote);
   const submitted = store.getQuotes('reply-a');
   const newer = { ...quote, excerpt: 'new user context' };
@@ -181,9 +194,7 @@ test('consuming a sent quote preserves a new quote added while delivery was pend
 });
 
 test('terminal output keeps its three-per-draft budget while citations count apart', async () => {
-  const { chatDraftsStore: store } = await import(
-    '../contexts/chat-drafts-store'
-  );
+  const { chat: store } = await openDrafts();
   store.addQuote('first', terminalQuote);
   store.addQuote('first', terminalQuote);
   store.addQuote('first', terminalQuote);
@@ -191,21 +202,15 @@ test('terminal output keeps its three-per-draft budget while citations count apa
   for (let n = 0; n < 5; n++)
     store.addQuote('first', { ...citation, id: `cite${n}abc` });
   expect(store.getQuotes('first').filter(isCitation)).toHaveLength(5);
-  for (let n = 0; n < 30; n++) store.addQuote(`reply-${n}`, terminalQuote);
-  expect(Object.keys(store.getSnapshot()).length).toBeLessThanOrEqual(20);
 });
 
 test('portable drafts retain citations beside full-length words, anchors never cut off', async () => {
-  const { portableDraftsStore: store } = await import(
-    '../contexts/portable-drafts-store'
-  );
+  const { prompts: store } = await openDrafts();
   const words = 'x'.repeat(20_000);
   const saved = await store.stash('With source', words, [], undefined, [quote]);
   await store.stash('Another prompt', 'Unrelated words', []);
   vi.resetModules();
-  const { portableDraftsStore: reloaded } = await import(
-    '../contexts/portable-drafts-store'
-  );
+  const { prompts: reloaded } = await openDrafts();
   const draft = reloaded.getSnapshot().find((item) => item.id === saved.id)!;
   expect(draft.text.startsWith(words)).toBe(true);
   const [migrated] = draft.quotes ?? [];
@@ -242,23 +247,17 @@ test('terminal output is sent as a literal block naming its directory', () => {
 });
 
 test('a terminal chip survives reload beside a citation', async () => {
-  const { chatDraftsStore: store } = await import(
-    '../contexts/chat-drafts-store'
-  );
+  const { chat: store } = await openDrafts();
   store.set('reply-t', `see @[q:Selected text|${citation.id}] `);
   store.addQuote('reply-t', citation);
   store.addQuote('reply-t', terminalQuote);
   vi.resetModules();
-  const { chatDraftsStore: restored } = await import(
-    '../contexts/chat-drafts-store'
-  );
+  const { chat: restored } = await openDrafts();
   expect(restored.getQuotes('reply-t')).toEqual([citation, terminalQuote]);
 });
 
 test('removed citations give way before one the draft still anchors', async () => {
-  const { chatDraftsStore: store } = await import(
-    '../contexts/chat-drafts-store'
-  );
+  const { chat: store } = await openDrafts();
   store.set('reply-e', `keep @[q:Selected text|${citation.id}] `);
   store.addQuote('reply-e', citation);
   // Forty more cites whose chips were removed again.
@@ -275,11 +274,11 @@ test('removed citations give way before one the draft still anchors', async () =
   ).not.toThrow();
 });
 
-test('the saved draft leaves out an anchor the length cap would cut, never half of one', async () => {
-  const { chatDraftsStore: store } = await import(
-    '../contexts/chat-drafts-store'
-  );
-  const words = 'x'.repeat(19_990);
-  store.set('reply-c', `${words} @[q:Selected text|${citation.id}] tail`);
-  expect(store.get('reply-c')).toBe(`${words} `);
+test('a long draft keeps an anchor near its end', async () => {
+  const { chat: store } = await openDrafts();
+  const text = `${'x'.repeat(19_990)} @[q:Selected text|${citation.id}] tail`;
+  store.set('reply-c', text);
+  vi.resetModules();
+  const { chat: restored } = await openDrafts();
+  expect(restored.get('reply-c')).toBe(text);
 });

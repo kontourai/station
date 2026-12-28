@@ -189,6 +189,8 @@ const rules = {
   'gate-review': { counts: true, asks: true },
   'gate-route-back': { counts: true, asks: false },
   'login-owner': { counts: true, asks: true },
+  // Counts until it was sent again, edited or removed.
+  'message-delivery': { counts: true, asks: false },
   needs_input: { counts: true, asks: true },
   notice: { counts: true, asks: false },
   'plugin-lifecycle-proposal': { counts: true, asks: true },
@@ -241,6 +243,7 @@ test('what failed or was cut off can be marked done; a request cannot', () => {
 
 test('a due follow-up or a waiting Task cannot be marked done from a list', () => {
   expect(canMarkAttentionItemDone(item('follow-up-due'))).toBe(false);
+  expect(canMarkAttentionItemDone(item('message-delivery'))).toBe(false);
 });
 
 const fromNewerStation = (extra: Record<string, unknown> = {}) =>
@@ -393,4 +396,24 @@ test("an automation that won't run counts in its own entry, never again as a fai
   expect(names([item('automations-held')])).toEqual(['failed']);
   // Without that entry, which only the owner has, nothing else counts it.
   expect(names([])).toEqual(['held', 'failed']);
+});
+
+test('the messages of one chat that were not sent are one request, and say how many', () => {
+  const needs = needsYou({
+    items: [
+      question('run', { conversationId: 'chat' }),
+      question('unsent', {
+        kind: 'message-delivery',
+        sessionId: 'run',
+        conversationId: 'chat',
+        count: 2,
+        notSent: 2,
+        source: { threadId: 'run', clientTurnIds: ['one', 'two'] },
+      } as Partial<AttentionItem>),
+    ],
+  });
+  expect(needs.requestsOf(['chat'])).toBe(2);
+  expect(needs.chatsOf(['chat'])).toBe(1);
+  expect(needs.notSentOf(['chat'])).toBe(2);
+  expect(needs.notSentOf(['other'])).toBe(0);
 });

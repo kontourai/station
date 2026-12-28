@@ -275,7 +275,7 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
     );
   });
 
-  test('a saved draft never replaces what the composer already holds, so a draft longer than its saved copy survives a chat switch', () => {
+  test('a long draft survives a chat switch whole, in the composer and in its saved copy', () => {
     vi.useFakeTimers();
     const mount = () =>
       renderHook(
@@ -292,8 +292,7 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
     const first = mount();
     act(() => first.result.current.handleInputChange(longDraft));
     act(() => vi.advanceTimersByTime(500));
-    // The saved copy is capped; the composer still holds every character.
-    expect(chatDraftsStore.get(SESSION_ID)).toHaveLength(20_000);
+    expect(chatDraftsStore.get(SESSION_ID)).toBe(longDraft);
     first.unmount();
     mount();
     expect(activeChatsStore.getSnapshot()[SESSION_ID]?.input).toBe(longDraft);

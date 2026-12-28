@@ -196,19 +196,20 @@ test.each([200, 403, 503])(
     );
     expect(screen.queryByText(/Ask the owner/)).toBeNull();
     expect(screen.getByText('OpenCode is off.')).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'More message actions' }),
-    );
-    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
-    expect(screen.queryByRole('menuitem', { name: 'Engines' })).toBeNull();
+    const more = () =>
+      screen.queryByRole('button', { name: 'More message actions' });
+    expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy();
+    expect(more()).toBeNull();
     answer(
       new Response(JSON.stringify({ success: status === 200, data: {} }), {
         status,
       }),
     );
-    if (status === 200)
-      await screen.findByRole('menuitem', { name: 'Engines' });
-    else if (status === 403) await screen.findByText(/Ask the owner/);
+    if (status === 200) {
+      await waitFor(() => expect(more()).not.toBeNull());
+      fireEvent.click(more()!);
+      expect(screen.getByRole('menuitem', { name: 'Engines' })).toBeTruthy();
+    } else if (status === 403) await screen.findByText(/Ask the owner/);
     else
       await waitFor(() =>
         expect(client.getQueryState(['plugin-visibility'])?.status).toBe(
@@ -217,8 +218,8 @@ test.each([200, 403, 503])(
       );
     if (status !== 403) expect(screen.queryByText(/Ask the owner/)).toBeNull();
     if (status !== 200) {
-      expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
-      expect(screen.queryByRole('menuitem', { name: 'Engines' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy();
+      expect(more()).toBeNull();
     }
   },
 );
@@ -246,7 +247,7 @@ test('shows actual server states and keeps keyless entries read-only without per
       selector: '[role="status"]',
     }),
   ).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /Dismiss held/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Discard held/ })).toBeNull();
   expect(
     screen.queryByRole('button', { name: /Remove held message: sending/ }),
   ).toBeNull();
@@ -1237,7 +1238,7 @@ test('a failed Send again leaves the message in the open queue', async () => {
     </QueryClientProvider>,
   );
   fireEvent.click(await screen.findByRole('button', { name: 'Not sent · 1' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Send again' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Send now' }));
   expect(
     await screen.findByText('Couldn’t send. Your message is still here.'),
   ).toBeTruthy();
@@ -1306,16 +1307,19 @@ test('an edited resend keeps its files and separate draft through a failed send,
     </QueryClientProvider>,
   );
   fireEvent.click(await screen.findByRole('button', { name: 'Not sent · 1' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'More message actions' }),
+  );
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
   expect(await screen.findByDisplayValue('Read this')).toBeTruthy();
   expect(screen.getByText('notes.txt')).toBeTruthy();
   fireEvent.change(screen.getByRole('textbox'), {
     target: { value: 'Read the map' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Send again' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send now' }));
   expect(await screen.findByText(/notes.txt.*missing/)).toBeTruthy();
   expect(screen.getByDisplayValue('Read the map')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Send again' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send now' }));
   expect(await screen.findByDisplayValue('Another draft')).toBeTruthy();
   expect(await screen.findByText('Read the map')).toBeTruthy();
   const expected = {

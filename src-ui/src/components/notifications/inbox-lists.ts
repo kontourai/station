@@ -15,7 +15,7 @@ import { finishedAt } from '../needs/finished-result';
 import { failedTurnPairs } from './failed-turn-pairs';
 import { type InboxUpdate, inboxUpdates } from './inbox-updates';
 import { isDeferredNotification } from './snooze';
-import { unsentChat } from './unsent-here';
+import { unsentChat, unsentOnlyHere } from './unsent-here';
 import type { UnsentMessage } from './unsent-messages';
 
 /** An entry with the key its row keeps for as long as it is listed. */
@@ -92,7 +92,7 @@ export function inboxLists(
         key: `request:${requestInstanceKey(item)}`,
         item: { kind: 'request' as const, item },
       })),
-      ...unsent.map((message) => ({
+      ...unsentOnlyHere(unsent, items).map((message) => ({
         key: `unsent:${message.id}`,
         item: { kind: 'unsent' as const, message },
       })),

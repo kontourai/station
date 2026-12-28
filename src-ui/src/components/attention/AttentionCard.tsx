@@ -66,6 +66,7 @@ import {
 } from '../../hooks/useRecordInboxDecision';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { keepFocusAfterRemoval } from '../../lib/focusAfterRemoval';
+import { showUnsent } from '../../lib/showUnsent';
 import {
   afterInitialStartup,
   initialStartupIsActive,
@@ -605,6 +606,17 @@ function AttentionAction({
     case 'task-question':
       return (
         <OneStepThere href={item.openHref} label="Answer" onOpen={onOpen} />
+      );
+    case 'message-delivery':
+      return (
+        <OneStepThere
+          href={item.openHref}
+          label="Open chat"
+          onOpen={() => {
+            showUnsent(item.conversationId);
+            onOpen?.();
+          }}
+        />
       );
     case 'device-pairing':
       return (

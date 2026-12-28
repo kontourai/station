@@ -349,6 +349,16 @@ export interface OutboundDispatchModule {
     station?: OutboundStationIdentity,
     conversationId?: string,
   ): Promise<void>;
+  /**
+   * Station lists these messages itself, as ones it could not deliver, so
+   * their copies here that nothing sends any more go, and their bubbles with
+   * them: Station's own entry has the text and says what became of it. The keys
+   * are retired as discarded, not as accepted, which would read as started.
+   */
+  handOver(
+    clientTurnIds: readonly string[],
+    station?: OutboundStationIdentity,
+  ): Promise<void>;
   /** The status of this key's row, if the outbox holds one. */
   rowStatus(
     clientTurnId: string,
@@ -2241,6 +2251,34 @@ function dismissal(
   };
 }
 
+async function handOver(
+  clientTurnIds: readonly string[],
+  station = currentStation,
+): Promise<void> {
+  await mutateState((state) => {
+    const taken = state.turns.filter(
+      (entry) =>
+        clientTurnIds.includes(entry.clientTurnId) &&
+        rowBelongsToStation(entry, station) &&
+        // Any other one is being sent, or may be: its answer settles it.
+        (entry.status === 'failed' ||
+          (entry.status === 'pending' && entry.heldBy !== undefined)),
+    );
+    if (!taken.length) return { state, result: undefined, changed: false };
+    return {
+      state: taken.reduce(
+        (next, entry) => withRetired(next, entry, 'discarded'),
+        {
+          ...state,
+          turns: state.turns.filter((entry) => !taken.includes(entry)),
+        },
+      ),
+      result: undefined,
+      changed: true,
+    };
+  });
+}
+
 async function edit(
   clientTurnId: string,
   content: string,
@@ -3495,6 +3533,7 @@ export const outboundDispatch: OutboundDispatchModule = {
   reconcile,
   syncHeld,
   sendHeld,
+  handOver,
   check,
   edit,
   reorder,

@@ -208,3 +208,86 @@ test('a reset that failed after recording its start leaves the owner’s own cha
     store.close();
   }
 });
+
+const may = (service: OrchestrationService, userId: string) => ({
+  read: service.canUserReadConversation('root', as(userId)),
+  rename: service.canUserRenameConversation('root', as(userId), false),
+  usage: service.readThreadUsageTree('root', as(userId)).status === 'found',
+  change:
+    service.conversationWriteAccess('root', userId, undefined, false) ===
+    'allowed',
+});
+const everything = { read: true, rename: true, usage: true, change: true };
+const nothing = { read: false, rename: false, usage: false, change: false };
+
+describe('what may be done with a chat before its reserved Session starts', () => {
+  test.each(['reset', 'handoff'] as const)(
+    '%s: its person as before, and nobody else',
+    (branch) => {
+      const { service, store } = fixture(branch, PERSON);
+      try {
+        expect(may(service, PERSON)).toEqual(everything);
+        expect(may(service, 'human:account:somebody-else')).toEqual(nothing);
+      } finally {
+        store.close();
+      }
+    },
+  );
+
+  test.each(['reset', 'handoff'] as const)(
+    '%s: not the person whose chat somebody else went on with',
+    (branch) => {
+      const { service, store } = fixture(branch, PERSON, OWNER);
+      try {
+        expect(may(service, PERSON)).toEqual(nothing);
+      } finally {
+        store.close();
+      }
+    },
+  );
+
+  test('the last Session that really exists decides, not the first one', () => {
+    const { service, store } = fixture('plain', PERSON, OWNER);
+    try {
+      store.upsertSession({
+        provider: 'claude',
+        threadId: 'root:next',
+        status: 'closed',
+        createdAt: AT,
+        updatedAt: AT,
+      });
+      store.reserveConversationContextBoundary({
+        boundaryId: 'boundary-last',
+        conversationId: 'root',
+        predecessorSessionId: 'root:next',
+        successorSessionId: 'root:last',
+        idempotencyKey: 'last-key',
+        policy: 'empty-next-cold-start',
+        status: 'reserved',
+        actorId: OWNER,
+        createdAt: AT,
+      });
+      expect(may(service, PERSON)).toEqual(nothing);
+    } finally {
+      store.close();
+    }
+  });
+});
+
+test('Start fresh pressed again before a message answers with the same fresh start, only to its person', async () => {
+  const { service, store } = fixture('reset', PERSON);
+  const press = (userId: string) =>
+    service.reserveConversationContextBoundary('root', as(userId), {
+      policy: 'empty-next-cold-start',
+      idempotencyKey: `again-${userId}`,
+      expectedCurrentSessionId: 'root:next',
+      actorId: userId,
+    });
+  try {
+    expect((await press(PERSON)).successorSessionId).toBe('root:next');
+    await expect(press('human:account:somebody-else')).rejects.toThrow();
+    expect(store.conversationSessions('root')).toHaveLength(2);
+  } finally {
+    store.close();
+  }
+});

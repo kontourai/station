@@ -2,7 +2,6 @@ import type { NeedsYou } from '@kontourai/station-contracts/attention';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
 import { workRequestIds } from '../../views/home/work-needs-you';
-import type { NeedsYouOnThisDevice } from '../notifications/needs-you-here';
 
 /**
  * The facts with each row's open requests in them, so that a row, its section
@@ -12,7 +11,7 @@ import type { NeedsYouOnThisDevice } from '../notifications/needs-you-here';
 export function withOpenRequests(
   items: readonly HomeWorkItem[],
   facts: WorkFactsById,
-  needs: NeedsYou & Partial<Pick<NeedsYouOnThisDevice, 'unsentOf'>>,
+  needs: NeedsYou,
 ): WorkFactsById {
   if (!needs.known) return facts;
   // A request from a run is answered in its chat. The Task's row has it only
@@ -36,7 +35,7 @@ export function withOpenRequests(
     result.set(item.id, {
       ...own,
       openRequests: needs.requestsOf(here),
-      notSent: needs.unsentOf?.(here) || undefined,
+      notSent: needs.notSentOf(here) || undefined,
     });
   }
   return result ?? facts;

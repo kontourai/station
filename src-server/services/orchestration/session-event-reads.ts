@@ -579,13 +579,38 @@ export class SessionEventReads {
     );
   }
 
-  /** Whether `authority` reads this conversation without its empty end. */
-  foldsEmptyContinuation(
+  /**
+   * Whether the chat's newest Session is only a place kept for the next
+   * message: Start fresh, a change of Agent or a continuation reserved it, and
+   * its engine has not started. It names nobody, so every rule about the chat
+   * asks the last Session that really exists instead.
+   */
+  endsUnstarted(
+    lineage: ReturnType<EventStore['conversationSessions']>,
+  ): boolean {
+    const tail = lineage.at(-1);
+    if (!tail?.predecessorSessionId) return false;
+    const { conversationId, sessionId, predecessorSessionId } = tail;
+    return (
+      this.hasEmptyContinuation(lineage) ||
+      (lineage.at(-2)?.sessionId === predecessorSessionId &&
+        !this.deps.loadedSessionForThread(sessionId) &&
+        !this.deps.eventStore?.readSessionByThread(sessionId) &&
+        this.isActiveUnmaterializedConversationSuccessor(
+          conversationId,
+          sessionId,
+          predecessorSessionId,
+        ))
+    );
+  }
+
+  /** Whether `authority` is asked only about the Sessions before that end. */
+  foldsUnstartedEnd(
     lineage: ReturnType<EventStore['conversationSessions']>,
     authority: SessionReadScope,
   ): boolean {
     return (
-      this.hasEmptyContinuation(lineage) &&
+      this.endsUnstarted(lineage) &&
       this.successorReadable(lineage.at(-1)!.sessionId, authority)
     );
   }

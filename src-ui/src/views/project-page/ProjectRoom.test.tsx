@@ -423,15 +423,13 @@ test('an unsent message waits in the conversation, survives reload for an exact 
   ).toBe(false);
   a.unmount();
   const b = mount();
-  await screen.findByRole('button', { name: 'Retry same message' });
+  await screen.findByRole('button', { name: 'Send now' });
   expect(writes).toHaveLength(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Retry same message' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send now' }));
   await waitFor(() => expect(writes).toHaveLength(2));
   expect(writes[1]).toEqual(writes[0]);
   await waitFor(() =>
-    expect(
-      screen.queryByRole('button', { name: 'Retry same message' }),
-    ).toBeNull(),
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull(),
   );
   expect(
     within(screen.getByRole('list', { name: 'Conversation' })).getAllByText(
@@ -483,9 +481,7 @@ test('a send whose acknowledgement was lost settles once the room shows its inte
   await waitFor(() => expect(writes).toHaveLength(1));
   // The server committed the intent; history shows it, so nothing is retried.
   await waitFor(() => expect(roomStorage()).toEqual([]));
-  expect(
-    screen.queryByRole('button', { name: 'Retry same message' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
   expect(
     within(screen.getByRole('list', { name: 'Conversation' })).getAllByText(
       'Committed but unacknowledged',

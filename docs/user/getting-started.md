@@ -823,8 +823,13 @@ draft, like an empty chat: the dock opens if it was collapsed, a quiet line
 names where the chat will start (for example **Start a chat in Pulse on
 studio-mac**) until you write something, and the composer sits where a reply
 would. Write what you want done
-and choose **Start**. What you type while the chat opens goes into its message
-box. You do not need to choose anything first; the controls
+and choose **Start**. You needn't wait for the page: pressed early, **Start**
+runs as soon as Station is ready, also after it was away for some minutes. The
+box says **Starts when Station is ready** and offers **Cancel**; you can go to
+another page meanwhile. After ten minutes or a reload, choose **Start now**.
+What you type while the chat opens goes into its message box.
+What you have typed but not started is still there after a reload, for up to a
+week; attached files are not, and the box names them. You do not need to choose anything first; the controls
 show what **Start** will use:
 
 - **Run settings** shows the Agent’s icon, the model it will use, and any
@@ -1461,10 +1466,17 @@ on every device. If only one engine is ready, Station uses it and, once it has
 checked its sign-in, records it as the default. If several are ready and nothing says
 which, **Start** asks who should do it. Without a project, your answer becomes the default
 once your message is in. An engine signed in later does
-not change it, and the agent menu tags it. Any of these that
-is not set up is skipped for the next one that is, so a new chat never opens on
-an Agent that cannot start. An Agent you pick from the menu in this tab stays
-visible with its setup action.
+not change it, and the agent menu tags it.
+
+A message goes to no other Agent than the one the box names. An Agent you
+picked, the one you used last and a saved default stay named when they can't
+start: the line under the message says "Codex isn't available right now.", and
+the setup card says why under **Details**. **Start** then opens the agent list, keeps your
+message and sends nothing until you choose. If only one other is ready, it
+stands first in that list. The line goes once the Agent is back. If the one you
+used last is no longer on this Station and a default is saved, an empty box
+shows the default instead. In a project, an Agent the project doesn't offer
+doesn't count.
 
 On a computer, an empty chat pane opens straight to **New chat**. In a
 full-screen layout such as Coding, Escape keeps that starting draft in place.
@@ -2035,11 +2047,11 @@ When something needs your attention instead, the bubble opens one short line:
   answer: when Station can be reached it is asked about the message, which is
   sent once only if it never arrived. There is nothing to press
 - **Waits for the unsent message above**: messages in a chat go in order, so a
-  message waits until an earlier one that was not sent is retried or discarded
+  message waits until an earlier one that was not sent is sent or discarded
 - **Waits for its own Station**, for a message written for another Station
-- **Not sent**, with **Retry** (the same message again, never a second copy) and
-  **Edit** (the text goes back to the composer); **Discard unsent message** is in
-  the message's **⋯** menu (on a phone, listed in its sheet)
+- **Not sent**, with **Send now** (the same message again, never a second copy)
+  and **Discard**; **Edit** (the text goes back to the composer) is in the
+  message's **⋯** menu (on a phone, listed in its sheet)
 - **May have reached the agent**, with **Check if it arrived**, which asks
   Station again and never resends
 - **Not confirmed**, for a message this device sent with no answer from Station
@@ -2062,10 +2074,13 @@ including attachments and quoted context, then choose it from any chat on this
 device to put it in that chat's composer. Saving leaves the current message in
 place; restoring replaces the destination composer's content without sending it.
 Drafts are stored in this browser or app on this device, not synced to other
-devices. Station keeps the 20 newest saved drafts, with up to five images per
-draft, and lists any dropped or unreadable images. If you see **Draft not saved**,
-the message and attachments stay in the composer and your saved prompts stay
-unchanged. Check storage on this device and choose **Save current prompt** again
+devices, and belong to the person who wrote them. Older ones are marked **From
+before the update**. Each keeps up to five images and lists any dropped or unreadable ones.
+Delete one with the bin beside it; **Undo** puts it back.
+
+If you see **Draft not saved** or **Storage on this device is full**, delete saved
+drafts you no longer need. The message and attachments stay in the composer and
+your other saved prompts stay unchanged. Then choose **Save current prompt** again
 before closing the chat. The trash icon clears the current message. Hold or
 focus either icon to read its label.
 
@@ -2389,7 +2404,7 @@ button sends. You can write the next message while one is being sent; a reload
 keeps it. If Station doesn't take a message, its text comes back into the box
 with the reason.
 If Station doesn't answer, it keeps trying for ten minutes, and never posts a
-message twice.
+message twice. A reply in an agent's thread works the same way.
 An unsent draft is kept for each room and thread in this tab. Losing the
 connection does not clear it. Messages from one person within a few minutes share one name and avatar, a divider marks each day,
 and agents have square avatars where people have round ones. New messages

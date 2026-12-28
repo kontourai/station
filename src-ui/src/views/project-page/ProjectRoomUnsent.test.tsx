@@ -266,7 +266,7 @@ const row = async (text: string) =>
     await screen.findByRole('list', { name: 'Conversation' }),
   ).findByText(text))!.closest<HTMLElement>('[role="listitem"]')!;
 const retry = (within_: HTMLElement) =>
-  within(within_).findByRole('button', { name: 'Retry same message' });
+  within(within_).findByRole('button', { name: 'Send now' });
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -309,9 +309,7 @@ test.each([
     fireEvent.click(await retry(await row('The ferry leaves at six')));
     await waitFor(() => expect(messages[GENERAL]).toHaveLength(1));
     await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: 'Retry same message' }),
-      ).toBeNull(),
+      expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull(),
     );
     expect(writes.map(({ intentId }) => intentId)).toEqual([
       writes[0]!.intentId,
@@ -320,9 +318,7 @@ test.each([
     again(page);
     await row('The ferry leaves at six');
     expect(screen.getAllByText('The ferry leaves at six')).toHaveLength(1);
-    expect(
-      screen.queryByRole('button', { name: 'Retry same message' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
   },
 );
 
@@ -343,9 +339,7 @@ test('several unsent messages stay in their order, and each is its own to send o
     within(await row('Two')).getByRole('button', { name: 'Discard' }),
   );
   await waitFor(() =>
-    expect(
-      screen.getAllByRole('button', { name: 'Retry same message' }),
-    ).toHaveLength(2),
+    expect(screen.getAllByRole('button', { name: 'Send now' })).toHaveLength(2),
   );
   fireEvent.click(await retry(await row('One')));
   await waitFor(() =>
@@ -379,9 +373,7 @@ test('one that had arrived is not sent again once the channel shows it', async (
   restart(page);
   await row('High water at 18:40');
   await waitFor(() =>
-    expect(
-      screen.queryByRole('button', { name: 'Retry same message' }),
-    ).toBeNull(),
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull(),
   );
   expect(screen.getAllByText('High water at 18:40')).toHaveLength(1);
   expect(messages[GENERAL]).toHaveLength(1);
@@ -422,9 +414,7 @@ test.each([1, 10])(
       `${count} arrived: ${put.mock.calls.length} writes, ${signedIn.drawn} drawings`,
     );
     put.mockRestore();
-    expect(
-      screen.queryByRole('button', { name: 'Retry same message' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
   },
 );
 
@@ -435,16 +425,16 @@ test('two open windows show one message, and it goes once', async () => {
   await retry(await row('Only once'));
   const second = open();
   const button = await within(second.container).findByRole('button', {
-    name: 'Retry same message',
+    name: 'Send now',
   });
   fireEvent.click(button);
   fireEvent.click(
-    within(first.container).getByRole('button', { name: 'Retry same message' }),
+    within(first.container).getByRole('button', { name: 'Send now' }),
   );
   await waitFor(() =>
-    expect(
-      screen.queryAllByRole('button', { name: 'Retry same message' }),
-    ).toHaveLength(0),
+    expect(screen.queryAllByRole('button', { name: 'Send now' })).toHaveLength(
+      0,
+    ),
   );
   // Both windows are one page here, so the second press joins the first. Two
   // real windows each send it, and Station takes one `intentId` once.
@@ -547,9 +537,7 @@ test('three in a row while Station is slow keep their order, and each has its ow
     ]),
   );
   await waitFor(() => expect(screen.queryByText('Sending…')).toBeNull());
-  expect(
-    screen.getAllByRole('button', { name: 'Retry same message' }),
-  ).toHaveLength(1);
+  expect(screen.getAllByRole('button', { name: 'Send now' })).toHaveLength(1);
 });
 
 test('three in a row without a connection go once each and in their order when it returns', async () => {
@@ -568,9 +556,7 @@ test('three in a row without a connection go once each and in their order when i
   await row('Three');
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(writes).toHaveLength(3);
-  expect(
-    screen.queryByRole('button', { name: 'Retry same message' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
 });
 
 test('one whose connection broke keeps its place, and the ones after it wait', async () => {
@@ -580,9 +566,7 @@ test('one whose connection broke keeps its place, and the ones after it wait', a
   await waitFor(() =>
     expect(screen.getAllByText(/^Waiting for the connection/)).toHaveLength(3),
   );
-  expect(
-    screen.queryByRole('button', { name: 'Retry same message' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
   expect(writes.map(({ text }) => text)).toEqual(['One']);
   // Nobody presses anything. The second try arrives, and its answer is lost.
   await waitFor(
@@ -665,9 +649,7 @@ test('when neither the browser store nor Station takes it, the words stay, also 
     fireEvent.click(await retry(await row('Only in this window')));
     await waitFor(() => expect(messages[GENERAL]).toHaveLength(1));
     await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: 'Retry same message' }),
-      ).toBeNull(),
+      expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull(),
     );
     expect(screen.getAllByText('Only in this window')).toHaveLength(1);
   } finally {
@@ -769,9 +751,7 @@ test('an author who was removed reads why, keeps the words, and nothing goes by 
   expect(within(notes).getByText('Am I still in?')).toBeTruthy();
   expect(within(notes).getByText('Not sent in #general')).toBeTruthy();
   expect(within(notes).getByRole('button', { name: 'Copy' })).toBeTruthy();
-  expect(
-    screen.queryByRole('button', { name: 'Retry same message' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
   expect(writes).toHaveLength(2);
   fireEvent.click(within(notes).getByRole('button', { name: 'Discard' }));
   await waitFor(() => expect(screen.queryByText('Am I still in?')).toBeNull());
@@ -827,11 +807,9 @@ test('an archived channel says why it takes nothing, and the words can be copied
   archived = true;
   restart(page, TIDES);
   const kept = within(await row('One more thing'));
-  expect(
-    kept.getByText('Not sent. You can’t write here any more.'),
-  ).toBeTruthy();
+  expect(kept.getByText(/· You can’t write here any more/)).toBeTruthy();
   expect(kept.getByRole('button', { name: 'Copy' })).toBeTruthy();
-  expect(kept.queryByRole('button', { name: 'Retry same message' })).toBeNull();
+  expect(kept.queryByRole('button', { name: 'Send now' })).toBeNull();
 });
 
 test('while the room answers for somebody else, the words are hidden and the page says why', async () => {

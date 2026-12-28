@@ -1918,6 +1918,39 @@ describe('delegateTask receiver-local portable path (#484 phase A)', () => {
   });
 
   describe('POST /delegations/:taskId/continue|respond — portable follow-up factory (#484 continuation)', () => {
+    test.each([
+      ['client_turn_input_conflict', true],
+      ['client_turn_in_flight', true],
+      ['provider_session_starting', true],
+      ['turn_start_busy', true],
+      ['SQLITE_BUSY', false],
+    ])(
+      'continue names how a repeated reply ended (%s: %s)',
+      async (code, named) => {
+        const app = createOrchestrationRoutes(
+          {} as never,
+          baseDeps({
+            continueDelegatedTask: vi
+              .fn()
+              .mockRejectedValue(
+                Object.assign(new Error('Not now.'), { code }),
+              ),
+          }),
+        );
+        const res = await app.request('/delegations/task:1/continue', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(keyedTurnRequest({ message: 'One more thing' })),
+        });
+        expect(res.status).toBe(named ? 409 : 400);
+        expect(await res.json()).toEqual({
+          success: false,
+          error: 'Not now.',
+          ...(named ? { code } : {}),
+        });
+      },
+    );
+
     test('continue composes the mint factory (never a minted admission) and maps a wrapped refusal code to 403', async () => {
       const continueDelegatedTask = vi.fn().mockResolvedValue({
         taskId: 'task:1',

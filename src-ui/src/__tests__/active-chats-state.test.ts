@@ -5,6 +5,7 @@ import { conversationConnection } from '../components/conversation/__tests__/fix
 import type { ChatUIState } from '../contexts/active-chats-state';
 import {
   assignConversationIdState,
+  boundQueuedMessages,
   clearEphemeralMessagesState,
   clearInputState,
   clearQueueState,
@@ -785,6 +786,11 @@ describe('active chat state helpers', () => {
 // omitted it entirely, so a reload destroyed both the retained text and the
 // reason it was retained.
 describe('queued follow-ups survive a reload (UX audit T3)', () => {
+  test('several long messages wait whole', () => {
+    const long = ['a', 'b', 'c', 'd', 'e'].map((x) => x.repeat(200_000));
+    expect(boundQueuedMessages(long)).toEqual({ kept: long, dropped: [] });
+  });
+
   const chats = {
     s1: {
       ...createDefaultChatState({

@@ -735,6 +735,36 @@ test('the bell names a message that was not sent in the card of its chat, and co
   }
 });
 
+test('a message Station could not deliver is a row that leads to it, on the page and in the bell', () => {
+  attention = {
+    items: [
+      {
+        id: 'message-delivery:bread',
+        kind: 'message-delivery',
+        title: 'Bread for tomorrow',
+        createdAt: time,
+        updatedAt: time,
+        sessionId: 'bread',
+        conversationId: 'bread',
+        count: 1,
+        notSent: 1,
+        source: { threadId: 'bread', clientTurnIds: ['m1'] },
+        openHref: '/?chat=bread',
+      },
+    ],
+    pendingCount: 1,
+    needsYouCount: 1,
+  };
+  mount(true);
+  for (const place of [within(needsRegion()), bellPanel()]) {
+    expect(place.getByText('Bread for tomorrow')).toBeTruthy();
+    expect(place.getByText(/Not sent/)).toBeTruthy();
+    expect(place.queryByRole('button', { name: /Mark done/ })).toBeNull();
+  }
+  fireEvent.click(bellPanel().getByRole('button', { name: /^Open chat/ }));
+  expect(takeShowUnsent('bread', 'bread')).toBe(true);
+});
+
 test('an outage is said in the room of the buttons, and once to a screen reader', async () => {
   matrixServer();
   attention = {

@@ -119,7 +119,7 @@ interface QueuedMessagesProps {
    * with no explanation.
    */
   failure?: { message: string; code?: string; at: number };
-  /** Retry the head of the queue now, rather than waiting for the next turn. */
+  /** Send the head of the queue now, rather than waiting for the next turn. */
   onRetry?: () => void;
   onReviewOrigin?: (messageId: string) => void;
   /**
@@ -267,7 +267,7 @@ function QueueSwipeRow({
   open,
   onOpenChange,
   disabled,
-  dismiss,
+  discard,
   onRemove,
 }: {
   children: ReactNode;
@@ -275,7 +275,7 @@ function QueueSwipeRow({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   disabled?: boolean;
-  dismiss?: boolean;
+  discard?: boolean;
   onRemove: () => void;
 }) {
   const swipe = useSwipeActions(enabled, {
@@ -321,14 +321,14 @@ function QueueSwipeRow({
             variant="ghost"
             className="queue-swipe-row__action"
             disabled={disabled}
-            aria-label={dismiss ? 'Dismiss notice' : 'Cancel message'}
-            title={dismiss ? 'Dismiss notice' : 'Cancel message'}
+            aria-label={discard ? 'Discard message' : 'Cancel message'}
+            title={discard ? 'Discard message' : 'Cancel message'}
             onClick={() => {
               onRemove();
               swipe.close();
             }}
           >
-            {dismiss ? <CloseGlyph /> : <TrashGlyph />}
+            {discard ? <CloseGlyph /> : <TrashGlyph />}
           </Button>
         </div>
       )}
@@ -1028,7 +1028,7 @@ export function QueuedMessages({
     const deliveryUnconfirmed = entry.state === 'unconfirmed';
     const refused = entry.state === 'refused';
     const verb =
-      entry.state === 'queued' ? (nextFirst ? 'Cancel' : 'Remove') : 'Dismiss';
+      entry.state === 'queued' ? (nextFirst ? 'Cancel' : 'Remove') : 'Discard';
     const actionable =
       key &&
       entry.ownedByCaller &&
@@ -1275,7 +1275,7 @@ export function QueuedMessages({
                 refused ? held.onRemove(key) : setReviewHeld(entry)
               }
             >
-              {refused ? 'Dismiss' : 'Continue queue…'}
+              {refused ? 'Discard' : 'Continue queue…'}
             </Button>
           )}
         {removable && entry.state === 'queued' && (
@@ -1323,7 +1323,7 @@ export function QueuedMessages({
         open={revealedAction === key}
         onOpenChange={reveal}
         disabled={busy}
-        dismiss={verb === 'Dismiss'}
+        discard={verb === 'Discard'}
         onRemove={() => {
           if (key) held?.onRemove(key);
         }}
@@ -1375,11 +1375,11 @@ export function QueuedMessages({
             <Button
               type="button"
               variant="secondary"
-              aria-label="Dismiss steer status"
+              aria-label="Discard steer"
               disabled={held?.removing}
               onClick={() => held?.onRemove(entry.clientTurnId!)}
             >
-              Dismiss
+              Discard
             </Button>
           )}
         </div>
@@ -1417,7 +1417,7 @@ export function QueuedMessages({
         setExpanded(true);
       }}
     >
-      {heldEdit?.resend ? 'Send again' : 'Save'}
+      {heldEdit?.resend ? 'Send now' : 'Save'}
     </Button>
   );
   const composerEditControls =
@@ -1604,15 +1604,16 @@ export function QueuedMessages({
                 aria-label={
                   failure.code === CONTINUATION_WORKSPACE_REFUSAL_CODES[6]
                     ? 'Send the queued message to this conversation as it is'
-                    : 'Retry the queued message'
+                    : undefined
                 }
               >
-                {/* The label names what the action DOES. A plain "Retry" on an
-                    unbound-workspace refusal would resubmit the same workspace
-                    and reproduce the same refusal (UX audit T3 review). */}
+                {/* The label names what the action DOES. A plain "Send now" on
+                    an unbound-workspace refusal would resubmit the same
+                    workspace and reproduce the same refusal (UX audit T3
+                    review). */}
                 {failure.code === CONTINUATION_WORKSPACE_REFUSAL_CODES[6]
                   ? 'Continue as is'
-                  : 'Retry'}
+                  : 'Send now'}
               </button>
             )}
           </div>
@@ -1687,8 +1688,8 @@ export function QueuedMessages({
             <ConfirmModal
               isOpen
               title="Continue the queue?"
-              message="Station may already have sent this message. Continuing dismisses it and lets later messages proceed."
-              confirmLabel="Dismiss and continue"
+              message="Station may already have sent this message. Continuing discards it and lets later messages proceed."
+              confirmLabel="Discard and continue"
               onCancel={() => setReviewHeld(null)}
               onConfirm={() => {
                 const key = reviewHeld.clientTurnId;

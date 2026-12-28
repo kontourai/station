@@ -8700,8 +8700,9 @@ options stale. A 409 means the operator must review a fresh entry.
 
 Task-room follow-up handles optionally include `taskRoomReplyDelivery: 'posted' |
 'unpublished'`. An unpublished reply can still have an acknowledged provider turn.
-Keep the human draft visible and inspect the full run before resending; the field
-does not grant retry or execution authority.
+Keep the human draft visible. Send exactly the same input again, with the same
+`operationId`, to have it posted: no second turn starts. A new `operationId` is a
+new reply; the field does not grant authority for one.
 
 ### Queued foreground retries
 

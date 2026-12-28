@@ -1064,7 +1064,7 @@ for (const viewport of [PHONE, DESKTOP]) {
       await expectProviderSentenceSpacing(reason.locator('p'));
     }
     await expect(
-      transcript.getByRole('button', { name: 'Retry', exact: true }),
+      transcript.getByRole('button', { name: 'Send now', exact: true }),
     ).toHaveCount(0);
     await expect(
       transcript.getByText('May have reached the agent'),

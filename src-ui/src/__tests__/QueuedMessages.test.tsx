@@ -62,7 +62,7 @@ it('retains legacy input for destination review without exposing send or steer',
 });
 
 it.each([undefined, 'indeterminate'] as const)(
-  'missing steering support hides Send-as-steer and Retry-steering (%s), while follow-up Retry works',
+  'missing steering support hides Send-as-steer and Retry-steering (%s), while sending the follow-up now works',
   (delivery) => {
     const onRetry = vi.fn();
     const onSteer = vi.fn(async () => true);
@@ -85,9 +85,7 @@ it.each([undefined, 'indeterminate'] as const)(
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Send as steer' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retry steering' })).toBeNull();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Retry the queued message' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Send now' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
     expect(onSteer).not.toHaveBeenCalled();
   },
@@ -219,7 +217,7 @@ describe('one send order and one count across the list', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue queue…' }));
     expect(inbox.onRemove).not.toHaveBeenCalled();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Dismiss and continue' }),
+      screen.getByRole('button', { name: 'Discard and continue' }),
     );
     expect(inbox.onRemove).toHaveBeenCalledExactlyOnceWith('uncertain');
   });
@@ -640,17 +638,13 @@ describe('QueuedMessages — reorder buttons (#613)', () => {
         onRetry={onRetry}
       />,
     );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Retry the queued message' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Send now' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it('shows no refusal row when the queue is simply waiting its turn', () => {
     renderQueue(<QueuedMessages sessionId="s1" messages={['waiting']} />);
-    expect(
-      screen.queryByRole('button', { name: 'Retry the queued message' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
   });
 
   it('leaves receipt retirement to the caller after concurrent queue changes', async () => {
@@ -702,7 +696,7 @@ it('keeps a third recovery action reachable in More', () => {
     />,
   );
   expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Send again' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Send now' })).toBeTruthy();
   expect(
     screen.queryByRole('button', { name: 'Continue in a new chat' }),
   ).toBeNull();
@@ -760,7 +754,7 @@ describe('a refused follow-up', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Not sent · 1' }));
       expect(screen.getByText('OpenCode is off.')).toBeTruthy();
       expect(screen.getByText('Not sent')).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
       const more = screen.getByRole('button', { name: 'More message actions' });
       more.focus();
       fireEvent.click(more);
@@ -830,7 +824,7 @@ describe('a refused follow-up', () => {
       const order = [
         '1 not sent · 3 waiting',
         entry.message,
-        'Send again',
+        'Send now',
         'Ollama can’t be reached. These 3 go by themselves when it answers again.',
         'Waiting message 1',
         'Waiting message 2',
@@ -852,7 +846,7 @@ describe('a refused follow-up', () => {
         held={inbox}
       />,
     );
-    const send = screen.getByRole('button', { name: 'Send again' });
+    const send = screen.getByRole('button', { name: 'Send now' });
     await act(async () => {
       fireEvent.click(send);
       fireEvent.click(send);
@@ -899,7 +893,7 @@ describe('a refused follow-up', () => {
         'routes.txt stays in this chat. Attach it again in the new one.',
       ),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
     fireEvent.click(
       screen.getByRole('button', { name: 'Continue in a new chat' }),
     );
@@ -978,7 +972,7 @@ describe('a refused follow-up', () => {
             : 'Edit copies only the text to your draft.',
         ),
       ).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
       const edit = screen.getByRole('button', { name: 'Edit' });
       expect(edit.classList.contains('button--primary')).toBe(true);
       fireEvent.click(edit);
@@ -1051,7 +1045,7 @@ describe('a refused follow-up', () => {
       expect(screen.queryByText(/Your message box already/)).toBeNull();
       expect(edit().classList.contains('button--primary')).toBe(true);
       expect(screen.getByText(/Attach the files again/)).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
       fireEvent.click(edit());
       expect(copyToDraft).toHaveBeenCalledExactlyOnceWith(entry.message);
       expect(start).not.toHaveBeenCalled();
@@ -1066,7 +1060,7 @@ describe('a refused follow-up', () => {
     'engine_start_failed',
     'start_retry_limit',
   ])(
-    'opens a new draft for %s and keeps the original until Delete is chosen',
+    'opens a new draft for %s and keeps the original until Discard is chosen',
     (reasonCode) => {
       const inbox = held();
       const fork = vi.fn();
@@ -1093,10 +1087,10 @@ describe('a refused follow-up', () => {
         screen.getByRole('group', { name: 'Message actions' }),
       );
       const buttons = actions.getAllByRole('button');
-      expect(buttons).toHaveLength(stopped ? 3 : 2);
-      expect(
-        Boolean(actions.queryByRole('button', { name: 'Send again' })),
-      ).toBe(stopped);
+      expect(buttons).toHaveLength(3);
+      expect(Boolean(actions.queryByRole('button', { name: 'Send now' }))).toBe(
+        stopped,
+      );
       expect(buttons[0]?.classList.contains('button--primary')).toBe(true);
       fireEvent.click(
         screen.getByRole('button', { name: 'Continue in a new chat' }),
@@ -1109,12 +1103,15 @@ describe('a refused follow-up', () => {
         screen.getByRole('button', { name: 'More message actions' }),
       );
       expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeTruthy();
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+      // A third button would crowd the row, so Discard moves into the menu.
+      fireEvent.click(
+        screen.getByRole(stopped ? 'menuitem' : 'button', { name: 'Discard' }),
+      );
       expect(inbox.onRemove).toHaveBeenCalledExactlyOnceWith('old');
     },
   );
 
-  it('offers Send again once the disabled engine returns', () => {
+  it('offers Send now once the disabled engine returns', () => {
     const inbox = held();
     const view = (available: boolean) => (
       <QueuedMessages
@@ -1127,11 +1124,11 @@ describe('a refused follow-up', () => {
       />
     );
     const { rerender } = renderQueue(view(false));
-    expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
     rerender(view(true));
     expect(
       screen
-        .getByRole('button', { name: 'Send again' })
+        .getByRole('button', { name: 'Send now' })
         .classList.contains('button--primary'),
     ).toBe(true);
     expect(inbox.onSendAgain).not.toHaveBeenCalled();
@@ -1162,7 +1159,7 @@ describe('a refused follow-up', () => {
         .classList.contains('button--primary'),
     ).toBe(true);
     expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Send again' })
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Send now' })
         .disabled,
     ).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
@@ -1172,7 +1169,7 @@ describe('a refused follow-up', () => {
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
     expect(
       screen
-        .getByRole('button', { name: 'Send again' })
+        .getByRole('button', { name: 'Send now' })
         .classList.contains('button--primary'),
     ).toBe(true);
     expect(inbox.onSendAgain).not.toHaveBeenCalled();
@@ -1191,7 +1188,7 @@ describe('a refused follow-up', () => {
       screen.getByText('OpenCode is off. Ask the owner of this Station.'),
     ).toBeTruthy();
     expect(
-      screen.queryByRole('button', { name: /Engines|Send again|Edit/ }),
+      screen.queryByRole('button', { name: /Engines|Send now|Edit/ }),
     ).toBeNull();
   });
 });

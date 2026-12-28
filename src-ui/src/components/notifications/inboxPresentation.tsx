@@ -53,6 +53,7 @@ export function attentionKindMark(item: AttentionKindFacts): InboxMark {
   if (item.interrupted) return { Glyph: WarningGlyph, tone: 'attention' };
   switch (item.kind) {
     case 'session-failed':
+    case 'message-delivery':
       return { Glyph: CloseGlyph, tone: 'negative' };
     case 'gate-blocked':
       return { Glyph: LockGlyph, tone: 'negative' };

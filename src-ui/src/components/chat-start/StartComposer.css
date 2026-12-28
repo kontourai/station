@@ -342,6 +342,27 @@
     flex: none;
   }
 }
+/* The same in the resting line for what the open box says at length. */
+.button.start-composer__says {
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--st-warning-ink);
+  font-size: var(--k-text-sm);
+  text-align: start;
+  white-space: normal;
+}
+/* Two lines on a phone; a longer name is cut, and whole in the open box. */
+.start-composer__says > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.button.start-composer__says:hover {
+  text-decoration: underline;
+}
 .start-composer__chip--attention {
   border-color: var(--k-caution);
 }
@@ -954,6 +975,11 @@
   & .start-composer__edge > .attached-notice__rest,
   & .start-composer__tools,
   & .start-composer__box > .start-composer__start-reason {
+    display: none;
+  }
+  /* What stands under the open box would cover the page here: its few words
+     are in the agent's place (`atRest`). */
+  & > :not(.start-composer__box, .sr-only) {
     display: none;
   }
   /* The status region stays, so what makes the box open is read out. */

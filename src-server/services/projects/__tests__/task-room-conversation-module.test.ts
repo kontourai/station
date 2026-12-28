@@ -645,7 +645,7 @@ test('a terminal runtime error publishes the failed room line without another re
         .find((e) => e.payload.method === 'runtime.error')?.payload;
       expect(failure).toBeDefined();
     });
-    if (!failure || failure.method !== 'runtime.error')
+    if (failure?.method !== 'runtime.error')
       throw new Error('Canonical failure not persisted');
     const reconciliation = vi.spyOn(f.conversation, 'reconcile');
     await f.conversation.observe({
@@ -1169,6 +1169,57 @@ test('a continuation failure after admission posts no human reply', async () => 
     expect(send).toHaveBeenCalledOnce();
     expect(JSON.stringify(await f.history())).not.toContain('Failed delivery');
   } finally {
+    await f.close();
+  }
+});
+
+test('the same reply sent again starts no second turn and settles its one room line', async () => {
+  const f = await fixture();
+  try {
+    const sessionId = await requestAgent(f);
+    await f.complete(sessionId, 'turn-1', 'Initial answer');
+    await f.conversation.reconcile(f.task.id);
+    vi.spyOn(f.conversation, 'reply').mockRejectedValueOnce(
+      new Error('Controlled history failure'),
+    );
+    const send = async (message: string) => {
+      const response = await f.post(`/delegations/${sessionId}/continue`, {
+        message,
+        taskRoomReply: {
+          taskId: f.task.id,
+          taskCreatedAt: f.task.createdAt,
+          operationId: 'reply-again',
+          attachBrief: false,
+        },
+      });
+      return { status: response.status, body: await readJson(response) };
+    };
+    const delivery = async () =>
+      (
+        (await send('And on Sunday?')).body as {
+          data: { taskRoomReplyDelivery: string };
+        }
+      ).data.taskRoomReplyDelivery;
+    const lines = async () =>
+      (await f.history()).filter(
+        (record) => record.correlationId === `room-thread:${sessionId}`,
+      );
+    expect(await delivery()).toBe('unpublished');
+    expect(await lines()).toHaveLength(0);
+    // Posted now, and still the same reply however often it is repeated.
+    expect(await delivery()).toBe('posted');
+    expect(await delivery()).toBe('posted');
+    expect(await lines()).toHaveLength(1);
+    expect(f.adapter.turns).toHaveLength(2);
+    // The same number with another text is a different reply.
+    expect(await send('And on Monday?')).toMatchObject({
+      status: 409,
+      body: { success: false, code: 'client_turn_input_conflict' },
+    });
+    expect(f.adapter.turns).toHaveLength(2);
+    expect(await lines()).toHaveLength(1);
+  } finally {
+    vi.restoreAllMocks();
     await f.close();
   }
 });

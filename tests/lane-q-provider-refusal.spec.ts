@@ -243,7 +243,7 @@ test('provider refusal evidence for a reader and a queued message at phone width
   await expect(row.locator('.queued-message__delivery-note')).toContainText(
     'Couldn’t start: more than one provider',
   );
-  await expect(row.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: 'Send now' })).toHaveCount(0);
   await expect(
     row.getByText('Ask the Station owner to turn one off.'),
   ).toBeVisible();

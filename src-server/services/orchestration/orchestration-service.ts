@@ -8549,6 +8549,20 @@ export class OrchestrationService {
     );
   }
 
+  /**
+   * The last Session of a chat that really exists: not one that is only kept
+   * for the next message (`endsUnstarted`).
+   */
+  lastStartedConversationSessionId(conversationId: string): string {
+    this.initialize();
+    const lineage =
+      this.options.eventStore?.conversationSessions(conversationId) ?? [];
+    const last = this.sessionEventReads.endsUnstarted(lineage)
+      ? lineage.at(-2)
+      : lineage.at(-1);
+    return last?.sessionId ?? conversationId;
+  }
+
   /** The conversation a successor execution Session continues, if it is one. */
   successorConversationId(sessionId: string): string | undefined {
     return this.conversationLineage.successorConversationId(sessionId);
@@ -10087,7 +10101,7 @@ export class OrchestrationService {
           this.canUserReadConversation(id, scope),
         conversationThreadIds: (id) => {
           const lineage = eventStore.conversationSessions(id);
-          const sessions = this.sessionEventReads.hasEmptyContinuation(lineage)
+          const sessions = this.sessionEventReads.endsUnstarted(lineage)
             ? lineage.slice(0, -1)
             : lineage;
           return sessions.map((entry) => entry.sessionId);
@@ -10436,7 +10450,8 @@ export class OrchestrationService {
    * Whether `authority` may read a CONVERSATION — the durable id a chat keeps
    * across Sessions — with the same fail-closed rule the conversation
    * transcript read uses (`readConversationEventWindow`): a conversation with
-   * a recorded lineage is readable only when every linked Session is; one
+   * a recorded lineage is readable only when every linked Session is, save a
+   * newest one that was only reserved (`foldsUnstartedEnd`); one
    * without a lineage is a legacy one-Session conversation whose id IS its
    * Session id, unless that id is a child Session of another conversation.
    * Conversation-scoped routes (linked pull requests) asked
@@ -10455,7 +10470,7 @@ export class OrchestrationService {
         (linked, index) =>
           this.sessionAuthz.canReadSession(linked.sessionId, authority) ||
           (index === lineage.length - 1 &&
-            this.sessionEventReads.foldsEmptyContinuation(lineage, authority)),
+            this.sessionEventReads.foldsUnstartedEnd(lineage, authority)),
       );
     if (store?.conversationForSession(conversationId)) return false;
     return this.sessionAuthz.canReadSession(conversationId, authority);
@@ -10477,10 +10492,7 @@ export class OrchestrationService {
     if (!store || !this.canUserReadConversation(conversationId, authority))
       return false;
     const lineage = store.conversationSessions(conversationId);
-    const current = this.sessionEventReads.foldsEmptyContinuation(
-      lineage,
-      authority,
-    )
+    const current = this.sessionEventReads.foldsUnstartedEnd(lineage, authority)
       ? lineage.at(-2)
       : lineage.at(-1);
     return this.canUserRenameSession(

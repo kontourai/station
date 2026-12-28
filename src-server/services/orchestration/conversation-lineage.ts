@@ -1118,7 +1118,27 @@ export class ConversationLineage {
         'The conversation changed before its context boundary could be reserved.',
       );
     const detail = await this.deps.readSession(current.sessionId, authority);
-    if (!detail) throw new ConversationContextBoundaryNotFoundError();
+    if (!detail) {
+      const kept = store.conversationContextBoundaryForSuccessor(
+        current.sessionId,
+      );
+      // Pressed again before a message: the chat starts fresh already.
+      if (
+        !existing &&
+        !input.seed &&
+        kept?.status === 'reserved' &&
+        kept.policy === input.policy &&
+        kept.actorId === input.actorId &&
+        lineage
+          .slice(0, -1)
+          .every(
+            ({ sessionId }) =>
+              this.deps.canUserReadSession?.(sessionId, authority) === true,
+          )
+      )
+        return projectConversationContextBoundary(kept);
+      throw new ConversationContextBoundaryNotFoundError();
+    }
     if (existing) {
       // Same-key replay is safe only for the same complete request identity.
       // Checking after the current lineage read also prevents a stale tab from

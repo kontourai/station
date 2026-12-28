@@ -1949,6 +1949,12 @@ function sqliteTransaction(
             WHERE state IN ('queued', 'placing', 'unconfirmed')
             ORDER BY inbox_id ASC, sequence ASC`,
         ).map(decodeInboxEntry),
+      listRefused: () =>
+        all(
+          `SELECT ${INBOX_COLUMNS} FROM monument_inbox_entries
+            WHERE state = 'refused'
+            ORDER BY inbox_id ASC, sequence ASC`,
+        ).map(decodeInboxEntry),
       put: (record) => {
         run(
           `INSERT INTO monument_inbox_entries (${INBOX_COLUMNS})

@@ -100,6 +100,7 @@ const css = [
   '../components/chat-dock/ChatDockHeader.css',
   '../components/chat-dock/ChatWorkspaceHeader.css',
   '../components/LazyBoundary.css',
+  '../components/PageCallout.css',
   '../components/notifications/LazyNotificationContainer.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))

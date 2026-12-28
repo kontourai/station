@@ -649,6 +649,15 @@ function personalFollowUp(
   );
 }
 
+/** What one person's conversation holds of theirs that was not sent. */
+export interface NotSentMessages {
+  conversationId: string;
+  clientTurnIds: string[];
+  /** When the first and the newest of them were given up. */
+  firstAt: string;
+  lastAt: string;
+}
+
 /** Existing FIFO acceptance, returned only after the caller's read/send checks. */
 export class ConversationTurnQueuedError extends Error {
   constructor(
@@ -1313,6 +1322,9 @@ export function createSqliteThreadInboxStore(
       return payload?.heldModel
         ? `model:${payload.heldModel}`
         : payload?.heldConnection && `connection:${payload.heldConnection}`;
+    },
+    listRefused(): readonly InboxEntryRecord[] {
+      return run({ type: 'inbox.listRefused' }).entries;
     },
     /** Forget a deleted conversation's entries, inside the caller's transaction. */
     forget(conversationId: string): void {
@@ -2726,6 +2738,37 @@ export class ThreadInboxDelivery {
       const { clientTurnId: _hidden, ...withoutKey } = projected;
       return withoutKey;
     });
+  }
+
+  /**
+   * The messages this person wrote that Station could not send, by
+   * conversation: the ones whose card says so (`list`), whoever else may read
+   * the conversation. Without their text. A message sent again, edited or
+   * removed is no longer among them.
+   */
+  notSent(userId: string): NotSentMessages[] {
+    const byConversation = new Map<string, NotSentMessages>();
+    for (const entry of this.ports.store.listRefused()) {
+      if (reservedInbox(entry.inboxId)) continue;
+      const payload = decodePayload(entry.payload);
+      if (payload?.actor.userId !== userId || !personalFollowUp(entry, payload))
+        continue;
+      const at = new Date(entry.updatedAt).toISOString();
+      const known = byConversation.get(entry.inboxId);
+      if (!known)
+        byConversation.set(entry.inboxId, {
+          conversationId: entry.inboxId,
+          clientTurnIds: [entry.key],
+          firstAt: at,
+          lastAt: at,
+        });
+      else {
+        known.clientTurnIds.push(entry.key);
+        if (at < known.firstAt) known.firstAt = at;
+        if (at > known.lastAt) known.lastAt = at;
+      }
+    }
+    return [...byConversation.values()];
   }
 
   /**

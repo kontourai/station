@@ -519,8 +519,8 @@ the viewport screenshot captured on opening. Marks are described in JSON, not
 burned into the image. The conversation must accept images. File-capable engines
 receive the JSON attachment. For image-only engines, the same parsed JSON is
 indented as labeled, untrusted data in the current draft, with reserved event
-markers escaped as JSON data. The combined draft must fit its 20,000-character
-saved-draft limit; refusal adds neither images nor text. Intake commits against
+markers escaped as JSON data. The combined draft must fit a message's
+200,000 characters; refusal adds neither images nor text. Intake commits against
 current chat, authority and capabilities, preserving intervening typing. It never
 sends the draft. Cancelling before commit adds nothing; after commit, uploads
 belong to the draft under the original Station authority. A failed upload retains

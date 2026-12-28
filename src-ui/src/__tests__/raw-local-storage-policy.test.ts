@@ -63,6 +63,8 @@ const ALLOWED_RAW_LOCAL_STORAGE_KEYS = [
 // a re-exported raw-key writer.
 const ALLOWED_COMPUTED_KEY_FILES = new Set([
   'utils/retired-activity-storage.ts', // Module-private prefix; removes only legacy Activity keys, with no caller-supplied keys.
+  'lib/kept-text.ts', // What is typed on Home, a Project page or in New chat, until its chat has started: one record per window and place, named by the signed-in person's namespace. Content of the person's own, never a setting or credential; the module derives the key itself.
+  'lib/text-is-kept.ts', // Reads the records of lib/kept-text.ts under their own prefix, to tell whether a text is kept; no caller-supplied keys, writes nothing.
   'lib/project-onboarding-recovery.ts', // Exact Project creation/import recovery pointers derive keys from Station authority and Project/request identities; no public raw-key writer.
   'components/chat-dock/conversationContextBoundaryUiState.ts', // Boundary UI state is scoped by conversation id; `key` is module-private and every export takes the semantic id, never a raw key.
   'components/SplitPaneLayout.tsx', // Pane geometry is scoped by the caller-provided pane id.
