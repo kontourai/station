@@ -501,7 +501,7 @@ export class PinnedHostListener {
       // alone. One call for both, since each one starts a program there. The
       // empty file is made before its folder is protected: right only because
       // it never holds a secret, and the app checks the certificate behind the
-      // port. A secret needs the folder first, as in `local-grant-file.ts`.
+      // port. A secret would need its folder protected first.
       protect: (temporaryPath) =>
         hardenWindowsPathsTrusted(
           (command, args) =>
