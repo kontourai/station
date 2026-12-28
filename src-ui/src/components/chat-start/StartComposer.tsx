@@ -1151,7 +1151,7 @@ export function StartComposer({
       </div>
       {note && (
         <p className="start-composer__note">
-          <span>{note}</span>
+          <span className="start-composer__note-text">{note}</span>
         </p>
       )}
       {children}
