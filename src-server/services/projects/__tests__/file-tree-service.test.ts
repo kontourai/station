@@ -197,7 +197,7 @@ describe('FileTreeService', () => {
     const results = await svc.searchFiles(dir, '', 2);
     expect(results.entries).toHaveLength(2);
     expect((await svc.searchFiles(dir, 'src/app')).entries).toEqual([
-      expect.objectContaining({ path: join('src', 'app.ts'), type: 'file' }),
+      expect.objectContaining({ path: 'src/app.ts', type: 'file' }),
     ]);
   });
 
@@ -215,7 +215,7 @@ describe('FileTreeService', () => {
       (await svc.searchFiles(dir, 'crowded/target-after')).entries,
     ).toEqual([
       expect.objectContaining({
-        path: join('crowded', 'target-after-window.ts'),
+        path: 'crowded/target-after-window.ts',
       }),
     ]);
   });
@@ -244,7 +244,7 @@ describe('FileTreeService', () => {
     expect(result.entries).toEqual([
       expect.objectContaining({
         name: 'target-beyond-cap.ts',
-        path: join('zz-late', 'target-beyond-cap.ts'),
+        path: 'zz-late/target-beyond-cap.ts',
         type: 'file',
       }),
     ]);
@@ -257,8 +257,8 @@ describe('FileTreeService', () => {
     const result = await svc.searchFiles(dir, 'app', 10);
     expect(result.entries.map((e) => e.path)).toEqual([
       'app-config',
-      join('src', 'app.ts'),
-      join('app-config', 'settings.json'),
+      'src/app.ts',
+      'app-config/settings.json',
     ]);
   });
 
@@ -335,7 +335,7 @@ describe('FileTreeService', () => {
     svc.createEntry(dir, 'src/fresh-file.ts', 'file');
     expect(
       (await svc.searchFiles(dir, 'fresh')).entries.map((e) => e.path),
-    ).toEqual([join('src', 'fresh-file.ts')]);
+    ).toEqual(['src/fresh-file.ts']);
     svc.deleteEntry(dir, 'src/fresh-file.ts');
     expect((await svc.searchFiles(dir, 'fresh')).entries).toEqual([]);
   });
@@ -356,7 +356,7 @@ describe('FileTreeService', () => {
 
     test('atomically replaces bounded text inside the workspace', () => {
       const entry = svc.writeTextFileWithin(dir, 'src/app.ts', 'next\n');
-      expect(entry.path).toBe(join('src', 'app.ts'));
+      expect(entry.path).toBe('src/app.ts');
       expect(readFileSync(join(dir, 'src', 'app.ts'), 'utf8')).toBe('next\n');
       expect(() =>
         svc.writeTextFileWithin(dir, '../outside.txt', 'no'),
@@ -370,7 +370,7 @@ describe('FileTreeService', () => {
       const entry = svc.createEntry(dir, 'src/new.ts', 'file');
       expect(entry).toMatchObject({
         name: 'new.ts',
-        path: join('src', 'new.ts'),
+        path: 'src/new.ts',
         type: 'file',
       });
       expect(existsSync(join(dir, 'src', 'new.ts'))).toBe(true);
