@@ -202,6 +202,23 @@ function reportNewExports(update, base) {
   );
 }
 
+function localNamesPass(update, { base }) {
+  if (!base) {
+    console.warn('WARNING: no base for the local name check.');
+    return true;
+  }
+  try {
+    const findings = checkLocalNames(base, update.sha);
+    for (const finding of findings) console.error(finding);
+    return findings.length === 0;
+  } catch {
+    console.warn(
+      'WARNING: could not check for local names in the pushed lines.',
+    );
+    return true;
+  }
+}
+
 function main(stdinText) {
   const failed = [];
   for (const update of pushedUpdates(stdinText)) {
@@ -211,22 +228,8 @@ function main(stdinText) {
       console.log(
         `NOTE: ${update.ref}: ${describeUnusableBase(MAIN_REF, base.resolved)}. Whitespace and the temp-dir ratchet are still judged (they need only the pushed commits); new exports are not checked, and CI will judge them.`,
       );
-    // Check before git diff --check, which can echo a matching line.
-    if (base.base) {
-      try {
-        const findings = checkLocalNames(base.base, update.sha);
-        if (findings.length) {
-          for (const finding of findings) console.error(finding);
-          return PREPUSH_FINDING_EXIT;
-        }
-      } catch {
-        console.warn(
-          'WARNING: could not check for local names in the pushed lines.',
-        );
-      }
-    } else {
-      console.warn('WARNING: no base for the local name check.');
-    }
+    // git diff --check can echo a matching line.
+    if (!localNamesPass(update, base)) return PREPUSH_FINDING_EXIT;
     if (!whitespacePasses(update, base))
       failed.push(
         `git diff --check ${base.base}...${update.sha}   # whitespace`,
