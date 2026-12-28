@@ -1,3 +1,4 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
   TASK_BOARD_SHELVES,
   TASK_DONE_SHELF_LIMIT,
@@ -443,6 +444,7 @@ function TaskCard({
   };
   const markDone = useRef<HTMLButtonElement>(null);
   const pullRequest = onOpenPullRequest && derivation.evidence.pullRequests[0];
+  const wording = pullRequest && pullRequestWording(pullRequest);
   // The card's own buttons, and what its Task page offers: Move to, Copy link.
   const nextAction: ContextMenuAction[] = list
     ? []
@@ -479,11 +481,11 @@ function TaskCard({
     actions: [
       { key: 'open', label: 'Open Task', onSelect: () => onOpenTask(task.id) },
       ...nextAction,
-      ...(pullRequest
+      ...(pullRequest && wording
         ? [
             {
               key: 'pull-request',
-              label: `Open PR #${pullRequest.ref}`,
+              label: `Open ${wording.abbreviation} ${wording.reference}`,
               onSelect: () => onOpenPullRequest(pullRequest),
             },
           ]

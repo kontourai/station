@@ -701,6 +701,20 @@ describe('a card’s right-click', () => {
     expect(onOpenTask).toHaveBeenCalledWith('todo');
   });
 
+  test('a GitLab merge request is named the way GitLab does', () => {
+    const tasks = [task('todo', { status: 'todo' })];
+    given({
+      tasks,
+      pullRequests: {
+        todo: [pr('12', { provider: 'gitlab', readiness: 'clean' })],
+      },
+    });
+    render(<Harness tasks={tasks} />);
+    rightClick('Work todo');
+    expect(menuRows()).toContain('Open MR !12');
+    expect(menuRows()).not.toContain('Open PR #12');
+  });
+
   test('Mark done from the menu still asks first', async () => {
     const tasks = [task('review', { status: 'review' })];
     given({
