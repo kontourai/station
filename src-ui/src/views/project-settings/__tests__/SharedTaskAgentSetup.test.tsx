@@ -42,6 +42,7 @@ const form: ProjectForm = {
   defaultModelSelection: 'fixed',
   defaultApprovalModeSelection: 'fixed',
   defaultApprovalMode: 'inherit',
+  copyEngineChats: true,
 };
 const model = (id: string) => ({
   id,

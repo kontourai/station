@@ -35,6 +35,7 @@ interface ProjectDraft {
   parentDirectory?: string;
   repositoryAcquisitionId?: string;
   defaultEnvironment?: EnvironmentRef;
+  copyEngineChats?: boolean;
 }
 
 /**

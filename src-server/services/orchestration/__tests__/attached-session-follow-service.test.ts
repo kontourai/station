@@ -4464,8 +4464,11 @@ describe('AttachedSessionFollowService', () => {
       };
     }
 
-    test('a wired resolveProjectRoots supplies the candidates, and listProjects is not consulted', async () => {
-      const listProjects = vi.fn(() => []);
+    test('a wired resolveProjectRoots supplies the candidates, whatever listProjects says', async () => {
+      // Its folder holds the session too, and more closely.
+      const listProjects = vi.fn(() => [
+        { slug: 'stored', workingDirectory: session.cwd },
+      ]);
       const service = new AttachedSessionFollowService({
         sources: [pollingSource()],
         eventStore: store,
@@ -4478,10 +4481,18 @@ describe('AttachedSessionFollowService', () => {
 
       await service.pollNow();
 
-      expect(listProjects).not.toHaveBeenCalled();
       expect(store.readSessions()).toEqual([
         expect.objectContaining({ threadId: session.threadId }),
       ]);
+      const attributed = store
+        .listEvents(session.threadId)
+        .map((item) => item.payload as unknown as CanonicalRuntimeEvent)
+        .flatMap((item) =>
+          item.method === 'session.started' && item.metadata?.projectSlug
+            ? [item.metadata.projectSlug]
+            : [],
+        );
+      expect(attributed).toEqual(['app']);
     });
 
     test('an UNWIRED host falls back to listProjects, unchanged', async () => {
