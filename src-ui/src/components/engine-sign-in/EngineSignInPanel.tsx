@@ -461,26 +461,6 @@ function ScopedEngineSignInPanel({
 
   const data = view.data;
   const running = current?.state === 'running';
-  const refusal = startOvertaken ? null : signIn.error;
-  const elsewhere = signInRunningAt(refusal);
-  const error = check.error || (elsewhere ? null : refusal) || credential.error;
-  const pressed =
-    signIn.variables && 'methodId' in signIn.variables
-      ? signIn.variables.methodId
-      : undefined;
-  /** At the button that was pressed: another engine has this sign-in running. */
-  const elsewhereNotice = (methodId: string) =>
-    elsewhere && methodId === pressed
-      ? {
-          tone: 'warning' as const,
-          text: describeEngineSignInFailure(refusal),
-          action: {
-            label: 'Show it',
-            onClick: () =>
-              navigate(`/customize/engines/${encodeURIComponent(elsewhere)}`),
-          },
-        }
-      : null;
   const signOut = data.methods?.find(
     (method) => method.operation === 'sign-out',
   );
@@ -499,20 +479,51 @@ function ScopedEngineSignInPanel({
     : signOut && state === 'unauthenticated'
       ? 'Signed out'
       : STATE_LABEL[state];
+  const methods = (data.methods ?? []).filter(
+    (method) => method.operation !== 'sign-out',
+  );
+  const signOutShown = state === 'authenticated' && signOut?.accountName;
   // A later check can supersede the last completed attempt.
   const superseded =
     current?.state === 'succeeded' &&
     (current.operation === 'sign-out'
       ? state === 'authenticated'
       : state === 'unauthenticated');
+  const refusal = startOvertaken ? null : signIn.error;
+  const elsewhere = signInRunningAt(refusal);
+  // The option whose press was refused, while its button is there: the refusal
+  // is said on it. Any other failure has its line under the panel.
+  const pressed =
+    signIn.variables && 'methodId' in signIn.variables
+      ? signIn.variables.methodId
+      : undefined;
+  const refusedAt =
+    refusal &&
+    (showMethods
+      ? methods.some((method) => method.id === pressed)
+      : signOutShown && signOut?.id === pressed)
+      ? pressed
+      : undefined;
+  const error = check.error || (refusedAt ? null : refusal) || credential.error;
+  const refusalNotice = (methodId: string) =>
+    methodId === refusedAt
+      ? {
+          tone: 'warning' as const,
+          text: describeEngineSignInFailure(refusal),
+          ...(elsewhere && {
+            action: {
+              label: 'Show it',
+              onClick: () =>
+                navigate(`/customize/engines/${encodeURIComponent(elsewhere)}`),
+            },
+          }),
+        }
+      : null;
   // What became of an earlier try ends with the next press, refused or not.
   const showAttempt =
     running || (!signIn.isPending && !signIn.error && !superseded);
   const maySignOut =
     canStart && data.allowed.terminal && !running && !signIn.isPending;
-  const methods = (data.methods ?? []).filter(
-    (method) => method.operation !== 'sign-out',
-  );
   const paired = presentation?.deviceClass === 'paired';
   const terminalHint =
     data.allowed.terminal && presentation
@@ -552,7 +563,7 @@ function ScopedEngineSignInPanel({
         </div>
       )}
       {showDetail && <small>{statusDetail(data, !engineOn)}</small>}
-      {state === 'authenticated' && signOut?.accountName && (
+      {signOutShown && (
         <>
           <div className="engine-sign-in__sign-out">
             <Button
@@ -563,7 +574,7 @@ function ScopedEngineSignInPanel({
             >
               Sign out
             </Button>
-            <AttachedNotice place="over" notice={elsewhereNotice(signOut.id)} />
+            <AttachedNotice place="over" notice={refusalNotice(signOut.id)} />
           </div>
           {confirmSignOut && maySignOut && (
             <LazyBoundary
@@ -652,7 +663,7 @@ function ScopedEngineSignInPanel({
               method.kind === 'terminal' && !data.allowed.terminal;
             return (
               <li key={method.id}>
-                <AttachedNotice notice={elsewhereNotice(method.id)}>
+                <AttachedNotice notice={refusalNotice(method.id)}>
                   <strong>{method.name}</strong>
                   {method.description && <small>{method.description}</small>}
                   {method.kind === 'terminal' &&

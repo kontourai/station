@@ -548,8 +548,13 @@ test('a sign-out this device may not see says what to do, with no button to it',
   );
   renderPanel();
   fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
-  const line = await screen.findByText(/signing out of pi right now/);
-  expect(within(line).queryByRole('button')).toBeNull();
+  // At the pressed method, whose only button is the one that was pressed.
+  const method = (
+    await screen.findByText(/signing out of pi right now/)
+  ).closest('li') as HTMLElement;
+  expect(within(method).getAllByRole('button')).toEqual([
+    within(method).getByRole('button', { name: 'Sign in' }),
+  ]);
 });
 
 test('the end of an earlier try goes with the next press, refused or not', async () => {
