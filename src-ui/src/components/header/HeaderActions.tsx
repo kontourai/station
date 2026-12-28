@@ -86,7 +86,7 @@ const helpLaunch = {
   selectTarget: selectHelpPromptTarget,
   resolveExecution: resolveAgentExecution,
   track: (
-    outcome: 'no-target' | 'launched' | 'send-failed',
+    outcome: 'no-target' | 'draft-opened' | 'launched' | 'send-failed',
     projectScoped: boolean,
   ) =>
     telemetry.track('ui.chat.entry', {

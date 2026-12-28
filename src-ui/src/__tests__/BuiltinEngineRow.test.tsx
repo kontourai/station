@@ -57,6 +57,13 @@ vi.mock('../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: statusData }),
 }));
 
+// The line itself is covered in `EngineSignInLine.test.tsx`.
+vi.mock('../components/engine-sign-in/EngineSignInLine', () => ({
+  EngineSignInLine: ({ engineName }: { engineName: string }) => (
+    <span>{engineName} needs you to sign in.</span>
+  ),
+}));
+
 const definition = {
   key: 'builtinAgentEngineConnectionId',
   scope: 'station',
@@ -216,6 +223,27 @@ describe('BuiltinEngineRow', () => {
     expect(navigate).toHaveBeenLastCalledWith(
       '/customize/engines/codex-engine-a',
     );
+  });
+
+  test('a saved choice that only needs a sign-in says that, instead of where to look', async () => {
+    connectionsData = [
+      codexConnection({
+        status: 'missing_prerequisites',
+        config: { signInRefused: true },
+      }),
+    ];
+    statusData = { providers: { configuredChatReady: false } };
+    render(
+      <BuiltinEngineRow
+        definition={definition}
+        value="codex-engine-a"
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Codex')).toBeTruthy();
+    expect(await screen.findByText('Codex needs you to sign in.')).toBeTruthy();
+    expect(screen.queryByText(/Not ready right now/)).toBeNull();
+    expect(screen.queryByRole('link', { name: /See what/ })).toBeNull();
   });
 
   test('a saved choice that is turned off shows Station and says why', () => {
