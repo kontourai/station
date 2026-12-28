@@ -1,10 +1,11 @@
 import { generateKeyPairSync } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DownloadTooLarge,
   downloadCapped,
@@ -13,6 +14,7 @@ import {
 import {
   isAbsoluteRoot,
   plainPowerShellMessage,
+  resolvePaths,
   windowsInstallRootRefusal,
 } from '../../packages/shared/src/installer/install.js';
 import {
@@ -379,6 +381,37 @@ describe('installer release order', () => {
 });
 
 describe('installer Windows install-root rule (#2675 W1)', () => {
+  it.runIf(process.platform === 'win32')(
+    'resolves forward-slash install roots and refuses a sibling of the profile',
+    () => {
+      const dir = realpathSync.native(makeTempDir('station-install-root-'));
+      const profile = join(dir, 'user');
+      mkdirSync(profile);
+      const stationRoot = join(profile, '.station');
+      const leaf = join(stationRoot, 'installs', 'nightly');
+      const outside = join(dir, 'user2', 'installs', 'nightly');
+      const paths = (root: string) => {
+        const raw = root.replaceAll('\\', '/');
+        expect(raw).toMatch(/^[A-Za-z]:\/[^\\]+$/);
+        return resolvePaths(
+          { STATION_ROOT: stationRoot, STATION_INSTALL_ROOT: raw },
+          'nightly',
+          'nightly',
+        );
+      };
+      vi.stubEnv('USERPROFILE', profile);
+      try {
+        expect(homedir()).toBe(profile);
+        expect(paths(leaf).installRoot).toBe(leaf);
+        expect(() => paths(outside)).toThrow(
+          `on Windows, install.ps1 installs only beneath your user profile (${profile}); ${outside} is outside it`,
+        );
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+
   it('accepts a root beneath the profile and refuses one outside it, or the profile itself', () => {
     // The rule gets canonical paths, so in the form of the system it runs on.
     const profile = resolve('/home/u');
