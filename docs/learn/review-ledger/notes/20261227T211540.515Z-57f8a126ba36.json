@@ -1,7 +1,0 @@
-{
-  "revision": "bd0af1947928e659aeed2c02a0c1fac1cdfe7293",
-
-  "notes": [
-    {"path":"docs/guides/nightly.md","note":"Read the macOS section against stage-macos and desktop-server-start: last step after the upload, own reporting job, nothing published waits for it, the app itself is not opened.","inputs":["docs/guides/nightly.md"]}
-  ]
-}

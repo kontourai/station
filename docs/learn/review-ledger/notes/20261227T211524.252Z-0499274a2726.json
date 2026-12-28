@@ -1,7 +1,0 @@
-{
-  "revision": "bd0af1947928e659aeed2c02a0c1fac1cdfe7293",
-
-  "notes": [
-    {"path":"README.md","note":"The Nightly guide gained one paragraph on starting the finished Mac app's server; the parts cited here did not change.","inputs":["docs/guides/nightly.md"]}
-  ]
-}

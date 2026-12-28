@@ -1,7 +1,0 @@
-{
-  "revision": "c000cdcab78a8af8dba2ceec4975430ddc38a29d",
-
-  "notes": [
-    {"path":"docs/guides/testing.md","note":"One entry more in the list of suites that walk a folder of their own (packaged-server-start lists its stand-in app's temporary folder). The rule that testing.md describes is unchanged.","inputs":["scripts/__tests__/path-read-pin-boundary.test.ts"]}
-  ]
-}

@@ -1,7 +1,0 @@
-{
-  "revision": "8f165b380168f683560f52f8e3bf7bc578c30ff8",
-
-  "notes": [
-    {"path":"docs/guides/nightly.md","note":"Read the Windows section against desktop-app-start and its scene: fresh machine, two starts, closing, pictures kept, nothing published waits for it; run 52181748133 showed the steps.","inputs":["docs/guides/nightly.md"]}
-  ]
-}
