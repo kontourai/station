@@ -1512,7 +1512,7 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
         providers: [
           {
             id: 'timezone',
-            name: 'Timezone',
+            name: 'Time zone',
             visibleOn: ['all'],
           },
         ],
