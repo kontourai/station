@@ -961,7 +961,8 @@
   ) {
   background: var(--st-selected);
   border-radius: var(--st-radius-control);
-  box-shadow: inset 0 0 0 1px var(--k-action);
+  outline: 1px solid var(--k-action);
+  outline-offset: -1px;
 }
 
 .sidebar__project-actions--touch {
