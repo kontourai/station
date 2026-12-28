@@ -52,6 +52,7 @@ import type {
   OrchestrationEvent,
   OrchestrationSnapshotPayload,
 } from '../hooks/orchestration/types';
+import { modelIdentityLabel } from '../utils/modelCapabilities';
 import { parseEpochMs } from '../utils/parseEpochMs';
 import type { ChatBackgroundTask } from './active-chats-state';
 import { childWorkGlobalStore } from './child-work-global-store';
@@ -259,7 +260,10 @@ function backgroundTaskEntryFromChildWork(
     title: placement.title || item.title || item.kindLabel || 'Background task',
     // #2457: the child's live status line when it reports one, else its kind.
     // #3163: else its own reported model (Codex children carry no kind).
-    detail: item.progress ?? item.kindLabel ?? item.model?.id,
+    detail:
+      item.progress ??
+      item.kindLabel ??
+      (item.model?.id ? modelIdentityLabel(item.model.id) : undefined),
     ...(item.latestTool ? { latestTool: item.latestTool } : {}),
     ...(placement.startedAt !== undefined
       ? { startedAt: placement.startedAt }

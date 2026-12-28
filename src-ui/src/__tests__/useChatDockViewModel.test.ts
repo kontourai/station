@@ -355,7 +355,7 @@ describe('useChatDockViewModel (memoized bindingStatus/effectiveModels)', () => 
       result.current.effectiveModels.find(
         (model) => model.id === 'claude-opus-5',
       )?.name,
-    ).toBe('Opus 5');
+    ).toBe('Claude Opus 5');
   });
 
   test('marks hydrated catalog data until a live fetch succeeds after mount', () => {
