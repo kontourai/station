@@ -127,10 +127,12 @@ describe('cold-launch presentation in the browser', () => {
     query = '',
     reduced = false,
     mobile = false,
+    dark = false,
     stationReduced = false,
     missingDisplayFont = false,
   } = {}) {
     const page = await browser.newPage({
+      colorScheme: dark ? 'dark' : 'light',
       reducedMotion: reduced ? 'reduce' : 'no-preference',
       viewport: mobile ? { width: 390, height: 844 } : undefined,
     });
@@ -223,6 +225,50 @@ describe('cold-launch presentation in the browser', () => {
       await page.close();
     }
   });
+
+  test.each([
+    [390, 844, false],
+    [320, 568, true],
+    [1440, 900, false],
+    [1440, 900, true],
+  ] as const)(
+    'loading text stays put at %i × %i, dark=%s',
+    async (width, height, dark) => {
+      const page = await open({ dark });
+      try {
+        await page.setViewportSize({ width, height });
+        for (const selector of [
+          '.station-startup__message',
+          '.station-preparing__message',
+        ]) {
+          const message = page.locator(selector);
+          const canvas = page.locator('.station-startup__canvas');
+          expect(await canvas.getAttribute('data-ready')).toBeNull();
+          const first = await message.evaluate((node) => {
+            for (const animation of node.getAnimations()) {
+              animation.pause();
+              animation.currentTime = 0;
+            }
+            return node.getBoundingClientRect().top;
+          });
+          await page.clock.runFor(150);
+          expect(await canvas.getAttribute('data-ready')).toBe('true');
+          const last = await message.evaluate((node) => {
+            for (const animation of node.getAnimations()) animation.finish();
+            return node.getBoundingClientRect().top;
+          });
+          expect.soft(last, selector).toBe(first);
+          if (selector === '.station-startup__message') {
+            await page.evaluate(() => window.startupFixture.ready());
+            await page.clock.runFor(1100);
+            await page.evaluate(() => window.startupFixture.wait());
+          }
+        }
+      } finally {
+        await page.close();
+      }
+    },
+  );
 
   test('a mobile detail opened behind the intro receives its initial keyboard focus after handoff', async () => {
     const page = await open({ query: '?sheet', mobile: true });
