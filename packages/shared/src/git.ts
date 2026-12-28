@@ -6,7 +6,7 @@ import {
   realpathSync,
   statSync,
 } from 'node:fs';
-import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, posix, resolve } from 'node:path';
 
 /**
  * macOS ships `/usr/bin/git` on every Mac, but without Apple's developer
@@ -38,9 +38,9 @@ function firstGit(
   program: (path: string) => string | undefined = programAt,
 ): string | undefined {
   return (env.PATH ?? '/usr/bin:/bin')
-    .split(delimiter)
-    .filter((directory) => isAbsolute(directory))
-    .map((directory) => join(directory, 'git'))
+    .split(posix.delimiter)
+    .filter((directory) => posix.isAbsolute(directory))
+    .map((directory) => posix.join(directory, 'git'))
     .find((path) => program(path) !== undefined);
 }
 
@@ -96,8 +96,8 @@ export function gitCommand(
 ): string {
   if (host.platform !== 'darwin') return 'git';
   const holdsGit = (directory: string) =>
-    host.exists(join(directory, 'usr/bin/git')) ||
-    host.exists(join(directory, 'Contents/Developer/usr/bin/git'));
+    host.exists(posix.join(directory, 'usr/bin/git')) ||
+    host.exists(posix.join(directory, 'Contents/Developer/usr/bin/git'));
   const chosen = env.DEVELOPER_DIR || '/var/db/xcode_select_link';
   if (holdsGit(chosen)) return 'git';
   const first = firstGit(env, host.program);
