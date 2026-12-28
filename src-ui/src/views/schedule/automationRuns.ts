@@ -193,7 +193,7 @@ export function runsSummary(finished: readonly AutomationRun[]): string {
  */
 export function skippedReason(run: RunSummary): string {
   if (run.metadata?.skipped === 'chat-waiting')
-    return 'Its chat was still waiting for an answer.';
+    return 'Its chat was waiting for an answer.';
   if (run.metadata?.skipped === 'chat-busy') return 'Its chat was still busy.';
   const hours = AUTOMATION_RUN_POLICY.latenessCutoffMs / 3_600_000;
   return `It was more than ${hours} hours late.`;
@@ -262,11 +262,30 @@ export function runDestination(
   row: AutomationRun,
   job: Pick<SchedulerJob, 'projectId'>,
 ):
-  | { kind: 'chat'; conversationId: string; label: 'Open in chat' }
+  | {
+      kind: 'chat';
+      conversationId: string;
+      label: 'Open in chat' | 'Open chat';
+    }
   | { kind: 'task'; label: 'Open task' }
   | { kind: 'output'; label: 'Output' }
   | null {
-  if (row.outcome === 'skipped') return null;
+  if (row.outcome === 'skipped') {
+    // Only the run's own read-authorized target identifies this chat. A
+    // schedule may have moved since then, or skipped before reaching a chat.
+    const reason = row.run.metadata?.skipped;
+    if (
+      !job.projectId &&
+      row.conversationId &&
+      (reason === 'chat-busy' || reason === 'chat-waiting')
+    )
+      return {
+        kind: 'chat',
+        conversationId: row.conversationId,
+        label: 'Open chat',
+      };
+    return null;
+  }
   if (row.conversationId && !job.projectId)
     return {
       kind: 'chat',

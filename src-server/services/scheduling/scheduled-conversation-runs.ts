@@ -220,6 +220,13 @@ const WAITING_POLL_MS = 15_000;
  */
 export const TARGETED_RUN_MAX_MS = 7 * 24 * 60 * 60 * 1000;
 
+export function automationWaitLength(ms: number): string {
+  const minutes = ms >= 60_000 && ms % 60_000 === 0;
+  const amount = minutes ? ms / 60_000 : ms / 1000;
+  const unit = minutes ? 'minute' : 'second';
+  return `${amount} ${unit}${amount === 1 ? '' : 's'}`;
+}
+
 /** What a skipped run records; the page has its own words for each kind. */
 const SKIPPED_ERRORS = {
   'chat-waiting':
@@ -551,7 +558,14 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
           waitingSince !== undefined &&
           this.now() - waitingSince >
             AUTOMATION_PERSON_WAIT_CEILING_MS + this.deadlineMs();
-        if (rest > 0 && !abandoned) {
+        if (abandoned)
+          return {
+            kind: 'indeterminate',
+            error:
+              'The chat was still waiting for an answer. Open the chat to check or stop it.',
+            conversationId,
+          };
+        if (rest > 0) {
           deadline =
             this.now() +
             (waitingSince === undefined
@@ -566,7 +580,7 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
           error:
             waited === 'stopped'
               ? 'Scheduler stopped while the run’s turn was still running.'
-              : 'The run’s turn was still running at its deadline; it continues in the conversation.',
+              : `Still working after ${automationWaitLength(this.deadlineMs())}. Open the chat to check or stop it.`,
           conversationId,
         };
     }

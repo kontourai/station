@@ -119,7 +119,9 @@ test('time spent working still has its limit, also after an answer', async () =>
   expect(c.result).toHaveBeenCalledWith(
     expect.objectContaining({
       kind: 'indeterminate',
-      error: expect.stringContaining('still running'),
+      error:
+        'Still working after 30 minutes. Open the chat to check or stop it.',
+      conversationId: 'chat',
     }),
   );
 });
@@ -161,6 +163,14 @@ test('a run doesn’t wait for a person without an end', async () => {
   expect(c.result).not.toHaveBeenCalled();
   await pass(LIMIT + MINUTE);
   expect(c.result).toHaveBeenCalledTimes(1);
+  expect(c.result).toHaveBeenCalledWith(
+    expect.objectContaining({
+      kind: 'indeterminate',
+      error:
+        'The chat was still waiting for an answer. Open the chat to check or stop it.',
+      conversationId: 'chat',
+    }),
+  );
 });
 
 test('a run queued behind an open question is taken out at its limit and says why', async () => {
