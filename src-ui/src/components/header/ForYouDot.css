@@ -1,0 +1,14 @@
+/* On the bell's shoulder, in the blue of "new". It takes no room, so nothing in
+   the bar moves when it comes or goes. */
+.app-toolbar__icon-btn:has(> .for-you-dot) {
+  position: relative;
+}
+.for-you-dot {
+  position: absolute;
+  inset-block-start: calc(50% - 0.75em);
+  inset-inline-start: calc(50% + 0.25em);
+  inline-size: var(--k-space-2);
+  block-size: var(--k-space-2);
+  border-radius: 50%;
+  background: var(--k-active);
+}

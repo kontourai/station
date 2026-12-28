@@ -105,6 +105,13 @@ export function createAttentionRoutes(
     viewerTaskQuestions?: (c: Context) => Promise<readonly OpenTaskQuestion[]>;
     /** When automations last ran, while they don't and this person can help. */
     viewerAutomationsStandStillSince?: (c: Context) => string | undefined;
+    /**
+     * Whether THIS request may answer, allow or continue in this chat
+     * (`mayCommandChat`). Absent claims nothing.
+     */
+    viewerMayCommandChat?: (c: Context, threadId: string) => boolean;
+    /** Whether THIS request is admitted to a POST route at all. */
+    viewerMayPost?: (c: Context, path: string) => boolean;
     /** The follow-ups due for this request's person. Absent projects none. */
     dueFollowUps?: (request: Request) => readonly DueFollowUp[];
     /** The automations this request may read, as the Automations page lists them. */
@@ -134,6 +141,15 @@ export function createAttentionRoutes(
           mayAcceptFlowException: (projectSlug: string, runId: string) =>
             options.viewerMayAcceptFlowException!(c, projectSlug, runId),
         }
+      : {}),
+    ...(options.viewerMayCommandChat
+      ? {
+          mayCommandChat: (threadId: string) =>
+            options.viewerMayCommandChat!(c, threadId),
+        }
+      : {}),
+    ...(options.viewerMayPost
+      ? { mayPost: (path: string) => options.viewerMayPost!(c, path) }
       : {}),
     isOperator: options.viewerIsOperator?.(c) ?? false,
     ...(options.dueFollowUps

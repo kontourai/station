@@ -47,6 +47,8 @@ import {
   SkeletonList,
 } from '../state';
 import { chatOf } from './chat-of';
+import { ForYouRow } from './ForYouRow';
+import { useForYouSeen } from './for-you-seen';
 import { overNotice, useHeldRows, useOnList } from './held-rows';
 import {
   groupByChat,
@@ -59,6 +61,7 @@ import {
   useInboxUpdateCompletion,
 } from './inbox-updates';
 import { useInboxContext } from './inboxContext';
+import { usePersonMentions } from './person-mentions';
 import { snoozeMenuItems, useInboxSnooze } from './snooze';
 import { needsYouHere, useUnsentHere } from './unsent-here';
 import { useMarkChatOpened, useUnreadChats } from './useUnreadChats';
@@ -66,6 +69,7 @@ import './NotificationHistory.css';
 
 const NEEDS_YOU_LIMIT = 3;
 const TROUBLE_LIMIT = 3;
+const FOR_YOU_LIMIT = 3;
 const FINISHED_LIMIT = 5;
 
 interface NotificationHistoryProps {
@@ -158,7 +162,12 @@ function NotificationHistoryPanel({
   // needs the person, and then move down under their finger.
   const asking = inbox.attentionQuery.isLoading;
   // A read that fails holds nothing back: it goes on trying by itself.
-  const aboveLoading = asking || (jobs.isLoading && jobs.failureCount === 0);
+  const forYou = usePersonMentions();
+  const { feed } = forYou;
+  const forYouLoading =
+    forYou.available && feed.isLoading && feed.failureCount === 0;
+  const aboveLoading =
+    asking || forYouLoading || (jobs.isLoading && jobs.failureCount === 0);
   // As on the page: while the person is in here, no row comes, goes or moves.
   // A phone's sheet covers everything else, so an open one is being read.
   const onPanel = useOnList(dropdownRef);
@@ -168,6 +177,14 @@ function NotificationHistoryPanel({
     inbox.attentionComplete && !jobs.isPending,
     inPanel,
   );
+  const sent = useHeldRows(
+    forYou.mentions.map((item) => ({ key: item.id, item })),
+    !forYouLoading,
+    inPanel,
+  ).rows;
+  const newestForYou = sent.slice(0, FOR_YOU_LIMIT).map(({ item }) => item);
+  const forYouList = useRef<HTMLUListElement>(null);
+  useForYouSeen(newestForYou, forYouList);
   const done = useHeldRows(
     lists.finished,
     inbox.notificationsComplete && !aboveLoading,
@@ -256,7 +273,7 @@ function NotificationHistoryPanel({
   ]);
   const finished = done.rows.slice(0, FINISHED_LIMIT).map(({ item }) => item);
   const completable = finished.map(finishedUpdate).filter(completion.eligible);
-  const openLink = (
+  const linkToInbox = (words: string) => (
     <a
       href={INBOX_PATH}
       className="exact-request__link"
@@ -267,9 +284,11 @@ function NotificationHistoryPanel({
         onClose();
       }}
     >
-      Open inbox
+      {words}
     </a>
   );
+  const openLink = linkToInbox('Open inbox');
+  const allLink = linkToInbox('See all in the Inbox');
   const { error, authority } = inbox;
   const title = total ? `Needs you · ${total}` : 'Inbox';
   const content = (
@@ -441,6 +460,26 @@ function NotificationHistoryPanel({
                 Showing {shown} of {listed} · {openLink}
               </p>
             )}
+            {authority && !aboveLoading && newestForYou.length > 0 && (
+              <section aria-labelledby="notification-history-for-you">
+                <div className="notification-history__updates-heading">
+                  <h3 id="notification-history-for-you">For you</h3>
+                  {sent.length > newestForYou.length && allLink}
+                </div>
+                <ul className="needs-list" ref={forYouList}>
+                  {newestForYou.map((item) => (
+                    <ForYouRow
+                      key={item.id}
+                      item={item}
+                      onOpen={(opened) => {
+                        forYou.open(opened);
+                        onClose();
+                      }}
+                    />
+                  ))}
+                </ul>
+              </section>
+            )}
             {(inbox.notificationsLoading || aboveLoading) && (
               <div className="notification-history__content--state">
                 <SkeletonList
@@ -491,7 +530,8 @@ function NotificationHistoryPanel({
               !inbox.unavailableSources.length &&
               !chatCards.length &&
               !rest.length &&
-              !finished.length && (
+              !finished.length &&
+              !newestForYou.length && (
                 <div className="notification-history__content--state">
                   <Empty
                     variant="compact"

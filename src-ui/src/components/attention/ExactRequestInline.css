@@ -124,9 +124,15 @@
   line-height: var(--exact-request-line);
 }
 
+/* Its row of buttons, and a second where the ways to look and the ways to
+   answer don't fit beside each other. */
 .exact-request--card > .exact-request__bar {
-  min-block-size: var(--exact-request-button);
+  min-block-size: calc(
+    var(--exact-request-button) +
+    clamp(0px, (16.5rem - 100cqi) * 999, var(--exact-request-button))
+  );
   margin-block-start: auto;
+  row-gap: 0;
 }
 
 /* With its own way to the chat it needs a second row sooner. */
@@ -135,7 +141,6 @@
     var(--exact-request-button) +
     clamp(0px, (21rem - 100cqi) * 999, var(--exact-request-button))
   );
-  row-gap: 0;
 }
 
 /* Why "Allow" is locked, below the buttons: they stay where they are when it
@@ -152,11 +157,11 @@
   display: none;
 }
 
-/* Too narrow for one row: the ways to look above the ways to answer. */
-@container (inline-size < 13rem) {
-  .exact-request--card > .exact-request__bar {
-    min-block-size: calc(2 * var(--exact-request-button));
-    row-gap: 0;
+/* On a phone the labels need the room more than the buttons' edges do. Text is
+   set a little wider on some systems, and must not start another row. */
+@container (inline-size < 19rem) {
+  .exact-request--card .exact-request__actions .button {
+    padding-inline: var(--k-space-2);
   }
 }
 

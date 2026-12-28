@@ -222,7 +222,9 @@ async function start(width: number, body = LONG) {
     },
   );
   await page.addStyleTag({
-    content: resolveCssImports(resolve('src-ui/src/index.css')),
+    // Text is set wider on some systems, which must not start another row.
+    content: `${resolveCssImports(resolve('src-ui/src/index.css'))}
+      * { letter-spacing: 0.4px !important; }`,
   });
   await page.setViewportSize({ width, height: 700 });
   return { browser, page, errors, answer, sent };

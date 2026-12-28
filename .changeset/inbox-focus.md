@@ -43,3 +43,8 @@ Adds `AUTOMATIONS_NOT_RUNNING`, `isAttentionRequest`, `readAttentionItem`, `Noti
 `isFollowUpDue` and `turnFilesChanged` to the contracts, and
 `@kontourai/station-sdk/session-digest`. `isNeedsYouAttentionItem` now decides
 what counts; use `isAttentionRequest` for entries that wait for an answer.
+
+An entry counts only for someone who can act on it; `viewerCanAct: false` marks
+one that waits for somebody else. The bell also lists the newest of "For you",
+with a dot while one is new. Every notification leads to its place with one
+press, and an engine that needs a sign-in is one entry with that step.

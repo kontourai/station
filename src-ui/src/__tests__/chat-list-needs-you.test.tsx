@@ -388,6 +388,20 @@ test('a snoozed chat that asks says so on its row, with its time, and counts now
   ).toBeTruthy();
 });
 
+test('a question somebody else has to answer is waiting, and counts nowhere for a reader', () => {
+  const waiting = { ...ferry, lifecycleLabel: 'Needs attention' as const };
+  const needs = needsYou({
+    items: [{ ...question('ferry'), viewerCanAct: false }],
+  });
+  expect(needs).toMatchObject({ requests: 0, chats: 0 });
+  render(<List items={[waiting, museum]} needs={needs} phone />);
+  expect(sections().join()).not.toMatch(/Needs you/);
+  const status = within(row(/^Ferry times/)).getByTestId('inbox-row-status');
+  expect(status.textContent).toBe('Waiting');
+  // Amber is only for whoever can act.
+  expect(status.dataset.tone).not.toBe('attention');
+});
+
 describe('a chat with a message this device could not send', () => {
   const unsent = (sessionId: string) => ({
     id: `m:${sessionId}`,
