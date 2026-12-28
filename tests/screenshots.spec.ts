@@ -4473,12 +4473,14 @@ function projectOverviewScreens(): Screen[] {
             );
             if (surface === 'unknown' || surface === 'unknown-settings') {
               await expect(
-                page.getByText('This Project isn’t here any more', {
+                page.getByText('This Project can’t be opened here', {
                   exact: true,
                 }),
               ).toBeVisible();
               await expect(
-                page.getByText('It was deleted, or you no longer have access.'),
+                page.getByText(
+                  'It was deleted, or you don’t have access to it on this device.',
+                ),
               ).toBeVisible();
               return;
             }
