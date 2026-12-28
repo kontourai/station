@@ -7,7 +7,10 @@ import {
   AUTOMATION_EXECUTION_LIMITS,
   type AutomationActionIntent,
 } from '@kontourai/station-contracts/automation';
-import type { IsolatedRepairProjection } from '@kontourai/station-contracts/isolated-repair';
+import {
+  DOCKER_REPAIRS_ON_WINDOWS,
+  type IsolatedRepairProjection,
+} from '@kontourai/station-contracts/isolated-repair';
 import {
   exactProcessIdentity,
   probeExactProcessIdentityAsync,
@@ -56,6 +59,7 @@ import {
   prepareRepairSource,
   repairDigest,
 } from './repair-source.js';
+import { repairStop } from './repair-stop.js';
 import {
   type RepairExecutionProfile,
   type RepairOperator,
@@ -79,9 +83,19 @@ type RepairIntent = AutomationActionIntent & {
 function repairIntent(intent: AutomationActionIntent): intent is RepairIntent {
   return intent.action.kind === 'isolated-repair';
 }
+/** Repairs in Docker don't work on this computer. The message is for people. */
+export class RepairsUnavailableHereError extends Error {
+  constructor() {
+    super(DOCKER_REPAIRS_ON_WINDOWS);
+    this.name = 'RepairsUnavailableHereError';
+  }
+}
+
 interface RepairControllerOptions {
   home: string;
   enabled(): boolean;
+  /** The system this Station runs on; read at each use. */
+  platform?(): NodeJS.Platform;
   /**
    * The preview's in-process choice generation (`FeaturePreviewRegistry`).
    * A publication grant is usable only under the generation it was given
@@ -96,7 +110,10 @@ interface RepairControllerOptions {
   ledger(): AutomationLedger;
   tasks: Pick<
     TaskGraphService,
-    'createTaskIdempotent' | 'readTaskView' | 'updateTaskStatus'
+    | 'createTaskIdempotent'
+    | 'readTaskView'
+    | 'updateTaskStatus'
+    | 'blockTaskForRepairStop'
   >;
   projectRoot(projectId: string): string | undefined;
   /**
@@ -121,7 +138,11 @@ export class IsolatedRepairController {
   private readonly ownerId = randomUUID();
   private readonly active = new Map<
     string,
-    { controller: AbortController; promise: Promise<void> }
+    {
+      controller: AbortController;
+      promise: Promise<void>;
+      stoppedByPerson?: true;
+    }
   >();
   private readonly publishing = new Map<
     string,
@@ -140,6 +161,23 @@ export class IsolatedRepairController {
   }
   private generation(): number {
     return this.options.generation?.() ?? 0;
+  }
+  private worksHere(): boolean {
+    return (this.options.platform?.() ?? process.platform) !== 'win32';
+  }
+  /** Refuses to switch on what could only fail on this computer. */
+  assertWorksHere(): void {
+    if (!this.worksHere()) throw new RepairsUnavailableHereError();
+  }
+  async setProfileEnabled(
+    id: string,
+    expectedRevision: number,
+    enabled: boolean,
+    operator: RepairOperator,
+  ) {
+    // A publisher profile only sends a finished repair to GitHub.
+    if (enabled && this.store.execution(id)) this.assertWorksHere();
+    await this.store.setEnabled(id, expectedRevision, enabled, operator);
   }
   /**
    * Whether a grant was given while the preview is on in its current
@@ -224,6 +262,13 @@ export class IsolatedRepairController {
     const assertCurrent = () =>
       switchingOn ? this.assertSetup(operator) : operator.assertCurrent();
     await assertCurrent();
+    if (
+      input.kind === 'rule' &&
+      requestedRuleMode(input) === 'live' &&
+      this.options.policy.read().rules.find((rule) => rule.id === input.id)
+        ?.action.kind === 'isolated-repair'
+    )
+      this.assertWorksHere();
     await this.options.policy.setEnabled(input, assertCurrent);
   }
 
@@ -414,6 +459,14 @@ export class IsolatedRepairController {
           );
           continue;
         }
+        // Before a Task exists and before the provider's key is read.
+        if (!this.worksHere()) {
+          this.endWithoutEffect(intent, {
+            state: 'refused',
+            reason: 'docker_repairs_on_windows',
+          });
+          continue;
+        }
         // #4513: a held claim records why; only a claim starts work.
         const receipt = ledger.claimIntent(intent, {
           now: Date.now(),
@@ -425,11 +478,10 @@ export class IsolatedRepairController {
         } catch {
           receipt.release();
           if (ledger.readIntent(intent.intentId)?.state === 'pending')
-            ledger.updateIntent(
-              intent.intentId,
-              { state: 'refused', reason: 'isolated_repair_admission_refused' },
-              Date.now(),
-            );
+            this.endWithoutEffect(intent, {
+              state: 'refused',
+              reason: 'isolated_repair_admission_refused',
+            });
         }
       }
     } catch {
@@ -437,6 +489,30 @@ export class IsolatedRepairController {
     } finally {
       this.busy = false;
     }
+  }
+  /**
+   * Ends an intent that is known to have changed nothing, and closes its
+   * episode, so the next event for the same fault starts afresh.
+   */
+  private endWithoutEffect(
+    intent: AutomationActionIntent,
+    end: { state: 'refused' | 'failed'; reason: string },
+  ): void {
+    const ledger = this.options.ledger();
+    ledger.updateIntent(intent.intentId, end, Date.now());
+    if (ledger.episode(intent.episodeKey)?.episodeId === intent.episodeId)
+      ledger.closeEpisode({ episodeKey: intent.episodeKey, now: Date.now() });
+  }
+  /** Blocks the repair's Task and keeps why, where a person sees it. */
+  private async blockTask(
+    run: RepairRun,
+    stop: Parameters<typeof repairStop>[0],
+  ): Promise<void> {
+    await this.options.tasks.blockTaskForRepairStop({
+      taskId: run.taskId,
+      createdAt: run.taskIncarnation,
+      stop: repairStop(stop),
+    });
   }
   private async start(
     intent: RepairIntent,
@@ -504,28 +580,20 @@ export class IsolatedRepairController {
         ...r,
         phase: 'executing',
       }));
-    } catch {
+    } catch (error) {
       const current = this.get(runId);
       await this.store.change(runId, current.revision, (r) => ({
         ...r,
-        phase: invoked ? 'indeterminate' : 'canceled',
-        reasonCode: invoked
-          ? 'repair-invocation-unconfirmed'
-          : 'repair-admission-refused',
+        phase: 'canceled',
+        reasonCode: 'repair-admission-refused',
       }));
+      await this.blockTask(run, { ran: false, error });
       if (invoked) {
-        this.options.ledger().updateIntent(
-          intent.intentId,
-          {
-            state: 'indeterminate',
-            reason: 'isolated_repair_invocation_unconfirmed',
-          },
-          Date.now(),
-        );
-        claim.settle({
-          state: 'indeterminate',
-          now: Date.now(),
-          taskId: run.taskId,
+        // Nothing was executed yet: `execute` below never began.
+        claim.settle({ state: 'failed', now: Date.now(), taskId: run.taskId });
+        this.endWithoutEffect(intent, {
+          state: 'failed',
+          reason: 'isolated_repair_not_started',
         });
       }
       throw new Error('repair-admission-refused');
@@ -555,6 +623,7 @@ export class IsolatedRepairController {
         throw new Error('repair-execution-stopped');
     };
     let checking = false;
+    let modelAsked = false;
     const timer = setInterval(() => {
       if (Date.now() >= deadline) controller.abort();
       if (checking) return;
@@ -654,6 +723,9 @@ export class IsolatedRepairController {
         },
         signal: controller.signal,
         assertCurrent,
+        onModelRequest: () => {
+          modelAsked = true;
+        },
       });
       await (this.options.observeWorker ?? observeRepairWorker)(
         this.identity(run),
@@ -713,34 +785,62 @@ export class IsolatedRepairController {
           ? error.message
           : 'repair-execution-unconfirmed';
       let stopped = false;
+      let dockerUnavailable = false;
       try {
         await (this.options.observeWorker ?? observeRepairWorker)(
           this.identity(run),
         );
         stopped = true;
-      } catch {
+      } catch (observed) {
         /* Preserve unknown workers and their workspace for owned recovery. */
+        dockerUnavailable = !/^repair-worker-/.test(errorMessage(observed));
+      }
+      const endedBy = this.active.get(run.runId)?.stoppedByPerson
+        ? 'person'
+        : this.closed
+          ? 'station-ended'
+          : Date.now() >= deadline
+            ? 'time-limit'
+            : undefined;
+      try {
+        await this.blockTask(run, {
+          ran: modelAsked,
+          error,
+          endedBy,
+          dockerUnavailable,
+        });
+      } catch {
+        // The run and the ledger below still record that it stopped.
+        this.options.logger.warn("A stopped repair's Task was not blocked");
       }
       try {
         const current = this.get(run.runId);
         if (current.phase === 'executing')
           await this.store.change(current.runId, current.revision, (r) => ({
             ...r,
-            phase: 'indeterminate',
+            phase: stopped && !modelAsked ? 'canceled' : 'indeterminate',
             reasonCode: stopped ? reasonCode : 'repair-worker-stop-unverified',
           }));
-        this.options
-          .ledger()
-          .updateIntent(
-            run.intent.intentId,
-            { state: 'indeterminate', reason: 'isolated_repair_unconfirmed' },
-            Date.now(),
-          );
+        // Settled first: settling clears the delivery's reason, which the
+        // intent's end then writes.
         claim.settle({
-          state: 'indeterminate',
+          state: modelAsked ? 'indeterminate' : 'failed',
           now: Date.now(),
           taskId: run.taskId,
         });
+        if (modelAsked)
+          this.options
+            .ledger()
+            .updateIntent(
+              run.intent.intentId,
+              { state: 'indeterminate', reason: 'isolated_repair_unconfirmed' },
+              Date.now(),
+            );
+        else
+          this.endWithoutEffect(run.intent, {
+            state: 'failed',
+            reason: 'isolated_repair_not_started',
+          });
         if (stopped) await this.cleanup(run);
       } catch {
         this.options.logger.warn(
@@ -780,6 +880,13 @@ export class IsolatedRepairController {
         { state: 'indeterminate', reason: 'isolated_repair_owner_ended' },
         Date.now(),
       );
+    // Whether it asked a model died with the Station that ran it.
+    if (run.phase !== 'publishing')
+      await this.blockTask(run, {
+        ran: true,
+        error: new Error('repair-owner-ended'),
+        endedBy: 'station-ended',
+      });
     await this.cleanup(run);
   }
   async review(
@@ -1188,6 +1295,7 @@ export class IsolatedRepairController {
     }
     const active = this.active.get(runId);
     if (active) {
+      active.stoppedByPerson = true;
       active.controller.abort();
       await active.promise;
     } else if (['planned', 'executing', 'publishing'].includes(run.phase))

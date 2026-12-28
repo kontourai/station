@@ -3,6 +3,7 @@ import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { ACPStatus } from '@kontourai/station-contracts/acp';
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import { DOCKER_REPAIRS_ON_WINDOWS } from '@kontourai/station-contracts/isolated-repair';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { SCHEDULER_TOOL_NOT_ALLOWED_CODE } from '@kontourai/station-contracts/scheduler';
@@ -1005,6 +1006,9 @@ export function configureRuntimeSupportServices(
         label: 'Isolated GitHub repairs',
         description:
           'Run bounded repairs in Docker, then review and separately grant draft PR publication. Can spend provider credits.',
+        ...(process.platform === 'win32'
+          ? { unavailable: DOCKER_REPAIRS_ON_WINDOWS }
+          : {}),
       });
   const isolatedRepairs = isHostedTenantExecutionRequired()
     ? undefined

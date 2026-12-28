@@ -32,6 +32,12 @@
   overflow-wrap: anywhere;
 }
 
+/* A whole sentence about a delivery, on its own line under it. */
+.automations__reason {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 details.automations__note[open] {
   flex-basis: 100%;
   min-width: 0;

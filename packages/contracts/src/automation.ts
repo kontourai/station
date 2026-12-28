@@ -1010,6 +1010,8 @@ export const AUTOMATION_REFUSAL_REASONS = [
   'clock_behind',
   /** The chat it was to write in never gave it a turn while it was fresh. */
   'no_turn',
+  /** Repairs in Docker don't work on this Station's computer: it runs Windows. */
+  'docker_repairs_on_windows',
 ] as const;
 
 export type AutomationRefusalReason =
@@ -1102,12 +1104,14 @@ export type AutomationDeliveryRecord = Readonly<{
   outcome: AutomationDeliveryOutcome;
   /**
    * Why: a refusal or suppression reason, or for `failed`, the start
-   * failure a person can act on when one is known (#5869).
+   * failure a person can act on when one is known (#5869). For
+   * `indeterminate`, that a repair stopped while it was running.
    */
   reason?:
     | AutomationRefusalReason
     | AutomationSuppressionReason
-    | AutomationStartFailure;
+    | AutomationStartFailure
+    | AutomationUnknownResult;
   ruleId?: string;
   episodeId?: string;
   taskId?: string;
@@ -1320,14 +1324,20 @@ export type AutomationEpisodeRecord = Readonly<{
  * stepped runs open as it may, so this one was not started;
  * `untrusted-marks-unavailable` (#5869), the rule accepts items from outside
  * contributors and Station could not mark the Task's conversation as having
- * read untrusted content, so its Agent was not started.
+ * read untrusted content, so its Agent was not started;
+ * `repair-not-started`, an isolated repair stopped before any model request,
+ * so its Task says why and the next event is not held back.
  */
 export type AutomationStartFailure =
+  | 'repair-not-started'
   | 'agent-option-unsupported'
   | 'agent-own-approval-required'
   | 'task-not-canceled'
   | 'step-wait-limit'
   | 'untrusted-marks-unavailable';
+
+/** Why a delivery's result is unknown: a repair stopped while it was running. */
+export type AutomationUnknownResult = 'repair-result-unknown';
 
 /**
  * Why no automation Task can start right now, while that lasts: the

@@ -54,7 +54,13 @@ export async function observeRepairWorker(
  * Front capability contains no host credential and rechecks authority before every broker request.
  * `listener` (#4519) sets the bind host and admits the bound port; without it, every interface.
  */
-export async function authorityRelay(backend, assertCurrent, signal, listener) {
+export async function authorityRelay(
+  backend,
+  assertCurrent,
+  signal,
+  listener,
+  onModelRequest,
+) {
   const capability = randomBytes(32).toString('hex');
   const pending = new Set();
   // #4519: no request is handled until the bound port is admitted; on
@@ -114,6 +120,7 @@ export async function authorityRelay(backend, assertCurrent, signal, listener) {
       inspect(body);
       await assertCurrent();
       if (signal.aborted) throw new Error('stopped');
+      onModelRequest?.();
       const response = await fetch(
         `${backend.baseUrl.replace('host.docker.internal', '127.0.0.1')}${req.url}`,
         {
@@ -220,6 +227,7 @@ export async function executeDockerRepair(input) {
       input.assertCurrent,
       signal,
       input.relay,
+      input.onModelRequest,
     );
     await input.assertCurrent();
     const receipt = await runCodexDockerWorker({

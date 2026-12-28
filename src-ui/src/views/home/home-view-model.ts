@@ -974,6 +974,8 @@ export const TASK_BLOCKED_LABELS: ReadonlySet<string> = new Set([
   `Task · ${SESSION_STATUS_WORDS.blocked}`,
   'Task · Fix attempts used',
   'Task · Marked blocked',
+  "Task · Repair didn't start",
+  'Task · Repair stopped',
 ]);
 
 /** A durable Task, worded by the Tasks board's derivation (#5057). */

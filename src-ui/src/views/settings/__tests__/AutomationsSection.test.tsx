@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { DOCKER_REPAIRS_ON_WINDOWS } from '@kontourai/station-contracts/isolated-repair';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -527,4 +528,36 @@ test('with the steps preview off a stored rule’s steps are not listed (#5869)'
   } finally {
     previewFlags.on = new Set(['automation-steps']);
   }
+});
+
+test('a repair that could not start, one with an unknown result and one refused on Windows say so in words', () => {
+  const delivery = (key: string, outcome: string, reason: string) => ({
+    sourceId: 'source-1',
+    eventType: 'github.workflow_run.completed',
+    receivedAt: '2026-11-06T00:00:00.000Z',
+    updatedAt: '2026-11-06T00:00:00.000Z',
+    deliveryKey: key,
+    semanticKey: key,
+    outcome,
+    reason,
+  });
+  deliveries.mockReturnValue(
+    ok({
+      deliveries: [
+        delivery('a', 'failed', 'repair-not-started'),
+        delivery('b', 'indeterminate', 'repair-result-unknown'),
+        delivery('c', 'refused', 'docker_repairs_on_windows'),
+      ],
+    }),
+  );
+  render(<AutomationsSection />);
+  expect(
+    within(screen.getByRole('region', { name: /^Recent deliveries/ }))
+      .getAllByRole('listitem')
+      .map((row) => [...row.children].map((part) => part.textContent)),
+  ).toEqual([
+    ['a', 'failed · Repair stopped before anything ran'],
+    ['b', 'indeterminate · Repair stopped while running, result unknown'],
+    ['c', 'refused', DOCKER_REPAIRS_ON_WINDOWS],
+  ]);
 });

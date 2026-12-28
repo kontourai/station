@@ -39,6 +39,7 @@ export function PreviewRow({
     id: string;
     label: string;
     description: string;
+    unavailable?: string;
     enabled: boolean;
   };
   title: string;
@@ -75,6 +76,9 @@ export function PreviewRow({
     },
   });
   const { state } = save;
+  // Off and unable to work here: nothing to turn on. On: it can be turned off.
+  const { unavailable } = preview;
+  const reasonId = unavailable ? `${preview.id}-unavailable` : undefined;
   // Saved only once the switch shows the saved value; until then Station is
   // still reading it back.
   const shown: WriteState =
@@ -88,6 +92,8 @@ export function PreviewRow({
     <PageRow
       title={title}
       description={preview.description}
+      notice={unavailable ? { tone: 'info', text: unavailable } : undefined}
+      noticeId={reasonId}
       outcome={
         shown.kind === 'idle' ? undefined : (
           <SettledOutcome state={shown} onRetry={() => void save.retry()} />
@@ -96,7 +102,7 @@ export function PreviewRow({
       control={
         enableLabel ? (
           <Button
-            disabled={save.pending || preview.enabled}
+            disabled={save.pending || preview.enabled || Boolean(unavailable)}
             onClick={() => void save.run(true)}
           >
             {enableLabel}
@@ -104,7 +110,10 @@ export function PreviewRow({
         ) : (
           <Toggle
             checked={preview.enabled}
-            disabled={save.pending}
+            disabled={
+              save.pending || (Boolean(unavailable) && !preview.enabled)
+            }
+            describedBy={reasonId}
             label={`Enable ${preview.label}`}
             onChange={(enabled) => void save.run(enabled)}
           />

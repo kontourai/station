@@ -364,6 +364,19 @@ describe('the lane table, one row at a time', () => {
       'Open Task',
     ],
     [
+      '16b repair stopped before anything ran',
+      {
+        task: task({
+          status: 'blocked',
+          repairStop: { ran: false, reason: 'docker', at: OBSERVED },
+        }),
+      },
+      'lane:needs_you',
+      'repairStopped',
+      "Repair didn't start",
+      'Open Task',
+    ],
+    [
       '16 marked blocked',
       { task: task({ status: 'blocked' }) },
       'lane:needs_you',
