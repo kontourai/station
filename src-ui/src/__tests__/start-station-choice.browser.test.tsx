@@ -176,18 +176,29 @@ test('changing Station keeps the draft clear and asks for a model only when a ch
       await page.setViewportSize({ width, height: width < 1440 ? 844 : 900 });
       const model = trigger.locator('.composer-run-control__model');
       await check(model).toHaveText('Choose a model');
-      await check(model).toBeVisible();
+      await check(trigger).toHaveAccessibleName(/Scout · Choose a model/);
+      await check(trigger).toHaveAttribute('title', /Scout · Choose a model/);
+      await check(
+        trigger.locator('.composer-run-control__agent-mark'),
+      ).toBeVisible();
+      expect((await start.boundingBox())!.y).toBeCloseTo(
+        (await trigger.boundingBox())!.y,
+        0,
+      );
+      if (width === 320) await check(model).toBeHidden();
+      else await check(model).toBeVisible();
       const size = await model.evaluate((node) => ({
         width: node.clientWidth,
         content: node.scrollWidth,
         height: node.clientHeight,
         labelHeight: node.parentElement?.clientHeight ?? 0,
       }));
-      expect(size.width).toBeGreaterThan(0);
-      expect(
-        size.content,
-        `The complete model prompt fits at ${width}px`,
-      ).toBeLessThanOrEqual(size.width);
+      if (width !== 320) expect(size.width).toBeGreaterThan(0);
+      if (width !== 320)
+        expect(
+          size.content,
+          `The complete model prompt fits at ${width}px`,
+        ).toBeLessThanOrEqual(size.width);
       expect(size.height).toBeLessThanOrEqual(size.labelHeight);
       await field.click();
       await field.press('Control+Enter');
