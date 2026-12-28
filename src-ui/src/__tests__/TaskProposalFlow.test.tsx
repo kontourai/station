@@ -210,30 +210,46 @@ test('the card promises a link only where the chat belongs to the Project', () =
   expect(screen.getByText('This chat goes on.')).toBeTruthy();
 });
 
-test('failed acceptance retains the proposal and does not navigate', async () => {
-  host.create.mockRejectedValueOnce(new Error('offline'));
-  render(
-    <TaskProposalCard
-      proposal={proposal}
-      sessionId="shape-session"
-      turnId="shape-turn"
-      projectId="alpha"
-    />,
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
-  expect((await screen.findByRole('alert')).textContent).toContain(
+test.each([
+  [
+    'a connection failure',
+    new Error('offline'),
+    'Couldn’t confirm whether the Task was created. Try again.',
+  ],
+  [
+    'an unsaved brief',
+    new StationHttpError(503, 'Brief unavailable', {
+      code: 'task_proposal_brief_unsaved',
+    }),
     "The Task wasn't saved completely. Press Create Task again and it won't be created twice.",
-  );
-  expect(screen.queryByText(/This chat goes on/)).toBeNull();
-  expect(screen.getByText(proposal.title)).toBeTruthy();
-  expect(host.create).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
-  expect(await screen.findByRole('button', { name: 'Open Task' })).toBeTruthy();
-  expect(host.create).toHaveBeenCalledTimes(2);
-  expect(host.create.mock.calls[1]).toEqual(host.create.mock.calls[0]);
-  expect(screen.queryByRole('alert')).toBeNull();
-  expect(host.navigate).not.toHaveBeenCalled();
-});
+  ],
+] as const)(
+  '%s retains the proposal and permits the same request again',
+  async (_, error, message) => {
+    host.create.mockRejectedValueOnce(error);
+    render(
+      <TaskProposalCard
+        proposal={proposal}
+        sessionId="shape-session"
+        turnId="shape-turn"
+        projectId="alpha"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+    expect((await screen.findByRole('alert')).textContent).toContain(message);
+    expect(screen.queryByText(/This chat goes on/)).toBeNull();
+    expect(screen.getByText(proposal.title)).toBeTruthy();
+    expect(host.create).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+    expect(
+      await screen.findByRole('button', { name: 'Open Task' }),
+    ).toBeTruthy();
+    expect(host.create).toHaveBeenCalledTimes(2);
+    expect(host.create.mock.calls[1]).toEqual(host.create.mock.calls[0]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(host.navigate).not.toHaveBeenCalled();
+  },
+);
 
 test('the proposal card shows the goal and the Done when checklist', () => {
   render(
@@ -339,6 +355,46 @@ async function acceptAndClose() {
   await screen.findByRole('button', { name: 'Open Task' });
   view.unmount();
 }
+
+test.each([true, false])(
+  'acceptance in another Project reads the links again and only opens a visible Task (visible=%s)',
+  async (visible) => {
+    host.create.mockRejectedValueOnce(
+      new StationHttpError(400, 'Do not show this Project name', {
+        code: 'task_proposal_other_project',
+      }),
+    );
+    const card = () => (
+      <TaskProposalCard
+        proposal={proposal}
+        sessionId="shape-session"
+        turnId="shape-turn"
+      />
+    );
+    const view = render(card());
+    fireEvent.change(screen.getByLabelText('Task project'), {
+      target: { value: 'alpha' },
+    });
+    fireEvent.click(button('Create Task'));
+    await waitFor(() => expect(host.refetch).toHaveBeenCalledOnce());
+    host.updatedAt++;
+    if (visible) host.links = [savedLink('other-task')];
+    view.rerender(card());
+    expect(
+      screen.queryByRole('button', { name: /Create Task|Retry|Not now/ }),
+    ).toBeNull();
+    expect(host.create).toHaveBeenCalledOnce();
+    if (visible) {
+      fireEvent.click(button('Open Task'));
+      expect(host.navigate).toHaveBeenCalledWith('/tasks/other-task');
+    } else {
+      expect(view.container.textContent).toBe(
+        'This proposal was already used for a Task in another Project.',
+      );
+      expect(screen.queryByRole('button')).toBeNull();
+    }
+  },
+);
 
 test('a slow reload keeps the accepted card compact until its link is confirmed', async () => {
   await acceptAndClose();

@@ -41,6 +41,12 @@ function useProposalLinks(sessionId: string, turnId: string) {
   const { remembered, remember } = useTaskProposalAcceptance(sessionId, turnId);
   // Keep the mutation result until a newer read supersedes the pre-create links.
   const [created, setCreated] = useState<{ id: string; updatedAt: number }>();
+  const [conflictAt, setConflictAt] = useState<number>();
+  const otherProject = conflictAt !== undefined;
+  // Two devices may accept before the first has finished saving the brief.
+  // Only a fresh read after a conflict may open that still-unmarked link.
+  const refreshed =
+    otherProject && !relations.error && relations.dataUpdatedAt !== conflictAt;
   const priorId = relations.data?.links.find(
     (link) =>
       link.sourceType === 'task' &&
@@ -49,7 +55,7 @@ function useProposalLinks(sessionId: string, turnId: string) {
       link.source === 'user' &&
       link.relationType === 'spawned_session' &&
       link.metadata?.shapingTurnId === turnId &&
-      link.metadata?.proposalBriefSaved === true,
+      (link.metadata?.proposalBriefSaved === true || refreshed),
   )?.sourceId;
   const taskId =
     priorId ??
@@ -65,6 +71,7 @@ function useProposalLinks(sessionId: string, turnId: string) {
   useEffect(() => {
     if (
       !error ||
+      otherProject ||
       retried.current ||
       !stationViewReadQueryOptions.retry(0, error)
     )
@@ -74,10 +81,20 @@ function useProposalLinks(sessionId: string, turnId: string) {
       void refetch();
     }, 5000);
     return () => clearTimeout(timer);
-  }, [error, refetch]);
+  }, [error, otherProject, refetch]);
 
   return {
     relations,
+    otherProject,
+    async checkOtherProject() {
+      setConflictAt(relations.dataUpdatedAt);
+      // Only the current reader's links can supply a destination.
+      await queryClient.cancelQueries({
+        queryKey: taskQueries.sessionRelations(sessionId).queryKey,
+        exact: true,
+      });
+      await refetch();
+    },
     waiting: !relations.data && !error && !relations.errorUpdatedAt,
     remembered: !relations.data && remembered,
     taskId,
@@ -111,10 +128,15 @@ export function TaskProposalCard({
 }) {
   const create = useCreateTaskMutation();
   const importEnabled = useSurfaceVisibilityFlags().has('github-issue-import');
-  const { relations, waiting, taskId, remembered, accepted } = useProposalLinks(
-    sessionId,
-    turnId,
-  );
+  const {
+    relations,
+    waiting,
+    taskId,
+    remembered,
+    accepted,
+    otherProject,
+    checkOtherProject,
+  } = useProposalLinks(sessionId, turnId);
   const proposed = proposalGitHubIssueRef(proposal.goal);
   const original = relations.data?.shapingIssueRef;
   const issueRef = importEnabled && projectId ? (original ?? proposed) : null;
@@ -191,6 +213,13 @@ export function TaskProposalCard({
     } catch (error) {
       if (
         error instanceof StationHttpError &&
+        error.code === 'task_proposal_other_project'
+      ) {
+        await checkOtherProject();
+        return;
+      }
+      if (
+        error instanceof StationHttpError &&
         error.code === 'work_item_has_open_task'
       ) {
         setFailure(
@@ -220,6 +249,12 @@ export function TaskProposalCard({
       setFailure(describeTaskProposalFailure(error));
     }
   }
+  if (otherProject && !taskId)
+    return (
+      <p className="task-proposal" role="status">
+        This proposal was already used for a Task in another Project.
+      </p>
+    );
   const linkFailure = relations.error && (
     <ErrorState
       variant="compact"
