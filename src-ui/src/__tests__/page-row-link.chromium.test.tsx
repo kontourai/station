@@ -29,6 +29,7 @@ const CSS = [
   '../index.css',
   '../views/page-layout.css',
   '../components/Toggle.css',
+  '../views/SettingsView.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
@@ -286,6 +287,48 @@ describe.skipIf(!chromiumAvailable)('a row with a separate action', () => {
         await expect(
           page.locator('body').getAttribute('data-action'),
         ).resolves.toBe('Station Control');
+      } finally {
+        await browser.close();
+      }
+    },
+    60_000,
+  );
+});
+
+describe.skipIf(!chromiumAvailable)('a row that opens something', () => {
+  test.each([390, 1440])(
+    'keeps its button in place and shows the content below it at %ipx',
+    async (width) => {
+      const browser = await chromium.launch();
+      try {
+        const page = await browser.newPage({
+          viewport: { width, height: 800 },
+        });
+        const row = (opened?: React.ReactNode) =>
+          renderToStaticMarkup(
+            <div className="settings__section">
+              <PageRow
+                title="Everything a report can hold"
+                control={<Button>Close</Button>}
+                opened={opened}
+              />
+              <PageRow title="The next row" />
+            </div>,
+          );
+        const place = async (markup: string) => {
+          await page.setContent(`<style>${CSS}</style>${markup}`);
+          const box = await page.getByRole('button').boundingBox();
+          if (!box) throw new Error('The button is not drawn');
+          return box;
+        };
+        const closed = await place(row());
+        const open = await place(
+          row(<div id="opened" style={{ height: 600 }} />),
+        );
+        expect(Math.round(open.y)).toBe(Math.round(closed.y));
+        expect(Math.round(open.x)).toBe(Math.round(closed.x));
+        const content = await page.locator('#opened').boundingBox();
+        expect(content?.y).toBeGreaterThanOrEqual(open.y + open.height);
       } finally {
         await browser.close();
       }

@@ -24,6 +24,8 @@ describe('FilesystemSkillRegistryProvider', () => {
     // `homedir()` directly — isolate those too, or a dev machine's real
     // `~/.claude` contaminates the "absent" assertion below.
     process.env.HOME = scratch;
+    // Windows reads the home folder from here.
+    vi.stubEnv('USERPROFILE', scratch);
     // The engines' config dirs replace those home roots when set (#3467).
     vi.stubEnv('CODEX_HOME', undefined);
     vi.stubEnv('CLAUDE_CONFIG_DIR', undefined);

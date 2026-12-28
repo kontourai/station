@@ -324,7 +324,11 @@ describe('the fixed service launcher (#2675 D)', { timeout: 90_000 }, () => {
     );
     expect(update.status).toBe('committed');
     expect(fixtureLog(install)).toContain('1.1.0 trial-slow');
-    expect(currentVersion(install)).toBe('1.1.0');
+    // `current` moves right after the commit is recorded.
+    await waitFor(
+      'current to follow',
+      () => currentVersion(install) === '1.1.0',
+    );
   });
 
   it('goes back from a trial that moves on for too long in all, and says so', async () => {

@@ -3,6 +3,8 @@ import {
   linkedPullRequestChecks,
   linkedPullRequestDescription,
   linkedPullRequestVisualState,
+  pullRequestListWording,
+  pullRequestWording,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import { useEffect, useState } from 'react';
 import { useProjects } from '../../contexts/ProjectsContext';
@@ -67,7 +69,9 @@ export function InboxLinkedPullRequest({
       projectId ?? null,
     );
     if (!result?.ok) {
-      toastStore.show('This pull request can’t be opened here.');
+      toastStore.show(
+        `This ${pullRequestWording(link).noun} can’t be opened here.`,
+      );
       return;
     }
     setOpened({
@@ -92,10 +96,12 @@ export function InboxLinkedPullRequest({
         : visualState === 'draft'
           ? 'Draft'
           : undefined;
+  const wording = pullRequestWording(primary);
+  const list = pullRequestListWording(links);
   const content =
     links.length > 1
-      ? `${links.length} PRs`
-      : [`#${primary.ref}`, state].filter(Boolean).join(' · ');
+      ? `${links.length} ${list.abbreviation}`
+      : [wording.reference, state].filter(Boolean).join(' · ');
   // Linked pull requests preview: a state glyph and the number, `+N` for
   // more; the words move to the tooltip and the accessible name.
   const description = linkedPullRequestDescription(primary);
@@ -115,7 +121,7 @@ export function InboxLinkedPullRequest({
           className="inbox-row__chip"
           type="button"
           title={visual ? description : undefined}
-          aria-label={`Open pull request ${visual ? description : content}`}
+          aria-label={`Open ${wording.noun} ${visual ? description : content}`}
           onClick={(event) => open(primary, event.currentTarget)}
         >
           {triggerContent}
@@ -124,8 +130,8 @@ export function InboxLinkedPullRequest({
         <AnchoredMenuActions
           label={
             visual
-              ? `Open one of ${links.length} linked pull requests, first ${description}`
-              : `Open one of ${links.length} linked pull requests`
+              ? `Open one of ${links.length} linked ${list.plural}, first ${description}`
+              : `Open one of ${links.length} linked ${list.plural}`
           }
           triggerClassName="inbox-row__chip"
           triggerContent={triggerContent}
@@ -134,8 +140,8 @@ export function InboxLinkedPullRequest({
             label: visual
               ? linkedPullRequestDescription(link)
               : link.status.state === 'current'
-                ? `#${link.ref} ${link.status.title}`
-                : `${link.repository.name} #${link.ref}`,
+                ? `${pullRequestWording(link).reference} ${link.status.title}`
+                : `${link.repository.name} ${pullRequestWording(link).reference}`,
             onSelect: (button) => open(link, button),
           }))}
         />

@@ -20,6 +20,7 @@ function exportStatus(): OtelExportDeliveryStatus {
     lastAttemptAt: null,
     lastAcceptedAt: null,
     lastFailureAt: null,
+    failingSince: null,
   };
 }
 
@@ -108,11 +109,39 @@ export function beginOtelExport(
     if (accepted) {
       status.accepted++;
       status.lastAcceptedAt = new Date().toISOString();
+      status.failingSince = null;
     } else {
       status.failed++;
       status.lastFailureAt = new Date().toISOString();
+      status.failingSince ??= status.lastFailureAt;
     }
   };
+}
+
+/** How often Station looks whether the collector still takes what it sends. */
+const COLLECTOR_WATCH_MS = 5 * 60_000;
+
+/**
+ * Station finds out by itself whether the collector can be reached, so nobody
+ * has to press a button. What was really sent says it best; only when nothing
+ * was sent for a whole interval does Station ask with an empty request.
+ */
+export function watchOtelTelemetryConnection(
+  owner: OtelDeliveryOwner,
+): () => void {
+  const look = () => {
+    if (owner !== current || owner.status.phase !== 'initialized') return;
+    const last = Math.max(
+      ...[owner.status.metrics, owner.status.traces].map((sent) =>
+        Date.parse(sent.lastAttemptAt ?? '1970-01-01T00:00:00.000Z'),
+      ),
+    );
+    if (Date.now() - last >= COLLECTOR_WATCH_MS)
+      void checkOtelTelemetryConnection();
+  };
+  const timer = setInterval(look, COLLECTOR_WATCH_MS);
+  timer.unref();
+  return () => clearInterval(timer);
 }
 
 /**
@@ -297,8 +326,18 @@ export async function checkOtelTelemetryConnection(): Promise<TelemetryConnectio
         scope: 'collector-http-acceptance',
         failure: null,
       };
+      // An accepted empty request does not outweigh a refused real one.
+      for (const sent of [owner.status.metrics, owner.status.traces])
+        if (sent.lastResult !== 'failed') sent.failingSince = null;
     } catch (error) {
       const failure = telemetryRequestFailure(error, controller.signal);
+      if (
+        failure.code !== 'probe_unsupported' &&
+        failure.code !== 'service_stopped' &&
+        failure.code !== 'restart_required'
+      )
+        for (const sent of [owner.status.metrics, owner.status.traces])
+          sent.failingSince ??= failure.at;
       owner.status.probe = {
         phase: failure.code === 'probe_unsupported' ? 'unsupported' : 'failed',
         checkedAt: failure.at,

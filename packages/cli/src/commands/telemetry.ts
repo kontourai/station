@@ -279,7 +279,7 @@ export async function runTelemetryCommand(args: string[]): Promise<void> {
   const [action = 'status', publisher, inputTier, ...extra] =
     parsed.positionals;
   const builtIn = publisher === 'kontour' || publisher === 'operator';
-  const tier = builtIn && inputTier === 'anonymous' ? 'lite' : inputTier;
+  const tier = builtIn && inputTier === 'daily' ? 'lite' : inputTier;
   const confirmationTier = parsed.flags.tier ?? 'lite';
   if (action === 'confirm') {
     if (
@@ -298,7 +298,7 @@ export async function runTelemetryCommand(args: string[]): Promise<void> {
       extra.length
     )
       throw new Error(
-        'Usage: station telemetry set <kontour|operator> <off|anonymous|lite|full> | station telemetry set publisher:<id> <off|lite|full>',
+        'Usage: station telemetry set <kontour|operator> <off|daily|full> | station telemetry set publisher:<id> <off|lite|full>',
       );
     if (parsed.flags.offline)
       throw new Error(
@@ -375,39 +375,39 @@ export async function runTelemetryCommand(args: string[]): Promise<void> {
             : name.replace(/^publisher:/, '');
       const choice = plugin
         ? {
-            off: "Don't share",
+            off: 'Send nothing',
             lite: 'Plugin usage counts',
             full: 'Detailed plugin usage',
           }[value.tier]
         : {
-            off: "Don't share",
-            lite: 'Anonymous usage counts',
-            full: 'Detailed usage to help improve Station',
+            off: 'Send nothing',
+            lite: 'Daily report',
+            full: 'Detailed',
           }[value.tier];
       const notice =
         value.reason === 'managed'
           ? `; ${value.managedDenial ?? 'A managed policy turns usage sharing off.'}`
           : value.reason === 'DNT'
-            ? '; Do Not Track is on, so nothing is shared'
+            ? '; Do Not Track is on, so nothing is sent'
             : name === 'kontour' && value.endpointConfigured === false
-              ? '; This build has no Station usage destination, so nothing is sent to Kontour'
+              ? '; this build has no address at Kontour, so nothing is sent'
               : value.reason === 'disclosure'
                 ? plugin
                   ? "; Detailed plugin sharing is waiting for this publisher's confirmation"
-                  : '; Detailed sharing is waiting for your review in Privacy & sharing'
+                  : '; Detailed waits for you to confirm it in Settings › Privacy & sharing, so only the daily report is sent'
                 : !plugin &&
                     value.tier === 'lite' &&
                     status.liteConfirmations &&
                     !Object.hasOwn(status.liteConfirmations, name)
-                  ? '; waiting for confirmation'
+                  ? '; nobody has chosen yet, so nothing is sent'
                   : '';
       const environment =
         name === 'operator' && value.reason === 'environment'
-          ? '; environment defaults cannot enable detailed sharing. Choose Detailed usage to help improve Station in Privacy & sharing to review and save your choice.'
+          ? '; the environment cannot turn on Detailed. Choose it in Settings › Privacy & sharing.'
           : '';
       const displayTier =
         (name === 'kontour' || name === 'operator') && value.tier === 'lite'
-          ? 'anonymous'
+          ? 'daily'
           : value.tier;
       console.log(
         `${label}: ${choice} (${displayTier})${notice}${environment}`,

@@ -1,0 +1,25 @@
+{
+  "revision": "68a20931fab1547d7e50b48b0007e7c532332287",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Two corrections: Station makes its own folder for Projects for its owner alone, and a clone's files are taken by commit, so that it stays on its branch whatever that is called. Read what this page says about clones, Projects' folders or separate copies: the place, the branch a clone ends on and how it follows the remote are as described.","inputs":["docs/architecture/module-map.md","src-server/services/projects/repository-acquisition-service.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Two corrections: Station makes its own folder for Projects for its owner alone, and a clone's files are taken by commit, so that it stays on its branch whatever that is called. Read what this page says about clones, Projects' folders or separate copies: the place, the branch a clone ends on and how it follows the remote are as described.","inputs":["docs/design/isolated-agent-runs.md","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Two corrections: Station makes its own folder for Projects for its owner alone, and a clone's files are taken by commit, so that it stays on its branch whatever that is called. Read what this page says about clones, Projects' folders or separate copies: the place, the branch a clone ends on and how it follows the remote are as described.","inputs":["docs/design/portable-project-identity.md","src-server/services/projects/repository-acquisition-service.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Two corrections: Station makes its own folder for Projects for its owner alone, and a clone's files are taken by commit, so that it stays on its branch whatever that is called. Only the paragraph on where a new Project goes changed in the API page; this page links to other sections, which are unchanged.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Two corrections: Station makes its own folder for Projects for its owner alone, and a clone's files are taken by commit, so that it stays on its branch whatever that is called. Only the paragraph on where a new Project goes changed in the API page; this page links to other sections, which are unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Two corrections: Station makes its own folder for Projects for its owner alone, and a clone's files are taken by commit, so that it stays on its branch whatever that is called. Read what this page says about clones, Projects' folders or separate copies: the place, the branch a clone ends on and how it follows the remote are as described.","inputs":["docs/guides/connections.md","src-server/services/projects/repository-acquisition-service.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Two corrections: Station makes its own folder for Projects for its owner alone, and a clone's files are taken by commit, so that it stays on its branch whatever that is called. Only the paragraph on where a new Project goes changed in the API page; this page links to other sections, which are unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/reference/api.md","note":"Edited: who can open Station's own folder, compared with makeFolder and tried on macOS: 700 for Station's folder and copies, 755 kept for one that was there.","inputs":["docs/reference/api.md","src-server/services/projects/repository-acquisition-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Two corrections: Station makes its own folder for Projects for its owner alone, and a clone's files are taken by commit, so that it stays on its branch whatever that is called. Read what this page says about clones, Projects' folders or separate copies: the place, the branch a clone ends on and how it follows the remote are as described.","inputs":["docs/reference/contracts.md","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Two corrections: Station makes its own folder for Projects for its owner alone, and a clone's files are taken by commit, so that it stays on its branch whatever that is called. Read what this page says about clones, Projects' folders or separate copies: the place, the branch a clone ends on and how it follows the remote are as described.","inputs":["docs/user/getting-started.md","src-server/services/projects/repository-acquisition-service.ts"]}
+  ]
+}

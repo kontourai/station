@@ -1,0 +1,7 @@
+{
+  "revision": "362f566611e89a60e3320acdafda21380773caf4",
+
+  "notes": [
+    {"path":"docs/design/portable-project-identity.md","note":"Read the note on current onboarding, which names the acquisition service. It says that the service verifies a working copy; that is unchanged.","inputs":["docs/design/portable-project-identity.md","src-server/services/projects/repository-acquisition-service.ts"]}
+  ]
+}

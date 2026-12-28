@@ -5,6 +5,10 @@ import {
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import { parsePeerChatTargetRefusal } from '@kontourai/station-contracts/peer-chat';
 import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
+import {
+  TOOL_SERVER_CHANGED_CODE,
+  TOOL_SERVER_CHANGED_MESSAGE,
+} from '@kontourai/station-contracts/tool';
 import { envelopeReasons } from '@kontourai/station-sdk/client';
 import { hostLabel } from '../components/host-action/host-action-copy';
 import type { StationConnection } from '../connections/station-connection';
@@ -144,6 +148,15 @@ export function describeStationFailure(
     : code
       ? translateChatError({ code, message })
       : undefined;
+  if (code === TOOL_SERVER_CHANGED_CODE)
+    return {
+      title: 'Not saved',
+      body: TOOL_SERVER_CHANGED_MESSAGE,
+      retryable: false,
+      authority,
+      delivery: refused ? 'refused' : 'uncertain',
+      recovery: 'check',
+    };
   if (code === SETTINGS_FILE_CHANGED_CODE)
     return {
       title: 'Not saved',

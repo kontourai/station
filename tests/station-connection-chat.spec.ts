@@ -79,7 +79,7 @@ test('owner Device chats through a real Station delegation and keeps target refu
   await expect(transcript).toContainText(
     'The approved receiver tool completed.',
   );
-  const composer = page.getByPlaceholder(/^Type a message/);
+  const composer = page.getByPlaceholder(/^Write a message/);
   await expect(composer).toBeEditable();
   await captureConnectionState(page, testInfo, 'relay-idle');
   await composer.fill('Follow up on the same receiver conversation.');

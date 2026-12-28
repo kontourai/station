@@ -29,6 +29,11 @@ both is a writer isolated from another writer, described under
 [Parallel Station writers](#parallel-station-writers). In a jj repository that
 writer works with Git in its own checkout, and jj sees its branch as a bookmark.
 
+The checkout goes beside the repository, in `<repository>-worktrees/`. For a
+repository in [Station's own folder for Projects](../reference/api.md#where-a-new-project-goes)
+it goes to `copies/<repository>/` there, so that every other folder in it is a
+Project. A repository that already has the folder beside it keeps using that one.
+
 [Session metadata](../../packages/contracts/src/workspace-isolation.ts) retains
 both the configured `baseRef` and its resolved `baseCommit`. The
 [foreground executor](../../src-server/services/execution-target/execution-target-execution.ts)

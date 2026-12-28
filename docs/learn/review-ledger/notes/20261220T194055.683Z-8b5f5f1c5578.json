@@ -1,0 +1,9 @@
+{
+  "revision": "5943c6043fd0ad0834b56c00e71937fb3a1470d8",
+
+  "notes": [
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Round 3 combined: connections.md changed the engine page Details text (#5873) and the engine OAuth proxy failure and orphaned-start text (#4112). The MCP subregistry curation design and machine-relationships guide cite it for saved Station addresses, setup steps and curation; neither relies on the changed paragraphs. No prose change.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Round 3 combined: connections.md changed the engine page Details text (#5873) and the engine OAuth proxy failure and orphaned-start text (#4112). The MCP subregistry curation design and machine-relationships guide cite it for saved Station addresses, setup steps and curation; neither relies on the changed paragraphs. No prose change.","inputs":["docs/guides/connections.md"]}
+  ]
+}

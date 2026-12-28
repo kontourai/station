@@ -20,11 +20,17 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { TerminalPanel } from '../coding-layout/TerminalPanel';
 import { hostActionCopy, hostLabel } from '../host-action/host-action-copy';
+import { LazyBoundary } from '../LazyBoundary';
 import { PageSection } from '../PageSection';
 import { StatusChip } from '../StatusChip';
 import { SkeletonBlock } from '../state';
 import { EngineHostAuthSection } from './EngineHostAuthSection';
 import './EngineSignInPanel.css';
+
+const loadSignOutConfirmation = () =>
+  import('../modals/ConfirmModal').then(({ ConfirmModal }) => ({
+    default: ConfirmModal,
+  }));
 
 const STATE_LABEL: Record<EngineSignInView['status']['state'], string> = {
   authenticated: 'Signed in',
@@ -115,15 +121,25 @@ function AttemptView({
   onCancel: () => void;
   cancelling: boolean;
 }) {
+  const signOut = attempt.operation === 'sign-out';
   if (attempt.state !== 'running') {
     const text =
       attempt.state === 'succeeded'
-        ? `${engineName} finished signing in.`
+        ? signOut
+          ? `Signed out of ${engineName}.`
+          : `${engineName} finished signing in.`
         : attempt.state === 'cancelled'
-          ? 'The sign-in was cancelled.'
+          ? signOut
+            ? 'Sign-out cancelled.'
+            : 'The sign-in was cancelled.'
           : attempt.state === 'timed-out'
-            ? 'The sign-in took too long and was stopped.'
-            : `The sign-in did not finish.${attempt.message ? ` ${attempt.message}` : ''}`;
+            ? signOut
+              ? 'Sign-out took too long and was stopped.'
+              : 'The sign-in took too long and was stopped.'
+            : (attempt.message ??
+              (signOut
+                ? 'Sign-out did not finish.'
+                : 'The sign-in did not finish.'));
     return (
       <p
         className="engine-sign-in__attempt"
@@ -137,7 +153,11 @@ function AttemptView({
     <div className="engine-sign-in__attempt" role="status" aria-live="polite">
       {attempt.kind === 'terminal' && attempt.terminal ? (
         <>
-          <span>Finish in the terminal below.</span>
+          <span>
+            {signOut
+              ? `Signing out of ${engineName}…`
+              : 'Finish in the terminal below.'}
+          </span>
           <div className="engine-sign-in__terminal">
             {attempt.terminal.projectId && attempt.terminal.bindingKey ? (
               // The server started this session; the view attaches by id.
@@ -169,7 +189,7 @@ function AttemptView({
         </span>
       ))}
       <Button size="sm" onClick={onCancel} pending={cancelling}>
-        Cancel sign-in
+        {signOut ? 'Cancel sign-out' : 'Cancel sign-in'}
       </Button>
     </div>
   );
@@ -330,6 +350,7 @@ function ScopedEngineSignInPanel({
   const check = useEngineSignInCheckMutation(connectionId, scope);
   const signIn = useEngineSignInMutation(connectionId, scope);
   const credential = useEngineCredentialMutation(connectionId, scope);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   // Read the engine's sign-in methods once if this Station has not yet, for a
   // caller that allows it (see `engineOn`).
@@ -360,7 +381,7 @@ function ScopedEngineSignInPanel({
     finishedId.current = current.id;
     if (current.state === 'succeeded') {
       check.mutate();
-      onSignedIn?.();
+      if (current.operation !== 'sign-out') onSignedIn?.();
     }
   }, [current, check, onSignedIn, engineOn]);
 
@@ -412,18 +433,38 @@ function ScopedEngineSignInPanel({
   const data = view.data;
   const running = current?.state === 'running';
   const error = check.error || signIn.error || credential.error;
-  const methods = data.methods ?? [];
+  const signOut = data.methods?.find(
+    (method) => method.operation === 'sign-out',
+  );
+  const mustSignOut = signOut && data.status.state === 'authenticated';
+  const statusLabel =
+    signOut && data.status.state === 'unauthenticated'
+      ? 'Signed out'
+      : STATE_LABEL[data.status.state];
+  const maySignOut =
+    canStart && data.allowed.terminal && !running && !signIn.isPending;
+  const methods = (data.methods ?? []).filter(
+    (method) => method.operation !== 'sign-out',
+  );
   const paired = presentation?.deviceClass === 'paired';
+  const terminalHint =
+    data.allowed.terminal && presentation
+      ? hostActionCopy('engine-sign-in-terminal', presentation)
+      : null;
+  const shareTerminalHint =
+    methods.length > 1 && methods.every((method) => method.kind === 'terminal');
 
+  // Match the account card when the panel manages a shared CLI login.
+  const checkLabel = signOut ? 'Refresh' : 'Check again';
   const checkAgain = repairedByPage ? null : (
     <Button size="sm" pending={check.isPending} onClick={() => check.mutate()}>
-      Check again
+      {checkLabel}
     </Button>
   );
   const sectionActions = (
     <>
       <StatusChip tone={STATE_TONE[data.status.state]}>
-        {STATE_LABEL[data.status.state]}
+        {statusLabel}
       </StatusChip>
       {checkAgain}
     </>
@@ -434,13 +475,50 @@ function ScopedEngineSignInPanel({
       {variant === 'card' && (
         <div className="engine-sign-in__status">
           <h3>Sign-in</h3>
-          <strong data-state={data.status.state}>
-            {STATE_LABEL[data.status.state]}
-          </strong>
+          <strong data-state={data.status.state}>{statusLabel}</strong>
           {checkAgain}
         </div>
       )}
       <small>{statusDetail(data, !engineOn)}</small>
+      {mustSignOut && signOut.accountName && (
+        <>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={!maySignOut}
+            onClick={() => setConfirmSignOut(true)}
+          >
+            Sign out
+          </Button>
+          {confirmSignOut && maySignOut && (
+            <LazyBoundary
+              load={loadSignOutConfirmation}
+              surface={{
+                id: 'engine-sign-out',
+                label: 'sign-out confirmation',
+              }}
+              pending={
+                <SkeletonBlock
+                  count={1}
+                  label="Loading sign-out confirmation"
+                />
+              }
+              componentProps={{
+                isOpen: true,
+                title: `Sign out of ${signOut.accountName} on ${hostLabel(presentation)}?`,
+                message: `Other programs that use ${signOut.accountName}’s sign-in are signed out, too.`,
+                confirmLabel: 'Sign out',
+                cancelLabel: 'Cancel',
+                onCancel: () => setConfirmSignOut(false),
+                onConfirm: () => {
+                  setConfirmSignOut(false);
+                  signIn.mutate({ kind: 'sign-out', methodId: signOut.id });
+                },
+              }}
+            />
+          )}
+        </>
+      )}
       {/* Where the engine keeps its sign-in; not said when Station keeps it. */}
       {presentation && data.status.source !== 'station-vault' && (
         <small>{hostActionCopy('engine-sign-in', presentation)}</small>
@@ -486,7 +564,10 @@ function ScopedEngineSignInPanel({
         />
       )}
 
-      {methods.length > 0 && (
+      {!mustSignOut && shareTerminalHint && terminalHint && (
+        <small>{terminalHint}</small>
+      )}
+      {!mustSignOut && methods.length > 0 && (
         <ul className="engine-sign-in__methods">
           {methods.map((method) => {
             const terminalBlocked =
@@ -497,15 +578,8 @@ function ScopedEngineSignInPanel({
                   <strong>{method.name}</strong>
                   {method.description && <small>{method.description}</small>}
                   {method.kind === 'terminal' &&
-                    !terminalBlocked &&
-                    presentation && (
-                      <small>
-                        {hostActionCopy(
-                          'engine-sign-in-terminal',
-                          presentation,
-                        )}
-                      </small>
-                    )}
+                    !shareTerminalHint &&
+                    terminalHint && <small>{terminalHint}</small>}
                   {method.kind === 'agent' && presentation && (
                     <small>
                       {hostActionCopy('engine-sign-in-browser', presentation)}
@@ -545,10 +619,10 @@ function ScopedEngineSignInPanel({
       {data.methodsError && (
         <small role="alert">
           {data.engineName} didn't list its sign-in options. Choose{' '}
-          {repairedByPage ? 'Retry check' : 'Check again'} to ask once more.
+          {repairedByPage ? 'Retry check' : checkLabel} to ask once more.
         </small>
       )}
-      {methods.length === 0 && data.signInHint && (
+      {!mustSignOut && methods.length === 0 && data.signInHint && (
         <small>{data.signInHint}</small>
       )}
 

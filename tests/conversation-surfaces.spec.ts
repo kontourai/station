@@ -65,10 +65,10 @@ test('host and peer dock adopt the same writable conversation controls', async (
   streams[1]!.stream.text('Local approval completed.');
   streams[1]!.stream.finish();
   await expect(transcript).toContainText('Local approval completed.');
-  await expect(page.getByPlaceholder(/^Type a message/)).toBeEditable();
+  await expect(page.getByPlaceholder(/^Write a message/)).toBeEditable();
   await captureConnectionState(page, testInfo, 'host-idle');
   const localDraft = 'Keep the local draft while receiver events arrive.';
-  await page.getByPlaceholder(/^Type a message/).fill(localDraft);
+  await page.getByPlaceholder(/^Write a message/).fill(localDraft);
   await startConnectionChat(
     page,
     'relay',
@@ -81,10 +81,10 @@ test('host and peer dock adopt the same writable conversation controls', async (
   await expect(transcript).toContainText(
     'Receiver uses the shared conversation body.',
   );
-  await expect(page.getByPlaceholder(/^Type a message/)).toBeEditable();
+  await expect(page.getByPlaceholder(/^Write a message/)).toBeEditable();
   await expectChatStation(page, 'Receiver');
   const paired = await addDirectReceiver(page, stations.receiver);
-  const composer = page.getByPlaceholder(/^Type a message/);
+  const composer = page.getByPlaceholder(/^Write a message/);
   const stillRelayed = page.waitForRequest(
     (request) =>
       request.method() === 'POST' &&
@@ -207,7 +207,7 @@ test.describe('delivery recovery in the dock', () => {
     streams[0]!.stream.text('Ready for the follow-up.');
     streams[0]!.stream.finish();
     await expect(transcript).toContainText('Ready for the follow-up.');
-    const composer = page.getByPlaceholder(/^Type a message/);
+    const composer = page.getByPlaceholder(/^Write a message/);
     await expect(composer).toBeEditable();
 
     // Station accepts the send. Withhold the acknowledgement, live events and
@@ -605,7 +605,7 @@ for (const access of ['owner', 'member', 'guest'] as const) {
         records: [
           {
             sequence: 1,
-            actor: { kind: 'human', label: 'Brian' },
+            actor: { kind: 'human', label: 'Editor' },
             body: { kind: 'human-message', text: 'A **published decision**' },
             integrity: 'L0',
             digests: { proposal: 'a'.repeat(64), checkpoint: 'b'.repeat(64) },
@@ -630,7 +630,15 @@ for (const access of ['owner', 'member', 'guest'] as const) {
         hasMore: false,
         nextCursor: undefined,
       };
+      const list = page.getByRole('list', {
+        name:
+          access === 'owner' ? 'Task room history' : 'Shared history records',
+      });
       let pageAttempts = 0;
+      let refreshReads: (string | null)[] | undefined;
+      type HistoryFixture = Window & {
+        taskRoomEvents?: ReadableStreamDefaultController<Uint8Array>;
+      };
       const historyPath =
         access === 'owner'
           ? '/api/tasks/' + encodeURIComponent(task.id) + '/room/history'
@@ -642,21 +650,14 @@ for (const access of ['owner', 'member', 'guest'] as const) {
       await page.route('**' + historyPath + '**', async (route) => {
         if (route.request().method() !== 'GET')
           return rejectUnexpectedFixtureRequest(route);
-        if (access === 'owner') {
-          // Start paging after the automatic presence join and announcement.
-          // Receiving the initial viewer id can precede the published row.
-          const presence = page.locator(
-            '[data-station-performance-surface="task-room-presence"]',
-          );
-          await expect(presence).toHaveAttribute('data-viewer-actor-id', /.+/);
-          const viewerId = await presence.getAttribute('data-viewer-actor-id');
-          await expect(
-            presence.locator(`[data-actor-id=${JSON.stringify(viewerId)}]`),
-          ).toBeVisible();
-        }
         const cursor = new URL(route.request().url()).searchParams.get(
           'cursor',
         );
+        if (refreshReads) {
+          refreshReads.push(cursor);
+          await expect(list).toContainText('A published decision');
+          await expect(list).toContainText('The next published decision');
+        }
         if (cursor) {
           expect(cursor).toBe('fixed-history-two');
           if (++pageAttempts === 1)
@@ -678,6 +679,27 @@ for (const access of ['owner', 'member', 'guest'] as const) {
         });
       });
       if (access === 'owner') {
+        // Control the room stream separately from paging. A real presence
+        // announcement can refresh both pages as soon as Retry succeeds.
+        await page.addInitScript(
+          (eventsPath) => {
+            const original = window.fetch.bind(window);
+            window.fetch = async (input, init) => {
+              const url = input instanceof Request ? input.url : String(input);
+              if (new URL(url, location.href).pathname !== eventsPath)
+                return original(input, init);
+              return new Response(
+                new ReadableStream<Uint8Array>({
+                  start(controller) {
+                    (window as HistoryFixture).taskRoomEvents = controller;
+                  },
+                }),
+                { headers: { 'Content-Type': 'text/event-stream' } },
+              );
+            };
+          },
+          '/api/tasks/' + encodeURIComponent(task.id) + '/room/events',
+        );
         await stationJson(
           stations.source,
           '/api/tasks/' + encodeURIComponent(task.id) + '/room',
@@ -853,10 +875,6 @@ for (const access of ['owner', 'member', 'guest'] as const) {
             .click();
         }
       }
-      const list = page.getByRole('list', {
-        name:
-          access === 'owner' ? 'Task room history' : 'Shared history records',
-      });
       await expect(
         list.getByText('published decision', { exact: true }),
       ).toBeVisible();
@@ -870,9 +888,41 @@ for (const access of ['owner', 'member', 'guest'] as const) {
         page.getByText('private_history_machine_code', { exact: true }),
       ).toHaveCount(0);
       await expect(list.locator('pre')).toHaveCount(0);
+      expect(pageAttempts).toBe(1);
       await page.getByRole('button', { name: 'Retry', exact: true }).click();
       await expect(list).toContainText('The next published decision');
+      await expect(list).toContainText('A published decision');
       expect(pageAttempts).toBe(2);
+      if (access === 'owner') {
+        await page.waitForFunction(() => 'taskRoomEvents' in window);
+        refreshReads = [];
+        const refreshed = page.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return (
+            url.pathname === historyPath &&
+            url.searchParams.get('cursor') === first.nextCursor
+          );
+        });
+        await page.evaluate(
+          (event) => {
+            const stream = (window as HistoryFixture).taskRoomEvents;
+            if (!stream) throw new Error('Expected an open Task room stream');
+            stream.enqueue(
+              new TextEncoder().encode(
+                `event: room\ndata: ${JSON.stringify(event)}\n\n`,
+              ),
+            );
+          },
+          { type: 'history', ...second, integrity: 'L0' },
+        );
+        const response = await refreshed;
+        expect(response.status()).toBe(200);
+        expect(await response.finished()).toBeNull();
+        expect(refreshReads).toEqual([null, first.nextCursor]);
+        refreshReads = undefined;
+        await expect(list).toContainText('A published decision');
+        await expect(list).toContainText('The next published decision');
+      }
       await captureConnectionState(
         page,
         testInfo,
@@ -913,7 +963,7 @@ for (const access of ['owner', 'member', 'guest'] as const) {
 for (const layout of ['desktop', 'mobile'] as const) {
   test(
     layout +
-      ' Inbox search and keyboard selection retain the latest reader after a stale response',
+      ' chat search and keyboard selection retain the latest reader after a stale response',
     async ({ page, stations }, testInfo) => {
       await page.setViewportSize({
         width: layout === 'mobile' ? 390 : 1440,
@@ -1109,9 +1159,12 @@ for (const layout of ['desktop', 'mobile'] as const) {
             .click();
           await page.getByRole('menuitem', { name: /^In 1 hour\s*,/ }).click();
         }
-        const snoozed = inbox.getByRole('button', { name: /^Snoozed/ });
-        await expect(snoozed).toContainText('1');
-        await snoozed.click();
+        // A search opens every group, so what it finds is there to see.
+        await expect(
+          inbox
+            .getByRole('region', { name: /^Snoozed/ })
+            .getByRole('button', { name: /^First cold selection\b/ }),
+        ).toBeVisible();
         if (layout === 'desktop') {
           await firstRow.hover();
           await inbox

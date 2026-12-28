@@ -92,7 +92,7 @@ export function AccountPreferencesProvider({
     pending: PendingWrites;
     id: number;
     picker?: { revision?: string };
-    onResult?: (saved: boolean) => void;
+    onResult?: (saved: boolean) => unknown;
   };
   const query = useQuery({
     queryKey,
@@ -142,7 +142,7 @@ export function AccountPreferencesProvider({
     },
     onError: (error, write) => {
       write.pending.delete(write.id);
-      write.onResult?.(false);
+      const shown = write.onResult?.(false) === 'shown';
       if (write.scope.isCurrent()) {
         publishPending();
         // A refused pin leaves the list as it was before the press. Read what
@@ -162,6 +162,8 @@ export function AccountPreferencesProvider({
           stationsRefusingPins.add(write.apiBase);
           return;
         }
+        // The row that was changed says so itself; a toast would repeat it.
+        if (shown) return;
         toastStore.show(
           error instanceof StationHttpError && error.status === 409
             ? 'Preferences changed on another device. Reload them in Settings before trying again.'
@@ -208,7 +210,7 @@ export function AccountPreferencesProvider({
     (
       patch: AccountPreferencesPatch,
       onlyMissing = false,
-      onResult?: (saved: boolean) => void,
+      onResult?: (saved: boolean) => unknown,
     ) => {
       if (!eligible || !scope?.isCurrent()) {
         onResult?.(false);

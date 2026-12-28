@@ -356,6 +356,8 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
         'tests/helpers/developer-previews.ts',
         'tests/helpers/execution-receipt.ts',
         'tests/helpers/fixture-audit.ts',
+        'tests/helpers/lazy-surface-readiness.ts',
+        'tests/helpers/route-view-readiness.ts',
         'tests/helpers/station-shell-fixtures.ts',
         'src-ui/src/components/attention/',
         'src-ui/src/components/notifications/',
@@ -608,6 +610,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/connections-computers-ssh.spec.ts',
   ],
   sharedInstanceExclusive: [
+    // Starts two real chats, and measures pages that other specs' data would move.
+    'tests/appearing-messages.spec.ts',
     // #5869: retains the held automation chat captures.
     'tests/automation-chat-held-visual.spec.ts',
     'tests/station-connection-chat.spec.ts',
@@ -686,6 +690,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/notifications-attention.spec.ts',
     'tests/personal-board-authoring.spec.ts',
     'tests/board-visibility.spec.ts',
+    // Turns the apps preview on and off for the whole instance.
+    'tests/undo-finishes.spec.ts',
     // Work Board writes the personal revisioned board through the live API.
     // It cannot share that state with another product browser journey.
     'tests/work-board.spec.ts',
@@ -1801,6 +1807,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/appearing-messages.spec.ts',
+    bucket: 'product',
+    surface: 'Shell',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'A message that appears after an action moves nothing outside its control, at 1440px and 390px: a setting that is refused, a form that is refused and a chat message over the limit. The Station and screens are real and only the refused writes are answered by the test. Screens that still push their page are asserted to do so, so fixing one turns its case red until it is held to the rule.',
+    exceptions: [],
+  },
+  {
     path: 'tests/server-older-banner.spec.ts',
     bucket: 'product',
     surface: 'Shell',
@@ -2573,6 +2589,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'Real owner-scoped API and desktop/mobile authoring: template, edit, preview-before-save, reload persistence, arriving proposal and explicit Apply.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/undo-finishes.spec.ts',
+    bucket: 'product',
+    surface: 'Undo',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Only a real browser shows whether a closing page still sends a request. A Board, an app and an Inbox update: reload and close during the wait, Undo, and a refusal with Try again, each read back from the real Station.',
     exceptions: [],
   },
   {

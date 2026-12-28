@@ -1577,33 +1577,41 @@ argument it does not know, so `tests/new-chat-provider-managed.spec.ts` without
 `--spec=` runs nothing.
 
 **Tool: Browser specs** runs browser specs of a branch on GitHub's free machines,
-started by hand:
+started by hand. Use it before one of our own machines when the branch is on
+GitHub and its specs may run there:
 
 ```sh
 gh workflow run browser-specs.yml -f branch=<branch> -f specs="task-first-home settings"
 ```
 
-Without `specs` it runs every spec that may run there, in parts of about ten
-minutes, three at a time. The branch must be in this repository. The result is one
-line for each file: passed, failed with the first failure, skipped or not finished;
-pictures and traces of the failures are its artifacts. It waits while pull requests
-or the merge queue wait for a Linux machine, or for any once all 20 places are
-taken. If they still do after 20 minutes, the
-result begins with **Not run, others needed the machines**, and is red so that it
-never looks like a pass: use **Re-run failed jobs** later. One run goes at a time,
-and a part ends after 35 minutes at most. Whoever started a run watches it; anybody
-with write access may cancel one that hangs, and the next one starts:
+- **How many files:** name the ones your change touches, up to about ten. That
+  takes about ten minutes. One run goes at a time, so a longer list keeps the next
+  person waiting. Without `specs` it runs every spec that may run there, which
+  takes hours: leave that to the nights.
+- **Machines:** at most three Linux ones, and never a Mac or Windows. It waits while
+  pull requests or the merge queue wait for a Linux machine, or for any once all 20
+  places are taken. If they still do after 20 minutes, the result begins with
+  **Not run, others needed the machines**, and is red so that it never looks like a
+  pass: use **Re-run failed jobs** later.
+- **Result:** one line for each file: passed, failed with the first failure, skipped,
+  or did not finish. A part with a red file is red too, and the run's page names the
+  red files. Pictures and traces of the failures are its artifacts for seven days.
+  It informs; nothing waits for it.
+- **Title:** the branch and whether you selected specs. The names appear once the
+  plan has left out the private ones.
+- **Left out and only counted**, because the log is public: specs about access,
+  sign-in or devices, those that pair two Stations, and those that need an account.
+
+Whoever started a run watches it. A part ends after 35 minutes at most; anybody
+with write access may cancel a run that hangs, and the next one starts:
 
 ```sh
 gh run list --workflow browser-specs.yml --limit 5
 gh run cancel <run id>
 ```
 
-Specs about access, sign-in or
-devices, those that pair two Stations, and those that need an account are left
-out and only counted, because the log is public.
 [`browser-specs-by-hand.mjs`](../../scripts/browser-specs-by-hand.mjs) splits the
-specs and writes the result. It informs; nothing waits for it.
+specs and writes the result.
 
 The bounded [CI browser installer](../../scripts/install-playwright-browsers.mjs)
 uses the installed Playwright package. Windows runs its advertised CLI binary
@@ -2442,10 +2450,17 @@ request's layout (#5028). It is not excused, because a pull request that breaks
 a chunk's delivery fails the same way.
 So a break already on `main` does not turn unrelated
 PRs red, while breaking the same screen another way stays red. A crash or
-test-level assertion with no failing screen, a failing screen `main` lacks,
-more than 40 failing screens, an incomplete capture, or an attribution that
-cannot run also stays red; when a tool failed or the capture is incomplete, the
-verdict says the failure was not compared with `main` instead of naming the PR. A PR failure hidden behind an earlier failing
+test-level assertion with no failing screen, a failing screen `main` lacks, an
+incomplete capture, or an attribution that cannot run also stays red; when a
+tool failed or the capture is incomplete, the verdict says the failure was not
+compared with `main` instead of naming the PR. Up to 100 failing screens are all
+compared. Of more, the job compares 100, one for each different failure first. If
+`main` lacks one of the compared failures, that is the PR's. If `main` has them
+all, the job stays red under **Gallery fails on main too**: that shows no fault of
+the PR and does not rule one out, because a shared style or loading change can
+affect a screen that was not compared. Every answer about a sample lists the
+failures it did not compare; review them and capture the relevant screens on both
+revisions. A PR failure hidden behind an earlier failing
 assertion in the same test is not seen until `main` is fixed, a different
 console error on an otherwise identical failure is not distinguished, and the
 excused screens get no pixel report. The base judge is authoritative for honest
@@ -2566,6 +2581,7 @@ one still fails its job. The screenshots and traces of failed specs are kept for
 are public, so [`e2e-public-failures.mjs`](../../scripts/e2e-public-failures.mjs)
 leaves out specs about connections, sign-in, devices, approvals and similar areas
 and says only that they are red.
+A suite that stops before its first test is named there as red too.
 [`e2e-public-log.mjs`](../../scripts/e2e-public-log.mjs) does the same for the job
 log: a check that may include such a spec prints counts and names, not its output.
 Reproduce such a failure locally and take it to

@@ -206,7 +206,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       },
     ]);
     await openChat(page, SWITCH_CONVERSATION);
-    const textarea = page.locator('textarea[placeholder*="Type a message"]');
+    const textarea = page.locator('textarea[placeholder*="Write a message"]');
     await expect(textarea).toBeVisible({ timeout: 15_000 });
     const transcript = transcriptLocator(page);
 
@@ -365,7 +365,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       },
     ]);
     await openChat(page, SWITCH_CONVERSATION);
-    const textarea = page.locator('textarea[placeholder*="Type a message"]');
+    const textarea = page.locator('textarea[placeholder*="Write a message"]');
     const deliverReceipt = () =>
       page.evaluate(() =>
         (window as Window & { deliverReceipt?: () => void }).deliverReceipt?.(),
@@ -539,7 +539,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       return shell;
     };
     const composer = (page: Page) =>
-      page.locator('textarea[placeholder*="Type a message"]');
+      page.locator('textarea[placeholder*="Write a message"]');
 
     async function picture(page: Page, testInfo: TestInfo, name: string) {
       const directory = process.env.STATION_UI_EVIDENCE_DIR;
@@ -605,11 +605,11 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       await expect(said).toHaveCount(0);
       await send(2, 'And on Saturday?', SONNET);
       await expect(said).toHaveText([
-        'Asked for Opus 5.6, Sonnet 5.6 answered',
+        'Asked for Opus 5.6, Claude Sonnet 5.6 answered',
       ]);
       await send(3, 'And on Sunday?', SONNET);
       await expect(said).toHaveText([
-        'Asked for Opus 5.6, Sonnet 5.6 answered',
+        'Asked for Opus 5.6, Claude Sonnet 5.6 answered',
       ]);
       await picture(page, testInfo, 'answered');
     });
@@ -644,7 +644,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       );
       await openChat(page, SWITCH_CONVERSATION);
       const gone = page.getByText(
-        'Opus 4.1 is no longer offered. Using Sonnet 5.6.',
+        'Opus 4.1 is no longer offered. Using Claude Sonnet 5.6.',
       );
       await expect(gone).toBeVisible({ timeout: 15_000 });
       await picture(page, testInfo, 'gone');
@@ -696,7 +696,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
           forkRequests.push(request.url());
       });
       await openChat(page, FORK_CONVERSATION);
-      const textarea = page.locator('textarea[placeholder*="Type a message"]');
+      const textarea = page.locator('textarea[placeholder*="Write a message"]');
       await closeRunSetup(page);
       await textarea.fill('Parent branch prompt.');
       await closeRunSetup(page);
@@ -811,7 +811,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       },
     ]);
     await openChat(page, FORK_CONVERSATION);
-    const textarea = page.locator('textarea[placeholder*="Type a message"]');
+    const textarea = page.locator('textarea[placeholder*="Write a message"]');
     await closeRunSetup(page);
     await textarea.fill('Parent branch prompt.');
     await closeRunSetup(page);
@@ -945,7 +945,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       },
     ]);
     await openChat(page, FORK_CONVERSATION);
-    const textarea = page.locator('textarea[placeholder*="Type a message"]');
+    const textarea = page.locator('textarea[placeholder*="Write a message"]');
     await closeRunSetup(page);
     await textarea.fill('Cross-engine parent.');
     await closeRunSetup(page);
@@ -1374,7 +1374,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       },
     ]);
     await openChat(page, HANDOFF_CONVERSATION);
-    const composer = page.getByPlaceholder(/^Type a message/);
+    const composer = page.getByPlaceholder(/^Write a message/);
     await composer.fill('Review the migration plan.');
     await composer.press('Enter');
     await expect.poll(() => shell.executionRequests.length).toBe(1);
@@ -1597,7 +1597,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
         },
       ]);
       await openChat(page, RESEND_CONVERSATION);
-      const textarea = page.locator('textarea[placeholder*="Type a message"]');
+      const textarea = page.locator('textarea[placeholder*="Write a message"]');
       const transcript = transcriptLocator(page);
       await textarea.fill('First prompt.');
       await textarea.press('Enter');

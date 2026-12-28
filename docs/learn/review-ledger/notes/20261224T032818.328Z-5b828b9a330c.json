@@ -1,0 +1,7 @@
+{
+  "revision": "a4cac5a85e26724ea03b2d6b1d40fae7d6cffa4c",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"SessionContextCard.dock test only regains main's ConversationStats mock; nothing this page claims changed.","inputs":["docs/user/appearance.md","src-ui/src/__tests__/SessionContextCard.dock.test.tsx"]}
+  ]
+}

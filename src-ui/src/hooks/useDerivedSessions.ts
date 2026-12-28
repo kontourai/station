@@ -266,6 +266,7 @@ function deriveSession(
     isThinking,
     abortController: chatState.abortController,
     stopPending: chatState.stopPending,
+    stoppingTurnId: chatState.stoppingTurnId,
     source: 'manual' as const,
     createdAt: Date.now(),
     updatedAt: Date.now(),

@@ -63,7 +63,7 @@ informational disclosure:
 | Setting | Section id | Highlight id |
 | --- | --- | --- |
 | Accounts and sign-in | `system` | `local-accounts` |
-| What usage sharing includes | `telemetry` | `usage-disclosure` |
+| Everything a report can hold | `usage-numbers` | `usage-disclosure` |
 | Skill shortcuts | `keyboard-shortcuts` | `skill-shortcuts` |
 | Model picker preferences | `chat` | `model-picker-preferences` |
 

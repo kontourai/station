@@ -1993,10 +1993,7 @@ fn local_device_name() -> String {
         if result == 0 {
             if let Some(end) = buffer.iter().position(|&byte| byte == 0) {
                 if let Ok(name) = std::str::from_utf8(&buffer[..end]) {
-                    let trimmed = name.trim();
-                    if !trimmed.is_empty() {
-                        return format!("{trimmed} \u{b7} Station");
-                    }
+                    return device_name_for(name);
                 }
             }
         }
@@ -2004,13 +2001,47 @@ fn local_device_name() -> String {
     #[cfg(windows)]
     {
         if let Ok(name) = std::env::var("COMPUTERNAME") {
-            let trimmed = name.trim();
-            if !trimmed.is_empty() {
-                return format!("{trimmed} \u{b7} Station");
-            }
+            return device_name_for(&name);
         }
     }
-    "This device \u{b7} Station".to_string()
+    device_name_for("")
+}
+
+/// The computer's name with " · Station" behind it, never longer than a
+/// Station takes (`MAX_DEVICE_NAME_LENGTH`, `device-pairing-service.ts`, which
+/// counts UTF-16 units). Company networks give computers long names, and one
+/// character too many kept the app out of its own Station.
+fn device_name_for(computer: &str) -> String {
+    use unicode_segmentation::UnicodeSegmentation;
+    const LONGEST: usize = 64;
+    const APP: &str = " \u{b7} Station";
+    let units = |text: &str| text.encode_utf16().count();
+    // A Station refuses a name with characters nobody sees, too.
+    let hidden = |character: char| {
+        character.is_control()
+            || matches!(character, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
+    };
+    let shown = computer.replace(hidden, "");
+    let computer = shown.trim();
+    let room = LONGEST - units(APP);
+    if units(computer) <= room && !computer.is_empty() {
+        return format!("{computer}{APP}");
+    }
+    // Whole characters as a person sees them: an emoji or a letter with its
+    // accents stays together.
+    let mut start = String::new();
+    for character in computer.graphemes(true) {
+        if units(&start) + units(character) + 1 > room {
+            break;
+        }
+        start.push_str(character);
+    }
+    let start = start.trim_end();
+    if start.is_empty() {
+        format!("This device{APP}")
+    } else {
+        format!("{start}\u{2026}{APP}")
+    }
 }
 
 #[cfg(not(mobile))]
@@ -24803,6 +24834,50 @@ mod tests {
         let name = local_device_name();
         assert!(!name.trim().is_empty());
         assert!(name.ends_with("Station"));
+    }
+
+    #[test]
+    fn a_long_computer_name_fits_what_a_station_takes() {
+        let units = |name: &str| name.encode_utf16().count();
+        // 54 is the longest that fits whole; every longer one ends in "…".
+        assert_eq!(
+            device_name_for(&"a".repeat(54)),
+            format!("{} \u{b7} Station", "a".repeat(54))
+        );
+        for length in [55, 64, 77, 255] {
+            assert_eq!(
+                device_name_for(&"a".repeat(length)),
+                format!("{}\u{2026} \u{b7} Station", "a".repeat(53)),
+                "{length} characters"
+            );
+        }
+        assert_eq!(
+            device_name_for("  \u{6771}\u{4eac}\u{306e}\u{30de}\u{30c3}\u{30af}\n"),
+            "\u{6771}\u{4eac}\u{306e}\u{30de}\u{30c3}\u{30af} \u{b7} Station"
+        );
+        // A skin tone, an accent and the mark for a coloured picture are
+        // characters of their own; none is cut off, wherever the end falls.
+        for whole in ["\u{1f44d}\u{1f3fd}", "e\u{301}", "\u{1f5a5}\u{fe0f}"] {
+            for lead in 0..12 {
+                let name = device_name_for(&format!("{}{}", "a".repeat(lead), whole.repeat(40)));
+                let kept = name
+                    .strip_suffix("\u{2026} \u{b7} Station")
+                    .expect("the app stays readable at the end");
+                assert!(units(&name) <= 64, "{name}");
+                assert_eq!(
+                    kept[lead..].replace(whole, ""),
+                    "",
+                    "only whole characters: {name}"
+                );
+            }
+        }
+        assert_eq!(
+            device_name_for("\u{202e}Desk\u{7}\u{200d}top"),
+            "Desktop \u{b7} Station"
+        );
+        for nothing in ["", " \t ", "\n", "\u{200b}"] {
+            assert_eq!(device_name_for(nothing), "This device \u{b7} Station");
+        }
     }
 
     /// The EXACT shape `station setup local`

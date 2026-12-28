@@ -1,5 +1,39 @@
 [
   {
+    "timestampUtc": "2026-12-28T03:33:07Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261228.52216000907",
+    "sha": "d99907f20e96a8240b461c6abb88de11595eec9f",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/52216000907",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261228.52216000907 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "0d9cd00210ec0e9544bea8c8506fa8acaaeff882",
+      "groups": {
+        "feat": [
+          "[#7108](https://github.com/kontourai/station/pull/7108) feat: documents keep their text, readable model names in more places, and steadier starts and updates"
+        ],
+        "fix": [
+          "[#7109](https://github.com/kontourai/station/pull/7109) fix(plugins): give iPhone companions the available project pane height",
+          "[#7103](https://github.com/kontourai/station/pull/7103) fix(ci): let the secret scan retry stalled history fetches"
+        ],
+        "ci": [
+          "[#7110](https://github.com/kontourai/station/pull/7110) ci: retry missing iOS runners without restarting the merge queue"
+        ],
+        "docs": [],
+        "other": []
+      },
+      "note": null,
+      "commitCount": 4
+    }
+  },
+  {
     "timestampUtc": "2026-12-27T20:22:21Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261227.3",

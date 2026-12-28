@@ -1303,6 +1303,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         stopEventConsumption(): void;
       };
       orchestrationEventStore: EventStore;
+      sessionExitFinalizations: Set<Promise<void>>;
     };
     const orchestra = subject.orchestrationService;
     const store = subject.orchestrationEventStore;
@@ -1371,8 +1372,26 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       );
       expect(existsSync(metadata.path)).toBe(true);
 
+      const pending = [...subject.sessionExitFinalizations];
+      expect(pending).toHaveLength(1);
       finish.resolve();
-      await shutdown;
+      try {
+        await shutdown;
+      } catch (error) {
+        // Real Git can outlast the shared shutdown budget. Only that deadline
+        // may leave the home open until the same finalizer finishes.
+        if (!(error instanceof AggregateError)) throw error;
+        expect(error.errors).toEqual([
+          new Error(
+            'Station shutdown timed out waiting for Session exit finalizations; the Station home lease remains held.',
+          ),
+        ]);
+        expect(() => acquireStationHomeMaintenanceLease(home)).toThrow(
+          StationHomeActiveError,
+        );
+        await Promise.all(pending);
+        await runtime.shutdown();
+      }
       expect(existsSync(metadata.path)).toBe(false);
       const maintenance = acquireStationHomeMaintenanceLease(home);
       const reopened = new EventStore(getOrchestrationDatabasePath(home));

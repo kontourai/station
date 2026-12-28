@@ -95,6 +95,7 @@ import {
   resolveWindowsBirthHelper,
 } from '@kontourai/station-shared/process-identity';
 import {
+  agreedToEarlierLiteWording,
   liteTelemetryNoticeText,
   liteTelemetryTerminalLines,
 } from '@kontourai/station-shared/product-telemetry';
@@ -221,6 +222,10 @@ import {
   readCliHostCredential,
 } from './profile-credentials.js';
 import { readProfileStore } from './profile-store.js';
+import {
+  type ProjectOutsideHome,
+  projectsOutsideHome,
+} from './projects-outside-home.js';
 import { refuseStrandsRuntimeEnvironment } from './retired-features-option.js';
 import { describeHomeInUse, freeStationPorts } from './second-station.js';
 import type { CommandRunner } from './service.js';
@@ -5733,10 +5738,35 @@ export async function start(requested: StartOptions = {}): Promise<void> {
         const config = JSON.parse(
           readFileSync(join(projectHome, 'config', 'app.json'), 'utf8'),
         );
-        hasSavedChoices =
-          (config.telemetryTier?.kontour !== undefined &&
-            config.telemetryTier?.operator !== undefined) ||
-          typeof config.telemetryEnabled === 'boolean';
+        let daily: unknown;
+        try {
+          daily = JSON.parse(
+            readFileSync(
+              join(projectHome, 'config', 'telemetry-daily.json'),
+              'utf8',
+            ),
+          );
+        } catch {
+          // No receipts yet, so no yes from under earlier words either.
+        }
+        // A yes given under earlier words is asked about once more; the server
+        // may not have taken it back out of the settings yet.
+        const answered = (
+          publisher: 'kontour' | 'operator',
+          choice: unknown,
+        ): boolean =>
+          choice !== undefined &&
+          (choice === 'off' || !agreedToEarlierLiteWording(daily, publisher));
+        const legacy =
+          typeof config.telemetryEnabled === 'boolean'
+            ? config.telemetryEnabled
+              ? 'lite'
+              : 'off'
+            : undefined;
+        hasSavedChoices = (['kontour', 'operator'] as const).every(
+          (publisher) =>
+            answered(publisher, config.telemetryTier?.[publisher] ?? legacy),
+        );
         if (choiceUnfinished) hasSavedChoices = false;
       } catch {
         // The running server also reports outstanding choices in its log.
@@ -6579,18 +6609,19 @@ export function homeRecoveryPlan(projectHome: string) {
 
 export function homeBackup(
   options: HomeBackupOptions = {},
-): StationHomeBackupResult {
+): StationHomeBackupResult & { projectsOutside: ProjectOutsideHome[] } {
   const projectHome = resolveHomeCommandTarget(options);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const outputDir = resolve(
     options.outputDir ?? `${projectHome}.backup.${stamp}`,
   );
   assertStationHomeInactive(projectHome, 'backup');
-  return createStationHomeBackup({
+  const backup = createStationHomeBackup({
     homeDir: projectHome,
     outputDir,
     assertInactive: () => assertStationHomeInactive(projectHome, 'backup'),
   });
+  return { ...backup, projectsOutside: projectsOutsideHome(projectHome) };
 }
 
 export function homeRestore(

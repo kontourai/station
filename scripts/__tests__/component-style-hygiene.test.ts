@@ -12,6 +12,52 @@ import { spawnSyncBounded } from '../lib/bounded-capture.mjs';
 const GATE = resolve(__dirname, '../component-style-hygiene.mjs');
 
 describe('component and style policy', () => {
+  it('finds messages inserted into the page by a condition', () => {
+    const kinds = (jsx: string, file = 'src-ui/src/views/Example.tsx') =>
+      inspectComponentStyle(file, `const view = <div>${jsx}</div>;`)
+        .map((finding) => `${finding.kind}:${finding.key}`)
+        .filter((key) => /^(?:loose-message|inserted-notice)/.test(key));
+    expect(kinds('{notice && <p>{notice}</p>}')).toEqual(['loose-message:p']);
+    expect(kinds('{saveFailed && <span>Not saved</span>}')).toEqual([
+      'loose-message:span',
+    ]);
+    expect(kinds('{open ? <div role="status">Done</div> : null}')).toEqual([
+      'loose-message:div',
+    ]);
+    expect(
+      kinds('{query.isError && (<ErrorState title="It failed" />)}'),
+    ).toEqual(['inserted-notice:ErrorState']);
+    // Home's line in StartComposer, and New agent's error inside a wrapper.
+    expect(kinds('{note && <p className="note">{note}</p>}')).toEqual([
+      'loose-message:p',
+    ]);
+    expect(
+      kinds('{nameError && <div><ErrorState title={nameError} /></div>}'),
+    ).toEqual(['inserted-notice:ErrorState']);
+    // A wrapper's own conditional child is counted once, where it is inserted.
+    expect(
+      kinds('{open && <div>{failed && <p role="alert">Failed</p>}</div>}'),
+    ).toEqual(['loose-message:p']);
+    // Replacing content, permanent text, screen-reader text, a layout flag
+    // whose name merely contains a word, and the shared pieces are fine.
+    for (const allowed of [
+      '{failed ? <ErrorState title="It failed" /> : <List />}',
+      '<p>Notices are kept for a week.</p>',
+      '{notice && <span className="sr-only">{notice}</span>}',
+      '{hasUnsavedLayout && <p>Two columns</p>}',
+      '<LastingState>{failed && <p>This link expired.</p>}</LastingState>',
+      '{failed && <LastingState><p>This link expired.</p></LastingState>}',
+      '<AttachedNotice notice={notice}>Runs here</AttachedNotice>',
+    ])
+      expect(kinds(allowed)).toEqual([]);
+    expect(
+      kinds(
+        '{notice && <p>{notice}</p>}',
+        'src-ui/src/components/state/AttachedNotice.tsx',
+      ),
+    ).toEqual([]);
+  });
+
   it('catches the kit native picker through aliases without blocking unrelated Select components', () => {
     const source = `
       import { Select as Picker } from '@kontourai/ui/react';

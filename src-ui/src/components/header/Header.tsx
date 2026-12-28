@@ -35,7 +35,7 @@ export function Header({
   const isMobile = useIsMobile();
   const { projectSidebarCollapsed } = useDeviceSettings();
   const { foldSidebar } = useChatWorkspacePreview();
-  const { projects } = useProjects();
+  const { projects, isConfirmedLoaded } = useProjects();
   const { productName: configuredProductName, isMobile: isMobileShell } =
     usePlatformProfile();
   const productName = configuredProductName ?? 'Station';
@@ -57,14 +57,24 @@ export function Header({
     toggleOverflow,
     userInitials,
   } = useHeaderViewModel({ currentView, onNavigate });
-  useShowsTrail(breadcrumb !== null);
   const projectSlug = breadcrumb?.projectSlug;
   const projectName = projectSlug
-    ? (projects.find((project) => project.slug === projectSlug)?.name ??
-      projectSlug)
+    ? projects.find((project) => project.slug === projectSlug)?.name
     : undefined;
+  // A Project's slug is no name. Until the list answers, the trail keeps its
+  // place unseen; a Project that isn't in it has no part in the trail.
+  const awaitingName =
+    projectSlug !== undefined && !projectName && !isConfirmedLoaded;
+  const showsTrail =
+    !!breadcrumb &&
+    (!projectSlug ||
+      !!projectName ||
+      awaitingName ||
+      !!breadcrumb.paneDescriptorId);
+  useShowsTrail(showsTrail);
 
-  const breadcrumbName = projectName ?? breadcrumb?.section;
+  const trailName = projectName ?? (awaitingName ? projectSlug : undefined);
+  const breadcrumbName = trailName ?? breadcrumb?.section;
 
   return (
     <header className="app-toolbar" data-tauri-drag-region>
@@ -142,8 +152,9 @@ export function Header({
       {/* Breadcrumb — always show where you are: project/layout for project
           views, the section name (clickable up to its root) for standalone
           views. */}
-      {breadcrumb && (
+      {breadcrumb && showsTrail && (
         <div
+          style={awaitingName ? { visibility: 'hidden' } : undefined}
           className={
             breadcrumb.paneDescriptorId
               ? 'app-toolbar__breadcrumb app-toolbar__breadcrumb--pane'
@@ -154,7 +165,11 @@ export function Header({
         >
           <LazyBoundary
             load={loadHeaderBreadcrumb}
-            componentProps={{ breadcrumb, projectName, onNavigate }}
+            componentProps={{
+              breadcrumb,
+              projectName: trailName,
+              onNavigate,
+            }}
             pending={
               <span className="app-toolbar__breadcrumb-current">
                 {breadcrumbName}

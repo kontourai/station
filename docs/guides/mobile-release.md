@@ -184,7 +184,22 @@ release PR receive a successful skipped job without consuming macOS capacity;
 the merge group still builds a relevant candidate. The cancellation group
 supersedes stale runs for the same candidate.
 
-When GitHub drops a candidate because it could not acquire a macOS runner,
+The required `build-ios-verification` check runs on Linux and follows the
+Mac build. On a pull request it skips when the build skips. Otherwise, a
+pull request gets a single attempt. For a merge group it reports the
+result of up to three requests for a GitHub-hosted Mac in the same run.
+Before another request, a Linux job checks that GitHub cancelled the previous
+job, assigned no runner and recorded no steps. The build must also have left
+no start marker. Cancelling the run stops further requests. The first build
+that starts decides the result, including a failure or timeout. If all three
+requests miss, or the evidence is incomplete, the required check fails.
+The other checks keep their results throughout these requests. The queue
+verdict also runs for an excluded change and checks that the classifier
+succeeded and all three attempts skipped. On main, only a successful Mac
+build and verdict from the same attempt can clear an iOS health issue.
+
+In older runs where the required job itself requested the Mac, a different
+recovery path applies. When GitHub drops a candidate for lack of a runner,
 [landing automation](development.md#landing-a-pull-request) can requeue the
 unchanged, human-enqueued PR head up to twice. It also does so while a required
 summary check doesn't exist yet, because GitHub creates that only after the tests

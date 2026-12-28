@@ -60,13 +60,15 @@ type MonitorTaskTurnSupervisorOptions = {
    */
   personWait?: { ceilingMs: number };
 };
-const PERSON_WAIT_METHODS = new Set<CanonicalRuntimeEvent['method']>([
-  'request.opened',
-  'request.resolved',
-  'turn.completed',
-  'turn.aborted',
-  'session.exited',
-]);
+/** What `foldPersonWait` reads. */
+export const PERSON_WAIT_METHODS: ReadonlySet<CanonicalRuntimeEvent['method']> =
+  new Set<CanonicalRuntimeEvent['method']>([
+    'request.opened',
+    'request.resolved',
+    'turn.completed',
+    'turn.aborted',
+    'session.exited',
+  ]);
 
 /**
  * Owns the narrow execution envelope for an externally-triggered Task.  It

@@ -221,23 +221,48 @@ describe('#2081 — the notification bell closes its own popover', () => {
    * Space has no `mousedown` before it. So it must fall back to the live state,
    * and this drives the case that separates the two: a press that never became
    * a click (pressed, dragged off, released elsewhere) leaves the recorded
-   * state saying "it was open", and the next Enter must not spend itself
-   * closing something that is already closed.
+   * state saying "it was open", the popover is then closed another way, and
+   * the next Enter must not spend itself closing something already closed.
    */
   test('Enter on the bell opens the popover after an abandoned press', async () => {
     renderHeader();
     const bell = screen.getByRole('button', { name: /^Inbox/ });
 
-    // Press as soon as the lazy popover is in the DOM. The press can land
-    // before passive effects move focus into the panel.
+    fireEvent.click(bell, { detail: 0 });
+    await screen.findByText('Inbox', {
+      selector: '.notification-history__title',
+    });
+    // The bell is the popover's anchor, so a press on it is the trigger's
+    // alone: it records "open" and leaves the popover up.
+    act(() => {
+      fireEvent.pointerDown(bell);
+      fireEvent.mouseDown(bell);
+      bell.focus();
+    });
+    expect(panel()).not.toBeNull();
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    });
+    expect(panel()).toBeNull();
+
+    // Enter on a focused button: a click with no press behind it, which jsdom
+    // and the browser both report as `detail: 0`.
+    fireEvent.click(bell, { detail: 0 });
+    await screen.findByText('Inbox', {
+      selector: '.notification-history__title',
+    });
+  });
+
+  // #6098: the popover arrives across a dynamic import, so it can paint before
+  // passive effects run. A press elsewhere in that moment must still close it.
+  test('a press outside the popover as it first paints closes it', async () => {
+    renderHeader();
+    const bell = screen.getByRole('button', { name: /^Inbox/ });
     let pressed = false;
     const observer = new MutationObserver(() => {
       if (!panel()) return;
       observer.disconnect();
-      act(() => {
-        fireEvent.mouseDown(bell);
-        bell.focus();
-      });
+      fireEvent.pointerDown(document.body);
       pressed = true;
     });
     observer.observe(document.body, { childList: true, subtree: true });
@@ -247,13 +272,88 @@ describe('#2081 — the notification bell closes its own popover', () => {
     } finally {
       observer.disconnect();
     }
-    expect(panel()).toBeNull();
+    await waitFor(() => expect(panel()).toBeNull());
+  });
 
-    // Enter on a focused button: a click with no press behind it, which jsdom
-    // and the browser both report as `detail: 0`.
-    fireEvent.click(bell, { detail: 0 });
-    await screen.findByText('Inbox', {
-      selector: '.notification-history__title',
+  // #6215: Escape is armed with the outside press. An Escape pressed in the
+  // moment the popover first paints, before passive effects run, closes it.
+  test('Escape pressed as the popover first paints closes it', async () => {
+    renderHeader();
+    const bell = screen.getByRole('button', { name: /^Inbox/ });
+    let pressed = false;
+    const observer = new MutationObserver(() => {
+      if (!panel()) return;
+      observer.disconnect();
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      pressed = true;
     });
+    observer.observe(document.body, { childList: true, subtree: true });
+    try {
+      pointerClick(bell);
+      await waitFor(() => expect(pressed).toBe(true));
+    } finally {
+      observer.disconnect();
+    }
+    await waitFor(() => expect(panel()).toBeNull());
+  });
+});
+
+/**
+ * #6215: the tray is an AnchoredMenu anchored to the bell, not a portal of its
+ * own, and keeps the tray's dismissal and focus contract.
+ */
+describe('the notification tray is an AnchoredMenu on the bell', () => {
+  beforeEach(() => {
+    attention = { items: [], pendingCount: 0 };
+    notifications = [];
+  });
+
+  async function openFromKeyboard() {
+    renderHeader();
+    const bell = screen.getByRole('button', { name: /^Inbox/ });
+    act(() => bell.focus());
+    fireEvent.click(bell, { detail: 0 });
+    const tray = await screen.findByRole('group', { name: 'Inbox' });
+    await waitFor(() => {
+      expect(tray.contains(document.activeElement)).toBe(true);
+    });
+    return { bell, tray };
+  }
+
+  test('renders the tray in an AnchoredMenu panel outside the header', async () => {
+    const { bell, tray } = await openFromKeyboard();
+    expect(tray).toBe(panel());
+    expect(tray.classList.contains('anchored-menu__panel')).toBe(true);
+    expect(tray.closest('.anchored-menu__overlay')).not.toBeNull();
+    expect(bell.parentElement?.contains(tray)).toBe(false);
+  });
+
+  test('Escape closes the tray and returns focus to the bell', async () => {
+    const { bell } = await openFromKeyboard();
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    });
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(bell);
+  });
+
+  test('a press outside closes the tray and returns focus to the bell', async () => {
+    const { bell } = await openFromKeyboard();
+    fireEvent.pointerDown(document.body);
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(bell);
+  });
+
+  test('a press in a dialog the tray opened keeps the tray open', async () => {
+    await openFromKeyboard();
+    const dialog = document.createElement('div');
+    dialog.className = 'responsive-surface-overlay';
+    document.body.append(dialog);
+    try {
+      fireEvent.pointerDown(dialog);
+      expect(panel()).not.toBeNull();
+    } finally {
+      dialog.remove();
+    }
   });
 });

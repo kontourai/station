@@ -44,6 +44,11 @@ export interface TelemetryDailyState {
   notices: Partial<Record<Publisher, TelemetryLiteNoticeReceipt>>;
   confirmations?: Partial<Record<Publisher, TelemetryConfirmationReceipt>>;
   /**
+   * A yes given under earlier words was taken back and is asked about once
+   * more, so the question can say why. Gone with the next answer.
+   */
+  askedAgain?: true;
+  /**
    * The UTC day sharing last became active, per destination. Only later days
    * are reported. A destination that is not sharing has no entry; the whole
    * map is missing only in a home an older version last wrote.

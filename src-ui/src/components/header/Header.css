@@ -16,8 +16,8 @@
   flex: 0 99999 auto;
   align-items: center;
   gap: var(--k-space-2);
-  /* The pill gives way before the trail does, down to its glyph and keycap. */
-  min-width: 5.5rem;
+  /* The pill gives way before the trail does, but keeps "Search" readable. */
+  min-width: 9rem;
   min-height: var(--touch-target-min, 32px);
   margin-inline-end: var(--k-space-2);
   padding: 0 var(--k-space-2) 0 var(--k-space-3);

@@ -1,0 +1,7 @@
+{
+  "revision": "e86f9da8abbf444c7c94e5e5c6af013678a690a7",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"useMenuFocus now arms its Escape listener in a layout effect so an Escape right after a lazily loaded menu paints closes it; the dismiss layer stays a passive effect, so the newest-surface rule this guide states (Escape closes the menu, a key a nearer surface handled is left) still holds.","inputs":["docs/guides/responsive-ui.md","src-ui/src/hooks/useMenuFocus.ts"]}
+  ]
+}

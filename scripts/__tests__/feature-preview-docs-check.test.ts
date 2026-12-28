@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { spawnSyncBounded } from '../lib/bounded-capture.mjs';
+import { scaleLivenessMs } from '../lib/liveness-scale.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const script = join(root, 'scripts/feature-preview-docs-check.mjs');
@@ -25,7 +26,7 @@ function run(directory: string, args: string[] = [`--today=${today}`]) {
       cwd: directory,
       encoding: 'utf8',
       windowsHide: true,
-      timeout: 30_000,
+      timeout: scaleLivenessMs(30_000),
     },
   );
   expect(result.error).toBeUndefined();

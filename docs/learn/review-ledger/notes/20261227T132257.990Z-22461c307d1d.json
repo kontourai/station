@@ -1,0 +1,7 @@
+{
+  "revision": "1354b245df88a62627de2c5b127a1ffdc7a322ee",
+
+  "notes": [
+    {"path":"docs/design/acp-chat-architecture.md","note":"Points to the ACP guide for setup only; nothing here describes the shell an installer runs in.","inputs":["docs/design/acp-chat-architecture.md","docs/guides/acp.md"]}
+  ]
+}

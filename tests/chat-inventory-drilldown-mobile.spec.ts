@@ -357,7 +357,7 @@ test.describe('Chat inventory item drill-down on a phone', () => {
 
     const bodyBox = await box(details.locator('pre'));
     const openSession = details.getByRole('button', {
-      name: 'Open session',
+      name: 'Open chat',
       exact: true,
     });
     const origin = details.locator('summary', { hasText: 'Recorded origin' });

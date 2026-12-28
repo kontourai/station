@@ -48,6 +48,11 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => scope,
 }));
 
+const navigate = vi.fn();
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate }),
+}));
+
 vi.mock('../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: statusData }),
 }));
@@ -194,8 +199,27 @@ describe('BuiltinEngineRow', () => {
     expect(screen.queryByText('Kiro')).toBeNull();
   });
 
-  test('a saved choice that has gone unready shows Station and names the different reason', () => {
+  test('a saved choice that is only not ready stays the engine shown, and says so', () => {
     connectionsData = [codexConnection({ status: 'degraded' })];
+    statusData = { providers: { configuredChatReady: false } };
+    render(
+      <BuiltinEngineRow
+        definition={definition}
+        value="codex-engine-a"
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Codex')).toBeTruthy();
+    expect(screen.getByText('Not ready right now.')).toBeTruthy();
+    // Signed out and not installed need different things: its page says which.
+    fireEvent.click(screen.getByRole('link', { name: 'See what Codex needs' }));
+    expect(navigate).toHaveBeenLastCalledWith(
+      '/customize/engines/codex-engine-a',
+    );
+  });
+
+  test('a saved choice that is turned off shows Station and says why', () => {
+    connectionsData = [codexConnection({ enabled: false, status: 'disabled' })];
     statusData = { providers: { configuredChatReady: false } };
     render(
       <BuiltinEngineRow
@@ -206,7 +230,10 @@ describe('BuiltinEngineRow', () => {
     );
     expect(screen.getByText('Station')).toBeTruthy();
     expect(
-      screen.getByText("Your saved choice (Codex) isn't ready right now."),
+      screen.getByText('Your saved choice (Codex) is turned off.'),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'See what Codex needs' }),
     ).toBeTruthy();
   });
 
