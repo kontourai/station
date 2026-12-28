@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
-import { Button } from '../Button';
 import { Dialog } from '../Dialog';
-import { LazyBoundary } from '../LazyBoundary';
+import { LazyBoundary, MissingPart } from '../LazyBoundary';
 import { SkeletonBlock } from '../state';
 
 const loadWhatsNew = () =>
@@ -37,10 +36,14 @@ export function PostUpdateChangelog({
           <SkeletonBlock count={1} label="Loading what’s new" />
         </Dialog>
       }
-      unavailable={(retry) => (
+      unavailable={(retry, gone) => (
         <Dialog title={title} closeLabel="Close what’s new" onClose={onClose}>
-          <p>Couldn't load the changelog.</p>
-          <Button onClick={retry}>Retry changelog</Button>
+          <MissingPart
+            title="Couldn't load the changelog"
+            retryLabel="Retry changelog"
+            gone={gone}
+            onRetry={retry}
+          />
         </Dialog>
       )}
       componentProps={{

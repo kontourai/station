@@ -1918,9 +1918,13 @@ export function useSendMessage(
               reason: error.notice,
             };
           }
-          // This page can't send any more, so its queue couldn't either. And a
-          // start with Autopilot must not go out later without it.
-          if (error.needsReload || startAutopilot) {
+          // This page can't send any more, so its queue couldn't either. A
+          // start with Autopilot must not go out later without it, nor a
+          // message without its files, which the queue does not keep.
+          const hasFiles =
+            attachments?.length ||
+            (!leaveComposer && transaction.attachmentStages?.length);
+          if (error.needsReload || startAutopilot || hasFiles) {
             await live?.refused();
             return notSentAfterAll(error.notice, error.needsReload);
           }

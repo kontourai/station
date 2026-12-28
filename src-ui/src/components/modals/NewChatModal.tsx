@@ -121,13 +121,10 @@ import { useStartApproval } from '../chat-start/StartApprovalSummary';
 import {
   type StartAgentChip,
   StartComposer,
+  StartPickerMenus,
   type StartProjectChip,
 } from '../chat-start/StartComposer';
 import type { StartPickerMenu } from '../chat-start/StartPickerMenus';
-import {
-  MENU_UNAVAILABLE,
-  StartPickerMenusOnDemand,
-} from '../chat-start/StartPickerMenusOnDemand';
 import {
   StationChoiceTrigger,
   useStartStationChoice,
@@ -151,7 +148,12 @@ import {
   composeStartMessage,
 } from '../coding-layout/chatContextDraft';
 import { engineSignInLine } from '../engine-sign-in/engine-sign-in-line';
-import { LazyBoundary } from '../LazyBoundary';
+import {
+  inItsWindow,
+  LazyBoundary,
+  latePart,
+  missingNotice,
+} from '../LazyBoundary';
 import '../chat-start/ChatStart.css';
 import {
   modelPickerProviders,
@@ -191,21 +193,52 @@ import {
 } from './useSeveralModelChoices';
 import { useStartAnother } from './useStartAnother';
 
-const ChatSetupHelper = React.lazy(() =>
-  import('../chat-start/ChatSetupHelper').then((module) => ({
-    default: module.ChatSetupHelper,
+const ChatSetupHelper = latePart(
+  () =>
+    import('../chat-start/ChatSetupHelper').then((module) => ({
+      default: module.ChatSetupHelper,
+    })),
+  {
+    pending: () => <SkeletonList count={1} label="Loading setup options" />,
+    // Without setup there is no way on from here, so it says so in its place.
+    missing: missingNotice('the setup options'),
+  },
+);
+const DelegationLauncher = latePart(
+  () =>
+    import('../chat-dock/DelegationLauncher').then((module) => ({
+      default: module.DelegationLauncher,
+    })),
+  inItsWindow(({ title = 'Run on a Station', onClose }) => ({
+    title,
+    closeLabel: 'Close delegation',
+    size: 'lg',
+    onClose,
   })),
 );
-
-const DelegationLauncher = React.lazy(() =>
-  import('../chat-dock/DelegationLauncher').then((module) => ({
-    default: module.DelegationLauncher,
-  })),
-);
-const SessionModelPicker = React.lazy(() =>
-  import('../session/SessionModelPicker').then((module) => ({
-    default: module.SessionModelPicker,
-  })),
+const SessionModelPicker = latePart(
+  () =>
+    import('../session/SessionModelPicker').then((module) => ({
+      default: module.SessionModelPicker,
+    })),
+  {
+    pending: ({ onClose, returnFocusTarget }) => (
+      <ModelPickerDialogFrame
+        onClose={onClose}
+        returnFocusTarget={returnFocusTarget}
+      >
+        <SkeletonList count={3} label="Loading models" />
+      </ModelPickerDialogFrame>
+    ),
+    missing: (props, ...state) => (
+      <ModelPickerDialogFrame
+        onClose={props.onClose}
+        returnFocusTarget={props.returnFocusTarget}
+      >
+        {missingNotice()(props, ...state)}
+      </ModelPickerDialogFrame>
+    ),
+  },
 );
 
 /** Re-exported for callers that imported it from here before it moved. */
@@ -2137,11 +2170,7 @@ export function NewChatModal({
   const startPicker = showStart &&
     chipMenu &&
     (chipMenu.kind !== 'add-model' || addModelMenuAvailable) && (
-      <StartPickerMenusOnDemand
-        onUnavailable={() => {
-          setChipMenu(null);
-          setSelectFeedback(MENU_UNAVAILABLE);
-        }}
+      <StartPickerMenus
         menu={chipMenu}
         setMenu={setChipMenu}
         layer="popover"
@@ -2617,7 +2646,10 @@ export function NewChatModal({
             },
             onClose: () => setMemoryTrigger(undefined),
           }}
-          pending={null}
+          opens={{
+            title: 'Private memory for this chat',
+            closeLabel: 'Close private memory',
+          }}
         />
       )}
       {showStart ? (
@@ -2753,52 +2785,46 @@ export function NewChatModal({
               choosingAgent ||
               // The line with its "Sign in" is all that is needed then.
               signInLine ? null : !draftAgent || needsLocalSetup ? (
-              <React.Suspense
-                fallback={
-                  <SkeletonList count={1} label="Loading setup options" />
+              <ChatSetupHelper
+                agents={
+                  draftAgent
+                    ? [draftAgent]
+                    : flatList.filter(
+                        (agent) => !agentRunnability(agent).runnable,
+                      )
                 }
-              >
-                <ChatSetupHelper
-                  agents={
-                    draftAgent
-                      ? [draftAgent]
-                      : flatList.filter(
-                          (agent) => !agentRunnability(agent).runnable,
-                        )
-                  }
-                  connections={agentConnections}
-                  devicePresentation={devicePresentation}
-                  environmentId={
-                    targetStart.active
-                      ? (targetStart.connection?.environmentId ?? null)
-                      : undefined
-                  }
-                  busy={
-                    enableInFlight ||
-                    setupFetching ||
-                    runtimeFetching ||
-                    modelsFetching
-                  }
-                  onRepair={repairAgent}
-                  onSetup={(agent) =>
-                    beginSetup(
-                      agent?.execution?.agentConnectionId
-                        ? `/customize/engines/${encodeURIComponent(agent.execution.agentConnectionId)}`
-                        : '/customize/engines',
-                      agent?.slug ?? draftAgent?.slug,
-                    )
-                  }
-                  onModels={() =>
-                    beginSetup('/customize/providers', draftAgent?.slug)
-                  }
-                  onCheck={() => {
-                    if (refreshSetup)
-                      void refreshSetup().catch((error) =>
-                        setSelectFeedback(userFacingErrorMessage(error)),
-                      );
-                  }}
-                />
-              </React.Suspense>
+                connections={agentConnections}
+                devicePresentation={devicePresentation}
+                environmentId={
+                  targetStart.active
+                    ? (targetStart.connection?.environmentId ?? null)
+                    : undefined
+                }
+                busy={
+                  enableInFlight ||
+                  setupFetching ||
+                  runtimeFetching ||
+                  modelsFetching
+                }
+                onRepair={repairAgent}
+                onSetup={(agent) =>
+                  beginSetup(
+                    agent?.execution?.agentConnectionId
+                      ? `/customize/engines/${encodeURIComponent(agent.execution.agentConnectionId)}`
+                      : '/customize/engines',
+                    agent?.slug ?? draftAgent?.slug,
+                  )
+                }
+                onModels={() =>
+                  beginSetup('/customize/providers', draftAgent?.slug)
+                }
+                onCheck={() => {
+                  if (refreshSetup)
+                    void refreshSetup().catch((error) =>
+                      setSelectFeedback(userFacingErrorMessage(error)),
+                    );
+                }}
+              />
             ) : null}
           </div>
           <StartComposer
@@ -3250,40 +3276,36 @@ export function NewChatModal({
       )}
       {!pickerInRunSetup && startPicker}
       {remoteLaunch && taskScope && (
-        <React.Suspense
-          fallback={<SkeletonList count={1} label="Loading task placement" />}
-        >
-          <DelegationLauncher
-            isOpen
-            apiBase={taskScope.apiBase}
-            projectSlug={selectedProject?.slug}
-            projectName={selectedProject?.name}
-            currentAgentId={remoteLaunch.profile.slug}
-            currentModel={remoteLaunch.choice.modelId}
-            executionAgentId={remoteLaunch.choice.executionAgentId}
-            expectedDefinitionFingerprint={
-              remoteLaunch.choice.expectedDefinitionFingerprint
-            }
-            initialEnvironmentId={remoteLaunch.choice.environmentId}
-            providerOptions={remoteLaunch.choice.providerOptions}
-            initialPrompt={remoteLaunch.prompt}
-            onDraftChange={setPrompt}
-            title="Run on a Station"
-            submitLabel="Run task"
-            routingExpanded
-            onClose={() => {
-              setRemoteLaunch(null);
-              setShowChatOptions(true);
-            }}
-            onDelegated={(task, _target, placement) => {
-              setRemoteLaunch(null);
-              setPrompt((current) =>
-                current === placement.prompt ? '' : current,
-              );
-              onTaskStarted?.(task, placement.stationName);
-            }}
-          />
-        </React.Suspense>
+        <DelegationLauncher
+          isOpen
+          apiBase={taskScope.apiBase}
+          projectSlug={selectedProject?.slug}
+          projectName={selectedProject?.name}
+          currentAgentId={remoteLaunch.profile.slug}
+          currentModel={remoteLaunch.choice.modelId}
+          executionAgentId={remoteLaunch.choice.executionAgentId}
+          expectedDefinitionFingerprint={
+            remoteLaunch.choice.expectedDefinitionFingerprint
+          }
+          initialEnvironmentId={remoteLaunch.choice.environmentId}
+          providerOptions={remoteLaunch.choice.providerOptions}
+          initialPrompt={remoteLaunch.prompt}
+          onDraftChange={setPrompt}
+          title="Run on a Station"
+          submitLabel="Run task"
+          routingExpanded
+          onClose={() => {
+            setRemoteLaunch(null);
+            setShowChatOptions(true);
+          }}
+          onDelegated={(task, _target, placement) => {
+            setRemoteLaunch(null);
+            setPrompt((current) =>
+              current === placement.prompt ? '' : current,
+            );
+            onTaskStarted?.(task, placement.stationName);
+          }}
+        />
       )}
       {modelPickerAgent && (
         <div
@@ -3294,83 +3316,72 @@ export function NewChatModal({
           }}
         >
           <div className="new-chat-modal__model-picker">
-            <React.Suspense
-              fallback={
-                <ModelPickerDialogFrame
-                  onClose={() => setModelPickerAgent(null)}
-                  returnFocusTarget={modelPickerTrigger.current}
-                >
-                  <SkeletonList count={3} label="Loading models" />
-                </ModelPickerDialogFrame>
+            <SessionModelPicker
+              returnFocusTarget={modelPickerTrigger.current}
+              models={modelPickerModels}
+              agentEngineScoped={chatWorkspace}
+              loading={modelPickerLoading}
+              providers={pickerProviders}
+              currentProviderId={
+                pickerChoiceFor(modelPickerAgent)?.providerId ??
+                modelPickerDefault?.providerId
               }
-            >
-              <SessionModelPicker
-                returnFocusTarget={modelPickerTrigger.current}
-                models={modelPickerModels}
-                agentEngineScoped={chatWorkspace}
-                loading={modelPickerLoading}
-                providers={pickerProviders}
-                currentProviderId={
-                  pickerChoiceFor(modelPickerAgent)?.providerId ??
-                  modelPickerDefault?.providerId
+              currentModel={pickerChoiceFor(modelPickerAgent)?.modelId}
+              currentExecutionAgentId={
+                pickerChoiceFor(modelPickerAgent)?.executionAgentId
+              }
+              defaultModel={modelPickerDefault?.id ?? undefined}
+              defaultSourceLabel={modelResetSourceLabel(
+                modelPickerDefault?.source,
+              )}
+              runtimeOptions={
+                pickerChoiceFor(modelPickerAgent)?.providerOptions
+              }
+              onSelect={(model) => {
+                // The composer's choices are remembered wherever they are
+                // made; a fork's list keeps its choice local.
+                if (showStart) {
+                  start.chooseModel(modelPickerAgent, model);
+                } else {
+                  updateModelChoice(modelPickerAgent, (current) => ({
+                    ...current,
+                    modelId: model.id,
+                    providerId: model.providerId,
+                    providerType: model.providerType,
+                    providerOptions: sanitizeRuntimeOptionsForModel(
+                      model,
+                      current.providerOptions,
+                    ),
+                  }));
                 }
-                currentModel={pickerChoiceFor(modelPickerAgent)?.modelId}
-                currentExecutionAgentId={
-                  pickerChoiceFor(modelPickerAgent)?.executionAgentId
+                setModelPickerAgent(null);
+              }}
+              onReset={() => {
+                if (showStart) {
+                  start.resetModel(modelPickerAgent);
+                } else {
+                  const key = modelChoiceKey(modelPickerAgent);
+                  setModelChoices((current) => {
+                    const { [key]: _removed, ...rest } = current;
+                    return rest;
+                  });
                 }
-                defaultModel={modelPickerDefault?.id ?? undefined}
-                defaultSourceLabel={modelResetSourceLabel(
-                  modelPickerDefault?.source,
-                )}
-                runtimeOptions={
-                  pickerChoiceFor(modelPickerAgent)?.providerOptions
-                }
-                onSelect={(model) => {
-                  // The composer's choices are remembered wherever they are
-                  // made; a fork's list keeps its choice local.
-                  if (showStart) {
-                    start.chooseModel(modelPickerAgent, model);
-                  } else {
-                    updateModelChoice(modelPickerAgent, (current) => ({
+                setModelPickerAgent(null);
+              }}
+              onRuntimeOptionChange={(key, value) =>
+                showStart
+                  ? start.setRuntimeOption(modelPickerAgent, key, value)
+                  : updateModelChoice(modelPickerAgent, (current) => ({
                       ...current,
-                      modelId: model.id,
-                      providerId: model.providerId,
-                      providerType: model.providerType,
-                      providerOptions: sanitizeRuntimeOptionsForModel(
-                        model,
+                      providerOptions: updateModelRuntimeOption(
                         current.providerOptions,
+                        key,
+                        value,
                       ),
-                    }));
-                  }
-                  setModelPickerAgent(null);
-                }}
-                onReset={() => {
-                  if (showStart) {
-                    start.resetModel(modelPickerAgent);
-                  } else {
-                    const key = modelChoiceKey(modelPickerAgent);
-                    setModelChoices((current) => {
-                      const { [key]: _removed, ...rest } = current;
-                      return rest;
-                    });
-                  }
-                  setModelPickerAgent(null);
-                }}
-                onRuntimeOptionChange={(key, value) =>
-                  showStart
-                    ? start.setRuntimeOption(modelPickerAgent, key, value)
-                    : updateModelChoice(modelPickerAgent, (current) => ({
-                        ...current,
-                        providerOptions: updateModelRuntimeOption(
-                          current.providerOptions,
-                          key,
-                          value,
-                        ),
-                      }))
-                }
-                onClose={() => setModelPickerAgent(null)}
-              />
-            </React.Suspense>
+                    }))
+              }
+              onClose={() => setModelPickerAgent(null)}
+            />
           </div>
         </div>
       )}

@@ -76,6 +76,7 @@ export function ProjectLoadState({
       <LazyBoundary
         load={loadWaitingNotice}
         pending={null}
+        surface={{ id: 'waiting-device', label: 'what this device waits for' }}
         componentProps={{}}
       />
     );

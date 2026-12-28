@@ -11,14 +11,11 @@ import './LazyNotificationContainer.css';
 // before this chunk arrives is lost. Keeping the stack out of the entry bundle
 // holds the first-paint budget (`scripts/ui-bundle-budget.json`).
 const stack = retryableUiChunk(
-  'NotificationContainer',
   () => import('./NotificationContainer'),
   () => true,
 );
 
 function loadNotificationContainer() {
-  // LazyBoundary retries React's load. The browser may still remember the
-  // failed module URL after the Station comes back.
   stack.resetFailure();
   return stack.load();
 }
@@ -44,20 +41,30 @@ export function LazyNotificationContainer() {
       load={loadNotificationContainer}
       pending={null}
       componentProps={{ openRequest }}
-      unavailable={(onRetry) => (
-        <NotificationsUnavailable request={openRequest} onRetry={onRetry} />
+      unavailable={(onRetry, gone) => (
+        <NotificationsUnavailable
+          request={openRequest}
+          onRetry={onRetry}
+          gone={gone}
+        />
       )}
     />
   );
 }
 
-/** Close lasts until the next ask for the queue. */
+/**
+ * Notices and approvals wait behind this, so it is never silent for long; it
+ * goes by itself when the stack is here. Close lasts until the next ask for
+ * the queue.
+ */
 function NotificationsUnavailable({
   request,
   onRetry,
+  gone,
 }: {
   request: number;
   onRetry: () => void;
+  gone: boolean;
 }) {
   const [closedAt, setClosedAt] = useState<number>();
   const own = useOwnFailure(true);
@@ -65,6 +72,7 @@ function NotificationsUnavailable({
   return (
     <LazyBoundaryError
       onRetry={onRetry}
+      gone={gone}
       onClose={() => setClosedAt(request)}
       surface={{ id: 'notifications', label: 'notifications' }}
     />

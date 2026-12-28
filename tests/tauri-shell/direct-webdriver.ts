@@ -37,6 +37,8 @@ export type TauriShellFixture = {
   driver: DirectWebDriver;
   framePort: number;
   remotePort: number;
+  /** Where the server the app starts itself listens. */
+  serverPort: number;
   stationHome: string;
   stationRoot: string;
   cleanupReceipt: TauriShellFixtureCleanupReceipt | undefined;
@@ -859,6 +861,7 @@ export async function startTauriShellFixture(
     driver,
     framePort,
     remotePort,
+    serverPort,
     stationHome,
     stationRoot,
     get cleanupReceipt() {

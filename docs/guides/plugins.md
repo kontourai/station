@@ -245,8 +245,16 @@ A failing override renders the default without a recovery signal. The pure
 resolver returns `safeMode: true` when the default is unavailable. The
 [shell boot check](../../src-ui/src/app-shell/ShellBootBoundary.tsx) imports
 the actual Home and Inbox/Chat modules and checks Home's built-in renderer
-selection before the plugin registry opens. A failed import or unavailable
-default opens Safe mode. Home is the working layout when a project has no
+selection before the plugin registry opens. Code that fails or an unavailable
+default opens Safe mode at once; its own code is in a file that holds nothing of
+Home or Inbox/Chat. A file that did not arrive does not: the start
+screen waits for the connection and opens by itself. When an update removed the
+file, the page reloads by itself, unless something typed or chosen would be lost,
+and at most three times in a run; after that
+Home or the chat says so in its own place and offers **Reload Station**. When
+somebody on the way answers without having the file, such as a sign-in page,
+Home or the chat offers **Retry** and the reload in its place. Home is the
+working layout when a project has no
 usable layout. An empty project list is a valid Home state. The
 [shell render boundary](../../src-ui/src/app-shell/RequiredSlotRenderRecovery.tsx)
 keeps **Retry**, failure details and available pane actions when a built-in

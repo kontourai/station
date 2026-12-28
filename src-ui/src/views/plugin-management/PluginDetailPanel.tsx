@@ -9,11 +9,12 @@ import type {
 } from '@kontourai/station-sdk';
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import type { MouseEvent } from 'react';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DetailHeader } from '../../components/DetailHeader';
 import { LayoutIcon } from '../../components/icons/LayoutIcon';
+import { inItsPlace, latePart } from '../../components/LazyBoundary';
 import { ErrorState, Skeleton } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
 import { AppDetailFacts, installedAppFacts } from './AppDetailFacts';
@@ -55,7 +56,10 @@ function grantedPermissionEntries(selected: {
   }));
 }
 
-const PluginUpdates = lazy(() => import('./PluginUpdates'));
+const PluginUpdates = latePart(
+  () => import('./PluginUpdates'),
+  inItsPlace('updates', <Skeleton variant="line" />),
+);
 function UpdatePreview({
   name,
   onManaged,
@@ -66,11 +70,7 @@ function UpdatePreview({
   const enabled = useFeaturePreviewsQuery().data?.some(
     (p) => p.id === 'plugin-updates' && p.enabled,
   );
-  return enabled ? (
-    <Suspense fallback={<Skeleton variant="line" />}>
-      <PluginUpdates name={name} onManaged={onManaged} />
-    </Suspense>
-  ) : null;
+  return enabled ? <PluginUpdates name={name} onManaged={onManaged} /> : null;
 }
 export function PluginDetailPanel({
   selected,

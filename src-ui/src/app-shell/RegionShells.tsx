@@ -145,23 +145,19 @@ export function MainRegionSurface({
  * `import()` free. Memoizing it froze the tab on the dock's second mount
  * (kontourai/station#1301: React's `lazy` livelocks on a promise it has
  * already settled), and App.tsx's `showAmbientChatDock` remounts the host on
- * ordinary navigation. The eager region shell warms the host independently
- * of the chat implementation so its chrome can mount first.
+ * ordinary navigation. The host comes with Chat, which is here before the
+ * shell opens (`ShellBootBoundary`).
  */
 const loadRegionPaneHost = () =>
   import('../workspace-panes/RegionPaneHost').then((module) => ({
     default: module.RegionPaneHost,
   }));
 
-void loadRegionPaneHost().catch(() => {
-  // The mounted boundary owns import failures and retry.
-});
-
 /**
  * One region's host (#2045): `RegionPaneHost` in its own chunk, given Chat's
  * renderer (from `ChatDock.tsx`, where the chat stack lives) and Activity's.
  * `pending={null}`: the dock is a persistent shell affordance and the chunk
- * is pre-warmed, so the boundary resolves without blinking a placeholder in
+ * is here already, so the boundary resolves without blinking a placeholder in
  * and out.
  */
 function DockRegionHost({ regionId }: { regionId: DockRegionId }) {
@@ -173,6 +169,7 @@ function DockRegionHost({ regionId }: { regionId: DockRegionId }) {
         renderChatPane: renderAmbientChatPane,
         chatPaneFailureContext: ambientChatPaneFailureContext,
       }}
+      surface={{ id: 'panel', label: 'this panel' }}
       pending={null}
     />
   );
@@ -242,6 +239,7 @@ function RegionShellHosts({
       <LazyBoundary
         load={loadLegacyChatDock}
         componentProps={{}}
+        surface={{ id: 'chat', label: 'Chat' }}
         pending={null}
       />
     );

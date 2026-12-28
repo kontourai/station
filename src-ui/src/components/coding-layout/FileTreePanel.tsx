@@ -24,6 +24,7 @@ import {
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { copyToClipboard } from '../../lib/clipboard';
 import { stationViewReadQueryOptions } from '../../lib/queryDefaults';
+import { reloadStation } from '../../lib/reload-station';
 import { useCodingFilesContext } from '../../providers/context/CodingFilesContextProvider';
 import {
   describeFailedAction,
@@ -1029,15 +1030,15 @@ export function FileTreePanel({
             onConfirm: confirmPrompt,
             onCancel: cancelPrompt,
           }}
-          unavailable={(retry) => (
+          unavailable={(retry, gone) => (
             <ConfirmModal
               isOpen
               title={promptTitle}
               message="Couldn't load the prompt."
               overlayClassName="modal-overlay"
               returnFocusTarget={prompt.origin}
-              confirmLabel="Retry"
-              onConfirm={retry}
+              confirmLabel={gone ? 'Reload Station' : 'Retry'}
+              onConfirm={gone ? reloadStation : retry}
               onCancel={cancelPrompt}
             />
           )}

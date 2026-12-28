@@ -5,9 +5,9 @@ import type { InstalledApp } from '../components/app-views/app-view-model';
 import { Button } from '../components/Button';
 import { PlugGlyph } from '../components/icons/Glyph';
 import { LayoutIcon } from '../components/icons/LayoutIcon';
-import { LazyBoundary } from '../components/LazyBoundary';
+import { LazyBoundary, MissingPart } from '../components/LazyBoundary';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
-import { ErrorState, SkeletonBlock } from '../components/state';
+import { SkeletonBlock } from '../components/state';
 import { useIsMobile } from '../hooks/useIsMobile';
 import './PluginManagementView.css';
 import './page-layout.css';
@@ -356,7 +356,7 @@ export function PluginManagementView() {
             onClose: () => setAskToAdd(false),
             onSent: (text: string) => setMessage({ type: 'success', text }),
           }}
-          pending={null}
+          opens={{ title: 'Ask to add an app', closeLabel: 'Close ask to add' }}
         />
       )}
 
@@ -383,16 +383,17 @@ export function PluginManagementView() {
               <SkeletonBlock count={1} label="Loading projects" />
             </AppViewPickerSurface>
           }
-          unavailable={(retry) => (
+          unavailable={(retry, gone) => (
             <AppViewPickerSurface
               title="Add to a project"
               closeLabel="Close projects"
               anchorRef={pickerAnchor}
               onClose={closePicker}
             >
-              <ErrorState
+              <MissingPart
                 title="Couldn't open projects"
-                action={<Button onClick={retry}>Retry</Button>}
+                gone={gone}
+                onRetry={retry}
               />
             </AppViewPickerSurface>
           )}

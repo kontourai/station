@@ -19,35 +19,8 @@ import type {
 
 const PWA_SHARE_PARAMETERS = ['share', 'text', 'url', 'title'] as const;
 
-/** Every web capability is unsupported except PWA share intake. */
-const WEB_REASONS: Record<NativeCapabilityId, string> = {
-  'capability-report':
-    'Compile-target reports are available only from a native host.',
-  'desktop-tray': 'The web adapter has no desktop tray host.',
-  haptics: 'Haptic feedback requires a native mobile host.',
-  'host-event-bridge':
-    'The web adapter does not expose a native host event bridge.',
-  'audio-input-activity':
-    'Microphone activity requires a supported desktop host.',
-  'local-browser-preview':
-    'Local browser previews require a reviewed native desktop host capability.',
-  'workspace-pane-pop-out':
-    'Pane pop-out requires a supported native desktop host.',
-  'pairing-deep-link':
-    'Station pairing deep links require a reviewed native host association.',
-  'host-credential-broker':
-    'Web sessions cannot invoke the native credential broker.',
-  'native-consent-broker':
-    'Browsers decide approvals on the distinct-origin consent page, not in native chrome.',
-  'remote-push':
-    'Closed-app native delivery is unavailable in the web adapter.',
-  'share-intake':
-    'PWA share-target URL parameters are handled by the web adapter.',
-  'image-share-intake':
-    'Shared images arrive only through the native Android app.',
-  'clipboard-image':
-    'Browsers read clipboard images through navigator.clipboard, not a native host.',
-};
+/** Why a browser cannot: the same for everything a native host adds. */
+const ONLY_IN_THE_APP = 'Only the Station app can do this.';
 
 /**
  * Reads and consumes the existing PWA share-target URL shape. URLSearchParams
@@ -70,23 +43,29 @@ export function consumePwaShareUrl(location: Location): string | null {
   return value;
 }
 
+/** What every native command answers in a browser. */
+const unsupported = async <Command extends NativeCommandName>(
+  command: Command,
+) => ({ status: 'unsupported' as const, command, reason: ONLY_IN_THE_APP });
+
+const noEvents = () => ({ dispose() {} });
+
 export class WebNativePlatformAdapter implements NativePlatformAdapter {
   readonly platform = 'web' as const;
 
+  /** A browser has one of these itself: what another app shares to it. */
   capability(id: NativeCapabilityId): NativeCapabilityStatus {
-    return {
-      id,
-      state: id === 'share-intake' ? 'enabled' : 'unsupported',
-      reason: WEB_REASONS[id],
-    };
+    return id === 'share-intake'
+      ? {
+          id,
+          state: 'enabled',
+          reason: 'Shared text arrives in the address of the page.',
+        }
+      : { id, state: 'unsupported', reason: ONLY_IN_THE_APP };
   }
 
-  async getCapabilityReport(): Promise<NativeCommandResult<never>> {
-    return {
-      status: 'unsupported',
-      command: 'capability-report',
-      reason: WEB_REASONS['capability-report'],
-    };
+  getCapabilityReport(): Promise<NativeCommandResult<never>> {
+    return unsupported('capability-report');
   }
 
   subscribeToShare(
@@ -107,88 +86,58 @@ export class WebNativePlatformAdapter implements NativePlatformAdapter {
       }
     }
 
-    return { dispose() {} };
+    return noEvents();
   }
 
   subscribeToPairingDeepLinks(
     _listener: (event: NativePairingDeepLinkEvent) => void,
     _onError?: (error: NativePlatformError) => void,
   ): NativeEventSubscription {
-    return { dispose() {} };
+    return noEvents();
   }
 
   subscribeToTrayNavigation(
     _listener: (event: NativeTrayNavigationEvent) => void,
     _onError?: (error: NativePlatformError) => void,
   ): NativeEventSubscription {
-    return { dispose() {} };
+    return noEvents();
   }
 
-  async getBundledServerStatus(): Promise<NativeCommandResult<never>> {
-    return {
-      status: 'unsupported',
-      command: 'bundled-server-status',
-      reason: 'The web adapter has no bundled Station server to supervise.',
-    };
+  getBundledServerStatus(): Promise<NativeCommandResult<never>> {
+    return unsupported('bundled-server-status');
   }
 
-  async openDesktopTrayMenu(): Promise<NativeCommandResult<never>> {
-    return {
-      status: 'unsupported',
-      command: 'open-desktop-tray-menu',
-      reason: 'The web adapter has no desktop tray menu.',
-    };
+  openDesktopTrayMenu(): Promise<NativeCommandResult<never>> {
+    return unsupported('open-desktop-tray-menu');
   }
 
   subscribeToBundledServerStatus(
     _listener: (status: BundledServerStatus) => void,
     _onError?: (error: NativePlatformError) => void,
   ): NativeEventSubscription {
-    return { dispose() {} };
+    return noEvents();
   }
 
-  async restartBundledServer(): Promise<NativeCommandResult<never>> {
-    return {
-      status: 'unsupported',
-      command: 'restart-bundled-server',
-      reason: 'The web adapter has no bundled Station server to restart.',
-    };
+  restartBundledServer(): Promise<NativeCommandResult<never>> {
+    return unsupported('restart-bundled-server');
   }
 
-  async isStartupWindowAdmitted(): Promise<NativeCommandResult<never>> {
-    return {
-      status: 'unsupported',
-      command: 'startup-window-admitted',
-      reason: 'The web adapter has no native startup readiness.',
-    };
+  isStartupWindowAdmitted(): Promise<NativeCommandResult<never>> {
+    return unsupported('startup-window-admitted');
   }
 
-  async commitRendererMount(): Promise<NativeCommandResult<never>> {
-    return {
-      status: 'unsupported',
-      command: 'commit-renderer-mount',
-      reason: 'The web adapter has no native main window to reveal.',
-    };
+  commitRendererMount(): Promise<NativeCommandResult<never>> {
+    return unsupported('commit-renderer-mount');
   }
 
-  async reviewConsentNatively(
+  reviewConsentNatively(
     _requestId: string,
   ): Promise<NativeCommandResult<never>> {
-    return {
-      status: 'unsupported',
-      command: 'review-consent-natively',
-      reason: WEB_REASONS['native-consent-broker'],
-    };
+    return unsupported('review-consent-natively');
   }
 
-  async openLocalBrowserPreview(
-    _url: string,
-  ): Promise<NativeCommandResult<never>> {
-    return {
-      status: 'unsupported',
-      command: 'open-local-browser-preview',
-      reason: WEB_REASONS['local-browser-preview'],
-    };
+  openLocalBrowserPreview(_url: string): Promise<NativeCommandResult<never>> {
+    return unsupported('open-local-browser-preview');
   }
 
   async openExternalLink(_url: string): Promise<boolean> {
@@ -197,70 +146,52 @@ export class WebNativePlatformAdapter implements NativePlatformAdapter {
     return false;
   }
 
-  async discoverLocalBrowserPreviewTarget(
+  discoverLocalBrowserPreviewTarget(
     _url: string,
   ): Promise<NativeBrowserPreviewGrantResult> {
-    return {
-      status: 'unsupported',
-      command: 'discover-local-browser-preview-target',
-      reason:
-        'Authoritative local-server discovery requires a supported desktop native host.',
-    };
+    return unsupported('discover-local-browser-preview-target');
   }
 
-  async openLocalBrowserPreviewWindow(
+  openLocalBrowserPreviewWindow(
     _grantId: string,
   ): Promise<NativeBrowserPreviewWindowResult> {
-    return {
-      status: 'unsupported',
-      command: 'open-local-browser-preview-window',
-      reason:
-        'Desktop Browser Preview is unavailable in the web host; use a supported desktop Station or open the target externally there.',
-    };
+    return unsupported('open-local-browser-preview-window');
   }
 
-  async openWorkspacePanePopOut(
+  openWorkspacePanePopOut(
     _request: NativeWorkspacePanePopOutRequest,
   ): Promise<NativeCommandResult<never>> {
-    return {
-      status: 'unsupported',
-      command: 'open-workspace-pane-pop-out',
-      reason: WEB_REASONS['workspace-pane-pop-out'],
-    };
+    return unsupported('open-workspace-pane-pop-out');
   }
 
-  async hapticFeedback(
+  hapticFeedback(
     _kind: HapticFeedbackKind,
   ): Promise<NativeCommandResult<never>> {
-    return {
-      status: 'unsupported',
-      command: 'haptic-feedback',
-      reason: WEB_REASONS.haptics,
-    };
+    return unsupported('haptic-feedback');
   }
 
-  async agentActivityStatus(): Promise<NativeCommandResult<never>> {
-    return this.agentActivityUnsupported('agent-activity-status');
+  agentActivityStatus(): Promise<NativeCommandResult<never>> {
+    return unsupported('agent-activity-status');
   }
 
-  async agentActivityPushToken(): Promise<NativeCommandResult<never>> {
-    return this.agentActivityUnsupported('agent-activity-push-token');
+  agentActivityPushToken(): Promise<NativeCommandResult<never>> {
+    return unsupported('agent-activity-push-token');
   }
 
-  async configureAgentActivity(): Promise<NativeCommandResult<never>> {
-    return this.agentActivityUnsupported('configure-agent-activity');
+  configureAgentActivity(): Promise<NativeCommandResult<never>> {
+    return unsupported('configure-agent-activity');
   }
 
-  async clearAgentActivity(): Promise<NativeCommandResult<never>> {
-    return this.agentActivityUnsupported('clear-agent-activity');
+  clearAgentActivity(): Promise<NativeCommandResult<never>> {
+    return unsupported('clear-agent-activity');
   }
 
-  async openLiveUpdateSettings(): Promise<NativeCommandResult<never>> {
-    return this.agentActivityUnsupported('open-live-update-settings');
+  openLiveUpdateSettings(): Promise<NativeCommandResult<never>> {
+    return unsupported('open-live-update-settings');
   }
 
-  async takeAgentActivityLaunchRoute(): Promise<NativeCommandResult<never>> {
-    return this.agentActivityUnsupported('take-agent-activity-launch-route');
+  takeAgentActivityLaunchRoute(): Promise<NativeCommandResult<never>> {
+    return unsupported('take-agent-activity-launch-route');
   }
 
   subscribeToAgentActivityLaunchRoutes(): NativeEventSubscription & {
@@ -269,35 +200,17 @@ export class WebNativePlatformAdapter implements NativePlatformAdapter {
     return { dispose() {}, ready: Promise.resolve() };
   }
 
-  async readClipboardImages(): Promise<NativeCommandResult<never>> {
-    return {
-      status: 'unsupported',
-      command: 'read-clipboard-images',
-      reason: WEB_REASONS['clipboard-image'],
-    };
+  readClipboardImages(): Promise<NativeCommandResult<never>> {
+    return unsupported('read-clipboard-images');
   }
 
-  async takeSharedImages(): Promise<NativeCommandResult<never>> {
-    return {
-      status: 'unsupported',
-      command: 'take-shared-images',
-      reason: WEB_REASONS['image-share-intake'],
-    };
+  takeSharedImages(): Promise<NativeCommandResult<never>> {
+    return unsupported('take-shared-images');
   }
 
   subscribeToSharedImages(): NativeEventSubscription & {
     ready: Promise<void>;
   } {
     return { dispose() {}, ready: Promise.resolve() };
-  }
-
-  private agentActivityUnsupported(
-    command: NativeCommandName,
-  ): NativeCommandResult<never> {
-    return {
-      status: 'unsupported',
-      command,
-      reason: WEB_REASONS['remote-push'],
-    };
   }
 }

@@ -29,11 +29,7 @@ const loadAutomationChatChip = () =>
 
 export function AutomationChatChip() {
   return (
-    <LazyBoundary
-      load={loadAutomationChatChip}
-      componentProps={{}}
-      pending={null}
-    />
+    <LazyBoundary load={loadAutomationChatChip} componentProps={{}} quiet />
   );
 }
 

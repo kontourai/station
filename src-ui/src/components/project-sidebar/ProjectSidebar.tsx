@@ -443,6 +443,7 @@ function ProjectSidebarImpl() {
         <LazyBoundary
           load={loadWaitingDeviceRow}
           pending={null}
+          quiet
           componentProps={{}}
         />
       </div>

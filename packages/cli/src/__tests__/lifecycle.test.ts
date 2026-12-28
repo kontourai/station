@@ -9522,8 +9522,10 @@ describe('buildUiServerScript output runs as a real standalone node process (cod
 
       const staticRes = await request('/');
       expect(staticRes.status).toBe(200);
-      // No apiBaseOverride: the served shell carries no inline bootstrap.
-      expect(staticRes.body).toBe('<head></head><body>real-spawn-app</body>');
+      // No apiBaseOverride: the shell gets the start file's watch and nothing else.
+      expect(staticRes.body.replace(/ nonce="[^"]+"/, '')).toBe(
+        `<head>${lifecycle.buildUiBootstrapScript({})}</head><body>real-spawn-app</body>`,
+      );
 
       const proxiedRes = await request('/api/system/status');
       expect(proxiedRes.status).toBe(200);
@@ -9845,7 +9847,14 @@ describe('buildUiServerScript output runs as a real standalone node process (cod
       const nonce = /<script nonce="([^"]+)">/.exec(body)?.[1];
       expect(nonce).toBeTruthy();
       expect(body).toBe(
-        `<head><script nonce="${nonce}">window.__API_BASE__="http://example-override:9999";document.currentScript.remove()</script></head><body>app</body>`,
+        `<head>${lifecycle
+          .buildUiBootstrapScript({
+            apiBaseOverride: 'http://example-override:9999',
+          })
+          .replace(
+            '<script>',
+            `<script nonce="${nonce}">`,
+          )}</head><body>app</body>`,
       );
       expect(res.headers.get('content-security-policy')).toContain(
         `'nonce-${nonce}'`,
@@ -9880,10 +9889,12 @@ describe('buildUiServerScript (injection-conditional API base)', () => {
       lifecycle.buildUiBootstrapScript({
         apiBaseOverride: 'http://example-override:9999',
       }),
-    ).toBe(
-      '<script>window.__API_BASE__="http://example-override:9999";document.currentScript.remove()</script>',
+    ).toMatch(
+      /^<script>window\.__API_BASE__="http:\/\/example-override:9999";document\.currentScript\.remove\(\);/,
     );
-    expect(lifecycle.buildUiBootstrapScript({})).toBe('');
+    expect(lifecycle.buildUiBootstrapScript({})).toMatch(
+      /^<script>document\.currentScript\.remove\(\);/,
+    );
   });
 });
 

@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import {
   LazyBoundary,
   LazyBoundaryPlacementProvider,
 } from '../components/LazyBoundary';
+import { publishStationReachability } from '../hooks/useOwnFailure';
 
 describe('LazyBoundary', () => {
   test('keeps component props coupled to the loaded component type', () => {
@@ -355,6 +356,45 @@ describe('LazyBoundary inside the sidebar', () => {
     fireEvent.click(mark);
     expect(await screen.findByText('Apps loaded')).toBeTruthy();
     consoleError.mockRestore();
+  });
+
+  test('while Station is away, a lost part says that it comes back, with nothing to press', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    const missing = (mark: string) => () =>
+      Promise.reject(Object.assign(new TypeError(mark), { [mark]: true }));
+    act(() => publishStationReachability(false));
+    try {
+      const { container } = render(
+        <>
+          <LazyBoundary
+            load={missing('lost')}
+            componentProps={{}}
+            surface={surface}
+          />
+          <LazyBoundary
+            load={missing('refused')}
+            componentProps={{}}
+            surface={{ id: 'notices', label: 'notices' }}
+          />
+        </>,
+      );
+      const part = (id: string) =>
+        container.querySelector<HTMLElement>(`[data-lazy-surface="${id}"]`)!;
+      await screen.findByText("Couldn't load apps. Comes back with Station.");
+      expect(within(part(surface.id)).queryAllByRole('button')).toEqual([]);
+      // Somebody else answered, a sign-in page for one: a reload shows it.
+      await screen.findByText("Couldn't load notices.");
+      expect(within(part('notices')).getAllByRole('button')).toHaveLength(2);
+
+      // Station is back and the part is still missing: now a press may help.
+      act(() => publishStationReachability(true));
+      expect(within(part(surface.id)).getAllByRole('button')).toHaveLength(2);
+    } finally {
+      act(() => publishStationReachability(true));
+      consoleError.mockRestore();
+    }
   });
 
   test('outside the sidebar the page card is unchanged', async () => {

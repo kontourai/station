@@ -143,7 +143,7 @@ async function readProof(
           'section[aria-label="Saved broker routes"] .connections-computers__state',
         )?.textContent ?? '',
     );
-    assert.equal(routeStatus.trim(), 'Setup needed');
+    assert.equal(routeStatus.trim(), 'In use · setup needed');
     return { publicKey, thumbprint: metadata['Key thumbprint'] };
   } finally {
     await fixture.stop();

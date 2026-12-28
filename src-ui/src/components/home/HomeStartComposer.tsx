@@ -56,13 +56,10 @@ import { useDockNewChatDraftOpen } from '../chat-dock/dockNewChatDraftPresence';
 import {
   type StartAgentChip,
   StartComposer,
+  StartPickerMenus,
   type StartProjectChip,
 } from '../chat-start/StartComposer';
 import type { StartPickerMenu } from '../chat-start/StartPickerMenus';
-import {
-  MENU_UNAVAILABLE,
-  StartPickerMenusOnDemand,
-} from '../chat-start/StartPickerMenusOnDemand';
 import {
   StationChoiceTrigger,
   useStartStationChoice,
@@ -70,7 +67,7 @@ import {
 import { useAgentEnable } from '../chat-start/useAgentEnable';
 import { engineSignInLine } from '../engine-sign-in/engine-sign-in-line';
 import { storedProjectIcon } from '../icons/ProjectIcon';
-import { LazyBoundary } from '../LazyBoundary';
+import { latePart, missingNotice } from '../LazyBoundary';
 import {
   GLOBAL_CONTEXT,
   NO_PROJECT_LABEL,
@@ -88,8 +85,12 @@ import { publishHomeEngineAsk } from './homeEngineAsk';
 import { useKeptStart } from './useKeptStart';
 import { useSettlingEngine } from './useSettlingEngine';
 
-// The setup guidance loads on first use, outside Home's bundle.
-const loadHomeChatSetupHelper = () => import('./HomeChatSetupHelper');
+// The pickers and setup guidance load on first use, outside Home's bundle.
+const HomeChatSetupHelper = latePart(() => import('./HomeChatSetupHelper'), {
+  pending: () => <SkeletonList count={1} label="Loading setup options" />,
+  // Without setup there is no way on from here, so it says so in its place.
+  missing: missingNotice('the setup options'),
+});
 
 /**
  * Personal Home draft returns stay with their originating verified authority,
@@ -1305,29 +1306,20 @@ export function HomeStartComposer({
             </p>
           )}
         {!loading && setupAgent && (
-          <LazyBoundary
-            load={loadHomeChatSetupHelper}
-            surface={{ id: 'home-chat-setup', label: 'setup options' }}
-            pending={<SkeletonList count={1} label="Loading setup options" />}
-            componentProps={{
-              agent: setupAgent,
-              connections: agentConnections,
-              busy: enabler.inFlight || setupFetching,
-              onRepair: repair,
-              onConnect: () => handOff({ kind: 'connections' }),
-              // A failed check leaves `setupError` saying so (with its own
-              // retry); feedback here would outlive a later success.
-              onCheck: () => void refreshSetup().catch(() => undefined),
-            }}
+          <HomeChatSetupHelper
+            agent={setupAgent}
+            connections={agentConnections}
+            busy={enabler.inFlight || setupFetching}
+            onRepair={repair}
+            onConnect={() => handOff({ kind: 'connections' })}
+            // A failed check leaves `setupError` saying so (with its own
+            // retry); feedback here would outlive a later success.
+            onCheck={() => void refreshSetup().catch(() => undefined)}
           />
         )}
       </StartComposer>
       {menu && (
-        <StartPickerMenusOnDemand
-          onUnavailable={() => {
-            setMenu(null);
-            setNotice({ tone: 'warning', text: MENU_UNAVAILABLE });
-          }}
+        <StartPickerMenus
           menu={menu}
           setMenu={setMenu}
           layer="popover"

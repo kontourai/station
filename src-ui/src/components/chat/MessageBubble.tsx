@@ -1133,7 +1133,7 @@ function MessageBubbleComponent({
                         <LazyBoundary
                           load={loadShareAnswerButton}
                           componentProps={{ provenance: msg.provenance }}
-                          pending={null}
+                          quiet
                         />
                       ) : undefined,
                   }
@@ -1222,7 +1222,7 @@ function MessageBubbleComponent({
         !replaying && (
           <LazyBoundary
             load={loadTurnChanges}
-            pending={null}
+            quiet
             componentProps={{
               sessionId: answerSessionId,
               turnId: msg.turnId,
@@ -1646,6 +1646,7 @@ function MessageBubbleComponent({
               load={loadSentCitations}
               shareAcrossMounts
               componentProps={{ citations: sentCitations }}
+              surface={{ id: 'quotes', label: 'the quotes' }}
               pending={null}
             />
           )}
