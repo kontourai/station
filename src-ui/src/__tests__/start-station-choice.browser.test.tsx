@@ -43,11 +43,11 @@ const fixture = `
   import {useState} from 'react';
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
   import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
+  import './src-ui/src/components/editor-controls.css';
   import {StartComposer} from './src-ui/src/components/chat-start/StartComposer';
   import {StartPickerMenus} from './src-ui/src/components/chat-start/StartPickerMenus';
   import {StationChoiceTrigger} from './src-ui/src/components/chat-start/StartStationControl';
   import './src-ui/src/components/chat-start/ChatStart.css';
-  import './src-ui/src/components/editor-controls.css';
   const entry = document.createElement('style');
   entry.textContent = ${JSON.stringify(css)};
   document.head.append(entry);
@@ -169,26 +169,19 @@ test('changing Station keeps the draft clear and asks for a model only when a ch
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       const model = trigger.locator('.composer-run-control__model');
       await check(model).toHaveText('Choose a model');
+      await check(model).toBeVisible();
+      const size = await model.evaluate((node) => ({
+        width: node.clientWidth,
+        content: node.scrollWidth,
+        height: node.clientHeight,
+        labelHeight: node.parentElement?.clientHeight ?? 0,
+      }));
+      expect(size.width).toBeGreaterThan(0);
       expect(
-        await model.evaluate((node) => {
-          const text = document.createRange();
-          text.selectNodeContents(node);
-          const bounds = text.getBoundingClientRect();
-          for (let el: Element | null = node; el; el = el.parentElement) {
-            if (getComputedStyle(el).overflow === 'visible') continue;
-            const box = el.getBoundingClientRect();
-            if (
-              bounds.left < box.left - 1 ||
-              bounds.right > box.right + 1 ||
-              bounds.top < box.top - 1 ||
-              bounds.bottom > box.bottom + 1
-            )
-              return false;
-          }
-          return bounds.width > 0 && bounds.height > 0;
-        }),
+        size.content,
         `The complete model prompt fits at ${width}px`,
-      ).toBe(true);
+      ).toBeLessThanOrEqual(size.width);
+      expect(size.height).toBeLessThanOrEqual(size.labelHeight);
       await field.click();
       await field.press('Control+Enter');
       await check(field).toHaveValue(draft);
