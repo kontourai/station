@@ -91,6 +91,8 @@ const insights = {
   days: 14,
 };
 
+const LONG_APP_NAME = 'Northwind Identity and Access Portal';
+
 const sourceStates = new WeakMap<Page, { usage: UsageStats }>();
 
 async function setupRoutes(page: Page) {
@@ -185,7 +187,7 @@ test.describe('Profile retained usage', () => {
       page,
     }) => {
       const wait = (status: 'checking' | 'no-answer') => ({
-        provider: 'Acme',
+        provider: LONG_APP_NAME,
         status,
         expiresAt: null,
         message: '',
@@ -234,9 +236,6 @@ test.describe('Profile retained usage', () => {
         return words;
       });
 
-      answer = wait('no-answer');
-      await expect(name).toHaveText('No answer from Acme');
-      await expect(card).not.toContainText(/signed in|Casey/i);
       const places = () =>
         page.evaluate(() =>
           [
@@ -252,8 +251,13 @@ test.describe('Profile retained usage', () => {
         );
       const before = await places();
 
+      answer = wait('no-answer');
+      await expect(name).toHaveText(`No answer from ${LONG_APP_NAME}`);
+      await expect(card).not.toContainText(/signed in|Casey/i);
+      expect(await places()).toEqual(before);
+
       answer = {
-        provider: 'Acme',
+        provider: LONG_APP_NAME,
         status: 'valid',
         expiresAt: null,
         message: 'OK',
@@ -266,7 +270,7 @@ test.describe('Profile retained usage', () => {
       };
       await card.getByRole('button', { name: 'Try again' }).click();
       await expect(name).toContainText('Casey Miller');
-      await expect(card).toContainText('Acme · Signed in');
+      await expect(card).toContainText(`${LONG_APP_NAME} · Signed in`);
       expect(await places()).toEqual(before);
       // "Try again" may say "Checking…" once more; the name comes only once.
       expect(

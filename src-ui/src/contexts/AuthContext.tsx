@@ -33,6 +33,8 @@ const LOOK_AGAIN_MS: Partial<Record<AuthStatus, number>> = {
   checking: 2_000,
   'no-answer': 15_000,
 };
+const signedInUnnamed = (status: AuthStatus, user: unknown) =>
+  user === null && (status === 'valid' || status === 'expiring');
 /** One try of the server's: "Try again" says "Checking…" for as long. */
 const ONE_TRY_MS = 11_000;
 
@@ -163,7 +165,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return stopWatchingVisibility;
   }, [checkStatus]);
 
-  const lookAgainMs = LOOK_AGAIN_MS[status] ?? MS_PER_MINUTE;
+  const lookAgainMs =
+    LOOK_AGAIN_MS[status] ??
+    // Signed in, and only the name has not come yet.
+    (signedInUnnamed(status, user) ? 15_000 : MS_PER_MINUTE);
   useEffect(() => {
     // An explicit refetch bypasses React Query's hidden-page pause, so the
     // check skips a hidden page and runs once when it is shown again.

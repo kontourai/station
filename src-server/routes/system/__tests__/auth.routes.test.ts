@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import {
@@ -66,30 +66,54 @@ describe('Auth Routes', () => {
     }
   });
 
-  test('the limit is only for the sign-in: who the person is, is still waited for', async () => {
-    // The person is remembered for the process, so this needs a fresh copy.
-    vi.resetModules();
-    const fresh = await import('../auth.js');
-    let known!: (user: { alias: string; name: string }) => void;
+  describe('who the person is', () => {
     const answers = identity.getIdentity;
-    identity.getIdentity = () => new Promise((resolve) => (known = resolve));
-    try {
-      let answered = false;
-      const response = Promise.resolve(
-        fresh.createAuthRoutes().request('/status'),
-      ).then((value) => {
-        answered = true;
-        return value;
-      });
-      await new Promise((later) => setTimeout(later, 1_300));
-      expect(answered).toBe(false);
-      known({ alias: 'later', name: 'Later' });
-      expect((await json(await response)).user).toMatchObject({
-        alias: 'later',
-      });
-    } finally {
+    const signIn = { provider: 'acme', status: 'valid' };
+    // A person once known is remembered for the process: each test gets a copy.
+    const status = async () => {
+      vi.resetModules();
+      const { createAuthRoutes: fresh } = await import('../auth.js');
+      const routes = fresh();
+      return async () => json(await routes.request('/status'));
+    };
+    beforeEach(() => {
+      app.getStatus = async () => signIn;
+    });
+    afterEach(() => {
       identity.getIdentity = answers;
-    }
+      app.getStatus = async () => ({ authenticated: true, method: 'sso' });
+    });
+
+    test('silence holds the first screen for a second, and names nobody', async () => {
+      const asked = vi.fn(() => new Promise<never>(() => undefined));
+      identity.getIdentity = asked;
+      const read = await status();
+      const startedAt = performance.now();
+      const both = await Promise.all([read(), read()]);
+      expect(performance.now() - startedAt).toBeLessThan(2_500);
+      // Not the name of whoever runs this computer either.
+      expect(both).toEqual([
+        { ...signIn, user: null },
+        { ...signIn, user: null },
+      ]);
+      expect(asked).toHaveBeenCalledTimes(1);
+    });
+
+    test('an error there leaves the sign-in as it was answered', async () => {
+      identity.getIdentity = async () => {
+        throw new Error('down');
+      };
+      expect(await (await status())()).toEqual({ ...signIn, user: null });
+    });
+
+    test('once it is known, the next read has the name', async () => {
+      let known!: (user: { alias: string; name: string }) => void;
+      identity.getIdentity = () => new Promise((resolve) => (known = resolve));
+      const read = await status();
+      expect((await read()).user).toBeNull();
+      known({ alias: 'later', name: 'Later' });
+      expect((await read()).user).toMatchObject({ name: 'Later' });
+    });
   });
 
   test('POST /renew returns success', async () => {

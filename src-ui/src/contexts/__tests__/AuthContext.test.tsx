@@ -54,7 +54,7 @@ describe('AuthProvider', () => {
         status: 'valid',
         provider: 'fixture',
         expiresAt: null,
-        user: null,
+        user: { alias: 'casey' },
       },
     });
   });
@@ -130,6 +130,30 @@ describe('AuthProvider', () => {
       answer('valid', false);
       await pass(15_000);
       expect(probe.textContent).toBe('valid');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('a name that has not come yet is looked for sooner than each minute', async () => {
+    vi.useFakeTimers();
+    refreshAuthStatus.mockResolvedValue({
+      data: { status: 'valid', provider: 'Acme', expiresAt: null, user: null },
+    });
+    try {
+      render(
+        <AuthProvider>
+          <AuthStatusProbe />
+        </AuthProvider>,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      const asked = refreshAuthStatus.mock.calls.length;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      expect(refreshAuthStatus).toHaveBeenCalledTimes(asked + 1);
     } finally {
       vi.useRealTimers();
     }

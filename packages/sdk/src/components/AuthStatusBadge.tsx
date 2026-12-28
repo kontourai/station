@@ -36,7 +36,9 @@ export function AuthStatusBadge({
       <span
         className={`auth-badge auth-badge--waiting auth-badge--${expanded ? 'expanded' : inline ? 'inline' : 'compact'}`}
       >
-        <span role="status">{waiting}</span>
+        <span role="status" className="auth-badge__waiting" title={waiting}>
+          {waiting}
+        </span>
         {status === 'no-answer' && checkAgain && (
           <button
             type="button"

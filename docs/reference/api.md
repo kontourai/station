@@ -7301,7 +7301,9 @@ For that distinction see [the SDK authority reader](sdk.md).
 It grants nothing. An app that has not answered within a second is reported as
 `status: "checking"`, and after ten seconds as `"no-answer"`, with its name in
 `provider` and `user: null`. The next read asks it again. `mayAskAgain` is there
-for the person who runs this Station.
+for the person who runs this Station. Who the person is has the same limit: `user`
+is `null` until that provider has answered, also when it failed, and the sign-in's own
+answer stands.
 
 ### Renew Credentials
 
