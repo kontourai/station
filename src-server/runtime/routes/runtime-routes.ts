@@ -1686,9 +1686,7 @@ function hostReachabilityRouteOptions(
  * refuses.
  */
 function ownerIdentityForRequest(request: Request): string | undefined {
-  return isOperatorInPersonNotAgent(request)
-    ? getCachedUser().alias
-    : undefined;
+  return isOperatorActingInPerson(request) ? getCachedUser().alias : undefined;
 }
 
 /** A session worktree is valid only within the project that owns the thread. */
@@ -4839,7 +4837,7 @@ export function configureRuntimeRoutes(
   // history and named in no answer. Changes to a Plan from two devices stay two
   // lines there, which tells that the device changed, not which one it was.
   const deviceCameFrom = (request: Request): string | undefined =>
-    // At the computer Station runs on, there is no other device.
+    // An owner’s paired phone still counts as a device for Task history.
     isOperatorAtHostNotAgent(request)
       ? undefined
       : pairedDeviceOf(
