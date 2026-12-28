@@ -2963,6 +2963,8 @@ Station's checks on the delegated `respond` route. Both are additive and
 optional; neither feeds the local request routes. The source is
 `OrchestrationDelegationContext.peerPendingRequest` on the orchestration
 subpath, copied from the paired Station's status read and never derived here.
+`OrchestrationDelegationContext.statusUnavailable` marks such a record when the
+paired Station didn't answer the last reads, so its state is the last known.
 With the `delegatedInputAnswers` capability (`StationCapabilityFlags` on the
 environment-security subpath) the reference also carries the paired Station's
 `threadId`, `requestEventId` and `callerCanRespond`, and
