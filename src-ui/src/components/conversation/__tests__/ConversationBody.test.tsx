@@ -404,12 +404,10 @@ function Harness({
         onResendFromMessage={forkDraft}
         chatFontSize={14}
         dockHeight={600}
-        showStatsPanel={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
         chatInput={chatInput}
-        setShowStatsPanel={() => {}}
       />
     </ConversationConnectionProvider>
   );
@@ -434,7 +432,6 @@ function ModelCommandChat({ session }: { session: ChatSession }) {
         activeSession={session}
         chatFontSize={14}
         dockHeight={600}
-        showStatsPanel={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={modelCommandModels}
@@ -447,7 +444,6 @@ function ModelCommandChat({ session }: { session: ChatSession }) {
           },
         ]}
         chatInput={chatInput}
-        setShowStatsPanel={() => {}}
       />
     </ConversationConnectionProvider>
   );

@@ -15,16 +15,24 @@ const fixtures = vi.hoisted(() => ({
     error: null as Error | null,
   },
   mutationPending: false,
+  chatDetails: false,
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
-  useHostRequestAuthorityScope: () => ({
-    apiBase: 'http://station.test',
-    authorityKey: fixtures.authority,
-  }),
+  useHostRequestAuthorityScope: () => {
+    const authorityKey = fixtures.authority;
+    return {
+      apiBase: 'http://station.test',
+      authorityKey,
+      isCurrent: () => authorityKey === fixtures.authority,
+    };
+  },
 }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () =>
-    new Set(fixtures.enabled ? ['session-goals'] : []),
+    new Set([
+      ...(fixtures.enabled ? ['session-goals'] : []),
+      ...(fixtures.chatDetails ? ['chat-workspace'] : []),
+    ]),
 }));
 vi.mock('@kontourai/station-sdk/session-goals', () => ({
   useSessionGoalQuery: () => ({ ...fixtures.query, refetch: fixtures.refetch }),
@@ -57,6 +65,7 @@ const available: SessionGoalRead = {
 
 beforeEach(() => {
   fixtures.enabled = true;
+  fixtures.chatDetails = false;
   fixtures.authority = 'owner';
   fixtures.mutationPending = false;
   fixtures.query = {
@@ -168,6 +177,64 @@ test('loading and refused observations do not leave actionable stale goal contro
     screen.getByText('Session goals are not available here.'),
   ).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Clear goal' })).toBeNull();
+});
+
+test('a read-only conversation shows the goal with no actions', () => {
+  fixtures.query.data = {
+    ...available,
+    goal: { ...available.goal!, status: 'active' },
+  };
+  render(<SessionGoalControl sessionId="session" canMutate={false} />);
+  expect(screen.getByText('Finish the migration')).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: /^(Edit goal|Set goal)$/ }),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'More goal actions' }));
+  expect(screen.getByRole('menuitem', { name: 'Refresh goal' })).toBeTruthy();
+  expect(screen.queryByRole('menuitem', { name: 'Pause goal' })).toBeNull();
+  expect(screen.queryByRole('menuitem', { name: 'Clear goal' })).toBeNull();
+  expect(fixtures.mutate).not.toHaveBeenCalled();
+});
+
+test('with Chat workspace on, the goal uses its words, and the budget names no hardcoded engine', () => {
+  fixtures.chatDetails = true;
+  fixtures.query.data = {
+    ...available,
+    goal: {
+      ...available.goal!,
+      status: 'active',
+      tokenBudget: 2_000,
+      tokensUsed: 120,
+    },
+  };
+  render(<SessionGoalControl sessionId="session" inInspector />);
+  const region = screen.getByRole('region', { name: 'Goal' });
+  expect(region.textContent).toContain('The engine enforces the budget.');
+  expect(region.textContent).not.toContain('Codex');
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  expect(screen.getByRole('button', { name: 'Save goal' })).toBeTruthy();
+  expect(region.textContent).toContain('Saves as paused.');
+});
+
+test('with Chat workspace on, an engine that cannot set a goal draws no Goal at all', () => {
+  fixtures.chatDetails = true;
+  fixtures.query.data = {
+    ...available,
+    goal: undefined,
+    capability: { ...available.capability, operations: [] },
+  } as unknown as SessionGoalRead;
+  render(<SessionGoalControl sessionId="session" />);
+  expect(screen.queryByRole('region', { name: 'Goal' })).toBeNull();
+});
+
+test('with Chat workspace off, an engine that cannot set a goal still shows its Session goal, as on main', () => {
+  fixtures.query.data = {
+    ...available,
+    goal: undefined,
+    capability: { ...available.capability, operations: [] },
+  } as unknown as SessionGoalRead;
+  render(<SessionGoalControl sessionId="session" />);
+  expect(screen.getByRole('region', { name: 'Session goal' })).toBeTruthy();
 });
 
 /** What the SDK hook answers while it reads the goal again: no data at all. */

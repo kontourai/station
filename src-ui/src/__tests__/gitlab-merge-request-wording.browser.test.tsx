@@ -302,7 +302,7 @@ test('the session context card names GitLab links “Merge requests” as !n, an
         'src-ui/src/components/chat-dock/SessionContextCard.css',
       ]),
     });
-    const sheet = page.getByRole('dialog', { name: 'This chat' });
+    const sheet = page.getByRole('dialog', { name: 'Details' });
     const mountAt = async () => {
       await page.evaluate(() => Reflect.get(window, 'mount')());
       await page.getByRole('button', { name: 'Working' }).click();

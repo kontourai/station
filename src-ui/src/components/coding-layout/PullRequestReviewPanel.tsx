@@ -47,6 +47,7 @@ import {
   ExternalLinkGlyph,
   MessageGlyph,
   RefreshGlyph,
+  WarningGlyph,
 } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { ConfirmModal } from '../modals/ConfirmModal';
@@ -148,7 +149,13 @@ function readiness(data: PullRequestReviewSnapshot) {
       (c) =>
         c.state === 'failure' && !c.approvalRequired && !c.blockedBy?.length,
     );
-  if (failure) return `Failed · ${failure.name}`;
+  if (failure)
+    return (
+      <span className="pull-request-review__readiness-alert">
+        <WarningGlyph />
+        {`Failed · ${failure.name}`}
+      </span>
+    );
   if (jobs.some((c) => c.approvalRequired)) return 'Checks need approval';
   if (landing?.state === 'queued')
     return (

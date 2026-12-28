@@ -128,7 +128,10 @@ const labels: Readonly<Record<SessionInventoryV2GroupId, string>> = {
   decisions: 'Decisions',
   outputs: 'Outputs',
   'work-items': 'Work items',
-  'verification-delivery': 'Verification & delivery',
+  // What a Flow's steps found (gate and policy verdicts, gate evaluations):
+  // Release 05's word, so the Task and Details name it alike. Never
+  // "Verified" or "Checked", which say someone other than the agent looked.
+  'verification-delivery': 'Step results',
   sources: 'Sources',
   kept: 'Kept',
   attention: 'Attention',
@@ -181,8 +184,10 @@ function stateCopy(
 function itemLabel(row: SessionInventoryV2Row): string {
   switch (row.kind) {
     case 'thread-authored-input':
+      // A file sent with a message is named, so a list of them reads as one.
       return row.inputKind === 'attachment'
-        ? 'Attachment'
+        ? row.attachmentDescriptors.map(({ name }) => name).join(', ') ||
+            'Attachment'
         : row.inputKind === 'steer'
           ? 'Steer'
           : 'Authored message';

@@ -1,44 +1,7 @@
-import { createPortal } from 'react-dom';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
-import { LazyBoundary } from '../LazyBoundary';
 import { NewChatAction } from '../NewChatAction';
 import type { ChatDockWorkspaceControls as Controls } from './ChatDockHeader';
-import {
-  closeSessionInventoryOccurrence,
-  useSessionInventoryOccurrence,
-} from './sessionInventoryOccurrence';
-
-const loadSessionInventoryEntryPoint = () =>
-  import('./SessionInventoryEntryPoint').then((module) => ({
-    default: module.SessionInventoryEntryPoint,
-  }));
-
-/** Lazy panel portal; its registration belongs to the chat pane. */
-export function ChatDockSessionInventoryHost({
-  sessionInventory: inventory,
-}: {
-  sessionInventory: NonNullable<Controls['sessionInventory']>;
-}) {
-  const hostId = inventory.hostId;
-  const occurrence = useSessionInventoryOccurrence(hostId);
-  if (!occurrence || !inventory.mountRef.current) return null;
-  return createPortal(
-    <LazyBoundary
-      load={loadSessionInventoryEntryPoint}
-      pending={null}
-      componentProps={{
-        launch: occurrence,
-        isMobile: inventory.isMobile ?? false,
-        dockMode: inventory.dockMode,
-        fullscreen: inventory.fullscreen,
-        onClose: () => closeSessionInventoryOccurrence(hostId),
-        restoreFocusFallback: inventory.restoreFocusFallback,
-      }}
-    />,
-    inventory.mountRef.current,
-  );
-}
 
 /**
  * The bar's ONE labelled action (#3239): New. "Open"

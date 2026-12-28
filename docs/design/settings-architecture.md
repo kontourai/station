@@ -416,10 +416,12 @@ Already mostly right; the revamp names it as a rule rather than an accident:
 - **Agent** → agent editor (engine, model, thinking/effort defaults, guardrails,
   region override, prompt/skills/tools/commands).
 - **Connection / engine / plugin / integration** → their own detail panels.
-- **Chat/session** → ChatSettingsPanel, re-founded (build slice 4, #1273,
-  shipped): display prefs (font; reasoning/tool details until retired) are S3 device
-  settings with an explicit per-session URL-param override; dock mode has a
-  device-scope fallback.
+- **Chat/session** → the chat's Details › Setup (agent, model, effort,
+  approvals, tool servers, goal). Build slice 4 (#1273, shipped) re-founded
+  ChatSettingsPanel, since retired with the This chat card: its display prefs
+  (font; reasoning/tool details until retired) are S3 device settings under
+  Settings › Chat, with an explicit per-session URL-param override; dock mode
+  has a device-scope fallback.
 Entity screens keep their homes; the global page never absorbs them. Cross-links
 replace duplication (e.g. Defaults page links to "override per agent").
 

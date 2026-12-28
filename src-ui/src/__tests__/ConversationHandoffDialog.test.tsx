@@ -69,6 +69,10 @@ vi.mock('../lib/outboundQueue', () => ({
       fenceConversationHandoff(...(args as [unknown, () => Promise<unknown>])),
   },
 }));
+// Chat workspace off: the dialog keeps main's layout.
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set<string>(),
+}));
 vi.mock('../hooks/useNewChatSelectionModel', () => ({
   useNewChatSelectionModel: (...args: unknown[]) =>
     useNewChatSelectionModel(...args),

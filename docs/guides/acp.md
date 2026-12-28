@@ -761,11 +761,11 @@ How the events behave:
   figure is a running total; when a unit has one, it is the total for that
   unit and turn figures are not added on top. A subagent's
   `turn_completion` is not the turn's cost. Costs are folded per unit and
-  never added to the USD `reportedCostUsd`; the context meter's label and the
-  conversation statistics show them in the engine's unit (`0.0745 credits`).
-- **Context reading.** `contextPercent` feeds the context meter and the
-  statistics when the engine reports no token pair; a token pair outranks it.
-- **MCP servers.** The conversation statistics list the engine's servers.
+  never added to the USD `reportedCostUsd`; the context meter's label and
+  Details › Usage show them in the engine's unit (`0.0745 credits`).
+- **Context reading.** `contextPercent` feeds the context meter and
+  Details › Usage when the engine reports no token pair; a token pair outranks it.
+- **MCP servers.** Details › Setup lists the engine's servers.
   A `needs-auth` server offers Sign in and a `failed` one Reconnect on a live
   session whose engine can reconnect: the adapter marks an
   `engine-mcp.status` report `reconnect: true` only when the session's engine

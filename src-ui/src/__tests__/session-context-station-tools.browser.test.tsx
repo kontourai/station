@@ -91,9 +91,7 @@ async function render(
           onClose={() => setOpen(false)}
           workspace={{projectName: 'station', directory: '/Users/dev/src/station'}}
           gitStatus={{isRepo: true, branch: 'feat/chat-station-tools', changes: [], staged: 0, unstaged: 0, untracked: 0, ahead: 0, behind: 0, lastCommit: null}}
-          status={{text: 'Idle', tone: 'neutral'}}
           backgroundTasksRunning={0}
-          pendingMessages={0}
           conversationId={null}
           stationTools={{key: ${JSON.stringify(JSON.stringify({ fact: FACTS[state], engine: 'Kiro', agent: 'kiro' }))}, onOpen: navigate}}
         />}
@@ -140,7 +138,7 @@ test.each([
   const { browser, page, errors } = await render(state, theme, width);
   try {
     await page.getByRole('button', { name: 'Working' }).click();
-    const dialog = page.getByRole('dialog', { name: 'This chat' });
+    const dialog = page.getByRole('dialog', { name: 'Details' });
     await dialog.waitFor();
     const row = dialog.locator('[data-station-tools]');
     await row.waitFor();

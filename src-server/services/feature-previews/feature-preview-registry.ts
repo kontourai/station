@@ -230,7 +230,7 @@ export class FeaturePreviewRegistry {
       id: 'chat-workspace',
       label: 'Chat workspace',
       description:
-        'In wide docks, open Chats beside the conversation. Inline Inbox approvals also work with this preview off.',
+        'In wide docks, open Chats beside the conversation. Open Details from an answer or a command. Inline Inbox approvals also work with this preview off.',
     });
     this.pullRequestWorkspace = this.bind({
       id: 'pull-request-workspace',

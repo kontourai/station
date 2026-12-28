@@ -249,11 +249,9 @@ function renderDock(
           activeSession={session}
           chatFontSize={14}
           dockHeight={400}
-          showStatsPanel={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}
-          setShowStatsPanel={vi.fn()}
         />
       </PreviewProvider>
     </QueryClientProvider>,
@@ -635,14 +633,12 @@ describe('ChatDockBody composer engine chip', () => {
               activeSession={session}
               chatFontSize={14}
               dockHeight={400}
-              showStatsPanel={false}
               modelSupportsAttachments={false}
               fileAttachmentsSupported={false}
               availableModels={[]}
               // A native chat's `provider` is its MODEL provider; this is
               // what the chip must not mistake for an engine.
               modelProviderLabel="Anthropic API"
-              setShowStatsPanel={vi.fn()}
             />
           </PreviewProvider>
         </QueryClientProvider>,

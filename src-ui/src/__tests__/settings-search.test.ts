@@ -136,7 +136,6 @@ describe('settings catalog search', () => {
       'experimental-linked-pull-requests',
       'surface-trust',
       'station-routes',
-      'chat-return-behavior',
       // Rendered only while the Project sharing setting preview is on.
       'project-sharing',
       // Hidden for the first release: shown only with Developer tools on.
@@ -155,7 +154,11 @@ describe('settings catalog search', () => {
       );
     }
     expect(desktop).toHaveLength(SETTINGS_CATALOG.length - hiddenIds.length);
-    expect(matchingSettingsRows('Return in chat')).toEqual([]);
+    // The in-chat settings panel is gone, so Settings is Return in chat's
+    // only home in every layout.
+    expect(matchingSettingsRows('Return in chat').map(({ id }) => id)).toEqual([
+      'chat-return-behavior',
+    ]);
     expect(
       matchingSettingsRows('Return in chat', {
         chatWorkspaceEnabled: true,

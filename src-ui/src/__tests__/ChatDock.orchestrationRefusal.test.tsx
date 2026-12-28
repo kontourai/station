@@ -131,6 +131,7 @@ vi.mock('../hooks/useActiveProject', () => ({
 vi.mock('../hooks/useBackgroundTasks', () => ({
   useChatBackgroundTasksLimited: () => false,
   useChatBackgroundTasksRunningCount: () => 0,
+  useChatBackgroundTasksFinishedCount: () => 0,
 }));
 vi.mock('../hooks/useChatDockActions', () => ({
   useChatDockActions: () => ({}),

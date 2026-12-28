@@ -11,6 +11,7 @@ import { backgroundTasksStore } from '../../contexts/background-tasks-store';
 import { childWorkGlobalStore } from '../../contexts/child-work-global-store';
 import {
   useChatBackgroundTasks,
+  useChatBackgroundTasksFinishedCount,
   useChatBackgroundTasksLimited,
   useChatBackgroundTasksRunningCount,
 } from '../useBackgroundTasks';
@@ -146,6 +147,40 @@ test('running-count subscribers do not render for detail-only changes', () => {
   );
   expect(result.current).toBe(0);
   expect(renders).toBeGreaterThan(before);
+});
+
+test('the finished count follows a task from running to finished, for the selected chat only', () => {
+  startTool('chat-a', 'tool-a');
+  startTool('chat-b', 'tool-b');
+  const { result } = renderHook(() =>
+    useChatBackgroundTasksFinishedCount('chat-a'),
+  );
+  expect(result.current).toBe(0);
+  act(() =>
+    backgroundTasksStore.ingest({
+      ...eventBase,
+      threadId: 'chat-a',
+      method: 'tool.completed',
+      itemId: 'tool-a',
+      toolCallId: 'tool-a',
+      toolName: 'bash',
+      status: 'success',
+    }),
+  );
+  expect(result.current).toBe(1);
+  // Another chat's task finishing is not this chat's.
+  act(() =>
+    backgroundTasksStore.ingest({
+      ...eventBase,
+      threadId: 'chat-b',
+      method: 'tool.completed',
+      itemId: 'tool-b',
+      toolCallId: 'tool-b',
+      toolName: 'bash',
+      status: 'success',
+    }),
+  );
+  expect(result.current).toBe(1);
 });
 
 test('limited-history badge tracks only the selected chat', () => {

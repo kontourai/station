@@ -66,6 +66,7 @@ export function ConversationBoundaryDialogs({
   onFork,
   onStageAgentChange,
   handoffAvailable = true,
+  chatDetails = false,
 }: {
   dialogs: ConversationBoundaryDialogsState;
   apiBase: string;
@@ -92,6 +93,8 @@ export function ConversationBoundaryDialogs({
     typeof useOrchestrationSessionsQuery
   >['refetch'];
   handoffAvailable?: boolean;
+  /** The Chat workspace preview is on: its names for the boundary dialogs. */
+  chatDetails?: boolean;
   onStageAgentChange?: React.ComponentProps<
     typeof ConversationHandoffDialog
   >['onStage'];
@@ -320,6 +323,7 @@ export function ConversationBoundaryDialogs({
       {contextResetSource &&
         activeSession?.conversationId === contextResetSource.id && (
           <ConversationContextResetDialog
+            redesigned={chatDetails}
             key={JSON.stringify([
               contextBoundaryAuthority?.namespace,
               activeSession.conversationId,
