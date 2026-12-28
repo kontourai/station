@@ -45,7 +45,7 @@ const fixture = vi.hoisted(() => ({
   git: undefined as unknown,
   // What the dock asked its view model and handed the changed-files panel.
   sessionProjectName: 'Demo project' as string | undefined,
-  frameProps: undefined as Record<string, unknown> | undefined,
+  frameProps: undefined as unknown,
   inbox: [] as unknown[],
   backgroundRunning: 0,
   backgroundFinished: 0,

@@ -483,6 +483,9 @@ describe('Chat details commands keep the chat’s own command sources', () => {
           },
         },
         [],
+        // Not choosing a command right now (`menuOpen`), then this chat's own
+        // commands: with them, the catalog offers /fresh.
+        false,
         { canStartFresh: true },
       ),
     );
@@ -503,6 +506,11 @@ describe('Chat details commands keep the chat’s own command sources', () => {
       '/model',
     );
     expect(byCmd('/fresh')).toBeTruthy();
+    // Without this chat's own commands there is no /fresh: it comes from them.
+    const plain = renderHook(() => useSlashCommands('writer'));
+    expect(
+      plain.result.current.catalog.find((command) => command.cmd === '/fresh'),
+    ).toBeUndefined();
     useAgentMcpPromptsQueryMock.mockReturnValue({ data: undefined });
   });
 });
