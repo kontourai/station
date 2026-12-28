@@ -1985,7 +1985,7 @@ export function NewChatModal({
             targetStart.project?.name ??
             (targetStart.context === GLOBAL_CONTEXT
               ? NO_PROJECT_LABEL
-              : 'Choose a project on this Station'),
+              : `Choose a project on ${stationChoices.name}`),
           isGlobal: !targetStart.project,
           folder: targetStart.project?.workingDirectory
             ? `Project folder: ${targetStart.project.workingDirectory}`

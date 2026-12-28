@@ -86,6 +86,7 @@ export function useStartStationChoice({
   return {
     choosable,
     label,
+    name,
     stations,
     paired,
     offers,

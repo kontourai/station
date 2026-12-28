@@ -1719,7 +1719,8 @@ describe('the start composer in the dock', () => {
       await screen.findByText(/Choose a project on the selected Station/);
       fireEvent.click(
         await screen.findByRole('button', {
-          name: /Project: Choose a project/,
+          name: 'Project: Choose a project on Kontour',
+          exact: true,
         }),
       );
       fireEvent.click(
