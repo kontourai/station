@@ -51,7 +51,7 @@ function iosStatus(overrides: Record<string, unknown> = {}) {
 function iosHarness(
   options: {
     status?: Record<string, unknown>;
-    pushToken?: Record<string, unknown>;
+    pushToken?: Record<string, unknown> | Error;
     alertToken?: Record<string, unknown> | Error;
     response?: Partial<NativePushRegistrationResponse>;
   } = {},
@@ -59,7 +59,7 @@ function iosHarness(
   const calls: Call[] = [];
   const events: string[] = [];
   let status: Record<string, unknown> | undefined = options.status;
-  let pushToken: Record<string, unknown> = options.pushToken ?? {
+  let pushToken: Record<string, unknown> | Error = options.pushToken ?? {
     state: 'available',
     token: TOKEN_1,
     apnsEnvironment: 'sandbox',
@@ -83,6 +83,7 @@ function iosHarness(
         case 'status':
           return iosStatus(status) as T;
         case 'push_token':
+          if (pushToken instanceof Error) throw pushToken;
           return pushToken as T;
         case 'alert_token':
           if (alertToken instanceof Error) throw alertToken;
@@ -140,7 +141,7 @@ function iosHarness(
     setStatus: (next: Record<string, unknown>) => {
       status = next;
     },
-    setPushToken: (next: Record<string, unknown>) => {
+    setPushToken: (next: Record<string, unknown> | Error) => {
       pushToken = next;
     },
     setAlertToken: (next: Record<string, unknown> | Error) => {
@@ -304,6 +305,55 @@ describe('agent activity controller on iOS', () => {
     expect(h.registered[0]?.request).not.toHaveProperty('alertToken');
   });
 
+  it('registers alerts during a card timeout and adds the card when it recovers', async () => {
+    h.setPushToken(new Error('Card token timed out'));
+    await expect(h.controller.enable(target)).resolves.toMatchObject({
+      status: 'enabled',
+    });
+    expect(h.registered[0]?.request).toMatchObject({ alertToken: ALERT_TOKEN });
+    expect(h.registered[0]?.request).not.toHaveProperty('token');
+    h.setPushToken({
+      state: 'available',
+      token: TOKEN_1,
+      apnsEnvironment: 'sandbox',
+    });
+    await expect(h.controller.refresh(target)).resolves.toBe('refreshed');
+    expect(h.registered.at(-1)?.request).toMatchObject({
+      alertToken: ALERT_TOKEN,
+      token: TOKEN_1,
+    });
+  });
+
+  it('keeps a card through a timeout only in its own APNs environment', async () => {
+    await h.controller.enable(target);
+    h.setPushToken(new Error('Card token timed out'));
+    h.advance(AGENT_ACTIVITY_REFRESH_AFTER_MS);
+    await expect(h.controller.refresh(target)).resolves.toBe('refreshed');
+    expect(h.registered.at(-1)?.request).toMatchObject({ token: TOKEN_1 });
+    h.setStatus({ apnsEnvironment: 'production' });
+    h.setAlertToken({
+      state: 'available',
+      token: TOKEN_2,
+      apnsEnvironment: 'production',
+    });
+    await expect(h.controller.refresh(target)).resolves.toBe('refreshed');
+    expect(h.registered.at(-1)?.request).toMatchObject({
+      apnsEnvironment: 'production',
+      alertToken: TOKEN_2,
+    });
+    expect(h.registered.at(-1)?.request).not.toHaveProperty('token');
+  });
+
+  it('reports a card failure when notifications are denied too', async () => {
+    h.setPushToken(new Error('Card token timed out'));
+    h.setAlertToken({ state: 'denied' });
+    await expect(h.controller.enable(target)).rejects.toThrow(
+      /Card token timed out/,
+    );
+    expect(h.registered).toEqual([]);
+    expect(h.controller.registration(STATION)).toBeNull();
+  });
+
   it('registers nothing when neither the card nor alerts are allowed', async () => {
     h = iosHarness({
       status: { liveActivitiesEnabled: false },
@@ -418,6 +468,7 @@ describe('agent activity controller on iOS', () => {
     expect(h.controller.registration(STATION)).toMatchObject({
       apnsEnvironment: 'production',
     });
+    expect(h.registered.at(-1)?.request).not.toHaveProperty('alertToken');
   });
 
   it('refresh re-registers an unchanged token once the registration is a day old', async () => {

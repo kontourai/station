@@ -340,6 +340,11 @@ describe('AgentActivitySetting on iOS', () => {
     );
     expect(register).toHaveBeenCalledTimes(1);
     expect(screen.getByText(cardOff)).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Alerts you when something needs you, even when Station is closed.',
+      ),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Open Settings' }));
     await waitFor(() =>
       expect(commands).toContain('open_live_update_settings'),

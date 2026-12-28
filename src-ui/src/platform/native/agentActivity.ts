@@ -410,28 +410,42 @@ export function createAgentActivityController(
   async function iosTokens(
     status: NativeIosAgentActivityStatus,
     ask: boolean,
-    known?: string,
+    known?: AgentActivityIosRegistrationRecord,
   ): Promise<IosTokens | undefined> {
     let apnsEnvironment: NativeApnsEnvironment | undefined;
     let token: string | undefined;
-    if (status.liveActivitiesSupported && status.liveActivitiesEnabled) {
-      const card = unwrap(await deps.adapter.agentActivityPushToken());
-      if (card.state === 'available') {
-        token = card.token;
-        apnsEnvironment = tokenApnsEnvironment(card);
-      }
+    const card =
+      status.liveActivitiesSupported && status.liveActivitiesEnabled
+        ? await deps.adapter.agentActivityPushToken()
+        : undefined;
+    if (card?.status === 'ok' && card.value.state === 'available') {
+      token = card.value.token;
+      apnsEnvironment = tokenApnsEnvironment(card.value);
     }
     let alertToken: string | undefined;
-    if (ask || known !== undefined) {
+    if (ask || known?.alertToken !== undefined) {
       const answer = await deps.adapter.agentActivityAlertToken();
       if (answer.status === 'ok') {
         if (answer.value.state === 'available') {
-          alertToken = answer.value.token;
-          apnsEnvironment ??= answer.value.apnsEnvironment;
+          // A registration names one APNs environment for both tokens.
+          if (
+            !apnsEnvironment ||
+            apnsEnvironment === answer.value.apnsEnvironment
+          ) {
+            alertToken = answer.value.token;
+            apnsEnvironment = answer.value.apnsEnvironment;
+          }
         }
-        // The card works without it, and then rings itself.
       } else if (token === undefined) unwrap(answer);
-      else alertToken = known;
+      else if (known && known.apnsEnvironment === apnsEnvironment)
+        alertToken = known.alertToken;
+    }
+    // A card timeout must not suppress ordinary alerts. On refresh keep
+    // the last working card only for the same push environment.
+    if (card && card.status !== 'ok') {
+      if (!alertToken) unwrap(card);
+      if (known && known.apnsEnvironment === apnsEnvironment)
+        token = known.token;
     }
     return apnsEnvironment && (token || alertToken)
       ? {
@@ -527,7 +541,7 @@ export function createAgentActivityController(
           const status = unwrap(await deps.adapter.agentActivityStatus());
           if (status.platform !== 'ios') return 'unsupported';
           if (!status.pushConfigured) return 'unconfigured';
-          const tokens = await iosTokens(status, false, record.alertToken);
+          const tokens = await iosTokens(status, false, record);
           // Both switched off on the phone: there is nothing to send, and the
           // registration stands for when one of them is on again.
           if (!tokens) return 'current';

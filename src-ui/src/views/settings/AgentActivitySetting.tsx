@@ -147,6 +147,12 @@ function AgentActivityControl({
   const alertsMissing =
     on && registration.platform === 'ios' && !registration.alertToken;
 
+  const alertsOnly =
+    !alertsMissing &&
+    (cardOff ||
+      ios?.liveActivitiesSupported === false ||
+      (registration?.platform === 'ios' && !registration.token));
+
   const openSettingsButton = (
     <Button
       size="sm"
@@ -172,9 +178,11 @@ function AgentActivityControl({
             Agent activity on this phone
           </div>
           <div className="settings__toggle-desc" id="agent-activity-desc">
-            {iosApp && !alertsMissing
-              ? 'Alerts you when something needs you, and shows running agents in a card, even when Station is closed.'
-              : 'Shows running agents, and anything waiting on you, in a card on this phone even when Station is closed.'}
+            {alertsOnly
+              ? 'Alerts you when something needs you, even when Station is closed.'
+              : iosApp && !alertsMissing
+                ? 'Alerts you when something needs you, and shows running agents in a card, even when Station is closed.'
+                : 'Shows running agents, and anything waiting on you, in a card on this phone even when Station is closed.'}
           </div>
         </div>
       </SettingsToggle>
