@@ -58,6 +58,8 @@ export const ROOT_DECISIONS = Object.freeze({
   '.station-home-schema.json': 'keep',
   agents: 'keep',
   analytics: 'keep',
+  // Since when failures count: without it every old one would be news.
+  'attention-counting.json': 'keep',
   'conversation-acknowledgements.json': 'keep',
   'conversation-inbox-hidden.json': 'keep',
   'conversation-intent-summaries': 'keep',
