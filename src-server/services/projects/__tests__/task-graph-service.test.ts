@@ -262,6 +262,27 @@ describe('TaskGraphService', () => {
     expect(reopened.readTask(original.id)?.title).toBe(input.title);
   });
 
+  test('the same request again finds its Task when it has no description', async () => {
+    const service = new TaskGraphService(makeTempDir('station-same-request-'), {
+      resolveProjectWorkspace: async () => undefined,
+    });
+    const again = (description?: string) =>
+      service.createTaskIdempotent(
+        {
+          projectId: 'project-alpha',
+          title: 'Moorings',
+          ...(description === undefined ? {} : { description }),
+        },
+        'starter-work:start-task',
+        'operation-1',
+      );
+    const task = await again();
+    expect((await again()).id).toBe(task.id);
+    expect((await again(' ')).id).toBe(task.id);
+    await expect(again('Something else')).rejects.toThrow('conflicts');
+    expect(service.listTasks()).toHaveLength(1);
+  });
+
   test('capture roots follow current on-disk Task bindings and refuse corrupt replacements', async () => {
     const home = makeTempDir('station-capture-roots-');
     const service = new TaskGraphService(home, {
