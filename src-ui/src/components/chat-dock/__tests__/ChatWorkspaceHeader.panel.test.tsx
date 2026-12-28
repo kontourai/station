@@ -120,6 +120,26 @@ test('the way to the chats stands before the tabs', () => {
   expect(document.querySelectorAll('.chat-dock__inbox-toggle')).toHaveLength(1);
 });
 
+test('the button for the chats wears the phone’s one sign: the unread number inside the ring', () => {
+  showInPanel(1200, { inbox: inbox({ unread: 12 }) });
+  const sign = () =>
+    document.querySelector('.chat-dock__inbox-toggle .chats-back__behind');
+  expect(sign()?.querySelector('[data-kind="working"]')).toBeTruthy();
+  expect(sign()?.textContent).toBe('9+');
+  // No second mark beside it, and the name still says both.
+  expect(document.querySelector('[data-unread]')).toBeNull();
+  expect(
+    screen.getByRole('button', {
+      name: 'Show chats, 2 chats are working, 12 unread chats',
+    }),
+  ).toBeTruthy();
+  cleanup();
+  // Nothing to say: the place is kept, so the tabs beside it do not move.
+  showInPanel(1200, { inbox: inbox({ working: 0 }) });
+  expect(sign()?.textContent).toBe('');
+  expect(sign()?.querySelector('[data-kind="working"]')).toBeNull();
+});
+
 test('the list in place of a chat has its own menu, so the row keeps the tab’s', () => {
   showInPanel(420, {
     inbox: inbox({ column: false, open: true }),

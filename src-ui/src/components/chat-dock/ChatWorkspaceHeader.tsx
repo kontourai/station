@@ -31,7 +31,7 @@ import { StationRunLabel } from '../StationRunLabel';
 import { WorkingMark } from '../status/WorkingMark';
 import { AutomationOwnerTag } from './AutomationOwnerTag';
 import { AutomationChatChip } from './ChatDockActiveIdentity';
-import { ChatsBackMark } from './ChatsBackMark';
+import { BehindMark, ChatsBackMark } from './ChatsBackMark';
 import { useChildChatTrail } from './ChildChatNavigationContext';
 import {
   actionsForSurface,
@@ -363,9 +363,6 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       aria-describedby={behind?.label ? chatsStatusId : undefined}
       title={behind?.label ? `${inboxLabel}, ${behind.label}` : inboxLabel}
       aria-expanded={inbox.open}
-      data-unread={
-        !isMobile && !inbox.open && inbox.unread > 0 ? '' : undefined
-      }
       data-reveal-chat=""
       data-working-chat-origin=""
       onClick={inbox.onToggle}
@@ -380,7 +377,9 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       ) : (
         <>
           {compactInboxOpen ? <ArrowLeftGlyph /> : <SidebarGlyph />}
-          {!inbox.open && <WorkingMark working={inbox.working > 0} />}
+          {!inbox.open && (
+            <BehindMark working={inbox.working} unread={inbox.unread} />
+          )}
         </>
       )}
     </button>

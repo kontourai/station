@@ -34,19 +34,35 @@ export function ChatsBackMark({
       <span className="chats-back__glyph">
         <ArrowLeftGlyph />
       </span>
-      <span className="chats-back__behind" aria-hidden="true">
-        <WorkingMark working={working > 0} />
-        {/* Two characters at most, so it fits in the ring. Grey: it says what is
-            new, not that somebody is needed. */}
-        <span className="chats-back__unread">
-          {unread > 0 && <Count value={unread > 9 ? '9+' : unread} />}
-        </span>
-      </span>
+      <BehindMark working={working} unread={unread} />
       {status && (
         <span id={statusId} className="sr-only">
           {status}
         </span>
       )}
     </>
+  );
+}
+
+/**
+ * The one sign for the chats behind a button, on a phone and on a computer: a
+ * ring that turns while they work, and in it how many have unread replies.
+ */
+export function BehindMark({
+  working,
+  unread,
+}: {
+  working: number;
+  unread: number;
+}) {
+  return (
+    <span className="chats-back__behind" aria-hidden="true">
+      <WorkingMark working={working > 0} />
+      {/* Two characters at most, so it fits in the ring. Grey: it says what is
+          new, not that somebody is needed. */}
+      <span className="chats-back__unread">
+        {unread > 0 && <Count value={unread > 9 ? '9+' : unread} />}
+      </span>
+    </span>
   );
 }

@@ -194,12 +194,22 @@
   color: var(--k-active);
 }
 
-/* Under the bottom panel's button, which stands before the right one's. */
-.app-toolbar__region-notice.attached-notice--over {
-  inset-block-start: calc(100% + var(--k-space-1));
-  inset-inline: auto 36px;
-  inline-size: max-content;
-  max-inline-size: 320px;
+/* In the toolbar's own row, right before the panels' buttons.
+   `PanelBarNotice` gives it its width, over whole controls only. */
+.app-toolbar__region-notice {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 50%;
+  inset-inline-end: calc(100% + var(--k-space-1));
+  transform: translateY(-50%);
+  text-wrap: balance;
+}
+
+/* A press goes to the control under it, and takes the note away. */
+.app-toolbar__region-notice .attached-notice__strip[data-tone] {
+  position: relative;
+  box-shadow: var(--st-elev-2);
+  pointer-events: none;
 }
 
 /* #1552 D2's per-surface placement picker (`.region-placement*`) was retired
