@@ -1133,6 +1133,12 @@ describe('ConnectedSessionInventory', () => {
       'gone',
       /no longer in its folder. This is the copy kept with the chat/,
     ],
+    [
+      'a file Station cannot check',
+      { threadId: 'session' },
+      'unreadable',
+      /couldn't check the file in its folder. This is the copy kept with the chat/,
+    ],
   ])(
     'shows the delivered version in a window for %s',
     async (_, link, folderFile, words) => {

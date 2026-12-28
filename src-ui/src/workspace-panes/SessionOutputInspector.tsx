@@ -6,7 +6,14 @@ import {
   SessionOutputsRequestError,
   useSessionOutputInspection,
 } from '@kontourai/station-sdk/session-outputs';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '../components/Button';
 import { Dialog } from '../components/Dialog';
 import { FileText } from '../components/FileText';
@@ -89,7 +96,7 @@ export function SessionOutputInspector({
     (!!openInFolder && (inspection.isLoading || inspection.isFetching));
   const shown = useRef(onShown);
   shown.current = onShown;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!waits) shown.current?.();
   }, [waits]);
   if (waits) return pending ?? null;
@@ -152,6 +159,11 @@ export function SessionOutputInspector({
         <p className="session-output-inspector__folder">
           The file is no longer in its folder. This is the copy kept with the
           chat.
+        </p>
+      ) : data?.folderFile === 'unreadable' ? (
+        <p className="session-output-inspector__folder">
+          Station couldn't check the file in its folder. This is the copy kept
+          with the chat.
         </p>
       ) : null}
       {data?.kind === 'metadata' ? (
