@@ -83,6 +83,13 @@
   background: transparent;
 }
 
+/* The scrolling strip clips the global focus ring at its edges. Keep
+   both keyboard targets' outlines inside their own buttons. */
+.panel-tab__main:focus-visible,
+.panel-tab__close:focus-visible {
+  outline-offset: -2px !important;
+}
+
 .panel-tab__main > svg {
   flex: none;
   inline-size: 14px;
@@ -142,7 +149,7 @@
 }
 
 .panel-tab[data-selected]:has(.panel-tab__close) .panel-tab__main {
-  padding-inline-end: 0;
+  padding-inline-end: var(--k-space-1);
 }
 
 .panel-tab__close svg {

@@ -524,10 +524,10 @@ describe('the region bar control set', () => {
   });
 });
 
-describe('the closed dock is one button', () => {
+describe('the closed dock without a bar is one button', () => {
   test('closed at the bottom it offers opening and nothing else', () => {
     const { container } = renderBar({
-      chrome: chromeStub({ isDockOpen: false }),
+      chrome: chromeStub({ isDockOpen: false, isClosedWithoutBar: true }),
     });
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(container.querySelector('.chat-dock__header')).toBeNull();
@@ -535,7 +535,7 @@ describe('the closed dock is one button', () => {
 
   test('it names the pane it holds when that is not Chat', () => {
     renderBar({
-      chrome: chromeStub({ isDockOpen: false }),
+      chrome: chromeStub({ isDockOpen: false, isClosedWithoutBar: true }),
       selected: 'workspace-agents',
     });
     expect(screen.getByRole('button', { name: 'Show Agents' })).toBeTruthy();
@@ -544,6 +544,7 @@ describe('the closed dock is one button', () => {
   test('a drag starts on it, and the element stays while the bar takes over', () => {
     const chrome = chromeStub({
       isDockOpen: false,
+      isClosedWithoutBar: true,
       onHeaderDragPointerDown: vi.fn(),
     });
     const { container } = renderBar({ chrome });

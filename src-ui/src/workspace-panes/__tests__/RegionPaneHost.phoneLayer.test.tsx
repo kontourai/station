@@ -32,6 +32,7 @@ import { openDeviceInRegion } from '../../contexts/useOpenDeviceInRegion';
 import { openBrowserSessionInRegion } from '../../contexts/useOpenInRegion';
 import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
+import { setPageChat } from '../page-chat';
 
 vi.mock('../BrowserPreviewWorkspacePane', () => ({
   BrowserPreviewWorkspacePane: () => <p>Browser session</p>,
@@ -83,9 +84,11 @@ vi.mock('../../contexts/ProjectsContext', () => ({
     isLoading: false,
     isConfirmedLoaded: true,
   }),
-  // #2047: the region host resolves the dock's project through this read;
-  // no project here, so the panes that need one derive none.
-  useProject: () => ({ project: undefined, isLoading: false }),
+  useProject: (slug: string) => ({
+    project:
+      slug === 'camp' ? { id: 'camp-id', slug, name: 'Trail map' } : undefined,
+    isLoading: false,
+  }),
 }));
 
 const DEVICE_SETTINGS_KEY = 'station-device-settings-v1';
@@ -150,6 +153,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  setPageChat(null);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   window.localStorage.clear();
@@ -176,6 +180,7 @@ function renderShells(placement: 'center' | 'viewport' | 'none' = 'none') {
 test.each(['center', 'viewport'] as const)(
   'a %s Chat page shows browser and device opens over Chat with one way back',
   async (placement) => {
+    setPageChat({ id: 'trail', projectSlug: 'camp' });
     renderShells(placement);
     const page = currentModel();
     expect(page.canRenderRegionSurfaces).toBe(false);
