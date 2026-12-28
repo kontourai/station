@@ -13,7 +13,8 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
   useDeleteConversationMutation: () => ({ mutateAsync: vi.fn() }),
   useDeleteChatMutation: () => ({ mutateAsync: remove }),
-  useConversationDeletionPreviews: () => [answer.now],
+  useConversationDeletionPreviews: (ids: readonly string[]) =>
+    ids.map(() => answer.now),
 }));
 
 const ORDINARY: ConversationDeletionPreview = {
@@ -231,6 +232,34 @@ describe('the question', () => {
     fireEvent.click(button('Close'));
     expect(onDeleted).toHaveBeenCalledWith(new Set());
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes every chat, also after one that leaves something behind', async () => {
+    const left = 'The file that holds your older chats is damaged.';
+    remove.mockImplementation(async (id: string) => ({
+      outcome: 'finishing',
+      ...(id === 'claude:1' && { left }),
+    }));
+    render(
+      <ChatDeleteConfirm
+        chats={['claude:1', 'claude:2', 'claude:3'].map((threadId) => ({
+          kind: 'kept',
+          rowId: threadId,
+          threadId,
+          title: threadId,
+        }))}
+        onClose={onClose}
+        onDeleted={onDeleted}
+      />,
+    );
+    fireEvent.click(button('Delete chats'));
+    const dialog = await screen.findByRole('dialog', { name: 'Deleted' });
+    expect(dialog.textContent).toContain(left);
+    expect(remove.mock.calls).toEqual([
+      ['claude:1'],
+      ['claude:2'],
+      ['claude:3'],
+    ]);
   });
 
   it('stays open with the reason when it fails', async () => {
