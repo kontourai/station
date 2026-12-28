@@ -835,7 +835,7 @@ describe('Home with nothing installed', () => {
     expect(screen.queryByText(/The installer finished, but/)).toBeNull();
   });
 
-  test('while the host has not said whose install this is, Install is inert; then the operator gets the dialog', async () => {
+  test('Install stays disabled until the host responds and then opens the dialog for the operator', async () => {
     let answer: () => void = () => undefined;
     serve({
       hold: new Promise<void>((resolve) => {
@@ -852,8 +852,7 @@ describe('Home with nothing installed', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(page.calls.every((call) => call.method === 'GET')).toBe(true);
     answer();
-    await waitFor(() => expect(install.disabled).toBe(false));
-    fireEvent.click(install);
+    fireEvent.click(await installButton('Install Claude Code'));
     expect(
       await screen.findByRole('dialog', { name: 'Install Claude Code' }),
     ).toBeTruthy();
