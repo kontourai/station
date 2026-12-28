@@ -102,6 +102,7 @@ export function TaskMoveNotice({
     <AttachedNotice
       place={children ? 'line' : 'over'}
       className="task-move-notice"
+      lines={2}
       notice={
         state.kind === 'refused'
           ? {

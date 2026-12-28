@@ -44,7 +44,7 @@ const fixture = `
   import {TaskMoveNotice} from './src-ui/src/views/task-workspace/useTaskStatusMove';
   import {TurnOnLayout} from './src-ui/src/workspace-panes/TurnOnLayout';
   const phone = innerWidth < 700 ? '' : undefined;
-  const refused = {kind: 'refused', said: "Status can't change while this Task starts.", retryable: true};
+  const refused = {kind: 'refused', said: 'This Task is still starting.', retryable: true};
   function Card({title, button}) {
     const [state, setState] = useState({kind: 'idle'});
     const write = {state, check: async () => {}, retry: async () => {}, reset: () => setState({kind: 'idle'})};
@@ -158,6 +158,15 @@ for (const width of [320, 390, 1440])
           };
         });
         expect(seen, place).toEqual({ whole: true, covers: [] });
+        // On a phone it stays inside its own card.
+        if (width === 390 && place.startsWith('card with a button'))
+          expect(
+            await strip.evaluate(
+              (element) =>
+                element.getBoundingClientRect().bottom <=
+                element.closest('.task-card')!.getBoundingClientRect().bottom,
+            ),
+          ).toBe(true);
       }
       expect(errors).toEqual([]);
     } finally {

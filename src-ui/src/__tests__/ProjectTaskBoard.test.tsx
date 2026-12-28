@@ -650,9 +650,7 @@ describe('a card’s right-click', () => {
     choose('Blocked');
     const card = screen.getByRole('article');
     await vi.waitFor(() => expect(card.textContent).toContain('Not moved'));
-    expect(card.textContent).toContain(
-      "Status can't change while this Task starts.",
-    );
+    expect(card.textContent).toContain('This Task is still starting.');
     writeStatus.mockResolvedValue({});
     rightClick('Work todo');
     choose('Blocked');

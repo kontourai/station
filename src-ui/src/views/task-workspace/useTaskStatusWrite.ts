@@ -16,7 +16,7 @@ import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import { isRecord } from '../../utils/isRecord';
 
 function transitionRefusal(from: TaskStatus, to: TaskStatus) {
-  return `This Task can't move from ${taskStatusLabel(from)} to ${taskStatusLabel(to)}.`;
+  return `${taskStatusLabel(from)} can't change to ${taskStatusLabel(to)}.`;
 }
 
 export function useTaskStatusWrite(task: TaskRecord) {
@@ -47,7 +47,7 @@ export function useTaskStatusWrite(task: TaskRecord) {
       return {
         said:
           error.code === 'task_status_locked'
-            ? "Status can't change while this Task starts."
+            ? 'This Task is still starting.'
             : error.code === 'task_status_transition_refused'
               ? transitionRefusal(
                   typeof details.from === 'string' && isTaskStatus(details.from)
@@ -57,7 +57,7 @@ export function useTaskStatusWrite(task: TaskRecord) {
                     ? details.to
                     : input.to,
                 )
-              : 'Station refused the status change.',
+              : 'Station refused the change.',
         retryable: error.code === 'task_status_locked',
       };
     },
