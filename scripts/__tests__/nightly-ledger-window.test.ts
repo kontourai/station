@@ -76,7 +76,7 @@ it('leaves when the initial group lands even if its queue ref still exists', asy
     `/git/ref/heads/${group.head_branch}`,
   );
   expect(request.mock.calls[6][0]).toContain('/git/ref/heads/main');
-  expect(wait.mock.calls).toEqual([[30_000]]);
+  expect(wait.mock.calls).toEqual([[60_000]]);
 });
 
 it('follows only the original group when main moves and the group is replaced', async () => {
@@ -87,7 +87,7 @@ it('follows only the original group when main moves and the group is replaced', 
     .mockResolvedValueOnce(ref(group.head_branch, 'c'.repeat(40)));
   const { wait, now } = clock();
   await yieldToFinishingGroup(env, request, wait, now);
-  expect(wait.mock.calls).toEqual([[30_000], [30_000]]);
+  expect(wait.mock.calls).toEqual([[60_000], [60_000]]);
   expect(request).toHaveBeenCalledTimes(9);
   expect(request.mock.calls[8][0]).toBe(request.mock.calls[5][0]);
 });
@@ -98,7 +98,7 @@ it('waits through an unreadable observation and leaves on deletion', async () =>
     .mockResolvedValueOnce(new Response(null, { status: 404 }));
   const { wait, now } = clock();
   await yieldToFinishingGroup(env, request, wait, now);
-  expect(now()).toBe(60_000);
+  expect(now()).toBe(120_000);
   expect(request).toHaveBeenCalledTimes(7);
 });
 
@@ -112,7 +112,7 @@ it('bounds the wait including slow reads when the group never leaves', async () 
   });
   await yieldToFinishingGroup(env, request, wait, now);
   expect(now()).toBe(3_600_000);
-  expect(request).toHaveBeenCalledTimes(5 + 119 * 3);
+  expect(request).toHaveBeenCalledTimes(5 + 59 * 3);
 });
 
 type Workflow = {
@@ -120,6 +120,7 @@ type Workflow = {
     string,
     {
       if: string;
+      needs?: string[];
       'timeout-minutes': number;
       steps: { id?: string; if?: string; run?: string }[];
     }
@@ -164,6 +165,7 @@ it('cancellation during the wait prevents native token and writes and leaves the
   const caller = load(
     readFileSync('.github/workflows/nightly.yml', 'utf8'),
   ) as Workflow;
+  expect(caller.jobs['record-cli-ledger'].needs).toContain('native-cohort');
   expect(
     caller.jobs['record-cli-ledger'].steps.some((step) =>
       step.run?.includes('nightly-ledger-window'),
@@ -242,7 +244,7 @@ it('waits at 20:22 with only diff green and first paint still pending (#7103)', 
     .mockResolvedValueOnce(new Response(null, { status: 404 }));
   const { wait, now } = clock();
   await yieldToFinishingGroup(env, request, wait, now);
-  expect(now()).toBe(60_000);
+  expect(now()).toBe(120_000);
 });
 it.each([
   ['absent', []],
@@ -264,7 +266,7 @@ it('leaves on a required failure observed during the wait', async () => {
     );
   const { wait, now } = clock();
   await yieldToFinishingGroup(env, request, wait, now);
-  expect(now()).toBe(30_000);
+  expect(now()).toBe(60_000);
 });
 it.each(['success', 'failure'])(
   'uses the iOS verdict %s even if the first Mac was lost',
@@ -295,7 +297,7 @@ it.each(['success', 'failure'])(
       .mockResolvedValueOnce(new Response(null, { status: 404 }));
     const { wait, now } = clock();
     await yieldToFinishingGroup(env, request, wait, now);
-    expect(now()).toBe(conclusion === 'success' ? 30_000 : 0);
+    expect(now()).toBe(conclusion === 'success' ? 60_000 : 0);
   },
 );
 it('a queue ref can precede all workflow runs', async () => {
@@ -304,7 +306,7 @@ it('a queue ref can precede all workflow runs', async () => {
     .mockResolvedValueOnce(new Response(null, { status: 404 }));
   const { wait, now } = clock();
   await yieldToFinishingGroup(env, request, wait, now);
-  expect(now()).toBe(30_000);
+  expect(now()).toBe(60_000);
 });
 
 it('a denied rules read cannot discard an observed queue ref', async () => {
@@ -316,7 +318,7 @@ it('a denied rules read cannot discard an observed queue ref', async () => {
     .mockResolvedValueOnce(new Response(null, { status: 404 }));
   const { wait, now } = clock();
   await yieldToFinishingGroup(env, request, wait, now);
-  expect(now()).toBe(30_000);
+  expect(now()).toBe(60_000);
 });
 
 it('ignores failed runs of a previous attempt or another queue ref', async () => {
@@ -336,7 +338,7 @@ it('ignores failed runs of a previous attempt or another queue ref', async () =>
   const { wait, now } = clock();
   await yieldToFinishingGroup(env, request, wait, now);
   expect(request.mock.calls[4][0]).toContain(group.head_branch);
-  expect(now()).toBe(30_000);
+  expect(now()).toBe(60_000);
 });
 
 it('never holds release evidence on an unreadable queue', async () => {

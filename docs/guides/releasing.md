@@ -730,7 +730,7 @@ Before minting the app token, the native record job gives the merge group
 based on current main up to 60 minutes to land. It identifies that group by
 its queue ref, even if source checks have just started or have already
 finished while an iOS build is pending. An unreadable or ambiguous initial
-lookup skips the wait. Every 30 seconds the job checks only the original
+lookup skips the wait. Every minute the job checks only the original
 group. The wait ends when its ref disappears or changes, the commit lands,
 or a required job fails. For a failed iOS workflow the current attempt's
 required verdict still counts if a later Mac succeeded. Later read errors
@@ -739,8 +739,10 @@ fetches current main and derives the rows there, retaining the published source 
 A competing push triggers the existing bounded fetch and re-derive path.
 The job has 95 minutes in total. If the timing script fails, the step warns
 and recording proceeds. A signal or cancellation stops the step. The independent
-CLI fallback has no queue wait. Nightly runs one publication at a time. The next
-scheduled run waits for this one, and a newer trigger can replace a pending run.
+CLI fallback depends on the native cohort, so it cannot write during the wait.
+Once the cohort ends, the fallback can record a missing CLI row without another
+wait. Nightly runs one publication at a time. The next scheduled run waits for
+this one, and a newer trigger can replace a pending run.
 
 **Cancellation during the wait.** No native ledger token has been minted and
 no native rows or Android marker have been written by this job. Publication

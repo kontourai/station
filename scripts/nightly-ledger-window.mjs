@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
 const windowMs = 60 * 60_000;
-const intervalMs = 30_000;
+const intervalMs = 60_000;
 
 // The CI run can finish before a required sibling. Follow the original
 // queue ref, never a successor or the lifetime of the CI run itself.
