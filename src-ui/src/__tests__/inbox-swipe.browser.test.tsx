@@ -636,18 +636,25 @@ test('a list that opens under a resting mouse shows no card until the mouse move
     await chatRow(page).hover();
     await card.waitFor();
 
-    // A press, and the same list again under the mouse where it is.
+    // A press, and a new list opens under the mouse where it is. Chromium
+    // finds the mouse in it by its own next look at what stands there, so the
+    // list opens again until it has; the mouse never moves.
     await chatRow(page).click();
     await mount(page, true, false);
-    await chatRow(page).waitFor();
-    // The browser knows it without a move of the mouse.
     await expect
       .poll(
         () =>
-          chatRow(page).evaluate((open) =>
-            open.closest('.inbox-row')!.matches(':hover'),
-          ),
-        { timeout: 5_000 },
+          page.evaluate(() => {
+            const root = document.getElementById('root')!;
+            const row = () => document.querySelector('.inbox-row:hover');
+            if (!row()) {
+              root.style.display = 'none';
+              void root.offsetHeight;
+              root.style.display = '';
+            }
+            return row() !== null;
+          }),
+        { timeout: 10_000, interval: 250 },
       )
       .toBe(true);
     await page.waitForTimeout(800);
