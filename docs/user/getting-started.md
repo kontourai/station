@@ -773,9 +773,9 @@ show what **Start** will use:
 
 - **Run settings** shows the Agent’s icon, the model it will use, and any
   effort you chose, such as **Opus · High**. A model reached through a
-  provider shows its own name (**GLM-5.4** for `zai-coding-plan/GLM-5.4`). A
-  model without a name of its own gets a label in the picker based on its ID,
-  such as **Opus 5.5** for `claude-opus-5-5`. On
+  provider shows its own name (**GLM-5.4** for `zai-coding-plan/GLM-5.4`).
+  When a model has no name of its own, Station makes one from its ID, such
+  as **Claude Opus 5.5** for `claude-opus-5-5`. On
   a narrow screen the control shows the icon alone and the line under the
   box says **Uses** and the model. Choose an Agent first, then select
   the displayed model to open **Agent & model**. The picker shows that Agent’s

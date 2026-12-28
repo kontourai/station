@@ -43,9 +43,10 @@ import {
   resolveEffectiveModel,
   runtimeCatalogSourceLabel,
 } from '../../utils/execution';
-import type {
-  ModelProviderOption,
-  SelectableModel,
+import {
+  type ModelProviderOption,
+  modelIdentityLabel,
+  type SelectableModel,
 } from '../../utils/modelCapabilities';
 import {
   AGENT_NOT_SET_UP_LABEL,
@@ -393,7 +394,7 @@ export function newChatProjectModelNote({
   agentSlug?: string;
   effectiveModel?: Pick<
     EffectiveModel,
-    'source' | 'unavailableProjectLastUsed'
+    'source' | 'unavailableProjectLastUsed' | 'selectableModels'
   >;
   chosen: boolean;
 }): string | undefined {
@@ -407,8 +408,13 @@ export function newChatProjectModelNote({
   if (effectiveModel.source === 'project last used')
     return 'The model your last chat in this project started with.';
   const fallback = FALLBACK_MODEL_SOURCE_TEXT[effectiveModel.source];
-  if (effectiveModel.unavailableProjectLastUsed)
-    return `Your last model in this project (${effectiveModel.unavailableProjectLastUsed}) is no longer offered, so this chat starts on ${fallback}.`;
+  if (effectiveModel.unavailableProjectLastUsed) {
+    const name = modelIdentityLabel(
+      effectiveModel.unavailableProjectLastUsed,
+      effectiveModel.selectableModels,
+    );
+    return `Your last model in this project (${name}) is no longer offered, so this chat starts on ${fallback}.`;
+  }
   if (!projectLastUsedModelFor(projectChatDefaults, agentSlug))
     return `No chat with this Agent has been recorded in this project yet, so this chat starts on ${fallback}.`;
   return undefined;

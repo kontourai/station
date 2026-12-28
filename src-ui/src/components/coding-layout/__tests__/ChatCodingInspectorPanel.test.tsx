@@ -7,7 +7,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
+import { ModelNameContext } from '../../../contexts/ModelNameContext';
 import { setShowEstimatedCosts } from '../../../lib/cost-formatting';
+import { modelIdentityLabel } from '../../../utils/modelCapabilities';
 import {
   ChatTurnPatchContext,
   type ChatTurnPatchTarget,
@@ -17,6 +19,10 @@ import {
   ChatInspectorPanel,
   type ChatInspectorTab,
 } from '../ChatCodingInspectorPanel';
+
+const models = [{ id: 'gpt-5', name: 'GPT-5' }];
+const modelName = (id: string | null | undefined) =>
+  modelIdentityLabel(id, models);
 
 const scope = {
   apiBase: 'https://station.example',
@@ -225,7 +231,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
           method: 'session.configured',
           threadId: 'old',
           eventId: 'one',
-          model: 'Haiku',
+          model: 'claude-haiku-4-5',
         },
       },
       {
@@ -234,7 +240,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
           method: 'session.configured',
           threadId: 'old',
           eventId: 'two',
-          model: 'Sonnet',
+          model: 'claude-sonnet-5-6',
         },
       },
       {
@@ -275,7 +281,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
       {
         sessionId: 'current',
         targetAgentId: 'release',
-        targetModelId: 'GPT-5',
+        targetModelId: 'gpt-5',
       },
     ],
   }),
@@ -329,7 +335,7 @@ function Panel({
           agent: 'Coder agent',
           engine: provider === 'codex' ? 'Codex' : 'Claude Code',
           provider,
-          model: 'GPT-5',
+          model: modelName('gpt-5'),
           modelId: 'gpt-5',
           effort: 'High',
           where: 'Anderson',
@@ -383,12 +389,14 @@ function mount(
   });
   return render(
     <QueryClientProvider client={client}>
-      <Panel
-        conversationId={conversationId}
-        provider={provider}
-        inProject={inProject}
-        changes={changes}
-      />
+      <ModelNameContext.Provider value={modelName}>
+        <Panel
+          conversationId={conversationId}
+          provider={provider}
+          inProject={inProject}
+          changes={changes}
+        />
+      </ModelNameContext.Provider>
     </QueryClientProvider>,
   );
 }
@@ -458,8 +466,10 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
   ).toBeTruthy();
   expect(running.getByText('GPT-5').title).toBe('gpt-5');
   const lineage = within(screen.getByRole('region', { name: 'Lineage' }));
-  expect(await lineage.findByText('Haiku → Sonnet')).toBeTruthy();
-  expect(lineage.getByText('Release agent · GPT-5')).toBeTruthy();
+  expect(
+    (await lineage.findByText('Claude Haiku 4.5 → Claude Sonnet 5.6')).title,
+  ).toBe('claude-haiku-4-5 → claude-sonnet-5-6');
+  expect(lineage.getByText('Release agent · GPT-5').title).toBe('gpt-5');
   expect(lineage.getByText('Reviewer · Subagent')).toBeTruthy();
   fireEvent.click(lineage.getByRole('button', { name: 'Transcript polish' }));
   fireEvent.click(lineage.getByRole('button', { name: 'Review the fold' }));
@@ -714,7 +724,7 @@ test('engine history preserves returns, unknown sessions and earlier pages in De
     expect(history.queryByRole('listitem', { current: 'step' })).toBeNull();
     fireEvent.click(picker);
     fireEvent.click(screen.getByRole('menuitemradio', { name: '2–4 of 4' }));
-    expect(history.getByText('Release agent · GPT-5')).toBeTruthy();
+    expect(history.getByText('Release agent · GPT-5').title).toBe('gpt-5');
   }
 });
 
