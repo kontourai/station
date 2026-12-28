@@ -11,6 +11,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { TROUBLESHOOT_PLAYBOOK } from '@kontourai/station-shared/troubleshoot-playbook';
+import {
+  assertWindowsPathsTrusted,
+  runWindowsTrustCommand,
+} from '@kontourai/station-shared/windows-path-trust';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   getProfileCredentialStore,
@@ -142,10 +146,16 @@ describe('station triage', () => {
     expect(launchAgent).not.toHaveBeenCalled();
     expect(collectSourceDoctorReport).toHaveBeenCalledOnce();
     expect(existsSync(join(result.runDir, 'context.json'))).toBe(true);
-    expect(statSync(result.runDir).mode & 0o777).toBe(0o700);
-    expect(statSync(join(result.runDir, 'context.json')).mode & 0o777).toBe(
-      0o600,
-    );
+    if (process.platform === 'win32')
+      assertWindowsPathsTrusted(runWindowsTrustCommand, [
+        { kind: 'directory', path: result.runDir },
+      ]);
+    else {
+      expect(statSync(result.runDir).mode & 0o777).toBe(0o700);
+      expect(statSync(join(result.runDir, 'context.json')).mode & 0o777).toBe(
+        0o600,
+      );
+    }
     const context = JSON.parse(
       readFileSync(join(result.runDir, 'context.json'), 'utf8'),
     );
@@ -164,7 +174,8 @@ describe('station triage', () => {
     expect(context.doctor.status).toBe('available');
     expect(context.capabilities.remoteReadFacts).toBe('unavailable');
     expect(context.capabilities.recentLogs).toBe('unavailable');
-  });
+    // Windows starts PowerShell for every folder.
+  }, 60_000);
 
   test('refuses a cache symlink before creating a run', async () => {
     const outside = mkdtempSync(join(tmpdir(), 'station-triage-outside-'));
