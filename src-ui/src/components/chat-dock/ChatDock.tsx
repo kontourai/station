@@ -1856,7 +1856,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     hostConversation ? orchestrationSessions : [],
   );
   const backgroundTasksRunningCount = agentCounts.running + agentCounts.waiting;
-  const backgroundTasksLimited = false;
 
   useEffect(() => {
     if (!isFullscreenPlacement && activeSession?.taskShaping)
@@ -5536,7 +5535,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       activeSessionId && !importedSessionId
         ? {
             runningCount: backgroundTasksRunningCount,
-            limited: backgroundTasksLimited,
+            agentsLabel: agentCounts.label,
             opensPane: backgroundTasksOpensPane,
             open: isBackgroundTasksOpen,
             onSelect: isMobile ? showBackgroundTasks : toggleBackgroundTasks,
@@ -7823,7 +7822,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           ? showBackgroundTasks
                           : undefined,
                       backgroundTasksRunningCount,
-                      backgroundTasksLimited,
+                      agentsLabel: agentCounts.label,
                       onOpenSessionContext:
                         taskDetails?.show ?? openSessionContext,
                       sessionContextStatus: taskDetails
@@ -7956,8 +7955,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               ? 0
                               : backgroundTasksRunningCount,
                             isBackgroundTasksOpen,
-                            backgroundTasksLimited:
-                              !importedSessionId && backgroundTasksLimited,
+                            agentsLabel: importedSessionId
+                              ? undefined
+                              : agentCounts.label,
                             backgroundTasksOpensPane,
                             onToggleBackgroundTasks: toggleBackgroundTasks,
                             sessionInventory: sessionInventoryControls,

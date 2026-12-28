@@ -77,6 +77,7 @@ export interface ChatDockWorkspaceControls {
   backgroundTasksTriggerRef: React.RefObject<HTMLButtonElement | null>;
   backgroundTasksRunningCount: number;
   backgroundTasksLimited?: boolean;
+  agentsLabel?: string;
   isBackgroundTasksOpen: boolean;
   /**
    * Whether the row opens the Agents PANE rather than the sheet (#2050).
@@ -248,8 +249,9 @@ export function ChatDockHeader({
       ? [
           {
             key: 'background-tasks',
-            label:
-              backgroundTasksCount > 0
+            label: tasks.agentsLabel
+              ? `Agents — ${tasks.agentsLabel}`
+              : backgroundTasksCount > 0
                 ? `Agents — ${backgroundTasksCount} ${runningLabel}`
                 : 'Agents',
             ...(tasks.backgroundTasksOpensPane
@@ -282,8 +284,9 @@ export function ChatDockHeader({
   const workingCount =
     workspaceControls?.inboxWorkingCount ?? workingActions.length;
   const workingLabel = workingChatsLabel(workingCount, unreadCount);
-  const backgroundTasksLabel =
-    backgroundTasksCount > 0
+  const backgroundTasksLabel = tasks?.agentsLabel
+    ? `Agents — ${tasks.agentsLabel}`
+    : backgroundTasksCount > 0
       ? `${backgroundTasksCount} agent${backgroundTasksCount === 1 ? '' : 's'} ${runningLabel}`
       : undefined;
 

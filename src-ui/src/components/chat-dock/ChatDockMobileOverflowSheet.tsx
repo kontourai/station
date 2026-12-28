@@ -177,9 +177,11 @@ export function ChatDockMobileOverflowSheet({
             aria-haspopup="dialog"
             onClick={() => run(overflow.onOpenBackgroundTasks!)}
           >
-            {(overflow.backgroundTasksRunningCount ?? 0) > 0
-              ? `Agents — ${overflow.backgroundTasksRunningCount} running${overflow.backgroundTasksLimited ? ' shown' : ''}`
-              : 'Agents'}
+            {overflow.agentsLabel
+              ? `Agents — ${overflow.agentsLabel}`
+              : (overflow.backgroundTasksRunningCount ?? 0) > 0
+                ? `Agents — ${overflow.backgroundTasksRunningCount} running${overflow.backgroundTasksLimited ? ' shown' : ''}`
+                : 'Agents'}
           </button>
         )}
         {overflow.onOpenProject && (

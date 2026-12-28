@@ -48,6 +48,7 @@ export interface ChatActionsInput {
   };
   backgroundTasks?: {
     runningCount: number;
+    agentsLabel?: string;
     limited?: boolean;
     /** Opens the Agents pane rather than the sheet: no dialog semantics. */
     opensPane?: boolean;
@@ -274,10 +275,12 @@ export function buildChatActions(
     rows.push({
       key: 'background-tasks',
       group: 'chat',
-      label: backgroundTasksLabel(
-        backgroundTasks.runningCount,
-        backgroundTasks.limited,
-      ),
+      label: backgroundTasks.agentsLabel
+        ? `Agents (${backgroundTasks.agentsLabel})`
+        : backgroundTasksLabel(
+            backgroundTasks.runningCount,
+            backgroundTasks.limited,
+          ),
       ...(backgroundTasks.opensPane
         ? {}
         : { haspopup: 'dialog' as const, expanded: backgroundTasks.open }),
