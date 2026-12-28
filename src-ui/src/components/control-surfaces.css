@@ -2084,12 +2084,19 @@
   }
   /* index.css hides a state's word on a phone; these states are said, always
      whole. The chip keeps the word's room free while it has nothing to say, and
-     gives up its chevron when it does, so no button moves under a finger. */
-  .app-toolbar__conn:not(:has(.app-toolbar__conn-state--said)) {
-    margin-inline-start: 1.625rem;
+     gives up its chevron when it does, so no button moves under a finger. The
+     room is one length for both, from the size of the letters and not from
+     their width, which another font changes. The region buttons never stand in
+     a phone's bar; where they do, the free room is theirs. */
+  .app-toolbar__conn {
+    --conn-said-room: calc(var(--st-body) * 3.25 + 1.75rem);
+  }
+  .app-toolbar:not(:has(.app-toolbar__regions))
+    .app-toolbar__conn:not(:has(.app-toolbar__conn-state--said)) {
+    margin-inline-start: calc(var(--conn-said-room) - 44px);
   }
   .app-toolbar__conn:has(.app-toolbar__conn-state--said) {
-    min-inline-size: 4.375rem;
+    inline-size: var(--conn-said-room);
   }
   .app-toolbar__conn .app-toolbar__conn-state--said {
     display: block;
