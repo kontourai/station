@@ -728,6 +728,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // and waits for its exit before reclaiming the exact on-disk record. This is
   // a real child ownership boundary, so it belongs in the two-worker pool.
   'packages/cli/src/__tests__/profile.test.ts',
+  // Ends a real first use of the saved Stations after each of its file changes.
+  'packages/cli/src/__tests__/profile-store-cut-off.test.ts',
   'packages/cli/src/__tests__/service.integration.test.ts',
   // #2917: proves the reinstall remedy's shell escaping by handing the
   // rendered command to a REAL `sh -c` for word-splitting — simulating the
