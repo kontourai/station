@@ -414,6 +414,12 @@ export function taskWorkNowWords(
           };
       }
     case 'working':
+      // Its turn is open, but the engine has not begun: others start first.
+      if (now.count === 1 && now.run.engineStartWait)
+        return {
+          text: `${agent} is waiting for another engine to start`,
+          short: 'Waiting for an engine',
+        };
       return now.count > 1
         ? {
             text: `${now.count} agents are working`,

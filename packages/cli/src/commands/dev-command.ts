@@ -9,10 +9,15 @@
  * the SAME start path as `station start` (it does not fork the start logic).
  */
 
-import { chmodSync, lstatSync, mkdirSync } from 'node:fs';
+import { chmodSync, lstatSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname } from 'node:path';
 import { resolveStationRoot } from '@kontourai/station-shared/runtime-path-resolver';
+import {
+  askWhoseDataFolder,
+  createPrivateDirectorySync,
+  refuseDriveWithoutRights,
+} from '@kontourai/station-shared/station-home-folder';
 import {
   allocateDevPorts,
   deriveDevInstanceAndHome,
@@ -62,11 +67,12 @@ export function ensurePrivateDevHome(home: string): void {
   };
 
   const parent = dirname(home);
-  mkdirSync(parent, { recursive: true, mode: 0o700 });
+  createPrivateDirectorySync(parent);
   secureDirectory(parent, 'Station dev-home parent');
   try {
-    mkdirSync(home, { mode: 0o700 });
+    createPrivateDirectorySync(home);
   } catch (error) {
+    // A file is there, for example: said below.
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
   }
   secureDirectory(home, 'Station dev home');
@@ -98,6 +104,11 @@ const probeDevPortFree: IsPortFree = async (port) => {
   return true;
 };
 
+function askAboutDevHome(home: string): void {
+  askWhoseDataFolder(home);
+  refuseDriveWithoutRights(home);
+}
+
 export interface DevCommandDeps {
   env?: NodeJS.ProcessEnv;
   cwd?: string;
@@ -111,6 +122,8 @@ export interface DevCommandDeps {
   cleanImpl?: typeof clean;
   /** Directory creation, overridable for tests. */
   ensureDir?: (dir: string) => void;
+  /** Private seam: refuses a folder that isn't Station's to use. */
+  askWhose?: (home: string) => void;
   log?: (message: string) => void;
 }
 
@@ -225,6 +238,8 @@ export async function runDevCommand(
 
   if (dryRun) return;
 
+  // Before anything is made or deleted there.
+  (deps.askWhose ?? askAboutDevHome)(home);
   ensureDir(home);
 
   if (cleanHome) {

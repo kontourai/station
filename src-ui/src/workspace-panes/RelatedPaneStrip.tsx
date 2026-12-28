@@ -8,7 +8,6 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useLayoutChatPlacement } from '../app-shell/chat-placement';
 import { Button } from '../components/Button';
 import { Empty } from '../components/state';
-import { useChatFileOrigin } from '../contexts/ChatFileOrigin';
 import { useNavigationActions } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
 import { describeRelatedOpenRefusal } from '../contexts/openRelatedFilePreview';
@@ -25,6 +24,7 @@ import {
 } from '../regions/pane-relations';
 import {
   occupiedRegion,
+  panePlacementState,
   type RegionArrangement,
   resolveRegionSurface,
   revealSurface,
@@ -437,14 +437,40 @@ function keepPreview(
   });
 }
 
+/** Only the host may close a region. Bind the command to the linked occurrence. */
+export function useChatFilePreview(instanceId: string) {
+  const model = useRegionModelOptional();
+  const relations = usePaneRelations();
+  const origin = relations.chatFile;
+  const readRegions = model?.readRegions;
+  const toggleSurface = model?.toggleSurface;
+  const close = useCallback(() => {
+    // A second dismissal or tab switch can precede the next render. Toggling
+    // an already hidden file would bring it back in front of the new tab.
+    if (
+      readRegions &&
+      panePlacementState(readRegions(), instanceId) === 'showing'
+    )
+      toggleSurface?.(instanceId);
+  }, [instanceId, readRegions, toggleSurface]);
+  if (!model || origin?.surfaceId !== instanceId) return null;
+  return {
+    origin,
+    close,
+    phone:
+      model.phoneLayer?.surfaceId === instanceId
+        ? phoneChatPreview(relations, instanceId, origin.selection)
+        : null,
+  };
+}
+
 /** Only fold Up into Back for the exact conversation under this phone layer.
  * A kept file can have a different original opener, even with the same title. */
-export function usePhoneChatPreview(instanceId: string) {
-  const origin = useChatFileOrigin();
-  const layer = useRegionModelOptional()?.phoneLayer;
-  const relations = usePaneRelations();
-  if (layer?.surfaceId !== instanceId || origin?.surfaceId !== instanceId)
-    return null;
+function phoneChatPreview(
+  relations: ReturnType<typeof usePaneRelations>,
+  instanceId: string,
+  sourceSelection: string | null | undefined,
+) {
   const relation = relations.relationOf(instanceId);
   if (
     !relation ||
@@ -455,7 +481,7 @@ export function usePhoneChatPreview(instanceId: string) {
   const selection = openerSelectionKey(relation.opener);
   const current = relations.currentSelection(relation.opener.occurrenceId);
   if (
-    selection !== origin.selection ||
+    selection !== sourceSelection ||
     (current !== undefined && current !== selection)
   )
     return null;

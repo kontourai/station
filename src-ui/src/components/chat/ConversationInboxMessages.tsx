@@ -8,6 +8,7 @@ import {
   visibleInboxEntries,
 } from '../../hooks/useConversationInbox';
 import { needsEngineHelp } from './engineHelp';
+import { HeldForOwnerNote } from './HeldForOwnerNote';
 import { type HeldMessages, QueuedMessages } from './QueuedMessages';
 import './ConversationInboxMessages.css';
 import { Tag } from '../Tag';
@@ -59,6 +60,7 @@ export function ConversationInboxMessages({
   const { remove, refresh, removing, removalError, lostSightOfEntries } = inbox;
   const held: HeldMessages = {
     entries: visible,
+    note: <HeldForOwnerNote entries={visible} />,
     unavailable: lostSightOfEntries,
     reading: Boolean(conversationId) && inbox.availability === 'loading',
     removing,

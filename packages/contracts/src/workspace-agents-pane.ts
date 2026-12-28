@@ -23,13 +23,8 @@ function descriptor(value: unknown): WorkspacePaneDescriptor {
 /**
  * Agents, declared as a Workspace Pane (#2050).
  *
- * The work the conversation on screen set running — its tool calls, its
- * delegated sessions and its engine subagents — or, in its "All" scope
- * (#2459), every conversation's child work, including a delegate started
- * from the CLI with no chat open. Child work renders from the
- * provider-neutral child-work contract, so it reads the same whatever engine
- * reported it; tool calls keep the sheet's row. Which scope it shows is
- * display state, not pane identity.
+ * This chat's delegated chats and engine sub-agents. Older saved placements
+ * keep their identity. The pane always follows the open conversation.
  *
  * Two declarations carry the design, both Activity's for Activity's reasons:
  *

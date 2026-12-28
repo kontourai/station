@@ -1,3 +1,4 @@
+import { ownsStation } from '../lib/text-owner';
 import {
   boundDraftQuotes,
   citationAnchorIds,
@@ -9,26 +10,37 @@ import {
 } from '../utils/answer-quotes';
 import type { SavedCitation } from '../utils/citation-model';
 import { isRecord } from '../utils/isRecord';
+import { storageIsFull } from '../utils/storage-is-full';
 
 const CHAT_DRAFTS_STORAGE_KEY = 'station:chat-drafts:v1';
-export const MAX_DRAFTS = 20;
-export const CHAT_DRAFT_MAX_CHARS = 20_000;
 
 export interface StoredDraft {
   quotes?: unknown;
   text: string;
   updatedAt: number;
+  /** The chat it was written in, whose window has a key of its own. */
+  conversationId?: string;
 }
 
 interface Draft extends StoredDraft {
   quotes?: DraftQuote[];
 }
 
-interface StoredState {
+export interface HeldDrafts {
   sessions: Record<string, StoredDraft>;
   activitySessions: Record<string, StoredDraft>;
   portable: unknown;
 }
+
+/** Each person's own (`textOwner`), beside those stored without a name. */
+interface StoredState extends HeldDrafts {
+  people: Record<string, HeldDrafts>;
+}
+
+/** Whose drafts this page shows and stores; nobody's until it is confirmed. */
+let person: string | undefined;
+/** Who it was before the confirmation was lost. */
+let lastPerson: string | undefined;
 
 /** Quotes that still belong to the draft: attachments, and citations its text anchors. */
 function hasLiveQuote(
@@ -39,25 +51,6 @@ function hasLiveQuote(
   const anchored = new Set(citationAnchorIds(text));
   return draft.quotes.some(
     (quote) => !isCitation(quote) || anchored.has(quote.id),
-  );
-}
-
-/**
- * A draft's text within the saved length. A composer token the cap would
- * cut is left out whole, so a reload never finds half an anchor.
- */
-function capDraftText(text: string): string {
-  if (text.length <= CHAT_DRAFT_MAX_CHARS) return text;
-  const capped = text.slice(0, CHAT_DRAFT_MAX_CHARS);
-  const open = capped.lastIndexOf('@[');
-  return open > capped.lastIndexOf(']') ? capped.slice(0, open) : capped;
-}
-
-function newest<T extends StoredDraft>(drafts: Record<string, T>) {
-  return Object.fromEntries(
-    Object.entries(drafts)
-      .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
-      .slice(0, MAX_DRAFTS),
   );
 }
 
@@ -78,14 +71,24 @@ function readSessionDrafts(value: unknown) {
         text: draft.text,
         updatedAt: draft.updatedAt,
         quotes: draft.quotes,
+        ...(typeof draft.conversationId === 'string'
+          ? { conversationId: draft.conversationId }
+          : {}),
       };
     }
   }
-  return newest(valid);
+  return valid;
 }
 
-// Migrate only for display. A v1 anchor can extend beyond the text cap.
-// Writing it back during another chat's edit would cut it off on reload.
+function readHeld(value: Record<string, unknown>): HeldDrafts {
+  return {
+    sessions: readSessionDrafts(value.sessions),
+    activitySessions: readSessionDrafts(value.activitySessions),
+    portable: value.portable ?? [],
+  };
+}
+
+// Migrate only for display: another chat's edit writes back what is stored.
 export function restoreDraftText({
   text,
   quotes,
@@ -93,10 +96,9 @@ export function restoreDraftText({
   text: string;
   quotes?: unknown;
 }) {
-  const words = text.slice(0, CHAT_DRAFT_MAX_CHARS);
-  if (!Array.isArray(quotes)) return { text: words, quotes: undefined };
+  if (!Array.isArray(quotes)) return { text, quotes: undefined };
   const restored = migrateLegacyDraftQuotes(
-    words,
+    text,
     quotes
       .map(parseDraftQuote)
       .filter((quote): quote is DraftQuote => quote !== null),
@@ -104,7 +106,7 @@ export function restoreDraftText({
   return { text: restored.text, quotes: boundDraftQuotes(restored.quotes) };
 }
 
-export function readDraftState(): StoredState | undefined {
+export function readAllDrafts(): StoredState | undefined {
   try {
     const parsed = JSON.parse(
       window.localStorage.getItem(CHAT_DRAFTS_STORAGE_KEY) || '{}',
@@ -115,12 +117,18 @@ export function readDraftState(): StoredState | undefined {
         sessions: readSessionDrafts(parsed),
         activitySessions: {},
         portable: [],
+        people: {},
       };
     }
     return {
-      sessions: readSessionDrafts(parsed.sessions),
-      activitySessions: readSessionDrafts(parsed.activitySessions),
-      portable: parsed.portable ?? [],
+      ...readHeld(parsed),
+      people: Object.fromEntries(
+        Object.entries(isRecord(parsed.people) ? parsed.people : {})
+          .filter((entry): entry is [string, Record<string, unknown>] =>
+            isRecord(entry[1]),
+          )
+          .map(([owner, held]) => [owner, readHeld(held)]),
+      ),
     };
   } catch {
     // A failed read cannot establish that other chats have no drafts.
@@ -128,14 +136,39 @@ export function readDraftState(): StoredState | undefined {
   }
 }
 
-export function writeDraftState(state: StoredState): boolean {
+/** `full`: this one has no room; what was stored before is untouched. */
+export function writeAllDrafts(
+  state: StoredState,
+): 'kept' | 'full' | 'blocked' {
   try {
     window.localStorage.setItem(CHAT_DRAFTS_STORAGE_KEY, JSON.stringify(state));
-    return true;
-  } catch {
+    return 'kept';
+  } catch (error) {
     // Automatic drafts can still be used in memory when storage is unavailable.
-    return false;
+    return storageIsFull(error) ? 'full' : 'blocked';
   }
+}
+
+/** What this person has stored, or `undefined` if that cannot be known. */
+export function readDraftState(): HeldDrafts | undefined {
+  const all = person === undefined ? undefined : readAllDrafts();
+  return (
+    all &&
+    (all.people[person!] ?? {
+      sessions: {},
+      activitySessions: {},
+      portable: [],
+    })
+  );
+}
+
+export function writeDraftState(held: HeldDrafts) {
+  const all = person === undefined ? undefined : readAllDrafts();
+  if (!all) return 'blocked';
+  return writeAllDrafts({
+    ...all,
+    people: { ...all.people, [person!]: held },
+  });
 }
 
 const EMPTY_QUOTES: readonly DraftQuote[] = [];
@@ -157,6 +190,16 @@ function automaticDrafts() {
   };
 }
 let state = automaticDrafts();
+/** Chats whose unsent text was stored without a name (`fromBefore`). */
+let unnamed = new Set<string>();
+function readUnnamedChats() {
+  unnamed = new Set(
+    ownsStation(person) ? Object.keys(readAllDrafts()?.sessions ?? {}) : [],
+  );
+}
+/** Drafts that only this window has, because the browser has no room left. */
+const withoutRoom = new Map<string, [DraftGroup, string]>();
+const roomKey = (group: DraftGroup, key: string) => `${group}:${key}`;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 
@@ -176,43 +219,32 @@ function saveDraft(
       const { [key]: _removed, ...rest } = drafts;
       return rest;
     }
-    // The latest edit must survive the cap even if the clock moves back.
-    // The newest timestamp in storage can differ from the one in this tab.
-    const updatedAt = Math.max(
-      now,
-      ...Object.values(drafts).map((item) => item.updatedAt + 1),
-    );
-    return newest({ ...drafts, [key]: { ...draft, updatedAt } });
+    const conversationId = draft.conversationId ?? drafts[key]?.conversationId;
+    return {
+      ...drafts,
+      [key]: {
+        ...draft,
+        updatedAt: now,
+        ...(conversationId ? { conversationId } : {}),
+      },
+    };
   };
   state = { ...state, [group]: patch(state[group]) };
   const latest = readDraftState();
-  if (latest) writeDraftState({ ...latest, [group]: patch(latest[group]) });
+  const written =
+    latest && writeDraftState({ ...latest, [group]: patch(latest[group]) });
+  if (draft && written === 'full')
+    withoutRoom.set(roomKey(group, key), [group, key]);
+  else withoutRoom.delete(roomKey(group, key));
   notify();
 }
 
-/** What this tab holds, and what storage holds, for `forgetChatQuotes`. */
-export const heldDrafts = () => [state, readDraftState()];
-
-/** Rewrites every draft, in storage and in this tab. */
-export function rewriteDrafts(
-  change: <T extends StoredDraft>(
-    drafts: Record<string, T>,
-  ) => Record<string, T>,
+function saveText(
+  group: DraftGroup,
+  key: string,
+  text: string,
+  conversationId?: string,
 ) {
-  const both = <S extends Pick<StoredState, DraftGroup>>(drafts: S) => ({
-    ...drafts,
-    sessions: change(drafts.sessions),
-    activitySessions: change(drafts.activitySessions),
-  });
-  const latest = readDraftState();
-  if (latest) writeDraftState(both(latest));
-  // What this tab holds may never have reached storage, so it is changed in
-  // place and not read back.
-  state = both(state);
-  notify();
-}
-
-function saveText(group: DraftGroup, key: string, text: string) {
   const current = state[group][key];
   if (!text && !hasLiveQuote(current, text)) {
     if (current) saveDraft(key, undefined, group);
@@ -222,13 +254,101 @@ function saveText(group: DraftGroup, key: string, text: string) {
     key,
     {
       quotes: current?.quotes,
-      text: capDraftText(text),
+      text,
+      conversationId,
     },
     group,
   );
 }
 
+/** Two texts for one box: the newer one has it, the other is not lost. */
+function keepAsSavedDraft({ text, quotes, updatedAt }: Draft) {
+  const held = readDraftState();
+  if (!held) return;
+  const saved = {
+    id: `draft-${updatedAt}-${Math.random().toString(36).slice(2)}`,
+    name: text.trim().slice(0, 48),
+    text,
+    quotes,
+    createdAt: updatedAt,
+    attachments: [],
+    droppedImageNames: [],
+    unreadableImageNames: [],
+  };
+  const others = Array.isArray(held.portable) ? held.portable : [];
+  writeDraftState({ ...held, portable: [saved, ...others] });
+}
+
+const personListeners = new Set<() => void>();
+
 export const chatDraftsStore = {
+  person: () => person,
+  /** Told whenever the page knows somebody else, or nobody. */
+  onPerson(listener: () => void): void {
+    personListeners.add(listener);
+  },
+  /**
+   * From now on this person's drafts are shown and stored. What was typed
+   * while nobody was confirmed is theirs, unless the page knew somebody else.
+   */
+  setPerson(next: string | undefined): void {
+    if (next === person) return;
+    const typed =
+      person === undefined && (lastPerson ?? next) === next ? state : undefined;
+    lastPerson = person ?? lastPerson;
+    person = next;
+    withoutRoom.clear();
+    readUnnamedChats();
+    state = automaticDrafts();
+    if (next && typed)
+      for (const group of ['sessions', 'activitySessions'] as const)
+        for (const [key, { updatedAt: _at, ...draft }] of Object.entries(
+          typed[group],
+        )) {
+          const before = state[group][key];
+          if (before?.text && before.text !== draft.text)
+            keepAsSavedDraft(before);
+          saveDraft(key, draft, group);
+        }
+    personListeners.forEach((listener) => listener());
+    notify();
+  },
+  /** Every draft on this device, whoever wrote it, and what is shown. */
+  allHeld(): HeldDrafts[] {
+    const all = readAllDrafts();
+    return [
+      ...(all ? [all, ...Object.values(all.people)] : []),
+      { ...state, portable: [] },
+    ];
+  },
+  /** Changes every stored draft, whoever wrote it, and what is shown. */
+  rewrite(change: (held: HeldDrafts) => HeldDrafts): void {
+    const all = readAllDrafts();
+    if (all)
+      writeAllDrafts({
+        ...change(all),
+        people: Object.fromEntries(
+          Object.entries(all.people).map(([owner, held]) => [
+            owner,
+            change(held),
+          ]),
+        ),
+      });
+    const { sessions, activitySessions } = change({ ...state, portable: [] });
+    state = {
+      sessions: restoreSessions(sessions),
+      activitySessions: restoreSessions(activitySessions),
+    };
+    personListeners.forEach((listener) => listener());
+    notify();
+  },
+  /** This chat's earlier text is one of the Station owner's saved drafts. */
+  hasTextFromBefore: (sessionId: string) => unnamed.has(sessionId),
+  /** One of those was taken out. */
+  unnamedChanged(): void {
+    readUnnamedChats();
+    notify();
+  },
   subscribe(listener: () => void): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);
@@ -238,6 +358,17 @@ export const chatDraftsStore = {
   },
   get(sessionId: string): string {
     return state.sessions[sessionId]?.text ?? '';
+  },
+  /** Something was deleted: there may be room now. */
+  tryAgainWithoutRoom(): void {
+    for (const [group, key] of [...withoutRoom.values()]) {
+      const { updatedAt: _at, ...draft } = state[group][key];
+      saveDraft(key, draft, group);
+    }
+  },
+  /** The browser had no room for it: a reload would lose it. */
+  hasNoRoom(sessionId: string): boolean {
+    return withoutRoom.has(roomKey('sessions', sessionId));
   },
   getQuotes(sessionId: string): readonly DraftQuote[] {
     return state.sessions[sessionId]?.quotes ?? EMPTY_QUOTES;
@@ -310,12 +441,17 @@ export const chatDraftsStore = {
         hasLiveQuote(state.sessions[sessionId]),
     );
   },
-  set(sessionId: string, text: string): void {
-    saveText('sessions', sessionId, text);
+  set(sessionId: string, text: string, conversationId?: string): void {
+    saveText('sessions', sessionId, text, conversationId);
   },
   getActivityDraft(apiBase: string, threadId: string): string {
     return (
       state.activitySessions[activityDraftKey(apiBase, threadId)]?.text ?? ''
+    );
+  },
+  activityDraftHasNoRoom(apiBase: string, threadId: string): boolean {
+    return withoutRoom.has(
+      roomKey('activitySessions', activityDraftKey(apiBase, threadId)),
     );
   },
   setActivityDraft(apiBase: string, threadId: string, text: string): void {
@@ -323,6 +459,14 @@ export const chatDraftsStore = {
   },
   clearActivityDraft(apiBase: string, threadId: string): void {
     this.setActivityDraft(apiBase, threadId, '');
+  },
+  /**
+   * Its chat was deleted here: the unsent text goes with it. No list of chats
+   * says that, nor a chat Station cannot find: it may only be out of reach.
+   */
+  clearChat(conversationId: string): void {
+    for (const [key, draft] of Object.entries(state.sessions))
+      if ([key, draft.conversationId].includes(conversationId)) saveDraft(key);
   },
   clear(sessionId: string): void {
     if (sessionId in state.sessions) saveDraft(sessionId);

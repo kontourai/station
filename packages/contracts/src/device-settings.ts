@@ -393,6 +393,7 @@ export interface DeviceSettings {
   chatDockHeight: number;
   chatDockWidth: number;
   chatInboxWidth: number;
+  chatMap: boolean;
   diffStyle: 'unified' | 'split';
   diffWrap: boolean;
   /**
@@ -962,6 +963,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: 300,
   }),
   defineDeviceSetting({
+    key: 'chatMap',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Chats map',
+    help: 'Open Chats as a map on this device.',
+    description: 'Last view chosen on the Chats page.',
+    defaultValue: false,
+  }),
+  defineDeviceSetting({
     key: 'diffStyle',
     scope: 'account',
     descriptor: { kind: 'enum', values: ['unified', 'split'] },
@@ -1489,6 +1499,7 @@ export const DIRECT_MANIPULATION_DEVICE_KEYS = [
   'chatDockHeight',
   'chatDockWidth',
   'chatInboxWidth',
+  'chatMap',
   'regionArrangement',
   'layoutPanels',
   'dockSlotPlacement',

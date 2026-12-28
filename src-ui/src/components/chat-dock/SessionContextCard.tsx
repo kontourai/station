@@ -55,7 +55,7 @@ import type { WorkStatusTone } from '../../views/home/work-status';
  * What the session context card shows. Every field is something the dock
  * already computes for its own chrome — the project and directory the
  * header's badge names, the git status behind its branch badge and the
- * Background tasks count — and every action opens a surface that already
+ * Agents count — and every action opens a surface that already
  * exists. The card adds
  * no read of its own except the pull request links, which share the one
  * cache entry Chat details and the Coding pull requests panel read, the
@@ -79,12 +79,8 @@ export interface SessionContextCardProps {
   /** The Active work Changed files panel; absent without a project. */
   onOpenChanges?: () => void;
   backgroundTasksRunning: number;
-  /**
-   * Finished background tasks still listed for the chat: with any, the line
-   * stays so a phone can open the finished list (#2510).
-   */
-  backgroundTasksFinished?: number;
-  backgroundTasksLimited?: boolean;
+  /** This chat's agents, including the ones with results still to read. */
+  agentsLabel?: string;
   onOpenBackgroundTasks?: () => void;
   conversationId: string | null;
   chatAgent?: { name: string; engine?: string };
@@ -519,9 +515,7 @@ export function SessionContextRows({
   workspace,
   gitStatus,
   onOpenChanges,
-  backgroundTasksRunning,
-  backgroundTasksFinished = 0,
-  backgroundTasksLimited,
+  agentsLabel,
   onOpenBackgroundTasks,
   conversationId,
   chatAgent,
@@ -585,15 +579,6 @@ export function SessionContextRows({
       ) : null}
     </Row>
   ) : null;
-  // "2 running · 3 finished", "3 finished", or nothing to say.
-  const tasksSummary =
-    [
-      backgroundTasksRunning > 0 &&
-        `${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`,
-      backgroundTasksFinished > 0 && `${backgroundTasksFinished} finished`,
-    ]
-      .filter(Boolean)
-      .join(' · ') || undefined;
   const setupRows = (
     <>
       {discardedRow ??
@@ -735,14 +720,14 @@ export function SessionContextRows({
       {/* Only while something runs, so it always opens something; the
           chat's state and pending messages are the list's and the message
           box's (owner, 2026-12-23). */}
-      {tasksSummary ? (
+      {agentsLabel ? (
         <Row
           label="Activity"
           onSelect={run(onOpenBackgroundTasks)}
-          actionHint="Open background tasks"
+          actionHint="Open agents"
         >
           <span className="session-context-card__secondary">
-            {`Background tasks — ${tasksSummary}`}
+            {`Agents — ${agentsLabel}`}
           </span>
         </Row>
       ) : null}
@@ -840,11 +825,11 @@ export function SessionContextRows({
           {/* Only while tasks run or are listed as finished, so it always
               opens something; the pending messages are the message box's
               (owner, 2026-12-23). */}
-          {tasksSummary && (
+          {agentsLabel && (
             <DetailsLine
               icon={<PlayGlyph />}
-              label="Background tasks"
-              value={tasksSummary}
+              label="Agents"
+              value={agentsLabel}
               onSelect={run(onOpenBackgroundTasks)}
             />
           )}
@@ -957,7 +942,7 @@ function DetailsLine({
     <button
       type="button"
       className="session-context-card__line"
-      // Read as one phrase ("Background tasks — 2 running"), not run together.
+      // Read as one phrase ("Agents — 2 running"), not run together.
       aria-label={value ? `${label} — ${value}` : undefined}
       onClick={onSelect}
     >

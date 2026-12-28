@@ -5,26 +5,23 @@ import {
   needsYou,
   needsYouKey,
 } from '@kontourai/station-contracts/attention';
-import { needsYouHere, unsentChat } from './unsent-here';
+import { needsYouHere, unsentChat, unsentOnlyHere } from './unsent-here';
 import type { UnsentMessage } from './unsent-messages';
-
-export interface NeedsYouOnThisDevice extends NeedsYou {
-  /** How many messages of this chat the device could not send. */
-  unsentOf(ids: Iterable<string | undefined>): number;
-}
 
 /**
  * All the answers of `needsYou` with this device's unsent messages in them, so
  * that a list of chats, its heading and the bell (`needsYouHere`) agree. A
  * chat with such a message needs the person and counts once, whatever else is
- * open in it. The messages of one chat are one request.
+ * open in it. The messages of one chat are one request, whether the Station
+ * could not deliver them or this device could not send them.
  */
 export function needsYouOnThisDevice(
   read: NeedsYouRead | undefined,
-  unsent: readonly UnsentMessage[],
-): NeedsYouOnThisDevice {
+  onDevice: readonly UnsentMessage[],
+): NeedsYou {
   const base = needsYou(read);
-  if (!unsent.length) return { ...base, unsentOf: () => 0 };
+  const unsent = unsentOnlyHere(onDevice, read?.items);
+  if (!unsent.length) return base;
   const counted = new Set(
     (read?.items ?? []).filter(isNeedsYouAttentionItem).map(needsYouKey),
   );
@@ -54,12 +51,16 @@ export function needsYouOnThisDevice(
     chats: base.chats + beside(unsent).size,
     requestsOf: (ids) => {
       const names = [...ids];
-      return base.requestsOf(names) + (of(names).length ? 1 : 0);
+      const more = of(names).length > 0 && base.notSentOf(names) === 0;
+      return base.requestsOf(names) + (more ? 1 : 0);
     },
     chatsOf: (ids) => {
       const names = [...ids];
       return base.chatsOf(names) + beside(of(names)).size;
     },
-    unsentOf: (ids) => of(ids).length,
+    notSentOf: (ids) => {
+      const names = [...ids];
+      return base.notSentOf(names) + of(names).length;
+    },
   };
 }

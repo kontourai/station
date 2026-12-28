@@ -191,6 +191,8 @@ const DELEGATION_RESULT_OUTPUT_MAX_CHARS = 8_000;
 const DELEGATION_RESULT_OUTPUT_MAX_EVENTS = 2_000;
 /** Failed or unconfirmed attempts before a row is settled `undeliverable`. */
 const DELEGATION_RESULT_MAX_ATTEMPTS = 5;
+/** How often a result asks again while nobody can say yet who it is for. */
+const ACCESS_RECHECK_MS = 60_000;
 /** Delays of the bounded re-checks after a refusal or failure. */
 const RETRY_DELAYS_MS = [2_000, 10_000, 30_000, 120_000] as const;
 /**
@@ -1916,6 +1918,11 @@ export interface DelegationResultDeliveryPorts {
   /** The recorded owner of a Session, read from its start record. */
   sessionOwnerId(threadId: string): string | undefined;
   /**
+   * Whether nobody can say yet that whoever the parent is for still has
+   * access. The result waits; a turn that runs may still be told.
+   */
+  accessWaits?(userId: string): boolean;
+  /**
    * The finished chat's title, Agent and engine, as `send_to_session` records
    * its sender's. Absent, a delivered turn's sender names only its Session.
    */
@@ -3499,6 +3506,11 @@ export class DelegationResultDelivery {
     this.inFlight.set(key, run);
   }
 
+  private isBusy(threadId: string): boolean {
+    return !evaluateSessionWait(this.foldPorts(), threadId, 'idle', 0)
+      .satisfied;
+  }
+
   private canDeliverRow(row: DelegationResultRow): boolean {
     if (row.transition !== 'settled') return true;
     const identity = readSettlementIdentity(row);
@@ -3568,6 +3580,12 @@ export class DelegationResultDelivery {
       if (row.fence === 'consumed') return store.release(row);
       if (!this.mayReadPullRequestWatch(owner)) return;
     }
+    if (
+      row.state === 'pending' &&
+      this.ports.accessWaits?.(owner.actor.userId) &&
+      !this.isBusy(this.ports.currentSessionId(owner.parentConversationId))
+    )
+      return this.scheduleRetry(row, 'access');
     let pinned: { branch: SessionDeliveryBranch; threadId: string } | undefined;
     if (row.state === 'pending') {
       if (!store.claim(row)) return;
@@ -3619,13 +3637,14 @@ export class DelegationResultDelivery {
     };
     const ports: SessionMessageDeliveryPorts = {
       prepareText: (text) => frameAgentMessage(sender, text),
-      isBusy: (thread) =>
-        !evaluateSessionWait(this.foldPorts(), thread, 'idle', 0).satisfied,
+      isBusy: (thread) => this.isBusy(thread),
       start: ({ text, clientTurnId }) => {
         if (
           this.ports.currentSessionId(owner.parentConversationId) !== threadId
         )
           throw new Error('The parent moved to another Session.');
+        if (this.ports.accessWaits?.(owner.actor.userId))
+          throw new Error('The owner has still to answer who this is for.');
         return this.ports.start({
           parentConversationId: owner.parentConversationId,
           threadId,
@@ -3820,11 +3839,12 @@ export class DelegationResultDelivery {
   /**
    * A bounded re-check. Waiting on a busy parent and recovering from refused
    * starts have separate budgets, so waits cannot use up the retries that
-   * take a failing row to `undeliverable`.
+   * take a failing row to `undeliverable`. Waiting for the owner's answer has
+   * no end but the answer.
    */
   private scheduleRetry(
     row: DelegationResultRow,
-    kind: 'busy' | 'failure',
+    kind: 'busy' | 'failure' | 'access',
   ): void {
     if (this.stopped) return;
     const delays = this.ports.retryDelaysMs ?? RETRY_DELAYS_MS;
@@ -3832,20 +3852,20 @@ export class DelegationResultDelivery {
     const attempt = (this.retries.get(key)?.attempt ?? 0) + 1;
     const previous = this.retries.get(key);
     if (previous) clearTimeout(previous.timer);
-    if (attempt > delays.length) {
+    if (kind !== 'access' && attempt > delays.length) {
       this.retries.delete(key);
       return;
     }
     const timer = setTimeout(
       () => this.redrivePending(row),
-      delays[attempt - 1],
+      kind === 'access' ? ACCESS_RECHECK_MS : delays[attempt - 1],
     );
     timer.unref?.();
     this.retries.set(key, { attempt, timer });
   }
 
   private clearRetry(row: DelegationResultRow): void {
-    for (const kind of ['busy', 'failure'] as const) {
+    for (const kind of ['busy', 'failure', 'access'] as const) {
       const key = `${kind}\u0000${rowKeyOf(row)}`;
       const retry = this.retries.get(key);
       if (retry) clearTimeout(retry.timer);

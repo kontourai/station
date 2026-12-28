@@ -125,7 +125,10 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
       data-narrow={narrow || undefined}
     >
       <div className="chats-split__list" hidden={!open}>
-        <ChatDockInboxPanel {...props} />
+        <ChatDockInboxPanel
+          {...props}
+          onMapCovered={open ? props.onMapCovered : undefined}
+        />
       </div>
       <div className="chats-split__footer">
         <Button

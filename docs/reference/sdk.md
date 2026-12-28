@@ -2082,10 +2082,9 @@ evicted at once. `setStationPersonGroup` resolves `{ person, revocations }`,
 where `revocations` is keyed by each device whose full access was reset.
 
 For a token marked `waiting`, the owner can use
-`useKeepStationPersonTokenMutation` with `{ principalId, tokenId }` or
-`useKeepWaitingAccessTokensMutation` with a list of token IDs. The latter
-skips tokens that stopped waiting. These decisions are also available to
-the Station app on the host with its original local grant.
+`useKeepStationPersonTokenMutation` with `{ principalId, tokenId }`, one token
+at a time; nothing keeps several with one answer. This decision is also
+available to the Station app on the host with its original local grant.
 
 The group, mint and revoke writes explicitly reject HTTP 202 `step_up_required` with
 `StationStepUpRequiredError` (a `StationAccessError` with `status: 202` and
@@ -2774,7 +2773,10 @@ passes its owning connection's `apiBase` and `requestScope`; without them
 the host's configured Station is used. `useRemoteSessionsQuery` lists these rows.
 A rejected inventory read carries its HTTP status as a `StationHttpError`.
 A successful inventory can have zero remote sessions and can identify individual
-unavailable environments.
+unavailable environments. Only a timeout or refused connection sets
+`offline: true` on an `unavailable` entry. An HTTP refusal, an invalid answer,
+or an older host omits the flag. A missing or rejected credential goes under
+`authenticationRequired`. Discard earlier rows when access is uncertain.
 This Station relays the remote's bounded `window-v1` read over the
 environment's tunnel and peer bearer, and labels the page with its own
 `environmentName`. `readRemoteSessionHistoryCapability(apiBase)` reports the
@@ -8700,8 +8702,9 @@ options stale. A 409 means the operator must review a fresh entry.
 
 Task-room follow-up handles optionally include `taskRoomReplyDelivery: 'posted' |
 'unpublished'`. An unpublished reply can still have an acknowledged provider turn.
-Keep the human draft visible and inspect the full run before resending; the field
-does not grant retry or execution authority.
+Keep the human draft visible. Send exactly the same input again, with the same
+`operationId`, to have it posted: no second turn starts. A new `operationId` is a
+new reply; the field does not grant authority for one.
 
 ### Queued foreground retries
 

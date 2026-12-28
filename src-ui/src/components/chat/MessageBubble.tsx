@@ -457,17 +457,17 @@ function MessageBubbleComponent({
     deliveryState !== 'delivered'
       ? deliveryState
       : undefined;
-  // Discard of a not-sent message runs from the bubble's ⋯ menu; its result
-  // is reported on the bubble's delivery line.
+  // Edit of a not-sent message runs from the bubble's ⋯ menu; its result is
+  // reported on the bubble's delivery line, where Send now and Discard are.
   const [deliveryNotice, setDeliveryNotice] = useState<DeliveryNotice | null>(
     null,
   );
-  const discardUnsent =
-    undelivered === 'not-sent' && msg.clientId && deliveryPort.discard
+  const editUnsent =
+    undelivered === 'not-sent' && msg.clientId && deliveryPort.edit
       ? () => {
           setDeliveryNotice(null);
           void deliveryPort
-            .discard?.('not-sent')
+            .edit?.()
             .then((text) => {
               if (text) setDeliveryNotice({ text, error: false });
             })
@@ -860,9 +860,12 @@ function MessageBubbleComponent({
   // would draw a ⋯ that opens an empty menu.
   // The text actions need text; adding the input to a Task does not (an
   // image-only message is still an input a Task can hold).
-  // #4406: a message that did not send is discarded or kept, not re-sent.
+  // #4406: a message that did not send is edited or discarded, not re-sent.
   const editAndResend =
-    msg.role === 'user' && resendSource && onResendFromMessage && !discardUnsent
+    msg.role === 'user' &&
+    resendSource &&
+    onResendFromMessage &&
+    undelivered !== 'not-sent'
       ? () => onResendFromMessage({ ...resendSource, mode: 'edit' })
       : undefined;
   const canRestore = Boolean(
@@ -896,7 +899,9 @@ function MessageBubbleComponent({
               msg.turnId &&
               !(isMobile && !chatWorkspace),
           ),
-          editAndResend: Boolean(textContent && resendSource && !discardUnsent),
+          editAndResend: Boolean(
+            textContent && resendSource && undelivered !== 'not-sent',
+          ),
           fork: Boolean(textContent && userForkSource),
         }
       : undefined;
@@ -905,7 +910,7 @@ function MessageBubbleComponent({
       ((userForkSource && onForkFromTurn) ||
         onNewChatFromMessage ||
         editAndResend ||
-        discardUnsent),
+        editUnsent),
   );
   const userMessageMenu =
     msg.role === 'user' &&
@@ -927,7 +932,7 @@ function MessageBubbleComponent({
               ? () => onNewChatFromMessage(textContent)
               : undefined,
           onEditAndResend: textContent ? editAndResend : undefined,
-          onDiscardUnsent: textContent ? discardUnsent : undefined,
+          onEditUnsent: textContent ? editUnsent : undefined,
           onRewindToHere: rewindToHere,
           redesigned: Boolean(openChatDetails),
           restorePoint,

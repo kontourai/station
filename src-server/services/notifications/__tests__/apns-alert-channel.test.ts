@@ -67,7 +67,6 @@ interface AppleCall {
 function approval(overrides: Partial<Notification> = {}): Notification {
   return {
     id: 'n-approval',
-    // An attention notification the Live Activity card does not announce.
     source: 'device-pairing',
     category: 'pairing-request',
     title: SECRET_TITLE,
@@ -470,17 +469,10 @@ describe('ApnsAlertChannel through the delivery router and the real gateway', ()
     'turn-stopped',
     'turn-failed',
   ])(
-    'an orchestration %s is left to the Live Activity card: no alert push',
+    'an orchestration %s goes out as an alert push, whatever its Live Activity shows',
     async (category) => {
       const h = await harness();
-      h.eventBus.emit(
-        SERVER_EVENTS.NOTIFICATION_DELIVERED,
-        orchestration(category) as never,
-      );
-      await settle();
-      expect(h.stationFetch).not.toHaveBeenCalled();
-      // The same notification in any other category does go out.
-      await h.emit(approval({ id: 'n-other' }), 1);
+      await h.emit(orchestration(category), 1);
       expect(h.appleCalls).toHaveLength(1);
     },
   );
@@ -501,8 +493,6 @@ describe('ApnsAlertChannel through the delivery router and the real gateway', ()
       },
     });
 
-  // Each record below differs from a card-alerted one in one clause of
-  // `isCardAlerted`, so dropping that clause silences a real alert here.
   test.each([
     ['a plain registry approval (not on the card)', registryApproval()],
     [
@@ -559,24 +549,6 @@ describe('ApnsAlertChannel through the delivery router and the real gateway', ()
     expect(JSON.parse(h.appleCalls[0]?.body ?? '{}').aps.alert).toEqual(
       APNS_ALERT_TEXT.attention,
     );
-  });
-
-  test('the registry twin of a Station-agent approval is left to the card (#2589)', async () => {
-    const h = await harness();
-    // What approval-inbox.ts writes for a relayed /chat turn's approval.
-    h.eventBus.emit(
-      SERVER_EVENTS.NOTIFICATION_DELIVERED,
-      registryApproval({
-        conversationId: 's1',
-        sessionId: 's1',
-        orchestrationThreadId: 's1',
-        onActivityCard: true,
-      }) as never,
-    );
-    await settle();
-    expect(h.stationFetch).not.toHaveBeenCalled();
-    await h.emit(approval({ id: 'n-other' }), 1);
-    expect(h.appleCalls).toHaveLength(1);
   });
 
   test('a failure notification uses the failed text; a done one is quiet; info is not carried', async () => {

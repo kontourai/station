@@ -6,7 +6,7 @@ import { type RefObject, useEffect, useState } from 'react';
  * controls the line leaves out are there before the next Tab. A press on one
  * of the line's own pickers does not open it: that would move the picker from
  * under the finger. It closes when focus has left it, but not while one of its
- * menus, which stand outside it, is open.
+ * menus, which stand outside it, is open. The second value opens it.
  */
 export function useRestingLine(
   root: RefObject<HTMLElement | null>,
@@ -42,5 +42,5 @@ export function useRestingLine(
       document.removeEventListener('pointerup', check);
     };
   }, [enabled, menuOpen, root]);
-  return enabled && open;
+  return [enabled && open, () => setOpen(true)] as const;
 }

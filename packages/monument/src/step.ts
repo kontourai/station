@@ -749,6 +749,8 @@ function dispatch(
       return { kind: 'entries', entries: tx.inbox.listInbox(command.inboxId) };
     case 'inbox.listOpen':
       return { kind: 'entries', entries: tx.inbox.listOpen() };
+    case 'inbox.listRefused':
+      return { kind: 'entries', entries: tx.inbox.listRefused() };
     case 'inbox.forget':
       return {
         kind: 'applied',
@@ -804,6 +806,7 @@ export const KERNEL_COMMAND_READ_ONLY: Readonly<
   'inbox.read': true,
   'inbox.list': true,
   'inbox.listOpen': true,
+  'inbox.listRefused': true,
   'inbox.forget': false,
   'inbox.resolveUnconfirmed': false,
 });

@@ -55,7 +55,7 @@ const LABELS: Record<ExceptionState, { text: string; title: string }> = {
   'waiting-behind-unsent': {
     text: 'Waits for the unsent message above',
     title:
-      "An earlier message wasn't sent. This one goes after you retry or discard that one.",
+      "An earlier message wasn't sent. This one goes after you send or discard that one.",
   },
   'waiting-for-station': {
     text: 'Waits for its own Station',
@@ -68,11 +68,11 @@ const LABELS: Record<ExceptionState, { text: string; title: string }> = {
   },
   'held-for-send': {
     text: 'Queued. Send when ready.',
-    title: 'Kept on this device. Sent only when you choose Send.',
+    title: 'Kept on this device. Sent only when you choose Send now.',
   },
   'not-sent': {
     text: 'Not sent',
-    title: "Station didn't take it. Retry can't send it twice.",
+    title: "Station didn't take it. Send now can't send it twice.",
   },
   unconfirmed: {
     text: MAY_HAVE_REACHED_LABEL,
@@ -109,7 +109,7 @@ export function MessageDeliveryNote({
 }: {
   port: DeliveryPort;
   state: MessageDeliveryState;
-  /** A result from an action the bubble's own menu ran (Discard). */
+  /** A result from an action the bubble's own menu ran (Edit). */
   notice?: DeliveryNotice | null;
   variant?: 'bubble' | 'inline';
   autoCheck?: boolean;
@@ -197,6 +197,16 @@ export function MessageDeliveryNote({
       LABELS[state].text
     ) : null;
 
+  const discard = (action: NonNullable<DeliveryPort['discard']>) => (
+    <Button
+      variant="ghost"
+      size="sm"
+      disabled={busy}
+      onClick={() => void run(() => action('not-sent'))}
+    >
+      Discard
+    </Button>
+  );
   const more: OverflowAction[] = [
     ...(port.edit
       ? [
@@ -296,9 +306,8 @@ export function MessageDeliveryNote({
             {state === 'not-sent' ? (
               <span className="message-delivery__actions">
                 {port.canRetry !== false && port.retry && (
-                  <button
-                    type="button"
-                    className="message-delivery__action"
+                  <Button
+                    size="sm"
                     disabled={busy}
                     onClick={() =>
                       void run(async () => {
@@ -307,38 +316,28 @@ export function MessageDeliveryNote({
                       })
                     }
                   >
-                    Retry
-                  </button>
+                    Send now
+                  </Button>
                 )}
-                {port.edit && (
-                  <button
-                    type="button"
-                    className="message-delivery__action"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(async () => {
-                        return port.edit?.();
-                      })
-                    }
-                  >
-                    Edit
-                  </button>
-                )}
+                {port.discard && discard(port.discard)}
               </span>
             ) : (state === 'held-on-device' || state === 'held-for-send') &&
               port.release ? (
-              <Button
-                size="sm"
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    await port.release?.();
-                    return null;
-                  })
-                }
-              >
-                Send
-              </Button>
+              <span className="message-delivery__actions">
+                <Button
+                  size="sm"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      await port.release?.();
+                      return null;
+                    })
+                  }
+                >
+                  Send now
+                </Button>
+                {port.discard && discard(port.discard)}
+              </span>
             ) : state === 'unconfirmed' || state === 'awaiting-confirmation' ? (
               <span className="message-delivery__actions">
                 {/* While Station still looks by itself there is nothing to

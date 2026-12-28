@@ -16,9 +16,7 @@
  * That line is one row of compact pickers: the Station and the workspace
  * choice are the same bare picker with the same caret, and the folder is
  * plain words in their size and ink. The workspace choice used to be a
- * bordered pill in a phone field's 16px beside 13px text. Its select keeps
- * that size, which is what stops a phone zooming the page on focus, and is
- * see-through over the picker's own words.
+ * bordered pill. The button now opens a menu with the current choice marked.
  *
  * The real StartComposer and stylesheets in Chromium, in the dock draft's
  * frame. 525px is a large phone's CSS width.
@@ -461,7 +459,7 @@ for (const theme of ['dark', 'light'] as const)
         expect(found, selector).not.toBeNull();
         return found!;
       };
-      const workspace = page.getByRole('combobox', { name: 'Workspace' });
+      const workspace = page.getByRole('button', { name: /^Workspace,/ });
       for (const width of [360, 390, 525, 1440]) {
         const at = `${width}px ${theme}`;
         await page.setViewportSize({ width, height: 844 });
@@ -522,7 +520,10 @@ for (const theme of ['dark', 'light'] as const)
           const items = [...location.children].map((item) => {
             const style = getComputedStyle(item);
             const box = item.getBoundingClientRect();
-            const words = item.querySelector('span') ?? item;
+            const words =
+              item.querySelector('span span') ??
+              item.querySelector('span') ??
+              item;
             const caret = item.querySelector('.choice-caret');
             const text = document.createRange();
             text.selectNodeContents(words);
@@ -544,28 +545,22 @@ for (const theme of ['dark', 'light'] as const)
                 : null,
             };
           });
-          const select = location.querySelector('select')!;
-          const picker = select
-            .closest('.start-composer__workspace')!
-            .getBoundingClientRect();
-          const control = select.getBoundingClientRect();
+          const button = location.querySelector(
+            'button.start-composer__workspace',
+          )!;
+          const picker = button.getBoundingClientRect();
           return {
             items,
             fieldEdge: edge(field),
             bottom: location.getBoundingClientRect().bottom,
-            select: {
-              fontSize: Number.parseFloat(getComputedStyle(select).fontSize),
-              fills:
-                Math.abs(control.width - picker.width) <= 2 &&
-                Math.abs(control.height - picker.height) <= 2,
-              // A press on the picker's words reaches the control.
-              pressed: select.contains(
+            pressed: [2, picker.width / 2, picker.width - 2].every((x) =>
+              button.contains(
                 document.elementFromPoint(
-                  picker.left + picker.width / 2,
+                  picker.left + x,
                   picker.top + picker.height / 2,
                 ),
               ),
-            },
+            ),
           };
         });
         const [station, ...rest] = row.items;
@@ -614,12 +609,8 @@ for (const theme of ['dark', 'light'] as const)
         expect(right(found.folder), at).toBeLessThanOrEqual(
           right(found.location) + 0.5,
         );
-        // The select is the whole picker, and on a phone it keeps the size
-        // that does not zoom the page when it takes focus.
-        expect(row.select.fills, at).toBe(true);
-        expect(row.select.pressed, at).toBe(true);
-        if (width < 1440)
-          expect(row.select.fontSize, at).toBeGreaterThanOrEqual(16);
+        // The words, caret and both edges of the picker take the press.
+        expect(row.pressed, at).toBe(true);
 
         // Nothing overlaps or leaves the composer, and the page does not
         // scroll sideways.
@@ -668,7 +659,12 @@ for (const theme of ['dark', 'light'] as const)
       await page.setViewportSize({ width: 390, height: 844 });
       const folder = page.getByText('kontourai/station', { exact: true });
       await folder.waitFor();
-      await workspace.selectOption({ label: 'Separate copy' });
+      await workspace.press('ArrowDown');
+      await page
+        .getByRole('menuitemradio', { name: 'The folder', checked: true })
+        .waitFor();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Enter');
       await folder.waitFor({ state: 'detached' });
       // The picker's words follow the choice.
       expect(
@@ -683,7 +679,7 @@ for (const theme of ['dark', 'light'] as const)
         if (await workspace.evaluate((element) => element.matches(':focus')))
           break;
       }
-      // The select is see-through, so the picker draws its ring.
+      // The workspace button draws the same ring as the neighbouring picker.
       const ring = await workspace.evaluate((element) => {
         const style = getComputedStyle(
           element.closest('.start-composer__workspace')!,
@@ -705,6 +701,18 @@ for (const theme of ['dark', 'light'] as const)
       ).toBe('none');
       await workspace.focus();
       await page.screenshot({ path: `${OUT}/390-${theme}-worktree-focus.png` });
+
+      await workspace.click();
+      await page
+        .getByRole('menuitemradio', { name: 'Separate copy', checked: true })
+        .waitFor();
+      await page.keyboard.press('Escape');
+      await page
+        .getByRole('menuitemradio', { name: 'Separate copy' })
+        .waitFor({ state: 'detached' });
+      expect(
+        await workspace.evaluate((button) => button === document.activeElement),
+      ).toBe(true);
 
       // Why there is no separate copy is read whole, however narrow.
       const noCopies = 'Separate copies don’t work with jj yet.';

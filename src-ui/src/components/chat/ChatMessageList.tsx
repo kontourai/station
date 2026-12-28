@@ -1541,7 +1541,14 @@ function ChatMessageListComponent({
     const encoded = transcriptRevealHash.match(/^#station-message=(.+)$/)?.[1];
     if (!encoded) return undefined;
     try {
-      return `${activeSession.id}:message:${decodeURIComponent(encoded)}`;
+      const id = decodeURIComponent(encoded);
+      if (id.startsWith('turn-input:')) {
+        const turnId = id.slice('turn-input:'.length);
+        return transcriptRows.find(
+          (row) => row.kind === 'message:user' && row.message.turnId === turnId,
+        )?.id;
+      }
+      return `${activeSession.id}:message:${id}`;
     } catch {
       return undefined;
     }

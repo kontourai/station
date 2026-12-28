@@ -103,6 +103,10 @@ pub const HOME_RESET_MARKER: &str = "STATION_HOME_RESET_REQUIRED";
 /// home until a person chooses which data to use. Retrying cannot.
 pub const HOME_UPDATE_MARKER: &str = "STATION_HOME_UPDATE_UNFINISHED";
 
+/// The folder with the keys belongs to another Windows account, and this one
+/// may not change that. The rest of the line says which folder and what to do.
+pub const HOME_NOT_YOURS_LINE_PREFIX: &str = "STATION_HOME_NOT_YOURS: ";
+
 /// The server refuses to start under a managed policy it cannot enforce
 /// (`MANAGED_POLICY_INVALID_MARKER` in the contracts package). Only an
 /// administrator can change the policy, so retrying cannot repair it either.
@@ -127,6 +131,12 @@ pub fn fail_closed_message(detail: Option<&str>) -> Option<String> {
              administrator to fix or remove the policy named in the error log."
                 .to_string(),
         );
+    }
+    if let Some(says) = detail
+        .lines()
+        .find_map(|line| line.strip_prefix(HOME_NOT_YOURS_LINE_PREFIX))
+    {
+        return Some(says.trim().to_string());
     }
     if detail.contains(HOME_UPDATE_MARKER) {
         return Some(
@@ -397,6 +407,23 @@ mod tests {
         assert!(next.fail_closed);
         assert!(!next.message.contains(HOME_UPDATE_MARKER));
         assert!(next.message.contains("choose which data to use"));
+    }
+
+    #[test]
+    fn a_folder_of_another_account_fails_without_retrying_and_says_what_to_do() {
+        let says = "Station can't protect your keys in D:\\s\\security. Run: takeown";
+        let detail = format!("starting\nSTATION_HOME_NOT_YOURS: {says}\nmore");
+        let (next, effect) = transition(
+            &at(ServerPhase::Starting, 0),
+            &SupervisorInput::Exited {
+                code: Some(78),
+                detail: Some(detail),
+            },
+        );
+        assert_eq!(next.phase, ServerPhase::Failed);
+        assert_eq!(effect, vec![SupervisorEffect::None]);
+        assert!(next.fail_closed);
+        assert_eq!(next.message, says);
     }
 
     #[test]

@@ -119,7 +119,7 @@ Message action rows reserve their layout space. Hover and keyboard focus may
 reveal controls, but must not change bubble size or the position of later messages.
 **Details** (the header's Details control or ⌘I, in every layout, with or
 without Chat workspace) opens short: what runs the chat, one line each for
-background tasks, origin and Chat inventory, then Setup, Usage and Work folded,
+Agents, origin and Chat inventory, then Setup, Usage and Work folded,
 each with its main figure on its line. A folded figure reads only once Details
 is open and reuses its section's own query. Work shows recorded outputs and observed file changes for a chat
 on this Station; a chat on another Station keeps its work there. The separate
@@ -350,17 +350,69 @@ folder. It opens on the Project's effective default.
 The location line is one row of compact pickers: the Station and the workspace
 choice are the same bare picker (`.choice-trigger` and its caret) and the
 folder is plain words, in one size, weight, ink and baseline, each line
-starting on the box's own text edge. The workspace choice is a select named
-**Workspace** that fills its picker and is see-through, so the picker shows
-the compact words while the select keeps a phone's 16px field size and
-focusing it does not zoom the page. A 390px phone keeps the two choices on one
+starting on the box's own text edge. The **Workspace** button names the current choice.
+Its menu marks the selected option and explains why a separate copy is
+unavailable when the Project cannot support one. Enter, Space or an arrow key
+opens the menu. A 390px phone keeps the two choices on one
 line; at 360px the Station takes a line and the workspace choice shares the
 next with the folder.
+
+Enter or Start counts from the moment the box is there. While Station is away
+or still reads its Agents, models or Projects, the press is kept with the
+message ([useKeptStart](../../src-ui/src/components/chat-start/useKeptStart.ts))
+and carried out once, as soon as it can be:
+
+- The button says Starting…. After a second it is a greyed **Start** of its
+  usual width, and the box's last line says **Starts when Station is ready**,
+  with **Cancel**, in place of where the chat runs. A device without a network
+  says that it is the one offline. Nothing on the page moves. A read that fails
+  meanwhile is made again.
+- Another text, a press on any other choice in the box, Cancel or another
+  Station ends the wait. The message stays an ordinary draft.
+- If it turns out that this cannot start, the box says so. It starts only with
+  the Agent the box named at the press: is that one gone or signed out, the box
+  says which, and no other Agent gets the message. After ten minutes by
+  the clock, or a reload, it says **Not started. Your message is kept.** with
+  **Start now**. Files do not outlive a reload, so the box first names the ones
+  that are gone; **Start without it** goes on without them. Each window starts
+  only its own message: another one takes a message over only when no window
+  answers for it any more.
+- Leaving the page does not end the wait. The chat then starts in the
+  background ([WaitingStarts](../../src-ui/src/components/home/WaitingStarts.tsx)):
+  it appears in the list and a notice names it, and the page, the dock and the
+  open chat stay as they are. The same holds when another chat was opened over
+  Home meanwhile. Back on the page before that, the box still waits, with
+  Cancel. If it could not start, a notice leads back to the message.
+
+What is typed on Home, on a Project's page or in New chat survives a reload, a
+crash and an update of Station
+([useKeptText](../../src-ui/src/hooks/useKeptText.ts)). It is simply there again,
+with its Project, Agent, model and permission, for the same person on the same
+Station only ([textOwner](../../src-ui/src/lib/text-owner.ts)). Each Project's page and each tab has its own text. New
+chat finds one written for no Project on a Project's page, too, and starts it
+without a Project. A tab that is
+loaded again gets its own back. Any other window gets only the last text written
+in that place, within a day and only once no open window has it; older ones never
+follow it. The text goes when the chat has started or it is deleted, and in any
+case after a week. Files do not outlive the page: the
+box names the ones that are gone, and does not start without them unasked. A
+permission that is not allowed any more falls back to the usual approvals, and
+the box says so. Without a confirmed sign-in nothing is written down.
+
+No saved text is shortened: not here, not in a chat's own message box, not in
+**Saved drafts**. If the device's storage has no room for one, the box says that a
+reload would lose it, and every other saved text stays as it was. It leads to
+**Saved drafts**, where each one can be deleted; then the text is stored by itself.
+
+Unsent texts in chats and saved drafts belong to the person who wrote them, too.
+An unsent text goes with its chat when that is deleted on this device. A chat that
+is merely not listed or not found keeps it: it may only be out of reach.
 
 What is typed between Start and the new chat's message box goes into that box
 ([typing-ahead](../../src-ui/src/lib/typing-ahead.ts)): an unseen field holds the
 focus meanwhile, so a phone's keyboard stays open. If the chat does not start,
-the text returns behind the message in the start composer.
+the text returns behind the message in the start composer. So it does after a
+second of waiting, which makes the message an ordinary draft again.
 
 The start box, the reply composer's capsule and the Project Room composer's
 frame are one composer frame. Its border, corner radius (`--radius-xl`, which
@@ -586,15 +638,9 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   else the chat composer. After Start the new chat's composer takes focus and
   regains it across its loading disables until the chat is writable, unless
   the person moves focus or clicks away (a window switch does not count).
-- **Start on Home or a Project during an outage**: nothing starts. The text
-  stays in the field, and the box's last line says so in place of where the
-  chat runs: **Station is offline. Your message is kept.**, or **You're offline.
-  Your message is kept.** without a network. **Try again** asks for the Station
-  once more and starts the message if it answers; a second failure says how
-  often it was tried. A Station that returns by itself only changes the line to
-  **Connected again. You can press Start.** Typing puts it away. Nothing else
-  on the page moves
-  ([useKeptStart](../../src-ui/src/components/home/useKeptStart.ts)). A message
+- **Start on Home or a Project during an outage**: the message stays in its
+  field and starts by itself once the Station is back, as any Start pressed
+  before Station is ready does (above). A message
   sent in an open chat waits there as **Sends when connected**.
 
 The Project page opens on Overview and keeps its shared Project Room separate
@@ -1483,8 +1529,9 @@ announces the received fact. Exceptions keep one short line with their action,
 folded open in place (grid rows `0fr` to `1fr`, so neighbours do not jump):
 "Sends when connected", "No answer yet. Resends only if it never arrived.",
 "Waits for the unsent message above", "Waits for its own Station", "Queued.
-Sends after this reply.", "Not sent" with Retry and Edit (Discard is in the
-bubble's ⋯ menu), "May have reached the agent" with Check if it arrived, and
+Sends after this reply.", "Not sent" with Send now and Discard (Edit is in
+the bubble's ⋯ menu; no Send now where Station's reason says it can't help),
+"May have reached the agent" with Check if it arrived, and
 "Not confirmed" for this window's send with no answer. While Station still
 tries or looks by itself, the line has no button: copy, edit and Discard… are in
 its ⋯ menu, and nothing else in the chat repeats the line. The outline stays solid
@@ -1631,8 +1678,8 @@ and 3 tools running"), even before Station's own count catches up; only a single
 task is named. Each running task appears once in the transcript: work the
 transcript already shows (a subagent card, a call in a tool batch) is counted
 "above" ("9 agents above · 3 tools running"), and the strip's card lists only
-the rest, each with a kind glyph and the activity line the Agents pane
-shows (latest tool, progress, elapsed time), ticking live.
+the rest, each with a kind glyph, latest tool, progress and elapsed time.
+The Agents panel shows only the chat’s agents.
 With everything shown above, no list renders.
 A chat that recorded a local failure (a send refused during a restart, an
 earlier session's error) still reads Running in the inbox and header while the
@@ -1704,12 +1751,17 @@ While a turn or its background work is running, its status leads the composer.
 Expand the activity pill to see armed check-backs and their Cancel controls.
 Reported running subagents show their engine's mark in the pill, one per
 engine, beside the count. In the dock the pill opens the chat's Agents list
-(the Agents pane, or its phone sheet; see placement.md's One Agents list
-amendment), where each subagent shows its own model and elapsed time and opens
+(the Agents pane or its phone sheet, described in the chat-scoped
+Agents amendment in placement.md), where each subagent shows its own model and elapsed time and opens
 in the same dock. A host with no Agents list keeps the pill's own activity
 details, centered above the status pill. A writable child uses the regular message editor, Send arrow,
 Return-key preference and run identity control. Sending addresses the current
 child turn. A child that advertises image steering shows the usual paperclip for images and screenshots. The text-only child composer omits it. The child’s reported model is available in Agent & model.
+A sub-agent without a writable turn shows **Open parent**. When a Codex
+child cannot take instructions, **Ask through parent** uses the verified
+parent chat's regular send and queue path. The address stays visible in the
+request and the parent's own draft and files remain intact. A delegated chat
+opens with its own conversation controls when available.
 Once work finishes, the pill shows **Waiting** and the earliest armed check-back
 time. Approval requests keep their own actions.
 The shared work-status selector keeps a settled conversation with an armed
@@ -2623,7 +2675,7 @@ new chats after navigation guards admit the route. It preserves the active
 chat and its original project. Opening an existing conversation also preserves
 this default. Project choice belongs to the start composer. All dock
 headers omit the future-chat Project control; the conversation's own project
-remains in its session context card's Workspace row.
+stands on Details' folder line.
 
 **New Task** opens the shared start composer inside the chat dock, focused, with a compact, removable **Shaping a Task** chip and **Describe the idea…** placeholder. The existing Project and Agent chips retain their normal defaults; the global entry uses the same Project chip. The chat retains shaping mode across clarification turns and reloads, sending the instructions as model context on each turn until acceptance or mode removal. The dock is titled **New Task** with a **Shape a Task** heading; on phones it covers the page composer.
 
@@ -2656,7 +2708,7 @@ picker offers **Make this a Task** even with an empty Task catalog.
 
 The Chats list is the one place that lists saved chats; the separate list
 behind **Browse all conversations** was removed on 2026-12-23. **History** opens the current conversation's
-read-only timeline. Chat actions also keeps background tasks, connection
+read-only timeline. Chat actions also keeps Agents, connection
 management where needed, and Details. Its geometry action is **Full screen**
 or **Exit full screen**; the open phone bar also shows the same switch as a
 44px **Full screen chat** / **Restore chat size** control (#4391). Restore

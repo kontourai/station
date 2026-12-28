@@ -747,15 +747,14 @@
   gap: var(--k-space-1) var(--k-space-2);
   padding-top: var(--k-space-1);
 }
-/* The states that need the user name themselves in their tone as well as in
-   words (AA on the page background in both themes). */
+/* Only what was not sent is said in red; what may have arrived, or goes by
+   itself, stays quiet. */
 .message-delivery__label:is(
   [data-tone="unconfirmed"],
   [data-tone="unanswered"],
   [data-tone="awaiting-confirmation"]
 ) {
-  color: var(--k-caution);
-  font-weight: 500;
+  color: var(--k-text-muted);
 }
 .message-delivery__label[data-tone="not-sent"] {
   color: var(--st-danger-ink);
@@ -2441,9 +2440,6 @@
   border: var(--k-border-thin) solid transparent;
   font: inherit;
   overflow-wrap: anywhere;
-}
-.message-details__menu > .turn-footer__overflow-item--danger {
-  color: var(--st-danger-ink);
 }
 
 /* Tools lead; setup and Send share the trailing edge without wrapping. */

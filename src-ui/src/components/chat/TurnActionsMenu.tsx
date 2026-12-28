@@ -622,10 +622,10 @@ export interface UserMessageActionsMenuProps {
    */
   onEditAndResend?: () => void;
   /**
-   * The message was not sent: its Discard lives here, beside the bubble's
-   * other actions, rather than in a second overflow on the bubble.
+   * The message was not sent: its Edit lives here, beside the bubble's other
+   * actions. "Send now" and "Discard" stand at the message itself.
    */
-  onDiscardUnsent?: () => void;
+  onEditUnsent?: () => void;
   /**
    * Rewind the live engine's context to before this message
    * (`SessionRewind`). Present only where the session's engine declares an
@@ -663,7 +663,7 @@ export function UserMessageActionsMenu({
   onForkFromTurn,
   onNewChatFromMessage,
   onEditAndResend,
-  onDiscardUnsent,
+  onEditUnsent,
   onRewindToHere,
   taskTarget,
   inline = false,
@@ -693,7 +693,7 @@ export function UserMessageActionsMenu({
     (canFork ? 1 : 0) +
     (newChatFromMessage ? 1 : 0) +
     (onRewindToHere ? 1 : 0) +
-    (onDiscardUnsent ? 1 : 0) +
+    (onEditUnsent ? 1 : 0) +
     Number(Boolean(restorePoint)) +
     Number(Boolean(onCopyText)) +
     (withheld
@@ -729,17 +729,12 @@ export function UserMessageActionsMenu({
   // focus); inline in the phone's sheet they are plain buttons in a group,
   // since nothing there gives them menu keyboard behaviour.
   const rows = (close: () => void, itemRole?: 'menuitem') => {
-    const item = (label: string, onSelect: () => void, className?: string) => (
-      <button
-        type="button"
-        role={itemRole}
-        className={className}
-        onClick={onSelect}
-      >
+    const item = (label: string, onSelect: () => void) => (
+      <button type="button" role={itemRole} onClick={onSelect}>
         {label}
       </button>
     );
-    if (redesigned && onDiscardUnsent)
+    if (redesigned && onEditUnsent)
       return (
         <>
           {onCopyText &&
@@ -747,14 +742,11 @@ export function UserMessageActionsMenu({
               close();
               onCopyText();
             })}
-          {item(
-            'Discard unsent message',
-            () => {
-              close();
-              onDiscardUnsent();
-            },
-            'turn-footer__overflow-item--danger',
-          )}
+          {item('Edit', () => {
+            close();
+            closeSheet();
+            onEditUnsent();
+          })}
         </>
       );
     return (
@@ -854,15 +846,12 @@ export function UserMessageActionsMenu({
             close();
             onCopyText();
           })}
-        {onDiscardUnsent &&
-          item(
-            'Discard unsent message',
-            () => {
-              close();
-              onDiscardUnsent();
-            },
-            'turn-footer__overflow-item--danger',
-          )}
+        {onEditUnsent &&
+          item('Edit', () => {
+            close();
+            closeSheet();
+            onEditUnsent();
+          })}
       </>
     );
   };

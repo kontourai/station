@@ -368,6 +368,11 @@ function createStationOwner(home: string) {
         }),
       );
     },
+    /** Whether taking this turn up again goes on with its work, not only ends it. */
+    goesOn(conversationId: string, turnId: string): boolean {
+      const turn = this.read(conversationId, turnId)?.turn;
+      return turn?.state === 'running' && !turn.cancelRequested;
+    },
     readFrame(conversationId: string, turnId: string, id: string) {
       if (!existsSync(path)) return undefined;
       return withJournal(({ database }) =>

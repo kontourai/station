@@ -185,7 +185,7 @@ test('peer Discard retires its exact saved row', async () => {
   await expectDecoys();
 });
 
-test('peer unsent Dismiss removes the matching durable copy as well as the local record', async () => {
+test('peer unsent Discard removes the matching durable copy as well as the local record', async () => {
   const messages = [
     { id: 'one', content: 'refused peer text', reason: 'Refused', at: 1 },
   ];
@@ -194,7 +194,7 @@ test('peer unsent Dismiss removes the matching durable copy as well as the local
   fireEvent.click(
     within(screen.getByRole('region', { name: 'Unsent messages' })).getByRole(
       'button',
-      { name: 'Dismiss unsent message' },
+      { name: 'Discard unsent message' },
     ),
   );
   await waitFor(async () =>
@@ -204,7 +204,7 @@ test('peer unsent Dismiss removes the matching durable copy as well as the local
   await expectDecoys();
 });
 
-test('a retired peer lease cannot discard a saved turn or dismiss its unsent record', async () => {
+test('a retired peer lease cannot discard a saved turn or its unsent record', async () => {
   const messages = [
     { id: 'one', content: 'refused peer text', reason: 'Refused', at: 1 },
   ];
@@ -225,7 +225,7 @@ test('a retired peer lease cannot discard a saved turn or dismiss its unsent rec
   );
   choose('Discard');
   fireEvent.click(
-    screen.getByRole('button', { name: 'Dismiss unsent message' }),
+    screen.getByRole('button', { name: 'Discard unsent message' }),
   );
   await waitFor(() => expect(errors).toHaveBeenCalledTimes(1));
   expect(await read()).toHaveLength(2);

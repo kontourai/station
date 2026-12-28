@@ -51,6 +51,7 @@ function stubHost(options: {
   revokeStatus?: number;
   scopeStatus?: number;
   revokeBody?: unknown;
+  ownerStatus?: number;
 }) {
   const calls: RecordedCall[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(
@@ -64,6 +65,8 @@ function stubHost(options: {
       if (method === 'POST' && String(input).endsWith('/scope')) {
         return new Response(null, { status: options.scopeStatus ?? 204 });
       }
+      if (method === 'POST' && String(input).endsWith('/owner'))
+        return Response.json({}, { status: options.ownerStatus ?? 200 });
       if (method === 'DELETE') {
         return options.revokeBody === undefined
           ? new Response(null, { status: options.revokeStatus ?? 204 })
@@ -143,6 +146,89 @@ describe('PairedDevicesPanel', () => {
       ),
       expect.anything(),
     );
+  });
+
+  test('an answered sign-in says what still uses it, and only an unused one can be removed', async () => {
+    const answers = (['keep', 'mine'] as const).flatMap((decision) => [
+      {
+        login: `used-${decision}@example.test`,
+        decision,
+        preparedDeviceIds: [],
+        usedBy: { chats: 2, automations: 0, tokens: 1 },
+      },
+      {
+        login: `free-${decision}@example.test`,
+        decision,
+        preparedDeviceIds: [],
+        usedBy: {},
+      },
+    ]);
+    let refused = false;
+    const sent: unknown[] = [];
+    renderPanel({
+      request: async (input, init) => {
+        if (init?.method === 'POST') {
+          sent.push([
+            new URL(String(input)).pathname,
+            JSON.parse(String(init.body)),
+          ]);
+          return Response.json(
+            { removed: true },
+            { status: refused ? 500 : 200 },
+          );
+        }
+        return Response.json({
+          devices: [],
+          loginAnswers: [
+            ...answers,
+            {
+              login: 'asked@example.test',
+              decision: 'open',
+              preparedDeviceIds: [],
+            },
+          ],
+        });
+      },
+    });
+    const section = within(
+      await screen.findByRole('region', { name: 'Tailscale sign-ins' }),
+    );
+    expect(
+      section.getAllByText('Still used by 2 chats and an access token.'),
+    ).toHaveLength(2);
+    expect(
+      section.getAllByRole('button', { name: /^Remove the name/ }),
+    ).toHaveLength(2);
+    const name = { name: 'Remove the name free-keep@example.test' };
+    fireEvent.click(section.getByRole('button', name));
+    expect(
+      section.getByText(
+        'The name goes. Station still knows that somebody else was here.',
+      ),
+    ).toBeTruthy();
+    expect(sent).toEqual([]);
+    fireEvent.click(section.getByRole('button', name));
+    await waitFor(() =>
+      expect(sent).toEqual([
+        ['/api/pairing/logins/remove', { login: 'free-keep@example.test' }],
+      ]),
+    );
+    fireEvent.click(
+      section.getByRole('button', {
+        name: 'Remove the name free-mine@example.test',
+      }),
+    );
+    expect(section.getByText('The name goes.')).toBeTruthy();
+    refused = true;
+    const mine = { name: 'Remove the name free-mine@example.test' };
+    fireEvent.click(section.getByRole('button', mine));
+    expect(
+      await section.findByRole('button', {
+        ...mine,
+        description:
+          'Your answer wasn’t saved. Try again, or answer on the computer Station runs on.',
+      }),
+    ).toBeTruthy();
   });
 
   test('removing a device under a sign-in needs confirmation and Cancel leaves it connected', async () => {
@@ -381,6 +467,43 @@ describe('PairedDevicesPanel', () => {
     expect(screen.getByText('Removed 1 minute ago')).toBeTruthy();
   });
 
+  test.each([true, false])(
+    'a device the owner hasn’t answered for never says that it has access (may answer: %s)',
+    async (viewerCanAnswerOwner) => {
+      stubHost({
+        devices: [
+          device({ id: 'known', name: 'Work laptop' }),
+          device({
+            id: 'waits',
+            name: 'Phone from the van',
+            ownerConfirmation: 'unconfirmed',
+            viewerCanAnswerOwner,
+          }),
+        ],
+      });
+      renderPanel();
+      const list = within(
+        await screen.findByRole('region', { name: 'Devices with access' }),
+      );
+      expect(list.getAllByText('Has access')).toHaveLength(1);
+      expect(screen.getAllByText('Phone from the van')).toHaveLength(1);
+      if (viewerCanAnswerOwner) {
+        // Its question is all there is of it, with both answers.
+        const question = within(
+          screen.getByRole('region', { name: 'Whose is Phone from the van?' }),
+        );
+        for (const name of ['This is my device', 'Not mine'])
+          expect(question.getByRole('button', { name })).toBeTruthy();
+        expect(list.queryByText('Phone from the van')).toBeNull();
+        return;
+      }
+      expect(list.getByText('Waiting for the owner’s answer')).toBeTruthy();
+      expect(
+        list.getByRole('button', { name: 'Remove Phone from the van' }),
+      ).toBeTruthy();
+    },
+  );
+
   test('separates revoked devices from devices that still have access', async () => {
     stubHost({
       devices: [
@@ -427,6 +550,90 @@ describe('PairedDevicesPanel', () => {
         url: 'https://station.example.ts.net/api/pairing/devices/device-1/record',
         auth: 'Bearer secret-credential',
       });
+    });
+  });
+
+  describe('deleting the record of a device nobody answered for', () => {
+    const waiting = {
+      name: 'Old laptop',
+      revokedAt: Date.now() - HOUR,
+      ownerConfirmation: 'unconfirmed' as const,
+      viewerCanAnswerOwner: true,
+    };
+    const changes = (calls: RecordedCall[]) =>
+      calls
+        .filter(({ method }) => method !== 'GET')
+        .map(({ method, url }) => `${method} ${url.split('/device-1')[1]}`);
+    const ask = async () => {
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Remove the record for Old laptop',
+        }),
+      );
+      return screen.getByRole('group', { name: 'Was this your device?' });
+    };
+
+    test('asks whose it was, and “Cancel” changes nothing', async () => {
+      const { calls } = stubHost({ devices: [device(waiting)] });
+      renderPanel();
+      const question = await ask();
+      expect(changes(calls)).toEqual([]);
+      fireEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByText('Was this your device?')).toBeNull();
+      expect(changes(calls)).toEqual([]);
+    });
+
+    test.each([
+      ['It was mine', ['POST /owner', 'DELETE /record']],
+      ['Somebody else’s', ['DELETE /record']],
+    ])('“%s” sends %j', async (answer, sent) => {
+      const { calls } = stubHost({ devices: [device(waiting)] });
+      renderPanel();
+      fireEvent.click(
+        within(await ask()).getByRole('button', { name: answer }),
+      );
+      await waitFor(() => expect(changes(calls)).toEqual(sent));
+    });
+
+    test('an answer that isn’t saved deletes nothing and says so', async () => {
+      const { calls } = stubHost({
+        devices: [device(waiting)],
+        ownerStatus: 500,
+      });
+      renderPanel();
+      fireEvent.click(
+        within(await ask()).getByRole('button', { name: 'It was mine' }),
+      );
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        'could not remove the record for “Old laptop”',
+      );
+      expect(changes(calls)).toEqual(['POST /owner']);
+    });
+
+    test.each([
+      ['may not answer', { viewerCanAnswerOwner: false }],
+      ['is answered', { ownerConfirmation: undefined }],
+      [
+        'came with a sign-in',
+        {
+          requester: {
+            provider: 'tailscale-serve' as const,
+            login: 'sam@example.test',
+          },
+        },
+      ],
+    ])('no question when the viewer or the device %s', async (_why, change) => {
+      const { calls } = stubHost({
+        devices: [device({ ...waiting, ...change })],
+      });
+      renderPanel();
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Remove the record for Old laptop',
+        }),
+      );
+      await waitFor(() => expect(changes(calls)).toEqual(['DELETE /record']));
+      expect(screen.queryByText('Was this your device?')).toBeNull();
     });
   });
 
@@ -644,9 +851,14 @@ describe('PairedDevicesPanel', () => {
       await screen.findByRole('region', { name: 'Whose is Shared tablet?' }),
     );
     fireEvent.click(card.getByRole('button', { name: 'Not mine' }));
-    expect(card.getByText('Remove Shared tablet?')).toBeTruthy();
+    expect(card.getByText('Is Shared tablet not yours?')).toBeTruthy();
+    expect(
+      card.getByText(
+        'It loses access right away. You can take this back later in Manage Station › Devices with access, under Removed.',
+      ),
+    ).toBeTruthy();
     expect(calls.some((call) => call.method !== 'GET')).toBe(false);
-    fireEvent.click(card.getByRole('button', { name: 'Remove' }));
+    fireEvent.click(card.getByRole('button', { name: 'Not mine' }));
     await waitFor(() =>
       expect(calls.find((call) => call.method === 'DELETE')?.url).toBe(
         'https://station.example.ts.net/api/pairing/devices/tablet',

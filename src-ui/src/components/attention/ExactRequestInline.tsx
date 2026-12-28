@@ -213,10 +213,12 @@ function ExactRequestDecisionRow({
     !conversationRow && (query.isLoading || decision.contentLoading),
   );
   // The room it had, kept while it is read again.
-  const height = useRef<number>(undefined);
+  const height = useRef<string>(undefined);
   const shown = result?.state === 'open' && !waits;
   useLayoutEffect(() => {
-    if (shown) height.current = rowRef.current?.offsetHeight;
+    // To the fraction, and as laid out: the bell may still be opening.
+    if (shown && rowRef.current)
+      height.current = getComputedStyle(rowRef.current).height;
   });
   let state: ReactNode;
   if (decision.elses) {

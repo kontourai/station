@@ -108,6 +108,12 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   // Reads only the index files it made itself in a trackTempDirs folder, to
   // see that no word of a deleted chat is left; its imports select it.
   'src-server/knowledge-index/__tests__/forget-chats.test.ts',
+  // Reads every tracked test file (a repo scan in REPO_SCAN_SUITES); no single
+  // pin could stand for it.
+  'scripts/__tests__/no-installed-engines.test.ts',
+  // Reads only the record its fixture server writes in a trackTempDirs folder;
+  // its adapter and runtime imports select it.
+  'src-server/runtime/mcp/__tests__/mcp-elicitation-turn.integration.test.ts',
   // Reads each workflow under .github/workflows by a name taken from a
   // directory listing, to check which pull-request workflows no source event
   // triggers. Its ci-health.mjs import selects it for changes to that script.
@@ -117,6 +123,9 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   'src-server/services/projects/__tests__/project-deletion-places.scan.test.ts',
   // The same for every place that knows a Project by its short name.
   'src-server/services/projects/__tests__/project-short-names.scan.test.ts',
+  // Reads only files it made in trackTempDirs folders, on Windows; its import
+  // of the Library's directory selects it.
+  'src-server/services/projects/__tests__/project-library-directory.windows.test.ts',
   // Reads only package.json created in a trackTempDirs checkout fixture,
   // never repository source. Its real service and route imports select it.
   'src-server/services/projects/__tests__/project-working-configuration.test.ts',
@@ -654,6 +663,14 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
 > = Object.freeze({
   'packages/contracts/src/__tests__/answer-share-channel-corpus.test.ts':
     'walks its own fixture directory',
+  'scripts/__tests__/node-runtime-contract.test.ts':
+    'lists the top level of deploy/ for a host-specific media folder; asserts nothing about its content',
+  // Lists the temporary home and workspace `station()` makes, to prove that a
+  // refused upload wrote nothing.
+  'src-server/routes/projects/__tests__/project-library-routes.test.ts':
+    TEMP_VIA_FIXTURE,
+  'src-server/services/projects/__tests__/worktree-output-settlement.test.ts':
+    WRAPS_FS,
   'src-ui/src/__tests__/color-theme-artifacts.test.ts':
     'lists src-ui/public/color-themes, its own generated output, to refuse a sheet the catalog no longer renders; the color-theme edges in scripts/test-impact-manifest.mjs select it',
   'packages/contracts/src/__tests__/channel-fixture-corpus.test.ts':

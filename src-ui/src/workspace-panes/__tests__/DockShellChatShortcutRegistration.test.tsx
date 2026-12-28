@@ -128,10 +128,12 @@ vi.mock('../../hooks/useActiveProject', () => ({
   useActiveProject: () => ({ projectSlug: undefined }),
 }));
 
+vi.mock('../../hooks/useChatAgentCounts', () => ({
+  useChatAgentCounts: () => ({ running: 0, waiting: 0, finished: 0 }),
+}));
 vi.mock('../../hooks/useBackgroundTasks', () => ({
   useChatBackgroundTasksLimited: () => false,
   useChatBackgroundTasksRunningCount: () => 0,
-  useChatBackgroundTasksFinishedCount: () => 0,
 }));
 
 vi.mock('../../hooks/useChatDockActions', () => ({

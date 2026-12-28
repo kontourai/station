@@ -1,4 +1,5 @@
 import { surfaceDeepLink } from '@kontourai/station-contracts/surface-deep-link';
+import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { idleAfterFirstView } from '../../app-shell/after-home-paint';
 import {
   requestCenterChatPage,
@@ -63,6 +64,7 @@ import { refreshListQueries, useListRefresh } from '../refresh/ListRefresh';
 import { createUpdatingSource } from '../refresh/updatingSource';
 import { WorkListsUpdatingProbe } from '../refresh/WorkListsUpdatingProbe';
 import { pairedStationName } from '../StationRunLabel';
+import { sessionChatOpenTarget } from '../session-detail/sessionDetailPresentation';
 import { ChildChatNavigation } from './ChildChatNavigation';
 import type {
   ChildChatController,
@@ -189,12 +191,9 @@ import { useACPConnections } from '../../hooks/useACPConnections';
 import { useSendMessage } from '../../hooks/useActiveChatSessionMessaging';
 import { useRehydrateSessions } from '../../hooks/useActiveChatSessions';
 import { useActiveProject } from '../../hooks/useActiveProject';
-import {
-  useChatBackgroundTasksFinishedCount,
-  useChatBackgroundTasksLimited,
-  useChatBackgroundTasksRunningCount,
-} from '../../hooks/useBackgroundTasks';
+import { useChatBackgroundTasksRunningCount } from '../../hooks/useBackgroundTasks';
 import { useCatalogModelLabel } from '../../hooks/useCatalogModelLabel';
+import { useChatAgentCounts } from '../../hooks/useChatAgentCounts';
 import {
   type OpenConversationOptions,
   useChatDockActions,
@@ -304,7 +303,7 @@ import {
 } from '../conversation/ConversationConnectionContext';
 import { chatUsageSource } from '../conversation-stats/chatUsageSource';
 import { FlowGatedChip } from '../flow/FlowGatedChip';
-import { LazyBoundary } from '../LazyBoundary';
+import { LazyBoundary, noCard } from '../LazyBoundary';
 import { GLOBAL_CONTEXT } from '../modals/new-chat-modal-utils';
 import { WorkspaceStationState } from '../notifications/StationConditions';
 import { SkillShortcutRegistrar } from '../SkillShortcutRegistrar';
@@ -521,7 +520,7 @@ const loadDelegationLauncher = () =>
 
 /**
  * station#1301 slice 1: an overlay behind an explicit trigger (the tab bar's
- * Background tasks button, or the phone's ⋯ sheet row) that
+ * Agents button, or the phone's ⋯ sheet row) that
  * renders nothing until opened — same lazy-load rationale as the two
  * launchers above. Keeps the sheet's markup and its per-row expand state out
  * of the entry chunk; only the small trigger button + the store it reads a
@@ -684,6 +683,7 @@ function ChatDockMobileHeader(
   );
 }
 
+const loadBackgroundStarts = () => import('./BackgroundStarts');
 const loadChatWorkspaceLists = () =>
   import('./ChatWorkspaceLists').then((module) => ({
     default: module.ChatWorkspaceLists,
@@ -1681,8 +1681,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [mobileInboxToolsHost, setMobileInboxToolsHost] =
     useState<HTMLDivElement | null>(null);
   const [isChildReaderOpen, setIsChildReaderOpen] = useState(false);
+  const [mapCovered, setMapCovered] = useState(false);
   const readerCovered =
-    mobileInboxShown || showNewChatModal || isChildReaderOpen;
+    mobileInboxShown || mapCovered || showNewChatModal || isChildReaderOpen;
   useLayoutEffect(() => {
     if (isMobile) setMobileInboxOpen(!activeChat && !showNewChatModal);
   }, [activeChat, isMobile, showNewChatModal, setMobileInboxOpen]);
@@ -1864,21 +1865,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     return () => window.removeEventListener(OPEN_APPROVAL_CHAT_EVENT, onOpen);
   }, [mobileInboxShown, activeSession, closeMobileInbox]);
   // station#1301 slice 1: the active session's running-background-task count,
-  // for the tab bar's badge and the Background tasks rows' labels.
-  const backgroundTasksRunningCount = useChatBackgroundTasksRunningCount(
+  // for the tab bar's badge and the Agents rows' labels.
+  const runningWorkCount = useChatBackgroundTasksRunningCount(
     activeSessionId,
     conversationConnection ?? apiBase,
     activeOrchestrationSession,
   );
-  const backgroundTasksLimited = useChatBackgroundTasksLimited(
+  const hostConversation =
+    !activeSession || chatBelongsToStation(activeSession);
+  const agentCounts = useChatAgentCounts(
     activeSessionId,
     conversationConnection ?? apiBase,
+    hostConversation ? orchestrationSessions : [],
   );
-  const backgroundTasksFinishedCount = useChatBackgroundTasksFinishedCount(
-    activeSessionId,
-    conversationConnection ?? apiBase,
-    activeOrchestrationSession,
-  );
+  const backgroundTasksRunningCount = agentCounts.running + agentCounts.waiting;
 
   useEffect(() => {
     if (!isFullscreenPlacement && activeSession?.taskShaping)
@@ -1924,8 +1924,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // registration is re-written whenever the session identity changes, and a
   // remounting id would drop an open panel on every such change.
   const inventoryChatStoreId = activeSession?.id;
-  const hostConversation =
-    !activeSession || chatBelongsToStation(activeSession);
   // The card's pull-request and Scheduled rows read this Station's own
   // per-conversation records; a chat another Station owns has none here.
   const sessionContextConversationId = hostConversation
@@ -5163,14 +5161,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // not be offered one here, and two spellings of that rule could drift.
   const dockBottomOnly = useDockFoldsToOneRegion();
   /**
-   * #2050: where the "Background tasks — N running" affordance goes. With a
+   * #2050: where the "Agents — N running" affordance goes. With a
    * side dock region on this device it places the Agents PANE, so the list
    * sits beside the conversation and stays there; on a bottom-only device,
    * where a side region is not available, it opens the sheet it always did.
    * `useShowSurface` rather than the region model, because Chat is a pane
    * renderer and pane renderers do not read region state.
    */
-  const backgroundTasksOpensPane = !dockBottomOnly;
+  const backgroundTasksOpensPane =
+    !dockBottomOnly &&
+    !inChatsRoute &&
+    (!conversationConnection || conversationConnection.routeKind === 'host');
   // Two meanings, kept apart: the More-menu row TOGGLES the sheet it
   // announces as a dialog, while the phone's ⋯ sheet row (which dismisses its
   // own sheet) and the transcript banner OPEN it. Folding them into one toggle
@@ -5304,9 +5305,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       onOpenChanges: projectSlug
         ? () => actions().setActiveWorkPanel('files')
         : undefined,
-      backgroundTasksRunning: backgroundTasksRunningCount,
-      backgroundTasksFinished: backgroundTasksFinishedCount,
-      backgroundTasksLimited,
+      backgroundTasksRunning: runningWorkCount,
+      agentsLabel: agentCounts.label,
       onOpenBackgroundTasks: () => actions().showBackgroundTasks(),
       conversationId: sessionContextConversationId,
       chatAgent: activeChatAgent
@@ -5351,9 +5351,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     sessionContextLayoutName,
     chatWorkspace,
     gitStatus,
-    backgroundTasksRunningCount,
-    backgroundTasksFinishedCount,
-    backgroundTasksLimited,
+    runningWorkCount,
+    agentCounts.label,
     sessionContextConversationId,
     activeChatAgent,
     activeExecutionAgent,
@@ -5623,7 +5622,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       activeSessionId && !importedSessionId
         ? {
             runningCount: backgroundTasksRunningCount,
-            limited: backgroundTasksLimited,
+            agentsLabel: agentCounts.label,
             opensPane: backgroundTasksOpensPane,
             open: isBackgroundTasksOpen,
             onSelect: isMobile ? showBackgroundTasks : toggleBackgroundTasks,
@@ -6014,7 +6013,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         }
       : undefined;
   const runningWork =
-    activeSessionId && backgroundTasksRunningCount > 0 ? (
+    activeSessionId && runningWorkCount > 0 ? (
       <LazyBoundary
         load={loadRunningWork}
         componentProps={{
@@ -7062,6 +7061,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     starts: SeveralModelStart[],
     draftText: string,
     another?: StartAnother,
+    /** Sent by a page, which keeps its own text and hears the result. */
+    fromPage = false,
   ) => {
     const lifetime = severalStartLifetime.current;
     if (!lifetime) {
@@ -7071,8 +7072,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       return;
     }
     const settleText =
-      another && reserveNewChatText(newChatScopeRef.current, draftText);
-    if (another && !settleText) {
+      another && !fromPage
+        ? reserveNewChatText(newChatScopeRef.current, draftText)
+        : undefined;
+    if (another && !fromPage && !settleText) {
       another.onResult('reserved', {
         text: 'This message is already being sent.',
       });
@@ -7094,8 +7097,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       lifetime: lifetime.signal,
       settleText,
       isCurrent: () => requestAuthority?.isCurrent() === true,
-      draftOpen: () => newChatDraftOpen.current,
-      paneOpen: () => paneOpen.current,
+      draftOpen: () => fromPage || newChatDraftOpen.current,
+      paneOpen: () => fromPage || paneOpen.current,
       releaseSender: () => {
         const sessionId = backgroundId;
         if (!sessionId) return;
@@ -7115,6 +7118,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         requestAuthority?.isCurrent() &&
           (starts.length === 1 || severalModelsEnabledRef.current) &&
           (!another ||
+            fromPage ||
             reports.firstFinished ||
             startAnotherEnabledRef.current) &&
           prepared?.connection?.isCurrent() !== false,
@@ -7135,6 +7139,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           updateChat(chat.sessionId, { startComparison: true });
         }
         if (first) reports.setPrompt(chat.initialMessage);
+        if (chat.sessionId) another?.onOpened?.();
         if (chat.sessionId && first && !another)
           finishStartedDraft(chat.sessionId);
         return chat.sessionId
@@ -7244,7 +7249,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       .catch(reports.onFailure)
       .finally(reports.finish);
   };
-
   // Use the project shown by this dock, including explicit No project.
   // A fork keeps its own source project.
   const shownProjectSlug = resolveNewChatModalDefaultProjectSlug({
@@ -7370,6 +7374,40 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     }
   };
 
+  const chatMapSource = useMemo(
+    () => ({
+      openAgent: (session: string, childId: string, childTitle: string) =>
+        showSurface('chat', { session, childId, childTitle }),
+      sessions: orchestrationSessions,
+      inventory: {
+        authority:
+          !remoteInboxUnavailable &&
+          authorityStatus === 'verified' &&
+          requestAuthority?.isCurrent()
+            ? JSON.stringify([
+                apiBase,
+                authorityNamespace,
+                requestAuthority.authorityKey,
+              ])
+            : undefined,
+        data: remoteInboxUnavailable ? undefined : remoteInboxSessions.data,
+        error: remoteInboxSessions.error,
+        readAt: remoteInboxSessions.dataUpdatedAt,
+      },
+    }),
+    [
+      showSurface,
+      orchestrationSessions,
+      remoteInboxUnavailable,
+      authorityStatus,
+      requestAuthority,
+      apiBase,
+      authorityNamespace,
+      remoteInboxSessions.data,
+      remoteInboxSessions.error,
+      remoteInboxSessions.dataUpdatedAt,
+    ],
+  );
   const desktopInboxPanelProps = {
     items: taskItems,
     authority: requestAuthority,
@@ -7420,6 +7458,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const pane = (
     <TranscriptPrefetchTargetProvider value={transcriptPrefetchTarget}>
       <WorkListsUpdatingProbe source={inboxUpdating} streamApiBase={apiBase} />
+      {!hasImmutableProjectScope && (
+        <AfterFirstView>
+          <LazyBoundary
+            load={loadBackgroundStarts}
+            unavailable={noCard}
+            pending={null}
+            componentProps={{ start: startSeveralModels }}
+          />
+        </AfterFirstView>
+      )}
       {backgroundDraftStarts.map((request) => (
         <BackgroundDraftStart
           key={request.sessionId}
@@ -7494,12 +7542,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           importedSessionId,
         ])}
         title={presentationTitle}
+        openDelegate={(threadId) => {
+          const delegate = orchestrationSessions.find(
+            (session) => session.threadId === threadId,
+          );
+          const target = delegate && sessionChatOpenTarget(delegate);
+          if (target) openChatsStore.focus(target);
+          else showSurface('chat', { session: threadId });
+        }}
         writableParent={
           canInstructChild
             ? {
                 threadId: activeSession.currentSessionId ?? activeSession.id,
                 apiBase: conversationConnection?.targetApiBase ?? apiBase,
                 authorityKey: parentRequestScope.authorityKey,
+                ask: chatInput.askParent,
               }
             : undefined
         }
@@ -7864,7 +7921,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       // the region model this renderer may not read.
                       regionPanes: chrome.regionPanes,
                       onSelectRegionPane: chrome.selectRegionPane,
-                      // #2510: the phone's entry to Background tasks, through the
+                      // #2510: the phone's entry to Agents, through the
                       // same router as the desktop row. The sheet only mounts for
                       // an active chat, so without one the row is omitted rather
                       // than offered as a tap that opens nothing. While an imported
@@ -7875,7 +7932,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           ? showBackgroundTasks
                           : undefined,
                       backgroundTasksRunningCount,
-                      backgroundTasksLimited,
+                      agentsLabel: agentCounts.label,
                       onOpenSessionContext:
                         taskDetails?.show ?? openSessionContext,
                       sessionContextStatus: taskDetails
@@ -8008,8 +8065,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               ? 0
                               : backgroundTasksRunningCount,
                             isBackgroundTasksOpen,
-                            backgroundTasksLimited:
-                              !importedSessionId && backgroundTasksLimited,
+                            agentsLabel: importedSessionId
+                              ? undefined
+                              : agentCounts.label,
                             backgroundTasksOpensPane,
                             onToggleBackgroundTasks: toggleBackgroundTasks,
                             sessionInventory: sessionInventoryControls,
@@ -8051,6 +8109,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             onNewChat: openNewChatDirect,
                             tasks: taskItems,
                             status: chatWorkspace ? workspaceStatus : undefined,
+                            mapSource:
+                              chatWorkspace && inChatsRoute
+                                ? chatMapSource
+                                : undefined,
                             onOpenSearchPalette:
                               chatWorkspace && isMobile
                                 ? openChatPalette
@@ -8148,6 +8210,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             componentProps={{
                               ...desktopInboxPanelProps,
                               status: workspaceStatus,
+                              mapSource: showNewChatModal
+                                ? undefined
+                                : chatMapSource,
+                              onMapCovered: setMapCovered,
                               onNewChat: openNewChatFromDesktopInbox,
                             }}
                             pending={<SkeletonBlock label="Loading chats" />}
@@ -8157,7 +8223,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         className="chat-dock__reader"
                         ref={readerRef}
                         hidden={mobileInboxShown}
-                        inert={mobileInboxShown}
+                        inert={mobileInboxShown || mapCovered}
                       >
                         <ChildChatOutlet />
                         <div
@@ -8782,8 +8848,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               // The Agents pane itself, in the shared phone sheet.
               <LazyBoundary
                 load={loadAgentsSheet}
+                surface={{ id: 'agents-sheet', label: 'agents' }}
                 componentProps={{
                   station: conversationConnection ?? undefined,
+                  chatId: activeSessionId,
                   returnFocusTarget: backgroundTasksTriggerRef.current,
                   onClose: closeBackgroundTasks,
                 }}
@@ -8799,9 +8867,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   componentProps={{
                     ...sessionContextCardProps,
                     runningWork:
-                      chatWorkspace &&
-                      activeSessionId &&
-                      backgroundTasksRunningCount > 0
+                      chatWorkspace && activeSessionId && runningWorkCount > 0
                         ? {
                             sessionId: activeSessionId,
                             station: conversationConnection ?? undefined,

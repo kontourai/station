@@ -37,6 +37,8 @@ export interface ServerLogsResult {
   oldestScannedDay: string | null;
   skippedMalformedLines: number;
   scanBudgetExhausted: boolean;
+  /** Station writes no log now, because others could read the files. */
+  notKept?: 'unprotected';
 }
 
 export interface BootHistoryRecord {

@@ -34,6 +34,7 @@ const css = [
   // The app's own order (main.tsx).
   '../../../components/editor-controls.css',
   '../../../index.css',
+  '../../../../../packages/sdk/src/components/ActionControl.css',
   '../ComputersSection.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
@@ -104,6 +105,26 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the fields of a form', () => {
       });
       expect(seen.besides).toBe(true);
       expect(seen.between).toBeCloseTo(seen.gap, 0);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test('a button that removes something is read in the Station setup as everywhere', async () => {
+    const button = '<button class="button button--danger">Revoke</button>';
+    const page = await open(
+      `${button}<div class="native-relay-setup">${button}</div>`,
+      390,
+    );
+    try {
+      const [everywhere, setup] = await page.$$eval('button', (buttons) =>
+        buttons.map((own) => {
+          const { color, backgroundColor } = getComputedStyle(own);
+          return { color, backgroundColor };
+        }),
+      );
+      expect(everywhere!.color).not.toBe(everywhere!.backgroundColor);
+      expect(setup).toEqual(everywhere);
     } finally {
       await page.close();
     }

@@ -339,8 +339,8 @@
     {
       "file": "src-ui/src/components/home/HomeStartComposer.tsx",
       "rule": "G1",
-      "symbols": ["useAgents"],
-      "reason": "Initial-draft host-shell catalog before any conversation exists."
+      "symbols": ["useAgents", "useHostRequestAuthorityScope"],
+      "reason": "Initial-draft host-shell catalog and scope before any conversation exists; a Start that waits compares that Station with the one it was pressed on and goes to no other."
     },
     {
       "file": "src-ui/src/components/modals/NewChatModal.tsx",

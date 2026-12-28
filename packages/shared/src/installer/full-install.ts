@@ -91,6 +91,7 @@ import {
   sealTree,
   versionPaths,
 } from './install.js';
+import { admitDataRemoval, assertPlaceForNewHome } from './whose-folder.js';
 
 const CURRENT_NEXT = 'current.next';
 
@@ -964,6 +965,7 @@ export async function installArchive(context: Context): Promise<number> {
     paths,
     'install',
     () => {
+      assertPlaceForNewHome(paths.stationHome);
       prepareOwnedInstallRoot(paths.installRoot, env);
       const home = prepareOwnedRoot(
         paths.stationHome,
@@ -1284,9 +1286,12 @@ export async function uninstallArchive(
         `Warning: ${paths.installRoot} is not restricted to your account (${trustProblem}); it is removed without running anything from it.`,
       );
   }
+  // Only what was there and admitted now is deleted at the end.
+  let stillAdmitted: (() => void) | undefined;
   if (purge && present(paths.stationHome)) {
     assertSafeRemoveTarget(paths.stationHome);
     assertOwnedRoot(paths.stationHome, DATA_ROOT_MARKER, DATA_ROOT_SIGNATURE);
+    stillAdmitted = admitDataRemoval(paths.stationHome);
   }
   refuseArchiveServices(paths);
   const active = activeInstalledVersion(paths);
@@ -1317,8 +1322,12 @@ export async function uninstallArchive(
     unlinkSync(paths.launcher);
   }
   if (present(paths.installRoot)) removeInstallRoot(paths.installRoot, env);
-  if (purge && present(paths.stationHome)) removeTree(paths.stationHome);
+  if (stillAdmitted && present(paths.stationHome)) {
+    stillAdmitted();
+    removeTree(paths.stationHome);
+  }
   io.out('Station uninstalled.');
-  if (!purge) io.out(`Data preserved at ${paths.stationHome}`);
+  if (!purge || (!stillAdmitted && present(paths.stationHome)))
+    io.out(`Data preserved at ${paths.stationHome}`);
   return 0;
 }

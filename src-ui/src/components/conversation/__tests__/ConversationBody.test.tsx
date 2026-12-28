@@ -301,6 +301,7 @@ function Harness({
   const transport = createConversationTransport(connection);
   const chatInput: ReturnType<typeof useChatInput> = {
     textareaRef,
+    askParent: async () => ({ kind: 'queued' }),
     canSendLiveImages: flags.has('visual-assistance'),
     quotes: [],
     quotedDraftText: input,
@@ -320,6 +321,8 @@ function Harness({
     attachmentStages: [],
     sendBlockedReason: undefined,
     attachmentNotice: undefined,
+    textFromBefore: false,
+    textHasNoRoom: false,
     attachUnavailableReason: undefined,
     removalUnblocksSend: false,
     currentModel: undefined,

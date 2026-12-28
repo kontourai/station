@@ -276,7 +276,8 @@ function settleRetiredBubbles(
         message.clientId !== undefined &&
         message.turnId === undefined,
     );
-    if (unsent.length === 0) continue;
+    // What the chat keeps of a refused follow-up is the same message.
+    const records = chat.unsentMessages?.filter(({ id }) => discarded.has(id));
     const drop = new Set(
       unsent
         .filter((message) => discarded.has(message.clientId!))
@@ -287,8 +288,15 @@ function settleRetiredBubbles(
       .filter(
         (key) => accepted.has(key) && chat.deliveryChecks?.[key] !== 'started',
       );
-    if (drop.size === 0 && started.length === 0) continue;
+    if (!drop.size && !started.length && !records?.length) continue;
     activeChatsStore.updateChat(sessionId, {
+      ...(records?.length
+        ? {
+            unsentMessages: chat.unsentMessages?.filter(
+              (record) => !records.includes(record),
+            ),
+          }
+        : {}),
       ...(drop.size
         ? {
             messages: chat.messages?.filter(

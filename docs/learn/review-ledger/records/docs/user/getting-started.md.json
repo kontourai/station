@@ -90,10 +90,6 @@
 
     "src-ui/src/lib/newChatIntent.ts",
 
-    "src-ui/src/pages/NotificationsPage.css",
-
-    "src-ui/src/pages/NotificationsPage.tsx",
-
     "src-ui/src/platform/native/__tests__/authenticatedTransport.test.ts",
 
     "src-ui/src/platform/native/authenticatedTransport.ts",
@@ -250,8 +246,6 @@
 
     "src-server/services/projects/repository-acquisition-service.ts",
 
-    "src-ui/src/components/home/HomeActionSection.tsx",
-
     "src-ui/src/hooks/useProjectCreationRecovery.ts",
 
     "src-ui/src/hooks/useProjectDraftState.ts",
@@ -346,10 +340,6 @@
 
     "src-ui/src/components/TaskPlanProgress.tsx",
 
-    "src-ui/src/components/home/HomeWorkRow.tsx",
-
-    "src-ui/src/components/home/__tests__/HomeWorkRow.planProgress.test.tsx",
-
     "src-ui/src/components/room/RoomComposer.tsx",
 
     "src-ui/src/components/room/RoomConversation.tsx",
@@ -430,17 +420,11 @@
 
     "src-ui/src/views/station/__tests__/StationOverview.test.tsx",
 
-    "src-ui/src/pages/NotificationInbox.tsx",
-
-    "src-ui/src/pages/notificationRows.ts",
-
     "src-ui/src/components/notifications/ToastSettings.tsx",
 
     "src-ui/src/components/notifications/toast-plan.ts",
 
     "tests/notifications-attention.spec.ts",
-
-    "src-ui/src/components/notifications/PersonMentionsSection.tsx",
 
     "src-ui/src/views/account/GuestTaskHistory.tsx",
 

@@ -159,6 +159,15 @@ const STATIC_READS: Readonly<Record<string, unknown>> = {
       stats: { totalDocuments: 0, totalChunks: 0, projectCount: 0 },
     },
   },
+  '/api/knowledge/roots': { success: true, data: [] },
+  '/api/knowledge/capabilities': {
+    success: true,
+    data: {
+      canManageSources: true,
+      canAttachLegacy: true,
+      canCheckHostPaths: true,
+    },
+  },
   '/api/system/identity': {
     environmentId: SHELL_FIXTURE_ENVIRONMENT_ID,
     instanceId: 'e2e-connections-sections-instance',

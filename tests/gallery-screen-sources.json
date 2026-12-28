@@ -842,6 +842,70 @@
       "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
       "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
     ],
+    "chat-waiting-messages-unsent-dark-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-waiting-dark-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-unsent-light-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-waiting-light-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-unsent-dark-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-waiting-dark-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-unsent-light-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-waiting-light-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "station-key-revoke-dark-desktop": [
+      "src-ui/src/views/connections-hub/ComputersPage.tsx",
+      "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx"
+    ],
+    "station-key-revoke-light-desktop": [
+      "src-ui/src/views/connections-hub/ComputersPage.tsx",
+      "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx"
+    ],
+    "station-key-revoke-dark-mobile": [
+      "src-ui/src/views/connections-hub/ComputersPage.tsx",
+      "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx"
+    ],
+    "station-key-revoke-light-mobile": [
+      "src-ui/src/views/connections-hub/ComputersPage.tsx",
+      "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx"
+    ],
     "station-switcher-dark-desktop": [
       "src-ui/src/components/header/StationSwitcherMenu.tsx"
     ],

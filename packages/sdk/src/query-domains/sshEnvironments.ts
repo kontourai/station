@@ -187,6 +187,8 @@ export interface RemoteEnvironmentSessions {
 /** A connected environment whose session read failed/timed out (R3) — never
  * a blocking error, just a name to surface in an unobtrusive note. */
 export interface RemoteEnvironmentUnavailable {
+  /** Only a connection refusal or timeout, never an HTTP refusal or unknown error. */
+  offline?: true;
   environmentId: string;
   environmentName: string;
 }

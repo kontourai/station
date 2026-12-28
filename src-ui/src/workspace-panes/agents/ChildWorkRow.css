@@ -200,7 +200,7 @@
 
 /* The composer's stop, quieter: a list of three running subagents should not
    read as three alarms. Full danger fill on hover and focus, as the composer. */
-.child-work-row__stop .chat-input__stop-btn {
+:is(.child-work-row__stop, .agent-line) .chat-input__stop-btn {
   display: flex;
   width: var(--touch-target-min, 40px);
   height: var(--touch-target-min, 40px);
@@ -213,15 +213,15 @@
   color: var(--k-negative);
   cursor: pointer;
 }
-.child-work-row__stop .chat-input__stop-btn svg {
+:is(.child-work-row__stop, .agent-line) .chat-input__stop-btn svg {
   fill: currentColor;
 }
-.child-work-row__stop
+:is(.child-work-row__stop, .agent-line)
   .chat-input__stop-btn:is(:hover, :focus-visible):not(:disabled) {
   background: var(--k-negative);
   color: var(--k-status-contrast);
 }
-.child-work-row__stop
+:is(.child-work-row__stop, .agent-line)
   .chat-input__stop-btn:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.55;
   cursor: default;

@@ -156,7 +156,9 @@ export function isDeviceAccessManagementLeaf(request: {
       )) ||
     // The owner's answer for a Tailscale login, beside the one for a device:
     // the handler admits only the owner in person (`ownerAnswerAccess`).
-    (method === 'POST' && path === '/api/pairing/logins/owner') ||
+    (method === 'POST' &&
+      (path === '/api/pairing/logins/owner' ||
+        path === '/api/pairing/logins/remove')) ||
     (method === 'DELETE' &&
       /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}(?:\/record)?$/u.test(
         path,
@@ -345,7 +347,7 @@ function isDeviceOwnerAnswerLeaf(request: {
   const path = request.path.split('?')[0] ?? request.path;
   return (
     request.method.toUpperCase() === 'POST' &&
-    /^\/api\/pairing\/(?:devices\/[A-Za-z0-9._~-]{1,128}|logins)\/owner$/u.test(
+    /^\/api\/pairing\/(?:devices\/[A-Za-z0-9._~-]{1,128}\/owner|logins\/(?:owner|remove))$/u.test(
       path,
     )
   );

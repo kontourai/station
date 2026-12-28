@@ -86,6 +86,20 @@ export interface RuntimeAttentionRouteDependencies {
   automationsStandStillSince?: () => string | undefined;
   /** Absent on a hosted Station, which hides the scheduler. */
   visibleAutomations?: AttentionRouteOptions['visibleAutomations'];
+  /** Read for the person asking. Absent on a hosted Station. */
+  notSentMessages?: AttentionRouteOptions['viewerNotSentMessages'];
+  /**
+   * The owner-answer rules of the pairing routes themselves, so the inbox
+   * offers an answer exactly where its route takes it. Absent, none.
+   */
+  ownerAnswers?: () => OwnerAnswerRules | undefined;
+}
+
+export interface OwnerAnswerRules {
+  /** Devices with access's `viewerCanAnswerOwner`. */
+  mayAnswerOwner(c: Context): boolean;
+  /** Who the waiting-token keep routes let keep a token. */
+  mayKeepWaitingTokens(c: Context): boolean;
 }
 
 /**
@@ -148,6 +162,13 @@ export function runtimeAttentionRouteOptions(
             isNonPersonCaller(c.req.raw) ? [] : deps.taskQuestions!(c),
         }
       : {}),
+    // A message is its writer's, never an agent's or another Station's.
+    ...(deps.notSentMessages
+      ? {
+          viewerNotSentMessages: (c) =>
+            isNonPersonCaller(c.req.raw) ? [] : deps.notSentMessages!(c),
+        }
+      : {}),
     // The operator reads every Project; anybody else the ones their membership
     // names. A caller that is neither, such as another Station, reads none.
     viewerReadableProjectSlugs: async (c) =>
@@ -174,6 +195,9 @@ export function runtimeAttentionRouteOptions(
       deps.workFollowUp?.due(request, Date.now()) ?? [],
     viewerIsOperator: (c) =>
       !isNarrowedDeviceRequest(c.req.raw) && isOperator(c),
+    viewerMayAnswerOwner: (c) => ownerRule(deps, c, 'mayAnswerOwner'),
+    viewerMayKeepWaitingTokens: (c) =>
+      ownerRule(deps, c, 'mayKeepWaitingTokens'),
     // Models the two gates this Station applies before the handler of the
     // route that answers a paired-Station request: the HTTP boundary
     // (credential + pairing scope for that exact path), then the
@@ -389,4 +413,19 @@ export function mayAnswerDelegatedRequest(
       answer ? 'execute' : 'approve',
     )
   );
+}
+
+function ownerRule(
+  deps: RuntimeAttentionRouteDependencies,
+  c: Context,
+  rule: keyof OwnerAnswerRules,
+): boolean {
+  if (isNonPersonCaller(c.req.raw) || isNarrowedDeviceRequest(c.req.raw))
+    return false;
+  try {
+    return deps.ownerAnswers?.()?.[rule](c) === true;
+  } catch {
+    // An unanswerable check offers nothing.
+    return false;
+  }
 }

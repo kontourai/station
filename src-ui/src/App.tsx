@@ -46,6 +46,7 @@ import { Header } from './components/header/Header';
 import { LazyBoundary } from './components/LazyBoundary';
 import { NativeContextMenuGuard } from './components/NativeContextMenuGuard';
 import { ConnectionBannerSource } from './components/notifications/ConnectionBannerSource';
+import { DataFolderBannerSource } from './components/notifications/DataFolderBannerSource';
 import { HomeRecoveryBannerSource } from './components/notifications/HomeRecoveryBannerSource';
 import { HiddenWarningsPreviewContext } from './components/notifications/hidden-warnings';
 import {
@@ -907,6 +908,7 @@ function App({
                   </AfterFirstView>
                   <ConnectionBannerSource />
                   <HomeRecoveryBannerSource />
+                  <DataFolderBannerSource />
                   <StationDetailsHost />
 
                   {showShortcutsCheatsheet && (

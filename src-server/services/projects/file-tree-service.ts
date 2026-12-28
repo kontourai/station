@@ -29,6 +29,7 @@ import {
 } from 'node:path';
 import { fileTreeOps } from '../../telemetry/metrics.js';
 import { createLogger } from '../../utils/logger.js';
+import { isOpenedFileAt } from '../../utils/opened-file.js';
 import {
   FileMentionIndex,
   type PathMatch,
@@ -319,6 +320,8 @@ export class FileTreeService {
           (constants.O_NOFOLLOW ?? 0),
       );
       try {
+        if (!(await isOpenedFileAt(handle, resolved)))
+          throw new Error(`The file changed while it was opened: ${rel}`);
         const stat = await handle.stat();
         if (!stat.isFile())
           throw new FilePreviewError(

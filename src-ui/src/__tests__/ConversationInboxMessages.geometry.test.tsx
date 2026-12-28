@@ -283,10 +283,10 @@ test('a stopped engine keeps both actions and More on one line next to the messa
       await page.setContent(
         `<!doctype html><html><style>${css}</style><body><main style="padding:12px;max-width:540px">${container.innerHTML}</main></body></html>`,
       );
-      const send = page.getByRole('button', { name: 'Send again' });
+      const send = page.getByRole('button', { name: 'Send now' });
       const first = (await send.boundingBox())!;
       for (const name of [
-        'Send again',
+        'Send now',
         'Continue in a new chat',
         'More message actions',
       ]) {
@@ -363,7 +363,7 @@ test('editing a refused follow-up keeps one visible primary action in the actual
     rerender(view('Check the ferry route'));
     expect(screen.getByText('OpenCode is off.')).toBeTruthy();
     expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Send again' })
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Send now' })
         .disabled,
     ).toBe(true);
     rerender(view('Check the ferry route', true));
@@ -380,7 +380,7 @@ test('editing a refused follow-up keeps one visible primary action in the actual
         composer.outerHTML +
         '</body></html>',
     );
-    const submit = page.getByRole('button', { name: 'Send again' });
+    const submit = page.getByRole('button', { name: 'Send now' });
     expect(
       await page.getByText('OpenCode is ready. You can send this now.').count(),
     ).toBe(1);

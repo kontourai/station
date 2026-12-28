@@ -40,8 +40,9 @@ the Station owner has identified part of a chat as somebody else's,
 they can still stop work there, but cannot continue the chat
 (`chat-part-somebody-elses`). Nobody can approve a request in that chat.
 A person who can answer it can still deny it. Start a new chat to continue
-working. Project membership alone does not let a person run a coding
-engine on the owner's computer (`engine_owner_only`).
+working. While the owner hasn't said yet whose a chat is, their message in it is
+refused with `owner_answers_first`. Project membership alone does not let a
+person run a coding engine on the owner's computer (`engine_owner_only`).
 
 When a turn runs with normal approvals in a chat set to full access,
 `turn.started.fullAccessRefused` says why. The value is `device` when
@@ -831,8 +832,9 @@ file was no longer stored when it was due to be sent; nothing was sent),
 `attachment_input_unsupported` (the engine cannot take a file or image), `attachment_disk_low`
 (the computer Station runs on is almost full), `attachment_limit_reached` (the
 Station's own limit for files is reached), `client_turn_input_conflict`,
-`client_turn_input_unsupported`, `inbox_key_conflict`, or `start_refused`
-for another known final refusal. Older entries can also have
+`client_turn_input_unsupported`, `inbox_key_conflict`, `owner_answers_first`
+(the owner hasn't said yet whose the chat is), `engine_owner_only`,
+`access_ended`, or `start_refused` for another known final refusal. Older entries can also have
 `provider_session_start_failed` or a generic `start_refused`.
 
 For `attachment_input_unsupported`, `unsupportedAttachmentKinds` lists the
@@ -964,7 +966,9 @@ supports these actions on the caller's follow-ups:
   steering leaves the source queued.
 
 Edit, move and choose-model return 200, while accepted promotion returns 202 with the steer
-entry. An entry already claimed for placement cannot be edited or moved.
+entry. An entry already claimed for placement cannot be edited or moved. A device
+the owner has yet to confirm gets 403 with `device_waiting` for these actions and
+for `DELETE` on a follow-up it did not queue itself.
 
 A handoff occurs at most once per durable claim. A crash between claim and
 acknowledgement leaves `unconfirmed`: the UI says **May have been sent** and
@@ -3177,6 +3181,15 @@ write the Task's records, or for a question an automation run asked, the person
 that run names. A question a person wrote is not sent. The item goes when the
 question is answered or retired, or when the Task is done or canceled, and it
 can't be acknowledged. Asking again makes a new item.
+
+`kind: 'message-delivery'` is one chat with messages the caller wrote that
+Station could not send. The title is the chat's name; the item has no text of
+theirs. `count` says how many messages it stands for, `notSent` how many of them
+were not sent, and `source.clientTurnIds` names them by the keys they were sent
+with. Only their writer is sent the item, whoever else may read the chat. A
+message Station still tries to send by itself is not in it. `updatedAt` is when
+Station gave up the newest one. The item goes when each message was sent again,
+edited or removed, and it can't be acknowledged.
 
 `kind: 'gate-exception'` also covers a Flow run no chat is bound to. Station
 reads the runs in each Project's folder and projects one item for every gate

@@ -283,6 +283,9 @@ for (const mode of [
       turnId: 'turn',
       signal: new AbortController().signal,
     };
+    // One a person stopped is only ended; a turn nobody saved isn't its own.
+    expect(owner.goesOn('conversation', 'turn')).toBe(!cancelled);
+    expect(owner.goesOn('conversation', 'another-engines-turn')).toBe(false);
     expect(await owner.recover(handoff)).toBe('retry');
     expect(owner.read('conversation', 'turn')?.turn.fence).toEqual(oldFence);
     ready = true;
@@ -318,6 +321,7 @@ for (const mode of [
       ).toHaveLength(0);
       decline = false;
     }
+    expect(owner.goesOn('conversation', 'turn')).toBe(false);
     expect(await owner.recover(handoff)).toBe('claimed');
     expect(await owner.recover(handoff)).toBe('claimed');
     if (!cancelled)

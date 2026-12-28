@@ -161,7 +161,7 @@ describe('OutboundQueuedMessages (station#2522)', () => {
     }
   });
 
-  it('a copy held by another or a closed window offers Send and Discard only, and Send releases it', async () => {
+  it('a copy held by another or a closed window offers Send now and Discard only, and Send now releases it', async () => {
     sendHeldMock.mockResolvedValue(undefined);
     const { rerender } = render(
       <OutboundQueuedMessages
@@ -210,11 +210,15 @@ describe('OutboundQueuedMessages (station#2522)', () => {
       />,
     );
     const note = screen.getByText(/From a closed window\./);
-    expect(note.getAttribute('title')).toMatch(/only when you press Send/);
+    expect(note.getAttribute('title')).toMatch(/only when you press Send now/);
     // It is only sent or discarded here; the other one can also be edited.
-    const [held, other] = screen.getAllByRole('button', {
+    const [other] = screen.getAllByRole('button', {
       name: 'More message actions',
     });
+    expect(
+      screen.getAllByRole('button', { name: 'More message actions' }),
+    ).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy();
     const offered = (trigger: HTMLElement) => {
       fireEvent.click(trigger);
       const names = screen
@@ -223,9 +227,8 @@ describe('OutboundQueuedMessages (station#2522)', () => {
       fireEvent.click(trigger);
       return names;
     };
-    expect(offered(held!)).toEqual(['Discard']);
     expect(offered(other!)).toEqual(['Edit', 'Move up', 'Discard']);
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send now' }));
     await waitFor(() => expect(sendHeldMock).toHaveBeenCalledWith('held-away'));
   });
 
@@ -424,7 +427,7 @@ describe('OutboundQueuedMessages (station#2522)', () => {
         (order) => order.textContent,
       ),
     ).toEqual(['', '']);
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send now' }));
     await waitFor(() =>
       expect(onSendHeld).toHaveBeenCalledWith(
         expect.objectContaining({ clientTurnId: 'held-away' }),
@@ -609,7 +612,7 @@ describe('OutboundQueuedMessages (station#2522)', () => {
     expect(screen.queryByText(/Accepted; waiting for completion/)).toBeNull();
   });
 
-  it('a failed draft offers Retry on its own row', () => {
+  it('a failed draft offers Send now on its own row', () => {
     render(
       <OutboundQueuedMessages
         sessionId="session-1"
@@ -627,7 +630,9 @@ describe('OutboundQueuedMessages (station#2522)', () => {
       .getByText('fix me')
       .closest('.queued-message') as HTMLElement;
     expect(failed.textContent).toContain('Not sent');
-    expect(within(failed).getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(
+      within(failed).getByRole('button', { name: 'Send now' }),
+    ).toBeTruthy();
   });
 
   it('does not offer retry or mutation for a foreground turn that may already have started', () => {
@@ -649,7 +654,7 @@ describe('OutboundQueuedMessages (station#2522)', () => {
     );
 
     expect(screen.getAllByText('May have reached the agent')[0]).not.toBeNull();
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'More message actions' }),
     ).toBeNull();
@@ -787,7 +792,7 @@ describe('OutboundQueuedMessages (station#2522)', () => {
       />,
     );
 
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
     fireEvent.click(
       screen.getByRole('button', {
         name: 'New chat',
@@ -800,7 +805,7 @@ describe('OutboundQueuedMessages (station#2522)', () => {
     );
   });
 
-  it('adds moved-on context and a prominent dismiss when messages are newer than the refused turn', async () => {
+  it('adds moved-on context and a prominent Discard when messages are newer than the refused turn', async () => {
     render(
       <OutboundQueuedMessages
         sessionId="session-1"
@@ -825,7 +830,7 @@ describe('OutboundQueuedMessages (station#2522)', () => {
         'The conversation moved on — this may have been answered from the original workspace',
       ),
     ).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     await waitFor(() =>
       expect(discardOutboundTurnMock).toHaveBeenCalledWith('turn-1'),
     );
@@ -993,5 +998,5 @@ it('a provider refusal uses the Outbox delivery-note slot and has no retry actio
   const note = guidance.closest('.queued-message__delivery-note');
   expect(note).not.toBeNull();
   expect(note?.textContent).toContain('Couldn’t start: more than one provider');
-  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
 });

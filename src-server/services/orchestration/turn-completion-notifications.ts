@@ -263,8 +263,7 @@ const HOLD_RELEVANT_METHODS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * #2589: whether the agent-activity card carries this terminal, so the phone
- * alert channels can leave it to the card (`isCardAlerted`). Two facts:
+ * #2589: whether the agent-activity card shows this terminal. Two facts:
  *
  * - The session is listed: an ephemeral session is never on the card.
  * - The terminal leaves the session in a phase the card shows. The lifecycle
@@ -274,7 +273,7 @@ const HOLD_RELEVANT_METHODS: ReadonlySet<string> = new Set([
  *   (`idle`) reads Done and a `runtime.error` (`failed`) reads Failed. A
  *   test pins this against the real fold and card phase.
  *
- * Fail-soft to `false`: an unmarked notification still alerts.
+ * Fail-soft to `false`. A phone rings by the notification either way.
  */
 export function turnTerminalOnActivityCard(
   orchestrationService: Pick<
@@ -323,7 +322,7 @@ async function deliverTurnCompletionPush(input: {
     | typeof ENGINE_SIGN_IN_REQUIRED_CODE;
   /**
    * See {@link turnTerminalOnActivityCard}. Absent leaves the notification
-   * unmarked, so it alerts: the internal-stop redispatch failure below is
+   * unmarked: the internal-stop redispatch failure below is
    * not a terminal event the card folds.
    */
   onActivityCard?: boolean;

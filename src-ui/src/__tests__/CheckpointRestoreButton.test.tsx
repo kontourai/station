@@ -391,7 +391,7 @@ test('opening and focusing Restore in the answer menu do not request a preview',
   expect(confirm).not.toHaveBeenCalled();
   expect(toast).toHaveBeenCalledWith(
     expect.stringContaining('authority changed'),
-    'error',
+    { tone: 'error' },
   );
 });
 
@@ -405,7 +405,7 @@ test('a refused preview leaves the confirmation closed and explains why', async 
   await waitFor(() =>
     expect(toast).toHaveBeenCalledWith(
       'That checkpoint is no longer available. Choose another checkpoint. No files were changed.',
-      'error',
+      { tone: 'error' },
     ),
   );
   expect(screen.queryByRole('alertdialog')).toBeNull();

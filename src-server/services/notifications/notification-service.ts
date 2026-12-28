@@ -245,12 +245,11 @@ export const INTERNAL_NOTIFICATION_SOURCES: ReadonlySet<string> = new Set([
 
 /**
  * #2589: the only sources that may write `metadata.onActivityCard`, the mark
- * that tells a phone's alert channel the agent-activity card already
- * announces this notification (card-alerted-categories.ts) and so silences
- * its alert. They derive it from the session read model; any other writer
- * (a request body, a provider, another internal producer) could only use it
- * to silence its own alert. A plugin provider cannot register under either
- * id (both are INTERNAL_NOTIFICATION_SOURCES).
+ * that says the agent-activity card shows the event
+ * (card-alerted-categories.ts). They derive it from the session read model;
+ * any other writer (a request body, a provider, another internal producer)
+ * would only be guessing. A plugin provider cannot register under either id
+ * (both are INTERNAL_NOTIFICATION_SOURCES).
  */
 const CARD_MARK_WRITER_SOURCES: ReadonlySet<string> = new Set([
   'approval-inbox',

@@ -142,7 +142,7 @@ export interface KernelStorage {
  *   transaction, kernel writes included, and the command rejects. It is not
  *   called for read-only commands (`turnDedup.read`, `turnBoundary.list`,
  *   `turnBoundary.hasPossibleEffect`, `inbox.read`, `inbox.list`,
- *   `inbox.listOpen`) unless the participant sets
+ *   `inbox.listOpen`, `inbox.listRefused`) unless the participant sets
  *   `observeReads`, and neither is `admit`; on node:sqlite an observed read
  *   takes the write lock.
  *
@@ -263,6 +263,8 @@ export interface KernelTransaction {
      * code-point order, then `sequence` ascending.
      */
     listOpen(): InboxEntryRecord[];
+    /** Every kept `refused` entry, in the order of `listOpen`. */
+    listRefused(): InboxEntryRecord[];
     /** Insert, or replace the entry with the same inbox and key. */
     put(record: InboxEntryRecord): void;
     /**

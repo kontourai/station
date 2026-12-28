@@ -7,7 +7,8 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { portableDraftsStore } from '../contexts/portable-drafts-store';
 import { useIssueRefinement } from '../views/project-page/IssueRefinement';
 
@@ -15,6 +16,7 @@ function Editor() {
   return useIssueRefinement(null, 'project-alpha').editor;
 }
 
+beforeEach(() => chatDraftsStore.setPerson('env=home|person=sam'));
 afterEach(() => {
   cleanup();
   portableDraftsStore.clear();

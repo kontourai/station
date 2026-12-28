@@ -295,6 +295,20 @@ describe('DesktopUpdateRestartDialog', () => {
     }
   });
 
+  test('a folder that others can change is named, with what to do about it', () => {
+    const state = desktopUpdateFixture('installFailed');
+    const message =
+      "Station can't update safely: PC\\guest can change C:\\Users\\sam\\AppData\\Local. Nothing was changed. To fix it, then try again:\n1. Open File Explorer, paste C:\\Users\\sam\\AppData\\Local into the address bar and press Enter.\n2. Right-click an empty spot and choose Properties, then Security, then Edit.\n3. Choose PC\\guest, then Remove, then OK.";
+    state.error = {
+      context: 'install',
+      reason: 'folder-not-private',
+      message,
+      version: '0.1.12',
+    };
+    const { dialog } = open(state);
+    expect(within(dialog).getByRole('alert').textContent).toBe(message);
+  });
+
   test('while installing it cannot be dismissed', () => {
     open(desktopUpdateFixture('installing'));
     const later = screen.getByRole('button', {

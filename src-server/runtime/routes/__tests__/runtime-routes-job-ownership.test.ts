@@ -958,8 +958,7 @@ describe('the owner’s own access tokens after the update', () => {
         await reader.call(
           reader.secret,
           'POST',
-          '/api/pairing/waiting-tokens/keep',
-          { tokenIds: ['x'] },
+          `/api/pairing/people/${encodeURIComponent('human:local:operator')}/tokens/x/keep`,
         )
       ).status,
     ).toBeGreaterThanOrEqual(401);

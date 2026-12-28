@@ -807,14 +807,63 @@ export interface LoginOwnerAttentionItem extends AttentionItemBase {
 }
 
 /**
+ * A device connected with a code that waits for "This is my device"
+ * (`ownerConfirmation`), so it can open none of the owner's Projects or chats.
+ * One under a Tailscale sign-in is answered with that sign-in instead. One
+ * entry per device, and only for a viewer the Devices page lets answer
+ * (`viewerCanAnswerOwner`): nobody else learns its name from here. Answered
+ * with the same buttons, second question and route as on that page; it goes
+ * with the answer.
+ */
+export interface DeviceOwnerAttentionItem extends AttentionItemBase {
+  kind: 'device-owner';
+  source: {
+    deviceId: string;
+    deviceName: string;
+    /** When it was added, as Devices with access says it. */
+    addedAt: number;
+    /** Who approved it: "the Station owner", or a device's name. */
+    approvedBy?: string;
+    /** It was last used over Tailscale, though no sign-in is on record. */
+    lastUsedOverTailscale?: true;
+    /** What it was given: what it may do once it is the owner's. */
+    scope: string;
+  };
+  openHref: string;
+}
+
+/**
  * Access tokens that stopped working until the owner confirms them
  * (`tokenWaitsForOwner`). One entry for all of them, and only for the owner. It
  * goes once each is kept or revoked.
  */
+/** One waiting access token, as the owner is asked to keep it. */
+export interface WaitingTokenToKeep {
+  id: string;
+  name: string;
+  /** Whose it is: who anything that holds it acts as. */
+  ownerPrincipalId: string;
+  /** What it was made with, and may do again once kept. */
+  scope: string;
+  /** The device that made it, while Station still knows its name. */
+  madeBy?: string;
+  createdAt: number;
+  /** `null`: never used. */
+  lastUsedAt: number | null;
+  /** `null`: never expires. */
+  expiresAt: number | null;
+}
+
 export interface AccessTokensWaitingAttentionItem extends AttentionItemBase {
   kind: 'access-tokens-waiting';
   /** Full names in source.tokenIds order. Older Stations put names in the body. */
   tokenNames?: string[];
+  /**
+   * The first of them, for a viewer Station takes "Keep" from (the Station
+   * app's own access, or the operator credential): asked one at a time, with
+   * what it is. Absent: the entry names where they can be kept.
+   */
+  nextToKeep?: WaitingTokenToKeep;
   source: { tokenIds: string[] };
   openHref: string;
 }
@@ -880,10 +929,38 @@ export interface NoticeAttentionItem extends AttentionItemBase {
   openHref?: string;
 }
 
+/**
+ * Messages the reader wrote in one chat that did not get to its agent. One
+ * entry for the chat, however many there are, for their writer only and
+ * without their text. It is there until each was sent again, edited or
+ * removed; a message Station still sends by itself is not in it.
+ *
+ * `updatedAt` is when Station gave up the newest one, so a message that fails
+ * later ends an earlier snooze and nothing else does. `sessionId` and
+ * `conversationId` are always present.
+ */
+export interface MessageDeliveryAttentionItem extends AttentionItemBase {
+  kind: 'message-delivery';
+  sessionId: string;
+  conversationId: string;
+  /** All messages this entry stands for. */
+  count: number;
+  /**
+   * How many of them were not sent. A second count can join it here for
+   * messages Station cannot tell about, so read `count` for the total.
+   */
+  notSent: number;
+  /** `clientTurnIds`: the keys the reader's devices sent the messages with. */
+  source: { threadId: string; clientTurnIds: string[] };
+  openHref: string;
+}
+
 export type AttentionItem =
   | NoticeAttentionItem
+  | MessageDeliveryAttentionItem
   | TaskQuestionAttentionItem
   | FollowUpDueAttentionItem
+  | DeviceOwnerAttentionItem
   | ToolRequestAttentionItem
   | AutomationStoppedAttentionItem
   | ApprovalAttentionItem
@@ -962,12 +1039,15 @@ export const DECISION_RESOLVED_ATTENTION_KINDS: ReadonlySet<
   'automations-held',
   // Resolved by the owner's answer.
   'login-owner',
+  'device-owner',
   // Resolved at the automation: moved, changed or paused.
   'automation-stopped',
   // Resolved by its answer.
   'task-question',
   'follow-up-due',
   'notice',
+  // Resolved by sending, editing or removing the message.
+  'message-delivery',
 ]);
 
 /**
@@ -1051,6 +1131,7 @@ const ASKS_BY_KIND = {
   'automations-held': true,
   'access-tokens-waiting': true,
   'login-owner': true,
+  'device-owner': true,
   'gate-exception': true,
   'task-question': true,
   review_pending: true,
@@ -1059,6 +1140,7 @@ const ASKS_BY_KIND = {
   'gate-route-back': false,
   'gate-blocked': false,
   'pull-request-feedback': false,
+  'message-delivery': false,
   'follow-up-due': false,
   notice: false,
 } satisfies Record<AttentionItem['kind'], boolean>;
@@ -1264,6 +1346,11 @@ export interface NeedsYou {
    * whether or not a list folds them into one row.
    */
   chatsOf(ids: Iterable<string | undefined>): number;
+  /**
+   * How many messages the reader wrote in one chat were not sent. The chat has
+   * one open request for all of them (`MessageDeliveryAttentionItem`).
+   */
+  notSentOf(ids: Iterable<string | undefined>): number;
 }
 
 /**
@@ -1317,6 +1404,12 @@ export function needsYou(read: NeedsYouRead | undefined): NeedsYou {
     chats: countChats(open),
     requestsOf: (ids) => of(ids).length,
     chatsOf: (ids) => countChats(of(ids)),
+    notSentOf: (ids) =>
+      of(ids).reduce(
+        (sum, request) =>
+          sum + (request.kind === 'message-delivery' ? request.notSent : 0),
+        0,
+      ),
   };
 }
 

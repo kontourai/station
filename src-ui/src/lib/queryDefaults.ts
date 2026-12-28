@@ -140,3 +140,10 @@ export function stationMutationDefaults(): NonNullable<
 > {
   return { networkMode: 'always' };
 }
+
+/**
+ * How long something a person sent or started goes by itself once Station is
+ * there. Later nobody expects it any more, so the person decides. Read it from
+ * the clock: the timers of a sleeping device fire late.
+ */
+export const LONGEST_WAIT_MS = 10 * 60_000;

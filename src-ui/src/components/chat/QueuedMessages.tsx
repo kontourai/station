@@ -119,7 +119,7 @@ interface QueuedMessagesProps {
    * with no explanation.
    */
   failure?: { message: string; code?: string; at: number };
-  /** Retry the head of the queue now, rather than waiting for the next turn. */
+  /** Send the head of the queue now, rather than waiting for the next turn. */
   onRetry?: () => void;
   onReviewOrigin?: (messageId: string) => void;
   /**
@@ -156,6 +156,11 @@ export interface OutboxRows {
 export interface HeldMessages {
   /** Entries still worth showing (not `sent` or `cancelled`). */
   entries: readonly ConversationInboxEntry[];
+  /**
+   * One line for the held messages that wait for the owner's answer; shown
+   * outside the rows, so the list needn't be open to read it.
+   */
+  note?: ReactNode;
   /**
    * The last read showed held messages and the newest read failed: what
    * Station holds is unknown now, which is not the same as none.
@@ -267,7 +272,7 @@ function QueueSwipeRow({
   open,
   onOpenChange,
   disabled,
-  dismiss,
+  discard,
   onRemove,
 }: {
   children: ReactNode;
@@ -275,7 +280,7 @@ function QueueSwipeRow({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   disabled?: boolean;
-  dismiss?: boolean;
+  discard?: boolean;
   onRemove: () => void;
 }) {
   const swipe = useSwipeActions(enabled, {
@@ -321,14 +326,14 @@ function QueueSwipeRow({
             variant="ghost"
             className="queue-swipe-row__action"
             disabled={disabled}
-            aria-label={dismiss ? 'Dismiss notice' : 'Cancel message'}
-            title={dismiss ? 'Dismiss notice' : 'Cancel message'}
+            aria-label={discard ? 'Discard message' : 'Cancel message'}
+            title={discard ? 'Discard message' : 'Cancel message'}
             onClick={() => {
               onRemove();
               swipe.close();
             }}
           >
-            {dismiss ? <CloseGlyph /> : <TrashGlyph />}
+            {discard ? <CloseGlyph /> : <TrashGlyph />}
           </Button>
         </div>
       )}
@@ -1028,7 +1033,7 @@ export function QueuedMessages({
     const deliveryUnconfirmed = entry.state === 'unconfirmed';
     const refused = entry.state === 'refused';
     const verb =
-      entry.state === 'queued' ? (nextFirst ? 'Cancel' : 'Remove') : 'Dismiss';
+      entry.state === 'queued' ? (nextFirst ? 'Cancel' : 'Remove') : 'Discard';
     const actionable =
       key &&
       entry.ownedByCaller &&
@@ -1275,7 +1280,7 @@ export function QueuedMessages({
                 refused ? held.onRemove(key) : setReviewHeld(entry)
               }
             >
-              {refused ? 'Dismiss' : 'Continue queue…'}
+              {refused ? 'Discard' : 'Continue queue…'}
             </Button>
           )}
         {removable && entry.state === 'queued' && (
@@ -1323,7 +1328,7 @@ export function QueuedMessages({
         open={revealedAction === key}
         onOpenChange={reveal}
         disabled={busy}
-        dismiss={verb === 'Dismiss'}
+        discard={verb === 'Discard'}
         onRemove={() => {
           if (key) held?.onRemove(key);
         }}
@@ -1375,11 +1380,11 @@ export function QueuedMessages({
             <Button
               type="button"
               variant="secondary"
-              aria-label="Dismiss steer status"
+              aria-label="Discard steer"
               disabled={held?.removing}
               onClick={() => held?.onRemove(entry.clientTurnId!)}
             >
-              Dismiss
+              Discard
             </Button>
           )}
         </div>
@@ -1417,7 +1422,7 @@ export function QueuedMessages({
         setExpanded(true);
       }}
     >
-      {heldEdit?.resend ? 'Send again' : 'Save'}
+      {heldEdit?.resend ? 'Send now' : 'Save'}
     </Button>
   );
   const composerEditControls =
@@ -1565,6 +1570,7 @@ export function QueuedMessages({
             : ''
         }
       />
+      {held?.note}
       {held?.unavailable && (
         <div className="queued-messages__hold" role="status">
           <span className="queued-messages__failure-text">
@@ -1604,15 +1610,16 @@ export function QueuedMessages({
                 aria-label={
                   failure.code === CONTINUATION_WORKSPACE_REFUSAL_CODES[6]
                     ? 'Send the queued message to this conversation as it is'
-                    : 'Retry the queued message'
+                    : undefined
                 }
               >
-                {/* The label names what the action DOES. A plain "Retry" on an
-                    unbound-workspace refusal would resubmit the same workspace
-                    and reproduce the same refusal (UX audit T3 review). */}
+                {/* The label names what the action DOES. A plain "Send now" on
+                    an unbound-workspace refusal would resubmit the same
+                    workspace and reproduce the same refusal (UX audit T3
+                    review). */}
                 {failure.code === CONTINUATION_WORKSPACE_REFUSAL_CODES[6]
                   ? 'Continue as is'
-                  : 'Retry'}
+                  : 'Send now'}
               </button>
             )}
           </div>
@@ -1687,8 +1694,8 @@ export function QueuedMessages({
             <ConfirmModal
               isOpen
               title="Continue the queue?"
-              message="Station may already have sent this message. Continuing dismisses it and lets later messages proceed."
-              confirmLabel="Dismiss and continue"
+              message="Station may already have sent this message. Continuing discards it and lets later messages proceed."
+              confirmLabel="Discard and continue"
               onCancel={() => setReviewHeld(null)}
               onConfirm={() => {
                 const key = reviewHeld.clientTurnId;
@@ -1710,6 +1717,10 @@ export function QueuedMessages({
             }}
           />
         )}
+        {/* With the queue behind its button, the line about messages that
+            wait for the owner stands here in place, so it is read without
+            opening the queue; inside the open queue it stands in the list. */}
+        {queueToolbar && !expanded && held?.note}
         {queueToolbar
           ? createPortal(
               <>

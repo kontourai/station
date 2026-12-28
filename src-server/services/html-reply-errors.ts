@@ -5,6 +5,7 @@ type HtmlReplyRefusalReason =
   | 'HTML reply exceeds 32 distinct images'
   | 'HTML reply image is outside the authorized workspace'
   | 'HTML reply image must be a regular file'
+  | 'HTML reply image changed while it was opened'
   | 'HTML reply image exceeds 2 MiB'
   | 'HTML reply page exceeds 8 MiB'
   | 'HTML preview concurrency limit exceeded'

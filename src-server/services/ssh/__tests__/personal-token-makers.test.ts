@@ -396,16 +396,13 @@ describe('a token from before its maker was kept', () => {
         .sort();
     expect(waiting()).toEqual([token.id, 'second'].sort());
 
-    expect(
-      (
-        await service.keepPersonalTokens([
-          token.id,
-          'second',
-          working!.token.id,
-          'unknown',
-        ])
-      ).sort(),
-    ).toEqual([token.id, 'second'].sort());
+    // One at a time; one that works, or that isn't there, is not "kept".
+    const keep = (id: string) => service.keepPersonalToken(id, CASEY);
+    expect(await keep(token.id)).toBe(true);
+    expect(waiting()).toEqual(['second']);
+    expect(await keep('second')).toBe(true);
+    expect(await keep(working!.token.id)).toBe(false);
+    expect(await keep('unknown')).toBe(false);
     expect(waiting()).toEqual([]);
   });
 

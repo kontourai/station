@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { SESSION_ENDED_REJECTION_CODE } from '@kontourai/station-contracts/session-lifecycle';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { deriveThreadState } from '@kontourai/station-contracts/task-review';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
@@ -108,7 +109,10 @@ function boot(path: string, indeterminate: boolean | 'refused' = false): World {
       service.inspectTurnDelivery(id, key, INTERNAL_SESSION_READ_SCOPE),
     start: async (placement) => {
       if (indeterminate === 'refused')
-        throw new Error('Start refused before effect');
+        // A refusal with a known reason: one without is tried again first.
+        throw Object.assign(new Error('Start refused before effect'), {
+          code: SESSION_ENDED_REJECTION_CODE,
+        });
       if (indeterminate) return { outcome: 'indeterminate' };
       // Production's start port (#4512 dispatch origin included); only the
       // foreground execution behind it is this direct dispatch.

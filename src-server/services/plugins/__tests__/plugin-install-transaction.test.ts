@@ -4569,6 +4569,8 @@ describe('installPluginFromSource', () => {
           userId: 'person',
           title: 'Hello',
           metadata: { summary: 'We said hello.' },
+          // The same person's, also while an earlier one is put aside.
+          mayGoOn: () => true,
         });
         await store.addMessage(
           {

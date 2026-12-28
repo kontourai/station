@@ -3103,7 +3103,13 @@ binding, Task incarnation and current caller at the provider effect. A room
 reply cannot select another environment/model or replace its Session.
 An unavailable brief is a pre-invocation `409` with
 `code: task_room_context_unavailable`; it can be retried or explicitly omitted.
-Unknown execution errors must not be retried automatically.
+The same request with the same `operationId` can be sent again when no answer
+came, also after Station restarted: one turn starts and one room line is posted.
+`409` names what else a repeat can meet: `client_turn_in_flight`,
+`provider_session_starting` or `turn_start_busy` while something has not finished,
+and `client_turn_input_conflict` when that `operationId` was taken in with other
+text, for example because the attached brief changed. Never retry an unknown
+execution error under a new `operationId` automatically.
 
 `PATCH /api/tasks/:taskId/title` accepts `{title, expectedCreatedAt}` (1–512
 trimmed characters), refusing another Task incarnation. The existing status
@@ -3636,6 +3642,13 @@ for the orchestration lifecycle merely because both stream text.
   "options": { "conversationId": "existing-conversation-id" }
 }
 ```
+
+`conversationId` names a chat to go on in. Under a number nothing goes by yet it
+starts a new chat, which is the caller's. A number that is another person's chat
+is `404`, like one that isn't there, also for the Station's owner. If Station can't read whose chat it is, that
+is `404` too, and a `409` that says so for the Station's owner. While the owner
+still has to answer whose a device is, its chats are `404` for them here; the
+chat page says where to answer.
 
 `input` can also carry the supported chat-message array. Options and principal
 handling are prepared by
@@ -5110,9 +5123,8 @@ Child steering and separately paged instructions are described in the [Session A
 title can change: a body without one is `409`, and other fields are ignored.
 Hosted requests and missing records are refused.
 
-For a chat an engine runs,
-Station keeps the name a person gives beside the automatic title, in its own
-store; the engine's record is not touched. The name is one line of 1 to 80
+For a chat an engine runs, Station keeps the name a person gives beside the
+automatic title, in its own store; the engine's record is not touched. The name is one line of 1 to 80
 characters without control or text-reordering characters, or a `400`. It shows
 wherever the chat's title does, over a prompt, a generated title and a
 delegation title, and stays through later turns, a continuation and a switch of
@@ -9876,6 +9888,16 @@ own `battery` when it has one, and its `platform`. It names no chat. Paired
 devices can read it. Hosted Stations and older hosts answer 404.
 [KeepAwake](../../src-server/services/power/keep-awake.ts) owns it.
 
+### Data folder
+
+`GET /api/system/status` carries `dataFolder` (`DataFolderDisclosure`) only for
+the owner in person, and only when other accounts on the computer can open the
+folder and Station couldn't close it, or when files inside belong to other
+accounts. The reasons are in [contracts](contracts.md); `path` names the place. Station looks
+again at most once a minute while the status is read, and closes the folder only
+at its next start.
+[DataFolderAccess](../../src-server/services/infra/data-folder-access.ts) owns it.
+
 ### Workload Budgets
 
 The [workload routes](../../src-server/routes/system/workload-routes.ts) answer
@@ -11644,6 +11666,12 @@ exact method/path pairs:
   login that waits for an answer. This computer's own login is the operator's
   without a question while nobody else ever had access; local Tailscale is asked
   for it at the start, and again while Station runs if it gave no answer.
+- `POST /api/pairing/logins/remove` with `{ login }`: takes the name of an
+  answered login out of Station, once nothing stands under it. The device list
+  says what does in `loginAnswers[].usedBy`; otherwise it is 409 `login_in_use`,
+  as for an unanswered login and this computer's own. The operator answers for
+  it as for the login itself. If the answer was `keep`,
+  Station still knows that somebody else was here, without the name.
 - `POST /api/pairing/requests/:requestId/confirm` records the answer to "Whose
   device is this?" for the login of a request marked `deviceOwner: 'ask'`:
   `bindVerifiedIdentity: true` for that person, `false` for the operator.
@@ -11827,12 +11855,12 @@ a person, or the Station app's own session on this computer with the access it w
 given: not one whose access was reduced, and never an Agent. Revoking works for a
 waiting token as for any other, from that session too.
 
-`POST /api/pairing/waiting-tokens/keep` with `{ tokenIds }` keeps several in one
-answer and returns `{ kept }`, the ids it kept: one that no longer waits is left
-as it is. Up to 200 ids, each once; anything else answers `400 invalid_request`.
+Tokens are kept one at a time: no address keeps several with one answer.
 
 For the owner, `GET /api/attention` carries one `access-tokens-waiting` entry for
-all tokens of the first two kinds, until each is kept or revoked.
+all tokens of the first two kinds, until each is kept or revoked. Where that
+reader may keep one from there, `nextToKeep` names the first of them (`id`,
+`name`, `ownerPrincipalId`, `scope`, and `madeBy` while its device is known).
 
 A call with a waiting token is refused like any other, and says why:
 `401 {"error": {"code": "authentication_required", "reason":
@@ -12281,6 +12309,7 @@ Each of these requests with a live operator session returns
 - `POST /api/pairing/devices/:deviceId/name`
 - `POST /api/pairing/devices/:deviceId/owner`
 - `POST /api/pairing/logins/owner`
+- `POST /api/pairing/logins/remove`
 - `POST /api/pairing/devices/:deviceId/machine-load`
 - `POST /api/pairing/requests/:requestId/account-consent`
 - `DELETE /api/pairing/devices/:deviceId`
@@ -12992,7 +13021,8 @@ uploads and 2 GiB of uploaded data. An upload that crosses either limit returns
 413 `library-full` with `persisted: false`. If an admitted upload loses access at
 a check before publication, Station returns 403 `library-access-changed` with
 `persisted: false` and leaves any previous file in place. An upload or removal
-the host refuses Station (a file permission) returns 503 `library-permission-denied`. A host
+the host refuses Station (a file permission) returns 503 `library-permission-denied`. On Windows,
+a folder that another program keeps open returns 503 `library-busy`. A host
 where the Library cannot verify files returns 503 with `library-filesystem-unsupported`
 (with `fsType`, such as `0x6969` for NFS or `hfs`), `library-proc-unavailable`
 (Linux without `/proc`) or `library-coarse-timestamps` (a volume whose

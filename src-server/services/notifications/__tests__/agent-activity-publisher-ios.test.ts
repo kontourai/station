@@ -35,6 +35,7 @@ import {
 } from '../agent-activity-publisher.js';
 import { LIVE_ACTIVITY_ROLLOVER_AFTER_MS } from '../live-activity-planner.js';
 import {
+  getsNotificationPushes,
   NativePushIosRegistrationStore,
   type NativePushRegistration,
 } from '../native-push-registration-store.js';
@@ -112,6 +113,8 @@ function harness(
   options: {
     homeDir?: string;
     answer?: (call: GatewayCall) => Answer | undefined;
+    /** As Station wires it: a phone with pushes of its own rings by them. */
+    withPushes?: boolean;
   } = {},
 ) {
   const homeDir = options.homeDir ?? tempDir('station-live-activity-');
@@ -233,6 +236,7 @@ function harness(
         ? null
         : { principalId: 'reader', listSessions: async () => rows },
     gateway: GATEWAY,
+    ...(options.withPushes ? { getsNotificationPushes } : {}),
     logger: { warn },
     fetchImpl: fetchImpl as unknown as typeof fetch,
     now: () => clock,
@@ -269,7 +273,11 @@ function harness(
       requestId: request.requestId,
     }).device.id;
   }
-  async function registerIos(name = 'iPhone', token = IOS_TOKEN) {
+  async function registerIos(
+    name = 'iPhone',
+    token = IOS_TOKEN,
+    alertToken?: string,
+  ) {
     const deviceId = await pair(name);
     const key = await keys.loadOrCreate();
     const registration = pairing.setNativePush(
@@ -279,6 +287,7 @@ function harness(
         packageName: 'io.kontourai.station',
         platform: 'ios',
         apnsEnvironment: 'production',
+        ...(alertToken ? { alertToken } : {}),
       },
       key.thumbprint,
     );
@@ -446,6 +455,34 @@ describe('agent-activity publisher: iOS Live Activities', () => {
     ]);
     expect(h.iosCalls()).toHaveLength(3);
     expect(h.orderViolations).toEqual([]);
+    await h.publisher.stop();
+  });
+
+  test.each([
+    ['has an alert token: its own push rings, the card is silent', true],
+    ['has none: only the card can ring, so it does', false],
+  ])('a request on an iPhone that %s', async (_phone, hasToken) => {
+    const h = harness({ withPushes: true });
+    await h.registerIos(
+      'iPhone',
+      IOS_TOKEN,
+      hasToken ? 'ab'.repeat(32) : undefined,
+    );
+    await h.change([row('s1', 'approval', START - 1000)]);
+    h.advance(10_000);
+    await h.change([
+      row('s1', 'approval', START - 1000),
+      row('s2', 'approval', START + 9_000),
+    ]);
+    expect(h.refused).toEqual([]);
+    expect(h.iosCalls().map((call) => [kind(call), call.body.alert])).toEqual([
+      ['start', !hasToken],
+      ['update', !hasToken],
+    ]);
+    for (const { card } of h.iosCalls()) {
+      expect(card).toMatchObject({ activity_line_0: expect.any(String) });
+      expect(card?.alert_title !== undefined).toBe(!hasToken);
+    }
     await h.publisher.stop();
   });
 

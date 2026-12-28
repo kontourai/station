@@ -205,12 +205,12 @@
     {
       "path": "docs/learn/media/operator-s3-paired-after-sign-in.png",
       "kind": "image",
-      "digest": "775924de7c947266d7ebff3e892b39b1916256e448545485a7dd639c67409044",
+      "digest": "641551d1264d1a0b9f11dbff3be0df403d9e24a1f193801b6b17693e270386b3",
       "alt": "A signed-in paired browser lists both devices and offers Change access and Remove. Each change needs a separate passkey confirmation.",
       "caption": "A signed-in paired browser lists both devices and offers Change access and Remove. Each change needs a separate passkey confirmation.",
       "scenario": "Operator passkey sign-in and read-only paired-device inventory (#3257 S3)",
       "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium’s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
-      "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
+      "capturedRevision": "294ed5477f1838a1f909717eca842c6d74fbb95a",
       "documents": ["docs/guides/operator-passkeys.md"]
     },
     {

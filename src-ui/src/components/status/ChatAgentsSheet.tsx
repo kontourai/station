@@ -19,11 +19,13 @@ const AgentsWorkspacePane = lazy(() =>
 );
 
 export function ChatAgentsSheet({
+  chatId,
   station,
   returnFocusTarget,
   onClose,
 }: {
   /** The chat's Station: a peer chat lists, and controls, the peer's work. */
+  chatId?: string;
   station?: StationConnection;
   returnFocusTarget?: HTMLElement | null;
   onClose(): void;
@@ -51,7 +53,11 @@ export function ChatAgentsSheet({
       />
       <div className="chat-agents-sheet__body">
         <Suspense fallback={<SkeletonBlock count={3} label="Loading Agents" />}>
-          <AgentsWorkspacePane station={station} />
+          <AgentsWorkspacePane
+            chatId={chatId}
+            station={station}
+            onNavigate={onClose}
+          />
         </Suspense>
       </div>
     </ResponsiveDialogSurface>

@@ -34,6 +34,7 @@ import {
 import type { UpdatingSource } from '../refresh/updatingSource';
 import { ErrorState, SkeletonList } from '../state';
 import { ChatRowDialogHost } from './ChatRowDialogHost';
+import type { ChatMapSource } from './chatMapModel';
 import { dockMayClaimPageFocus } from './dockFocus';
 import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import { InboxGroupList, type InboxGroupListProps } from './InboxGroupList';
@@ -46,6 +47,7 @@ import { useSelectionHoldsStill } from './inboxSelectionStill';
 import { MobileInboxSelection } from './MobileInboxSelection';
 import { MobileInboxTools } from './MobileInboxTools';
 import { useChatListSources } from './useChatListSources';
+import { useChatMap } from './useChatMap';
 
 import {
   INBOX_STATUS_LABELS,
@@ -71,6 +73,7 @@ function MobileInboxPanelImpl({
   agentsLoaded,
   authority,
   status,
+  mapSource,
   onOpenSearchPalette,
   searchPaletteOpen,
   onOpenFailed,
@@ -110,6 +113,7 @@ function MobileInboxPanelImpl({
    *  overlay — mirrors `useChatDockActions`' `openConversation`. */
   authority?: InboxPanelControllerOptions['authority'];
   status?: InboxPanelControllerOptions['status'];
+  mapSource?: ChatMapSource;
   onOpenSearchPalette?: (trigger: HTMLElement) => void;
   searchPaletteOpen?: boolean;
   onOpenConversation: InboxPanelControllerOptions['onOpenConversation'];
@@ -180,6 +184,7 @@ function MobileInboxPanelImpl({
   useRowFocusPreservation(panelRef, '.chat-dock-inbox__item');
   const returnFocusRef = useRef<HTMLElement[]>([]);
 
+  const map = useChatMap(selecting || arranging ? undefined : mapSource);
   const controller = useInboxPanelController({
     items: tasks,
     open,
@@ -216,6 +221,7 @@ function MobileInboxPanelImpl({
     hasVisibleItems,
   } = controller;
 
+  const showMap = open && map.showing;
   const sources = useChatListSources({ open, onOpenSession });
 
   const selectionKey = JSON.stringify([
@@ -250,6 +256,7 @@ function MobileInboxPanelImpl({
     </div>
   ) : (
     <MobileInboxTools
+      viewChoice={map.choice}
       scope={scope}
       sources={sources.actions}
       status={statusFilter}
@@ -448,7 +455,10 @@ function MobileInboxPanelImpl({
             >
               <SkeletonList count={3} />
             </div>
-          ) : !hasVisibleItems && query.trim() ? (
+          ) : showMap &&
+            mapSource?.inventory?.data?.unavailable.some(
+              (item) => item.offline,
+            ) ? null : !hasVisibleItems && query.trim() ? (
             <InboxSearchEmpty query={query} scope={scope} setQuery={setQuery} />
           ) : !hasVisibleItems ? (
             <InboxEmpty
@@ -485,15 +495,39 @@ function MobileInboxPanelImpl({
           <ReadStatusNote items={tasks} />
           <InboxGroupList
             key={controller.stateKey}
-            swipeActions={swipeActions}
+            map={
+              showMap && mapSource
+                ? {
+                    ...mapSource,
+                    phone: true,
+                    filter: JSON.stringify([
+                      scope.effectiveValue,
+                      scope.pullRequestFilter,
+                      statusFilter,
+                      query,
+                    ]),
+                    allStations:
+                      scope.effectiveValue === 'all' &&
+                      !query &&
+                      statusFilter === 'All statuses' &&
+                      !scope.pullRequestFilter,
+                    reveal: onClose,
+                  }
+                : undefined
+            }
+            swipeActions={!showMap && swipeActions}
             groups={groups}
             actionsOnHold
             searching={Boolean(controller.query.trim())}
             onSelectRow={choose}
-            onHoldRow={(item) => {
-              holdStill(item.id);
-              writeSelected((previous) => new Set(previous).add(item.id));
-            }}
+            onHoldRow={
+              showMap
+                ? undefined
+                : (item) => {
+                    holdStill(item.id);
+                    writeSelected((previous) => new Set(previous).add(item.id));
+                  }
+            }
             selectedIds={selected}
             requestedDetails={requestedDetails}
             onConsumeDetails={() => setRequestedDetails(null)}

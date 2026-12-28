@@ -83,6 +83,8 @@ function readStoredSharing(home: string): StoredSharing {
 }
 
 const LOGIN_RECORD = 'human:tailscale-serve:';
+/** How long `recordedUnder` may answer from its last count. */
+const COUNTED_KEPT_MS = 5 * 60_000;
 
 /** Whoever automations in this home were made by, wherever they are kept. */
 function readJobMakers(home: string): string[] {
@@ -112,6 +114,8 @@ export function stationPeopleSources(from: {
   readonly home: string;
   /** Whoever chats in this home were started by. */
   readonly chatMakers: () => readonly string[];
+  /** How many chats each of them started. */
+  readonly chatsByMaker?: () => ReadonlyMap<string, number>;
   /** Started only while Project sharing is on. */
   readonly membership: () =>
     | {
@@ -129,6 +133,13 @@ export function stationPeopleSources(from: {
 }): StationPeopleSources {
   let logins: readonly string[] | undefined;
   let stored: StoredSharing | undefined;
+  let counted:
+    | {
+        at: number;
+        chats: ReadonlyMap<string, number>;
+        automations: readonly string[];
+      }
+    | undefined;
   // Nothing writes these files while sharing is off, so once is enough.
   const off = () => (stored ??= readStoredSharing(from.home));
   const assertLoaded = () => {
@@ -171,5 +182,24 @@ export function stationPeopleSources(from: {
       (logins ??= [
         ...new Set([...readJobMakers(from.home), ...from.chatMakers()]),
       ].filter((id) => id.startsWith(LOGIN_RECORD))),
+    recordedUnder: (ids, now = false) => {
+      if (!from.chatsByMaker) throw new Error('Chats are not counted here');
+      if (now || !counted || Date.now() - counted.at > COUNTED_KEPT_MS)
+        counted = {
+          at: Date.now(),
+          chats: from.chatsByMaker(),
+          automations: readJobMakers(from.home),
+        };
+      let chats = 0;
+      // One that only has work an agent handed on still stands there.
+      for (const [id, count] of counted.chats)
+        if (ids.has(id.toLowerCase())) chats += Math.max(count, 1);
+      return {
+        chats,
+        automations: counted.automations.filter((id) =>
+          ids.has(id.toLowerCase()),
+        ).length,
+      };
+    },
   };
 }

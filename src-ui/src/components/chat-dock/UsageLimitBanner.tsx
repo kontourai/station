@@ -38,6 +38,7 @@ const RETIRED_COPY: Record<ConnectionRecoveryOutcomeReason, string> = {
   'request-pending':
     'Auto-resume canceled: the conversation was waiting on a request.',
   'session-ended': 'Auto-resume canceled: the session has ended.',
+  'access-ended': 'Not continued by itself. Send a message to go on.',
   'user-canceled': 'Auto-resume canceled.',
 };
 
@@ -258,6 +259,26 @@ function UsageLimitBannerFor({
     const timer = setTimeout(() => setNotice(null), NOTICE_MS);
     return () => clearTimeout(timer);
   }, [notice]);
+
+  // Nobody may have been looking when it settled, and the work doesn't come
+  // back by itself: this one stays until the conversation goes on.
+  if (
+    active &&
+    recovery?.usageLimit &&
+    recovery.outcome === 'canceled' &&
+    recovery.outcomeReason === 'access-ended'
+  )
+    return (
+      <section
+        className="usage-limit-banner usage-limit-banner--notice"
+        aria-label="Usage limit"
+        data-testid="usage-limit-banner"
+      >
+        <p className="usage-limit-banner__body" role="status">
+          {RETIRED_COPY['access-ended']}
+        </p>
+      </section>
+    );
 
   if (notice)
     return (

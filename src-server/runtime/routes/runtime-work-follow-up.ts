@@ -75,7 +75,9 @@ export function bindWorkFollowUp(
             if (!latest.has(row.conversationId))
               latest.set(
                 row.conversationId,
-                orchestration.currentConversationSessionId(row.conversationId),
+                orchestration.lastStartedConversationSessionId(
+                  row.conversationId,
+                ),
               );
           }
           const successors = events.workMapSessions(

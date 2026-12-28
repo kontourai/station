@@ -133,6 +133,16 @@ const ATTENTION: Record<AttentionItem['kind'], Listed> = {
     data: { requestType: 'input', inputReference: reference },
   },
   review_pending: { press: /^Open chat/, to: CHAT, data: {} },
+  'message-delivery': {
+    press: /^Open chat/,
+    to: CHAT,
+    data: {
+      count: 1,
+      notSent: 1,
+      openHref: CHAT,
+      source: { threadId: 'chat', clientTurnIds: ['one'] },
+    },
+  },
   'session-failed': {
     press: /^See why/,
     to: CHAT,
@@ -188,6 +198,20 @@ const ATTENTION: Record<AttentionItem['kind'], Listed> = {
     data: {
       openHref: '/station/people',
       source: { login: 'ada@example.test' },
+    },
+  },
+  'device-owner': {
+    // It is answered here, after a second question.
+    press: /^This is my device/,
+    to: 'its question',
+    data: {
+      openHref: '/station/devices',
+      source: {
+        deviceId: 'phone',
+        deviceName: 'Phone',
+        addedAt: Date.parse(time),
+        scope: 'orchestration:read',
+      },
     },
   },
   'device-pairing': {
@@ -512,6 +536,8 @@ async function pressOn(
 const landed = () => {
   if (screen.queryByRole('dialog', { name: /asking to connect/ }))
     return 'a window';
+  if (screen.queryByRole('alertdialog', { name: /your device/ }))
+    return 'its question';
   if (screen.queryByRole('button', { name: 'Details', expanded: true }))
     return 'the entry itself';
   const [path, query] = (gone.mock.calls.at(-1) ?? []) as [

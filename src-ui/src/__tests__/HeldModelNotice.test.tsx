@@ -32,7 +32,7 @@ const entry = (
   ...patch,
 });
 const models = [
-  { id: 'claude-opus-4-1', name: 'Opus 4.1', unlisted: true as const },
+  { id: 'claude-opus-4-1', name: 'Claude Opus 4.1', unlisted: true as const },
   { id: 'sonnet', name: 'Claude Sonnet 5.6' },
   { id: 'haiku', name: 'Haiku 5.5' },
 ];
@@ -114,7 +114,7 @@ describe('messages that wait for a model that is gone', () => {
     ]);
     expect(onModelHold).toHaveBeenLastCalledWith({
       waiting: 3,
-      model: 'Opus 4.1',
+      model: 'Claude Opus 4.1',
       canChoose: true,
     });
     // The count in the message box leads to the same list.
@@ -122,10 +122,10 @@ describe('messages that wait for a model that is gone', () => {
     const list = screen.getByRole('dialog', { name: 'Waiting messages' });
     expect(
       within(list).getByRole('group', {
-        name: 'Opus 4.1 is no longer offered. Which model should answer?',
+        name: 'Claude Opus 4.1 is no longer offered. Which model should answer?',
       }),
     ).toBeTruthy();
-    expect(offers()).toEqual(['Sonnet 5.6Suggested', 'Haiku 5.5']);
+    expect(offers()).toEqual(['Claude Sonnet 5.6Suggested', 'Haiku 5.5']);
     fireEvent.click(screen.getByRole('radio', { name: 'Haiku 5.5' }));
     fireEvent.click(screen.getByRole('button', { name: 'Use for all 3' }));
     expect(choose).toHaveBeenCalledExactlyOnceWith(
@@ -162,7 +162,7 @@ describe('messages that wait for a model that is gone', () => {
     );
     expect(
       screen.getByText(/No other model is available now/).textContent,
-    ).toContain('Your messages go by themselves when Opus 4.1 is back.');
+    ).toContain('Your messages go by themselves when Claude Opus 4.1 is back.');
     expect(screen.getByRole('link', { name: 'Open providers' })).toBeTruthy();
     expect(screen.queryByRole('radio')).toBeNull();
   });
@@ -217,7 +217,9 @@ describe('messages that wait for a model that is gone', () => {
       expect.objectContaining({ canChoose: false }),
     );
     expect(
-      screen.getByRole('group', { name: 'Opus 4.1 is no longer offered.' }),
+      screen.getByRole('group', {
+        name: 'Claude Opus 4.1 is no longer offered.',
+      }),
     ).toBeTruthy();
     expect(screen.queryByRole('radio')).toBeNull();
   });

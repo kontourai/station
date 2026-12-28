@@ -2838,6 +2838,251 @@ function chatDetailsCasesScreens(): Screen[] {
 }
 
 /**
+ * The list of waiting messages: one that was not sent, with what its person can
+ * do, above two that go by themselves; and only waiting ones. At 390 and 1440
+ * in both themes, opened from the message box.
+ */
+function waitingMessagesScreens(): Screen[] {
+  const at = '2026-12-27T10:00:00.000Z';
+  const entry = (
+    clientTurnId: string,
+    message: string,
+    more: Record<string, unknown>,
+  ) => ({
+    conversationId: INVENTORY_CONVERSATION,
+    clientTurnId,
+    kind: 'follow-up',
+    state: 'queued',
+    message,
+    ownedByCaller: true,
+    createdAt: at,
+    updatedAt: at,
+    ...more,
+  });
+  const waiting = [
+    entry('waits-1', 'Mark the days with a spring tide.', { position: 1 }),
+    entry('waits-2', 'Write a short note for the Friday crew.', {
+      position: 2,
+    }),
+  ];
+  const unsent = entry(
+    'unsent',
+    'If high water moves past seven, keep the first sailing as it is and move the second one back by half an hour.',
+    {
+      state: 'refused',
+      canResend: true,
+      reasonCode: 'start_retry_limit',
+      reason: 'Station couldn’t start the reply.',
+    },
+  );
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      (['unsent', 'waiting'] as const).map((kind): Screen => {
+        let cleanups: (() => Promise<void>)[] = [];
+        const device = viewport === MOBILE ? 'mobile' : 'desktop';
+        return {
+          name: `chat-waiting-messages-${kind}-${theme}-${device}`,
+          title: `Waiting messages — ${kind}, ${theme} (${device})`,
+          path: `/?dock=open&chat=${INVENTORY_CONVERSATION}`,
+          viewport,
+          expectedTheme: theme,
+          beforeGoto: async (page) => {
+            await clearDockGalleryStorage(page);
+            await seedActiveChatSession(page, {
+              conversationId: INVENTORY_CONVERSATION,
+              agentSlug: 'demo-agent',
+              title: 'Ferry times',
+            });
+            await mockRuntimeConversation(page, {
+              id: INVENTORY_CONVERSATION,
+              agentSlug: 'demo-agent',
+              title: 'Ferry times',
+              provider: 'claude',
+              model: 'test-model',
+              canContinue: true,
+              turns: () =>
+                buildLongSessionTurns({
+                  threadId: INVENTORY_CONVERSATION,
+                  provider: 'claude',
+                  turnCount: 1,
+                  replyText: () => 'High water is at 18:40.',
+                }),
+            });
+            cleanups = [
+              await withRoute(
+                page,
+                '**/api/orchestration/sessions/read-model',
+                orchestrationSessionFixture({
+                  threadId: INVENTORY_CONVERSATION,
+                }),
+              ),
+              await withRoute(
+                page,
+                `**/api/orchestration/conversations/${INVENTORY_CONVERSATION}/inbox`,
+                (route) =>
+                  route.request().method() === 'GET'
+                    ? route.fulfill({
+                        json: {
+                          success: true,
+                          data: {
+                            queueControls: true,
+                            entries:
+                              kind === 'unsent'
+                                ? [unsent, ...waiting]
+                                : waiting,
+                          },
+                        },
+                      })
+                    : rejectUnexpectedFixtureRequest(route),
+              ),
+            ];
+          },
+          afterGoto: async (page) => {
+            await applyScreenTheme(page, theme);
+            await expect(
+              page.getByText('High water is at 18:40.', { exact: true }),
+            ).toBeVisible({ timeout: 20_000 });
+            await page
+              .getByRole('button', {
+                name:
+                  kind === 'unsent' ? '1 not sent, 2 waiting' : 'Waiting · 2',
+              })
+              .click();
+            const list = page.getByRole('dialog', { name: 'Waiting messages' });
+            await expect(
+              list.getByText('Mark the days with a spring tide.'),
+            ).toBeVisible();
+            for (const name of ['Send now', 'Discard']) {
+              const action = list.getByRole('button', { name, exact: true });
+              if (kind === 'waiting') {
+                await expect(action).toHaveCount(0);
+                continue;
+              }
+              await expect(action).toBeVisible();
+              if (viewport === MOBILE) await expectTouchTarget(action, name);
+            }
+          },
+          cleanup: async () => {
+            await runCleanups(cleanups.splice(0));
+          },
+        };
+      }),
+    ),
+  );
+}
+
+/**
+ * Browsers have no native relay profiles. Mount the real confirmation component
+ * beside BrowserRelayRoutes on the Computers page, with its shipped styles.
+ * The two native reads belong to this isolated bundle and never write a key.
+ */
+function stationKeyScreens(): Screen[] {
+  const keyId = 'sha256:gallery-station-key';
+  const script = '/__gallery__/station-key.js';
+  let bundle: string | undefined;
+  async function source() {
+    if (bundle) return bundle;
+    const { build } = await import('esbuild');
+    const result = await build({
+      stdin: {
+        resolveDir: process.cwd(),
+        loader: 'tsx',
+        contents: `
+          import { createRoot } from 'react-dom/client';
+          import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+          import { PageRow } from './src-ui/src/components/PageRow';
+          import { nativeRelayKeyApproval } from './src-ui/src/platform/native/relayKeyApproval';
+          import { RelayRouteKeyApproval } from './src-ui/src/views/connections-hub/RelayRouteKeyApproval';
+
+          const route = {
+            profileName: 'Studio', brokerOrigin: 'https://relay.example',
+            stationId: 'studio', enrollmentId: 'gallery-enrollment',
+          };
+          nativeRelayKeyApproval.status = async () => ({
+            ...route, status: 'approved', keyId: ${JSON.stringify(keyId)},
+            generation: 1, trustRevision: 1,
+          });
+          nativeRelayKeyApproval.pending = async () => null;
+          const host = document.createElement('section');
+          host.className = 'relay-route-profiles native-relay-setup';
+          host.setAttribute('aria-label', 'Saved broker routes');
+          document.querySelector('[aria-label="Browser broker routes"]').before(host);
+          createRoot(host).render(
+            <QueryClientProvider client={new QueryClient()}>
+              <h2 className="relay-route-profiles__heading">Your Stations</h2>
+              <PageRow className="connections-computers__row" label={route.profileName}>
+                <RelayRouteKeyApproval {...route} />
+              </PageRow>
+            </QueryClientProvider>
+          );
+        `,
+      },
+      bundle: true,
+      write: false,
+      jsx: 'automatic',
+      loader: { '.css': 'empty' },
+      define: { 'process.env.NODE_ENV': '"production"' },
+    });
+    bundle = result.outputFiles[0].text;
+    return bundle;
+  }
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).map((theme): Screen => {
+      const device = viewport === MOBILE ? 'mobile' : 'desktop';
+      return {
+        name: `station-key-revoke-${theme}-${device}`,
+        title: `Revoke Station key trust, disabled (${theme}, ${device})`,
+        path: '/connections/computers',
+        viewport,
+        expectedTheme: theme,
+        async afterGoto(page) {
+          await applyScreenTheme(page, theme);
+          await expect(
+            page.getByRole('region', { name: 'Browser broker routes' }),
+          ).toBeAttached();
+          const body = await source();
+          const release = await withRoute(page, script, (route) =>
+            route.fulfill({ contentType: 'application/javascript', body }),
+          );
+          try {
+            await page.addScriptTag({ url: script });
+          } finally {
+            await release();
+          }
+          const trust = page.getByRole('region', {
+            name: 'Station signing-key trust',
+          });
+          await trust
+            .getByText('Confirmation details', { exact: true })
+            .click();
+          const form = trust.getByRole('region', {
+            name: 'Remove Station confirmation',
+          });
+          const button = form.getByRole('button', {
+            name: 'Revoke Station key trust',
+          });
+          await expect(form.getByRole('textbox')).toHaveValue('');
+          await expect(button).toBeDisabled();
+          await button.scrollIntoViewIfNeeded();
+          await expect(button).toBeInViewport({ ratio: 1 });
+          // Detect the old white-on-white override before disabled opacity.
+          expect(await contrastRatio(button)).toBeGreaterThanOrEqual(4.5);
+        },
+        async afterAudit(page) {
+          const form = page.getByRole('region', {
+            name: 'Remove Station confirmation',
+          });
+          await form.getByRole('textbox').fill(keyId);
+          await expect(
+            form.getByRole('button', { name: 'Revoke Station key trust' }),
+          ).toBeEnabled();
+        },
+      };
+    }),
+  );
+}
+
+/**
  * The Station menu with a desktop's worth of saved Stations: the active one,
  * two that answer and two whose connections are refused, at 390 and 1440 in
  * both themes. Every extra Station is routed here. The menu calls a Station
@@ -5568,14 +5813,14 @@ function roomConversationScreens(): Screen[] {
               await composer.fill('Can we move the review to 4pm?');
               await roomRegion.getByRole('button', { name: /^Send/ }).click();
               await expect(
-                roomRegion.getByRole('button', { name: /Retry/ }),
+                roomRegion.getByRole('button', { name: 'Send now' }),
               ).toBeVisible();
               if (viewport.width === MOBILE.width) {
                 await expectTouchTarget(
                   roomRegion.getByRole('button', {
-                    name: 'Retry same message',
+                    name: 'Send now',
                   }),
-                  'Retry',
+                  'Send now',
                 );
                 await expectTouchTarget(
                   roomRegion.getByRole('button', { name: 'Discard' }),
@@ -7556,7 +7801,7 @@ function agentsSheetScreens(): Screen[] {
               );
               envelope.values = { ...envelope.values, theme };
               localStorage.setItem(key, JSON.stringify(envelope));
-              // Opens on This chat whatever an earlier screen chose.
+              // Ignore a previous release’s stored scope.
               localStorage.removeItem('station.agents-pane.scope');
               // The fixture execution exists in the HTTP reads below.
               // Hold its stream open so the live Station's empty snapshot
@@ -7663,10 +7908,12 @@ function agentsSheetScreens(): Screen[] {
               ? page.getByRole('dialog', { name: 'Agents' })
               : page.locator('.agents-pane');
           await expect(list).toBeVisible();
+          await expect(list.getByRole('tab')).toHaveCount(0);
           await expect(
-            list.getByRole('tab', { name: 'This chat' }),
-          ).toHaveAttribute('aria-selected', 'true');
-          await expect(list.locator('.child-work-row')).toHaveCount(4);
+            list
+              .getByRole('list', { name: 'Agents in this chat' })
+              .getByRole('listitem'),
+          ).toHaveCount(4);
           const stop = list.getByRole('button', {
             name: 'Stop Slice 1.7 Found on Home (implement)',
           });
@@ -12370,9 +12617,11 @@ const SCREENS: Screen[] = [
   })(),
   ...inventoryDrilldownScreens(),
   ...chatDetailsCasesScreens(),
+  ...waitingMessagesScreens(),
   ...childChatScreens(),
   ...agentsSheetScreens(),
   ...stationSwitcherScreens(),
+  ...stationKeyScreens(),
   ...taskBenchmarkScreens(false),
   ...taskBenchmarkScreens(),
   ...taskBenchmarkScreens(true, true),

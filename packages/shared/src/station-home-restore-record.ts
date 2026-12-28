@@ -3,7 +3,6 @@
 import { randomUUID } from 'node:crypto';
 import {
   linkSync,
-  mkdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -11,6 +10,7 @@ import {
 } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { fsyncDirectorySync, fsyncFileSync } from './fs-windows-compat.js';
+import { createPrivateDirectorySync } from './station-home-folder.js';
 
 export const STATION_HOME_RESTORE_MARKER = 'update-restore.json';
 const MARKER_SCHEMA = 1;
@@ -158,7 +158,7 @@ export function writeStationHomeRestoreMarker(
   const text = `${JSON.stringify(marker, null, 2)}\n`;
   if (!parseStationHomeRestoreMarker(text))
     throw new Error('Not a valid Station home restore marker');
-  mkdirSync(homeDir, { recursive: true });
+  createPrivateDirectorySync(homeDir);
   const path = stationHomeRestoreMarkerPath(homeDir);
   const temp = `${path}.${process.pid}.${randomUUID()}.tmp`;
   writeFileSync(temp, text, { mode: 0o600, flag: 'wx' });

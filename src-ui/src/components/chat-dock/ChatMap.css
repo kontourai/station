@@ -1,0 +1,252 @@
+.chat-map {
+  --map-gap: var(--k-space-6);
+  --map-line: var(--k-text-muted);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-space-3);
+  flex: none;
+  padding-block: var(--k-space-2);
+  min-inline-size: 0;
+  font-size: var(--st-body);
+  color: var(--k-text);
+}
+.chat-map__projects {
+  flex: 1;
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-3);
+}
+.chat-map__project,
+.chat-map__offline,
+.chat-map__detail {
+  border: 1px solid var(--k-line);
+  border-radius: var(--st-radius-card);
+  background: var(--k-panel);
+}
+.chat-map h3 {
+  font-size: var(--st-body);
+  margin: 0;
+}
+.chat-map__heading,
+.chat-map__title,
+.chat-map__facts,
+.chat-map__station {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  min-inline-size: 0;
+}
+.chat-map__heading,
+.chat-map__agent {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: start;
+  font: inherit;
+  width: 100%;
+}
+.chat-map__heading {
+  min-height: 44px;
+  padding: var(--k-space-2) var(--k-space-3);
+}
+.chat-map__heading > span,
+.chat-map__facts,
+.chat-map__station {
+  font-size: var(--st-meta);
+  color: var(--k-text-muted);
+  font-weight: var(--st-w-medium);
+}
+.chat-map__heading > span,
+.chat-map__state {
+  margin-inline-start: auto;
+}
+.chat-map__heading > span,
+.chat-map__facts > span,
+.chat-map__title strong,
+.chat-map__heading strong,
+.chat-map__station span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-map svg {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+}
+.chat-map__plot {
+  overflow-x: auto;
+  padding: var(--k-space-2) var(--k-space-4);
+  border-block-start: 1px solid var(--k-line);
+  background: var(--k-bg);
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+.chat-map__branches {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chat-map__branches > li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-block: var(--k-space-2);
+}
+.chat-map__branches .chat-map__branches {
+  position: relative;
+  margin-inline-start: calc(2 * var(--map-gap));
+}
+.chat-map__branches .chat-map__branches::before,
+.chat-map__branches .chat-map__branches > li::before,
+.chat-map__branches .chat-map__branches > li::after {
+  position: absolute;
+  content: "";
+  inset-inline-start: calc(-1 * var(--map-gap));
+  border-color: var(--map-line);
+  pointer-events: none;
+}
+.chat-map__branches .chat-map__branches::before,
+.chat-map__branches .chat-map__branches > li::before {
+  inline-size: var(--map-gap);
+  inset-block-start: 50%;
+  border-block-start: 1px solid var(--map-line);
+}
+.chat-map__branches .chat-map__branches::before {
+  inset-inline-start: calc(-2 * var(--map-gap));
+}
+.chat-map__branches .chat-map__branches > li::after {
+  inset-block: 0;
+  border-inline-start: 1px solid var(--map-line);
+}
+.chat-map__branches .chat-map__branches > li:first-child::after {
+  inset-block-start: 50%;
+}
+.chat-map__branches .chat-map__branches > li:last-child::after {
+  inset-block-end: 50%;
+}
+.chat-map__node {
+  box-sizing: border-box;
+  flex: none;
+  inline-size: 17rem;
+  min-inline-size: 0;
+  border-radius: var(--st-radius-card);
+  border: 1px solid var(--k-line-strong);
+  background: var(--k-panel);
+}
+.chat-map__node[data-state="waiting"] {
+  border-color: var(--st-warning-ink);
+}
+.chat-map__node[data-state="waiting"] .chat-map__state {
+  color: var(--st-warning-ink);
+}
+.chat-map__node[data-state="running"] .chat-map__state {
+  color: var(--st-info-ink);
+}
+.chat-map__node:is(:focus-within, [data-selected]) {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 1px;
+}
+.chat-map__node .inbox-row,
+.chat-map__node .inbox-row > .inbox-row__open,
+.chat-map__agent {
+  min-inline-size: 0;
+  width: 100%;
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  border-radius: inherit;
+}
+.chat-map__node .inbox-row__actions {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: var(--k-space-1);
+  height: auto;
+}
+.chat-map__node:has(.inbox-row__actions) .chat-map__title {
+  padding-inline-end: var(--k-space-6);
+}
+.chat-map__content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-1);
+  padding: var(--k-space-3);
+  text-align: start;
+  line-height: 1.35;
+}
+.chat-map__node:not([data-state="offline"]):hover {
+  background: var(--k-bg);
+}
+.chat-map__detail {
+  position: sticky;
+  top: var(--k-space-2);
+  flex: 0 0 min(34%, 19rem);
+  padding: var(--k-space-4);
+  overflow-wrap: anywhere;
+  max-block-size: 70dvh;
+  overflow-y: auto;
+}
+.chat-map__detail > button:first-child {
+  float: right;
+}
+.chat-map__offline,
+.chat-map__node[data-state="offline"] {
+  border-style: dashed;
+  color: var(--k-text-muted);
+  background: var(--k-bg);
+  overflow-wrap: anywhere;
+}
+.chat-map__offline {
+  padding: var(--k-space-3);
+}
+
+.chat-map[data-phone] {
+  --map-gap: var(--k-space-3);
+  flex-direction: column-reverse;
+  align-items: stretch;
+}
+.chat-map[data-phone] .chat-map__plot {
+  background: var(--k-panel);
+  padding: var(--k-space-1) var(--k-space-3);
+}
+.chat-map[data-phone] .chat-map__branches > li {
+  display: block;
+}
+.chat-map[data-phone] .chat-map__node {
+  inline-size: 100%;
+}
+.chat-map[data-phone] .chat-map__branches .chat-map__branches {
+  margin-inline-start: var(--k-space-5);
+  padding-block-start: var(--k-space-1);
+}
+.chat-map[data-phone] .chat-map__branches .chat-map__branches::before {
+  display: none;
+}
+.chat-map[data-phone] .chat-map__branches .chat-map__branches > li::before {
+  inset-block-start: 2.75rem;
+}
+.chat-map[data-phone] .chat-map__branches .chat-map__branches > li::after {
+  inset-block-start: calc(-1 * var(--k-space-1));
+}
+.chat-map[data-phone]
+  .chat-map__branches
+  .chat-map__branches
+  > li:last-child::after {
+  block-size: calc(2.75rem + var(--k-space-1));
+}
+.chat-map[data-phone]
+  .chat-map__branches
+  .chat-map__branches
+  .chat-map__branches
+  .chat-map__branches {
+  margin-inline-start: var(--k-space-2);
+}
+.chat-map[data-phone] .chat-map__detail {
+  flex: none;
+  z-index: 1;
+}

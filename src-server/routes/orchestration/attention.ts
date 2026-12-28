@@ -6,6 +6,7 @@ import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import { type Context, Hono } from 'hono';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
+import type { NotSentMessages } from '../../services/orchestration/thread-inbox.js';
 import type {
   AttentionProjectionService,
   OpenTaskQuestion,
@@ -76,6 +77,17 @@ export function createAttentionRoutes(
      */
     viewerIsOperator?: (c: Context) => boolean;
     /**
+     * Whether THIS request may answer "This is my device" as Devices with
+     * access would let it. Absent fails closed: no waiting device is named.
+     */
+    viewerMayAnswerOwner?: (c: Context) => boolean;
+    /**
+     * Whether THIS request may keep a waiting access token, as
+     * `POST /api/pairing/people/:principalId/tokens/:tokenId/keep` would.
+     * Absent fails closed.
+     */
+    viewerMayKeepWaitingTokens?: (c: Context) => boolean;
+    /**
      * Whether THIS request's caller passes the HTTP boundary and the
      * station-control dispatch scope (`approve`) for
      * `POST /api/orchestration/delegations/:taskId/respond` on a
@@ -116,6 +128,8 @@ export function createAttentionRoutes(
     dueFollowUps?: (request: Request) => readonly DueFollowUp[];
     /** The automations this request may read, as the Automations page lists them. */
     visibleAutomations?: (c: Context) => Promise<SchedulerJob[]>;
+    /** The messages THIS request's person wrote that were not sent. */
+    viewerNotSentMessages?: (c: Context) => readonly NotSentMessages[];
   } = {},
 ) {
   const app = new Hono();
@@ -155,6 +169,8 @@ export function createAttentionRoutes(
     ...(options.dueFollowUps
       ? { dueFollowUps: () => options.dueFollowUps?.(c.req.raw) ?? [] }
       : {}),
+    mayAnswerOwner: options.viewerMayAnswerOwner?.(c) ?? false,
+    mayKeepWaitingTokens: options.viewerMayKeepWaitingTokens?.(c) ?? false,
     ...(options.viewerMayRespondToPeerTask
       ? {
           mayRespondToPeerTask: (
@@ -184,6 +200,9 @@ export function createAttentionRoutes(
       : {}),
     automationsStandStillSince: () =>
       options.viewerAutomationsStandStillSince?.(c),
+    ...(options.viewerNotSentMessages
+      ? { notSentMessages: () => options.viewerNotSentMessages!(c) }
+      : {}),
   });
   app.get('/', async (c) => {
     const [projection, automations] = await Promise.all([

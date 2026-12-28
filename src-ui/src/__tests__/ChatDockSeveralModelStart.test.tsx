@@ -46,21 +46,25 @@ import {
   afterEach,
   beforeAll,
   beforeEach,
+  describe,
   expect,
   onTestFinished,
   test,
   vi,
 } from 'vitest';
 import { phoneObservation } from '../../../tests/helpers/waiting-device';
+import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import {
   durableMentionAuthority,
   mentionToken,
 } from '../components/chat/composer-mentions';
 import { ChatWorkspacePane } from '../components/chat-dock/ChatDock';
 import { DockShell } from '../components/chat-dock/DockShell';
+import { readStartChatSelection } from '../components/chat-start/startChatSelection';
 import { GLOBAL_CONTEXT } from '../components/modals/new-chat-modal-utils';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 import { ActiveChatsProvider } from '../contexts/ActiveChatsContext';
+import type { AgentData } from '../contexts/AgentsContext';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import * as configContext from '../contexts/ConfigContext';
@@ -79,6 +83,7 @@ import { ToastProvider, toastStore } from '../contexts/ToastContext';
 import { projectOutboundQueueEntries } from '../hooks/outboundQueueProjection';
 import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import { resetStartChoicesForTests } from '../hooks/useStartSelection';
+import { dispatchBackgroundStart } from '../lib/background-start';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { discardMessage } from '../lib/messageDeliveryActions';
 import {
@@ -1867,6 +1872,117 @@ test('leaving for another chat works while a start sends in the background', asy
   expect(navigationStore.getSnapshot().activeChat).toBe('existing-chat');
 });
 
+describe('a start handed over by a page the person has left', () => {
+  // The dock listens once the first view is there.
+  beforeEach(markHomeStartPainted);
+  const agent = () =>
+    ({ slug: 'sample-agent', name: 'Sample Agent' }) as unknown as AgentData;
+  const handOver = async (onOpened: () => void) => {
+    // The preview for starting another chat is off: this is no part of it.
+    fixture.sendAnother = false;
+    await openDraft({ runSetup: false });
+    fireEvent.change(draftField(), { target: { value: 'Something else' } });
+    act(() => navigationStore.setDockState(false, false));
+    const before = navigationStore.getSnapshot();
+    await waitFor(() => {
+      expect(
+        dispatchBackgroundStart({
+          draftText: message,
+          sender: { isCurrent: () => false, onResult: () => {}, onOpened },
+          start: {
+            label: 'A',
+            selection: {
+              ...readStartChatSelection([
+                agent(),
+                'sample',
+                'Sample',
+                message,
+                'model-a',
+                'session override',
+              ]),
+              sendInitialMessage: true,
+            },
+          },
+        }),
+      ).toBe(true);
+    });
+    return before;
+  };
+
+  test('sends once, opens nothing and names the chat', async () => {
+    const onOpened = vi.fn();
+    const before = await handOver(onOpened);
+    await waitFor(() => expect(starts).toHaveLength(1));
+    expect(starts[0]).toMatchObject({
+      message,
+      target: { agent: 'sample-agent', model: { override: 'model-a' } },
+    });
+    expect(onOpened).toHaveBeenCalledOnce();
+    await act(async () => answer(0, 'worktree'));
+    await waitFor(() =>
+      expect(toastStore.getSnapshot()).toEqual([
+        expect.objectContaining({
+          message: `Started “${message}”`,
+          actions: [expect.objectContaining({ label: 'Open chat' })],
+        }),
+      ]),
+    );
+    // One press, one request, one chat.
+    expect(starts).toHaveLength(1);
+    expect(Object.keys(activeChatsStore.getSnapshot())).toHaveLength(1);
+    const after = navigationStore.getSnapshot();
+    expect(after.isDockOpen).toBe(before.isDockOpen);
+    expect(after.activeChat).toBe(before.activeChat);
+    // The dock's own draft is somebody else's text.
+    act(() => navigationStore.setDockState(true, false));
+    expect(draftField().value).toBe('Something else');
+  });
+
+  test('a refusal leaves the message in that chat, with a way to it', async () => {
+    await handOver(vi.fn());
+    await waitFor(() => expect(starts).toHaveLength(1));
+    await act(async () => answer(0, 'refused'));
+    await waitFor(() =>
+      expect(toastStore.getSnapshot()).toEqual([
+        expect.objectContaining({
+          type: 'warning',
+          message: expect.stringContaining('Your text is in the chat draft.'),
+          actions: [expect.objectContaining({ label: 'Open chat' })],
+        }),
+      ]),
+    );
+    expect(
+      Object.values(activeChatsStore.getSnapshot()).map(({ input }) => input),
+    ).toContain(message);
+  });
+
+  test('without a Station to start on, the page gets its message back', async () => {
+    const onResult = vi.fn();
+    await openDraft({ runSetup: false });
+    fixture.authorityCurrent = false;
+    await waitFor(() => {
+      const taken = dispatchBackgroundStart({
+        draftText: message,
+        sender: { isCurrent: () => true, onResult },
+        start: {
+          label: 'A',
+          selection: readStartChatSelection([
+            agent(),
+            'sample',
+            'Sample',
+            message,
+          ]),
+        },
+      });
+      expect(taken).toBe(true);
+    });
+    await waitFor(() => expect(onResult).toHaveBeenCalledOnce());
+    expect(onResult.mock.calls[0][0]).toBe('not-sent');
+    expect(starts).toHaveLength(0);
+    fixture.authorityCurrent = true;
+  });
+});
+
 test('the phone menu starts a chat by keyboard and waits for a tap to focus the fresh prompt', async () => {
   fixture.sendAnother = true;
   fixture.mobile = true;
@@ -2564,22 +2680,23 @@ test.each([false, true])(
       };
     await openDraft({ runSetup: false });
     const form = screen.getByRole('form', { name: 'Start work' });
-    const chip = within(form).queryByRole('combobox', { name: 'Workspace' });
     if (enabled) {
-      fireEvent.change(
-        within(form).getByRole('combobox', { name: 'Workspace' }),
-        {
-          target: { value: 'shared' },
-        },
+      fireEvent.click(
+        within(form).getByRole('button', { name: 'Workspace, Separate copy' }),
+      );
+      fireEvent.click(
+        await screen.findByRole('menuitemradio', {
+          name: 'The folder',
+          checked: false,
+        }),
       );
       expect(
-        within(form).getByRole('option', {
-          name: 'The folder',
-          selected: true,
-        }),
+        within(form).getByRole('button', { name: 'Workspace, The folder' }),
       ).toBeTruthy();
     } else {
-      expect(chip).toBeNull();
+      expect(
+        within(form).queryByRole('button', { name: /^Workspace,/ }),
+      ).toBeNull();
     }
     fireEvent.click(within(form).getByRole('button', { name: 'Start' }));
     await waitFor(() => expect(starts).toHaveLength(1));
@@ -2602,11 +2719,17 @@ test('starts a new worktree from a shared-default Project and offers Add model a
     worktreeBase: 'commit',
   };
   await openDraft({ runSetup: false });
-  fireEvent.change(screen.getByRole('combobox', { name: 'Workspace' }), {
-    target: { value: 'worktree' },
-  });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Workspace, The folder' }),
+  );
+  fireEvent.click(
+    await screen.findByRole('menuitemradio', {
+      name: 'Separate copy',
+      checked: false,
+    }),
+  );
   expect(
-    screen.getByRole('option', { name: 'Separate copy', selected: true }),
+    screen.getByRole('button', { name: 'Workspace, Separate copy' }),
   ).toBeTruthy();
   // The choice says it; nothing beside it repeats it or names the folder.
   expect(
@@ -2624,29 +2747,44 @@ test('starts a new worktree from a shared-default Project and offers Add model a
 });
 
 test.each([
-  ['not-git', false, 'Separate copy (needs a Git repository)'],
-  ['no-commits', false, 'Separate copy (needs a first commit)'],
-  ['jj', false, 'Separate copy (not with jj yet)'],
-  ['commit', true, 'Separate copy'],
+  ['not-git', false, 'needs a Git repository'],
+  ['no-commits', false, 'needs a first commit'],
+  ['jj', false, 'not with jj yet'],
+  ['commit', true, ''],
 ] as const)(
   'keeps the shared checkout when the worktree choice is %s (managed %s)',
-  async (worktreeBase, locked, option) => {
+  async (worktreeBase, locked, reason) => {
     fixture.workspacePreview = true;
     fixture.worktreeBase = undefined;
     fixture.workspaceChoice = { defaultMode: 'shared', locked, worktreeBase };
     await openDraft({ runSetup: false });
-    const chip = screen.getByRole('combobox', { name: 'Workspace' });
+    const chip = screen.getByRole('button', { name: 'Workspace, The folder' });
     expect(chip).toHaveProperty('disabled', locked);
-    expect(
-      within(chip).getByRole('option', {
-        name: 'The folder',
-        selected: true,
-      }),
-    ).toBeTruthy();
-    expect(within(chip).getByRole('option', { name: option })).toHaveProperty(
-      'disabled',
-      !locked,
-    );
+    fireEvent.click(chip);
+    if (locked) {
+      expect(
+        screen.queryByRole('menuitemradio', { name: 'Separate copy' }),
+      ).toBeNull();
+    } else {
+      const copy = await screen.findByRole('menuitemradio', {
+        name: 'Separate copy',
+        checked: false,
+      });
+      expect(copy.getAttribute('aria-disabled')).toBe('true');
+      expect(copy.getAttribute('aria-describedby')).toBe(
+        within(copy).getByText(reason).id,
+      );
+      fireEvent.click(copy);
+      expect(
+        screen.getByRole('menuitemradio', {
+          name: 'The folder',
+          checked: true,
+        }),
+      ).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole('menuitemradio', { name: 'The folder' }),
+      );
+    }
     // Nothing is wrong while the folder is the choice: only the menu says it.
     expect(chip.getAttribute('aria-describedby')).toBe(
       locked
@@ -2718,11 +2856,12 @@ test('describes why the workspace choice is disabled during a pending start', as
     screen.getByRole('button', { name: 'Send and start another' }),
   );
   await waitFor(() => expect(starts).toHaveLength(1));
-  const chip = screen.getByRole('combobox', { name: 'Workspace' });
+  const chip = screen.getByRole('button', { name: 'Workspace, Separate copy' });
   expect(chip).toHaveProperty('disabled', true);
+  fireEvent.click(chip);
   expect(
-    within(chip).getByRole('option', { name: 'Separate copy', selected: true }),
-  ).toBeTruthy();
+    screen.queryByRole('menuitemradio', { name: 'The folder' }),
+  ).toBeNull();
   const reason = screen.getByText(
     'Starting this chat. Wait before editing the draft.',
   );

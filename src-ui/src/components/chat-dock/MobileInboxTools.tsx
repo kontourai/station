@@ -20,6 +20,7 @@ import {
 const FilterGlyph = /* @__PURE__ */ glyph('M2 4h12M4.5 8h7M7 12h2');
 
 export function MobileInboxTools({
+  viewChoice,
   scope,
   sources,
   status,
@@ -33,6 +34,7 @@ export function MobileInboxTools({
   onBack,
   activity,
 }: {
+  viewChoice?: React.ReactNode;
   scope: ReturnType<typeof useInboxScope>;
   /** Chats that live elsewhere (see `useChatListSources`). */
   sources: { key: string; label: string; onSelect: () => void }[];
@@ -97,6 +99,7 @@ export function MobileInboxTools({
   return (
     <>
       {activity}
+      {viewChoice}
       {viewportWidth > 350 && (
         <>
           <Button

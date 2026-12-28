@@ -151,6 +151,7 @@ export const ROOT_DECISIONS = Object.freeze({
   'terminal-journals': 'live-state',
   'terminal-history': 'live-state',
   'instances.json': 'live-state',
+  'data-folder-look.tmp': 'live-state',
   'update-restore.json': 'live-state',
   logs: 'live-state',
   monitoring: 'live-state',

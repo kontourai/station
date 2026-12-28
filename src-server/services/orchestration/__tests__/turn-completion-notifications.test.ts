@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { turnCompletionNotificationOps } from '../../../telemetry/metrics.js';
 import { agentActivityPhaseFor } from '../../notifications/agent-activity-card.js';
-import { isCardAlerted } from '../../notifications/delivery/card-alerted-categories.js';
+import { ON_ACTIVITY_CARD_METADATA_KEY } from '../../notifications/delivery/card-alerted-categories.js';
 import { NotificationService } from '../../notifications/notification-service.js';
 import {
   createSqliteCoordinatorStore,
@@ -385,7 +385,7 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
       false,
     ],
   ])(
-    '%s on %s is left to the card: %s',
+    '%s on %s is marked as on the card: %s',
     async (_label, threadId, overrides, onCard) => {
       ephemeralThreads.add('thread-e');
       await emit('orchestration:event', {
@@ -397,7 +397,9 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
         sessionId: threadId,
         sessionKind: 'runtime',
       });
-      expect(isCardAlerted(notification!)).toBe(onCard);
+      expect(
+        notification?.metadata?.[ON_ACTIVITY_CARD_METADATA_KEY] === true,
+      ).toBe(onCard);
     },
   );
 

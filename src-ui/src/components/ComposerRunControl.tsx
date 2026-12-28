@@ -20,6 +20,7 @@ import {
   ComposerRunSetupTrigger,
   ComposerTextarea,
 } from './ComposerChoiceSummary';
+import { CheckingAgent } from './chat-start/CheckingAgent';
 import { AgentIcon, agentIconEngineId } from './icons/AgentIcon';
 import {
   BrandIcon,
@@ -31,7 +32,6 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from './ResponsiveDialogSurface';
-import { Skeleton } from './state';
 import { useAgentAlone } from './useAgentAlone';
 import './ComposerRunControl.css';
 
@@ -213,9 +213,7 @@ export function ComposerRunControl({
   return (
     <>
       {loadingLabel ? (
-        <span role="status" aria-label={loadingLabel}>
-          <Skeleton variant="line" width="9rem" />
-        </span>
+        <CheckingAgent label={loadingLabel} />
       ) : (
         <ComposerChoice
           ref={trigger}

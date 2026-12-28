@@ -16,6 +16,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { idleAfterFirstView } from '../app-shell/after-home-paint';
+import type { AskParent } from '../components/chat-dock/ChildChatNavigationContext';
 import {
   buildLastChosenModelBindingKey,
   isProviderManagedAgent,
@@ -29,10 +30,7 @@ import {
 import { useAgent } from '../contexts/AgentsContext';
 import { isTurnInFlight } from '../contexts/active-chats-state';
 import { activeChatsStore } from '../contexts/active-chats-store';
-import {
-  CHAT_DRAFT_MAX_CHARS,
-  chatDraftsStore,
-} from '../contexts/chat-drafts-store';
+import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useToast } from '../contexts/ToastContext';
 import {
@@ -453,6 +451,12 @@ export function useChatInput({
     activeChatState?.commandNotice?.line === input.trim()
       ? activeChatState.commandNotice
       : undefined;
+  const textFromBefore = useSyncExternalStore(chatDraftsStore.subscribe, () =>
+    chatDraftsStore.hasTextFromBefore(sessionId ?? ''),
+  );
+  const textHasNoRoom = useSyncExternalStore(chatDraftsStore.subscribe, () =>
+    chatDraftsStore.hasNoRoom(sessionId ?? ''),
+  );
   const quotes = useSyncExternalStore(chatDraftsStore.subscribe, () =>
     chatDraftsStore.getQuotes(sessionId ?? ''),
   );
@@ -619,7 +623,7 @@ export function useChatInput({
     // A text on its way is in the saved draft only in case Station closes now.
     const restored = hasOutgoingText(sessionId) ? '' : getDraft(sessionId);
     // Only into an empty composer. What the composer already holds is the
-    // newer text, and can be longer than its saved copy, which is capped.
+    // newer text: its last words may not have been saved.
     if (restored && !activeChatsStore.getSnapshot()[sessionId]?.input) {
       updateChat(sessionId, { input: restored });
     }
@@ -1171,6 +1175,57 @@ export function useChatInput({
     [sessionId, agentSlug, conversationId, sendMessageAction, connection],
   );
 
+  // A request from a child reader is a new, visible parent message.
+  // Only a foreground receipt or the host queue confirms where it went.
+  const askParent = useCallback<AskParent>(
+    async (text) => {
+      if (!sessionId || !agentSlug || connection?.isCurrent() === false)
+        return { kind: 'failed', reason: 'Parent chat unavailable' };
+      const result: { value: Awaited<ReturnType<AskParent>> } = {
+        value: { kind: 'failed', reason: "Couldn't send to the parent chat." },
+      };
+      const key = randomCorrelationId();
+      await sendMessageAction(
+        sessionId,
+        agentSlug,
+        conversationId,
+        text,
+        [],
+        undefined,
+        key,
+        {
+          connection,
+          preserveComposer: true,
+          queueOnBusy: true,
+          onQueued: () => {
+            result.value = { kind: 'queued' };
+          },
+          onAccepted: (receipt) => {
+            result.value = {
+              kind: 'sent',
+              messageId: 'turn-input:' + receipt.providerTurnId,
+            };
+          },
+          onAdmission: (status, error) => {
+            if (status === 'indeterminate')
+              result.value = {
+                kind: 'failed',
+                reason:
+                  "Couldn't confirm delivery. Check the parent before sending again.",
+              };
+            else if (error)
+              result.value = {
+                kind: 'failed',
+                reason: describeStationFailure(error).body,
+              };
+          },
+        },
+      );
+      return result.value;
+    },
+    [sessionId, agentSlug, conversationId, connection, sendMessageAction],
+  );
+
   /**
    * Send words spoken in a call while the composer holds something. Like a
    * composed message, the composer is not part of it: its draft, quotes and
@@ -1268,9 +1323,9 @@ export function useChatInput({
           : [current.input, sanitizeChatInput(draftText)]
               .filter(Boolean)
               .join('\n\n');
-      if (input !== undefined && input.length > CHAT_DRAFT_MAX_CHARS)
+      if (input !== undefined && input.length > CHAT_INPUT_MAX_CHARS)
         throw new StationUiError(
-          'The capture description does not fit in this draft.',
+          'The capture description does not fit in this message.',
         );
       updateChat(sessionId, {
         attachments: [...(current.attachments ?? []), ...files],
@@ -1817,6 +1872,8 @@ export function useChatInput({
       attachmentStages,
       sendBlockedReason,
       attachmentNotice,
+      textFromBefore,
+      textHasNoRoom,
       attachUnavailableReason,
       removalUnblocksSend,
       currentModel,
@@ -1835,6 +1892,7 @@ export function useChatInput({
       handleInputChange,
       handleSend,
       prepareOutgoingText,
+      askParent,
       sendComposedMessage,
       sendSpokenMessage,
       handleCancel,
@@ -1880,6 +1938,8 @@ export function useChatInput({
       attachmentStages,
       sendBlockedReason,
       attachmentNotice,
+      textFromBefore,
+      textHasNoRoom,
       attachUnavailableReason,
       removalUnblocksSend,
       currentModel,
@@ -1894,6 +1954,7 @@ export function useChatInput({
       handleInputChange,
       handleSend,
       prepareOutgoingText,
+      askParent,
       sendComposedMessage,
       sendSpokenMessage,
       handleCancel,

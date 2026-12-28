@@ -2883,7 +2883,8 @@ describe('access a removed or narrowed device prepared', () => {
   ) => {
     const response = await h.request(
       `/api/pairing/requests/${pending.proof.requestId}/confirm`,
-      h.json({ matchNumber: pending.matchNumber }, credential),
+      // The approver ticks everything the app asks for.
+      h.json({ matchNumber: pending.matchNumber, scope: APP }, credential),
     );
     expect(response.status, await response.clone().text()).toBe(200);
   };
@@ -2892,7 +2893,10 @@ describe('access a removed or narrowed device prepared', () => {
     await approve(h, pending, h.operatorCredential);
     const response = await exchange(h, pending.proof);
     expect(response.status).toBe(200);
-    return (await response.json()) as Paired;
+    const paired = (await response.json()) as Paired;
+    // Every case below starts from a phone that really holds all of it.
+    expect(paired.device.scope).toBe(APP);
+    return paired;
   };
   const makeCode = async (h: Harness, credential: string) => {
     const response = await h.request(

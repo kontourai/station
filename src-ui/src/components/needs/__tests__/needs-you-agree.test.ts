@@ -36,6 +36,21 @@ const unsent = (sessionId: string, extra: Partial<UnsentMessage> = {}) => ({
   at: Date.parse(time),
   ...extra,
 });
+/** What the Station itself could not deliver. */
+const undelivered = (
+  chat: string,
+  clientTurnIds: string[],
+  extra: object = {},
+) =>
+  entry('approval', chat, {
+    id: `message-delivery:${chat}`,
+    kind: 'message-delivery',
+    conversationId: chat,
+    count: clientTurnIds.length,
+    notSent: clientTurnIds.length,
+    source: { threadId: chat, clientTurnIds },
+    ...extra,
+  });
 const cutOff = (chat: string) =>
   entry('needs_input', chat, {
     restart: 'r1',
@@ -74,6 +89,24 @@ test.each<[string, AttentionItem[], UnsentMessage[], number]>([
     [unsent('two')],
     3,
   ],
+  [
+    'a message Station could not deliver, one this device could not send, and a question',
+    [undelivered('menu', ['a']), entry('needs_input', 'menu')],
+    [unsent('menu')],
+    1,
+  ],
+  [
+    'one message both know of, whose chat this device names by its session',
+    [undelivered('menu', ['m:run'])],
+    [unsent('run')],
+    1,
+  ],
+  [
+    'the same, put off',
+    [undelivered('menu', ['m:run'], { snoozedUntil: 'x' })],
+    [unsent('run')],
+    0,
+  ],
 ])(
   'the bell, the Inbox, Home and the chat list say the same number: %s',
   (_, items, messages, number) => {
@@ -109,3 +142,36 @@ test.each<[string, AttentionItem[], UnsentMessage[], number]>([
     });
   },
 );
+
+test('the messages of one chat are one request beside its questions, and each is told once', () => {
+  const items = [
+    undelivered('menu', ['a', 'm:known']),
+    entry('needs_input', 'menu'),
+  ];
+  const messages = [unsent('menu'), unsent('known')];
+  const chats = needsYouOnThisDevice({ items }, messages);
+  // The question, and all the messages together.
+  expect(chats.requestsOf(['menu', 'known'])).toBe(2);
+  expect(chats.notSentOf(['menu', 'known'])).toBe(3);
+  const lists = inboxLists(items, [], true, [], messages);
+  expect(
+    lists.needsYou.flatMap(({ item }) =>
+      item.kind === 'unsent' ? [item.message.id] : [],
+    ),
+  ).toEqual(['m:menu']);
+});
+
+test('Home says once that a message was not sent, and opens its chat at it', () => {
+  const [need, ...more] = collectNeeds({
+    lanes: { needsYou: [], snoozed: [], now: Date.parse(time) },
+    attention: [undelivered('menu', ['a'])],
+    unsent: [unsent('menu')],
+    projectNames: new Map(),
+  });
+  expect(more).toEqual([]);
+  expect(need).toMatchObject({
+    what: 'Not sent · only on this device',
+    action: 'Open chat',
+    unsentIn: 'menu',
+  });
+});

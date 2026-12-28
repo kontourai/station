@@ -94,13 +94,14 @@ afterEach(() => {
   cleanup();
 });
 
-function cliDelegate(threadId: string) {
+function chatDelegate(threadId: string) {
   return {
     threadId,
     provider: 'codex',
     childWork: {
       asChild: {
         producer: 'station-delegate',
+        parent: { taskId: 'root' },
         reporterThreadId: threadId,
         childId: threadId,
         status: 'running',
@@ -118,17 +119,17 @@ test('a delegate that starts after the pane mounted appears, with no Chat dock m
   });
   render(
     <QueryClientProvider client={client}>
-      <AgentsWorkspacePane />
+      <AgentsWorkspacePane chatId="root" />
     </QueryClientProvider>,
   );
-  expect(await screen.findByText('No agent work yet')).toBeTruthy();
+  expect(await screen.findByText('No agents yet')).toBeTruthy();
 
   const stream = streams.get(`${current.apiBase}/api/orchestration/events`);
   // The pane itself ensures the stream (and registers its client with it).
   expect(stream).toBeDefined();
 
   // The delegate now exists on the Station, and its first turn is a fact.
-  server.sessions = [cliDelegate('delegate-late')];
+  server.sessions = [chatDelegate('delegate-late')];
   act(() => {
     stream?.onMessage({
       event: SERVER_EVENTS.ORCHESTRATION_EVENT,
@@ -148,7 +149,7 @@ test('a delegate that starts after the pane mounted appears, with no Chat dock m
   });
 
   expect(await screen.findByText('Arrived after mount')).toBeTruthy();
-  expect(screen.getByText('Working: 1 agent')).toBeTruthy();
+  expect(screen.getByText('Working')).toBeTruthy();
 });
 
 test('work that started while the pane was closed appears when it mounts over a fresh cached list', async () => {
@@ -159,10 +160,10 @@ test('work that started while the pane was closed appears when it mounts over a 
   });
   client.setQueryData(['orchestration-sessions'], []);
   // The delegate started while no Agents pane was mounted.
-  server.sessions = [cliDelegate('delegate-before-mount')];
+  server.sessions = [chatDelegate('delegate-before-mount')];
   render(
     <QueryClientProvider client={client}>
-      <AgentsWorkspacePane />
+      <AgentsWorkspacePane chatId="root" />
     </QueryClientProvider>,
   );
   expect(await screen.findByText('Arrived after mount')).toBeTruthy();

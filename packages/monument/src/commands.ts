@@ -552,6 +552,10 @@ export interface InboxListCommand {
 export interface InboxListOpenCommand {
   readonly type: 'inbox.listOpen';
 }
+/** Every `refused` entry still kept, of every inbox. */
+export interface InboxListRefusedCommand {
+  readonly type: 'inbox.listRefused';
+}
 /** Forget every entry of one inbox, settled or not (its conversation is gone). */
 export interface InboxForgetCommand {
   readonly type: 'inbox.forget';
@@ -641,6 +645,7 @@ export interface KernelResults {
   'inbox.read': InboxReadResult;
   'inbox.list': InboxListResult;
   'inbox.listOpen': InboxListResult;
+  'inbox.listRefused': InboxListResult;
   'inbox.forget': InboxForgetResult;
   'inbox.resolveUnconfirmed': InboxWriteResult;
 }
@@ -686,6 +691,7 @@ export type KernelCommand =
   | InboxReadCommand
   | InboxListCommand
   | InboxListOpenCommand
+  | InboxListRefusedCommand
   | InboxForgetCommand
   | InboxResolveUnconfirmedCommand;
 

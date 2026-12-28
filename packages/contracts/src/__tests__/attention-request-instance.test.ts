@@ -36,6 +36,20 @@ const fixtures = {
     },
     key: 'automation-stopped:job-1',
   },
+  'message-delivery': {
+    item: {
+      ...row,
+      id: 'message-delivery:chat',
+      kind: 'message-delivery',
+      sessionId: 'session',
+      conversationId: 'chat',
+      count: 1,
+      notSent: 1,
+      source: { threadId: 'session', clientTurnIds: ['turn'] },
+      openHref: '/',
+    },
+    key: 'message-delivery:chat',
+  },
   // One per asking: the same question asked again is another request.
   'task-question': {
     item: {
@@ -112,6 +126,20 @@ const fixtures = {
       kind: 'login-owner',
       source: { login: 'casey@example.test' },
       openHref: '/',
+    },
+    key: row.id,
+  },
+  'device-owner': {
+    item: {
+      ...row,
+      kind: 'device-owner',
+      source: {
+        deviceId: 'phone-1',
+        deviceName: 'Old phone',
+        addedAt: 0,
+        scope: 'orchestration:read',
+      },
+      openHref: '/station/devices',
     },
     key: row.id,
   },

@@ -229,7 +229,7 @@ const CHILD_WORK_CARD_STATE: Record<
  * which chat shows it, the card's start time on this client's clock basis,
  * and a title the caller already resolved.
  */
-function backgroundTaskEntryFromChildWork(
+export function backgroundTaskEntryFromChildWork(
   item: ChildWorkItem,
   placement: {
     chatThreadId: string;

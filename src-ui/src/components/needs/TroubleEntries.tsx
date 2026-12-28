@@ -31,6 +31,7 @@ function fitsOneRow(row: InboxUpdate): boolean {
   switch (row.item.kind) {
     case 'needs_input':
     case 'follow-up-due':
+    case 'message-delivery':
       return true;
     // Its text says all there is, where it has nowhere to lead.
     case 'notice':

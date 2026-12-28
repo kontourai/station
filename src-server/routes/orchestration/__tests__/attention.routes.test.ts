@@ -29,6 +29,9 @@ const personalSnoozes = (home: string) =>
 const viewerWithoutRights = {
   mayDecidePairingRequests: false,
   isOperator: false,
+  // The owner's answers default closed too when no predicate is wired.
+  mayAnswerOwner: false,
+  mayKeepWaitingTokens: false,
   automationsStandStillSince: expect.any(Function),
 };
 const standStillSaidTo = (viewer: {

@@ -10,6 +10,8 @@ import type { JobOwnership } from '../../services/scheduling/job-owner-hold.js';
 
 export function composeJobOwnership(
   deps: OwnerWhileAloneFacts & {
+    /** Whether nobody has said yet whose a recorded id is. */
+    readonly pairing: { isOpenPrincipalId(principalId: string): boolean };
     /** A hosted Station has tenants, not one owner. */
     readonly hosted: boolean;
     isOperatorOwnerId(principalId: string): boolean;
@@ -20,6 +22,7 @@ export function composeJobOwnership(
   return {
     owner: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
     isOwner: (creatorId) => deps.isOperatorOwnerId(creatorId),
+    isAsked: (creatorId) => deps.pairing.isOpenPrincipalId(creatorId),
     othersHere: () => !owner.alone(),
     mayBeOwners: owner.mayBeOwners,
     othersEver: () => !owner.aloneSoFar(),
