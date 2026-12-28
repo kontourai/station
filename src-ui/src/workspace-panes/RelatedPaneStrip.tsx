@@ -24,6 +24,7 @@ import {
 } from '../regions/pane-relations';
 import {
   occupiedRegion,
+  panePlacementState,
   type RegionArrangement,
   resolveRegionSurface,
   revealSurface,
@@ -439,10 +440,21 @@ export function useChatFilePreview(instanceId: string) {
   const model = useRegionModelOptional();
   const relations = usePaneRelations();
   const origin = relations.chatFile;
+  const readRegions = model?.readRegions;
+  const toggleSurface = model?.toggleSurface;
+  const close = useCallback(() => {
+    // A second dismissal or tab switch can precede the next render. Toggling
+    // an already hidden file would bring it back in front of the new tab.
+    if (
+      readRegions &&
+      panePlacementState(readRegions(), instanceId) === 'showing'
+    )
+      toggleSurface?.(instanceId);
+  }, [instanceId, readRegions, toggleSurface]);
   if (!model || origin?.surfaceId !== instanceId) return null;
   return {
     origin,
-    close: () => model.toggleSurface(instanceId),
+    close,
     phone:
       model.phoneLayer?.surfaceId === instanceId
         ? phoneChatPreview(relations, instanceId, origin.selection)
