@@ -18,6 +18,7 @@
  */
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 const gcFile = process.argv[2];
 if (!gcFile) {
@@ -29,12 +30,18 @@ if (!gcFile) {
 // then idles forever. It deliberately ignores SIGTERM so the sweep's SIGKILL
 // is what actually reaps it (mirroring a realistic engine that may install
 // signal handlers).
+// Windows has no process-group cleanup. Let the fixtures expire when
+// finally removes their private directory, even if the assertion failed.
+const idle =
+  process.platform === 'win32'
+    ? `setInterval(() => { if (!require('node:fs').existsSync(${JSON.stringify(dirname(gcFile))})) process.exit(); }, 100); setTimeout(() => process.exit(1), 120000);`
+    : 'setInterval(() => {}, 86400000);';
 const engineScript = `
 const { spawn } = require('node:child_process');
 process.on('SIGTERM', () => {});
-const gc = spawn(process.execPath, ['-e', 'setInterval(() => {}, 86400000)'], { stdio: 'ignore', windowsHide: true });
+const gc = spawn(process.execPath, ['-e', ${JSON.stringify(idle)}], { stdio: 'ignore', windowsHide: true });
 process.stdout.write(String(gc.pid));
-setInterval(() => {}, 86400000);
+${idle}
 `;
 
 const engine = spawn(process.execPath, ['-e', engineScript], {

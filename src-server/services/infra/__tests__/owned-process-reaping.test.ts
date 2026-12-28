@@ -15,20 +15,19 @@ import {
 } from '@kontourai/station-shared/process-identity';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import {
-  destroyProcessWithEscalation,
-  type EscalatableProcess,
-} from '../../acp/acp-probe.js';
+import { destroyProcessWithEscalation } from '../../acp/acp-probe.js';
 import { ACPProcess } from '../../acp/acp-process.js';
 import {
   evaluateRegistryDirTrust,
   forgetOwnedProcess,
+  killWindowsProcesses,
   type ProcessIdentityProbe,
   parseProcessGroupListing,
   recordOwnedProcess,
   resolveOwnedProcessOwner,
   spawnOwnedChild,
   sweepOrphanedOwnedProcesses,
+  windowsBirthMicroseconds,
 } from '../process-utils.js';
 
 /**
@@ -84,9 +83,23 @@ function ownProcessGroup(): number {
  * caller's group, so a pid misread as 0 (an empty pid file) would kill an
  * attached CI shell and hide the failure.
  */
-function reapGroup(pid: number): void {
+function reapGroup(target: number | ReturnType<typeof spawn>): void {
+  // Use the original Windows child handle. Detached fixtures for which we
+  // only have a number exit when we remove the fixture directory below.
+  if (process.platform === 'win32') {
+    if (
+      typeof target !== 'number' &&
+      target.exitCode === null &&
+      target.signalCode === null
+    ) {
+      target.kill('SIGKILL');
+    }
+    return;
+  }
+  const pid = typeof target === 'number' ? target : target.pid!;
+
   if (!Number.isInteger(pid) || pid <= 1 || pid === process.pid) return;
-  if (process.platform !== 'win32' && pid === ownProcessGroup()) return;
+  if (pid === ownProcessGroup()) return;
   try {
     process.kill(-pid, 'SIGKILL');
   } catch {
@@ -105,6 +118,7 @@ function spawnOwnerFixture(gcFile: string): {
   enginePid: Promise<number>;
 } {
   const owner = spawn(process.execPath, [fixtureScript, gcFile], {
+    windowsHide: true,
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   let buffer = '';
@@ -173,7 +187,7 @@ describe('owned-process reaping (#1863)', () => {
 
       // THE PROPERTY: SIGKILL the owner so it runs NO cleanup.
       try {
-        process.kill(owner.pid!, 'SIGKILL');
+        owner.kill('SIGKILL');
       } catch {
         // Owner may have already exited.
       }
@@ -207,7 +221,7 @@ describe('owned-process reaping (#1863)', () => {
       // Reap every fixture unconditionally, and never trust the sweep to have
       // run.
       try {
-        process.kill(owner.pid!, 'SIGKILL');
+        owner.kill('SIGKILL');
       } catch {
         // already gone
       }
@@ -262,16 +276,16 @@ describe('owned-process reaping (#1863)', () => {
     } finally {
       // Clean up the live owner + its engine group.
       try {
-        process.kill(owner.pid!, 'SIGKILL');
+        owner.kill('SIGKILL');
       } catch {
         // already gone
       }
       await new Promise<void>((resolve) => owner.once('exit', () => resolve()));
       reapGroup(engine);
-      for (let i = 0; i < 100 && (isAlive(engine) || isAlive(gc)); i++) {
-        await new Promise((r) => setTimeout(r, 10));
-      }
       rmSync(registryDir, { recursive: true, force: true });
+      await vi.waitFor(() =>
+        expect(isAlive(engine) || isAlive(gc)).toBe(false),
+      );
     }
   });
 
@@ -396,7 +410,7 @@ describe('owned-process reaping (#1863)', () => {
       await new Promise<void>((resolve) =>
         bystander.once('exit', () => resolve()),
       );
-      reapGroup(engine.pid!);
+      reapGroup(engine);
       rmSync(registryDir, { recursive: true, force: true });
     }
   });
@@ -426,21 +440,89 @@ describe('owned-process reaping (#1863)', () => {
       expect(result.reaped).toEqual([]);
       expect(result.retained).toBe(0);
     } finally {
-      reapGroup(child.pid!);
-      await new Promise<void>((resolve) => child.once('exit', () => resolve()));
+      if (child.exitCode === null && child.signalCode === null) {
+        const exited = new Promise<void>((resolve) =>
+          child.once('exit', () => resolve()),
+        );
+        reapGroup(child);
+        await exited;
+      }
       rmSync(registryDir, { recursive: true, force: true });
     }
   });
 });
 
 describe('ACPProcess escalation (#1863)', () => {
+  const makeTempDir = trackTempDirs();
+  test.runIf(process.platform === 'win32')(
+    'Windows escalation stops the engine and descendants, leaving a reused PID alone',
+    async () => {
+      const registryDir = makeTempDir('station-acp-tree-');
+      const gcFile = join(registryDir, 'grandchild.pid');
+      const { proc, birth, release } = spawnOwnedChild(
+        process.execPath,
+        [fixtureScript, gcFile],
+        {
+          stdio: ['ignore', 'pipe', 'inherit'],
+          registryDir,
+        },
+      );
+      const acp = new ACPProcess({
+        command: process.execPath,
+        cwd: registryDir,
+        createClient: () => ({}) as never,
+        logger: { warn: () => {}, debug: () => {} },
+      });
+      Object.assign(acp, {
+        proc,
+        spawnedPid: proc.pid,
+        spawnedBirth: birth,
+        releaseOwnedChild: release,
+      });
+      try {
+        const engine = await new Promise<number>((resolve, reject) => {
+          proc.once('error', reject);
+          proc.stdout!.once('data', (data) =>
+            resolve(Number(/ENGINE_PID=(\d+)/.exec(String(data))?.[1])),
+          );
+        });
+        const grandchild = Number(readFileSync(gcFile, 'utf8'));
+        expect(isAlive(engine) && isAlive(grandchild)).toBe(true);
+        // The table can go stale while the stop helper starts. Pretend the
+        // root now occupies the PID of a process born one microsecond earlier.
+        await killWindowsProcesses(
+          [proc.pid!],
+          [
+            {
+              pid: proc.pid!,
+              ppid: process.pid,
+              createdUs: windowsBirthMicroseconds(birth!)! - 1n,
+            },
+          ],
+        );
+        expect(isAlive(proc.pid)).toBe(true);
+        await acp.forceGroupKill();
+        expect([proc.pid, engine, grandchild].map(isAlive)).toEqual([
+          false,
+          false,
+          false,
+        ]);
+        expect(existsSync(join(registryDir, `engine-${proc.pid}.json`))).toBe(
+          false,
+        );
+      } finally {
+        reapGroup(proc);
+      }
+    },
+  );
+
   test('ACPProcess.forceGroupKill reaps a registered signal-resistant child and releases the registry', async () => {
     const registryDir = mkdtempSync(join(tmpdir(), 'station-acp-fgk-'));
     // Spawn a real detached, signal-resistant child through the owned-process
     // primitive (so it is registered), then attach it to an ACPProcess the way
     // `start()` would. We bypass `start()` because it requires a real ACP
     // handshake peer, which is irrelevant to the group-kill property under test.
-    const { proc, release } = spawnOwnedChild(
+    const { proc, release, birth } = spawnOwnedChild(
       process.execPath,
       ['-e', "process.on('SIGTERM',()=>{}); setInterval(()=>{}, 86400000)"],
       { stdio: 'ignore', registryDir },
@@ -455,6 +537,7 @@ describe('ACPProcess escalation (#1863)', () => {
     // release handle). `spawnedPid` is what the escalation reads (archive#3463).
     (acp as any).proc = proc;
     (acp as any).spawnedPid = proc.pid ?? null;
+    (acp as any).spawnedBirth = birth;
     (acp as any).releaseOwnedChild = release;
 
     try {
@@ -472,7 +555,7 @@ describe('ACPProcess escalation (#1863)', () => {
       expect(result.retained).toBe(0);
       expect(result.reaped).toEqual([]);
     } finally {
-      if (proc.pid) reapGroup(proc.pid);
+      reapGroup(proc);
       await acp.destroy().catch(() => undefined);
       rmSync(registryDir, { recursive: true, force: true });
     }
@@ -493,7 +576,7 @@ describe('ACPProcess escalation (#1863)', () => {
   // believes the kill or the probe.
   test('a survivor whose group-kill cannot be confirmed keeps its registry record (station#3441 HIGH-1)', async () => {
     const registryDir = mkdtempSync(join(tmpdir(), 'station-acp-unconfirmed-'));
-    const { proc, release } = spawnOwnedChild(
+    const { proc, release, birth } = spawnOwnedChild(
       process.execPath,
       ['-e', "process.on('SIGTERM',()=>{}); setInterval(()=>{}, 86400000)"],
       { stdio: 'ignore', registryDir },
@@ -519,6 +602,7 @@ describe('ACPProcess escalation (#1863)', () => {
     // it the escalation declines before ever consulting probeIdentity, and
     // the record surviving would prove nothing about confirm-before-release.
     (acp as any).spawnedPid = proc.pid ?? null;
+    (acp as any).spawnedBirth = birth;
     (acp as any).releaseOwnedChild = release;
     const recordFile = join(registryDir, `engine-${proc.pid}.json`);
 
@@ -548,7 +632,7 @@ describe('ACPProcess escalation (#1863)', () => {
         'forceGroupKill released the registry record without confirming the kill -- the sweep backstop the docblock claims no longer has a record to act on',
       ).toBe(true);
     } finally {
-      if (proc.pid) reapGroup(proc.pid);
+      reapGroup(proc);
       rmSync(registryDir, { recursive: true, force: true });
     }
   });
@@ -562,7 +646,7 @@ describe('ACPProcess escalation (#1863)', () => {
   // docblock's corrected text is backed by a receipt, not a copied number.
   test('MEDIUM-4: measures the code-attributable cost of one unconfirmable escalation attempt', async () => {
     const registryDir = mkdtempSync(join(tmpdir(), 'station-acp-timing-'));
-    const { proc, release } = spawnOwnedChild(
+    const { proc, release, birth } = spawnOwnedChild(
       process.execPath,
       ['-e', "process.on('SIGTERM',()=>{}); setInterval(()=>{}, 86400000)"],
       { stdio: 'ignore', registryDir },
@@ -590,6 +674,7 @@ describe('ACPProcess escalation (#1863)', () => {
     // it the escalation declines instantly and the measured "elapsed" would
     // be near-zero, not the confirm-wait cost under test.
     (acp as any).spawnedPid = proc.pid ?? null;
+    (acp as any).spawnedBirth = birth;
     (acp as any).releaseOwnedChild = release;
 
     try {
@@ -607,7 +692,7 @@ describe('ACPProcess escalation (#1863)', () => {
       expect(elapsed).toBeGreaterThanOrEqual(900);
       expect(elapsed).toBeLessThan(6000);
     } finally {
-      if (proc.pid) reapGroup(proc.pid);
+      reapGroup(proc);
       rmSync(registryDir, { recursive: true, force: true });
     }
   }, 20_000);
@@ -646,7 +731,7 @@ describe('ACPProcess escalation (#1863)', () => {
 
       expect(existsSync(recordFile)).toBe(false);
     } finally {
-      if (proc.pid) reapGroup(proc.pid);
+      reapGroup(proc);
       rmSync(registryDir, { recursive: true, force: true });
     }
   });
@@ -656,30 +741,26 @@ describe('ACPProcess escalation (#1863)', () => {
     // A real detached, signal-resistant child: the escalation's group SIGKILL
     // must reap it after the deadline fires, even though destroy() never
     // settles on its own.
-    const { proc, release } = spawnOwnedChild(
+    const { proc, release, birth } = spawnOwnedChild(
       process.execPath,
       ['-e', "process.on('SIGTERM',()=>{}); setInterval(()=>{}, 86400000)"],
       { stdio: 'ignore', registryDir },
     );
-    // EscalatableProcess double: destroy() does not settle until the group
-    // kill flips `killed` (mimicking a real destroy that converges once the
-    // process is dead); forceGroupKill() does the real group kill.
-    let killed = false;
-    const target: EscalatableProcess = {
-      destroy: () =>
-        new Promise<void>((resolve) => {
-          const poll = () => (killed ? resolve() : setTimeout(poll, 5));
-          poll();
-        }),
-      forceGroupKill: async () => {
-        killed = true;
-        try {
-          process.kill(-proc.pid!, 'SIGKILL');
-        } catch {
-          // already gone
-        }
-      },
-    };
+    // Hold the graceful stop until the real escalation reaps the child.
+    const target = new ACPProcess({
+      command: process.execPath,
+      cwd: registryDir,
+      createClient: () => ({}) as never,
+      logger: { warn: () => {}, debug: () => {} },
+      terminateProcess: () =>
+        new Promise<void>((resolve) => proc.once('exit', () => resolve())),
+    });
+    Object.assign(target, {
+      proc,
+      spawnedPid: proc.pid,
+      spawnedBirth: birth,
+      releaseOwnedChild: release,
+    });
     let missed: unknown;
     try {
       expect(isAlive(proc.pid)).toBe(true);
@@ -694,7 +775,7 @@ describe('ACPProcess escalation (#1863)', () => {
       }
       expect(isAlive(proc.pid)).toBe(false);
     } finally {
-      if (proc.pid) reapGroup(proc.pid);
+      reapGroup(proc);
       release();
       rmSync(registryDir, { recursive: true, force: true });
     }
@@ -708,7 +789,7 @@ describe('ACPProcess escalation (#1863)', () => {
     // real child is still running. Reading the pid from `this.proc` here
     // declined to act and the engine survived unreaped (archive#3463); the
     // escalation must read `spawnedPid`, exactly as survivesCleanup() does.
-    const { proc, release } = spawnOwnedChild(
+    const { proc, release, birth } = spawnOwnedChild(
       process.execPath,
       ['-e', "process.on('SIGTERM',()=>{}); setInterval(()=>{}, 86400000)"],
       { stdio: 'ignore', registryDir },
@@ -726,10 +807,13 @@ describe('ACPProcess escalation (#1863)', () => {
     });
     (acp as any).proc = proc;
     (acp as any).spawnedPid = proc.pid ?? null;
+    (acp as any).spawnedBirth = birth;
     (acp as any).releaseOwnedChild = release;
 
+    const record = join(registryDir, `engine-${proc.pid}.json`);
     try {
       await acp.destroy();
+      expect(existsSync(record)).toBe(true);
       // destroy() has forgotten the handle, and the child is still there.
       expect((acp as any).proc).toBeNull();
       // archive#3441: survivesCleanup() is async on this branch too -- an
@@ -752,13 +836,14 @@ describe('ACPProcess escalation (#1863)', () => {
         'the group signal reached the surviving child',
       ).toBe(false);
       expect(await acp.survivesCleanup()).toBe(false);
+      expect(existsSync(record)).toBe(false);
       // Declining to act is the failure mode under test; it must not happen
       // for a child this object really spawned.
       expect(
         warnings.filter((message) => /no pid recorded/i.test(message)),
       ).toEqual([]);
     } finally {
-      if (proc.pid) reapGroup(proc.pid);
+      reapGroup(proc);
       release();
       rmSync(registryDir, { recursive: true, force: true });
     }
@@ -1007,7 +1092,10 @@ describe('sweep refuses invalid engine pids (#1863 BLOCKING 1)', () => {
 // ---------------------------------------------------------------------------
 
 describe('registry directory trust (#1863 BLOCKING 2)', () => {
-  test('a too-permissive directory is refused by the sweep', async () => {
+  // Windows synthesizes POSIX mode bits. Its profile and junction rules
+  // are exercised in owned-process-windows.test.ts.
+  const posix = test.skipIf(process.platform === 'win32');
+  posix('a too-permissive directory is refused by the sweep', async () => {
     const registryDir = mkdtempSync(join(tmpdir(), 'station-sweep-perms-'));
     const dead = spawn(process.execPath, ['-e', 'process.exit(0)']);
     await new Promise<void>((resolve) => dead.once('exit', () => resolve()));
@@ -1067,24 +1155,27 @@ describe('registry directory trust (#1863 BLOCKING 2)', () => {
     }
   });
 
-  test('recordOwnedProcess refuses to write into a too-permissive directory', () => {
-    const registryDir = mkdtempSync(join(tmpdir(), 'station-sweep-write-'));
-    try {
-      chmodSync(registryDir, 0o755);
-      const owner = resolveOwnedProcessOwner({
-        STATION_INSTANCE_ID: 'write-test',
-        STATION_BOOT_ID: 'boot-write',
-      });
-      // Should not throw, but also should NOT write a file.
-      recordOwnedProcess(99999, owner, 'fake-engine', { registryDir });
-      expect(
-        existsSync(join(registryDir, 'engine-99999.json')),
-        'no file must be written into an untrusted directory',
-      ).toBe(false);
-    } finally {
-      rmSync(registryDir, { recursive: true, force: true });
-    }
-  });
+  posix(
+    'recordOwnedProcess refuses to write into a too-permissive directory',
+    () => {
+      const registryDir = mkdtempSync(join(tmpdir(), 'station-sweep-write-'));
+      try {
+        chmodSync(registryDir, 0o755);
+        const owner = resolveOwnedProcessOwner({
+          STATION_INSTANCE_ID: 'write-test',
+          STATION_BOOT_ID: 'boot-write',
+        });
+        // Should not throw, but also should NOT write a file.
+        recordOwnedProcess(99999, owner, 'fake-engine', { registryDir });
+        expect(
+          existsSync(join(registryDir, 'engine-99999.json')),
+          'no file must be written into an untrusted directory',
+        ).toBe(false);
+      } finally {
+        rmSync(registryDir, { recursive: true, force: true });
+      }
+    },
+  );
 
   test('a fresh directory is created with mode 0700 and trusted', async () => {
     // When we create the directory ourselves, it must be 0700 and usable.
@@ -1187,14 +1278,14 @@ describe('fail-closed identity: unavailable retains, never reclaims (#1863 fix r
       );
     } finally {
       try {
-        process.kill(owner.pid!, 'SIGKILL');
+        owner.kill('SIGKILL');
       } catch {
         // already gone
       }
       await new Promise<void>((resolve) =>
         owner.once('exit', () => resolve()),
       ).catch(() => undefined);
-      reapGroup(engine.pid!);
+      reapGroup(engine);
       rmSync(registryDir, { recursive: true, force: true });
     }
   });
@@ -1245,14 +1336,14 @@ describe('fail-closed identity: unavailable retains, never reclaims (#1863 fix r
       expect(isAlive(owner.pid)).toBe(true);
     } finally {
       try {
-        process.kill(owner.pid!, 'SIGKILL');
+        owner.kill('SIGKILL');
       } catch {
         // already gone
       }
       await new Promise<void>((resolve) =>
         owner.once('exit', () => resolve()),
       ).catch(() => undefined);
-      reapGroup(engine.pid!);
+      reapGroup(engine);
       rmSync(registryDir, { recursive: true, force: true });
     }
   });
@@ -1313,7 +1404,7 @@ describe('fail-closed identity: unavailable retains, never reclaims (#1863 fix r
       // Retain (not alreadyDead) keeps the record on disk for a later sweep.
       expect(existsSync(recordFile)).toBe(true);
     } finally {
-      reapGroup(engine.pid!);
+      reapGroup(engine);
       rmSync(registryDir, { recursive: true, force: true });
     }
   });
@@ -1343,7 +1434,7 @@ describe('a record with no recorded engine birth (#561)', () => {
       const exited = new Promise<void>((resolve) =>
         engine.once('exit', () => resolve()),
       );
-      reapGroup(engine.pid!);
+      reapGroup(engine);
       await exited;
     }
   });
