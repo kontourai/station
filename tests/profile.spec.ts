@@ -180,6 +180,100 @@ test.describe('Profile retained usage', () => {
     ).toBeVisible();
   });
 
+  for (const width of [1440, 390])
+    test(`an App that answers late for the sign-in holds nothing up and moves nothing at ${width}px`, async ({
+      page,
+    }) => {
+      const wait = (status: 'checking' | 'no-answer') => ({
+        provider: 'Acme',
+        status,
+        expiresAt: null,
+        message: '',
+        user: null,
+      });
+      let answer: object = wait('checking');
+      // The page asks for it in its first read and again by itself.
+      await page.route(
+        (url) => url.pathname === '/api/boot',
+        async (route) => {
+          const response = await route.fetch();
+          const boot = await response.json();
+          boot.sections.auth = { data: answer };
+          await route.fulfill({ response, json: boot });
+        },
+      );
+      await page.route(
+        (url) => url.pathname === '/api/auth/status',
+        (route) => route.fulfill({ json: answer }),
+      );
+      await page.setViewportSize({ width, height: 900 });
+
+      // Nothing else waits for it: a person can write what they came for.
+      await page.goto('/');
+      const box = page
+        .getByRole('form', { name: 'Start work' })
+        .getByRole('textbox', { name: 'What would you like done?' });
+      await box.fill('Written while the App is silent');
+      await expect(box).toHaveValue('Written while the App is silent');
+
+      await page.goto('/profile');
+      const name = page.locator('.profile-hero-title');
+      const card = page.locator('.profile-card').first();
+      await expect(name).toHaveText('Checking your sign-in…');
+      await expect(page.locator('.usage-stats-panel')).toBeVisible();
+      const seen = await name.evaluateHandle((node) => {
+        const words = [node.textContent];
+        new MutationObserver(() => {
+          if (node.textContent !== words.at(-1)) words.push(node.textContent);
+        }).observe(node, {
+          characterData: true,
+          childList: true,
+          subtree: true,
+        });
+        return words;
+      });
+
+      answer = wait('no-answer');
+      await expect(name).toHaveText('No answer from Acme');
+      await expect(card).not.toContainText(/signed in|Casey/i);
+      const places = () =>
+        page.evaluate(() =>
+          [
+            '.profile-hero-title',
+            '.profile-hero-subtitle',
+            '.usage-stats-panel',
+          ].map((place) => {
+            const { y } = document
+              .querySelector(place)!
+              .getBoundingClientRect();
+            return [place, Math.round(y)];
+          }),
+        );
+      const before = await places();
+
+      answer = {
+        provider: 'Acme',
+        status: 'valid',
+        expiresAt: null,
+        message: 'OK',
+        user: {
+          alias: 'casey',
+          name: 'Casey Miller',
+          title: 'Engineer',
+          email: 'casey@example.test',
+        },
+      };
+      await card.getByRole('button', { name: 'Try again' }).click();
+      await expect(name).toContainText('Casey Miller');
+      await expect(card).toContainText('Acme · Signed in');
+      expect(await places()).toEqual(before);
+      // "Try again" may say "Checking…" once more; the name comes only once.
+      expect(
+        (await seen.jsonValue()).filter((words) => words?.includes('Casey')),
+      ).toHaveLength(1);
+      expect((await seen.jsonValue()).at(-1)).toContain('Casey Miller');
+    });
+
   test('shows Station scope, retained totals and the populated recent chart', async ({
     page,
   }) => {

@@ -1,5 +1,4 @@
 import { useConnections } from '@kontourai/station-connect';
-import { AuthStatusBadge } from '@kontourai/station-sdk';
 import { useOwnToolAccess } from '@kontourai/station-sdk/tool-library';
 import { useState, useSyncExternalStore } from 'react';
 import { Button } from '../components/Button';
@@ -23,6 +22,7 @@ import { PageHeaderScope, usePageHeader } from '../components/page-frame';
 import { MyAccessPanel } from '../components/profile/MyAccessPanel';
 import { StationPeoplePanel } from '../components/profile/StationPeoplePanel';
 import { ToolRequestsPanel } from '../components/profile/ToolRequestsPanel';
+import { SignInBadge } from '../components/SignInBadge';
 import {
   navigationStore,
   useNavigationActions,
@@ -74,7 +74,7 @@ function Identity() {
             {avatar}
           </span>
           <div>
-            {!waiting && <h2>{name}</h2>}
+            <h2>{waiting ?? name}</h2>
             {user?.alias && (
               <Button variant="ghost" onClick={() => setLookup(true)}>
                 @{user.alias}
@@ -84,7 +84,7 @@ function Identity() {
             {user?.email && <p>{user.email}</p>}
           </div>
         </div>
-        <AuthStatusBadge expanded />
+        <SignInBadge />
       </section>
       <section className="profile-card account-links">
         <h2>Personal preferences</h2>
