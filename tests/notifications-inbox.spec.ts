@@ -1064,7 +1064,11 @@ test.describe('phone Inbox swipe actions', () => {
           .map((animation) => animation.finished),
       );
     });
-    const row = await detail.locator('.finished-row').boundingBox();
+    // The row's own words have moved aside; the actions stand in their place.
+    const row = await detail
+      .locator('.swipe-row')
+      .filter({ hasText: title })
+      .boundingBox();
     const first = await snooze.boundingBox();
     const second = await done.boundingBox();
     if (!row || !first || !second) throw new Error('Missing swipe controls');
@@ -1515,7 +1519,7 @@ for (const width of [1440, 390]) {
         .boundingBox())!;
       expect
         .soft(
-          Math.abs(questionLink.x - detailsBox.x),
+          Math.abs(questionLink.x - openBox.x),
           'both rows start their links at the same inset',
         )
         .toBeLessThan(4);
