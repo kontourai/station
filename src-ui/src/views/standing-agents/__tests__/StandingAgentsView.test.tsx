@@ -262,6 +262,7 @@ test('creates and removes a signed-webhook routine from the inspector', async ()
     clientX: 40,
     clientY: 50,
   });
+  await screen.findByRole('menuitem', { name: 'Run now' });
   expect(
     Array.from(
       screen.getByRole('menu').querySelectorAll('[role^=menuitem]'),

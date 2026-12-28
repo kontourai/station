@@ -46,7 +46,7 @@ const output: TaskOutputRecord = {
   },
 };
 
-test('a right-click on an output starts with View and ends with Delete', () => {
+test('a right-click on an output starts with View and ends with Delete', async () => {
   const onDelete = vi.fn();
   render(
     <ul>
@@ -58,11 +58,13 @@ test('a right-click on an output starts with View and ends with Delete', () => {
       />
     </ul>,
   );
-  expect(rightClickItems(screen.getByText('January tide table'))).toEqual([
-    { name: 'View', danger: false },
-    { name: 'Comment in Review', danger: false },
-    { name: 'Delete output January tide table', danger: true },
-  ]);
+  expect(await rightClickItems(screen.getByText('January tide table'))).toEqual(
+    [
+      { name: 'View', danger: false },
+      { name: 'Comment in Review', danger: false },
+      { name: 'Delete output January tide table', danger: true },
+    ],
+  );
   screen.getByRole('menuitem', { name: /^Delete/ }).click();
   expect(onDelete).toHaveBeenCalledTimes(1);
 });

@@ -20,7 +20,6 @@ import {
   useState,
 } from 'react';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { useRowLinkActions } from '../hooks/useRowLinkActions';
 import { isPlainLeftClick } from '../utils/attentionOpen';
 import { parseEpochMs } from '../utils/parseEpochMs';
 import { relativeTime } from '../utils/relativeTime';
@@ -451,13 +450,13 @@ function TaskCard({
         : [];
   const mover = useRef<TaskStatusMoverHandle>(null);
   const [menuUsed, setMenuUsed] = useState(false);
-  const linkActions = useRowLinkActions();
   // Done is offered once: by the card's own Mark done where it has one.
   const moves = taskStatusMoves(task).filter(
     ({ status }) => status !== 'done' || nextAction[0]?.key !== 'mark-done',
   );
   const { gesture, menu } = useItemContextMenu({
     label: `Actions for ${task.title}`,
+    path: href,
     actions: [
       { key: 'open', label: 'Open Task', onSelect: () => onOpenTask(task.id) },
       ...nextAction,
@@ -470,7 +469,6 @@ function TaskCard({
             },
           ]
         : []),
-      ...linkActions(href),
       ...moves.map(({ status, label }) => ({
         key: `move-${status}`,
         label,

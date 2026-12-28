@@ -1,13 +1,12 @@
 import { type ComponentProps, useEffect, useState } from 'react';
-import { AnchoredMenu } from './AnchoredMenu';
 import { Button } from './Button';
-import type { InboxContextMenu } from './chat-dock/InboxContextMenu';
-import './ContextMenu.css';
+import { ContextMenu } from './ContextMenu';
 import { loadedMenus, loadMenus } from './menu-loader';
+import type { RowMenuCommands } from './RowMenuCommands';
 
 /** The gesture is already claimed. Preserve its point and dismiss even while
  * the first request is in flight. Unmounting abandons just this opening. */
-export function MenuLoad(props: ComponentProps<typeof InboxContextMenu>) {
+export function MenuLoad(props: ComponentProps<typeof RowMenuCommands>) {
   const [panels, setPanels] = useState(loadedMenus);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -25,17 +24,15 @@ export function MenuLoad(props: ComponentProps<typeof InboxContextMenu>) {
       active = false;
     };
   }, [panels, failed]);
-  if (panels) return <panels.InboxContextMenu {...props} />;
+  if (panels) return <panels.RowMenuCommands {...props} />;
   return (
-    <AnchoredMenu
+    <ContextMenu
       key={failed ? 'retry' : 'pending'}
-      anchor={props.origin}
+      origin={props.origin}
+      returnFocus={'returnFocus' in props ? props.returnFocus : undefined}
       at={props.at}
       label="Actions"
       onClose={props.onClose}
-      className="menu-surface context-menu"
-      backdropLabel="Close menu"
-      backdropClassName="context-menu__backdrop"
     >
       {failed ? (
         <Button
@@ -51,6 +48,6 @@ export function MenuLoad(props: ComponentProps<typeof InboxContextMenu>) {
       ) : (
         <span role="status">Loading actions…</span>
       )}
-    </AnchoredMenu>
+    </ContextMenu>
   );
 }

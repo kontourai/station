@@ -354,8 +354,10 @@ test('a correction is sent as the value the person typed, from the overflow menu
   await screen.findByRole('button', { name: /More ways to decide/ });
   // A right-click on the card starts with its two decisions.
   expect(
-    rightClickItems(
-      screen.getByText('Which version should Station remember?'),
+    (
+      await rightClickItems(
+        screen.getByText('Which version should Station remember?'),
+      )
     ).map(({ name }) => name),
   ).toEqual(['Use new', 'Keep current', 'Correct it', 'Not sure']);
   fireEvent.keyDown(document.activeElement!, { key: 'Escape' });

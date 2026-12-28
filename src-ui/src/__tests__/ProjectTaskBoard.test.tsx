@@ -17,7 +17,12 @@ import {
   within,
 } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { loadMenus } from '../components/menu-loader';
+
+beforeAll(async () => {
+  await loadMenus();
+});
 
 const sdk = vi.hoisted(() => ({
   // The board model reads the previews (#5869); none is on here.

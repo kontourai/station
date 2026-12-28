@@ -11,7 +11,6 @@ import { useToast } from '../../contexts/ToastContext';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import type { ContextMenuPoint } from '../../hooks/useContextMenuGesture';
 import { dismissOnEscape } from '../../hooks/useMenuFocus';
-import { useRowLinkActions } from '../../hooks/useRowLinkActions';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { ProjectDeleteConfirm } from '../../views/project-settings/ProjectDeleteConfirm';
 import {
@@ -47,12 +46,8 @@ export function ProjectRowMenu({
   const [deleteTrigger, setDeleteTrigger] = useState<HTMLElement>();
   const archived = project.lifecycle?.state === 'archived';
   const path = `/projects/${encodeURIComponent(project.slug)}`;
-  const linkActions = useRowLinkActions();
   const showMenu = useEffectEvent(({ point }: typeof request) => {
-    menu.current?.open(
-      point,
-      point === undefined || phone ? [] : linkActions(path),
-    );
+    menu.current?.open(point, point === undefined || phone ? [] : { path });
   });
   useEffect(() => {
     showMenu(request);

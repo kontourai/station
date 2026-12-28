@@ -14,7 +14,6 @@ import type { ContextMenuPoint } from '../hooks/useContextMenuGesture';
 import {
   isTouchContextMenu,
   onInnerLink,
-  rowButtons,
   wantsNativeContextMenu,
 } from '../lib/native-context-menu';
 import {
@@ -22,11 +21,14 @@ import {
   subscribeFoldGeometry,
 } from '../platform/fold/foldStore';
 import { AnchoredMenu } from './AnchoredMenu';
+import { dangerLast } from './ContextMenu';
 import { Count } from './Count';
 import { useDialogHistoryHost } from './DialogHistoryHost';
 import { DisclosureToggle } from './DisclosureToggle';
 import { registerDialogHistory } from './dialog-history';
 import { ArrowDownGlyph, CheckGlyph } from './icons/Glyph';
+import { MenuLoad } from './MenuLoad';
+import { warmMenus } from './menu-loader';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -143,15 +145,9 @@ export interface OverflowAction {
 export interface OverflowMenuHandle {
   open: (
     at?: ContextMenuPoint | null,
-    lead?: readonly OverflowAction[],
+    lead?: readonly OverflowAction[] | { path: string },
   ) => boolean;
 }
-
-/** Sorts destructive rows to the end; see `OverflowAction.tone`. */
-export const dangerLast = (
-  a: Pick<OverflowAction, 'tone'>,
-  b: Pick<OverflowAction, 'tone'>,
-) => Number(a.tone === 'danger') - Number(b.tone === 'danger');
 
 /** "⌘G" → "Meta+G", the `aria-keyshortcuts` spelling; "Ctrl+G" stays. */
 function ariaShortcut(shortcut: string): string {
@@ -343,7 +339,10 @@ export function ActionOverflowMenu({
     React.CSSProperties & { at?: ContextMenuPoint }
   >({});
   // What the row itself does, above the `⋯` rows; none when the `⋯` opened it.
-  const [lead, setLead] = useState<readonly OverflowAction[]>([]);
+  const [lead, setLead] = useState<
+    readonly OverflowAction[] | { buttons: Element } | { path: string }
+  >([]);
+  const ready = 'length' in lead;
   const reasonIdPrefix = useId();
   const ownRef = useRef<HTMLButtonElement | null>(null);
   const sheet = presentation === 'sheet';
@@ -489,11 +488,11 @@ export function ActionOverflowMenu({
    */
   const rowCount = actions.reduce(
     (count, row) => count + (row.folded?.length ?? 1),
-    lead.length,
+    ready ? lead.length : 0,
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: a changed row count invalidates the measured menu height.
   useLayoutEffect(() => {
-    if (!open || sheet || at) return;
+    if (!open || !ready || sheet || at) return;
     placeMenu();
     // One placement per frame however many scroll events arrive in it.
     let frame: number | null = null;
@@ -522,13 +521,13 @@ export function ActionOverflowMenu({
       window.removeEventListener('resize', schedule);
       window.removeEventListener('scroll', onScroll, true);
     };
-  }, [open, sheet, at, placeMenu, rowCount]);
+  }, [open, ready, sheet, at, placeMenu, rowCount]);
 
   // The same two branches the render below takes without a menu.
   const hasMenu =
     !disabled && actions.length > 0 && !(inlineSingle && actions.length === 1);
   const openMenu = useCallback(
-    (at?: ContextMenuPoint | null, lead: readonly OverflowAction[] = []) => {
+    (at?: ContextMenuPoint | null, first: typeof lead = []) => {
       const trigger = ownRef.current;
       if (!hasMenu || !trigger) return false;
       // An open, not a toggle: one hold can ask twice (the platform's own
@@ -537,9 +536,14 @@ export function ActionOverflowMenu({
       if (openRef.current) return true;
       // Focus first, so `useMenuFocus` returns focus to the `⋯` on close.
       trigger.focus();
-      setLead(lead);
+      setLead(first);
       setPosition(
-        at ? { at } : pressPosition(trigger, actions.length + lead.length),
+        at
+          ? { at }
+          : pressPosition(
+              trigger,
+              actions.length + ('length' in first ? first.length : 0),
+            ),
       );
       setOpen(true);
       return true;
@@ -567,13 +571,23 @@ export function ActionOverflowMenu({
       )
         return;
       const { clientX: x, clientY: y } = event;
-      const buttons = rowButtons(ownRef.current?.closest('[data-row-buttons]'));
-      if (!openMenu(x === 0 && y === 0 ? null : { x, y }, buttons)) return;
+      const buttons = ownRef.current?.closest('[data-row-buttons]');
+      if (
+        !openMenu(
+          x === 0 && y === 0 ? null : { x, y },
+          buttons ? { buttons } : [],
+        )
+      )
+        return;
       event.preventDefault();
       event.stopPropagation();
     };
     row.addEventListener('contextmenu', onContextMenu);
-    return () => row.removeEventListener('contextmenu', onContextMenu);
+    row.addEventListener('mousemove', warmMenus, { once: true });
+    return () => {
+      row.removeEventListener('contextmenu', onContextMenu);
+      row.removeEventListener('mousemove', warmMenus);
+    };
   }, [hasMenu, openMenu]);
 
   if (actions.length === 0) return null;
@@ -649,7 +663,7 @@ export function ActionOverflowMenu({
             )
           : [action],
       );
-  const ordered = [...lead, ...listed].sort(dangerLast);
+  const ordered = [...(ready ? lead : []), ...listed].sort(dangerLast);
   const hasGlyphColumn =
     reserveGlyphColumn ||
     actions.some(
@@ -860,7 +874,16 @@ export function ActionOverflowMenu({
           <span className="action-overflow__status-dot" aria-hidden="true" />
         ) : null}
       </button>
-      {open && sheet ? (
+      {open && !ready && ownRef.current && (
+        <MenuLoad
+          at={at}
+          origin={ownRef.current}
+          source={lead}
+          onReady={setLead}
+          onClose={() => setOpen(false)}
+        />
+      )}
+      {open && sheet && ready ? (
         <ResponsiveDialogSurface
           layer="popover"
           ariaLabel={menuLabel}
@@ -885,7 +908,7 @@ export function ActionOverflowMenu({
         </ResponsiveDialogSurface>
       ) : null}
       <AnchoredMenu
-        open={open && !sheet}
+        open={open && !sheet && ready}
         anchorRef={ownRef}
         at={at}
         panelRef={menuRef}

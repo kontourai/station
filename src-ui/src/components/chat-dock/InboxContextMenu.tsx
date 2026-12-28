@@ -1,8 +1,7 @@
 import type { ContextMenuPoint } from '../../hooks/useContextMenuGesture';
-import { useRowLinkActions } from '../../hooks/useRowLinkActions';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { AnchoredMenuAction } from '../AnchoredMenuActions';
-import { ContextMenu, type ContextMenuAction } from '../ContextMenu';
+import type { ContextMenuAction } from '../ContextMenu';
 import { contextMenuActions } from '../ItemContextMenu';
 
 // The draft button owns the wait and Undo. Never let a menu opened
@@ -28,18 +27,7 @@ function draftContextAction(button: HTMLButtonElement): ContextMenuAction {
   };
 }
 
-export function InboxContextMenu({
-  at,
-  origin,
-  item,
-  path,
-  items,
-  identity,
-  openDetails,
-  closeChat,
-  discard,
-  onClose,
-}: {
+export interface InboxMenuProps {
   at: ContextMenuPoint;
   origin: HTMLButtonElement;
   item: HomeWorkItem;
@@ -50,10 +38,22 @@ export function InboxContextMenu({
   closeChat?: (item: HomeWorkItem, trigger: HTMLButtonElement) => void;
   discard?: HTMLButtonElement | null;
   onClose: () => void;
-}) {
-  const links = useRowLinkActions();
+}
+
+export function inboxContextActions(
+  {
+    origin,
+    item,
+    items,
+    identity,
+    openDetails,
+    closeChat,
+    discard,
+  }: InboxMenuProps,
+  links: readonly ContextMenuAction[],
+) {
   const actions = contextMenuActions(items, () => origin);
-  const extra: ContextMenuAction[] = [...links(path), ...identity];
+  const extra: ContextMenuAction[] = [...links, ...identity];
   if (openDetails)
     extra.push({
       key: 'details',
@@ -68,13 +68,5 @@ export function InboxContextMenu({
     });
   if (discard) extra.push(draftContextAction(discard));
   actions.splice(actions[0]?.key === 'open' ? 1 : 0, 0, ...extra);
-  return (
-    <ContextMenu
-      at={at}
-      origin={origin}
-      label={`Actions for ${item.kind === 'task' ? 'task ' : ''}${item.title}`}
-      actions={actions}
-      onClose={onClose}
-    />
-  );
+  return actions;
 }

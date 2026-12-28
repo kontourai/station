@@ -339,7 +339,9 @@ describe('Settings › Device hosts (#1973)', () => {
       json({ success: true, data: { hosts: [HOST], host: HOST } }),
     );
     mount();
-    expect(rightClickItems(await screen.findByText('Studio Mac'))).toEqual([
+    expect(
+      await rightClickItems(await screen.findByText('Studio Mac')),
+    ).toEqual([
       { name: 'Enable device helper', danger: false },
       { name: 'Test connection', danger: false },
       { name: 'Edit', danger: false },

@@ -53,7 +53,7 @@ const item: WorkItem = {
   ],
 };
 
-test('a right-click on a follow-up starts with completing it', () => {
+test('a right-click on a follow-up starts with completing it', async () => {
   const now = Date.parse(at);
   const row: WorkRow = {
     key: item.key,
@@ -74,7 +74,7 @@ test('a right-click on a follow-up starts with completing it', () => {
   const followUp = screen.getByText(
     'Ask the harbour office for the January table',
   );
-  expect(rightClickItems(followUp).map(({ name }) => name)).toEqual([
+  expect((await rightClickItems(followUp)).map(({ name }) => name)).toEqual([
     'Complete',
     'Edit',
     'View source',

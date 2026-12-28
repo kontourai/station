@@ -22,13 +22,13 @@ import {
   useContextMenuGesture,
 } from '../../hooks/useContextMenuGesture';
 import { useDocumentFocused } from '../../hooks/useDocumentFocused';
-import { rowLinkUrl } from '../../hooks/useRowLinkActions';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { wantsNativeContextMenu } from '../../lib/native-context-menu';
 import { agentMark, workIdentityMarks } from '../../utils/identity-marks';
 import { clockTime, relativeTime } from '../../utils/relativeTime';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
+import { rowLinkUrl } from '../../utils/shareUiOrigin';
 import {
   rowReadStateUnknown,
   rowReadsUnread,

@@ -248,7 +248,7 @@ describe('ProjectLibrarySection', () => {
     const more = await screen.findByRole('button', {
       name: 'More actions for added.md',
     });
-    expect(rightClickItems(screen.getByText('added.md'))).toEqual([
+    expect(await rightClickItems(screen.getByText('added.md'))).toEqual([
       { name: 'Preview', danger: false },
       { name: 'Remove…', danger: true },
     ]);

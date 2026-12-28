@@ -821,7 +821,7 @@ describe('RelayRouteProfiles', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(rightClickItems(screen.getByText('Home Station'))).toEqual([
+    expect(await rightClickItems(screen.getByText('Home Station'))).toEqual([
       { name: 'Edit', danger: false },
       { name: 'Copy setup link', danger: false },
       { name: 'Remove', danger: true },

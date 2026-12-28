@@ -8,9 +8,10 @@ import {
   screen,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { ActionRow } from '../ActionRow';
 import { InboxRow } from '../chat-dock/ChatDockInboxRows';
-import * as realPanels from '../chat-dock/InboxContextMenu';
 import * as loader from '../menu-loader';
+import * as realPanels from '../RowMenuCommands';
 
 afterEach(() => {
   cleanup();
@@ -181,4 +182,52 @@ test('a touch hold still selects the row without loading desktop commands', () =
   expect(request.load).not.toHaveBeenCalled();
   expect(loader.warmMenus).not.toHaveBeenCalled();
   expect(screen.queryByRole('menu')).toBeNull();
+});
+
+function MarkedRow({ select }: { select: () => void }) {
+  return (
+    <div data-row-menu="">
+      <span>Harbor notes</span>
+      <ActionRow
+        primary={
+          <button type="button" onClick={select}>
+            Read notes
+          </button>
+        }
+        overflow={[{ key: 'copy', label: 'Copy', onSelect: select }]}
+        overflowLabel="More notes actions"
+      />
+    </div>
+  );
+}
+
+test('a cold row scan opens at the original point with the visible action first', async () => {
+  const request = coldStart();
+  const select = vi.fn();
+  render(<MarkedRow select={select} />);
+  rightClick();
+  expect(screen.queryByRole('menuitem')).toBeNull();
+  await act(async () => request.resolve(realPanels));
+  const menu = screen.getByRole('menu', { name: 'More notes actions' });
+  expect([menu.style.left, menu.style.top]).toEqual(['104px', '92px']);
+  const read = screen.getByRole('menuitem', { name: 'Read notes' });
+  expect(document.activeElement).toBe(read);
+  expect(select).not.toHaveBeenCalled();
+  fireEvent.click(read);
+  expect(select).toHaveBeenCalledTimes(1);
+});
+
+test('Escape abandons a pending row scan and More opens without it', async () => {
+  const request = coldStart();
+  const select = vi.fn();
+  render(<MarkedRow select={select} />);
+  rightClick();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  const more = screen.getByRole('button', { name: 'More notes actions' });
+  expect(document.activeElement).toBe(more);
+  fireEvent.click(more);
+  expect(screen.getByRole('menuitem', { name: 'Copy' })).toBeTruthy();
+  await act(async () => request.resolve(realPanels));
+  expect(screen.getAllByRole('menuitem')).toHaveLength(1);
+  expect(select).not.toHaveBeenCalled();
 });

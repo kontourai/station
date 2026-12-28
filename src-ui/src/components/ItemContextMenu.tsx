@@ -4,14 +4,11 @@ import {
   type ContextMenuPoint,
   useContextMenuGesture,
 } from '../hooks/useContextMenuGesture';
-import { rowButtons } from '../lib/native-context-menu';
 import { FOCUSABLE_SELECTOR } from '../utils/focusable';
 import type { AnchoredMenuAction } from './AnchoredMenuActions';
-import {
-  ContextMenu,
-  type ContextMenuAction,
-  contextMenuAnchor,
-} from './ContextMenu';
+import { type ContextMenuAction, contextMenuAnchor } from './ContextMenu';
+import { MenuLoad } from './MenuLoad';
+import { warmMenus } from './menu-loader';
 
 /** The items of a row's `⋯` (`AnchoredMenuActions`), as rows of its right-click `ContextMenu`. */
 export function contextMenuActions(
@@ -45,16 +42,17 @@ export function contextMenuActions(
 export function useItemContextMenu({
   label,
   actions,
+  path,
 }: {
   /** The menu's accessible name ("Actions for Fix the dock"). */
   label: string;
   actions: readonly ContextMenuAction[];
+  path?: string | null;
 }): { gesture: ContextMenuGestureHandlers; menu: ReactNode } {
   const [open, setOpen] = useState<{
     at: ContextMenuPoint;
     origin: HTMLElement;
     returnFocus: HTMLElement;
-    lead: readonly ContextMenuAction[];
   } | null>(null);
   const enabled = actions.length > 0;
   const gesture = useContextMenuGesture({
@@ -70,20 +68,26 @@ export function useItemContextMenu({
         at: contextMenuAnchor(returnFocus, point),
         origin,
         returnFocus,
-        lead: rowButtons(origin.querySelector('[data-row-buttons]')),
       });
       return true;
     },
   });
   return {
-    gesture,
+    gesture: {
+      ...gesture,
+      onPointerMove(event) {
+        if (enabled && event.pointerType === 'mouse') warmMenus();
+        gesture.onPointerMove(event);
+      },
+    },
     menu: open && enabled && (
-      <ContextMenu
+      <MenuLoad
         at={open.at}
         origin={open.origin}
         returnFocus={open.returnFocus}
         label={label}
-        actions={[...open.lead, ...actions]}
+        actions={actions}
+        path={path}
         onClose={() => setOpen(null)}
       />
     ),

@@ -30,7 +30,8 @@ export function chooseOverflow(menuName: string, item: string) {
  * Right-clicks `target` and reads the menu the row opens: the row's own buttons
  * first, then what its `⋯` holds, with anything destructive last.
  */
-export function rightClickItems(target: Element) {
+export async function rightClickItems(target: Element) {
   fireEvent.contextMenu(target, { button: 2, clientX: 40, clientY: 50 });
+  await screen.findAllByRole('menuitem');
   return overflowItems(screen.getByRole('menu'));
 }

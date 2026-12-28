@@ -1,6 +1,5 @@
-import { Fragment, useId } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { ContextMenuPoint } from '../hooks/useContextMenuGesture';
-import { dangerLast } from './ActionOverflowMenu';
 import { AnchoredMenu } from './AnchoredMenu';
 import './header/HeaderMenu.css';
 // The separator and danger-row rules are the overflow menu's; same family.
@@ -25,6 +24,18 @@ export interface ContextMenuAction {
   disabledReason?: string;
   unavailable?: boolean;
   onSelect: () => void;
+}
+
+/** Sorts destructive rows to the end; see `OverflowAction.tone`. */
+export const dangerLast = (
+  a: Pick<ContextMenuAction, 'tone'>,
+  b: Pick<ContextMenuAction, 'tone'>,
+) => Number(a.tone === 'danger') - Number(b.tone === 'danger');
+
+interface MenuRow extends ContextMenuAction {
+  heading?: ReactNode;
+  content?: ReactNode;
+  description?: string;
 }
 
 /**
@@ -52,53 +63,45 @@ export function ContextMenu({
   origin,
   returnFocus,
   label,
-  actions,
+  actions = [],
+  children,
   onClose,
 }: {
-  at: ContextMenuPoint;
+  at?: ContextMenuPoint;
   /** The element the menu was opened from; it decides the menu's layer. */
   origin: HTMLElement;
   /** What takes focus back on close, when that is not `origin` itself. */
   returnFocus?: HTMLElement;
   /** The menu's accessible name ("Actions for app.ts"). */
   label: string;
-  actions: readonly ContextMenuAction[];
+  actions?: readonly MenuRow[];
+  /** A loading notice or Retry while a row's commands are in flight. */
+  children?: ReactNode;
   onClose: () => void;
 }) {
   // Destructive rows last, behind a rule, wherever the caller listed them.
   const ordered = [...actions].sort(dangerLast);
-  const id = useId();
-  const groupId = (group: string) =>
-    id + ordered.findIndex((action) => action.group === group);
-
   return (
     <AnchoredMenu
       anchor={origin}
       returnFocusTarget={returnFocus}
       at={at}
+      placement={at ? undefined : 'end'}
       label={label}
       onClose={onClose}
       className="menu-surface context-menu"
       backdropLabel="Close menu"
       backdropClassName="context-menu__backdrop"
     >
+      {children}
       {ordered.map((action, index) => (
         <Fragment key={action.key}>
           {index > 0 &&
             (action.separatorBefore ||
-              dangerLast(action, ordered[index - 1]!) > 0 ||
-              action.group !== ordered[index - 1]!.group) && (
+              dangerLast(action, ordered[index - 1]!) > 0) && (
               <hr className="action-overflow__separator" />
             )}
-          {action.group && action.group !== ordered[index - 1]?.group && (
-            <div
-              id={groupId(action.group)}
-              className="action-overflow__heading"
-              role="presentation"
-            >
-              {action.group}
-            </div>
-          )}
+          {action.heading}
           <button
             type="button"
             role="menuitem"
@@ -108,14 +111,7 @@ export function ContextMenu({
               action.unavailable || !!action.disabledReason || undefined
             }
             aria-label={action.disabledReason ? action.label : undefined}
-            aria-describedby={
-              [
-                action.group && groupId(action.group),
-                action.disabledReason && `${id}-reason-${index}`,
-              ]
-                .filter(Boolean)
-                .join(' ') || undefined
-            }
+            aria-describedby={action.description}
             onClick={(event) => {
               event.stopPropagation();
               if (action.unavailable || action.disabled) return;
@@ -123,22 +119,7 @@ export function ContextMenu({
               action.onSelect();
             }}
           >
-            {action.disabledReason ? (
-              <span className="action-overflow__row-text">
-                <span>{action.label}</span>
-                <span
-                  id={`${id}-reason-${index}`}
-                  className="action-overflow__reason"
-                >
-                  {action.disabledReason}
-                </span>
-              </span>
-            ) : (
-              action.label
-            )}
-            {action.hint && (
-              <span className="action-overflow__hint">{action.hint}</span>
-            )}
+            {action.content ?? action.label}
           </button>
         </Fragment>
       ))}

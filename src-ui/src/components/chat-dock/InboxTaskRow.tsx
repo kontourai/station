@@ -10,7 +10,7 @@ import {
   type ContextMenuPoint,
   useContextMenuGesture,
 } from '../../hooks/useContextMenuGesture';
-import { rowLinkUrl } from '../../hooks/useRowLinkActions';
+import { rowLinkUrl } from '../../utils/shareUiOrigin';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { useObservedWorkStatus } from '../../views/home/useObservedWorkStatus';
 import { AnchoredMenuActions } from '../AnchoredMenuActions';

@@ -14,7 +14,13 @@ import {
   within,
 } from '@testing-library/react';
 import { useRef } from 'react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import { loadMenus } from '../components/menu-loader';
+
+beforeAll(async () => {
+  await loadMenus();
+});
+
 import {
   ActionOverflowMenu,
   type OverflowMenuHandle,

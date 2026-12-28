@@ -156,7 +156,7 @@ test('the account menu holds recovery and a destructive sign-out, and the confir
   mount();
   await screen.findByText('Collaborator');
 
-  expect(rightClickItems(screen.getByText('Collaborator'))).toEqual([
+  expect(await rightClickItems(screen.getByText('Collaborator'))).toEqual([
     { name: 'Disable sign-in', danger: false },
     { name: 'Create recovery link', danger: false },
     { name: 'Sign out all sessions', danger: true },

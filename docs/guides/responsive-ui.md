@@ -877,10 +877,12 @@ There are four ways to connect a menu.
 - **The item places its own menu**, such as an inbox row or a file in the tree:
   render `ContextMenu` at the point.
 
-On desktop, moving the mouse over an Inbox chat or Task row starts loading
-[`InboxContextMenu`](../../src-ui/src/components/chat-dock/InboxContextMenu.tsx).
-If the user opens the menu first, [`MenuLoad`](../../src-ui/src/components/MenuLoad.tsx)
-keeps the original pointer or keyboard position while the commands load.
+On desktop, Inbox rows, Task cards and marked rows can preload
+[`RowMenuCommands`](../../src-ui/src/components/RowMenuCommands.tsx) on mouse
+movement. That module builds the link commands and grouped rows and reads the
+buttons beside a row’s `⋯`. If the user opens the menu first,
+[`MenuLoad`](../../src-ui/src/components/MenuLoad.tsx) keeps the original
+pointer or keyboard position while the commands load.
 Escape cancels that opening. If loading fails, Retry appears in the same place.
 The row's `⋯` button works immediately, even when the download fails.
 

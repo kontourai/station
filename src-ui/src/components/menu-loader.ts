@@ -1,14 +1,14 @@
-type InboxMenuModule = typeof import('./chat-dock/InboxContextMenu');
+type RowMenuModule = typeof import('./RowMenuCommands');
 
-let loaded: InboxMenuModule | undefined;
-let pending: Promise<InboxMenuModule> | undefined;
+let loaded: RowMenuModule | undefined;
+let pending: Promise<RowMenuModule> | undefined;
 
 export function loadedMenus() {
   return loaded;
 }
 
 export function loadMenus() {
-  pending ??= import('./chat-dock/InboxContextMenu').then(
+  pending ??= import('./RowMenuCommands').then(
     (module) => {
       loaded = module;
       return module;
