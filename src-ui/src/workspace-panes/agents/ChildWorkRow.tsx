@@ -261,7 +261,12 @@ export function ChildWorkRow({
     const engine = engineId ? engineDisplayLabel(engineId) : undefined;
     const kind = isDelegate ? 'Delegated chat' : 'Sub-agent';
     const state = row.attention ?? childWorkStatusLabel(item);
-    const detail = [engine, branch, model && modelName(model.id), agent?.name]
+    const detail = [
+      engine,
+      branch,
+      model && modelName(model.id),
+      agent?.name !== engine && agent?.name,
+    ]
       .filter(Boolean)
       .join(' · ');
     return (
@@ -293,12 +298,16 @@ export function ChildWorkRow({
           )}
           {isDelegate ? <MessageGlyph /> : <AgentGlyph />}
           <span className="agent-line__body">
-            <strong>{row.title}</strong>{' '}
+            <span className="agent-line__heading">
+              <strong>{row.title}</strong>{' '}
+              {elapsedMs !== undefined && (
+                <span className="agent-line__elapsed">
+                  {formatChildWorkElapsed(elapsedMs)}
+                </span>
+              )}
+            </span>{' '}
             <span className="agent-line__meta">
               <span className="agent-line__state">{state}</span>
-              {elapsedMs !== undefined && (
-                <span> · {formatChildWorkElapsed(elapsedMs)}</span>
-              )}
               <span> · {kind}</span>
               {detail && (
                 <span className="agent-line__engine"> · {detail}</span>
@@ -311,7 +320,7 @@ export function ChildWorkRow({
             {unavailable && <span>{unavailableHint('view this work')}</span>}
             {!openable && !unavailable && <span>Transcript unavailable</span>}
           </span>
-          {openable && <ArrowRightGlyph />}
+          {openable && !stopControl && <ArrowRightGlyph />}
         </button>
         {stopControl}
         {stopHint}
