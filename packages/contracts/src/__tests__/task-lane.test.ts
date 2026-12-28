@@ -1052,6 +1052,7 @@ describe('who is working on a Task now', () => {
           ownLifecycleState: 'canceled' as const,
           runningChildCount: 0,
           pendingStopCount: 1,
+          pendingStops: [],
         },
       };
       expect(
