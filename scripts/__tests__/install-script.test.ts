@@ -24,6 +24,7 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import { scaleLivenessMs } from '../lib/liveness-scale.mjs';
 import {
   buildPrebuiltArchive,
   hostTarget,
@@ -35,8 +36,11 @@ import {
 const repoRoot = resolve(import.meta.dirname, '../..');
 const installScript = join(repoRoot, 'install.sh');
 
-/** The bound on one installer run; a hung install fails here. */
-const INSTALLER_RUN_TIMEOUT_MS = 15_000;
+/**
+ * The bound on one installer run; a hung install fails here. It guards against
+ * a hang and is no performance budget, so it stretches on a busy host.
+ */
+const INSTALLER_RUN_TIMEOUT_MS = scaleLivenessMs(15_000);
 /**
  * The most installer runs any one test makes ("keeps hostile launcher paths
  * literal ..." makes six). The describe's budget covers that many runs on a
@@ -290,7 +294,7 @@ describe('one-line Station installer', {
     expect(existsSync(stationHome)).toBe(true);
     expect(existsSync(launcher)).toBe(false);
     markersRemainAbsent();
-  }, 60_000);
+  });
 
   /** A curl that records what it is asked for and fails as told. */
   function failingCurl(
