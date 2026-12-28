@@ -113,6 +113,7 @@ const state = vi.hoisted(() => {
     /** The dock, asked to say when the draft's first message is in. */
     firstSend: vi.fn(),
     agents: [] as unknown[],
+    agentUpdatedAt: 0,
     agentRead: 'ready' as
       | 'ready'
       | 'pending'
@@ -180,7 +181,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     catalogState: state.agentRead === 'reconciling' ? 'reconciling' : undefined,
     error:
       state.agentRead === 'failed' ? new Error('Agents unavailable') : null,
-    dataUpdatedAt: state.agentRead === 'pending' ? 0 : 1234,
+    dataUpdatedAt: state.agentRead === 'pending' ? 0 : state.agentUpdatedAt,
     refetch: async () => ({}),
   }),
   // The error shape is the real one: no data, not loading, not success.
@@ -431,6 +432,7 @@ beforeEach(() => {
   deviceSettingsStore.set('chatDockProjectSlug', null);
   state.agents = [CLAUDE, CODEX];
   state.agentRead = 'ready';
+  state.agentUpdatedAt = Date.now();
   state.projects = [STATION];
   state.projectsLoading = false;
   state.projectsError = false;
@@ -1187,11 +1189,13 @@ describe('an Agent that is not set up is never selected for you', () => {
       state.agentRead = 'ready';
       ui.rerender();
       quiet();
-      state.agentRead = 'refreshing';
-      ui.rerender();
       act(() => publishStationReachability(true));
       quiet();
+      state.agentRead = 'refreshing';
+      ui.rerender();
+      quiet();
       state.agents = [CLAUDE, CODEX];
+      state.agentUpdatedAt++;
       state.agentRead = 'ready';
       ui.rerender();
       expect(screen.queryAllByText(missing)).toHaveLength(0);
@@ -1207,6 +1211,7 @@ describe('an Agent that is not set up is never selected for you', () => {
   test('only the visible composer names a confirmed missing Agent beside its controls', () => {
     state.config = {};
     remember('writer');
+    state.agentUpdatedAt = performance.timeOrigin - 1;
     const options = { dockActive: false };
     const ui = renderBoth(undefined, options);
     try {
@@ -1218,6 +1223,9 @@ describe('an Agent that is not set up is never selected for you', () => {
         expect(notice.closest('[role="status"]')).toBeTruthy();
         expect(within(box).getByTestId('run-setup-trigger')).toBeTruthy();
       };
+      expect(screen.queryAllByText(missing)).toHaveLength(0);
+      state.agentUpdatedAt = Date.now();
+      ui.rerender();
       checkOwner(screen.getByTestId('home'));
       state.dockOpen = true;
       options.dockActive = true;

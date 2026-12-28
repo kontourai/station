@@ -610,6 +610,8 @@ export function HomeStartComposer({
       : {
           status: 'ready',
           agent,
+          previousAgentMissing:
+            selection.previousAgentMissing && !dockHoldsComposer,
           modelLabel,
           offeredModels: effectiveChoice?.offered,
           effortLabel: effectiveChoice?.effortLabel,
@@ -1203,12 +1205,6 @@ export function HomeStartComposer({
           <p role="alert">
             This Project is unavailable. Your message is kept; reconnect or
             reopen the Project before starting.
-          </p>
-        )}
-        {defaultSelection?.missingPreferredAgentSlug && !agent && (
-          <p role="alert">
-            Your previous Agent is no longer available in this workspace. Choose
-            an Agent to continue.
           </p>
         )}
         <p className="sr-only" aria-live="polite">

@@ -1866,6 +1866,8 @@ export function NewChatModal({
       : {
           status: 'ready',
           agent: draftAgent,
+          previousAgentMissing:
+            selectionModel.previousAgentMissing && historyActive,
           modelLabel: draftModelLabel,
           offeredModels: draftModel?.offered,
           effortLabel: draftModel?.effortLabel,
@@ -2636,12 +2638,6 @@ export function NewChatModal({
               <p role="alert">
                 The choices sent with this chat could not be read. Choose an
                 Agent and project to continue; your message is kept.
-              </p>
-            )}
-            {defaultSelection?.missingPreferredAgentSlug && !draftAgent && (
-              <p role="alert">
-                Your previous Agent is no longer available in this workspace.
-                Choose an Agent to continue.
               </p>
             )}
             {/* setupError covers the project list too: a failed read is said,
