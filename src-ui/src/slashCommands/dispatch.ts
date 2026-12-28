@@ -17,6 +17,7 @@ import {
 import {
   assignSkillVariableArgs,
   expandCommandTemplate,
+  neededValues,
   parseShellWords,
   substituteSkillVariables,
 } from '../utils/skill-commands';
@@ -90,6 +91,21 @@ export async function dispatchSlashCommand(
     context.autocomplete.closeAll();
   };
   const keepLine = () => context.autocomplete.closeAll();
+  // About what was typed after the command: said on the box that holds it,
+  // once, however often Send is pressed.
+  const refuse = (text: string) => {
+    const { input, commandNotice } = chatState;
+    const line = (input || command).trim();
+    updateChat(sessionId, {
+      commandNotice: {
+        line,
+        text,
+        attempt: commandNotice?.line === line ? commandNotice.attempt + 1 : 1,
+      },
+    });
+    keepLine();
+    return true;
+  };
   const agent = agents.find((a) => a.slug === chatState.agentSlug);
   // An Agent on a saved ACP connection takes a slash command as engine text,
   // whichever provider runs its chat (`acp`, or `opencode` behind its Feature
@@ -131,43 +147,30 @@ export async function dispatchSlashCommand(
 
   // A line the parser cannot read is never dispatched anywhere — not to
   // a skill, a builtin, or the model — the user reads why instead.
-  if (!parsed.ok) {
-    addEphemeralMessage(sessionId, {
-      role: 'system',
-      content: `Could not read ${command}: ${parsed.error}`,
-    });
-    keepLine();
-    return true;
-  }
+  if (!parsed.ok) return refuse(`Nothing was sent. ${parsed.error}.`);
 
   const authored = findAuthoredCommand(agent?.commands, cmd);
   if (authored) {
     const params = authored.params ?? [];
-    const refuse = (reason: string) => {
-      addEphemeralMessage(sessionId, {
-        role: 'system',
-        content: `/${cmd} didn’t run. ${reason}`,
-      });
-      keepLine();
-      return true;
-    };
     if (args.length > params.length) {
       return refuse(
         params.length === 0
-          ? 'This command takes no arguments'
-          : `Use at most ${params.length} argument${params.length === 1 ? '' : 's'}. Quote a value that contains spaces`,
+          ? `Nothing was sent. /${cmd} takes no values.`
+          : `Nothing was sent. /${cmd} takes at most ${params.length} value${params.length === 1 ? '' : 's'}; put quotes around one with spaces.`,
       );
     }
 
     const values = new Map<string, string>();
-    const missing: string[] = [];
+    const missing: typeof params = [];
     params.forEach((param, index) => {
       const value = args[index] || param.default || '';
-      if (param.required && !value.trim()) missing.push(param.name);
+      if (param.required && !value.trim()) missing.push(param);
       if (!values.has(param.name)) values.set(param.name, value);
     });
     if (missing.length)
-      return refuse(`Enter a value for ${missing.join(', ')}`);
+      return refuse(
+        `Nothing was sent. /${cmd} needs: ${neededValues(missing)}.`,
+      );
 
     cleanup();
     return expandCommandTemplate(authored.prompt, values);
@@ -201,26 +204,20 @@ export async function dispatchSlashCommand(
     // error the user reads, never silently substituted with an empty
     // string.
     const argAssignment = assignSkillVariableArgs(skill.variables ?? [], args);
-    if (!argAssignment.ok) {
-      addEphemeralMessage(sessionId, {
-        role: 'system',
-        content: `/${cmd}: ${argAssignment.error} — nothing was sent`,
-      });
-      keepLine();
-      return true;
-    }
+    if (!argAssignment.ok)
+      return refuse(`Nothing was sent. /${cmd} ${argAssignment.error}.`);
     const substitution = substituteSkillVariables(
       skill.body ?? '',
       skill.variables ?? [],
       argAssignment.provided,
     );
     if (!substitution.ok) {
-      addEphemeralMessage(sessionId, {
-        role: 'system',
-        content: `/${cmd} needs a value for ${substitution.missing.map((name) => `{{${name}}}`).join(', ')} — nothing was sent`,
-      });
-      keepLine();
-      return true;
+      const { missing } = substitution;
+      return refuse(
+        `Nothing was sent. /${cmd} needs: ${neededValues(
+          (skill.variables ?? []).filter(({ name }) => missing.includes(name)),
+        )}.`,
+      );
     }
     void runSkillMutation.mutateAsync(match.name).catch(() => undefined);
     cleanup();
@@ -246,14 +243,7 @@ export async function dispatchSlashCommand(
       prompt,
       args,
     );
-    if ('refusal' in outcome) {
-      addEphemeralMessage(sessionId, {
-        role: 'system',
-        content: outcome.refusal,
-      });
-      keepLine();
-      return true;
-    }
+    if ('refusal' in outcome) return refuse(outcome.refusal);
     cleanup();
     return outcome;
   }

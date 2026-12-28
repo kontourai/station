@@ -805,6 +805,12 @@ export type ChatUIState = {
   orchestrationHistoryRevision?: number;
   messages?: ChatMessage[];
   ephemeralMessages?: EphemeralMessage[];
+  /**
+   * Why the command in the box was not sent, shown on the box while it still
+   * holds that line. One at a time; each press on Send replaces it. Not
+   * persisted.
+   */
+  commandNotice?: { line: string; text: string; attempt: number };
   toolCalls?: ToolCallState[];
   streamingMessage?: StreamingMessage;
   model?: string;
@@ -1799,6 +1805,12 @@ export function mergeChatUpdates(
     // clears the start itself (`snapshotHandlers.ts`).
     ...(nextUpdates.orchestrationTurnOpen === false
       ? { openTurnStartedAt: undefined }
+      : {}),
+    // It answers one line: gone once something else is written there.
+    ...(nextUpdates.input &&
+    current.commandNotice &&
+    nextUpdates.input.trim() !== current.commandNotice.line
+      ? { commandNotice: undefined }
       : {}),
   };
   // #2309: a chat's activity record never regresses. Every writer (the

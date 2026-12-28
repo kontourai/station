@@ -34,6 +34,7 @@ function run(
     ],
   );
   const addEphemeralMessage = vi.fn();
+  const updateChat = vi.fn();
   const takeLine = vi.fn();
   const result = dispatchSlashCommand(
     'session-1',
@@ -57,7 +58,7 @@ function run(
           ...agent,
         },
       ] as never,
-      updateChat: vi.fn() as never,
+      updateChat: updateChat as never,
       takeLine,
       addEphemeralMessage: addEphemeralMessage as never,
       queryClient,
@@ -69,7 +70,7 @@ function run(
       })) as never,
     },
   );
-  return { result, addEphemeralMessage, takeLine };
+  return { result, addEphemeralMessage, updateChat, takeLine };
 }
 
 describe.each(ENGINES)("the person's commands on %s", (provider, acp) => {
@@ -109,19 +110,16 @@ describe.each(ENGINES)("the person's commands on %s", (provider, acp) => {
   );
 
   test('a missing value sends nothing and keeps the line', async () => {
-    const { result, addEphemeralMessage, takeLine } = run(
-      provider,
-      acp,
-      '/review',
-    );
+    const { result, updateChat, takeLine } = run(provider, acp, '/review');
     await expect(result).resolves.toBe(true);
     expect(takeLine).not.toHaveBeenCalled();
-    expect(addEphemeralMessage).toHaveBeenCalledWith(
-      'session-1',
-      expect.objectContaining({
-        content: expect.stringContaining('{{what}}'),
-      }),
-    );
+    expect(updateChat).toHaveBeenCalledWith('session-1', {
+      commandNotice: {
+        line: '/review',
+        text: expect.stringMatching(/^Nothing was sent\. \/review needs: /),
+        attempt: 1,
+      },
+    });
   });
 });
 

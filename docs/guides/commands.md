@@ -28,15 +28,18 @@ connection sends any other slash command to the engine as typed. Other
 connections go on to MCP prompts, then built-in handlers.
 
 When your command and an ACP engine's have the same word, yours runs. The menu
-shows both: yours as `/review` and the engine's as `/engine:review`, which
-always goes to the engine as `/review`. Claude and Codex take `/engine:<name>`
+shows both: yours as `/review` and the engine's as `/engine:review`, marked
+with the engine's name, which always goes to the engine as `/review`. Claude and Codex take `/engine:<name>`
 the same way, except `/engine:clear`.
 
 Claude and Codex receive unrecognized commands, and other providers show an
 unknown-command notice. A command appearing in a catalog is not proof that a remote engine will accept it. A command that
 runs takes its line out of the composer and out of the chat's saved draft,
 which keeps its quotes. One that does not run (unknown, refused, or a line the
-parser cannot read) stays in the composer, and saved, to be corrected.
+parser cannot read) stays in the composer, and saved, to be corrected. When the
+typed values are the reason, one notice on the composer says so, for example
+"Nothing was sent. /review needs: The file." It uses the description the skill
+or the Agent gave that value, and goes when the line changes.
 
 The built-in `/new` opens New chat, the same action as the chat panel's New
 chat button; where a surface has none, it says so. `/new` takes no text: a line
