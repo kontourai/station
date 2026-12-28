@@ -246,7 +246,7 @@ function ExactRequestDecisionRow({
     if (result.requiresAnswers) {
       state = (
         <p className="exact-request__note">
-          The form for your answer is in the chat.
+          Everything you need to answer is in the chat.
         </p>
       );
     } else if (!result.canRespond || !answer.answerAllowed) {

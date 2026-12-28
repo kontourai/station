@@ -120,8 +120,9 @@ however many things are open in it, and stands in the lists as one card that
 names each of them. `needsYouKey` says what an entry counts as, for the number
 and the lists alike. The chat's name stands on top and opens it. Each request in
 a card keeps its own text and buttons. An agent's question is a **Question** with
-its own words, however the engine sent it (`asksQuestion`); one that comes with a
-form is answered in the chat, where the form is. What the requests of a list ask appears at
+its own words, however the engine sent it: `isInputRequestEvent` decides that for
+the entry (`asksQuestion`), the chat and its row. One that comes with a form or a
+link is answered in the chat. What the requests of a list ask appears at
 once, and a button that allows something takes no press for half a second after it
 moved or appeared (`useStillBeforeAllow`), so a press meant for one card can't
 reach another. The chat dock's list does the same. Refusing stays open.
