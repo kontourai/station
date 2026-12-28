@@ -336,6 +336,30 @@ const lstatFixture = vi.hoisted(
   },
 );
 
+// This fixture's filesystem has a plugins folder in every path. Moving, keeping
+// and deleting plugin folders has its own suites on real folders.
+vi.mock('../../../services/plugins/plugin-folder-change.js', () => {
+  const open = (_pluginsDir: string, plugin: string) => ({
+    plugin,
+    directory: `/tmp/changes/${plugin}`,
+    incoming: `/tmp/changes/${plugin}/incoming`,
+  });
+  return {
+    openPluginFolderChange: vi.fn(open),
+    replacedPluginFolder: vi.fn(() => '/tmp/changes/aside'),
+    withdrawPluginFolder: vi.fn(),
+    replacePluginFolder: vi.fn(),
+    completePluginFolder: vi.fn(),
+    returnPluginFolder: vi.fn(),
+    undoPluginFolderChange: vi.fn(),
+    pluginContributionsAfter: vi.fn(() => 'write'),
+    endPluginFolderChange: vi.fn(),
+    leavePluginFolderChange: vi.fn(),
+    unfinishedPluginFolderChanges: vi.fn(() => []),
+    pluginFilesPutAside: vi.fn(() => undefined),
+    deletePluginFilesPutAside: vi.fn(),
+  };
+});
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
   const manifestDescriptor = 4;

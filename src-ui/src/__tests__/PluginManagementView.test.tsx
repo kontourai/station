@@ -331,7 +331,11 @@ describe('rejected installed plugins', () => {
       selectedPlugin: 'rejected:alpha',
       selected: rejected,
     });
-    render(<PluginManagementView />);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PluginManagementView />
+      </QueryClientProvider>,
+    );
     const detail = within(
       screen.getByRole('alert').closest<HTMLElement>('.detail-panel')!,
     );

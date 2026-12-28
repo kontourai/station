@@ -612,13 +612,15 @@ export function registerPluginInstallRoutes(
         );
       }
       const listed = plugins.filter((plugin) => visible.has(plugin.name));
+      const decided = listed.flatMap(({ name }) =>
+        Object.hasOwn(facts, name) ? [[name, facts[name]] as const] : [],
+      );
+      // Absent, not empty: a person who may not see any learns of none.
       return c.json({
         plugins: listed,
-        decisionFacts: Object.fromEntries(
-          listed.flatMap(({ name }) =>
-            Object.hasOwn(facts, name) ? [[name, facts[name]]] : [],
-          ),
-        ),
+        ...(decided.length > 0
+          ? { decisionFacts: Object.fromEntries(decided) }
+          : {}),
       });
     } catch (error) {
       if (error instanceof PluginGrantsUnavailableError)

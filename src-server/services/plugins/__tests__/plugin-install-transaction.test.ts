@@ -137,6 +137,24 @@ const getPluginRegistryProviders = vi.hoisted(() =>
 const installIntegration = vi.hoisted(() => vi.fn());
 const installIntegrationByCommand = vi.hoisted(() => vi.fn());
 const integrationRestoreFault = vi.hoisted(() => ({ enabled: false }));
+/** The last step before a removal counts: its folder cannot be moved. */
+const lateRemovalFault = vi.hoisted(() => ({
+  message: undefined as string | undefined,
+}));
+vi.mock('../plugin-folder-change.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../plugin-folder-change.js')>();
+  return {
+    ...actual,
+    completePluginFolder: (
+      ...args: Parameters<typeof actual.completePluginFolder>
+    ) => {
+      if (lateRemovalFault.message && args[1] === 'deleting')
+        throw new Error(lateRemovalFault.message);
+      actual.completePluginFolder(...args);
+    },
+  };
+});
 vi.mock('node:fs/promises', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:fs/promises')>();
   return {
@@ -322,6 +340,7 @@ async function dependencyApproval(
 }
 
 afterEach(async () => {
+  lateRemovalFault.message = undefined;
   for (const store of packageStores.splice(0)) store.close();
   vi.clearAllMocks();
   getPluginRegistryProviders.mockReturnValue([]);
@@ -7407,16 +7426,11 @@ describe('plugin install consent gate (station#4288)', () => {
         'consumer',
       ]);
       const expected = readPluginDependencyOwnership(root, 'creator');
+      lateRemovalFault.message = 'after handoff failure';
       await expect(
-        uninstallInstalledPlugin('creator', {
-          ...installDeps,
-          eventBus: {
-            emit() {
-              throw new Error('after handoff failure');
-            },
-          } as never,
-        }),
+        uninstallInstalledPlugin('creator', installDeps),
       ).rejects.toThrow('after handoff failure');
+      lateRemovalFault.message = undefined;
       expect(existsSync(join(root, 'plugins', 'creator'))).toBe(true);
       expect(existsSync(join(root, 'plugins', 'shared-providers'))).toBe(true);
       expect(readPluginDependencyOwnership(root, 'creator')).toEqual(expected);
@@ -8605,18 +8619,10 @@ describe('plugin install consent gate (station#4288)', () => {
       await installPluginFromSource(parentSource, [], installDeps, {
         consent: await approvedParent(parentSource, dependencySource, root),
       });
-      const failingDeps = {
-        ...installDeps,
-        eventBus: {
-          emit: () => {
-            throw new Error('event publication failed');
-          },
-        },
-      };
-
+      lateRemovalFault.message = 'after cleanup failure';
       await expect(
-        uninstallInstalledPlugin('enterprise-layout', failingDeps),
-      ).rejects.toThrow('event publication failed');
+        uninstallInstalledPlugin('enterprise-layout', installDeps),
+      ).rejects.toThrow('after cleanup failure');
       expect(existsSync(join(root, 'plugins', 'enterprise-layout'))).toBe(true);
       expect(existsSync(join(root, 'plugins', 'shared-providers'))).toBe(true);
     });

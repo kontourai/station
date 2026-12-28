@@ -817,12 +817,16 @@ const CODE_ROUTES = [
   },
   {
     name: 'POST /api/plugins/:name/confirm-interrupted-change',
+    // The operator's, in person: that check refuses the device first.
+    refusal: 'plugin-operator-required',
     method: 'POST',
     path: '/api/plugins/demo/confirm-interrupted-change',
     body: {},
   },
   {
     name: 'DELETE /api/plugins/:name/files-put-aside',
+    // The operator's, in person: that check refuses the device first.
+    refusal: 'plugin-operator-required',
     method: 'DELETE',
     path: '/api/plugins/demo/files-put-aside',
     body: {},
