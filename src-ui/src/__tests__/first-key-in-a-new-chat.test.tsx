@@ -8,7 +8,13 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { type ComponentProps, useRef } from 'react';
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
@@ -122,6 +128,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  cleanup();
   activeChatsStore.removeChat(CHAT);
   chatDraftsStore.clear(CHAT);
 });

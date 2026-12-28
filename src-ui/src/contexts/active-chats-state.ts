@@ -2226,16 +2226,7 @@ export function createEphemeralMessageState(
     content: string;
     endsWhen: EphemeralEnd;
     attachments?: any[];
-    action?: {
-      label: string;
-      handler: () => void;
-      /** One short line under the button: what pressing it does. */
-      note?: string;
-      /** Ask first with the shared unconfirmed-message discard. */
-      confirm?: 'unconfirmed-discard';
-      /** See `ChatMessage.action` in types.ts. */
-      whileInBox?: string;
-    };
+    action?: EphemeralMessage['action'];
     secondAction?: { label: string; handler: () => void };
     sendFailure?: boolean;
     deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;

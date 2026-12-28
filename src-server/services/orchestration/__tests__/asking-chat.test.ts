@@ -1,14 +1,9 @@
-import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import {
-  createGateTestRegistry,
-  GateTestAdapter,
-} from '../../../__test-utils__/orchestration-gate-test-harness.js';
+import { createGateTestRegistry } from '../../../__test-utils__/orchestration-gate-test-harness.js';
+import { TerminalHandoffAdapter } from '../../../__test-utils__/scripted-continuity-adapter.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import type { ProviderSessionStartInput } from '../../../providers/adapter-shape.js';
 import { createChildDelegationContext } from '../../../runtime/agents/delegation.js';
 import { observeDelegatedTask } from '../../../tools/station-control-delegation.js';
 import { EventBus } from '../event-bus.js';
@@ -27,22 +22,6 @@ const OWNER = 'human:owner';
 const HERE = 'environment-here';
 const as = (userId: string) =>
   sessionReadAuthorityFromRequest(userId, undefined, undefined);
-
-class RecordingAdapter extends GateTestAdapter {
-  override async startSession(input: ProviderSessionStartInput) {
-    const session = await super.startSession(input);
-    this.events.push({
-      eventId: randomUUID(),
-      provider: this.provider,
-      threadId: input.threadId,
-      createdAt: new Date().toISOString(),
-      method: 'session.started',
-      sessionId: input.threadId,
-      metadata: input.metadata,
-    } as CanonicalRuntimeEvent);
-    return session;
-  }
-}
 
 const open: Array<() => Promise<void>> = [];
 beforeEach(() => {
@@ -64,9 +43,11 @@ async function station(
   } = {},
 ) {
   const store = new EventStore(join(makeTempDir('asking-chat-'), 'o.sqlite'));
-  const adapter = new RecordingAdapter();
+  // The helper can own the child without access to the lead or the computer.
+  const adapter = new TerminalHandoffAdapter('station-agent');
   const service = new OrchestrationService({
     adapterRegistry: createGateTestRegistry(adapter),
+    agentReachesComputer: (slug) => slug !== 'planner',
     eventBus: new EventBus(),
     eventStore: store,
     logger: { debug: vi.fn(), warn: vi.fn() },
@@ -84,7 +65,11 @@ async function station(
     await service.dispatch(
       {
         type: 'startSession',
-        input: { threadId, provider: 'claude', metadata },
+        input: {
+          threadId,
+          provider: adapter.provider,
+          metadata: { ...metadata, agentSlug: 'planner' },
+        },
       },
       { userId: String(metadata.userId) },
       internal,

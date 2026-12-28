@@ -10,7 +10,7 @@ import {
 import { usePruneActiveChats } from '../hooks/usePruneActiveChats';
 import type { FullAccessRefusalNotice } from '../utils/approvalMode';
 import { isShallowEqual } from '../utils/isShallowEqual';
-import type { EphemeralEnd } from './active-chats-state';
+import type { EphemeralEnd, EphemeralMessage } from './active-chats-state';
 import {
   type ActiveChatMetadata,
   type ActiveChatsMap,
@@ -32,14 +32,7 @@ type ActiveChatsContextType = {
       content: string;
       endsWhen: EphemeralEnd;
       attachments?: any[];
-      action?: {
-        label: string;
-        handler: () => void;
-        /** Ask first with the shared unconfirmed-message discard. */
-        confirm?: 'unconfirmed-discard';
-        /** See `ChatMessage.action` in types.ts. */
-        whileInBox?: string;
-      };
+      action?: EphemeralMessage['action'];
       fullAccessRefusal?: FullAccessRefusalNotice;
       sendFailure?: boolean;
       deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
@@ -112,14 +105,7 @@ export function ActiveChatsProvider({ children }: { children: ReactNode }) {
         content: string;
         endsWhen: EphemeralEnd;
         attachments?: any[];
-        action?: {
-          label: string;
-          handler: () => void;
-          /** Ask first with the shared unconfirmed-message discard. */
-          confirm?: 'unconfirmed-discard';
-          /** See `ChatMessage.action` in types.ts. */
-          whileInBox?: string;
-        };
+        action?: EphemeralMessage['action'];
         sendFailure?: boolean;
         deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
         queuedRetry?: boolean;

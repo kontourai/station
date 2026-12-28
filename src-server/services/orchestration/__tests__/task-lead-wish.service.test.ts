@@ -11,6 +11,7 @@ import type {
   ProviderSendTurnInput,
   ProviderTurnStartResult,
 } from '../../../providers/adapter-shape.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -120,15 +121,25 @@ function boot(database: string) {
       wish = { conversationId: CHAT, ...TASK };
     },
     start: () =>
-      service.dispatch({
-        type: 'startSession',
-        input: { threadId: CHAT, provider: 'claude' },
-      }),
+      service.dispatch(
+        {
+          type: 'startSession',
+          input: {
+            threadId: CHAT,
+            provider: 'claude',
+            metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+          },
+        },
+        { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+      ),
     send: () =>
-      service.dispatch({
-        type: 'sendTurn',
-        input: { threadId: CHAT, input: 'work', clientTurnId: randomUUID() },
-      }),
+      service.dispatch(
+        {
+          type: 'sendTurn',
+          input: { threadId: CHAT, input: 'work', clientTurnId: randomUUID() },
+        },
+        { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+      ),
   };
 }
 

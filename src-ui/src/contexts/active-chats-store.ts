@@ -30,6 +30,7 @@ import {
   createEphemeralMessageState,
   defaultBackendMessages,
   type EphemeralEnd,
+  type EphemeralMessage,
   editQueuedMessageState,
   hydrateActiveChats,
   mergeChatUpdates,
@@ -894,14 +895,7 @@ export class ActiveChatsStore {
       /** What ends this notice (`EphemeralEnd`); every producer names one. */
       endsWhen: EphemeralEnd;
       attachments?: any[];
-      action?: {
-        label: string;
-        handler: () => void;
-        /** One short line under the button: what pressing it does. */
-        note?: string;
-        /** Ask first with the shared unconfirmed-message discard. */
-        confirm?: 'unconfirmed-discard';
-      };
+      action?: EphemeralMessage['action'];
       sendFailure?: boolean;
       deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
       queuedRetry?: boolean;
