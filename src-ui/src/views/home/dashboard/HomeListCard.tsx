@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
-import { useId, useState } from 'react';
 import { Button } from '../../../components/Button';
-import { rowsShown } from '../home-card-sizes';
 import type { Fit } from './useStanding';
 
 /** The heading of a part of Home: its name, how many, and what is wrong. */
@@ -38,19 +36,15 @@ export function HomeHeading({
   );
 }
 
-/** The way to the rows that came after their list had its room. */
+/** The way to the rows a list does not show, at its heading. */
 export function HomeRest({
-  fit,
   opened,
   onToggle,
-  all = (total) => `Show all ${total}`,
 }: {
-  fit: Fit;
   opened: boolean;
   onToggle: () => void;
-  all?: (total: number) => string;
 }) {
-  return fit.rest === undefined ? null : (
+  return (
     <Button
       variant="ghost"
       tone="link"
@@ -58,48 +52,20 @@ export function HomeRest({
       aria-expanded={opened}
       onClick={onToggle}
     >
-      {opened ? 'Show fewer' : all(fit.rest)}
+      {opened ? 'Show fewer' : 'Show all'}
     </Button>
   );
 }
 
-/** The first rows of a list and, past them, the way to the rest in place. */
+/** The rows of a list that are shown; its heading leads to the others. */
 export function HomeRows<Row>({
   rows,
-  fit: { limit, usual },
+  fit,
   children,
-  all,
 }: {
   rows: readonly Row[];
-  /** With a `limit` the heading leads to the rest. */
   fit: Fit;
   children: (row: Row) => ReactNode;
-  /** The button for the rest, given how many there are. */
-  all: (total: number) => string;
 }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  const shown =
-    limit !== undefined
-      ? rows.slice(0, limit)
-      : open
-        ? rows
-        : rows.slice(0, rowsShown(rows.length, usual));
-  return (
-    <>
-      <ul id={id}>{shown.map(children)}</ul>
-      {limit === undefined && rows.length > usual + 1 && (
-        <Button
-          variant="ghost"
-          tone="link"
-          className="home-board__all"
-          aria-expanded={open}
-          aria-controls={id}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? 'Show fewer' : all(rows.length)}
-        </Button>
-      )}
-    </>
-  );
+  return <ul>{rows.slice(0, fit.limit).map(children)}</ul>;
 }

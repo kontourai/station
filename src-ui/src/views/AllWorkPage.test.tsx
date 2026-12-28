@@ -455,18 +455,16 @@ test('Home and All Tasks say the same numbers for the same Tasks', () => {
     view.unmount();
     return count;
   };
-  for (const { slug = '', open, waiting } of home()) {
+  for (const { slug = '', open } of home()) {
     expect(listed('open', slug), `${slug} open`).toBe(open);
-    expect(listed('waiting', slug), `${slug} waiting`).toBe(waiting);
+    expect(listed('waiting', slug), `${slug} waiting`).toBe(1);
   }
-  expect(
-    home().map(({ slug, open, waiting }) => [slug, open, waiting]),
-  ).toEqual([
-    ['web', 3, 1],
-    ['app', 2, 1],
+  expect(home().map(({ slug, open }) => [slug, open])).toEqual([
+    ['web', 3],
+    ['app', 2],
   ]);
 
   // Until the bell has answered nobody says that a Task waits.
   data.attention = undefined;
-  expect(home().map(({ waiting }) => waiting)).toEqual([0, 0]);
+  expect(listed('waiting', 'web')).toBe(0);
 });

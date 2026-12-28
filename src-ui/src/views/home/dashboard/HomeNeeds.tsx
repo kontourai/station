@@ -111,9 +111,7 @@ export function HomeNeeds({
           )
         }
       >
-        {fit.rest !== undefined && (
-          <HomeRest fit={fit} opened={opened} onToggle={onToggle} />
-        )}
+        {fit.more && <HomeRest opened={opened} onToggle={onToggle} />}
       </HomeHeading>
       <div
         className="home-board__room"
@@ -127,11 +125,7 @@ export function HomeNeeds({
           data-tight={fit.tight || undefined}
         >
           {needs.length > 0 ? (
-            <HomeRows
-              rows={needs}
-              fit={fit}
-              all={(total) => `Show all ${total}`}
-            >
+            <HomeRows rows={needs} fit={fit}>
               {(need) => (
                 <NeedRow
                   key={need.key}
@@ -172,6 +166,7 @@ export function HomeNeeds({
       </div>
       <HomeElsewhere
         stations={elsewhere.slice(0, elsewhereRoom)}
+        more={needs.length > 0}
         onOpen={model.continueWork}
       />
       <ElsewhereRoom lines={Math.max(0, elsewhereRoom - elsewhere.length)} />
@@ -182,15 +177,23 @@ export function HomeNeeds({
 /** Chats that wait on other Stations: how many, and the way there. */
 export function HomeElsewhere({
   stations,
+  more,
   onOpen,
 }: {
   stations: ReturnType<typeof waitsElsewhere>;
+  /** Some wait here too, and these are not among them. */
+  more: boolean;
   onOpen: HomeBoardProps['model']['continueWork'];
 }) {
   const { navigate } = useNavigationActions();
   return stations.map(({ id, name, chats }) => (
     <p key={id} className="home-board__elsewhere">
-      {chats.length === 1 ? '1 waits' : `${chats.length} wait`} on{' '}
+      {more
+        ? `${chats.length} more`
+        : chats.length === 1
+          ? '1 waits'
+          : `${chats.length} wait`}{' '}
+      on{' '}
       <Button
         variant="ghost"
         tone="link"

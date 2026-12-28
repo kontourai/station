@@ -1581,7 +1581,7 @@ describe('HomeView', () => {
     expect(onNavigate).not.toHaveBeenCalled();
   });
 
-  test('a Task that waits is counted at its Project, also when chats cannot be read', async () => {
+  test('a blocked Task is open at its Project, also when chats cannot be read', async () => {
     fixtures.sessionsError = true;
     fixtures.tasks = [
       {
@@ -1599,7 +1599,7 @@ describe('HomeView', () => {
     await renderHomeView({ onNavigate: vi.fn() });
     const tasks = within(
       screen.getByRole('region', { name: 'Your projects' }),
-    ).getByRole('link', { name: /1 waiting/ });
+    ).getByRole('link', { name: /1 Task open/ });
     expect(tasks.getAttribute('href')).toBe('/projects/station/layouts/tasks');
     // It asks this person nothing.
     expect(screen.queryByRole('region', { name: 'Needs you 1' })).toBeNull();

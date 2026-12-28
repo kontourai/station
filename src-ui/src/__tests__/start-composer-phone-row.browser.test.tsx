@@ -201,6 +201,7 @@ const readBar = (page: import('@playwright/test').Page) =>
       agent: {
         text: agent.textContent,
         shown: shows(agent),
+        right: rect(agent).right,
         width: rect(agent).width,
         cut: agent.scrollWidth > agent.clientWidth,
       },
@@ -304,6 +305,11 @@ for (const theme of ['dark', 'light'] as const)
           if (bar.agent.shown && bar.agent.cut)
             expect(bar.agent.width, at).toBeGreaterThanOrEqual(
               bar.model.least - 0.5,
+            );
+          // Alone, the Agent's name has the caret right behind it.
+          if (bar.agent.shown && !bar.model.shown)
+            expect(bar.caret.left - bar.agent.right, at).toBeLessThanOrEqual(
+              12,
             );
           const whole = bar.model.shown && !bar.model.cut;
           if (width === 1440) expect(whole, at).toBe(true);

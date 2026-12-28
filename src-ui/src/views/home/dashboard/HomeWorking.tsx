@@ -37,9 +37,7 @@ export function HomeWorking({
         title="Working now"
         count={lanes.running.length}
       >
-        {fit.rest !== undefined && (
-          <HomeRest fit={fit} opened={opened} onToggle={onToggle} />
-        )}
+        {fit.more && <HomeRest opened={opened} onToggle={onToggle} />}
       </HomeHeading>
       <div
         className="home-board__room"
@@ -52,11 +50,7 @@ export function HomeWorking({
           data-tight={fit.tight || undefined}
         >
           {lanes.running.length > 0 ? (
-            <HomeRows
-              rows={lanes.running}
-              fit={fit}
-              all={(total) => `Show all ${total}`}
-            >
+            <HomeRows rows={lanes.running} fit={fit}>
               {(item) => (
                 <WorkingRow
                   key={item.stableId}

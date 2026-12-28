@@ -97,7 +97,7 @@ export function HomeFinished({
         <div
           className="home-board__room"
           data-list="finished"
-          style={roomFor(room, limit, false)}
+          style={roomFor(room, limit)}
         >
           <div
             className="home-board__card"

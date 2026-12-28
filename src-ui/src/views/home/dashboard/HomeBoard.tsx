@@ -16,6 +16,7 @@ import {
   HOME_PROJECT_ROWS,
   HOME_WORKING_ROWS,
   type HomeCardSizes,
+  needsBeside,
   rowsShown,
   writeCardSizes,
 } from '../home-card-sizes';
@@ -197,7 +198,10 @@ export function HomeBoard({
   const limited = {
     needs: fitIn(
       waiting,
-      standing.rooms?.needs,
+      standing.rooms &&
+        (at === 'wide'
+          ? Math.max(standing.rooms.needs, needsBeside(standing.rooms))
+          : standing.rooms.needs),
       stands.opened('needs'),
       HOME_NEEDS_ROWS[at],
     ),
@@ -303,6 +307,7 @@ export function HomeBoard({
           <div className="home-board__late">
             <HomeElsewhere
               stations={elsewhere.slice(rooms.elsewhere)}
+              more={waiting > 0}
               onOpen={model.continueWork}
             />
           </div>

@@ -28,9 +28,15 @@ export const HOME_NEEDS_ROWS: RowLimit = { narrow: 3, wide: 4, full: 4 };
 export const HOME_WORKING_ROWS = everywhere(3);
 export const HOME_PROJECT_ROWS = everywhere(HOME_LIST_ROWS);
 
-/** One row alone is shown: a button for it would take as much room. */
+/** One row alone is shown: a "Show all" for it says less than the row. */
 export const rowsShown = (count: number, limit: number) =>
   count <= limit + 1 ? count : limit;
+
+/** In rows: a line about another Station, and a heading between two lists. */
+const LINE = 1 / 2;
+const HEADING = 1.15;
+const height = (count: number, limit: number) =>
+  Math.max(1, rowsShown(count, limit));
 
 /**
  * Beside what needs the person, finished work stands under what is running.
@@ -45,15 +51,11 @@ export function finishedLimit({
   elsewhere: number;
   working: number;
 }): RowLimit {
-  // In rows: a "Show all" is two thirds of one, a line about another Station
-  // half of one, and the heading between two lists a little more than one.
-  const height = (count: number, limit: number) =>
-    Math.max(1, rowsShown(count, limit)) + (count > limit + 1 ? 2 / 3 : 0);
   const room =
     height(needs, HOME_NEEDS_ROWS.wide) +
-    elsewhere / 2 -
+    elsewhere * LINE -
     height(working, HOME_WORKING_ROWS.wide) -
-    1.15;
+    HEADING;
   return {
     narrow: HOME_FINISHED_ROWS,
     wide: Math.min(HOME_FINISHED_ROWS, Math.max(1, Math.floor(room))),
@@ -61,14 +63,29 @@ export function finishedLimit({
   };
 }
 
+/**
+ * Rows of what needs the person that stand beside the two other lists, without
+ * making the page longer: also when nobody knew how many there would be.
+ */
+export function needsBeside(rooms: {
+  elsewhere: number;
+  working: number;
+  finished: number;
+  needs: number;
+}): number {
+  const beside =
+    height(rooms.working, HOME_WORKING_ROWS.wide) +
+    HEADING +
+    height(rooms.finished, finishedLimit(rooms).wide) -
+    rooms.elsewhere * LINE;
+  return Math.min(HOME_NEEDS_ROWS.wide, Math.floor(beside));
+}
+
 /** The height of so many rows, at every width, before anything is measured. */
-export function roomFor(rows: number, limit: RowLimit, button = true) {
-  const more = (at: number) => (button && rows > at + 1 ? 1 : 0);
+export function roomFor(rows: number, limit: RowLimit) {
   return {
     '--rows-narrow': rowsShown(rows, limit.narrow),
-    '--more-narrow': more(limit.narrow),
     '--rows-wide': rowsShown(rows, limit.wide),
-    '--more-wide': more(limit.wide),
     '--rows-full': rowsShown(rows, limit.full),
   } as CSSProperties;
 }

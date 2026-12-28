@@ -4,11 +4,7 @@ import { fetchUsageRollup } from '@kontourai/station-sdk/usage-rollup-query';
 import { useRef } from 'react';
 import { Button } from '../../../components/Button';
 import { InlineLink } from '../../../components/InlineLink';
-import {
-  ArrowDownGlyph,
-  PlusGlyph,
-  WarningGlyph,
-} from '../../../components/icons/Glyph';
+import { ArrowDownGlyph, PlusGlyph } from '../../../components/icons/Glyph';
 import { ProjectIcon } from '../../../components/icons/ProjectIcon';
 import { WorkDraft } from '../../../components/needs/WorkDraft';
 import { WorkEntry } from '../../../components/needs/WorkEntry';
@@ -81,9 +77,6 @@ function useProjectTurns(slugs: readonly string[]) {
   );
 }
 
-/** Without a number: chats of no Project have a row here too. */
-const showAll = () => 'Show all';
-
 /** Where to pick up: each Project's days, open Tasks and last work. */
 export function HomeProjects({
   rows,
@@ -121,7 +114,7 @@ export function HomeProjects({
   const worked = (slug = '') =>
     [...(turns.data?.get(slug)?.values() ?? [])].some((count) => count > 0);
   const part = useRef<HTMLElement>(null);
-  const short = useShortLabel(part, `${model.projects.length > 0} ${fit.rest}`);
+  const short = useShortLabel(part, `${model.projects.length > 0} ${fit.more}`);
   const card = useRef<HTMLDivElement>(null);
   const daysOf = useBarDays(card, rows.map(({ slug }) => slug).join());
   const tasksFailure = useOwnReadFailure(tasks, { held: true });
@@ -154,7 +147,7 @@ export function HomeProjects({
           )
         }
       >
-        <HomeRest fit={fit} opened={opened} onToggle={onToggle} all={showAll} />
+        {fit.more && <HomeRest opened={opened} onToggle={onToggle} />}
         {model.projects.length > 0 && (
           <InlineLink to="/tasks" className="home-board__link">
             All Tasks
@@ -207,7 +200,7 @@ export function HomeProjects({
               )}
             </div>
           )}
-          <HomeRows rows={rows} fit={fit} all={showAll}>
+          <HomeRows rows={rows} fit={fit}>
             {(row) => (
               <li key={row.slug ?? ''} className="home-projects__row">
                 <div className="home-projects__name">
@@ -334,7 +327,7 @@ function Turns({
 }
 
 /** The column's title says what is open; a phone has no such title. */
-function OpenCount({ open, waiting }: { open: number; waiting: number }) {
+function OpenCount({ open }: { open: number }) {
   const count = open.toLocaleString();
   return (
     <>
@@ -344,15 +337,6 @@ function OpenCount({ open, waiting }: { open: number; waiting: number }) {
           ? `${count} ${open === 1 ? 'Task' : 'Tasks'} open`
           : 'No Tasks open'}
       </span>
-      {waiting > 0 && (
-        <>
-          {' · '}
-          <span className="home-projects__waiting">
-            <WarningGlyph />
-            {waiting.toLocaleString()} waiting
-          </span>
-        </>
-      )}
     </>
   );
 }
@@ -380,7 +364,7 @@ function OpenTasks({
             'Tasks'
           )
         ) : (
-          <OpenCount open={open} waiting={row.tasks?.waiting ?? 0} />
+          <OpenCount open={open} />
         )}
       </InlineLink>
     </div>

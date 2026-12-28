@@ -15,15 +15,13 @@ export interface ProjectTaskRow {
   name: string;
   open: number;
   done: number;
-  /** Of the open ones: blocked or ready for review, with nothing asked. */
-  waiting: number;
 }
 
 /**
  * Tasks by Project, counted by the function behind All Tasks, so both say the
  * same numbers. Pull requests are not read here, so a Task waiting only on its
- * pull request stays where its run and its own status put it. None is counted
- * as waiting until the bell and the chats have answered.
+ * pull request stays where its run and its own status put it. What waits is not
+ * counted here: the number beside a Project is the bell's.
  */
 export function projectTaskRows(
   tasks: readonly TaskListRecord[],
@@ -32,7 +30,7 @@ export function projectTaskRows(
   projects: readonly { slug: string; id?: string; name?: string }[],
 ): ProjectTaskRow[] {
   const rows = new Map<string, ProjectTaskRow>();
-  for (const { task, derivation, waiting } of deriveTaskListActivity(
+  for (const { task, derivation } of deriveTaskListActivity(
     tasks,
     sessions,
     needs,
@@ -51,15 +49,11 @@ export function projectTaskRows(
         name: project?.name || project?.slug || 'Project unavailable',
         open: 0,
         done: 0,
-        waiting: 0,
       };
       rows.set(key, row);
     }
     if (group === 'done') row.done += 1;
-    else {
-      row.open += 1;
-      if (waiting) row.waiting += 1;
-    }
+    else row.open += 1;
   }
   return [...rows.values()].sort(
     (a, b) =>

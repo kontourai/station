@@ -191,7 +191,6 @@
 .home-board__room {
   --need-row-height: var(--home-row);
   --home-rows: var(--rows-narrow, 0);
-  --home-more: var(--more-narrow, 0);
   --home-room: calc(
     max(
       var(--home-least, max(3.5rem, 4em)),
@@ -199,8 +198,6 @@
       var(--home-row)
     ) +
     var(--home-names, 0rem) +
-    var(--home-more) *
-    2.75rem +
     var(--home-line)
   );
   min-block-size: var(--home-room);
@@ -297,7 +294,6 @@
   }
   .home-board__room {
     --home-rows: var(--rows-wide, 0);
-    --home-more: var(--more-wide, 0);
   }
   .home-board
     > :is(.home-board__projects, .home-board__stats, .home-board__late) {

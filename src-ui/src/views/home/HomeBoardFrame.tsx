@@ -46,11 +46,7 @@ export function HomeBoardFrame({
         name="finished"
         title="Finished"
         empty={finished === 0}
-        room={roomFor(
-          finished,
-          finishedLimit({ needs, elsewhere, working }),
-          false,
-        )}
+        room={roomFor(finished, finishedLimit({ needs, elsewhere, working }))}
       />
       <Part
         name="projects"

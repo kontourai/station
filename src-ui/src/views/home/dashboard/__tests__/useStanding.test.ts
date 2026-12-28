@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { finishedLimit } from '../../home-card-sizes';
+import { finishedLimit, needsBeside } from '../../home-card-sizes';
 import { useHomeRooms } from '../../useHomeRooms';
 import { fitIn, useStanding } from '../useStanding';
 
@@ -66,26 +66,27 @@ test('the Projects keep their order, and lists stay open, for one look', () => {
 });
 
 test('a list shows what fits, and its heading leads to the rest', () => {
-  const fit = (count: number, room: number | undefined, opened = false) =>
+  const shows = (count: number, room: number | undefined, opened = false) =>
     fitIn(count, room, opened, 5);
-  expect(fit(6, undefined)).toEqual({ usual: 5, tight: false });
-  expect(fit(2, 3)).toEqual({ usual: 5, tight: false });
-  // With room for its own "Show all" it needs no other.
-  expect(fit(9, 7)).toEqual({ usual: 5, tight: false });
-  // One went: the last alone would take more room than that button did.
-  expect(fit(6, 7)).toEqual({ usual: 5, limit: 5, tight: false, rest: 6 });
-  expect(fit(6, 2)).toEqual({ usual: 5, limit: 2, tight: false, rest: 6 });
-  expect(fit(6, 2, true)).toMatchObject({ limit: 6, rest: 6 });
+  expect(shows(6, undefined)).toEqual({ limit: 6, tight: false, more: false });
+  expect(shows(7, undefined)).toEqual({ limit: 5, tight: false, more: true });
+  expect(shows(2, 3)).toEqual({ limit: 2, tight: false, more: false });
+  expect(shows(9, 7)).toEqual({ limit: 5, tight: false, more: true });
+  // One went: its place was for five rows, and it is the last of six.
+  expect(shows(6, 7)).toEqual({ limit: 5, tight: false, more: true });
+  expect(shows(6, 2)).toEqual({ limit: 2, tight: false, more: true });
+  expect(shows(6, 2, true)).toEqual({ limit: 6, tight: false, more: true });
   // Where one line stood, one row fits.
-  expect(fit(1, 0)).toEqual({ usual: 5, limit: 1, tight: true });
-  expect(fit(3, 0)).toEqual({ usual: 5, limit: 1, tight: true, rest: 3 });
+  expect(shows(0, 0)).toEqual({ limit: 0, tight: false, more: false });
+  expect(shows(1, 0)).toEqual({ limit: 1, tight: true, more: false });
+  expect(shows(3, 0)).toEqual({ limit: 1, tight: true, more: true });
 });
 
 test('finished work gets the rows that fit beside what needs the person', () => {
   const wide = (needs: number, working: number, elsewhere = 0) =>
     finishedLimit({ needs, working, elsewhere }).wide;
   expect(wide(6, 3, 1)).toBe(1);
-  expect(wide(6, 1)).toBe(2);
+  expect(wide(6, 1)).toBe(1);
   expect(wide(5, 0)).toBe(2);
   // Never none, however little there is beside it.
   expect(wide(0, 3)).toBe(1);
@@ -93,4 +94,14 @@ test('finished work gets the rows that fit beside what needs the person', () => 
     narrow: 3,
     full: 3,
   });
+});
+
+test('what needs the person gets the rows that fit beside the other lists', () => {
+  const beside = (working: number, finished: number, elsewhere = 0) =>
+    needsBeside({ needs: 1, working, finished, elsewhere });
+  // A first visit on a slow line, when nobody knew how many there would be.
+  expect(beside(1, 1)).toBe(3);
+  expect(beside(1, 1, 1)).toBe(2);
+  // Never more than its usual number.
+  expect(beside(3, 1)).toBe(4);
 });

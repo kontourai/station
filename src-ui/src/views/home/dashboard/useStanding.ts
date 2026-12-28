@@ -1,5 +1,5 @@
 import { type RefObject, useLayoutEffect, useState } from 'react';
-import type { RowLimit } from '../home-card-sizes';
+import { type RowLimit, rowsShown } from '../home-card-sizes';
 
 export type LimitedList = 'needs' | 'working' | 'projects';
 
@@ -55,14 +55,12 @@ export function useBoardLayout(board: RefObject<HTMLElement | null>) {
 
 /** What a list of `count` rows shows in its room. */
 export interface Fit {
-  /** Rows it shows before its own "Show all". */
-  usual: number;
-  /** Rows to show; absent when the list has its usual room. */
-  limit?: number;
+  /** Rows to show. */
+  limit: number;
   /** Its one row stands where a single line did. */
   tight: boolean;
-  /** How many there are, when the heading leads to the rest. */
-  rest?: number;
+  /** There are others, which the heading leads to. */
+  more: boolean;
 }
 
 export function fitIn(
@@ -71,16 +69,17 @@ export function fitIn(
   opened: boolean,
   usual: number,
 ): Fit {
-  // A list with room for more than its rows has its own way to the rest. When
-  // one goes, the last alone is not shown in its place: it is the higher.
-  const own = room !== undefined && room > usual + 1;
-  if (room === undefined || (own ? count !== usual + 1 : count <= room))
-    return { usual, tight: false };
-  const shown = own ? usual : Math.max(room, 1);
+  // A list that had more rows than it shows has room for its usual number.
+  const shown =
+    room === undefined
+      ? rowsShown(count, usual)
+      : room > usual + 1
+        ? usual
+        : Math.max(room, 1);
+  const more = count > shown;
   return {
-    usual,
-    limit: opened ? count : shown,
-    tight: room === 0 && !opened,
-    rest: count > shown ? count : undefined,
+    limit: more && !opened ? shown : count,
+    tight: room === 0 && count > 0 && !opened,
+    more,
   };
 }

@@ -31,6 +31,7 @@ import {
   ResponsiveDialogSurface,
 } from './ResponsiveDialogSurface';
 import { Skeleton } from './state';
+import { useAgentAlone } from './useAgentAlone';
 import './ComposerRunControl.css';
 
 /** One setup entry point for replies and every start surface. Picker owners stay mounted. */
@@ -115,6 +116,13 @@ export function ComposerRunControl({
     shortModel && namesAgent ? namedModelLabel(shortModel) : shortModel;
   // Effort qualifies a Model, so it is shown only beside one.
   const shownEffort = displayedModel ? effort : undefined;
+  const labelRef = useRef<HTMLSpanElement>(null);
+  useAgentAlone(
+    labelRef,
+    namesAgent
+      ? [displayedAgent, shownModel, shownEffort].join(' · ')
+      : undefined,
+  );
   const contentId = useId();
   const descriptionId = useId();
   const [open, setOpen] = useState(false);
@@ -197,6 +205,7 @@ export function ComposerRunControl({
               label
             ) : (
               <span
+                ref={labelRef}
                 className={`composer-run-control__label${namesAgent ? ' composer-run-control__label--agent-first' : ''}`}
               >
                 {/* A new chat leads with who will answer. In a reply the mark

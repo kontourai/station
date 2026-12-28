@@ -152,12 +152,6 @@
   height: auto;
   min-block-size: 0;
 }
-.home-board__all {
-  inline-size: 100%;
-  block-size: 2.75rem;
-  border-block-start: var(--k-border-thin) solid var(--k-line);
-  border-radius: 0;
-}
 
 /* ── Projects ── */
 
@@ -248,19 +242,6 @@ span.home-projects__days {
   color: var(--k-text-muted);
   text-decoration: none;
   white-space: nowrap;
-}
-/* Blocked or ready for review: the Project's to look at. */
-.home-projects__waiting {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--k-space-1);
-  color: var(--st-warning-ink);
-
-  & > svg {
-    align-self: center;
-    inline-size: var(--st-icon-sm);
-    block-size: var(--st-icon-sm);
-  }
 }
 .home-projects__tasks > a:hover {
   text-decoration: underline;

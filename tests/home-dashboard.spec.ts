@@ -310,6 +310,56 @@ const chartsDrawn = (page: Page) =>
       .getByRole('list', { name: 'Engines' })
       .getByRole('listitem'),
   ).toHaveCount(2);
+/**
+ * Home as on any later visit: it knows how many rows there were. A first one
+ * is drawn within a second, on a slow computer before its answers.
+ */
+async function openKnownHome(
+  page: Page,
+  options: Parameters<typeof openHome>[1],
+) {
+  await openHome(page, options);
+  await chartsDrawn(page);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Object.entries(localStorage)
+          .filter(([key]) => key.startsWith('station.home-card-sizes.v1:'))
+          .map(([, kept]) => JSON.parse(kept).needs),
+      ),
+    )
+    .toEqual([6]);
+  await page.reload();
+  await chartsDrawn(page);
+}
+/** The app shows Home once it knows the Projects, and keeps them from then. */
+const keepsProjects = (page: Page) =>
+  expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const done = <Result>(request: IDBRequest<Result>) =>
+          new Promise<Result>((resolve, reject) => {
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+        for (const { name = '' } of await indexedDB.databases()) {
+          const base = await done(indexedDB.open(name));
+          try {
+            for (const store of base.objectStoreNames) {
+              const kept = await done(
+                base.transaction(store).objectStore(store).getAll(),
+              );
+              if (/slug\W+station\W+name\W+Station/.test(JSON.stringify(kept)))
+                return true;
+            }
+          } finally {
+            base.close();
+          }
+        }
+        return false;
+      }),
+    )
+    .toBe(true);
 /** Every part of the board: its name, place and size. */
 const places = (page: Page) =>
   page
@@ -342,8 +392,7 @@ for (const width of [390, 834, 1440, 2200]) {
       test(`Home says what waits, where to pick up and how it is going at ${width}px in ${theme}`, async ({
         page,
       }, testInfo) => {
-        await openHome(page, { width, theme });
-        await chartsDrawn(page);
+        await openKnownHome(page, { width, theme });
         const names = ['Start work'];
         const start = await box(page.getByRole('form', { name: 'Start work' }));
         const order = [start];
@@ -482,10 +531,10 @@ test('the charts work from the keyboard and each has a table', async ({
 });
 
 test('Needs you lists four and opens the rest in place', async ({ page }) => {
-  await openHome(page, { width: 1440 });
+  await openKnownHome(page, { width: 1440 });
   const needs = part(page, 'Needs you 6');
   await expect(needs.getByRole('listitem')).toHaveCount(4);
-  const all = needs.getByRole('button', { name: 'Show all 6' });
+  const all = needs.getByRole('button', { name: 'Show all' });
   await all.click();
   await expect(needs.getByRole('listitem')).toHaveCount(6);
   await expect(needs.getByRole('button', { name: 'Show fewer' })).toBeFocused();
@@ -646,6 +695,7 @@ for (const width of [390, 1440])
               );
           };
           await openHome(page, { width, sessions, path: '/settings' });
+          await keepsProjects(page);
           hold();
           for (const name of order)
             await page.route(EVERY[name], async (route) => {
@@ -1024,7 +1074,7 @@ for (const [width, scale] of [
         ...Array.from({ length: 3 }, (_, at) => task(`stuck-${at}`, 'blocked')),
       ],
     });
-    await expect(page.getByText(/3 waiting/)).toBeVisible();
+    await expect(page.getByText(/^15 (Tasks )?open$/).first()).toBeAttached();
     // The setting is this one factor (`font-preferences.ts`).
     await page.evaluate(
       (factor) =>
@@ -1105,7 +1155,7 @@ for (const [width, path] of [
   });
 
 test("a question's row says it once: on its button", async ({ page }) => {
-  await openHome(page, { width: 1440 });
+  await openKnownHome(page, { width: 1440 });
   const row = part(page, /^Needs you/)
     .getByRole('listitem')
     .filter({ hasText: 'Pick the tax regions' });
@@ -1129,10 +1179,9 @@ test('Needs you says the number the bell and the panel say', async ({
   await expect(
     panel.getByRole('button', { name: /^Station.*Needs you: 4/ }),
   ).toBeVisible();
-  // A blocked Task waits at its Project.
-  await expect(
-    part(page, 'Your projects').getByText('1 waiting'),
-  ).toBeVisible();
+  // The table of the Projects says no other number about what waits.
+  await expect(part(page, 'Your projects')).toContainText('2 open');
+  await expect(part(page, 'Your projects')).not.toContainText(/waiting/);
 });
 
 for (const [width, visit, status] of [

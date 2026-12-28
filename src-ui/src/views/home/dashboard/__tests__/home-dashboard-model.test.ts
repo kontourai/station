@@ -74,13 +74,11 @@ describe('Tasks by Project', () => {
         name: 'Web',
         open: 4,
         done: 1,
-        waiting: 2,
       }),
       expect.objectContaining({
         slug: undefined,
         name: 'Project unavailable',
         open: 1,
-        waiting: 0,
       }),
     ]);
   });

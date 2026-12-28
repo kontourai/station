@@ -435,8 +435,10 @@ describe('Needs you', () => {
     });
     const needs = part('Needs you 7');
     expect(needs.getAllByRole('listitem')).toHaveLength(3);
-    fireEvent.click(needs.getByRole('button', { name: 'Show all 7' }));
+    fireEvent.click(needs.getByRole('button', { name: 'Show all' }));
     expect(needs.getAllByRole('listitem')).toHaveLength(7);
+    fireEvent.click(needs.getByRole('button', { name: 'Show fewer' }));
+    expect(needs.getAllByRole('listitem')).toHaveLength(3);
   });
 
   test('what waits on another Station is a quiet line that leads there', () => {
@@ -458,10 +460,21 @@ describe('Needs you', () => {
     expect(continueWork).toHaveBeenCalledWith(only);
     view.unmount();
 
-    mount({ needsYou: [there('a'), there('b')] });
+    const both = [there('a'), there('b')];
+    const alone = mount({ needsYou: both });
     expect(screen.getByText(/^2 wait on/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Studio Mac' }));
     expect(navigate).toHaveBeenLastCalledWith('/chats');
+    alone.unmount();
+
+    // Beside what waits here they come on top of it.
+    reads.attention = { items: [asks('here')] };
+    mount({
+      needsYou: [work('here', { lifecycleLabel: 'Needs attention' }), ...both],
+    });
+    expect(part('Needs you 1').getByText(/^2 more on/).textContent).toBe(
+      '2 more on Studio Mac',
+    );
   });
 });
 
@@ -639,7 +652,7 @@ describe('Your projects', () => {
     expect(onNewProject).toHaveBeenCalledOnce();
   });
 
-  test('a Task that is blocked or ready for review waits at its Project, not at the person', async () => {
+  test('a Task that is blocked or ready for review is open at its Project and asks the person nothing', async () => {
     reads.tasks.mockResolvedValue([
       task('a', { status: 'blocked' }),
       task('b', { status: 'review' }),
@@ -655,8 +668,9 @@ describe('Your projects', () => {
       ],
     });
     const projects = part('Your projects');
-    expect(await projects.findByText('2 waiting')).toBeTruthy();
-    expect(projects.getByText('3 open')).toBeTruthy();
+    expect(await projects.findByText('3 open')).toBeTruthy();
+    // The number beside a Project is the bell's; there is no second one here.
+    expect(projects.queryByText(/waiting/)).toBeNull();
     expect(part('Needs you').getByText('Nothing needs you')).toBeTruthy();
   });
 
