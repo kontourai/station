@@ -155,7 +155,9 @@ Only the latest inbox **Mark done** keeps its notice: marking a second
 conversation done closes the first one's, so a second press does not bring the
 first back. Once its notice has gone, the conversation is brought back by
 searching the inbox for it and choosing **Reopen** under **Marked done**.
-Mark done does not stop work or delete conversation history. Mark done on the
+Mark done does not stop work or delete conversation history. A chat with an
+open request stays visible until you answer. A chat with an unsent message
+stays visible until you send or remove the message. Mark done on the
 inbox page, a phone bulk Mark done and Discard draft use the same one notice.
 The bell popover's per-row Undo is a button in the row and does not answer
 **⌘Z**. Closing or reloading the page finishes a Board or Inbox change that is

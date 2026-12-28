@@ -285,8 +285,8 @@ current phone screen, with its paperclip, mic, Agent & model picker and
 The three historical frames record #3490's redesign at the revisions in the
 media manifest. Later Project identity marks, server run-location updates, Agent
 grouping and Agent & model overrides are not pictured in them; they are not captures or visual qualification of the current
-composer. The Project page no longer mounts a start composer, so its After
-frame has no current counterpart.
+composer. Project Overview now uses the compact Home start composer and
+offers a choice between a Chat and a Task.
 The **⋯** they show held only **Use a visual skill**. Home still offers it;
 New Chat offers it once a visual skill is installed. **Copy link to this draft** appears there only while
 `prompt-links` is on.
@@ -2208,10 +2208,12 @@ rightmost action and sends its text into the current turn. Older connected
 Stations may support only cancelling a Station-held message.
 
 When the engine stops offering the model a waiting message asked for, the queue
-waits. A line above the message box names the model and offers another one with
-**Use for all**, or **Only the first**; with one message waiting there is a single
-**Use for this message**. New messages wait behind it, and the chat shows as
-needing you. If Station cannot tell, it sends the message
+waits. A line above the message box names the model. If there is an alternative,
+the sender can choose **Use for all** or **Only the first**. With one message
+waiting, the action is **Use for this message**. New messages wait behind it,
+and the chat shows as needing you. An inconclusive engine list leaves the
+usual send checks in place. For Station’s own agent, an unreachable provider
+can also hold the queue until the connection answers
 ([rules](../reference/session-api.md#let-station-hold-a-follow-up)).
 
 Claude Code, Codex, Muse on `muse serve` and the GitHub Copilot (SDK)

@@ -207,7 +207,7 @@ On a phone: The same picker as a bottom sheet.
 On a phone: The same rows in a bottom sheet titled "Your message". Long-press opens it.
 
 1. **The hover row shows Copy, Edit (promoted) and ⋯.** Today "Edit and resend" sits inside the ⋯ menu. _(layout; slice 4.9)_
-2. **The menu: Edit and resend, New chat from here, Add to Task, Rewind chat to here…, Restore files to here…, Copy text.** The first two undo items carry sub-lines. Rewind: "Agent forgets everything after this. You still see it." Restore: "Changes files only. The agent remembers." "Edit" appears on an unsent message instead of "Edit and resend"; "Send now" and "Discard" stand at the message itself. _(copy; slice 4.9)_
+2. **The menu: Edit and resend, New chat from here, Add to Task, Rewind chat to here…, Restore files to here…, Copy text.** The first two undo items carry sub-lines. Rewind: "Agent forgets everything after this. You still see it." Restore: "Changes files only. The agent remembers." An unsent text message can offer "Edit" in the menu. "Discard" stays at the message. "Send now" appears there when a retry is available. _(copy; slice 4.9)_
 
 ### `chat-13` An answer: actions
 
@@ -381,7 +381,7 @@ On a phone: Same content in one column.
 | Attach to Task and Add to Task | Simplify | Was two labels. Now "Add to Task". |
 | Rewind conversation to here | Simplify | Was "Rewind conversation to here". Now "Rewind chat to here…", with a sub-line. |
 | Restore workspace to here… | Simplify | Was "Restore workspace to here…". Now "Restore files to here…", with a sub-line. |
-| Send now, Discard | Keep | At the unsent message itself; Edit is in its menu. |
+| Send now, Discard | Keep | At the unsent message. Send now requires a retry option. Edit is in the menu for eligible text. |
 | Copy answer | Keep | Visible. |
 | Regenerate | Keep | In the answer menu. |
 | Answer details | Simplify | Was "Answer details". Now "About this answer", merged with Basis. |

@@ -954,9 +954,11 @@ supports these actions on the caller's follow-ups:
   the same sender if the observed order still matches. Direction is `up` or
   `down`.
 - `{kind: 'choose-model', key, held, model, all?}` answers a held entry: `held`
-  is its `heldModel` and `model` the replacement. With `all`, every message the
-  caller has waiting moves to `model`. Options chosen for the old model are
-  dropped. Of two answers one applies and the other gets 409.
+  is its `heldModel` and `model` the replacement. With `all`, Station also
+  tries each of the caller's other queued personal follow-ups in that chat
+  individually. It skips refused messages and other entries with a held model.
+  Options chosen for the old model are dropped. Of two answers to the same
+  held entry, one applies and the other gets 409.
 - `{kind: 'promote', key, source, message, expectedTurn}` uses a fresh UUID for
   `key`, the waiting entry's key for `source`, and the inbox read's opaque
   `data.queueSteerTarget` for `expectedTurn`. The target stays stable as the

@@ -773,9 +773,10 @@ For a task on a paired Station, the Inbox can forward a permitted
 decision or answer a question bound to the paired
 Station's request and event. When the required access or request details
 are missing, the card directs you to the paired Station. The header
-badge is the number of entries under **Needs you**, which also counts chats
-and automations that failed. It counts an entry only for someone who can act on
-it. Someone who may only read a chat sees in the chat list that it is waiting,
+badge counts entries under **Needs you**, including failed chats and
+automations. It also counts each chat with unsent messages on this device
+once if it isn't already counted. Only people who can act on a request see
+it in the count. Someone who may only read a chat sees in the chat list that it is waiting,
 without a number.
 A request that belongs to no chat, such as one from an app's panel, can only be
 denied from the Inbox, because Station can't show everything it asks for.
