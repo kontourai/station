@@ -99,10 +99,11 @@ function answers({ saved = [], confirms = true }: HubAnswers) {
       return ok(route, []);
     if (
       method === 'GET' &&
-      pathname === '/api/connections/agent/claude/accounts'
+      (pathname === '/api/connections/agent/claude/accounts' ||
+        pathname === '/api/connections/agent/codex/accounts')
     )
       return ok(route, {
-        engine: 'claude',
+        engine: pathname.includes('/claude/') ? 'claude' : 'codex',
         accounts: [],
         activeProfileRef: null,
       } satisfies EngineAccounts);

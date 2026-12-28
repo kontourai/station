@@ -892,7 +892,9 @@ function VerifiedStep({
   // retires the format answers on edits, even if a key is still configured.
   const listsFormats = byAddress(way);
   const evidence = current?.readinessEvidence?.check;
+  const turnedOff = listsFormats && current?.enabled === false;
   const confirmed =
+    !turnedOff &&
     recheck.state === 'passed' &&
     (!listsFormats ||
       (current?.config.baseUrl === saved.config.baseUrl &&
@@ -908,9 +910,7 @@ function VerifiedStep({
       title="Station's own engine"
       description={
         listsFormats
-          ? current?.enabled
-            ? 'Choose a model from this provider in a Station chat.'
-            : 'Turn on this provider to use it in Station chats.'
+          ? 'Choose a model from this provider in a Station chat.'
           : names
             ? `${names} ${listed > 1 ? 'appear' : 'appears'} in the model picker for Station chats.`
             : 'Its models appear in the model picker for Station chats.'
@@ -946,6 +946,20 @@ function VerifiedStep({
           ]
             .filter(Boolean)
             .join(' ') || undefined}
+        </PageCallout>
+      ) : turnedOff ? (
+        <PageCallout
+          calloutId="provider-turned-off"
+          tone="warning"
+          filled
+          icon={<WarningGlyph />}
+          role="alert"
+          titleAs="h2"
+          title={`${current.name} is turned off.`}
+          ariaLabel="Provider turned off"
+        >
+          Open the provider, select Enabled under Advanced and save before
+          routing an engine through it.
         </PageCallout>
       ) : (
         <PageCallout

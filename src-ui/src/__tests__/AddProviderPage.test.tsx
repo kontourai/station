@@ -1723,13 +1723,24 @@ describe('Add provider: what the format check found, once saved', () => {
     },
   );
 
+  test('a disabled hub has one recovery action even if its check passed', async () => {
+    await addAddress(
+      'Hub or proxy',
+      { ...all, 'anthropic-messages': 'answers' },
+      { isProxy: true },
+      { record: { enabled: false } },
+    );
+    expect(screen.getByRole('alert').textContent).toContain(
+      'CLIProxy is turned off.',
+    );
+    expect(screen.queryByText(/Connected\./)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Route / })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open provider' }));
+    expect(navigateMock).toHaveBeenCalledWith('/customize/providers/saved-id');
+    expect(routeMutate).not.toHaveBeenCalled();
+  });
+
   test.each([
-    {
-      when: 'the saved address is turned off',
-      saved: { enabled: false },
-      chip: 'Turned off',
-      words: 'CLIProxy is turned off.',
-    },
     {
       when: 'the engine is not on this Station',
       engines: [],
@@ -1744,15 +1755,12 @@ describe('Add provider: what the format check found, once saved', () => {
     },
   ])(
     'an address that answers is not offered to Claude Code when $when',
-    async ({ saved, engines, chip, words }) => {
+    async ({ engines, chip, words }) => {
       await addAddress(
         'Hub or proxy',
         { ...all, 'anthropic-messages': 'answers' },
         { isProxy: true },
-        {
-          ...(engines ? { engines } : {}),
-          ...(saved ? { record: saved } : {}),
-        },
+        { engines },
       );
       const row = rowOf('Claude Code');
       expect(within(row).getByText(chip)).toBeTruthy();
