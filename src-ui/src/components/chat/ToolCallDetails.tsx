@@ -126,7 +126,9 @@ export function ToolCallDetails({
     error || failed
       ? TOOL_CALL_OUTCOME_WORDS.failed
       : cancelled
-        ? TOOL_CALL_OUTCOME_WORDS.cancelled
+        ? approvalStatus === 'expired'
+          ? TOOL_CALL_OUTCOME_WORDS.expired
+          : TOOL_CALL_OUTCOME_WORDS.cancelled
         : // station#1558: checked BEFORE the `result` arm — the unresolved
           // row's `result` is the sentence explaining that there is no
           // result, and reading it as one would print "Success".
@@ -291,7 +293,7 @@ export function ToolCallDetails({
         )}
         {approvalStatus === 'user-approved' && (
           <span>
-            <strong>Approval:</strong> User approved
+            <strong>Approval:</strong> Allowed
           </span>
         )}
         {lastProgress && (

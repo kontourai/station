@@ -127,3 +127,10 @@ function hasEnvelope(notification: Pick<Notification, 'metadata'>): boolean {
 export function deviceSurfaceId(deviceId: string): SurfaceId {
   return `device:${deviceId}`;
 }
+
+/** Delivered, unread and not dismissed: still worth interrupting for. */
+export function isStillWanted(notification: Notification): boolean {
+  if (notification.status !== 'delivered') return false;
+  const envelope = readNotificationEnvelope(notification);
+  return !envelope?.readAt && !envelope?.dismissedAt;
+}

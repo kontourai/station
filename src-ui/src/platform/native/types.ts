@@ -156,6 +156,19 @@ export type NativeAgentActivityPushToken =
     };
 
 /**
+ * iOS: the app's own APNs token, which alerts are sent to. `denied` when the
+ * person does not allow Station's notifications.
+ */
+export type NativeAgentActivityAlertToken =
+  | { state: 'unconfigured' }
+  | { state: 'denied' }
+  | {
+      state: 'available';
+      token: string;
+      apnsEnvironment: NativeApnsEnvironment;
+    };
+
+/**
  * The session an agent-activity card or alert tap asked to open (#2515), as
  * the plugin holds it: `stationId` is the registration's verified Station,
  * the rest came from the sealed card. Untrusted until
@@ -536,6 +549,13 @@ export interface NativePlatformAdapter {
   >;
   agentActivityPushToken(): Promise<
     NativeCommandResult<NativeAgentActivityPushToken>
+  >;
+  /**
+   * iOS only. Shows the system's permission prompt when the person was never
+   * asked, so only a press may be the first to call it.
+   */
+  agentActivityAlertToken(): Promise<
+    NativeCommandResult<NativeAgentActivityAlertToken>
   >;
   configureAgentActivity(
     registration: NativeAgentActivityRegistration,

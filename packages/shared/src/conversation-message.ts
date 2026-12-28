@@ -191,13 +191,17 @@ export interface MessagePart {
    * station#3117: `'policy-denied'` is set only from the runtime event's own
    * `policyDenied` marker (see `runtime-event-projection.ts`'s `tool.completed`
    * case) — never inferred from `state === 'error'` alone, so a rehydrated
-   * transcript shows the same distinct state a live one does.
+   * transcript shows the same distinct state a live one does. `'expired'`:
+   * the request ran out with nobody deciding.
    */
   approvalStatus?:
     | 'auto-approved'
     | 'user-approved'
     | 'user-denied'
-    | 'policy-denied';
+    | 'policy-denied'
+    | 'expired';
+  /** Who decided, where Station recorded it. */
+  approvalDecidedBy?: string;
   /**
    * #3390: the `input-request` part's record of one request that has no
    * tool row to carry it — every form, and an approval bound to no call. It

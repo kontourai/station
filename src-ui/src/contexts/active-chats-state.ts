@@ -200,7 +200,10 @@ export type ChatContentPart = {
     | 'auto-approved'
     | 'user-approved'
     | 'user-denied'
-    | 'policy-denied';
+    | 'policy-denied'
+    | 'expired';
+  /** See `MessagePart.approvalDecidedBy`. */
+  approvalDecidedBy?: string;
   activityAt?: string;
   /** See `MessagePart.startedAt`. */
   startedAt?: string;

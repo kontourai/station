@@ -78,6 +78,9 @@ export function conversationPartToContentParts(
     approvalRuleGrant: part.approvalRuleGrant,
     ...(part.approvalAllGrant ? { approvalAllGrant: true as const } : {}),
     approvalStatus: part.approvalStatus,
+    ...(part.approvalDecidedBy
+      ? { approvalDecidedBy: part.approvalDecidedBy }
+      : {}),
     ...(part.inputRequestRecord
       ? { inputRequestRecord: { ...part.inputRequestRecord } }
       : {}),

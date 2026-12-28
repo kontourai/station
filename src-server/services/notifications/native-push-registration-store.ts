@@ -57,18 +57,23 @@ const ANDROID_KEYS = COMMON_KEYS;
  * byte-identical to what older Stations wrote and read.
  */
 const ANDROID_OPTIONAL_KEYS = ['alerted', 'cardShown'];
-const IOS_KEYS = [...COMMON_KEYS, 'apnsEnvironment'];
+const IOS_KEYS = [
+  ...COMMON_KEYS.filter((key) => key !== 'token'),
+  'apnsEnvironment',
+];
 /**
  * `alertToken` (#2589) is written only when the phone sent one, so a record
  * without it is byte-identical to what earlier Stations wrote. One that has
  * it makes the whole iOS file unreadable to a Station built before it (the
- * file is read strictly, like `cardShown` in the Android file).
+ * file is read strictly, like `cardShown` in the Android file). The same goes
+ * for one without a `token`, a phone that gets alerts but no Live Activity.
  */
 const IOS_OPTIONAL_KEYS = [
   'activity',
   'alerted',
   'alertToken',
   'channelDeletes',
+  'token',
 ];
 /** Alert ids remembered per registration; the phone itself keeps 64. */
 const ALERTED_MAX = 128;
@@ -231,8 +236,10 @@ function isValidIosRequest(
   record: Record<string, unknown>,
 ): record is Record<string, unknown> & NativePushIosRegistrationRequest {
   return (
-    typeof record.token === 'string' &&
-    IOS_TOKEN_PATTERN.test(record.token) &&
+    (record.token !== undefined || record.alertToken !== undefined) &&
+    (record.token === undefined ||
+      (typeof record.token === 'string' &&
+        IOS_TOKEN_PATTERN.test(record.token))) &&
     typeof record.packageName === 'string' &&
     (NATIVE_PUSH_IOS_BUNDLES as readonly string[]).includes(
       record.packageName,
@@ -794,8 +801,10 @@ export class NativePushIosRegistrationStore extends RegistrationFileStore<
             existing !== undefined &&
             existing.packageName === request.packageName &&
             existing.apnsEnvironment === request.apnsEnvironment;
+          // Without a token the phone shows no Live Activities any more.
+          const keepsActivity = sameTopic && request.token !== undefined;
           const deletes = [...(existing?.channelDeletes ?? [])];
-          if (existing?.activity && !sameTopic)
+          if (existing?.activity && !keepsActivity)
             deletes.push({
               bundleId: existing.packageName,
               environment: existing.apnsEnvironment,
@@ -805,7 +814,7 @@ export class NativePushIosRegistrationStore extends RegistrationFileStore<
             });
           const bounded = deletes.slice(-CHANNEL_DELETES_MAX);
           return {
-            token: request.token,
+            ...(request.token !== undefined ? { token: request.token } : {}),
             packageName: request.packageName,
             platform: 'ios',
             apnsEnvironment: request.apnsEnvironment,
@@ -815,7 +824,7 @@ export class NativePushIosRegistrationStore extends RegistrationFileStore<
               ? { alertToken: request.alertToken }
               : {}),
             ...kept,
-            ...(sameTopic && existing.activity
+            ...(keepsActivity && existing.activity
               ? { activity: { ...existing.activity } }
               : {}),
             ...(bounded.length > 0 ? { channelDeletes: bounded } : {}),

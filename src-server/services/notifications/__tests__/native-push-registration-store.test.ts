@@ -236,6 +236,12 @@ describe('isValidNativePushRequest (the registration union)', () => {
     ['ios', IOS_REQUEST, true],
     ['ios sandbox', { ...IOS_REQUEST, apnsEnvironment: 'sandbox' }, true],
     [
+      'ios with alerts and no card',
+      { ...IOS_REQUEST, token: undefined, alertToken: 'cd'.repeat(32) },
+      true,
+    ],
+    ['ios with neither token', { ...IOS_REQUEST, token: undefined }, false],
+    [
       'ios with an Android-only package',
       { ...IOS_REQUEST, packageName: 'io.kontourai.station.debug' },
       false,
@@ -316,6 +322,25 @@ describe('NativePushIosRegistrationStore', () => {
     expect(rotated).toMatchObject({ registrationId, activity: ACTIVITY });
     expect(rotated.channelDeletes).toBeUndefined();
     expect(reopenIos().list().get('device-1')).toEqual(rotated);
+  });
+
+  test('a phone that switched Live Activities off keeps its alerts, and its card’s channel is given back', () => {
+    const { ios, reopenIos } = iosFixture();
+    const { registrationId } = ios.upsert('device-1', IOS_REQUEST, KEY, 1);
+    ios.updateLiveActivity('device-1', registrationId, { activity: ACTIVITY });
+    const { token: _card, ...alertsOnly } = {
+      ...IOS_REQUEST,
+      alertToken: 'cd'.repeat(32),
+    };
+    ios.upsert('device-1', alertsOnly, KEY, 2);
+    const kept = reopenIos().list().get('device-1');
+    expect(kept).toMatchObject({
+      registrationId,
+      alertToken: 'cd'.repeat(32),
+      channelDeletes: [{ channelId: ACTIVITY.channelId, deleteAt: 2 }],
+    });
+    expect(kept).not.toHaveProperty('token');
+    expect(kept).not.toHaveProperty('activity');
   });
 
   test('a token for another bundle or environment queues the activity channel for deletion under its old topic', () => {

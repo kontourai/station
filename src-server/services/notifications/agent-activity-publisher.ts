@@ -1440,6 +1440,7 @@ export function wireAgentActivityPublisher(
       const routed = { registrationId, sealed, alert: step.alert, timestamp };
       let body: ReturnType<typeof buildLiveActivityGatewayRequest>;
       if (step.event === 'start') {
+        if (registration.token === undefined) break;
         // No channel: the gateway creates the activity's channel itself.
         body = buildLiveActivityGatewayRequest({
           ...topic,
@@ -1947,22 +1948,28 @@ export function wireAgentActivityPublisher(
         if (registration.activity)
           state.activityStartedAt = registration.activity.startedAt;
         else delete state.activityStartedAt;
-        steps = planLiveActivity({
-          now: at,
-          ...(registration.activity ? { activity: registration.activity } : {}),
-          card,
-          readable,
-          ...(state.cardKey !== undefined &&
-          state.deliveredExpiresAt !== undefined
-            ? {
-                lastSent: {
-                  contentKey: state.cardKey,
-                  expiresAt: state.deliveredExpiresAt,
-                },
-              }
-            : {}),
-          pendingAlert: pendingAlerts.length > 0,
-        });
+        // A phone without Live Activities has alerts only: nothing to plan.
+        steps =
+          registration.token === undefined
+            ? []
+            : planLiveActivity({
+                now: at,
+                ...(registration.activity
+                  ? { activity: registration.activity }
+                  : {}),
+                card,
+                readable,
+                ...(state.cardKey !== undefined &&
+                state.deliveredExpiresAt !== undefined
+                  ? {
+                      lastSent: {
+                        contentKey: state.cardKey,
+                        expiresAt: state.deliveredExpiresAt,
+                      },
+                    }
+                  : {}),
+                pendingAlert: pendingAlerts.length > 0,
+              });
         pending = steps.length > 0;
         if (!pending) {
           // Nothing to show (no activity for a finished card): its alerts

@@ -871,10 +871,28 @@
 .settings__notif-subscribe {
   margin-top: 0.5rem;
 }
+.settings__notif-subscribe .button--small {
+  min-height: var(--touch-target-min, var(--st-control-h-sm));
+}
 .settings__notif-subscribed {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+/* What a switch's own line says stands under its words, clear of its frame. */
+.settings__toggle-row ~ .settings__notif-subscribed {
+  margin-block-start: var(--k-space-2);
+  padding-inline: 0.75rem;
+}
+.settings__notif-subscribed > .settings__toggle-desc {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  text-wrap: balance;
+}
+.settings__notif-subscribed > .button {
+  flex: none;
+  white-space: nowrap;
 }
 .settings__notif-status {
   font-size: var(--k-text-sm);

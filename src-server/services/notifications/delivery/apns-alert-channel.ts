@@ -42,6 +42,9 @@
  * - A 410 `unregistered` drops the alert token only (the registration and
  *   its Live Activity stay), and only while it is still the token sent to.
  *   Never throws: every failure is caught and logged without the token.
+ * - An attention or failed alert the gateway could not take now is tried
+ *   again up to {@link MAX_RETRIES} times over some minutes, each time only
+ *   if the record is still unread and unanswered (`readNotification`).
  */
 
 import { createHash } from 'node:crypto';
@@ -68,6 +71,7 @@ import {
   type DeliveryChannel,
   type DeliveryOutcome,
   deviceSurfaceId,
+  isStillWanted,
   type SurfaceId,
 } from './channel.js';
 
@@ -103,6 +107,9 @@ export interface ApnsAlertGatewayRequest {
 }
 
 const REQUEST_TIMEOUT_MS = 10_000;
+/** Five more tries after 5 s, 15 s, 45 s, 2¼ min and 6¾ min. */
+const MAX_RETRIES = 5;
+const RETRY_BASE_MS = 5_000;
 const MAX_TITLE_CHARS = 200;
 const MAX_BODY_CHARS = 1_000;
 /** Sealed, this stays under the gateway's 3000-character limit. */
@@ -129,8 +136,18 @@ export interface ApnsAlertChannelOptions {
   signingKey: { read(): PushSigningKey | null };
   gateway: { alertUrl: string; audience: string };
   logger: { warn(message: string, meta?: Record<string, unknown>): void };
+  /** The current record; without it a failed alert is not tried again. */
+  readNotification?: (id: string) => Promise<Notification | undefined>;
   fetchImpl?: typeof fetch;
   now?: () => number;
+  /** Tests: replaces the unref'd wait before another try. */
+  sleep?: (ms: number) => Promise<void>;
+}
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms).unref?.();
+  });
 }
 
 type IosWithAlert = NativePushIosRegistration & { alertToken: string };
@@ -208,10 +225,47 @@ export class ApnsAlertChannel implements DeliveryChannel {
       return to.map(({ ref }) => ({ ref, result: 'rejected' as const }));
     const signingKey = key;
     return Promise.all(
-      to.map((target) =>
-        this.#deliverOne(notification, envelope, target, signingKey, stationId),
-      ),
+      to.map(async (target) => {
+        const outcome = await this.#deliverOne(
+          notification,
+          envelope,
+          target,
+          signingKey,
+          stationId,
+        );
+        if (outcome.result === 'retry' && URGENT.has(envelope.urgency))
+          void this.#retry(notification.id, envelope, target).catch((error) =>
+            this.#options.logger.warn('apns-alert: could not try again', {
+              error: errorMessage(error),
+            }),
+          );
+        return outcome;
+      }),
     );
+  }
+
+  /** Nobody may miss what needs them because the gateway was busy once. */
+  async #retry(
+    id: string,
+    envelope: NotificationEnvelopeV1,
+    target: ChannelTarget,
+  ): Promise<void> {
+    const sleep = this.#options.sleep ?? defaultSleep;
+    for (let tried = 0; tried < MAX_RETRIES; tried += 1) {
+      await sleep(RETRY_BASE_MS * 3 ** tried);
+      const current = await this.#options.readNotification?.(id);
+      if (!current || !isStillWanted(current)) return;
+      const key = this.#options.signingKey.read();
+      if (!key) return;
+      const { result } = await this.#deliverOne(
+        current,
+        envelope,
+        target,
+        key,
+        this.#options.devicePairing.environmentId(),
+      );
+      if (result !== 'retry') return;
+    }
   }
 
   async #deliverOne(
