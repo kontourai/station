@@ -517,15 +517,23 @@ test('new chat lists persisted engine defaults and keeps selected and hovered te
       }),
     ],
   });
-  await page.addInitScript(() => {
-    localStorage.setItem('recentAgents', JSON.stringify(['codex']));
-  });
-
   await page.goto('/?dock=open');
   await openNewChatForViewport(page);
-
   await selectNoWorkspace(page);
-  // The Agent chip opens on the remembered engine default (#3362).
+
+  // Choose through the menu so Station remembers the Agent for this access
+  // and context. No open conversation can supply the choice after reload.
+  const agents = await openAgentList(page);
+  await agents.locator('[data-agent-slug="codex"]').click();
+  await expect(agents).toBeHidden();
+  await closeRunSetup(page);
+  await startComposer(page)
+    .getByRole('textbox', { name: 'What would you like done?' })
+    .press('Escape');
+  await expect(startComposer(page)).toBeHidden();
+  await page.reload();
+  await openNewChatForViewport(page);
+  await selectNoWorkspace(page);
   await expect(
     await runSetupControl(startComposer(page), (panel) =>
       panel.getByRole('button', { name: /^Agent: Codex/ }),
