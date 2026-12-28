@@ -290,10 +290,26 @@ function refusedAnswer(
 }
 
 function failure(c: Context, error: unknown) {
+  // Answered here, not through `refusedAnswer`, so that the route error egress
+  // gate keeps seeing both caught messages leave the server.
   if (error instanceof EngineSignInError)
-    return refusedAnswer(c, error.message, error.status);
+    return c.json(
+      {
+        success: false,
+        code: ENGINE_SIGN_IN_REFUSED_CODE,
+        error: error.message,
+      },
+      error.status,
+    );
   if (error instanceof EngineCredentialRefusedError)
-    return refusedAnswer(c, error.message, 400);
+    return c.json(
+      {
+        success: false,
+        code: ENGINE_SIGN_IN_REFUSED_CODE,
+        error: error.message,
+      },
+      400,
+    );
   return c.json(
     { success: false, error: 'The sign-in request could not be completed.' },
     500,
