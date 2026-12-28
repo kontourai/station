@@ -7256,6 +7256,26 @@ receipts as requiring observation, and a failed health result as different
 from a failed HTTP request. Never retry a mutation solely because its response
 was lost.
 
+### A refusal that stored nothing
+
+A write that refuses before it stores or starts anything can say so with
+`persisted: false`, whatever its status. A client may then tell the person that
+nothing changed, and may offer to try again. Without the field nothing is
+promised: the write may have happened, so read the record instead. Besides the
+routes that name it in their own section, these answer this way:
+
+- `POST /api/registry/plugins/install` and `DELETE /api/registry/plugins/:id`
+- `POST /api/media-tools/download`
+- `POST /api/tool-library/attachments`
+- `PUT /api/project-contributions/capacity`
+- `POST /integrations/:id/reconnect` and `POST /integrations/:id/enabled`
+- `POST /api/projects/:slug/layouts/apply`
+- `POST /api/connections/agent/:id/credential-recovery/profiles/:ref/apply`
+
+A failure after the first write, a failed cleanup or activation, and a partial
+result never carry it. If the same request is sent twice, a refusal of the
+second says nothing about the first.
+
 ## Frontend Usage Summary
 
 The current public entry point is the [SDK reference](sdk.md). Its source routes
