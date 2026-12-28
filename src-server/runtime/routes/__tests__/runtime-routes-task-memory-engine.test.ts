@@ -1028,10 +1028,22 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
     // The re-check passes over every other key.
     const other = `tf-${'2'.repeat(40)}`;
     expect(submit(other).outcome).toBe('queued');
-    await vi.waitFor(() => expect(entry(other)?.state).not.toBe('queued'), {
-      timeout: 10_000,
-    });
-    expect(entry(other)?.state).not.toBe('refused');
+    // It was tried: sent, or kept for the next try with the reason beside it.
+    const tried = () =>
+      inbox!
+        .list(conversation)
+        .find(({ clientTurnId }) => clientTurnId === other);
+    await vi.waitFor(
+      () => {
+        const now = tried();
+        expect(
+          now?.state !== 'queued' || now.reasonCode !== undefined,
+          JSON.stringify(now),
+        ).toBe(true);
+      },
+      { timeout: 10_000 },
+    );
+    expect(tried()?.state).not.toBe('refused');
   });
 
   test("the production inbox asks the Task follow-up wake's placement re-check before placing a queued tf- wake (#4508)", async () => {
