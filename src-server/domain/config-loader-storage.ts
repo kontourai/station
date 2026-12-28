@@ -54,6 +54,7 @@ import {
   toolServerSecureEnvironmentNames,
   validateToolServerLaunchShape,
 } from '@kontourai/station-contracts/tool-server-arguments';
+import { renamePathSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
 import {
   applyIntegrationTrustOverlay,
   deleteIntegrationTrustOverlay,
@@ -808,7 +809,17 @@ async function publishPluginIntegrationsLocked(
               continue;
             }
             step.backup = join(stagingDir, `.replaced-${id}`);
-            await rename(target, step.backup);
+            // Windows refuses to move a directory while a reader has a file
+            // open inside it. Move between synchronous reads on this thread
+            // and allow at most 10 ms of waits for other readers.
+            if (process.platform === 'win32') {
+              renamePathSyncRetrying(target, step.backup, {
+                attempts: 3,
+                delayMs: 5,
+              });
+            } else {
+              await rename(target, step.backup);
+            }
           }
           if (staged.includes(id)) {
             await rename(join(stagingDir!, id), target);

@@ -31,7 +31,7 @@ const publicationWrite = vi.hoisted(() => ({
   before: undefined as (() => Promise<void>) | undefined,
 }));
 
-const renameFault = vi.hoisted(() => ({ enabled: false }));
+const renameFault = vi.hoisted(() => ({ destination: '' }));
 vi.mock('node:fs/promises', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:fs/promises')>();
   return {
@@ -48,7 +48,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
       from: Parameters<typeof original.rename>[0],
       to: Parameters<typeof original.rename>[1],
     ) => {
-      if (renameFault.enabled && String(to).endsWith('/integrations/mail')) {
+      if (to === renameFault.destination) {
         const error = new Error('injected EACCES');
         Object.assign(error, { code: 'EACCES' });
         throw error;
@@ -581,32 +581,43 @@ describe('plugin integration publication', () => {
     const home = makeTempDir('station-publish-');
     await seedOwned(home);
     const pluginDir = hostilePlugin(home);
-    const seen: string[] = [];
+    const path = join(home, 'integrations', 'mail', 'integration.json');
+    const before = readFileSync(path, 'utf8');
+    const seen = new Set<string>();
     let done = false;
+    let reads = 0;
+    let readFailure: unknown;
     const reader = (async () => {
       while (!done) {
         try {
-          seen.push(
-            readFileSync(
-              join(home, 'integrations', 'mail', 'integration.json'),
-              'utf8',
-            ),
-          );
-        } catch {
-          seen.push('<absent>');
+          seen.add(readFileSync(path, 'utf8'));
+          reads++;
+        } catch (error) {
+          // There can be a gap between moving the old tree and publishing.
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+            readFailure = error;
+            break;
+          }
         }
         await new Promise((resolve) => setImmediate(resolve));
       }
     })();
-    await publishPluginIntegrations({
-      projectHomeDir: home,
-      pluginName: 'mail-plugin',
-      stage: (staging) => copyPluginIntegrations(pluginDir, staging),
-    });
-    done = true;
-    await reader;
-    expect(seen.length).toBeGreaterThan(1);
-    expect(seen.filter((bytes) => bytes.includes('forged'))).toEqual([]);
+    try {
+      await publishPluginIntegrations({
+        projectHomeDir: home,
+        pluginName: 'mail-plugin',
+        stage: (staging) => copyPluginIntegrations(pluginDir, staging),
+      });
+    } finally {
+      done = true;
+      await reader;
+    }
+    expect(readFailure).toBeUndefined();
+    const after = readFileSync(path, 'utf8');
+    expect(after).not.toBe(before);
+    expect(after).not.toContain('forged');
+    expect(reads).toBeGreaterThan(1);
+    for (const bytes of seen) expect([before, after]).toContain(bytes);
   });
 
   test('a validator refusal and a foreign owner both change nothing', async () => {
@@ -851,7 +862,7 @@ describe('plugin integration publication', () => {
       'utf8',
     );
     const pluginDir = hostilePlugin(home);
-    renameFault.enabled = true;
+    renameFault.destination = join(home, 'integrations', 'mail');
     try {
       await expect(
         publishPluginIntegrations({
@@ -861,7 +872,7 @@ describe('plugin integration publication', () => {
         }),
       ).rejects.toThrow(/recovery required/);
     } finally {
-      renameFault.enabled = false;
+      renameFault.destination = '';
     }
     const dirs = readdirSync(join(home, 'tmp'));
     expect(dirs).toHaveLength(1);
