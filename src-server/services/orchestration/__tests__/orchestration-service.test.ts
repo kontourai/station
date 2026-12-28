@@ -28932,6 +28932,34 @@ describe('OrchestrationService', () => {
     expect(silent.startSession).not.toHaveBeenCalled();
   });
 
+  test('the last check before a start ends by itself and names the engine as the person did', async () => {
+    const limit = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValue(limit.signal);
+    try {
+      const silent = Object.assign(new FakeAdapter('acp', []), {
+        getPrerequisites: () => new Promise<never>(() => undefined),
+      });
+      const service = new OrchestrationService({
+        adapterRegistry: createRegistry([silent]),
+        eventBus,
+        eventStore,
+        logger: { debug: vi.fn(), warn: vi.fn() },
+        readAddedEngineName: async (id) => (id === 'kiro' ? 'My Kiro' : id),
+      });
+      const refused = service['assertAdapterReady'](silent, 'kiro');
+      limit.abort();
+      await expect(refused).rejects.toMatchObject({
+        code: 'engine_no_answer',
+        message: expect.stringMatching(/^My Kiro has not answered yet/),
+      });
+      expect(timeout).toHaveBeenCalledWith(25_000);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
   test('rejects startSession when required prerequisites are missing', async () => {
     const blockedClaude = new FakeAdapter('claude', [
       {

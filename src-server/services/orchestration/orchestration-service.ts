@@ -1434,6 +1434,8 @@ interface OrchestrationServiceOptions {
     provider: string,
     connectionId: string | undefined,
   ) => Promise<string | undefined>;
+  /** What the person called an added engine; one adapter serves all of them. */
+  readAddedEngineName?: (connectionId: string) => Promise<string | undefined>;
   readProjectParallelWriterPolicy?: (
     slug: string,
   ) => Promise<ParallelWriterPolicy | undefined>;
@@ -17944,11 +17946,12 @@ export class OrchestrationService {
     if (silent)
       throw new EngineCannotStartError(
         ENGINE_NO_ANSWER_CODE,
-        // One adapter serves every added command; its row names the program.
         notAnsweredYet(
-          isAcpFamilyEngine(adapter.provider)
-            ? silent.name
-            : adapter.metadata.displayName,
+          (connectionId && isAcpFamilyEngine(adapter.provider)
+            ? await this.options
+                .readAddedEngineName?.(connectionId)
+                .catch(() => undefined)
+            : undefined) ?? adapter.metadata.displayName,
         ),
       );
 
