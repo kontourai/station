@@ -1564,8 +1564,10 @@ GET /api/orchestration/providers/acp/commands
 This calls the adapter's `getCommands()` (`ProviderAdapterShape`), aggregating
 commands advertised by Sessions currently held in that adapter, deduplicated
 by command name. It is not a durable catalog of every configured connection;
-with no held Session it can be empty. The UI's command-autocomplete hook reads
-this generic provider surface.
+with no held Session it can be empty. Each entry's `connectionIds` names the
+engine connections that list it. The UI's command-autocomplete hook reads this
+generic provider surface when the chat opens and again when the `/` menu opens,
+and offers only the commands of the chat's own engine connection.
 
 ### Accepted gap: per-keystroke argument autocomplete
 

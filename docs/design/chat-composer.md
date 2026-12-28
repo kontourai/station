@@ -1777,7 +1777,9 @@ names nothing:
 The chat store removes `turn-idle` and `turn-started` notices on the update
 that ends their condition. A send the person makes removes `next-send`
 notices; an outbox replay is not their send and removes none. Every slash
-command's output is `next-send`. A send failure stays readable after a later
+command's output is `next-send`. A refusal about the typed line itself (its
+values, an open quote, an MCP prompt) is no line in the transcript: it stands
+on the composer while the box still holds that line. A send failure stays readable after a later
 send, without its Retry (#4400).
 
 Kiro's v2 engine reports a compaction twice on `_kiro.dev/compaction/status`:
