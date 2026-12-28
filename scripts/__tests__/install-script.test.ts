@@ -18,12 +18,14 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import { scaleLivenessMs } from '../lib/liveness-scale.mjs';
 import {
   buildPrebuiltArchive,
   hostTarget,
@@ -35,8 +37,11 @@ import {
 const repoRoot = resolve(import.meta.dirname, '../..');
 const installScript = join(repoRoot, 'install.sh');
 
-/** The bound on one installer run; a hung install fails here. */
-const INSTALLER_RUN_TIMEOUT_MS = 15_000;
+/**
+ * The bound on one installer run; a hung install fails here. It guards against
+ * a hang and is no performance budget, so it stretches on a busy host.
+ */
+const INSTALLER_RUN_TIMEOUT_MS = scaleLivenessMs(15_000);
 /**
  * The most installer runs any one test makes ("keeps hostile launcher paths
  * literal ..." makes six). The describe's budget covers that many runs on a
@@ -290,7 +295,7 @@ describe('one-line Station installer', {
     expect(existsSync(stationHome)).toBe(true);
     expect(existsSync(launcher)).toBe(false);
     markersRemainAbsent();
-  }, 60_000);
+  });
 
   /** A curl that records what it is asked for and fails as told. */
   function failingCurl(
@@ -2299,6 +2304,126 @@ describe('archive installs with a Station user service (#2675 slice C)', {
       'Station service stable serves server port 43141, not the requested 19141; reinstall it with the intended ports',
     );
     expect(readlinkSync(join(installRoot, 'current'))).toBe(firstVersion);
+  });
+
+  describe('while a service with another data folder runs from the installation', () => {
+    /** Installed, and Station's launcher (`holder`) runs a service elsewhere. */
+    function launcherElsewhere(prefix: string, holder: number) {
+      const installed = installedWithService(prefix);
+      rmSync(join(installed.harness.stationHome, 'service'), {
+        recursive: true,
+      });
+      const runtime = join(installed.installRoot, 'runtime');
+      mkdirSync(runtime, { recursive: true, mode: 0o700 });
+      writeFileSync(
+        join(runtime, 'service-state.json'),
+        JSON.stringify({ protocol: 1, activeVersion: '1.2.3' }),
+        { mode: 0o600 },
+      );
+      copyFileSync(
+        join(installed.firstVersion, 'bin', 'station-launcher.mjs'),
+        join(runtime, 'station-launcher.mjs'),
+      );
+      const lock = join(runtime, 'service-state.lock');
+      writeFileSync(lock, JSON.stringify({ pid: holder }), { mode: 0o600 });
+      return { ...installed, lock };
+    }
+    const processes: ChildProcess[] = [];
+    afterEach(() => {
+      for (const child of processes.splice(0)) child.kill('SIGKILL');
+    });
+
+    it.each(['upgrade', 'uninstall'])(
+      '%s changes nothing, names the service and says what to do',
+      (action) => {
+        const other = join(tempDir('station-other-home-'), "Sam's data");
+        const child = spawn(
+          process.execPath,
+          [
+            '-e',
+            'setInterval(() => {}, 1000)',
+            '--',
+            'service',
+            'run',
+            '--instance=stable',
+            `--base=${other}`,
+            '--port=43141',
+          ],
+          { stdio: 'ignore', windowsHide: true },
+        );
+        processes.push(child);
+        const { harness, installRoot, firstVersion, unit } = launcherElsewhere(
+          'station-service-elsewhere-',
+          child.pid as number,
+        );
+        const result =
+          action === 'upgrade'
+            ? stationUpgrade(harness, firstVersion, { STATION_HOME: other })
+            : runArchiveInstaller(harness, '', ['uninstall']);
+        const told = `${result.stdout}${result.stderr}`;
+        expect(result.status, told).toBe(1);
+        expect(told).toContain('with another data folder than');
+        expect(told).toContain(
+          `--instance=stable --base=${posixShellLiteral(other).replaceAll(`'"'"'`, `'\\''`)}`,
+        );
+        expect(told).toContain(
+          action === 'upgrade'
+            ? 'choose Check for server updates in Settings > Advanced > System'
+            : 'service uninstall --instance=stable',
+        );
+        // No Station stopped or started, and the running version still there.
+        expect(cliCalls(harness)).toEqual([]);
+        expect(readlinkSync(join(installRoot, 'current'))).toBe(firstVersion);
+        expect(unit()).toEqual({ active: true, sha: FIRST_SHA });
+      },
+    );
+
+    it.each([
+      ['empty', ''],
+      ['cut off', '{"pid":'],
+      ['without a process', '{"pid":0}'],
+      ['not readable', null],
+    ])(
+      'stops when the lock is there but tells nothing (%s), and goes on once it is gone',
+      (_name, text) => {
+        const { harness, installRoot, firstVersion, nextVersion, lock } =
+          launcherElsewhere('station-service-damaged-lock-', process.pid);
+        if (text === null) {
+          // Also refused to an administrator, unlike a file without rights.
+          rmSync(lock);
+          mkdirSync(lock);
+        } else writeFileSync(lock, text);
+        for (const [result, nothing] of [
+          [upgradeTo(harness), 'Nothing was changed'],
+          [
+            runArchiveInstaller(harness, '', ['uninstall']),
+            'Nothing was removed',
+          ],
+        ] as const) {
+          expect(result.status).toBe(1);
+          expect(result.stderr).toContain(
+            `${lock} can't be read or is damaged. ${nothing}. If no Station service is running, delete that file and try again`,
+          );
+        }
+        expect(readlinkSync(join(installRoot, 'current'))).toBe(firstVersion);
+        expect(cliCalls(harness)).toEqual([]);
+        rmSync(lock, { recursive: true });
+        const result = upgradeTo(harness);
+        expect(result.status, result.stderr).toBe(0);
+        expect(readlinkSync(join(installRoot, 'current'))).toBe(nextVersion);
+      },
+    );
+
+    it('goes on when the lock was left by a process that is gone', () => {
+      const { harness, installRoot, nextVersion, lock } = launcherElsewhere(
+        'station-service-left-lock-',
+        process.pid,
+      );
+      utimesSync(lock, new Date(0), new Date(0));
+      const result = upgradeTo(harness);
+      expect(result.status, result.stderr).toBe(0);
+      expect(readlinkSync(join(installRoot, 'current'))).toBe(nextVersion);
+    });
   });
 
   it('compares only the port that was named explicitly', () => {

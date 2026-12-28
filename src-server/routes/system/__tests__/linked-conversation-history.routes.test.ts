@@ -249,11 +249,14 @@ describe('explicit paired phone history links', () => {
         (row: { id: string }) => row.id,
       ),
     ).toEqual(['tailscale']);
+    // RD-2 (inverted): a phone with no person binding is the operator's and
+    // acts as the operator on both routes, which already reads its device
+    // history; the linked view adds the account's chats on either route.
     expect(
       (
         await readJson(await f.request({ subject: account, query }))
       ).conversations.map((row: { id: string }) => row.id),
-    ).toEqual(['direct']);
+    ).toEqual(['tailscale']);
     expect(
       await readJson(
         await f.request({ query: `${query}&conversation=tailscale` }),
@@ -301,13 +304,78 @@ describe('explicit paired phone history links', () => {
     expect(first.conversations).toEqual([]);
     expect(first.next).toMatch(/^[a-f0-9-]{36}$/);
     const older = `${query}&cursor=${first.next}`;
-    expect((await f.request({ query: older, subject: account })).status).toBe(
-      409,
+    // RD-2 (inverted): the phone is the operator's on both routes, so the
+    // cursor names the same owner on either and reads the same page.
+    for (const subject of [account, undefined]) {
+      const second = await readJson(await f.request({ query: older, subject }));
+      expect(second.conversations.map((row: { id: string }) => row.id)).toEqual(
+        ['tailscale'],
+      );
+    }
+    // A cursor never changes owners. Replayed by a device bound to the
+    // account's person, it is refused: that device is the person, never the
+    // operator whose page the cursor names.
+    const offer = f.pairing.createOffer({
+      endpoint: origin,
+      scope: 'orchestration:read orchestration:operate',
+    });
+    const pending = f.pairing.requestPairing({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: 'Account phone',
+      requesterPosition: 'off-box',
+      source: 'tailnet',
+      requester: { provider: 'tailscale-serve', login: account },
+    });
+    f.pairing.confirmRequest(
+      pending.requestId,
+      { kind: 'presented-credential' },
+      { principalId: 'human:local:operator', kind: 'verified-ingress' },
+      { matchNumber: pending.matchNumber, mayDeny: true },
     );
-    const second = await readJson(await f.request({ query: older }));
-    expect(second.conversations.map((row: { id: string }) => row.id)).toEqual([
-      'tailscale',
-    ]);
+    const personPhone = f.pairing.exchange({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      requestId: pending.requestId,
+    });
+    expect(personPhone.device.principalBinding).toBeDefined();
+    for (const subject of [account, undefined]) {
+      const replayed = await f.request({
+        query: older,
+        subject,
+        as: personPhone.credential,
+      });
+      expect(replayed.status).toBe(403);
+      expect(JSON.stringify(await readJson(replayed))).not.toContain(
+        'tailscale',
+      );
+    }
+    // Replayed under another link (the operator's second phone, linked to
+    // the same account with its own revision), it names a different owner
+    // position and conflicts.
+    const otherPhone = f.pair();
+    const review = await readJson(
+      await f.request({ subject: account, as: otherPhone.credential }),
+    );
+    const relinked = await readJson(
+      await f.request({
+        subject: account,
+        as: otherPhone.credential,
+        body: review.decision,
+      }),
+    );
+    expect(relinked.state).toBe('linked');
+    expect(relinked.decision.revision).not.toBe(
+      older.match(/revision=([^&]+)/)?.[1],
+    );
+    expect(
+      (
+        await f.request({
+          query: `revision=${relinked.decision.revision}&cursor=${first.next}`,
+          as: otherPhone.credential,
+        })
+      ).status,
+    ).toBe(409);
   });
   test('disabled preview refuses discovery and approval without writing a grant', async () => {
     const f = await fixture();
@@ -390,8 +458,10 @@ describe('explicit paired phone history links', () => {
       const direct = await f.request({
         query: `${query}&conversation=tailscale`,
       });
+      // RD-2: with or without owner standing the phone is the operator's, so
+      // the Tailscale route reads the same account history.
       const tailnet = await f.request({
-        query: `${query}&conversation=${owner ? 'tailscale' : 'direct'}`,
+        query: `${query}&conversation=tailscale`,
         subject: account,
       });
       expect([direct.status, tailnet.status]).toEqual([200, 200]);

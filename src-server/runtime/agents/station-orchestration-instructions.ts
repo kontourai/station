@@ -382,7 +382,7 @@ export function composeStationInstructions(
       has('open_engine_setup')
         ? 'Use `open_engine_setup` for that id; check navigation or give setupPath.'
         : 'Give setupPath to the person.',
-      'The person installs/signs in on the Station host (may differ from the client), reviews launch arguments in place, and chooses Add Station tools if needed. Never request OAuth codes/tokens in chat, edit Station home config, or bypass with shell login.',
+      'The person installs/signs in on the Station host (may differ from the client), reviews launch arguments in place, and chooses Add knowledge and docs if needed. Never request OAuth codes/tokens in chat, edit Station home config, or bypass with shell login.',
       'Ask the person to return here; re-read `list_engine_setup`. Handshake, sign-in, chat and Station-tool delivery are separate facts; report only observed facts.',
     ];
     if (has('list_agents'))

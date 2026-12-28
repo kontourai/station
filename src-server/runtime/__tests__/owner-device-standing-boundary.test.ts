@@ -176,7 +176,10 @@ describe('owner-device standing at the real boundary', () => {
     });
   });
 
-  test('a read-only device stays a device', async () => {
+  // RD-2 (inverted): a read-only device the operator paired is the
+  // operator's, so it resolves to the operator, narrowed to reading. It
+  // still holds no owner standing, so the operator-in-person checks refuse it.
+  test('a read-only device is the operator, reading, without owner standing', async () => {
     const { pair, call } = await harness();
     const display = pair(pairingScopePresetString('read-only'));
     const response = await call(
@@ -189,7 +192,7 @@ describe('owner-device standing at the real boundary', () => {
       principal: string;
     };
     expect(body.owner).toBe(false);
-    expect(body.principal).not.toBe(LOCAL_OPERATOR_PRINCIPAL_ID);
+    expect(body.principal).toBe(LOCAL_OPERATOR_PRINCIPAL_ID);
   });
 
   test('Pair phone works from an owner device: inventory, requests, and a pre-approved offer', async () => {

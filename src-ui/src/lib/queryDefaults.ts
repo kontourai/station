@@ -25,9 +25,21 @@ function isSaturatedTransportError(error: unknown): boolean {
 }
 
 /**
+ * Authority model v2 (RD-7): the address is the Station owner's, not this
+ * viewer's. The answer will not change on a retry.
+ */
+function isStationOwnerOnlyRefusal(error: unknown): error is StationHttpError {
+  return (
+    error instanceof StationHttpError &&
+    error.status === 403 &&
+    error.code === 'station_owner_only'
+  );
+}
+
+/**
  * `retry: 1` semantics — one retry after the first failure — except for a
- * saturated transport, which is not retried at all, and a Station too busy to
- * check sign-ins, which is asked five more times over about half a minute.
+ * saturated transport or owner-only refusal (no retries). When Station is
+ * too busy to check sign-ins, ask five more times over about half a minute.
  */
 function stationDefaultQueryRetry(
   failureCount: number,
@@ -36,7 +48,11 @@ function stationDefaultQueryRetry(
   const code = (error as { code?: unknown } | null)?.code;
   // The Station could not check a sign-in yet. It has not refused anyone.
   if (code === 'authentication_unavailable') return failureCount < 5;
-  return failureCount < 1 && !isSaturatedTransportError(error);
+  return (
+    failureCount < 1 &&
+    !isSaturatedTransportError(error) &&
+    !isStationOwnerOnlyRefusal(error)
+  );
 }
 
 export function isStationReadAccessRefusal(

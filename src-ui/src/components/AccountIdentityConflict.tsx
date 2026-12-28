@@ -1,56 +1,44 @@
-import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
-import { runAccountOperation } from '@kontourai/station-sdk/account-authentication';
-import { StationHttpError } from '@kontourai/station-sdk/client';
-import { useState } from 'react';
-import { announceAccountChange } from '../lib/accountChange';
-import { userFacingErrorMessage } from '../utils/errorText';
+import { useAccountWayOut } from '../hooks/useAccountWayOut';
+import { accountInTheWay } from '../lib/account-in-the-way';
 import { Button } from './Button';
 import { ErrorState } from './state';
 
 export function isAccountIdentityConflict(error: unknown): boolean {
-  return (
-    error instanceof StationHttpError &&
-    error.status === 403 &&
-    error.code === 'account_identity_conflict'
-  );
+  const kind = accountInTheWay(error);
+  return kind !== undefined && kind !== 'someone-else';
 }
 
+/** Inside a page that stays open: an account signed in here is in its way. */
 export function AccountIdentityConflict({
   apiBase,
   onRecovered,
+  cause,
+  variant,
 }: {
   apiBase: string;
   onRecovered: () => void;
+  /** The refusal shown. */
+  cause?: unknown;
+  variant?: 'compact';
 }) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string>();
-  async function signOut() {
-    setPending(true);
-    setError(undefined);
-    try {
-      await runAccountOperation(apiBase, '/sign-out', {});
-      onRecovered();
-    } catch (cause) {
-      setError(userFacingErrorMessage(cause));
-    } finally {
-      setPending(false);
-      announceAccountChange();
-    }
-  }
+  const { words, error, pending, signOut } = useAccountWayOut({
+    apiBase,
+    kind: accountInTheWay(cause) ?? 'signed-in',
+    onSignedOut: onRecovered,
+  });
+  if (!words) return null;
   return (
     <ErrorState
-      title="Account sign-in conflicts with owner controls"
-      description={
-        error ??
-        `${currentDeviceNoun().sentenceStart} is signed in to a Station account. Sign out of that account to use owner controls.`
-      }
+      variant={variant}
+      title={words.title}
+      description={error ?? words.description}
       action={
         <Button
           variant="primary"
           pending={pending}
           onClick={() => void signOut()}
         >
-          Sign out of account
+          Sign out on this device
         </Button>
       }
     />

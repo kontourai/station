@@ -22,6 +22,8 @@ export function composeProjectLibraryDeps(input: {
   ): { title: string; createdAt: string; projectId: string } | null;
   isInternalRequest(request: Request): boolean;
   projectById(projectId: string): ProjectLibraryProject | undefined;
+  /** v2: whether a session owner is the operator's. */
+  isOperatorOwnerId?: (principalId: string) => boolean;
   authorize(
     request: Request,
     slug: string,
@@ -51,6 +53,9 @@ export function composeProjectLibraryDeps(input: {
       ...deps,
       isInternalRequest: input.isInternalRequest,
       projectById: input.projectById,
+      ...(input.isOperatorOwnerId
+        ? { isOperatorOwnerId: input.isOperatorOwnerId }
+        : {}),
     },
   };
 }

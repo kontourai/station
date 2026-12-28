@@ -227,6 +227,8 @@ const REST_NOTIFICATION_DEDUPE_PREFIX = 'api:';
  */
 export const INTERNAL_NOTIFICATION_SOURCES: ReadonlySet<string> = new Set([
   'agent',
+  // Somebody was asked to maintain an Agent.
+  'agent-stewardship',
   'approval-inbox',
   'device-pairing',
   // Project-room mentions of a person (#4799).

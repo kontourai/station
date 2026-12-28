@@ -22,6 +22,7 @@ import {
   standingAgentIdForRoutineTurn,
   type UpdateStandingAgent,
 } from '@kontourai/station-contracts/standing-agents';
+import { sameOwner } from '../identity/operator-owner.js';
 import {
   GrantsFileStore,
   GrantsStoreUnavailableError,
@@ -262,7 +263,7 @@ export class StandingAgentsService {
       supportsRoutineTimezone: true,
       supportsCreateRequestId: true,
       agents: Object.values(this.store.read())
-        .filter((row) => row.ownerId === userId)
+        .filter((row) => sameOwner(row.ownerId, userId))
         .map(publicRecord),
       peers: operator ? this.ports.peers() : [],
     };
@@ -270,7 +271,7 @@ export class StandingAgentsService {
 
   private owned(state: State, userId: string, id: string): StoredAgent {
     const agent = state[id];
-    if (agent?.ownerId !== userId)
+    if (!sameOwner(agent?.ownerId, userId))
       throw new StandingAgentError(404, 'Orbit agent not found.');
     return agent;
   }
@@ -467,7 +468,7 @@ export class StandingAgentsService {
       !this.ports.enabled() ||
       agent.removing ||
       !agent.home.started ||
-      agent.ownerId !== userId ||
+      !sameOwner(agent.ownerId, userId) ||
       !this.homeCurrent(agent) ||
       this.ports.chatHasFullAccess(conversationId) ||
       !agent.reachFrom?.some((binding) => sameChannel(binding, channel))
@@ -514,7 +515,7 @@ export class StandingAgentsService {
           // Check under the same file lock as creation, including concurrent retries.
           const saved = Object.values(state).find(
             (row) =>
-              row.ownerId === person.userId &&
+              sameOwner(row.ownerId, person.userId) &&
               row.createRequestId === input.createRequestId,
           );
           if (saved) {
@@ -680,7 +681,7 @@ export class StandingAgentsService {
     return (
       job.provider === 'built-in' &&
       standingAgentIdForRoutine(job.name) === agent.id &&
-      job.createdBy?.userId === userId &&
+      sameOwner(job.createdBy?.userId, userId) &&
       job.target?.kind === 'conversation' &&
       job.target.conversationId === agent.home.conversationId
     );
@@ -718,7 +719,7 @@ export class StandingAgentsService {
         if (
           !agent ||
           agent.removing ||
-          agent.ownerId !== person.userId ||
+          !sameOwner(agent.ownerId, person.userId) ||
           agent.host.kind !== 'local' ||
           !agent.home.started ||
           !job.enabled ||
@@ -951,7 +952,7 @@ export class StandingAgentsService {
       agent.host.kind !== 'local' ||
       job.target?.kind !== 'conversation' ||
       job.target.conversationId !== agent.home.conversationId ||
-      agent.ownerId !== job.createdBy?.userId ||
+      !sameOwner(agent.ownerId, job.createdBy?.userId) ||
       job.monitor ||
       job.projectId ||
       !this.homeCurrent(agent)
@@ -1009,7 +1010,7 @@ export class StandingAgentsService {
       agent.removing ||
       agent.host.kind !== 'local' ||
       agent.home.conversationId !== conversationId ||
-      agent.ownerId !== userId ||
+      !sameOwner(agent.ownerId, userId) ||
       !this.homeCurrent(agent)
     )
       return unavailable;
@@ -1026,7 +1027,7 @@ export class StandingAgentsService {
     const { job } = claim;
     if (
       standingAgentIdForRoutine(job.name) !== id ||
-      job.createdBy?.userId !== userId ||
+      !sameOwner(job.createdBy?.userId, userId) ||
       job.target?.kind !== 'conversation' ||
       job.target.conversationId !== conversationId ||
       (job.eventTrigger &&

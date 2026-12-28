@@ -18,6 +18,7 @@
 
 import { join } from 'node:path';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origin';
 import { STEERING_ENGINE_DURABILITY } from '@kontourai/station-contracts/engine-capability-matrix';
 import {
   PAIRING_SCOPE_APPROVAL_FULL_ACCESS,
@@ -30,10 +31,11 @@ import {
   summarizeManagedPolicy,
 } from '@kontourai/station-contracts/managed-policy';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
-import type {
-  ApprovalMode,
-  ProviderSendTurnInput,
-  ProviderSessionStartInput,
+import {
+  type ApprovalMode,
+  CLIENT_ORIGIN_STANDING_METADATA_KEY,
+  type ProviderSendTurnInput,
+  type ProviderSessionStartInput,
 } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
@@ -78,6 +80,7 @@ import {
   OrchestrationCommandDispatchError,
   OrchestrationService,
 } from '../../../services/orchestration/orchestration-service.js';
+import { UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION } from '../../../services/orchestration/session-owner-attribution.js';
 import { ProjectChatDefaultsService } from '../../../services/projects/project-chat-defaults.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
 import {
@@ -90,6 +93,10 @@ import {
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../../utils/internal-api-token.js';
 import { createLogger } from '../../../utils/logger.js';
+import {
+  grantEndedWithMaker,
+  grantMakerView,
+} from '../../system/grant-makers.js';
 import { createWebhookTurnStarter } from '../../webhooks/webhook-turn-starter.js';
 import { createOrchestrationRoutes } from '../orchestration.js';
 
@@ -463,7 +470,7 @@ async function fixture(
     chatMemory,
   );
   const review = new MemoryReviewService({ manager, home: root });
-  const owner = readAuthority('operator');
+  const owner = readAuthority(LOCAL_OPERATOR_PRINCIPAL_ID);
   const app = new Hono();
   configureRuntimeHttp({
     app: app as never,
@@ -499,7 +506,7 @@ async function fixture(
       delegationAttemptClaimStore: new FileDelegationAttemptClaimStore(root),
       eventBus,
       logger: { debug: vi.fn() },
-      getUserId: () => 'operator',
+      getUserId: () => LOCAL_OPERATOR_PRINCIPAL_ID,
       initializeChatMemory,
       withPrivateMemoryBrief: (
         c: { req: { raw: Request } },
@@ -807,7 +814,7 @@ describe('#2493: who may start a session unconfined', () => {
           environment: { kind: 'current' },
           agent: agentId('codex-agent'),
         },
-        userId: 'operator',
+        userId: LOCAL_OPERATOR_PRINCIPAL_ID,
       },
       f.service,
     );
@@ -822,8 +829,8 @@ describe('#2493: who may start a session unconfined', () => {
           environment: { kind: 'current' },
           agent: agentId('claude-agent'),
         },
-        userId: 'operator',
-        readAuthority: f.readAuthority('operator'),
+        userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+        readAuthority: f.readAuthority(LOCAL_OPERATOR_PRINCIPAL_ID),
       },
       f.service,
     );
@@ -1450,7 +1457,7 @@ describe('#2493: who may start a session unconfined', () => {
         (
           await f.service.readCurrentConversationSession(
             conversationId,
-            f.readAuthority('operator'),
+            f.readAuthority(LOCAL_OPERATOR_PRINCIPAL_ID),
           )
         )?.session.lifecycleState,
       ).toBe('idle');
@@ -1475,7 +1482,7 @@ describe('#2493: who may start a session unconfined', () => {
         (
           await f.service.readCurrentConversationSession(
             conversationId,
-            f.readAuthority('operator'),
+            f.readAuthority(LOCAL_OPERATOR_PRINCIPAL_ID),
           )
         )?.session.lifecycleState,
       ).toBe('idle');
@@ -1626,7 +1633,7 @@ describe('#2377 slice C1: a Default pick is checked by what it would run', () =>
         (
           await f.service.readCurrentConversationSession(
             conversationId,
-            f.readAuthority('operator'),
+            f.readAuthority(LOCAL_OPERATOR_PRINCIPAL_ID),
           )
         )?.session.lifecycleState,
       ).toBe('idle');
@@ -1781,7 +1788,7 @@ describe('#2377 slice C1: a Default pick is checked against the whole conversati
         (
           await f.service.readCurrentConversationSession(
             conversationId,
-            f.readAuthority('operator'),
+            f.readAuthority(LOCAL_OPERATOR_PRINCIPAL_ID),
           )
         )?.session.lifecycleState,
       ).toBe('idle');
@@ -2028,7 +2035,7 @@ test('sessionRunsHost reads the start stamp and a recorded never, as a turn does
  * never changed.
  */
 describe('#1796 G3: revoking a device resets the full access it granted', () => {
-  const standardScope = [...PAIRING_SCOPE_PRESETS.standard];
+  const ordinaryScope = [...PAIRING_SCOPE_PRESETS.delegation];
   const NONE_UNATTRIBUTED = { sessions: [], total: 0 };
   /**
    * The report without each entry's title and session (pinned on their own
@@ -2067,7 +2074,11 @@ describe('#1796 G3: revoking a device resets the full access it granted', () => 
           modelOptions: { approvalMode: 'never' },
         },
       },
-      { fullAccessGrant: fullAccessGrantForTesting() },
+      // The owner's, as an older Station recorded it: only the grantor is missing.
+      {
+        userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+        fullAccessGrant: fullAccessGrantForTesting(),
+      },
     );
     await vi.waitFor(() =>
       expect(
@@ -2092,7 +2103,7 @@ describe('#1796 G3: revoking a device resets the full access it granted', () => 
     f.request(
       f.bearer(f.operator.credential),
       `/api/pairing/devices/${encodeURIComponent(deviceId)}/scope`,
-      { scope: standardScope },
+      { scope: ordinaryScope },
     );
   const revokeDevice = (f: Fixture, deviceId: string) =>
     f.request(
@@ -2176,10 +2187,16 @@ describe('#1796 G3: revoking a device resets the full access it granted', () => 
       'never',
       'ask',
     ]);
+    // RD-1: the recorded event also says the laptop has no owner standing.
+    // The origin is stored in the shape every Station version reads; the
+    // standing is kept beside it, in the same event's metadata.
     expect(recorded[0]?.clientOrigin?.actor).toEqual({
       kind: 'device',
       deviceId: laptop.device.id,
     });
+    expect(
+      recorded[0]?.metadata?.[CLIENT_ORIGIN_STANDING_METADATA_KEY],
+    ).toEqual({ standing: 'narrowed' });
     expect(recorded[1]).toMatchObject({
       clientOrigin: { actor: { kind: 'operator' } },
       revocation: {
@@ -2287,7 +2304,14 @@ describe('#1796 G3: revoking a device resets the full access it granted', () => 
       unattributedHostStarts: NONE_UNATTRIBUTED,
     });
     expect(decisions(f, threadId).at(-1)?.approvalMode).toBe('never');
-    expect(await nextTurn(f, threadId)).toMatchObject({
+    // Sent by the operator: Station's own next send would still be the laptop's.
+    await f.service.dispatch(
+      { type: 'sendTurn', input: { threadId, input: 'next' } },
+      {
+        clientOrigin: { ...UNKNOWN_CLIENT_ORIGIN, actor: { kind: 'operator' } },
+      },
+    );
+    expect(f.claude.turns.at(-1)).toMatchObject({
       confinement: 'host',
       modelOptions: { approvalMode: 'never' },
     });
@@ -2508,7 +2532,7 @@ describe('#1796 G3: revoking a device resets the full access it granted', () => 
     const regranted = await f.request(
       f.bearer(f.operator.credential),
       `/api/pairing/devices/${encodeURIComponent(laptop.device.id)}/scope`,
-      { scope: [...standardScope, PAIRING_SCOPE_APPROVAL_FULL_ACCESS] },
+      { scope: [...ordinaryScope, PAIRING_SCOPE_APPROVAL_FULL_ACCESS] },
     );
     expect(regranted.status, regranted.text).toBe(200);
     expect(await steer('regranted')).toMatchObject({ outcome: 'steered' });
@@ -2585,7 +2609,7 @@ describe('#1796 G3: revoking a device resets the full access it granted', () => 
       const rerun = await f.request(
         f.bearer(f.operator.credential),
         `/api/pairing/devices/${encodeURIComponent(laptop.device.id)}/scope`,
-        { scope: standardScope, resetFullAccess: true },
+        { scope: ordinaryScope, resetFullAccess: true },
       );
       expect(bare(rerun.body.fullAccessRevocation)).toMatchObject({
         reconfined: [{ conversationId }],
@@ -2707,7 +2731,7 @@ describe('#1796 G3: revoking a device resets the full access it granted', () => 
     const kept = await f.request(
       f.bearer(f.operator.credential),
       `/api/pairing/devices/${encodeURIComponent(laptop.device.id)}/scope`,
-      { scope: [...standardScope, PAIRING_SCOPE_APPROVAL_FULL_ACCESS] },
+      { scope: [...ordinaryScope, PAIRING_SCOPE_APPROVAL_FULL_ACCESS] },
     );
     expect(kept.status, kept.text).toBe(200);
     expect(bare(kept.body.fullAccessRevocation)).toBeUndefined();
@@ -2753,6 +2777,8 @@ describe('#1796 G3: revoking a device resets the full access it granted', () => 
 
   test('a start stamps its host grantor, and a start receipt records who asked', async () => {
     const f = await fixture({});
+    // The chat's turn keeps running, as a real chat's does.
+    f.claude.openTurns = true;
     const laptop = f.pair('Laptop', true);
     const { threadId } = await startAtFullAccess(
       f,
@@ -2763,12 +2789,38 @@ describe('#1796 G3: revoking a device resets the full access it granted', () => 
       kind: 'device',
       deviceId: laptop.device.id,
     });
+    // The receipt names who asked and never decides rights: nothing reads a
+    // standing from it, so it keeps the origin in the stored shape alone.
     expect(
       f.store
         .listCommandReceipts(threadId)
         .find((receipt) => receipt.commandType === 'startSession')?.clientOrigin
         ?.actor,
-    ).toEqual({ kind: 'device', deviceId: laptop.device.id });
+    ).toEqual({
+      kind: 'device',
+      deviceId: laptop.device.id,
+    });
+    // RD-1: what decides that the laptop has no owner standing is the chat
+    // itself, while it runs and after the store is opened again.
+    await vi.waitFor(() =>
+      expect(
+        f.store.latestEventByMethod(threadId, 'turn.started'),
+      ).toBeDefined(),
+    );
+    expect(f.service.isTurnNarrowed(threadId)).toBe(true);
+    const reopened = new EventStore(join(f.root, 'orchestration.sqlite'));
+    const restarted = new OrchestrationService({
+      eventStore: reopened,
+      eventBus: new EventBus(),
+      adapterRegistry: { register() {}, get: () => undefined, list: () => [] },
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    } as never);
+    try {
+      expect(restarted.isTurnNarrowed(threadId)).toBe(true);
+    } finally {
+      await restarted.shutdown();
+      reopened.close();
+    }
   });
 
   test('a device’s Default pick that reached unconfined never is re-confined instead, and keeps resolving through its default', async () => {
@@ -2940,7 +2992,7 @@ describe('#1796 G3: revoking a device resets the full access it granted', () => 
     const regranted = await f.request(
       f.bearer(f.operator.credential),
       `/api/pairing/devices/${encodeURIComponent(laptop.device.id)}/scope`,
-      { scope: [...standardScope, PAIRING_SCOPE_APPROVAL_FULL_ACCESS] },
+      { scope: [...ordinaryScope, PAIRING_SCOPE_APPROVAL_FULL_ACCESS] },
     );
     expect(regranted.status, regranted.text).toBe(200);
     // The stamp applies again, but the reset Ask stands: no full access
@@ -2999,7 +3051,7 @@ describe('#1796 G3: revoking a device resets the full access it granted', () => 
       f.request(
         f.bearer(f.operator.credential),
         `/api/pairing/devices/${encodeURIComponent(laptop.device.id)}/scope`,
-        { scope: standardScope, resetFullAccess: true },
+        { scope: ordinaryScope, resetFullAccess: true },
       );
 
     const retried = await retry();
@@ -3402,7 +3454,7 @@ describe('the personal approval default hint in a Project chat', () => {
     });
     await f.chatDefaults!.recordStart({
       projectSlug: 'alpha',
-      userId: 'operator',
+      userId: LOCAL_OPERATOR_PRINCIPAL_ID,
       agentSlug: 'claude-agent',
       approvalMode: 'ask',
       startedAt: '2026-10-20T00:00:00.000Z',
@@ -3733,7 +3785,7 @@ describe('#4518: the managed approval ceiling', () => {
           environment: { kind: 'current' },
           agent: agentId('claude-agent'),
         },
-        userId: 'operator',
+        userId: LOCAL_OPERATOR_PRINCIPAL_ID,
       },
       f.service,
     );
@@ -3874,4 +3926,375 @@ describe('#4518: the managed approval ceiling', () => {
     expect(acp.body).toEqual(managedRefusal);
     expect(f.claude.starts).toHaveLength(startsBefore);
   });
+});
+
+/**
+ * A chat's full access belongs to whoever may choose it. Each message asks for
+ * its own sender; the recorded choice stays as it is.
+ */
+describe('full access applies to a message only if its sender may choose it', () => {
+  const LIMITED = [
+    'orchestration:read',
+    'orchestration:operate',
+  ] as unknown as readonly (typeof PAIRING_SCOPE_PRESETS.standard)[number][];
+  const FULL = { confinement: 'host', modelOptions: { approvalMode: 'never' } };
+  const NORMAL = {
+    confinement: 'workspace',
+    modelOptions: { approvalMode: 'ask' },
+  };
+
+  /** The owner's chat at full access, and a phone that may not choose it. */
+  const ownersChat = async (
+    options: Parameters<typeof fixture>[0] = {},
+    agent: 'claude-agent' | 'codex-agent' | 'opencode-agent' = 'claude-agent',
+  ) => {
+    const f = await fixture(options);
+    const engine = engineFor(f, agent);
+    engine.completeTurns = true;
+    const phone = f.pair('Phone');
+    f.security.devicePairing.setDeviceScope(phone.device.id, LIMITED, {
+      kind: 'presented-credential',
+    });
+    const started = await f.request(
+      f.bearer(f.operator.credential),
+      '/api/orchestration/chat',
+      {
+        message: 'go',
+        target: { environment: { kind: 'current' }, agent },
+        setApprovalMode: 'never',
+        setApprovalModeBasedOn: null,
+      },
+    );
+    expect(started.status, started.text).toBe(200);
+    const conversationId = started.body.data.conversationId as string;
+    const threadId = engine.starts.at(-1)!.threadId;
+    expect(engine.turns.at(-1)).toMatchObject(FULL);
+    const send = async (credential: string, message = 'next') => {
+      const before = engine.turns.length;
+      const response = await f.request(
+        f.bearer(credential),
+        `/api/orchestration/chat/${encodeURIComponent(conversationId)}/continue`,
+        { message, environment: { kind: 'current' } },
+      );
+      return {
+        response,
+        turn: engine.turns.length > before ? engine.turns.at(-1) : undefined,
+      };
+    };
+    const station = async (
+      context?: Parameters<typeof f.service.dispatch>[1],
+      internal?: Parameters<typeof f.service.dispatch>[2],
+    ) => {
+      await f.service.dispatch(
+        { type: 'sendTurn', input: { threadId, input: 'by itself' } },
+        context,
+        internal,
+      );
+      return engine.turns.at(-1);
+    };
+    /** What each turn's record says, oldest first. */
+    const marks = () =>
+      f.store
+        .listEvents(threadId)
+        .map((row) => row.payload as Record<string, any>)
+        .filter((event) => event.method === 'turn.started')
+        .map((event) => event.fullAccessRefused);
+    return { f, engine, phone, conversationId, threadId, send, station, marks };
+  };
+  const standing = (f: Fixture, threadId: string) =>
+    f.store.latestApprovalModeDecision([threadId])?.approvalMode;
+
+  test.each(['claude-agent', 'codex-agent', 'opencode-agent'] as const)(
+    'on %s a phone without the right runs with the normal approvals, and the owner has full access again',
+    async (agent) => {
+      const { f, phone, threadId, send, marks } = await ownersChat({}, agent);
+      const limited = await send(phone.credential);
+      expect(limited.response.status, limited.response.text).toBe(200);
+      expect(limited.turn).toMatchObject(NORMAL);
+      expect(standing(f, threadId)).toBe('never');
+
+      expect((await send(f.operator.credential)).turn).toMatchObject(FULL);
+      await vi.waitFor(() =>
+        expect(marks()).toEqual([undefined, 'device', undefined]),
+      );
+    },
+  );
+
+  test('a phone that may choose it keeps it; once it may not, its next message asks', async () => {
+    const { f, send } = await ownersChat();
+    const laptop = f.pair('Laptop', true);
+    expect((await send(laptop.credential)).turn).toMatchObject(FULL);
+    f.security.devicePairing.setDeviceScope(laptop.device.id, LIMITED, {
+      kind: 'presented-credential',
+    });
+    expect((await send(laptop.credential)).turn).toMatchObject(NORMAL);
+  });
+
+  test('Station’s own send goes on for the last sender, asked now', async () => {
+    const { f, phone, send, station } = await ownersChat();
+    expect(await station()).toMatchObject(FULL);
+    await send(phone.credential);
+    expect(await station()).toMatchObject(NORMAL);
+    await send(f.operator.credential);
+    expect(await station()).toMatchObject(FULL);
+  });
+
+  test.each([
+    ['a member', 'orchestration:operate'],
+    ['a member whose record still holds the right', 'approval:full-access'],
+  ])('%s runs with the normal approvals', async (_who, scope) => {
+    const { f, station, marks } = await ownersChat();
+    const pairing = f.security.devicePairing;
+    const member = 'human:tailscale-serve:casey@example.test';
+    const offer = pairing.createOffer({
+      endpoint: 'https://station.example.test',
+      scope: pairingScopePresetString('standard'),
+    });
+    const asked = pairing.requestPairing({
+      requesterPosition: 'off-box',
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: 'Casey’s phone',
+      source: 'tailnet',
+      requester: { provider: 'tailscale-serve', login: 'casey@example.test' },
+    });
+    pairing.confirmRequest(
+      asked.requestId,
+      { kind: 'presented-credential' },
+      { principalId: member, kind: 'verified-ingress' },
+      { matchNumber: asked.matchNumber, mayDeny: true },
+    );
+    const { device } = pairing.exchange({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      requestId: asked.requestId,
+    });
+    if (scope === 'approval:full-access')
+      pairing.setDeviceScope(
+        device.id,
+        [...PAIRING_SCOPE_PRESETS.standard, PAIRING_SCOPE_APPROVAL_FULL_ACCESS],
+        { kind: 'presented-credential' },
+      );
+    expect(pairing.deviceOwner(device.id)).toMatchObject({ kind: 'person' });
+
+    // As the message arrives once a member may ask the agent: sent by their
+    // device. That they may not ask it yet is another rule's answer.
+    expect(
+      await station({
+        clientOrigin: {
+          ...UNKNOWN_CLIENT_ORIGIN,
+          actor: { kind: 'device', deviceId: device.id },
+        },
+      }),
+    ).toMatchObject(NORMAL);
+    await vi.waitFor(() => expect(marks().at(-1)).toBe('device'));
+  });
+
+  test('a connected Station never gets it, even with the right in its stored record', async () => {
+    const { f, station, marks } = await ownersChat();
+    const pairing = f.security.devicePairing;
+    const offer = pairing.createOffer({
+      endpoint: 'https://station.example.test',
+      kind: 'delegation',
+      scope: pairingScopePresetString('delegation'),
+    });
+    const asked = pairing.requestPairing({
+      requesterPosition: 'off-box',
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: 'Office Station',
+    });
+    pairing.confirmRequest(
+      asked.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: asked.matchNumber, mayDeny: true },
+    );
+    const { device } = pairing.exchange({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      requestId: asked.requestId,
+    });
+    expect(pairing.deviceOwner(device.id)).toEqual({ kind: 'station' });
+    // No route gives a Station this; an older or edited record can hold it.
+    const holds = vi
+      .spyOn(pairing, 'deviceHoldsScope')
+      .mockImplementation(() => true);
+    expect(pairing.deviceMayGiveFullAccess(device.id)).toBe(false);
+    expect(
+      await station({
+        clientOrigin: {
+          ...UNKNOWN_CLIENT_ORIGIN,
+          actor: { kind: 'device', deviceId: device.id },
+        },
+      }),
+    ).toMatchObject(NORMAL);
+    await vi.waitFor(() => expect(marks().at(-1)).toBe('device'));
+    holds.mockRestore();
+  });
+
+  test('a sender Station doesn’t know, and work nobody here sent, never get it', async () => {
+    const { station, marks } = await ownersChat();
+    expect(
+      await station({ clientOrigin: UNKNOWN_CLIENT_ORIGIN }),
+    ).toMatchObject(NORMAL);
+    // What follows such a turn by itself is still its sender's.
+    expect(await station()).toMatchObject(NORMAL);
+    expect(
+      await station({ ownerAttribution: UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION }),
+    ).toMatchObject(NORMAL);
+    await vi.waitFor(() =>
+      expect(marks()).toEqual([undefined, 'outside', 'outside', 'outside']),
+    );
+  });
+
+  test('an automation keeps the chat’s choice while whoever made it may make it', async () => {
+    const f = await fixture();
+    f.claude.completeTurns = true;
+    const laptop = f.pair('Laptop', true);
+    const chat = await f.request(
+      f.bearer(laptop.credential),
+      '/api/orchestration/chat',
+      {
+        message: 'go',
+        target: { environment: { kind: 'current' }, agent: 'claude-agent' },
+        setApprovalMode: 'never',
+        setApprovalModeBasedOn: null,
+      },
+    );
+    expect(chat.status, chat.text).toBe(200);
+    const { threadId } = f.claude.starts.at(-1)!;
+    const phone = f.pair('Phone');
+    f.security.devicePairing.setDeviceScope(phone.device.id, LIMITED, {
+      kind: 'presented-credential',
+    });
+    const automation = async () => {
+      await f.service.dispatch(
+        { type: 'sendTurn', input: { threadId, input: 'scheduled' } },
+        undefined,
+        { dispatchOrigin: 'automation' },
+      );
+      return f.claude.turns.at(-1);
+    };
+    // The last sender does not matter to it.
+    await f.request(
+      f.bearer(phone.credential),
+      `/api/orchestration/chat/${encodeURIComponent(chat.body.data.conversationId)}/continue`,
+      { message: 'next', environment: { kind: 'current' } },
+    );
+    expect(await automation()).toMatchObject(FULL);
+    // Stored without the reset a change of access makes.
+    f.security.devicePairing.setDeviceScope(laptop.device.id, LIMITED, {
+      kind: 'presented-credential',
+    });
+    expect((await automation())?.confinement).toBe('workspace');
+  });
+
+  test('a phone without the right cannot add to a turn that runs with full access; the owner can', async () => {
+    const { f, engine, phone, threadId, send } = await ownersChat();
+    engine.completeTurns = false;
+    engine.openTurns = true;
+    await send(f.operator.credential);
+    const turnId = `claude-turn-${engine.turns.length}`;
+    const origin = (deviceId?: string) => ({
+      ...UNKNOWN_CLIENT_ORIGIN,
+      actor: deviceId
+        ? ({ kind: 'device', deviceId } as const)
+        : ({ kind: 'operator' } as const),
+    });
+    const steer = (deviceId?: string) =>
+      f.service.dispatch(
+        { type: 'steerTurn', threadId, input: 'also this' },
+        { clientOrigin: origin(deviceId) },
+      );
+    await vi.waitFor(async () =>
+      expect(await steer()).toMatchObject({ outcome: 'steered' }),
+    );
+    expect(await steer(phone.device.id)).toEqual({
+      outcome: 'confinement-changed',
+      threadId,
+    });
+    expect(
+      f.service.canSteerAtPostToolBoundary(threadId, turnId, origin()),
+    ).toBe(true);
+    expect(
+      f.service.canSteerAtPostToolBoundary(
+        threadId,
+        turnId,
+        origin(phone.device.id),
+      ),
+    ).toBe(false);
+  });
+
+  test('a default of full access is what a confined starter gets, and the owner returns to it', async () => {
+    const { f, phone, send, threadId } = await ownersChat({
+      agents: { 'claude-agent': 'never' },
+    });
+    expect((await send(phone.credential)).turn).toMatchObject({
+      confinement: 'workspace',
+      modelOptions: { approvalMode: 'auto' },
+    });
+    expect((await send(f.operator.credential)).turn).toMatchObject(FULL);
+    expect(standing(f, threadId)).toBe('never');
+  });
+
+  test.each([
+    'less access',
+    'removal',
+    'pairing again with less',
+    'none',
+  ] as const)(
+    'Autopilot a device turned on ends with its right to: %s',
+    async (end) => {
+      const f = await fixture();
+      f.claude.completeTurns = true;
+      const laptop = f.pair('Laptop', true);
+      const pairing = f.security.devicePairing;
+      const makers = {
+        deviceOf: () => undefined,
+        record: () => undefined,
+        of: (grantId: string) => pairing.grantMaker(grantId)?.deviceId,
+        mayStill: (deviceId: string) =>
+          f.security.deviceHoldsFullAccess(deviceId),
+      };
+      const grant = {
+        id: 'autopilot-1',
+        scope: { kind: 'user' },
+        expiry: { kind: 'until-restart' },
+        createdAt: Date.now(),
+        expiresAt: null,
+        createdBy: 'operator',
+        ownerPrincipalId: LOCAL_OPERATOR_PRINCIPAL_ID,
+      } as const;
+      f.service.setAutopilotGrantResolver(() =>
+        grantEndedWithMaker(makers, grant.id) ? [] : [grant],
+      );
+      pairing.recordGrantMaker(grant.id, {
+        kind: 'autopilot',
+        deviceId: laptop.device.id,
+      });
+      const { conversationId } = await f.chat(
+        f.bearer(f.operator.credential),
+        'claude-agent',
+      );
+      expect(f.claude.starts.at(-1)?.modelOptions?.approvalMode).toBe('never');
+      expect(grantMakerView(makers, grant.id)).toEqual({
+        madeByDevice: { deviceId: laptop.device.id },
+      });
+
+      if (end === 'less access')
+        pairing.setDeviceScope(laptop.device.id, LIMITED, {
+          kind: 'presented-credential',
+        });
+      else if (end !== 'none')
+        pairing.revokeDevice(laptop.device.id, 'operator-credential');
+      const { threadId } = f.claude.starts.at(-1)!;
+      expect(f.service.isAutopilotActiveFor(threadId)).toBe(end === 'none');
+      expect(grantMakerView(makers, grant.id)).toEqual({
+        madeByDevice: { deviceId: laptop.device.id },
+        ...(end === 'none' ? {} : { endedWithMaker: true }),
+      });
+      expect(conversationId).toBeTruthy();
+    },
+  );
 });

@@ -21,7 +21,12 @@ describe('resolveClientOriginForRequest', () => {
 
     expect(resolveClientOriginForRequest(request)).toEqual({
       version: 1,
-      actor: { kind: 'device', deviceId: 'device-server-42' },
+      // A device without owner standing answers with a narrowed standing.
+      actor: {
+        kind: 'device',
+        deviceId: 'device-server-42',
+        standing: 'narrowed',
+      },
       reported: { version: 1, surface: 'mobile', build: '1.2.3' },
     });
   });

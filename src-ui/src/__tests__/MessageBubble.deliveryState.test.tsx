@@ -270,6 +270,31 @@ describe('MessageBubble delivery state', () => {
     expect(outbox.enqueue).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['chat-part-somebody-elses', false],
+    [undefined, true],
+  ])('not-sent with the code %s: Retry offered: %s', (code, offered) => {
+    const message = bubbleMessage({
+      deliveryNotice: {
+        clientTurnId: KEY,
+        text: TEXT,
+        description: 'Why it was not sent.',
+        diagnostic: '',
+        state: 'not-sent',
+        ...(code ? { code } : {}),
+      },
+    });
+    setChat({}, message);
+    const { bubble } = renderBubble(message);
+    expectLine(bubble, 'Not sent');
+    expect(within(bubble).getByText('Why it was not sent.')).toBeTruthy();
+    expect(within(bubble).getByRole('button', { name: 'Edit' })).toBeTruthy();
+    expect(
+      within(bubble).queryByRole('button', { name: 'Retry' }) !== null,
+    ).toBe(offered);
+    expect(within(bubble).queryByText('Details')).toBeNull();
+  });
+
   it('not-sent: Edit puts the text back in the composer and takes the unsent bubble out', async () => {
     setChat({
       input: '',

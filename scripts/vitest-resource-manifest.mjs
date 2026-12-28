@@ -453,6 +453,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'examples/repository-knowledge-graph/__tests__/repository-knowledge-graph.test.mjs',
   // Real MCP stdio child and a loopback Station session-read fixture.
   'examples/station-sessions-mcp/__tests__/server.process.test.mjs',
+  // Starts tiny loopback servers laid out like a finished macOS app, and the
+  // script that checks one, as short Node children.
+  'scripts/__tests__/packaged-server-start.test.ts',
+  // Lets PowerShell read the Windows app's scenes where it is installed.
+  'scripts/__tests__/desktop-scenes-windows.test.ts',
   // Runs the real portable-archive smoke against a fake archive whose start fails.
   'scripts/__tests__/portable-smoke-diagnostics.test.ts',
   // Copies the tracked tree and runs the repo-governance lane CLI twice (clean and violating).
@@ -509,6 +514,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #4521: boots the source Station with every capability switch off and
   // drives its routes over HTTP; private homes, ephemeral ports.
   'src-server/__tests__/managed-capability-switches.process.test.ts',
+  // Boots the source Station with a stand-in for the address of Amazon's
+  // machines and notes who asks it; private home, ephemeral ports.
+  'src-server/__tests__/no-unasked-aws-lookup.process.test.ts',
   // #4519: boots the source Station under a local-only managed policy with a
   // stand-in Tailscale CLI in a private temp dir; private homes.
   'src-server/__tests__/managed-remote-clients.process.test.ts',
@@ -1191,10 +1199,14 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/connections/__tests__/sign-in-program.process.test.ts',
   // Runs GitHub's sign-in with a pretend tool as one short-lived Node child.
   'src-server/services/projects/__tests__/github-sign-in.process.test.ts',
+  // Runs a short-lived Node stand-in for each Tailscale invocation.
+  'src-server/services/connections/__tests__/tailscale-login.process.test.ts',
   // #2787: drives the bounded-capture helper against real single-shot
   // children, one of which writes 64 MiB to prove the rejection path. It
   // imports no child_process itself; the helper under test does.
   'scripts/__tests__/bounded-capture.test.ts',
+  // A child ignores SIGTERM to prove the test command deadlines.
+  'scripts/__tests__/test-process.test.ts',
   // station#2822: shells out to the packaging dry-run and the publish
   // boundary script, so it spawns children like its install-script sibling.
   'scripts/__tests__/ecosystem-manifest.test.ts',
@@ -1887,6 +1899,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/cli/src/__tests__/windows-process-identity.process.test.ts',
   // The same, for Station's permission program under foreign module paths.
   'packages/shared/src/__tests__/windows-powershell-modules.process.test.ts',
+  // Real programs that leave another process holding git's output.
+  'packages/shared/src/__tests__/git-held-output.process.test.ts',
   // On Windows, starts a short program through the npm launcher reader.
   'src-server/providers/auth/__tests__/windows-cli-invocation.process.test.ts',
   // Real git on temporary folders, and processes that are ended hard.

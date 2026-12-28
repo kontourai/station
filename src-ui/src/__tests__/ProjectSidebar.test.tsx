@@ -17,6 +17,7 @@ import type {
 } from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { useAttentionQuery } from '@kontourai/station-sdk';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   onlineManager,
   QueryClient,
@@ -33,6 +34,10 @@ import {
 } from '@testing-library/react';
 import { createContext, type ReactElement, useContext, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  phoneObservation,
+  waitingDeviceReply,
+} from '../../../tests/helpers/waiting-device';
 import { openChatsStore } from '../contexts/open-chats-store';
 
 // `RegionModelProvider` wraps the whole application, so `useShowSurface`
@@ -817,6 +822,53 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
     resetState();
     projectsRead.confirmedEmpty = true;
     renderSidebar(<ProjectSidebar />);
+    expect(
+      document.querySelector('.sidebar__body .empty')?.textContent,
+    ).toContain('No projects yet');
+  });
+
+  test('a device awaiting confirmation holds its row until the explanation loads', async () => {
+    resetState();
+    presentation.pathname = '/chats';
+    const { status, body } = waitingDeviceReply;
+    projectsRead.error = new StationHttpError(status, body.error, body);
+    projectsRead.errorUpdatedAt = 1;
+    const observed = (principalId?: string) => (
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'sidebar-owner-test',
+          observation: phoneObservation(principalId),
+        }}
+      >
+        <ProjectSidebar />
+      </AuthorityPersistenceContext.Provider>
+    );
+    const { rerender } = renderSidebar(observed());
+    const frame = document.querySelector(
+      '.sidebar__body .sidebar__waiting-device',
+    );
+    expect(frame?.textContent).toBe('');
+    expect(screen.queryByText('No projects yet')).toBeNull();
+    await waitFor(() => {
+      expect(frame?.querySelector('.empty')?.textContent).toContain(
+        'This device isn’t set up as yours yet',
+      );
+    });
+    // And what helps, in plain words.
+    expect(frame?.textContent).toContain(
+      'If this is your Station, confirm it on the computer Station runs on, in Manage Station › Devices with access.',
+    );
+    expect(screen.queryByRole('button', { name: 'New Project' })).toBeNull();
+    expect(screen.queryByText("Couldn't load projects")).toBeNull();
+    projectsRead.error = null;
+    projectsRead.confirmedEmpty = true;
+    rerender(observed());
+    expect(screen.queryByText('No projects yet')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New Project' })).toBeNull();
+    // A person with no Projects yet, or the operator, reads the usual row.
+    rerender(observed('human:tailscale-serve:bob@example.test'));
+    expect(screen.queryByRole('button', { name: 'New Project' })).toBeNull();
     expect(
       document.querySelector('.sidebar__body .empty')?.textContent,
     ).toContain('No projects yet');

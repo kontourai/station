@@ -29,6 +29,7 @@ type LocalUiIdentityTargetSource = () => LocalUiIdentityTarget | undefined;
 
 export type LocalUiAccessNotice =
   | string
+  | Response
   | { kind: 'removed' }
   | { kind: 'launcher-refused'; status: number };
 
@@ -222,17 +223,35 @@ async function readLocalUiIdentity(
     if (await couldNotCheckSignIn(response)) {
       return { kind: 'host-unavailable' };
     }
-    // Only the account session ended. Pairing again would not help, so open the
-    // workspace, which stays covered (`AccessDoubtGate`) and leads to sign-in.
-    // Its own reads are refused the same way, so it has nothing to show.
-    const accountEnded =
+    if (response.ok) return { kind: 'authenticated' };
+    if (
       !target &&
-      response.headers.get(ACCOUNT_AUTHENTICATION_FAILURE_HEADER) === 'account';
-    return response.ok || accountEnded
-      ? { kind: 'authenticated' }
-      : response.status === 401
-        ? { kind: 'access-required', refused: true }
-        : { kind: 'access-required' };
+      response.headers.get(ACCOUNT_AUTHENTICATION_FAILURE_HEADER) === 'account'
+    ) {
+      // The browser is still approved. If Station says signing out helps,
+      // let the connect screen offer it without clearing this browser's data.
+      if (response.status === 401 || response.status === 403) {
+        const body = await response
+          .clone()
+          .json()
+          .catch((error) => {
+            if (error instanceof SyntaxError) return undefined;
+            throw error;
+          });
+        if (
+          body?.details?.accountSignOutHelps === true ||
+          body?.details?.connectedForSomeoneElse === true
+        )
+          return { kind: 'access-required', notice: response };
+      }
+      // Otherwise the covered workspace leads back to sign-in.
+      return { kind: 'authenticated' };
+    }
+    return {
+      kind: 'access-required',
+      notice: response,
+      ...(response.status === 401 ? { refused: true as const } : {}),
+    };
   } catch {
     // #1654: a thrown fetch used to share one outcome — and one message — with a
     // REFUSED launcher token, so being offline, or having no route to the host,

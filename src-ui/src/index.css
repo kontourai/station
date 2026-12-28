@@ -1179,6 +1179,17 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
   border-top: 1px solid var(--border-primary);
 }
 
+.station-dialog__footer > .station-dialog__actions {
+  width: var(--st-narrow-width, auto);
+  flex-direction: var(--st-narrow-action-direction, row);
+  align-items: stretch;
+  gap: inherit;
+}
+
+.station-dialog__actions > :is(.button--primary, .button--danger) {
+  order: var(--st-narrow-primary-order, 0);
+}
+
 /* Suspense fallback for the lazily chunked SessionModelPicker component
    (station#1825 item 2): this renders exactly while that chunk — and its
    co-located CSS in SessionModelPicker.css — is still being fetched, so
@@ -4976,7 +4987,17 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
        colour. The appearance's own sheet sets the share (visual-css.ts);
        with no scene there is none. */
     --station-page-veil: var(--station-page-veil-share, 0%);
-    --station-page-layer: none;
+    /* What stands behind the scroller here: only the room a computer's scroll
+       bar takes beside the page (a phone's takes none), with the page's veil
+       and the content's own soft end. It ends with the scroller, because the
+       page area goes on under the collapsed chat bar. */
+    --station-page-from: max(
+      anchor(--station-outlet right, 100%),
+      anchor(--station-frame right, 0px)
+    );
+    --station-page-floor: max(0px, anchor(--station-scroller bottom, 0px));
+    --station-page-fade: var(--k-space-6);
+    --station-page-inset: var(--k-space-6);
   }
 
   .app--with-sidebar {
@@ -5109,6 +5130,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     min-height: 44px;
   }
 
+  .responsive-surface-actions > .station-dialog__actions > button,
   .responsive-surface-actions > :is(button, a, .button, [role="button"]) {
     min-width: 44px;
     min-height: 44px;
@@ -5191,10 +5213,21 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
        4px the clip margin lends to the focus ring. */
     row-gap: 8px;
     flex: 1 1 0;
-    min-width: 22px;
+    /* The logo keeps its place before the page's name. Only in the narrowest
+       windows may it go, whole like the wordmark, where "Offline" and a full
+       Inbox badge would push the last button off the screen. */
+    min-width: clamp(0px, calc((100vw - 319px) * 999), 22px);
     max-width: max-content;
     height: 22px;
     overflow: hidden;
+  }
+  /* Starts the line, so that the logo can wrap out of it. */
+  .app-toolbar__lockup::before {
+    content: "";
+    flex: none;
+    width: 0;
+    height: 22px;
+    margin-inline-end: -10px;
   }
 
   /* Where supported, clip with a margin so the 2px + 2px focus ring of the home
@@ -7182,6 +7215,12 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   .app-toolbar.app-toolbar,
   .app-toolbar .app-toolbar__actions {
     gap: 2px;
+  }
+  /* The name keeps 6px to the logo; without a name there is no room to keep. */
+  .app-toolbar
+    :is(.app-toolbar__breadcrumb--pane, .app-toolbar__breadcrumb--project)
+    > :is(.app-toolbar__breadcrumb-link, .app-toolbar__breadcrumb-current) {
+    margin-inline-start: clamp(0px, calc((100% - 3em) * 999), 4px);
   }
 
   .chat-dock__mobile-header {

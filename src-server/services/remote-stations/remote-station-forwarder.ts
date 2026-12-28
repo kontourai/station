@@ -28,6 +28,7 @@
 import { createHash } from 'node:crypto';
 import {
   type PeerStationReadiness,
+  STATION_PRINCIPAL_KINDS_HEADER,
   stationReadinessReason,
 } from '@kontourai/station-contracts/environment-security';
 import { errorMessage } from '../../utils/error-message.js';
@@ -523,6 +524,8 @@ export function createRemoteStationForwarder(
         assertCurrent(peer);
         return `Bearer ${peer.credential}`;
       },
+      // RD-10: this Station reads its own `station:` principal in answers.
+      [STATION_PRINCIPAL_KINDS_HEADER]: 'station',
     });
 
   const connectSsh = async (

@@ -21,10 +21,11 @@
  * the answer is its to do: the reinstall it would lead to is person-only
  * (`personOnly`), and each read walks folders on the host.
  */
+
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
-import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
+import { isOperatorWithStanding } from '../../security/narrowed-operator-device.js';
 import type { PackageMcpAdmissionJournal } from '../../services/plugins/package-mcp-admission.js';
 import {
   observeLocalPluginSourceStatuses,
@@ -33,7 +34,10 @@ import {
 } from '../../services/plugins/plugin-local-source-status.js';
 import type { Logger } from '../../utils/logger.js';
 import { errorMessage } from '../schemas/schemas.js';
-import { isInternalControlCaller } from './plugin-person-approval.js';
+import {
+  holdsPluginChangeScope,
+  isInternalControlCaller,
+} from './plugin-person-approval.js';
 
 interface PluginSourceStatusRouteDeps {
   projectHomeDir: string;
@@ -50,9 +54,11 @@ interface PluginSourceStatusRouteDeps {
 const NOT_FOUND = { success: false, error: 'Not found' } as const;
 
 function isOperatorPerson(deps: PluginSourceStatusRouteDeps, c: Context) {
-  if (isInternalControlCaller(c.req.raw)) return false;
+  if (isInternalControlCaller(c.req.raw) || !holdsPluginChangeScope(c))
+    return false;
   try {
-    return deps.resolvePrincipal(c).id === LOCAL_OPERATOR_PRINCIPAL_ID;
+    // RD-1: the operator acting with the operator's standing.
+    return isOperatorWithStanding(c.req.raw, deps.resolvePrincipal(c).id);
   } catch {
     return false;
   }

@@ -47,6 +47,7 @@ import { hasPrincipalNotificationAudience } from '@kontourai/station-shared/noti
 import { type Context, Hono } from 'hono';
 import type { SSEStreamingApi } from 'hono/streaming';
 import { SSE_KEEPALIVE_INTERVAL_MS } from '../../constants.js';
+import { personStreamCarries } from '../../security/person-stream-audience.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { ClientConnectionLease } from '../../services/ssh/client-connection-presence.js';
 import { sseOps } from '../../telemetry/metrics.js';
@@ -63,6 +64,13 @@ export interface EventRouteDeps {
   logger: any;
   /** Request-scoped authority supplied by hosted runtime composition. */
   readAuthorityForRequest?: (request: Request) => SessionReadAuthority;
+  /**
+   * Authority model v2 (RD-7): whether this stream is a person's held to
+   * Project roles, on a personal Station. Such a stream gets a notification
+   * only when it names a Session the person may read, and never the
+   * operator's approval or navigation frames.
+   */
+  heldToProjects?: (request: Request) => Promise<boolean> | boolean;
   /**
    * Classifies a notification frame through notification/session authority.
    * It receives the full frame because update/dismiss frames may carry only
@@ -118,6 +126,13 @@ export interface EventRouteDeps {
     request: Request,
   ) => ClientConnectionLease | undefined;
   isPairedDeviceConnectionCurrent?: (request: Request) => boolean;
+  /** Fixes who the stream answers to as it opens; see `isPairedDeviceConnectionCurrent`. */
+  pinRequestAsker?: (request: Request) => void;
+  /**
+   * Waits out "cannot tell" (a sign-in being asked again) before a frame:
+   * true to deliver, false to end the stream. Absent: never waits.
+   */
+  whenRequestDecided?: (request: Request) => Promise<boolean>;
   writeSse?: (
     stream: any,
     frame: { event: string; data: string },
@@ -138,6 +153,7 @@ export function createEventStreamProducer({
   getACPStatus,
   logger,
   readAuthorityForRequest,
+  heldToProjects,
   canReadNotificationEvent,
   canReadApprovalEvent,
   canReadAnswerAssessmentEvent,
@@ -146,6 +162,8 @@ export function createEventStreamProducer({
   canReadPluginDraftEvent,
   connectClientSession,
   isPairedDeviceConnectionCurrent,
+  pinRequestAsker,
+  whenRequestDecided,
   writeSse,
 }: EventRouteDeps) {
   const serialized = new WeakMap<object, string>();
@@ -179,8 +197,14 @@ export function createEventStreamProducer({
       once: true,
     });
     if (stream.aborted || c.req.raw.signal.aborted) return;
+    // Before anything is decided for this stream: who it is, its standing.
+    pinRequestAsker?.(c.req.raw);
     const writeFrame = async (frame: { event: string; data: string }) => {
-      if (isPairedDeviceConnectionCurrent?.(c.req.raw) === false) {
+      if (
+        isPairedDeviceConnectionCurrent?.(c.req.raw) === false ||
+        (whenRequestDecided !== undefined &&
+          !(await whenRequestDecided(c.req.raw)))
+      ) {
         if (!authorizationSettled) {
           authorizationSettled = true;
           clientLease?.release();
@@ -198,6 +222,16 @@ export function createEventStreamProducer({
       }
     };
     const authority = authorityOverride ?? readAuthorityForRequest?.(c.req.raw);
+    // Decided once per stream; a check that fails holds the stream as a
+    // person's (fail closed).
+    const heldPerson: Promise<boolean> = heldToProjects
+      ? Promise.resolve()
+          .then(() => heldToProjects(c.req.raw))
+          .then(
+            (held) => held === true,
+            () => true,
+          )
+      : Promise.resolve(false);
     sseOps.add(1, { op: 'connect' });
     type BroadcastEvent = Parameters<Parameters<EventBus['subscribe']>[0]>[0];
     const pendingEvents: Array<{
@@ -259,6 +293,7 @@ export function createEventStreamProducer({
         // Do not serialize an unsupported scoped channel, even for buffering.
         if (
           SERVER_EVENT_BROADCAST_SAFETY[evt.event] !== 'broadcast' &&
+          SERVER_EVENT_BROADCAST_SAFETY[evt.event] !== 'operator' &&
           !isPluginIdentityEvent(evt.event) &&
           !isPluginDraftEvent(evt.event) &&
           !isNotificationEvent(evt.event) &&
@@ -287,7 +322,21 @@ export function createEventStreamProducer({
       }
     };
     const canRelay = async (evt: BroadcastEvent): Promise<boolean> => {
+      if (await heldPerson) {
+        // RD-7: navigation drives the owner's own tabs; never a person's.
+        if (isUiNavigateEvent(evt.event)) return false;
+        // RD-7: approvals and notifications reach the operator's stream
+        // alone; a record's own audience (`mayReceiveRecord`) can widen this
+        // later, in this one place.
+        if (isApprovalEvent(evt.event) || isNotificationEvent(evt.event))
+          return false;
+        // A person's stream carries only the kinds on the written list; each
+        // still passes its own filter below, and any other kind is dropped.
+        if (!personStreamCarries('events', evt.event)) return false;
+      }
       if (SERVER_EVENT_BROADCAST_SAFETY[evt.event] === 'broadcast') return true;
+      // The owner's own facts: a person's stream dropped them above.
+      if (SERVER_EVENT_BROADCAST_SAFETY[evt.event] === 'operator') return true;
       if (isPluginIdentityEvent(evt.event))
         return canReadPluginEvent?.(evt.event, evt.data, c) === true;
       if (isPluginDraftEvent(evt.event)) {
@@ -340,7 +389,11 @@ export function createEventStreamProducer({
       unsub = eventBus.subscribe(enqueue);
 
       // Replay current ACP state so clients that connect after startup get the truth
-      const acpStatus = getACPStatus();
+      // The owner's engine connections are the owner's (RD-7): a person's
+      // stream gets the same frame naming none.
+      const acpStatus = (await heldPerson)
+        ? { connected: false, connections: [] }
+        : getACPStatus();
       await writeFrame({
         event: SERVER_EVENTS.ACP_STATUS,
         data: JSON.stringify(acpStatus),
@@ -403,6 +456,7 @@ export function isApprovalEvent(event: string): boolean {
 }
 
 /** The plugin-draft revision channel (epic #2323 S3), gated by Project read. */
+
 function isPluginDraftEvent(event: string): boolean {
   return event === SERVER_EVENTS.PLUGIN_DRAFTS_REBUILT;
 }
@@ -477,8 +531,9 @@ function canRelayNotificationEvent(
     | undefined,
 ): boolean {
   if (hasPrincipalNotificationAudience(data)) return false;
-  // Personal mode retains the existing broadcast contract. In hosted mode a
-  // missing filter cannot become a notification-id/content disclosure.
+  // Personal mode retains the existing broadcast contract (a person's stream
+  // never reaches here; see `canRelay`). In hosted mode a missing filter
+  // cannot become a notification-id/content disclosure.
   if (!authority) return canReadNotificationEvent === undefined;
   if (!isHostedSessionReadAuthority(authority)) return true;
   if (!authority.tenantExecutionContext) return false;

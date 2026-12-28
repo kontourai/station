@@ -7,11 +7,8 @@ import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 /**
- * The inbox row ⋯ menu is the only way to act on a row, so it must work from
- * the keyboard: Tab to it, Enter opens it with the first item focused,
- * ArrowDown moves, Escape closes only the menu and puts focus back on ⋯. In
- * the dock, the row's metadata card opens on focus and listens for Escape in
- * its own capture phase; the menu must still take Escape first.
+ * The dock's metadata card opens on focus and listens for Escape in its own
+ * capture phase. The row menu must still take Escape first.
  */
 const fixture = `
   import React from 'react';
@@ -94,21 +91,29 @@ test('the row menu works from the keyboard in the dock and on the inbox page', a
       .map((path) => resolveCssImports(resolve(path)))
       .join('\n');
     await page.addStyleTag({ content: css });
+    const row = page.getByRole('button', { name: /^Review the inbox/ });
+    const resting = await row.evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    );
+    await row.press('Shift+F10');
+    const commands = page.getByRole('menu').getByRole('menuitem');
+    await expectBrowser(commands.first()).toBeFocused();
+    await expectBrowser(row).not.toHaveCSS('background-color', resting);
+    await page.keyboard.press('Escape');
+    await expectBrowser(row).toBeFocused();
+
+    const dockTrigger = page.getByRole('button', {
+      name: 'Actions for Review the inbox',
+    });
     for (const [where, trigger] of [
-      [
-        'dock, first row',
-        page.getByRole('button', { name: 'Actions for Review the inbox' }),
-      ],
+      ['dock, first row', dockTrigger],
       [
         'dock, second row',
         page.getByRole('button', {
           name: 'Actions for Plan the next release',
         }),
       ],
-      [
-        'dock, first row again',
-        page.getByRole('button', { name: 'Actions for Review the inbox' }),
-      ],
+      ['dock, first row again', dockTrigger],
       [
         'inbox page',
         page
@@ -131,11 +136,17 @@ test('the row menu works from the keyboard in the dock and on the inbox page', a
       );
       const items = menu.getByRole('menuitem');
       await expectBrowser(items.first()).toBeFocused();
+      if (trigger === dockTrigger) {
+        await expectBrowser(row).not.toHaveCSS('background-color', resting);
+      } else {
+        await expectBrowser(row).toHaveCSS('background-color', resting);
+      }
       await page.keyboard.press('ArrowDown');
       await expectBrowser(items.nth(1)).toBeFocused();
       await page.keyboard.press('Escape');
       await expectBrowser(menu).toHaveCount(0);
       await expectBrowser(trigger).toBeFocused();
+      await expectBrowser(row).toHaveCSS('background-color', resting);
     }
     // Escape closed the menus only: nothing around them saw it.
     expect(await page.evaluate(() => Reflect.get(window, 'closedDock'))).toBe(
@@ -144,9 +155,6 @@ test('the row menu works from the keyboard in the dock and on the inbox page', a
     // An open menu does not own Escape pressed elsewhere: a dialog that has
     // focus while a row menu is still open gets its own Escape, and keeps
     // focus.
-    const dockTrigger = page.getByRole('button', {
-      name: 'Actions for Review the inbox',
-    });
     await dockTrigger.focus();
     await page.keyboard.press('Enter');
     await expectBrowser(page.getByRole('menu')).toBeVisible();

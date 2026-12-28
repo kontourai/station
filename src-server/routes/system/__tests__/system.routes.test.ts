@@ -44,6 +44,9 @@ vi.mock('../../../telemetry/metrics.js', () => ({
   systemOps: { add: vi.fn() },
   adapterReadiness: { add: vi.fn() },
 }));
+vi.mock('../../../providers/llm/aws-traces.js', () => ({
+  hasLocalAwsCredentials: vi.fn().mockResolvedValue(true),
+}));
 vi.mock('../../../providers/llm/bedrock.js', () => ({
   checkBedrockCredentials: vi.fn().mockResolvedValue(true),
 }));
@@ -70,6 +73,9 @@ const {
 } = await import('../system-status-routes.js');
 const { buildCliRuntimePrerequisites } = await import(
   '../../../providers/auth/cli-auth.js'
+);
+const { hasLocalAwsCredentials } = await import(
+  '../../../providers/llm/aws-traces.js'
 );
 const { checkBedrockCredentials } = await import(
   '../../../providers/llm/bedrock.js'
@@ -977,6 +983,34 @@ describe('System Routes', () => {
     }
   });
 
+  test('GET /status asks for AWS credentials only for an enabled Bedrock connection', async () => {
+    const status = (connections: unknown[]) =>
+      waitForStatusDiscovery(
+        createSystemRoutes(
+          {
+            ...createMockDeps(),
+            listProviderConnections: () => connections,
+          } as any,
+          mockLogger,
+        ),
+      );
+    const bedrock = { id: 'aws', type: 'bedrock', capabilities: ['llm'] };
+    vi.mocked(checkBedrockCredentials).mockClear();
+
+    const offered = await status([{ ...bedrock, enabled: false }]);
+    expect(checkBedrockCredentials).not.toHaveBeenCalled();
+    // A local trace is an offer to add Bedrock, never a working runtime.
+    expect(offered.providers.detected.bedrock).toBe(true);
+    expect(offered.capabilities.runtime.ready).toBe(false);
+
+    const added = await status([{ ...bedrock, enabled: true }]);
+    expect(checkBedrockCredentials).toHaveBeenCalledOnce();
+    expect(added.capabilities.runtime).toMatchObject({
+      ready: true,
+      source: 'bedrock-detected',
+    });
+  });
+
   test('GET /status returns readiness check', async () => {
     const app = createSystemRoutes(createMockDeps() as any, mockLogger);
     const body = await waitForStatusDiscovery(app);
@@ -1117,7 +1151,7 @@ describe('System Routes', () => {
   // render "Check failed" on a connection and, directly above it, recommend
   // the same connection as chat-capable.
   test('GET /status does not recommend a connection whose check was refused', async () => {
-    vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+    vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
     const app = createSystemRoutes(
       {
         ...createMockDeps(),
@@ -1153,7 +1187,7 @@ describe('System Routes', () => {
   // opinion at all; the existential question is then all there is, and a
   // healthy sibling legitimately answers it.
   test('GET /status recommends an unrefused sibling when no resolver is wired', async () => {
-    vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+    vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
     const app = createSystemRoutes(
       {
         ...createMockDeps(),
@@ -1197,7 +1231,7 @@ describe('System Routes', () => {
   // direction: if the default agent RESOLVES the refused connection, a
   // healthy sibling is not its binding and cannot make managed chat ready.
   test('GET /status is not ready when the resolved binding is the refused connection', async () => {
-    vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+    vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
     const app = createSystemRoutes(
       {
         ...createMockDeps(),
@@ -1240,7 +1274,7 @@ describe('System Routes', () => {
   });
 
   test('GET /status attributes readiness to the resolved binding, not the first unrefused row', async () => {
-    vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+    vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
     const app = createSystemRoutes(
       {
         ...createMockDeps(),
@@ -1290,7 +1324,7 @@ describe('System Routes', () => {
    * directions.
    */
   test('GET /status does not report chat ready from a passed check alone', async () => {
-    vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+    vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
     const app = createSystemRoutes(
       {
         ...createMockDeps(),
@@ -1327,7 +1361,7 @@ describe('System Routes', () => {
   });
 
   test('GET /status reports chat ready once the engine bound the catalogue-less connection', async () => {
-    vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+    vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
     const app = createSystemRoutes(
       {
         ...createMockDeps(),
@@ -1367,7 +1401,7 @@ describe('System Routes', () => {
   // `ambiguous` was read as "no opinion" and the existential fallback then
   // recommended a sibling the default agent could never resolve to.
   test('GET /status is not ready, and names no sibling, when the binding is ambiguous', async () => {
-    vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+    vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
     const app = createSystemRoutes(
       {
         ...createMockDeps(),
@@ -1407,7 +1441,7 @@ describe('System Routes', () => {
   });
 
   test('GET /status is not ready when the declared default connection is gone', async () => {
-    vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+    vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
     const app = createSystemRoutes(
       {
         ...createMockDeps(),
@@ -1440,7 +1474,7 @@ describe('System Routes', () => {
   });
 
   test('GET /status does not claim managed chat ready without an active default agent', async () => {
-    vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+    vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
     const app = createSystemRoutes(
       {
         ...createMockDeps(),
@@ -1464,7 +1498,7 @@ describe('System Routes', () => {
   });
 
   test('GET /status stays not ready when only non-llm providers are configured', async () => {
-    vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+    vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
 
     const app = createSystemRoutes(
       {
@@ -1501,7 +1535,7 @@ describe('System Routes', () => {
   });
 
   test('GET /status reports configured-no-chat when an llm provider exists but is disabled', async () => {
-    vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+    vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
 
     const app = createSystemRoutes(
       {
@@ -1545,7 +1579,7 @@ describe('System Routes', () => {
     const findInstalledTestBinary = (command: string) => `/test/bin/${command}`;
 
     test('ready when an ACP engine is connected, with no provider at all', async () => {
-      vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+      vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
       const app = createSystemRoutes(
         {
           ...createMockDeps(),
@@ -1568,7 +1602,7 @@ describe('System Routes', () => {
     });
 
     test('ready when a Claude-Code-shaped external engine is CLI-resolvable AND authenticated', async () => {
-      vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+      vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
       vi.mocked(getProviderAdapters).mockReturnValue([
         fakeExternalEngineAdapter({
           provider: 'claude',
@@ -1598,7 +1632,7 @@ describe('System Routes', () => {
     });
 
     test('reports a detected native engine without a saved connection as not connected', async () => {
-      vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+      vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
       const adapter = fakeExternalEngineAdapter({
         provider: 'claude',
         engineId: 'claude',
@@ -1635,7 +1669,7 @@ describe('System Routes', () => {
     });
 
     test('ready when a Codex-shaped external engine is CLI-resolvable AND authenticated', async () => {
-      vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+      vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
       vi.mocked(getProviderAdapters).mockReturnValueOnce([
         fakeExternalEngineAdapter({
           provider: 'codex',
@@ -1655,7 +1689,7 @@ describe('System Routes', () => {
     });
 
     test('does not assert detection for a ready adapter with no CLI observation', async () => {
-      vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+      vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
       vi.mocked(getProviderAdapters).mockReturnValueOnce([
         fakeExternalEngineAdapter({
           provider: 'codex',
@@ -1679,7 +1713,7 @@ describe('System Routes', () => {
     // archive#1194: the two regressions this slice fixes, both reproduced
     // from a real machine before the change (see the issue's payload dump).
     test('chat is ready via a ready engine alone — no provider, no default agent', async () => {
-      vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+      vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
       vi.mocked(getProviderAdapters).mockReturnValueOnce([
         fakeExternalEngineAdapter({
           provider: 'claude',
@@ -1705,7 +1739,7 @@ describe('System Routes', () => {
       // `configured-no-chat` first) while Claude Code was ready and authed.
       // The user was told "No chat-capable connection is enabled" and sent to
       // Connections to fix a model they did not need.
-      vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+      vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
       vi.mocked(getProviderAdapters).mockReturnValueOnce([
         fakeExternalEngineAdapter({
           provider: 'claude',
@@ -1745,7 +1779,7 @@ describe('System Routes', () => {
     // case produced chat.ready:true with nothing behind it — the same
     // one-payload-two-answers defect this slice removes, one layer down.
     test('a DISABLED engine connection is not chat-ready, matching what agent manufacture does', async () => {
-      vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+      vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
       vi.mocked(getProviderAdapters).mockReturnValueOnce([
         fakeExternalEngineAdapter({
           provider: 'claude',
@@ -1839,7 +1873,7 @@ describe('System Routes', () => {
       // "Couldn't look" is not "not disabled". An engine we cannot verify must
       // not prop up a chat-readiness claim — the same rule the
       // getPrerequisites guard applies to an unverifiable adapter.
-      vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+      vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
       vi.mocked(getProviderAdapters).mockReturnValue([
         fakeExternalEngineAdapter({
           provider: 'claude',
@@ -1864,7 +1898,7 @@ describe('System Routes', () => {
     });
 
     test('NOT ready when an external engine CLI is installed but not authenticated', async () => {
-      vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+      vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
       vi.mocked(getProviderAdapters).mockReturnValueOnce([
         fakeExternalEngineAdapter({
           provider: 'codex',
@@ -1892,7 +1926,7 @@ describe('System Routes', () => {
     });
 
     test('reports an errored auth prerequisite as cannot_verify, not sign-in required', async () => {
-      vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+      vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
       vi.mocked(getProviderAdapters).mockReturnValueOnce([
         fakeExternalEngineAdapter({
           provider: 'codex',
@@ -1948,7 +1982,7 @@ describe('System Routes', () => {
     });
 
     test('prefers a completed CLI error over sign_in_required when an engine has both', async () => {
-      vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+      vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
       vi.mocked(getProviderAdapters).mockReturnValueOnce([
         fakeExternalEngineAdapter({
           provider: 'codex',
@@ -2185,7 +2219,7 @@ describe('System Routes', () => {
     });
 
     test('does not assert detection for a disabled engine whose CLI is absent', async () => {
-      vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+      vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
       vi.mocked(getProviderAdapters).mockReturnValueOnce([
         fakeExternalEngineAdapter({
           provider: 'claude',
@@ -2396,7 +2430,7 @@ describe('System Routes', () => {
     // wired one up must fail closed (NOT ready) rather than reading as
     // "ready" from an empty-but-unverified prerequisite list.
     test('uses the adapter engine identity instead of the provider identity mismatch', async () => {
-      vi.mocked(checkBedrockCredentials).mockResolvedValueOnce(false);
+      vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
       vi.mocked(getProviderAdapters).mockReturnValue([
         fakeExternalEngineAdapter({
           // Use a provider whose published capability matrix can deliver

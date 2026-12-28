@@ -15,12 +15,16 @@ import type {
   startTurnNotificationReads,
   TurnNotificationReader,
 } from './orchestration/turnNotificationReads';
+import { useIsStationMember } from './useStationPolicyReadOnly';
 
 /** Share the OS-alert query, but load the reader only for a turn or an opened alert. */
 export function useTurnNotificationReads(): void {
-  const { data } = useNotificationsQuery({
-    status: LIVE_NOTIFICATION_STATUSES,
-  });
+  // RD-7: the Station's notification feed is the owner's.
+  const member = useIsStationMember();
+  const { data } = useNotificationsQuery(
+    { status: LIVE_NOTIFICATION_STATUSES },
+    { enabled: !member },
+  );
   const scope = useHostRequestAuthorityScope();
   const currentScope = useRef(scope);
   currentScope.current = scope;

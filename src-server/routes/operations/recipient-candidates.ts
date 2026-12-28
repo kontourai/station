@@ -7,7 +7,11 @@ import {
   type PrivateUsageTarget,
 } from '../../analytics/private-usage-client.js';
 import { recipientCandidateInput } from '../../analytics/recipient-candidate.js';
-import { recipientSourceReadInput } from '../../analytics/recipient-source-read.js';
+import {
+  RECIPIENT_SOURCE_PRIVATE_ADDRESS_REASON,
+  RecipientSourceAddressRefused,
+  recipientSourceReadInput,
+} from '../../analytics/recipient-source-read.js';
 import {
   RecipientCandidateRejected,
   type RecipientStore,
@@ -65,6 +69,16 @@ export function createRecipientCandidateRoutes(deps: {
     await next();
   });
   app.onError((error, c) => {
+    if (error instanceof RecipientSourceAddressRefused)
+      return c.json(
+        {
+          error: {
+            code: error.code,
+            message: RECIPIENT_SOURCE_PRIVATE_ADDRESS_REASON,
+          },
+        },
+        error.status,
+      );
     if (
       error instanceof PrivateUsageClientRejected ||
       error instanceof RecipientCandidateRejected ||

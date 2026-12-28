@@ -16,6 +16,7 @@ export type ProjectStartDefaults = {
   engineLabel?: string;
   externalEngine: boolean;
   modelLabel?: string;
+  models?: Selection['defaultSelection']['effectiveModel']['selectableModels'];
   providerLabel?: string;
   engineConnectionId?: string;
   approvals: Pick<
@@ -48,6 +49,7 @@ export function describeProjectChatDefault(
   return {
     agent,
     engineLabel: connection?.name,
+    models: model.selectableModels,
     modelLabel: model.id ? model.label : undefined,
     providerLabel: providerId
       ? selection.modelConnections.find(({ id }) => id === providerId)?.name

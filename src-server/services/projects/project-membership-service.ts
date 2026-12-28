@@ -10,6 +10,7 @@ import type {
 import {
   FileStorageConflictError,
   FileStorageNotFoundError,
+  ProjectNotFoundError,
 } from '../../domain/project-file-transactions.js';
 import { parseProjectPortableIdentity } from '../../domain/project-identity-record.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
@@ -267,7 +268,12 @@ export class ProjectMembershipService {
         });
         admitted.push(scope);
       } catch (error) {
-        if (!(error instanceof ProjectMembershipRefusal)) throw error;
+        // A Project deleted just now can still have its members on record.
+        if (
+          !(error instanceof ProjectMembershipRefusal) &&
+          !(error instanceof ProjectNotFoundError)
+        )
+          throw error;
       }
     }
     const final = await this.currentActor(authority, actor.principal.id);
@@ -348,6 +354,16 @@ export class ProjectMembershipService {
     return owner && reviewer ? { owner, reviewer } : undefined;
   }
 
+  /** See the store. */
+  everShared(isOwner: (principalId: string) => boolean): boolean {
+    return this.members.everShared(isOwner);
+  }
+
+  /** RD-2 startup migration only; see the store. */
+  activeMemberPrincipalIds(): string[] {
+    return this.members.activeMemberPrincipalIds();
+  }
+
   /** Only inside an operation the caller was admitted to on this exact scope. */
   viewingMembers(scope: ProjectMembershipScope) {
     return this.members.viewingMembers(scope);
@@ -364,6 +380,14 @@ export class ProjectMembershipService {
     principalId: string,
   ): string | undefined {
     return this.members.memberDisplayName(scope, principalId);
+  }
+
+  /** The name of somebody who is in the Project now, not of who has left. */
+  activeMemberName(
+    scope: ProjectMembershipScope,
+    principalId: string,
+  ): string | undefined {
+    return this.members.activeMemberName(scope, principalId);
   }
 
   async requireProjectRead(
@@ -542,6 +566,7 @@ export class ProjectMembershipService {
     change: {
       role: Exclude<ProjectMemberRole, 'owner'>;
       status: 'active' | 'revoked';
+      cancelInvitations?: boolean;
     },
     authority: ProjectMembershipAuthority,
     intent?: ProjectMembershipMutationIntent,

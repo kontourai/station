@@ -7,6 +7,7 @@ import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { phoneObservation } from '../../../tests/helpers/waiting-device';
 import { GLOBAL_CONTEXT } from '../components/modals/new-chat-modal-utils';
 import type { AgentData } from '../contexts/AgentsContext';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
@@ -25,7 +26,9 @@ import {
 const state = vi.hoisted(() => ({
   agents: [] as unknown[],
   reconciling: false,
+  retainedFailure: null as 'picker' | 'acp' | null,
   readRevision: 0,
+  refetchOwner: vi.fn(async () => ({})),
   refetchAgents: vi.fn(async () => ({})),
   projects: [] as unknown[],
   projectDetailSuccess: true,
@@ -66,15 +69,19 @@ vi.mock('@kontourai/station-sdk', () => ({
   useModelPickerCatalogQuery: () => ({
     data: state.picker,
     isLoading: false,
-    isFetching: false,
-    error: null,
-    refetch: async () => ({}),
+    isFetching: state.retainedFailure === 'picker',
+    error:
+      state.retainedFailure === 'picker'
+        ? new Error('station_owner_only')
+        : null,
+    refetch: state.refetchOwner,
   }),
   useACPConnectionsQuery: () => ({
-    data: [],
-    isFetching: false,
-    error: null,
-    refetch: async () => ({}),
+    data: state.retainedFailure === 'acp' ? [{ id: 'engine' }] : [],
+    isFetching: state.retainedFailure === 'acp',
+    error:
+      state.retainedFailure === 'acp' ? new Error('station_owner_only') : null,
+    refetch: state.refetchOwner,
   }),
   useProjectLayoutQuery: () => ({ data: undefined }),
   useProjectQuery: () => ({
@@ -111,6 +118,8 @@ const PROJECT = {
 } as ProjectMetadata;
 beforeEach(() => {
   resetStartChoicesForTests();
+  state.retainedFailure = null;
+  state.refetchOwner.mockClear();
   state.reconciling = false;
   state.readRevision = 0;
   state.refetchAgents.mockReset();
@@ -127,6 +136,53 @@ afterEach(() => {
 });
 
 describe('returned New Chat uses current canonical rows within caller scope', () => {
+  test.each(['picker', 'acp'] as const)(
+    'a member ignores a retained %s failure and retries only shared setup',
+    async (key) => {
+      state.retainedFailure = key;
+      state.picker = {
+        agentConnections: [{ id: 'engine' }],
+        modelConnections: [{ id: 'provider' }],
+      };
+      state.agents = [];
+      state.projects = [];
+      const view = renderHook(
+        () =>
+          useNewChatSelectionModel({
+            agents: [],
+            projects: [],
+            selectedContext: GLOBAL_CONTEXT,
+          }),
+        {
+          wrapper: ({ children }) => (
+            <AuthorityPersistenceContext.Provider
+              value={{
+                status: 'verified',
+                namespace: 'member',
+                observation: phoneObservation(
+                  'human:tailscale-serve:ben@example.test',
+                ),
+              }}
+            >
+              {children}
+            </AuthorityPersistenceContext.Provider>
+          ),
+        },
+      );
+      expect(view.result.current.setupError).toBeFalsy();
+      expect(view.result.current.setupFetching).toBe(false);
+      expect(view.result.current.agentConnections).toEqual([]);
+      expect(view.result.current.modelConnections).toEqual([]);
+      expect(view.result.current.acpConnections).toEqual([]);
+      await act(async () => {
+        await view.result.current.refreshSetup();
+      });
+      expect(state.refetchOwner).not.toHaveBeenCalled();
+      expect(state.refetchAgents).toHaveBeenCalledOnce();
+      expect(view.result.current.viewModel.flatList).toEqual([]);
+    },
+  );
+
   test('refreshes unchanged retained rows until the goal catalog is current', async () => {
     vi.useFakeTimers();
     state.reconciling = true;

@@ -29,6 +29,7 @@ import {
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
+import { isolatedRunnerEnv } from '../../scripts/lib/e2e-host-engines.mjs';
 import {
   apiOk,
   pairBrowser,
@@ -60,21 +61,27 @@ const station = await startTempHomeInstance({
   logPath: join(out, 'station.log'),
   // One known shell everywhere, so the commands below are plain POSIX.
   env: {
-    ...process.env,
+    ...isolatedRunnerEnv(),
     SHELL:
       process.platform === 'win32'
         ? 'C:\\Program Files\\Git\\bin\\bash.exe'
         : '/bin/bash',
   },
 });
-const browser = await chromium.launch();
+const browser = await chromium.launch({ env: isolatedRunnerEnv() });
 // Measurements mean little without the revision and machine they came from.
 const results = {
-  revision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT })
+  revision: execFileSync('git', ['rev-parse', 'HEAD'], {
+    cwd: ROOT,
+    env: isolatedRunnerEnv(),
+  })
     .toString()
     .trim(),
   uncommittedChanges:
-    execFileSync('git', ['status', '--porcelain'], { cwd: ROOT })
+    execFileSync('git', ['status', '--porcelain'], {
+      cwd: ROOT,
+      env: isolatedRunnerEnv(),
+    })
       .toString()
       .trim() !== '',
   environment: {

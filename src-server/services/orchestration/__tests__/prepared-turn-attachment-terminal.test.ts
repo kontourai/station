@@ -6,6 +6,7 @@ import {
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { ProviderSendTurnInput } from '../../../providers/adapter-shape.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -57,28 +58,36 @@ test.each([
     });
     services.push(service);
     service.initialize();
-    await service.dispatch({
-      type: 'startSession',
-      input: { threadId: THREAD, provider: 'claude' },
-    });
-    await service.dispatch({
-      type: 'sendTurn',
-      input: {
-        threadId: THREAD,
-        clientTurnId: 'attachment-turn',
-        input: 'see attached',
-        attachments: [
-          {
-            kind: 'file',
-            name: 'note.txt',
-            mimeType: 'text/plain',
-            size: 5,
-            dataUrl: DATA,
-            ...leaked,
-          } as never,
-        ],
+    // The person at their own Station: a coding engine starts for its owner.
+    const owner = { userId: LOCAL_OPERATOR_PRINCIPAL_ID };
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: { threadId: THREAD, provider: 'claude', metadata: { ...owner } },
       },
-    });
+      owner,
+    );
+    await service.dispatch(
+      {
+        type: 'sendTurn',
+        input: {
+          threadId: THREAD,
+          clientTurnId: 'attachment-turn',
+          input: 'see attached',
+          attachments: [
+            {
+              kind: 'file',
+              name: 'note.txt',
+              mimeType: 'text/plain',
+              size: 5,
+              dataUrl: DATA,
+              ...leaked,
+            } as never,
+          ],
+        },
+      },
+      owner,
+    );
     expect(adapter.sent).toHaveLength(1);
 
     adapter.events.push({

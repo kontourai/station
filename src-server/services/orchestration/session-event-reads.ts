@@ -78,6 +78,11 @@ interface SessionEventReadsDeps {
     threadId: string,
     authority: SessionReadScope,
   ) => boolean;
+  /**
+   * The owner recorded for a Session (its row or its own start record),
+   * undefined when none was ever recorded.
+   */
+  recordedSessionOwnerId?: (threadId: string) => string | undefined;
   readTurnProgress: TurnProgressTracker['read'];
   /** #4568: a person's engine start queued behind another, by thread. */
   readEngineStartWait?: (
@@ -466,7 +471,13 @@ export class SessionEventReads {
         conversationId,
         currentLineage.sessionId,
         currentLineage.predecessorSessionId,
-      );
+      ) &&
+      // A successor whose owner was recorded (a start that failed, someone
+      // else continuing) is folded only for a reader of that Session too:
+      // a chat continued by someone else is not read through its earlier
+      // part. One that never recorded an owner was never started; it folds
+      // as before.
+      this.successorReadable(currentLineage.sessionId, options.authority);
     // An active reservation appends its child before a provider Session
     // exists. Fold that exact latest child through its already-authorized
     // predecessor for transcript reads, while retaining the child as the
@@ -551,6 +562,17 @@ export class SessionEventReads {
       ...(window.turnStartDetached ? { turnStartDetached: true as const } : {}),
       watermark: window.watermark,
     };
+  }
+
+  private successorReadable(
+    successorSessionId: string,
+    authority: SessionReadScope,
+  ): boolean {
+    const owner = this.deps.recordedSessionOwnerId?.(successorSessionId);
+    return (
+      owner === undefined ||
+      this.deps.canUserReadSession(successorSessionId, authority)
+    );
   }
 
   private isActiveUnmaterializedConversationSuccessor(

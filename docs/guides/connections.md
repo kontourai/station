@@ -121,7 +121,7 @@ with a request written in the composer for you to send; nothing is sent until yo
 draft with text or an attachment is already open, pressing it again shows that draft and keeps it; an
 empty draft is filled. The chat pane that takes the request decides from its own draft. Station's Assistant reads what is set up and does what its tools allow, and opens the page where you finish a
 provider, a key or a tool server, which it cannot add for you. When the Assistant cannot start a chat, the
-draft opens on the Agent new chats start on (the one the line above names), or on the first Agent that can start one.
+draft stays on it and says what it needs; no other Agent answers in its place.
 Station also starts when an Agent's provider can't be reached, refuses the sign-in or no longer offers the model: every chat and
 the other Agents are there. The Agents left out, the Assistant included, say what is the matter; the Assistant's chat has
 **Open provider settings** beside it. Station tries them again after a second, then less often, at least every 5 minutes, until they are back.
@@ -772,8 +772,9 @@ account session. A refreshed card does not select a Station, approve a Device
 or grant account or Project access.
 
 The saved Station card shows that the connection invitation is stored on this
-device. Its collapsed expiry details describe the local credential; they do not
-show whether the Station is online or the connection will work.
+device. Its collapsed **Access** section gives the local credential's expiry.
+While the credential is valid, it can also name the relay and offer **Remove**.
+It does not show whether the Station is online or the connection will work.
 
 These links use separate iOS schemes for each installed channel. Android
 secret-link intake is unsupported. The d956 development simulator observed
@@ -799,12 +800,13 @@ account submission or renew the old Device request. Staged delivery or an
 uncertain activation needs its own status recovery; keep that setup open.
 
 
-Configured routes are not selected automatically. A configured row says
-**Not in use** until you choose **Use this Station**. A selected configured row
-distinguishes **In use · sign in needed** from **In use** using the current native account scope; neither
-status says the workspace is connected. Sign in with the Station account only
-after selecting its route. Account sign-in does not approve a Device or create
-Project membership.
+Station never chooses a saved relay route for you. A configured route shows
+**Not in use** until you select it. If no Station is active, choose
+**Use this Station** or **Other ways to connect**. The app remembers your
+choice across updates if you reopen the last Station on launch.
+**In use · sign in needed** asks you to sign in with your Station account.
+**In use** means you’re signed in. Neither status confirms a live workspace
+connection. Signing in does not approve a Device or create Project membership.
 
 Before account sign-in, the native member shell shows Station setup on the
 page. After sign-in, shared Projects come first and **Stations** opens the
@@ -857,16 +859,17 @@ acceptance. The mounted journey checks live in the
 and [Project/member view tests](../../src-ui/src/__tests__/ProjectPage.test.tsx)
 and [member reader tests](../../src-ui/src/views/project-page/__tests__/MemberProjectPage.test.tsx).
 
-Already redeemed native routing grants have a separate foreground maintenance
-path. While the native renderer is visible, it observes every saved broker
-route and renews an existing unambiguous grant when at most 12 hours remain.
-It rechecks host status before renewal and after wake/online events, with
-bounded retries. More than 64 saved routes pauses maintenance for all routes
-and displays a limit notice. Saving a route or approving a Station key does
-not redeem a grant. This maintenance does not select an application route,
-sign in, pair a Device, or grant Project access. Mobile shells now mount this
-same supervisor; actual iOS background/foreground qualification remains
-separate from the mounted frontend checks.
+After you redeem an invitation, the app keeps access at that relay valid
+while the window is visible, even when the route says **Not in use**.
+Open **Access** to see the relay’s name or choose **Remove** to stop
+renewals. Removing a route also tells the relay that this app’s access has
+ended. If you’re offline, that happens later. Saving a route or approving a
+Station key alone does not start renewal. The app rechecks saved grants when
+it wakes or comes online and before renewing a single matching grant with
+12 hours or less left. Retries are bounded. More than 64 saved routes pauses
+renewal for all routes and displays a notice. Renewal does not select a
+Station, sign you in, pair a Device, or grant Project access. The same code
+runs on mobile. Physical iOS wake behavior still needs verification.
 The [host renewal and supervisor](self-hosted-broker.md#native-routing-grant-foundation-v2)
 keep credentials and durable retry identity out of the renderer.
 
@@ -1299,7 +1302,8 @@ command. Station offers that install only when its lookup finished and found the
 program missing. If the program is found but does not start when Station checks
 it, the page says so and offers **Check again** and the install guide, not a new
 install. Only the Station operator can start, watch or stop an installer, from
-the Station computer or from one of the operator’s own paired devices. Station
+the Station computer or one of the operator’s own paired devices with
+permission to operate chats and run and view terminals. Station
 checks the credential each request carries, not who is at the keyboard, so a
 program holding the operator’s credential can do the same. Agents, Station
 Control and automations can read setup and open this page, but never start an
@@ -1468,6 +1472,11 @@ installed on your machine and the Claude Code bundled with the Claude Agent SDK:
 
 The Engine's readiness detail names the executable Station will launch and whichever versions it
 was able to read.
+
+On a personal Station, Claude Code, Codex and ACP run a chat turn only when
+the Station owner both asks and owns the chat. When others can read a Claude
+session's answers, Station excludes the owner's personal instructions, skills,
+subagents and automatic memory. Settings and hooks still apply.
 
 A Claude session loads the repository's `AGENTS.md` files as well as its `CLAUDE.md` files.
 On its own, Claude Code loads `AGENTS.md` only in a project that has no `CLAUDE.md`. For each
@@ -2316,20 +2325,26 @@ the minimum IAM policy.
 1. Choose a region and authentication mode. For the default credential chain,
    make credentials available to the Station server through its environment,
    configured AWS profile, or another supported AWS credential source.
-2. Station can suggest Bedrock when its bounded AWS credential-chain check
-   succeeds. The suggestion exposes readiness information rather than credential
-   values; the check can consult the configured credential sources.
+2. Station suggests Bedrock when it sees a trace of AWS credentials on this
+   computer: environment variables, a saved credentials file, or a sign-in with
+   the AWS tools. It only looks whether something is there. It opens none of it
+   and asks no other computer.
 3. Select **Add provider**, choose **Amazon Bedrock**, then choose the region and one of the supported authentication modes: default AWS credentials, a named AWS profile, or a Bedrock API key.
 4. Pick a Bedrock model when editing a Station agent.
 
 Bedrock-specific configuration (the AWS `region` and a Bedrock `defaultModel`) is documented in [docs/reference/config.md](../reference/config.md). These fields apply only when you run Bedrock.
 
-Startup has a separate legacy seeding path: if there is no saved LLM connection
-and the default AWS credential chain resolves within its bounded check, Station
-creates an enabled Bedrock connection. That check resolves credentials; it does
-not prove access to a Bedrock model. Ollama detection does not create a connection.
-See [startup seeding](../../src-server/runtime/bootstrap/runtime-startup.ts) and
-the [credential check](../../src-server/providers/llm/bedrock.ts).
+Station never adds Bedrock or Ollama by itself; it offers what it found. Without
+an enabled Bedrock connection it doesn't look for working AWS credentials and
+doesn't contact AWS. On an Amazon machine whose role gives the credentials there
+is no trace to see: add Amazon Bedrock and choose the default AWS credentials.
+The same goes for credentials that only the AWS config file describes, such as a
+helper program: Station doesn't read that file to find out.
+
+Missing credentials are remembered for five minutes, so the model lists don't look
+again on every page. After a sign-in with the AWS tools an open page finds the
+models by itself within ten minutes; checking or changing the connection looks
+again at once.
 
 ---
 
@@ -3289,14 +3304,24 @@ and **Skip approval prompts**. Whoever approves sees "asks for full device
 access" and enters the six digits from the device. **Limit access** lets them
 untick permissions before approving; only the operator (including one of the owner's own devices
 with [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02))
-can approve the two elevated ones. In
+can approve the two elevated ones, or approve a host shell as the operator's
+own device, which would give it owner standing; any other approver gives at
+most what it holds. In
 **Needs attention** the request is one line with **Review**, which opens the
-details. A paired browser can sign in with an enrolled operator passkey and
-enter the number and confirm an ordinary pairing request on the consent origin. See [operator passkeys](operator-passkeys.md) for
+details. In a paired browser, sign out of any Station account before signing
+in with an enrolled operator passkey. Signing in or out of an account ends
+that browser's operator sessions. On the consent origin you can enter the
+number and confirm an ordinary pairing request. See [operator passkeys](operator-passkeys.md) for
 setup and availability. (The share prompt's **Request pairing for this browser** still
 asks for the full default grant; it says so on screen.) The requesting
 screen says the same level, and a grant approved as asked is listed as
 **Full device access**.
+
+When Station asks **Whose device is this?**, choose **This is my device**
+only for your own sign-in. For Tailscale the answer applies to everything
+under that login. Review it under **Manage Station → Devices with access →
+Tailscale sign-ins**. A device with limited access cannot give another
+device more access than it has.
 
 A Device may already hold `access:manage` from the historical default grant.
 In **Change access**, **Read-only**, **Delegation** and **Standard** preserve
@@ -3326,13 +3351,18 @@ never changes a stored name.
 An operator can separately grant **Approve pairing requests** (`access:approve`).
 This allows that Device to list, approve, or deny pending requests, without
 Device-management access. A Device tied to a person keeps it only while that
-person's Station group is Admin (#3557). A pairing notification opens the exact request in
+person's Station group is Admin (#3557). Approving a device as the
+operator's (**This is my device**) is the operator's alone. A pairing notification opens the exact request in
 **Notifications**; opening it does not approve it. Devices without approval
 authority see the trusted-Station remedy instead of decision controls.
 
-The current terminal and voice listeners retain a separate direct-loopback
-path without credential verification. Browser-shaped upgrades on that path
-must use an allowed Station Origin; this check is not a Device-scope check.
+The terminal and voice listeners allow direct loopback connections without
+a credential. Voice then offers speech only. For authenticated voice, get a
+single-use ticket from `POST /api/voice/sessions` and send it in the socket's
+first authentication message. On a personal Station this requires the
+operator's identity and voice permission. Account-bound devices and personal
+access tokens cannot open a voice socket. Browser upgrades still need an
+allowed Station Origin.
 A read-only pairing is therefore not a sandbox against a local process. See
 the [current transport matrix](../security/remote-access-threat-model.md#surface-matrix)
 and the HTTP-scope rationale in

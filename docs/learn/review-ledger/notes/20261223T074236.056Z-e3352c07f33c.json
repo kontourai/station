@@ -1,0 +1,7 @@
+{
+  "revision": "84ea539319c4cd6f417545ba403a8adab961c848",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

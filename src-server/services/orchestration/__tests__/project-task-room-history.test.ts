@@ -19,6 +19,7 @@ import {
   terminateSuiteExecution,
   waitForSuiteSettlement,
 } from '../../../../scripts/lib/owned-process.mjs';
+import { removeTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { EventStore } from '../event-store.js';
 import {
   plannedHomeAdmissionIdentifier,
@@ -258,8 +259,7 @@ function rewriteCommittedRecord(
   db.close();
 }
 afterEach(() => {
-  for (const directory of directories.splice(0))
-    rmSync(directory, { recursive: true, force: true });
+  removeTempDirs(directories.splice(0));
 });
 
 describe('ProjectTaskRoomHistory v2', () => {
@@ -2521,7 +2521,15 @@ describe('ProjectTaskRoomHistory v2', () => {
           ['--import', 'tsx', '--input-type=module', '-e', source, path, text],
           undefined,
           `project task room ${text}`,
-          { stdio: ['pipe', 'pipe', 'pipe'] },
+          {
+            stdio: ['pipe', 'pipe', 'pipe'],
+            // Only the writer opens the room, not tsx's esbuild helper.
+            // On Windows count the writer's exit even if it failed before ready.
+            treeSettled: (): boolean =>
+              execution.child.pid === undefined ||
+              execution.child.exitCode !== null ||
+              execution.child.signalCode !== null,
+          },
         );
         const capture = captureOwnedProcessOutput(execution);
         const ready = new Promise<void>((resolve, reject) => {
@@ -2566,7 +2574,7 @@ describe('ProjectTaskRoomHistory v2', () => {
           return children;
         } catch (error) {
           // A sibling may already be waiting on stdin when a later start fails.
-          await Promise.all(
+          const cleanup = await Promise.allSettled(
             children.map(async ({ execution }) => {
               const result = await terminateSuiteExecution(execution, {
                 waitForSuiteSettlement,
@@ -2576,6 +2584,15 @@ describe('ProjectTaskRoomHistory v2', () => {
               expect(result).toMatchObject({ settled: true, errors: [] });
             }),
           );
+          const failures = cleanup.flatMap((result) =>
+            result.status === 'rejected' ? [result.reason] : [],
+          );
+          if (failures.length)
+            throw new AggregateError(
+              [error, ...failures],
+              'Room child startup and cleanup failed',
+              { cause: error },
+            );
           throw error;
         }
       };

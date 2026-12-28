@@ -57,6 +57,7 @@ import type {
 import { validateLayoutAgentReferences } from '@kontourai/station-contracts/project-reference-integrity';
 import {
   layoutRepositoryId,
+  WORKING_DIRECTORY_KEY,
   withoutPersistedWorkingDirectory,
 } from './layout-working-directory.js';
 
@@ -106,6 +107,17 @@ function refuseUnknownAgentReferences(
 }
 
 /**
+ * Doesn't say which folder it is: a member of the Project reads this too, and
+ * the owner finds it in the Project's settings.
+ */
+export function projectFolderRefusal(
+  projectSlug: string,
+  layoutType: string | undefined,
+): string {
+  return `A ${layoutType === 'coding' ? 'coding' : 'repository-bound'} layout's config.${WORKING_DIRECTORY_KEY} is derived from its project and cannot be set independently. Change the working directory of project '${projectSlug}' instead.`;
+}
+
+/**
  * The working-directory half (archive#1497), phrased against the REQUEST body
  * exactly as the project route phrases it: a supplied value that differs from
  * the derived one is refused by name, and a value equal to the derived one is
@@ -123,7 +135,7 @@ function refuseConflictingWorkingDirectory(
   }
   return {
     success: false,
-    error: `A ${layout.type === 'coding' ? 'coding' : 'repository-bound'} layout's config.workingDirectory is derived from its project and cannot be set independently. Project '${projectSlug}' resolves to ${derivedWorkingDirectory ? `'${derivedWorkingDirectory}'` : 'no working directory'}; change the project's working directory instead.`,
+    error: projectFolderRefusal(projectSlug, layout.type),
   };
 }
 

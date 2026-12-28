@@ -40,6 +40,8 @@ const HOME_VARIABLES = [
 const NOT_STATION_HOME_ROOTS: Readonly<Record<string, string>> = {
   '.1password':
     '1Password agent folder the bubblewrap sandbox hides (OS user home)',
+  '.aws':
+    "the AWS tools' own folder under the OS user home: Station only looks whether a sign-in is there, opens no file and writes nothing",
   '.bitwarden-ssh-agent.sock':
     'Bitwarden SSH agent socket the bubblewrap sandbox hides (OS user home)',
   '.claude': "Claude Code's home under the OS user home",

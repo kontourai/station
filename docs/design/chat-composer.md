@@ -544,7 +544,8 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   text, files, chips and setup return survive and it never restarts itself.
   A plain New chat while a draft is open focuses it; a request carrying a
   prompt, files, choices, a hand-off or a Task replaces it, except one that asks
-  to fill only an empty draft (Customize's Ask Station to set something up, and
+  to fill only an empty draft (Customize's Ask Station to set something up, a
+  help menu prompt while the Assistant can't start, and
   a [prompt link](../user/settings.md#feature-previews)): the
   pane that takes it looks at its own draft, text and attachments both, fills an
   empty one and otherwise focuses the draft, keeps it and tells the sender, so
@@ -1151,14 +1152,17 @@ layer replaces the personal default in **Permissions**
 message to the dock’s existing sender once; Home's Start hands the dock its
 exact chip selection, which the dock starts through the same path. Setup actions retain the draft
 through the authority-fenced return journey. A removed preference requires an
-explicit replacement. Only an Agent that can start is remembered or chosen by
-default: a remembered, recent or configured Agent that cannot start yields to
+explicit replacement. Only an Agent that can start is remembered: a remembered,
+recent or view-configured Agent that cannot start yields to
 the next one that can, then to the Station's
 [default for new chats](../reference/api.md#default-for-new-chats), then to the
 only engine that is ready; with several ready, none is chosen and **Start** opens
 the Agent menu instead, keeping the message. In a Project the remembered Agent is the
 one Station recorded for that person there, after the Project's default, so it is the
-same on every device. A default that cannot start or is not offered
+same on every device. A saved default, the Project's or the Station's, stays
+selected while it cannot start: the box shows it with what it needs and the button
+that helps, and no message goes to another Agent unless the person picks one. While
+Station updates its Agents, a start waits for the default. One that is not offered
 here is passed over. The menu tags that default's row **Default for new chats**.
 An engine's own row is folded away only when another of that engine's own
 Agents stands in for it, or when it cannot start beside an Agent someone wrote
@@ -1267,9 +1271,10 @@ is brought back into view only if the shorter view lost it, moved no further
 than that, unless the reader has scrolled away. That is measured on the tool
 batch or details they opened, wherever it sits in a long answer, not on the
 answer's first line. Their rows stay where they are as it
-appears. Content that finishes rendering while a finger rests on the transcript
-is not moved under it; once the touch is over the transcript returns to its
-end, unless a control the reader pressed grew its own row. A reader away from the end (scrolled up, or holding a row with the
+appears. While the reader holds a finger or mouse button down, streamed text
+stays still. On release, a reader at the end catches up to the last line even
+if no more text arrives. Scrolling away, selecting text or expanding a row
+keeps the reader in place. A reader away from the end (scrolled up, or holding a row with the
 end out of view) keeps the rows they are reading through whatever arrives: the
 transcript's window, which otherwise returns to its newest turns on each
 reload, keeps everything it holds while they are away, so a delivery, a turn
@@ -1289,10 +1294,14 @@ Scroll-button hover changes its background
 without enlarging its target. The desktop header exposes **Hide chats** and
 **Show chats** directly, as an icon button whose pressed state is available to assistive technology; its one labelled action is New, and "Open chat…" is the first row of its ⋯ menu.
 
-Pending tool permissions feed **Needs approval · Review**; questions and
-forms feed **Needs you**. Permission takes priority when both wait. The action opens the
-chat's request sheet. The Chat workspace preview also shows decisions on the
-first approval card and offers **Review all** when several approvals are waiting.
+Pending tool permissions feed **Needs approval · Review**. Questions and
+forms feed **Needs you**. Permission takes priority when both wait. With a
+single question in view, the dock hides its **Needs you** shortcut. Scrolling
+away brings it back. Several waiting questions keep a counted shortcut.
+Opening a short dock brings the first prompt into view. While the reader
+types an answer, new text above it leaves the field in place. The shortcut
+opens the chat's request sheet. The Chat workspace preview also shows
+decisions on the first approval card and offers **Review all** when several approvals are waiting.
 Opening the sheet asks Station about each
 request it lists and drops any already settled, from the sheet and the pill
 alike; a failed check keeps the request. While a reconnect replays missed
@@ -2520,6 +2529,17 @@ the same label to the native menu item. On touch, the floating button sits
 
 ## 4. API parity contract
 
+Project members on a personal Station can see Agents shared with their
+Project, but cannot start Agent turns from the composer. The model picker and remote Station
+catalog are for the Station owner.
+
+Continuing a chat requires permission to change it. If part of the chat
+belongs to someone else, Station refuses the owner's send with 403
+(`chat-part-somebody-elses`). A refused steer goes back into the draft,
+ahead of any text typed while it was sending. When a turn runs without
+the chat's full access, a note below the message explains why. Consecutive
+messages with the same reason share one note.
+
 Composer sends use the canonical foreground execution surface. The internal
 orchestration command union is broader than the public `/commands` schema:
 `startSession` and `sendTurn` are not accepted public HTTP commands.
@@ -2589,6 +2609,7 @@ the brief while Station loads its controls. If loading fails, the title, goal
 and checklist remain readable. **Retry** loads the controls again
 without creating a Task. In a paired chat or a conversation record, the brief
 is read-only. Open the original chat on its Station to create the Task.
+Creating a Task from the brief requires permission to change that chat.
 While an automation rule holds the original chat, the brief stays readable
 and explains why **Create Task** is unavailable.
 
@@ -2900,4 +2921,4 @@ The dev UI proxy uses the production unavailable envelope during API restarts.
 The access screen retries temporary unavailability while visible, preserving
 the existing session; an authentication refusal still requires sign-in.
 
-When a permission waits, alone or with input requests, the status pill says **Needs approval · Review**, the app-wide approval pill's words; a tap brings the request's card on screen. Input requests alone say **Needs you**. Its badge counts permissions only; opening the requests shows both kinds. Home, Inbox and Sessions refine a `review_pending` summary to **Needs input** only when every remaining blocking request is known to be input. Home and Inbox exclude requests already answered on this device; mixed or unknown request kinds remain approvals. The replay transcript keeps **Waiting for approval** for permissions and uses **Needs input** for known questions. This is display wording; it does not change the runtime lifecycle.
+When a permission waits, alone or with input requests, the status pill says **Needs approval · Review**, the app-wide approval pill's words; a tap brings the request's card on screen. The badge counts permissions when any wait. With only input requests, **Needs you** shows a count when several wait. Opening the requests shows both kinds. Home, Inbox and Sessions refine a `review_pending` summary to **Needs input** only when every remaining blocking request is known to be input. Home and Inbox exclude requests already answered on this device; mixed or unknown request kinds remain approvals. The replay transcript keeps **Waiting for approval** for permissions and uses **Needs input** for known questions. This is display wording; it does not change the runtime lifecycle.

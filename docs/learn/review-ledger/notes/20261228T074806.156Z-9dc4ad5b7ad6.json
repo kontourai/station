@@ -1,0 +1,11 @@
+{
+  "revision": "f0c4cb03979bd470e3383834a05195cff31fb5d0",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Two test files more are classified: one starts short Node children, one starts PowerShell where it exists. The rules these pages describe did not change.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Two test files more are classified: one starts short Node children, one starts PowerShell where it exists. The rules these pages describe did not change.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Two test files more are classified: one starts short Node children, one starts PowerShell where it exists. The rules these pages describe did not change.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

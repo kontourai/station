@@ -92,15 +92,9 @@ const READS: Readonly<Record<string, unknown>> = {
   '/api/boot': {
     version: 1,
     sections: Object.fromEntries(
-      [
-        'auth',
-        'config',
-        'capabilities',
-        'branding',
-        'agents',
-        'projects',
-        'models',
-      ].map((name) => [name, { error: true }]),
+      ['auth', 'config', 'capabilities', 'branding', 'agents', 'projects'].map(
+        (name) => [name, { error: true }],
+      ),
     ),
   },
   '/api/branding': {

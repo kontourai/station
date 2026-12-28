@@ -17,6 +17,7 @@ import {
   pluginLifecycleUnapplied,
   readPluginLifecycleResponse,
 } from '../../../packages/contracts/src/plugin.ts';
+import { isolatedRunnerEnv } from '../../../scripts/lib/e2e-host-engines.mjs';
 
 /**
  * Marks requests a SUITE issues through api() so a console budget can tell
@@ -41,7 +42,9 @@ export function runStation(root, args, { timeoutMs, env }) {
         : ['./station', args];
     const child = spawn(command, launch, {
       cwd: root,
-      env: { ...(env ?? process.env), STATION_INVOKED_CWD: root },
+      // Explicit environments are constructed by the fixture (including
+      // portable receiver's synthetic Muse shim) or an authorized journey.
+      env: { ...(env ?? isolatedRunnerEnv()), STATION_INVOKED_CWD: root },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });
@@ -76,7 +79,11 @@ export function runStation(root, args, { timeoutMs, env }) {
  */
 export function runProvenance(root) {
   const git = (args) =>
-    execFileSync('git', args, { cwd: root, windowsHide: true })
+    execFileSync('git', args, {
+      cwd: root,
+      env: isolatedRunnerEnv(),
+      windowsHide: true,
+    })
       .toString()
       .trim();
   return {

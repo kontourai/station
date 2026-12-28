@@ -59,6 +59,8 @@ export const SSE_KEEPALIVE_FRAME: {
 } = { event: 'ping', data: '' };
 
 export interface SseKeepaliveOptions {
+  /** A lost grant ends the stream even when no events arrive. */
+  isCurrent?: () => boolean;
   /**
    * Called when a keepalive write rejects. Default: swallowed. A rejected
    * write must never escape the interval callback as an unhandled rejection,
@@ -95,7 +97,12 @@ export function sseKeepalive(
   const timer = setInterval(() => {
     const startedAt = beginSyncWork();
     try {
-      if (pending || stream.aborted || stream.closed) return;
+      if (stream.aborted || stream.closed) return;
+      if (options.isCurrent?.() === false) {
+        stream.abort();
+        return;
+      }
+      if (pending) return;
       pending = true;
       stream
         .writeSSE(SSE_KEEPALIVE_FRAME)

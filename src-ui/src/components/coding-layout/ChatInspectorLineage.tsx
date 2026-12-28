@@ -10,6 +10,8 @@ import {
 } from '@kontourai/station-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useModelName } from '../../contexts/ModelNameContext';
+import { modelIdLabels } from '../../utils/modelCapabilities';
 import { Button } from '../Button';
 import { ChoiceMenu } from '../ChoiceMenu';
 import { foldTranscriptChildren } from '../chat/transcriptChildProjection';
@@ -58,6 +60,7 @@ export function InspectorLineage({
   history: ReturnType<typeof useChatInspectorLineage>;
 }) {
   const events = history.data?.events;
+  const modelName = useModelName();
   const work = [...foldTranscriptChildren(events).values()].filter(
     ({ item }) => childWorkKindOf(item) === 'agent',
   );
@@ -73,6 +76,10 @@ export function InspectorLineage({
         ? [{ before: previous, model, event }]
         : [];
     }) ?? [];
+  const nameOf = modelIdLabels(
+    modelSwitches.flatMap(({ before, model }) => [before, model]),
+    modelName,
+  );
   const hasSessions =
     (history.data?.sessionLineage?.length ?? 0) > 1 ||
     !!history.data?.handoffs?.length;
@@ -106,8 +113,8 @@ export function InspectorLineage({
       <EngineHistory history={history} />
       <ul className="chat-inspector__list">
         {modelSwitches.map(({ before, model, event }) => (
-          <li key={event.eventId}>
-            {before} → {model}
+          <li key={event.eventId} title={`${before} → ${model}`}>
+            {nameOf(before)} → {nameOf(model)}
           </li>
         ))}
         {work.map(({ item }) => (
@@ -166,6 +173,13 @@ function SessionHistory({
 }) {
   const [page, setPage] = useState(0);
   const handoffs = data.handoffs ?? [];
+  const modelName = useModelName();
+  const nameOf = modelIdLabels(
+    handoffs.flatMap(({ targetModelId }) =>
+      targetModelId ? [targetModelId] : [],
+    ),
+    modelName,
+  );
   // Older hosts supply handoffs without the full session list. Keep the
   // original session visible without guessing its engine from today's pick.
   const sessions: NonNullable<typeof data.sessionLineage> =
@@ -232,8 +246,11 @@ function SessionHistory({
                 <div>
                   <strong>{engine || 'Unknown engine'}</strong>
                   {current && <span> · Current</span>}
-                  <div>
-                    {[agent !== engine && agent, handoff?.targetModelId]
+                  <div title={handoff?.targetModelId}>
+                    {[
+                      agent !== engine && agent,
+                      handoff?.targetModelId && nameOf(handoff.targetModelId),
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </div>

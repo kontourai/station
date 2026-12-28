@@ -627,7 +627,7 @@ the local coordinator is clear, and the shared structured anchor still names
 the fold's open slot. A newer provider or legacy anchor keeps its normal busy
 hold. That disposition supplies no wait ACK, result
 receipt, invocation association or ordinary retirement witness.
-Only a plain continuation qualifies: one the caller may read, whose target
+Only a plain continuation qualifies: one the caller may read and change, whose target
 names exactly the conversation's bound Agent and workspace
 (`followUpTargetMatchesBinding`), from a sender placement would accept;
 otherwise the send takes the live path. Inbox ids are canonical conversation
@@ -639,16 +639,22 @@ entry takes precedence, then steers, then follow-ups. Submission order is the
 default. The sender can swap adjacent waiting follow-ups, or edit the text
 in place while the observed text still matches. Placement runs after a turn
 or Session-state event on the conversation, after each submit, at startup,
-and on bounded re-checks (the schedule, then two-minute checks up to 30 while
-entries wait, reset when a new message is accepted, and after a drive that
-failed mid-placement). An explicit promotion atomically withdraws a waiting
+and on scheduled re-checks, including after a failure during placement.
+Station makes up to 30 scheduled checks. Sending or accepting a new message
+resets the count. While the owner decides whether a device is theirs, checks
+continue past the limit. The first time that wait ends, Station starts the
+count over once, even if the device later needs confirmation again.
+An explicit promotion atomically withdraws a waiting
 follow-up and admits a steer to the observed open turn. Otherwise, placement
-starts the next turn. Before each start it re-checks
-the sender with the live continuation's rule (`mayContinue`) and the sending
-device's or personal access token's route scope (`deviceMaySendChat`, one
-by-id lookup in the pairing service, `credentialHoldsScope`, which for an
-account-tied device or token also requires the account enabled and not signed
-out everywhere since the entry was queued), then reads the turn
+starts the next turn. Before each start it rechecks the sender with the live
+continuation's rule (`mayContinue`). `deviceMaySendChat` uses
+`credentialScopeAccess` to check the sending device or personal access token
+by id against the chat route's required scope. An account tied to either
+must still be enabled and must not have signed out everywhere since the
+message was queued. The check has three outcomes. A pending ownership answer
+(`null`) keeps the message in place with its reason. If the device that made
+a token changes owners or loses the right to send, Station refuses the
+queued message (`false`). With permission (`true`), Station reads the turn
 ledger for the key across the whole conversation
 (`startUnlessDelivered`, `inspectTurnDelivery`): `started` is settled
 `placed` without a send, `indeterminate`/`expired` is `unconfirmed`, a live
@@ -774,8 +780,11 @@ race), and an invocationless legacy start can leave a Session stuck
 refuses (fail closed), including a delegated result that continues in a
 person's chat with `dispatchOrigin: interactive`.
 [Validation](../../../src-server/services/automation/automation-proposals.ts)
-refuses anything wider than the caller's dispatch scope: actions other than
-`dispatch-task`, `auto` approval, and authority-bearing keys. The proposal
+checks the caller's dispatch scope and refuses `auto` approval and
+authority-bearing keys. The only actions are `dispatch-task` and
+`post-to-thread`. The latter must name the calling conversation. Station
+checks that the chat belongs to the Station owner when the Agent asks,
+when the operator confirms and again before the rule writes there. Station
 records the untrusted-content mark (#3483) of the conversation, or of a child
 it delegated to, with Station's plain description, as a row on `EventStore`'s
 connection. It creates nothing. The chat schedule read lists open proposals

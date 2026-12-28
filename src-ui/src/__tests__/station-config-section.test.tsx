@@ -413,3 +413,47 @@ test('the own receivers have an address each, saved apart', () => {
     expect(onChange).toHaveBeenLastCalledWith({ [key]: value });
   }
 });
+
+test('an address the operator set shows in its field, which stays open', () => {
+  const onChange = vi.fn();
+  const view = (
+    stored?: string,
+    host: string | undefined = 'otel.internal',
+  ) => (
+    <StationConfigSection
+      section="own-monitoring"
+      settingKeys={['otelTelemetryEndpoint']}
+      embedded
+      config={{ otelTelemetryEndpoint: stored } as never}
+      provenance={{
+        otelTelemetryEndpoint: stored
+          ? { source: 'file' }
+          : { source: 'env', envVar: 'OTEL_EXPORTER_OTLP_ENDPOINT' },
+      }}
+      onChange={onChange}
+      containerScope="station"
+      operatorAddresses={{ otelTelemetryEndpoint: host }}
+    />
+  );
+  const { rerender } = render(view());
+  const field = screen.getByRole<HTMLInputElement>('textbox');
+  expect(field.placeholder).toBe('otel.internal');
+  expect(field.value).toBe('');
+  expect(field.disabled).toBe(false);
+  expect(
+    screen.getByText('Set by operator: OTEL_EXPORTER_OTLP_ENDPOINT'),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      'Station uses the operator’s address. One saved here replaces it after a restart',
+    ),
+  ).toBeTruthy();
+  fireEvent.change(field, { target: { value: 'https://mine.example.com' } });
+  expect(onChange).toHaveBeenCalledWith({
+    otelTelemetryEndpoint: 'https://mine.example.com',
+  });
+
+  rerender(view('https://mine.example.com'));
+  expect(field.value).toBe('https://mine.example.com');
+  expect(screen.queryByText(/the operator’s address/)).toBeNull();
+});

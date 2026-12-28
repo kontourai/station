@@ -38,6 +38,8 @@ import { createCredentialProfileAppHomeEnvResolver } from '../../../providers/ap
 import { locateCredentialProfileAppHome } from '../../../providers/app-home/credential-profile-registry.js';
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
 import { createChildDelegationContext } from '../../../runtime/agents/delegation.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
+import { ENGINE_OWNER_ONLY_CODE } from '../coding-engine-for-others.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -143,6 +145,7 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
+const owner = { userId: LOCAL_OPERATOR_PRINCIPAL_ID };
 const start = (
   metadata: Record<string, unknown>,
   {
@@ -165,14 +168,19 @@ const start = (
         metadata,
       },
     } as never,
-    undefined,
+    internal.resourceAdmissionIntent === 'queued_background'
+      ? undefined
+      : owner,
     internal,
   );
 const send = (input: string) =>
-  service.dispatch({
-    type: 'sendTurn',
-    input: { threadId: 'chat', input, clientTurnId: `turn-${input}` },
-  } as never);
+  service.dispatch(
+    {
+      type: 'sendTurn',
+      input: { threadId: 'chat', input, clientTurnId: `turn-${input}` },
+    } as never,
+    owner,
+  );
 
 /** The newest engine was started on `account`, and on nothing inherited. */
 async function expectNewestEngineOn(account: string) {
@@ -189,7 +197,7 @@ async function expectNewestEngineOn(account: string) {
     expect(env[name] || undefined, name).toBeUndefined();
 }
 
-const agent = { agentSlug: 'work-agent' };
+const agent = { ...owner, agentSlug: 'work-agent' };
 
 describe('#6857 every way work starts uses the picked account', () => {
   test('a new chat, and a follow-up in it', async () => {
@@ -201,7 +209,7 @@ describe('#6857 every way work starts uses the picked account', () => {
   });
 
   test('a new chat with an agent that names no account uses the connection’s', async () => {
-    await start({ agentSlug: 'any-agent' });
+    await start({ ...owner, agentSlug: 'any-agent' });
     await expectNewestEngineOn('personal');
   });
 
@@ -227,8 +235,18 @@ describe('#6857 every way work starts uses the picked account', () => {
     await expectNewestEngineOn('work');
   });
 
-  test('an automation', async () => {
+  test('an automation created by the owner', async () => {
     await start(agent, { resourceAdmissionIntent: 'queued_background' });
     await expectNewestEngineOn('work');
+  });
+
+  test('an automation without a recorded creator starts no engine', async () => {
+    await expect(
+      start(
+        { agentSlug: agent.agentSlug },
+        { resourceAdmissionIntent: 'queued_background' },
+      ),
+    ).rejects.toMatchObject({ code: ENGINE_OWNER_ONLY_CODE });
+    expect(mockQuery).not.toHaveBeenCalled();
   });
 });

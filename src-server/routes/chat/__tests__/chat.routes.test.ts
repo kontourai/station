@@ -720,6 +720,78 @@ describe('Chat Routes', () => {
     },
   );
 
+  // A caller writes under a conversation id only if it may change that chat,
+  // decided before anything is prepared, stored or started; the refusal is
+  // the not-found of a chat that does not exist. A caller never names who a
+  // chat belongs to.
+  test('a conversation the caller may not change is not found, and nothing is prepared or started', async () => {
+    const asked: string[] = [];
+    const ctx = {
+      acpBridge: { hasAgent: () => false },
+      storageAdapter: { getProject: vi.fn() },
+      providerService: {
+        getLaunchabilityRevision: () => 0,
+        listProviderConnections: vi.fn(() => []),
+      },
+      configLoader: {
+        getProjectHomeDir: () => '/tmp/station-test-home',
+        getLaunchabilityRevision: () => 0,
+      },
+      appConfig: {},
+      replaceTemplateVariables: (text: string) => text,
+      framework: { createModel: vi.fn(), createTempAgent: vi.fn() },
+      modelCatalog: undefined,
+      activeAgents: new Map(),
+      getAgentConfigurationRevision: () => 0,
+      logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+      agentSpecs: new Map(),
+      memoryAdapters: new Map(),
+      mayWriteChatConversation: async ({
+        conversationId,
+      }: {
+        conversationId: string;
+      }) => {
+        asked.push(conversationId);
+        return conversationId !== 'someone-elses-chat';
+      },
+    };
+    const app = createChatRoutes(ctx as any);
+    const before = vi.mocked(prepareChatRequest).mock.calls.length;
+    const refused = await app.request('/missing/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        input: 'ping',
+        options: { conversationId: 'someone-elses-chat' },
+      }),
+    });
+    expect(refused.status).toBe(404);
+    expect(await json(refused)).toEqual({
+      success: false,
+      error: 'Conversation not found',
+    });
+    expect(asked).toEqual(['someone-elses-chat']);
+    expect(vi.mocked(prepareChatRequest).mock.calls.length).toBe(before);
+
+    // Control: a chat the caller may change goes on (here to the unknown
+    // Agent's own not-found), and a caller's own `userId` is dropped.
+    const allowed = await app.request('/missing/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        input: 'ping',
+        options: { conversationId: 'my-chat', userId: 'human:local:operator' },
+      }),
+    });
+    expect(await json(allowed)).toEqual({
+      success: false,
+      error: 'Agent not found',
+    });
+    expect(
+      vi.mocked(prepareChatRequest).mock.calls.at(-1)?.[0].options,
+    ).not.toHaveProperty('userId');
+  });
+
   test('returns 404 for unknown Agents and strips forged host-action provenance from direct chat options', async () => {
     const app = createChatRoutes({
       acpBridge: { hasAgent: () => false },

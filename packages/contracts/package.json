@@ -173,6 +173,7 @@
     "./notification-preferences": "./src/notification-preferences.ts",
     "./operational-event": "./src/operational-event.ts",
     "./pairing-copy": "./src/pairing-copy.ts",
+    "./pairing-login-copy": "./src/pairing-login-copy.ts",
     "./portability": "./src/portability.ts",
     "./principal": "./src/principal.ts",
     "./proposed-change": "./src/proposed-change.ts",
@@ -317,8 +318,8 @@
   },
   "dependencies": {
     "@kontourai/datum": "0.8.1",
-    "@kontourai/flow": "6.0.0",
-    "@kontourai/flow-agents": "11.5.0",
+    "@kontourai/flow": "6.0.1",
+    "@kontourai/flow-agents": "11.5.1",
     "@kontourai/surface": "^6.3.0",
     "@kontourai/thread": "0.7.0"
   },

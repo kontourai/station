@@ -8,12 +8,8 @@ import type {
 } from '@kontourai/station-contracts/engine-sign-in';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
-import {
-  type ApiRequestScope,
-  getJson,
-  mutateJson,
-  readEnvelopeOrThrow,
-} from './client/http';
+import { envelopeError } from './client/api-error-message';
+import { type ApiRequestScope, getJson, mutateJson } from './client/http';
 import { unlessDeadline } from './client/request-deadline';
 import { invalidateEngineReadiness } from './server-events';
 
@@ -213,13 +209,10 @@ async function readBody(response: Response): Promise<unknown> {
     !('success' in body) ||
     body.success !== true
   )
-    throw new Error(
-      body &&
-        typeof body === 'object' &&
-        'error' in body &&
-        typeof body.error === 'string'
-        ? body.error
-        : 'This Station could not complete the sign-in request.',
+    throw envelopeError(
+      response,
+      body,
+      'This Station could not complete the sign-in request.',
     );
   return 'data' in body ? body.data : null;
 }
@@ -524,8 +517,7 @@ export function useManagedEngineInstallMutation(
   return useMutation({
     mutationFn: async (input: { consent: true; number: string | undefined }) =>
       installStateSchema.parse(
-        // With the status and code, so the page can say why it was refused.
-        await readEnvelopeOrThrow(
+        await readBody(
           await mutateJson(
             `${base(scope, connectionId)}/managed-install`,
             'POST',

@@ -2014,11 +2014,13 @@ the operator's own window. So preview, install, recovery, update (direct,
 managed and registry), removal, settings (including secret fields), contribution
 overrides, granting and withdrawing permissions, and Turn off and Turn on are
 the operator's. The caller must be the operator in person or one of their own
-devices, and never an agent. The
+devices with owner-device standing, and never an agent. The
 [route guard](../../src-server/routes/plugins/plugin-operator-authority.ts)
 checks this before reading anything, so the answer is the same for an
-installed, a hidden and an absent plugin. Another person's paired device is
-refused with `403` and `code: 'plugin-operator-required'`, even when it holds
+installed, a hidden and an absent plugin. A member can get 403
+`station_owner_only` before the request reaches this guard. At the guard,
+another person's paired device gets `403` and
+`code: 'plugin-operator-required'`, even when it holds
 `coding:exec`. Station's agent tools, Station's internal token, and delegated or
 unconfirmed devices get `code: 'person-approval-required'`. Agent tools can
 propose an operation for the operator to complete. Install, recovery and update
@@ -2027,12 +2029,13 @@ is an authenticated Station API boundary, not isolation from arbitrary code
 running as Station's operating-system user; that code can access the same local
 credentials and files.
 
-Anyone who is not the operator gets **Ask to add** in Apps instead of install
-controls. It files the same proposal agents file
-(`POST /api/plugin-proposals`), by the app's git URL, and the operator sees it
-in Needs attention and reviews it like any install. Only the operator and
-Station's own agents may name a folder on the host as a source; a person gets
-`403` with `code: 'plugin-source-host-folder'`, before the folder is read.
+On a personal Station, members can read the list of apps visible to them
+and load their bundles. A member signed in with an account cannot use
+**Ask to add** in Discover or Library yet. Station refuses the request
+with 403. Give the app's Git URL to the Station owner for review.
+Where Station accepts **Ask to add**, the operator reviews that URL
+in Needs attention. Only the operator and Station's own agents
+may name a folder on the host as a source.
 `GET /api/plugins/safe-mode` reports `canManage` from the same check, and Apps
 shows the management controls only when it is true.
 
@@ -2051,9 +2054,10 @@ enabling, disabling or installing layout-catalog entries and Kits are the
 operator's, refused before any lookup.
 
 `POST /api/plugins/validate` reads a folder on the Station's computer only for
-the operator in person or a device holding `coding:exec`, never an agent; anyone
-else sends the `plugin.json` text as `manifest` and nothing is read from the
-host. Conflicts with installed apps are reported only to the operator, because
+the operator in person or an admitted device holding `coding:exec`, never
+an agent. An admitted caller can send the `plugin.json` text as `manifest`
+without reading a host folder. Conflicts with installed apps are reported
+only to the operator, because
 their messages name installed plugins. A managed update the rollout applies on
 its own keeps the original installer, or records `service:plugin-rollouts`.
 

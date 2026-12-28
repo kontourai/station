@@ -5,16 +5,27 @@ import type { MemoryContinuationOutcome } from '../../../services/orchestration/
 import { createOrchestrationRoutes } from '../orchestration.js';
 
 /** The memory-continuation route's mapping of each coordinator outcome. */
-function app(outcome: MemoryContinuationOutcome) {
+function app(
+  outcome: MemoryContinuationOutcome,
+  options: { mayChange?: boolean; continueOnRequest?: () => unknown } = {},
+) {
   return new Hono().route(
     '/api/orchestration',
     createOrchestrationRoutes(
-      { hasReadableSession: async () => true } as never,
+      {
+        hasReadableSession: async () => true,
+        currentConversationSessionId: (id: string) => id,
+        ownerWritesInSomebodyElses: () => false,
+        canUserEndSession: () => options.mayChange ?? true,
+        canUserMutateSession: () => options.mayChange ?? true,
+      } as never,
       {
         eventBus: new EventBus(),
         logger: { debug: vi.fn(), warn: vi.fn() },
         getUserId: () => 'person-1',
-        memoryContinuation: { continueOnRequest: () => outcome },
+        memoryContinuation: {
+          continueOnRequest: options.continueOnRequest ?? (() => outcome),
+        },
       } as never,
     ),
   );
@@ -220,4 +231,24 @@ test('read-only credential cannot be offered continuation through the HTTP scope
   expect(await get.json()).toMatchObject({
     data: { memoryContinuation: { eligible: false } },
   });
+});
+
+test('a reader who may not change the chat continues nothing: the same answer as a chat they cannot read', async () => {
+  const continueOnRequest = vi.fn(() => ({
+    kind: 'queued',
+    conversationId: 'c-1',
+    clientTurnId: 'k',
+  }));
+  const response = await app(
+    { kind: 'queued', conversationId: 'c-1', clientTurnId: 'k' },
+    { mayChange: false, continueOnRequest },
+  ).request('/api/orchestration/conversations/c-1/memory-continuation', {
+    method: 'POST',
+  });
+  expect(response.status).toBe(404);
+  expect(await response.json()).toEqual({
+    success: false,
+    error: 'Conversation not found',
+  });
+  expect(continueOnRequest).not.toHaveBeenCalled();
 });

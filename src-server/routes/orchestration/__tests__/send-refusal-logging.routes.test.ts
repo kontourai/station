@@ -11,7 +11,14 @@ const principal = {
 
 function appRefusingWith(error: Error) {
   const warn = vi.fn();
-  const app = createOrchestrationRoutes({} as any, {
+  const service = {
+    hasReadableSession: async () => true,
+    ownerWritesInSomebodyElses: () => false,
+    canUserEndSession: () => true,
+    canUserMutateSession: () => true,
+    currentConversationSessionId: (id: string) => id,
+  } as unknown as Parameters<typeof createOrchestrationRoutes>[0];
+  const app = createOrchestrationRoutes(service, {
     eventBus: new EventBus(),
     logger: { debug: vi.fn(), warn },
     resolvePrincipal: () => principal,

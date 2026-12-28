@@ -18,6 +18,7 @@ import {
 import type { Context, MiddlewareHandler } from 'hono';
 import {
   getRuntimeAuthenticatedRequestPrincipal,
+  hasOwnerDeviceStanding,
   markRequestOfStation,
   parseStrictBearer,
 } from '../../security/runtime-request-security.js';
@@ -57,6 +58,73 @@ function connectedStation(
     if (device && (device.kind === 'delegation' || named)) return device;
   }
   return undefined;
+}
+
+/**
+ * Another Station, for everything that decides what a request may do: a
+ * credential stored as a Station connection (`delegation`), or a call that
+ * names itself a Station on a device nothing holds to a person and nothing
+ * limits (`mayNameItself`). The header only ever takes access away: it never
+ * turns a person into a Station, and never takes a device's own limits off.
+ * The gate for other Stations reads the header for everyone
+ * ({@link connectedStation}), so a call that names itself is narrowed there
+ * whoever sends it.
+ */
+export function stationForRequest(
+  request: Request,
+  identifyDevice: (credential: string) => ConnectedDevice | null | undefined,
+  mayNameItself: (request: Request) => boolean,
+): ConnectedDevice | undefined {
+  const station = connectedStation(request, identifyDevice);
+  if (!station) return undefined;
+  if (station.kind === 'delegation') return station;
+  try {
+    return mayNameItself(request) ? station : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A paired device as {@link headerMayNameStation} reads it. */
+interface NamingDevice {
+  readonly kind?: string;
+  readonly credentialKind?: string;
+  readonly principalBinding?: unknown;
+}
+
+/**
+ * Whether a call that names itself a Station may count as one: only on one
+ * of the owner's own devices with owner standing, tied to nobody, with no
+ * account signed in alongside and no personal token, where being a Station
+ * can only take access away. A person (an account, a binding, a token), the
+ * owner's limited phone and a device the owner has not confirmed keep what
+ * they are.
+ *
+ * The only place that says who may name itself a Station. Everything that
+ * acts on it asks here: the request's principal, the member caller, the
+ * gates after the gate for other Stations, the engine rule for connected
+ * Stations (`CONNECTED_STATIONS_HAVE_THEIR_OWN_RULE`), and any record that
+ * keeps a connection as a Station for good. Loosening it opens all of them.
+ */
+export function headerMayNameStation(
+  request: Request,
+  deps: {
+    identifyDevice: (credential: string) => NamingDevice | null | undefined;
+    accountSignedIn: (request: Request) => boolean;
+  },
+): boolean {
+  const principal = getRuntimeAuthenticatedRequestPrincipal(request);
+  if (!hasOwnerDeviceStanding(principal) || !principal) return false;
+  if (principal.authority !== 'device-credential') return false;
+  const device = deps.identifyDevice(principal.credential);
+  return (
+    device !== null &&
+    device !== undefined &&
+    device.kind === 'device' &&
+    device.credentialKind !== 'personal-token' &&
+    device.principalBinding === undefined &&
+    deps.accountSignedIn(request) !== true
+  );
 }
 
 /** One fixed answer: it does not say whether the address exists. */
@@ -103,8 +171,30 @@ function endedMeanwhile(
   );
 }
 
+const admittedDelegations = new WeakSet<Request>();
+
+/**
+ * Whether this gate admitted the request as another Station's call, by the
+ * one rule (`stationForRequest`): a credential stored as a Station
+ * connection, or an older Station connected as one of the owner's devices
+ * with owner standing that names itself; never a person or a limited device
+ * that says so. Only on a call this gate allowed. Gates after this one read
+ * it instead of deciding again; a request this gate never saw is no
+ * Station's.
+ */
+export function stationGateAdmittedDelegation(request: Request): boolean {
+  return admittedDelegations.has(request);
+}
+
 export function stationConnectionGate(deps: {
   identifyDevice: (credential: string) => ConnectedDevice | null | undefined;
+  /**
+   * Whether a call that names itself a Station counts as one for what
+   * decides rights (`headerMayNameStation`); absent, only a connection stored
+   * as a Station's does. Every call that names itself is narrowed here
+   * either way.
+   */
+  mayNameItself?: (request: Request) => boolean;
   /** Told of each refusal; it must neither throw nor keep the caller waiting. */
   refused?: (attempt: { deviceId: string; address: string }) => void;
 }): MiddlewareHandler {
@@ -126,8 +216,23 @@ export function stationConnectionGate(deps: {
         query: new URL(c.req.raw.url).searchParams,
         scope: station.scope ?? '',
       })
-    )
+    ) {
+      // Recorded for the gates after this one only for a Station by the one
+      // rule (`stationForRequest`): a stored connection, or an older one
+      // connected as an owner's device that names itself. A call that only
+      // says it is a Station, from anybody else, was narrowed above and is
+      // asked by the later gates as whoever it is.
+      if (
+        station &&
+        stationForRequest(
+          c.req.raw,
+          deps.identifyDevice,
+          deps.mayNameItself ?? (() => false),
+        )
+      )
+        admittedDelegations.add(c.req.raw);
       return next();
+    }
     deps.refused?.({ deviceId: station.id, address: addressPattern(c) });
     return refusal(c);
   };

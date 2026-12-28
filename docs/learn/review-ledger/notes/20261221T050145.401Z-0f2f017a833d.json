@@ -1,0 +1,7 @@
+{
+  "revision": "dfded9f63d7f17d9995979420ad9fdc717b32fed",
+
+  "notes": [
+    {"path":"docs/design/principals.md","note":"Rechecked against the test change: re-adds the cursor replay refusals (a person-bound device 403, another link 409); this page's claims are unaffected.","inputs":["src-server/routes/system/__tests__/linked-conversation-history.routes.test.ts"]}
+  ]
+}

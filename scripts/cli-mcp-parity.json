@@ -1758,7 +1758,7 @@
     },
     "list_project_library": {
       "exempt": "agent-self",
-      "reason": "The caller's own Project Library (route uses authority.caller's recorded Project). People use the Project page's Files & connections."
+      "reason": "The caller's own Project Library (route uses authority.caller's recorded Project). People use the Library on the Project page's Files tab."
     },
     "list_project_notes": {
       "exempt": "agent-self",

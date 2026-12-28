@@ -689,7 +689,7 @@ describe('buildHomeWorkItems', () => {
     // id. `modelLabel` is a derivation of that id (archive#3391) and reads as
     // a name, not as the internal selector.
     expect(item?.model).toBe('claude-fable-5');
-    expect(item?.modelLabel).toBe('Fable 5');
+    expect(item?.modelLabel).toBe('Claude Fable 5');
   });
 
   test('prefers the independently reported model over a malformed legacy selector', () => {
@@ -715,7 +715,7 @@ describe('buildHomeWorkItems', () => {
     });
 
     expect(item?.model).toBe('claude-fable-5');
-    expect(item?.modelLabel).toBe('Fable 5');
+    expect(item?.modelLabel).toBe('Claude Fable 5');
   });
 
   test('humanizes delegated task identifiers without runtime wording', () => {

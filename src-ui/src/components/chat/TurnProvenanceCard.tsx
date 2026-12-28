@@ -16,6 +16,7 @@ import {
   providerPromptCacheInclusivity,
 } from '@kontourai/station-shared/usage-semantics';
 import { type ReactNode, useId, useState } from 'react';
+import { useModelName } from '../../contexts/ModelNameContext';
 import { copyToClipboard } from '../../lib/clipboard';
 import {
   exactTokenCount,
@@ -412,6 +413,7 @@ const NOTHING_STATED_IN_ROW: TurnProvenanceStatedInRow = {};
 function summaryText(
   envelope: TurnProvenanceEnvelope,
   statedInRow: TurnProvenanceStatedInRow,
+  modelName: ReturnType<typeof useModelName>,
 ): string {
   const parts: string[] = [];
   if (!statedInRow.engine) {
@@ -422,7 +424,7 @@ function summaryText(
     );
   }
   if (!statedInRow.model && envelope.reportedModel.state === 'observed') {
-    parts.push(displayModelIdentifier(envelope.reportedModel.value));
+    parts.push(modelName(displayModelIdentifier(envelope.reportedModel.value)));
   }
   if (envelope.usage.state === 'observed') {
     const usage = headlineUsage(
@@ -603,6 +605,7 @@ export function TurnProvenanceCard({
 }: TurnProvenanceCardProps) {
   const [open, setOpen] = useState(defaultOpen);
   const detailsId = useId();
+  const modelName = useModelName();
 
   if (provenance === undefined || provenance === null) return null;
 
@@ -650,7 +653,7 @@ export function TurnProvenanceCard({
         onClick={() => setOpen((previous) => !previous)}
       >
         <span className="turn-provenance__headline">
-          {summaryText(provenance, statedInRow)}
+          {summaryText(provenance, statedInRow, modelName)}
         </span>
         {findings.length > 0 && (
           // Per-answer standing, not a backlog tally: only findings that can

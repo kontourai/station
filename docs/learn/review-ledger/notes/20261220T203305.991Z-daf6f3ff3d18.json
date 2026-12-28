@@ -1,0 +1,7 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/guides/web-push-notifications.md","note":"Focus grouping now follows device ownership (every device with no person binding is the operator's) and owner notices reach only the operator's devices. Checked against pairedDevicePrincipal, audience-resolver.ts and notification-delivery-wiring.test.ts.","inputs":["docs/guides/web-push-notifications.md"]}
+  ]
+}

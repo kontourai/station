@@ -3333,7 +3333,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(notice?.content).toContain(
       "**This engine doesn't offer that model**",
     );
-    expect(notice?.content).toContain("'gpt-6.1-sol'");
+    expect(notice?.content).toContain("'GPT 6.1 Sol'");
     expect(notice?.content).toContain('Nothing was sent.');
     expect(notice?.content).not.toContain('Retrying may help');
     expect(notice?.content).not.toContain('may already have started');
@@ -5081,6 +5081,42 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(await outboundDispatch.snapshot()).toEqual([]);
     expect(steerOrchestrationTurnMock).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['', 'review this'],
+    ['typed meanwhile', 'review this\n\ntyped meanwhile'],
+  ])(
+    "a steer refused because a part is somebody else's says why; with “%s” in the box nothing is lost",
+    async (typed, left) => {
+      enableSteerOutbox();
+      activeChatsStore.updateChat(sessionId, {
+        status: 'sending',
+        orchestrationProvider: 'claude',
+        orchestrationDurability: STEERING_ENGINE_DURABILITY,
+        openTurnId: 'turn-open',
+        conversationId: sessionId,
+        input: 'review this',
+      });
+      const words =
+        'Somebody else started all or part of this chat, so you can’t write in it. Start a new one instead.';
+      submitConversationSteerMock.mockImplementationOnce(async () => {
+        if (typed) activeChatsStore.updateChat(sessionId, { input: typed });
+        throw new CodedOrchestrationError(
+          403,
+          words,
+          'chat-part-somebody-elses',
+        );
+      });
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result.current(sessionId, 'claude', sessionId, 'review this');
+      });
+      const state = activeChatsStore.getSnapshot()[sessionId];
+      expect(state.input).toBe(left);
+      expect(state.ephemeralMessages?.at(-1)?.content).toBe(words);
+      expect(await outboundDispatch.snapshot()).toEqual([]);
+    },
+  );
 
   it.each(['lost response', 'mismatched inner identity'])(
     'keeps a busy follow-up in the outbox after a %s',

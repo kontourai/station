@@ -151,9 +151,12 @@ export function isDeviceAccessManagementLeaf(request: {
     // Reading the allowed addresses only: changing them stays with the operator.
     (method === 'GET' && path === '/api/pairing/allowed-addresses') ||
     (method === 'POST' &&
-      /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}\/(?:scope|name|machine-load)$/u.test(
+      /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}\/(?:scope|name|owner|machine-load)$/u.test(
         path,
       )) ||
+    // The owner's answer for a Tailscale login, beside the one for a device:
+    // the handler admits only the owner in person (`ownerAnswerAccess`).
+    (method === 'POST' && path === '/api/pairing/logins/owner') ||
     (method === 'DELETE' &&
       /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}(?:\/record)?$/u.test(
         path,
@@ -324,7 +327,27 @@ export function pairingScopeSatisfiesHttpRoute(
       pairingScopeIncludes(grantedScope, PAIRING_SCOPE_ACCESS_APPROVE)) ||
     (requiredScope === PAIRING_SCOPE_ACCESS_MANAGE &&
       isDeviceAccessManagementLeaf(request) &&
-      pairingScopeIncludes(grantedScope, PAIRING_SCOPE_ACCESS_DEVICES))
+      pairingScopeIncludes(grantedScope, PAIRING_SCOPE_ACCESS_DEVICES)) ||
+    // "This is my device" from the operator's own surface on this computer
+    // (the Station app's local-grant session), on this one leaf: it holds no
+    // `access:devices`, and the handler admits it only as the local grant.
+    (verifiedHomeOperator &&
+      requiredScope === PAIRING_SCOPE_ACCESS_MANAGE &&
+      isDeviceOwnerAnswerLeaf(request))
+  );
+}
+
+/** The RD-2 owner answer, for a device or for a Tailscale login. */
+function isDeviceOwnerAnswerLeaf(request: {
+  method: string;
+  path: string;
+}): boolean {
+  const path = request.path.split('?')[0] ?? request.path;
+  return (
+    request.method.toUpperCase() === 'POST' &&
+    /^\/api\/pairing\/(?:devices\/[A-Za-z0-9._~-]{1,128}|logins)\/owner$/u.test(
+      path,
+    )
   );
 }
 
@@ -6433,6 +6456,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'PUT', path: '/scheduler/jobs/:target/enable' },
     { method: 'GET', path: '/scheduler/jobs/:target/logs' },
     { method: 'POST', path: '/scheduler/jobs/:target/run' },
+    // The handler takes it from the Station's owner in person alone.
+    { method: 'POST', path: '/scheduler/jobs/:target/take-over' },
     // Restarting or resolving a monitor changes this Station's scheduler
     // lifecycle/evidence state; neither crosses an Environment boundary, so
     // both retain the scheduler family's ordinary operate tier.

@@ -1051,6 +1051,32 @@ export function connectionMayTryAgain(
 }
 
 /**
+ * The next step for this engine is signing in: it refused its login, or it is
+ * installed and nobody signed in yet. Through a proxy it uses that key instead.
+ * A list that drops the prerequisites carries the answer as
+ * `config.signInNeeded`.
+ */
+export function engineAsksForSignIn({
+  id,
+  enabled,
+  config,
+  prerequisites = [],
+}: Pick<ConnectionConfig, 'id' | 'enabled' | 'config'> &
+  Partial<Pick<ConnectionConfig, 'prerequisites'>>): boolean {
+  const missing = (suffix: string) =>
+    prerequisites.some(
+      (part) => part.id === `${id}-${suffix}` && part.status === 'missing',
+    );
+  return (
+    enabled &&
+    (config.signInNeeded === true ||
+      (!config.proxyConnectionId &&
+        !missing('cli') &&
+        (config.signInRefused === true || missing('auth'))))
+  );
+}
+
+/**
  * Names what blocks a connection that is not ready: each missing or errored
  * required prerequisite with its first fix step and command. Only the
  * prerequisite's name, id and catalog install guide are used. Readiness

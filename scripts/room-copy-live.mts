@@ -263,6 +263,8 @@ async function loadStation() {
         member: async () => undefined,
         current: () => true,
         allows: () => true,
+        // This script copies the owner's own room: the owner runs its agents.
+        runsAgents: () => true,
         authority: () => ({
           current: async () => ({ principal: owner, verifiedEmails: [] }),
           operator: async () => {},

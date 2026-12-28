@@ -37,6 +37,7 @@ async function fixture(
   options: {
     checkLedgerBeforeCreate?: boolean;
     prompt?: string;
+    canChangeSession?: () => boolean;
     automationChatHold?: NonNullable<
       Parameters<typeof createTaskRoutes>[1]
     >['automationChatHold'];
@@ -128,6 +129,7 @@ async function fixture(
     readAuthorityForRequest: () =>
       sessionReadAuthorityFromRequest('owner', undefined, undefined),
     canReadSession: () => true,
+    canChangeSession: options.canChangeSession ?? (() => true),
     readAssistantTurn: read,
     seedProposalBrief: (input) => room.seedProposalBrief(input),
     ...(options.automationChatHold
@@ -700,4 +702,15 @@ test('restores a selected issue from the first prompt and accepts a later propos
   expect(service.listTasks()).toMatchObject([
     { workItemRef: 'github:acme/widgets#42', description: input.description },
   ]);
+});
+
+test('a chat that the caller may read but not change shapes no Task', async () => {
+  const { service, accept, read } = await fixture({
+    canChangeSession: () => false,
+  });
+  // The Task would show the chat's words to everybody who sees the Task.
+  expect((await accept()).status).toBe(404);
+  expect(read).not.toHaveBeenCalled();
+  expect(service.listTasks()).toEqual([]);
+  expect(service.readSessionRelations('shaping-session').links).toEqual([]);
 });

@@ -11,10 +11,10 @@ import type { TelemetryDeliveryStatus } from '@kontourai/station-contracts/telem
 import { expect, test } from 'vitest';
 import { DAILY_REPORT_WORDS } from '../../../../components/UsageSharingChoices';
 import {
+  collectorLine,
   KONTOUR_DAILY_SENTENCE,
   kontourLine,
   linksLine,
-  monitoringLine,
 } from '../privacy-sentences';
 
 const NOW = new Date(2026, 11, 26, 10, 0).getTime();
@@ -148,7 +148,7 @@ test.each([
   [
     { userChoice: 'lite', endpointConfigured: false },
     'none',
-    'This build can’t send any',
+    'This build can’t send any to Kontour',
     'Off',
   ],
 ] as const)(
@@ -164,13 +164,13 @@ test('a row claims nothing before it was read, and says so when it could not be'
   for (const line of [
     kontourLine(undefined),
     linksLine(undefined),
-    monitoringLine(undefined, 'https://otel.example.com', NOW),
+    collectorLine(undefined, 'https://otel.example.com', NOW),
   ])
     expect(line).toEqual({ mark: 'unread' });
   for (const line of [
     kontourLine(undefined, true),
     linksLine(undefined, true),
-    monitoringLine(undefined, 'https://otel.example.com', NOW, true),
+    collectorLine(undefined, 'https://otel.example.com', NOW, true),
   ])
     expect(line).toEqual({
       mark: 'unread',
@@ -218,13 +218,13 @@ const failing = { failingSince: today(8, 12) } as never;
 
 test('the own collector’s row says since when it takes nothing, and never more than is known', () => {
   const address = 'https://otel.example.com';
-  expect(monitoringLine(delivery({}), address, NOW)).toEqual({
+  expect(collectorLine(delivery({}), address, NOW)).toEqual({
     mark: 'out',
     value: 'On',
     description: 'To otel.example.com',
   });
   expect(
-    monitoringLine(
+    collectorLine(
       delivery({ metrics: failing, traces: failing }),
       address,
       NOW,
@@ -234,9 +234,9 @@ test('the own collector’s row says since when it takes nothing, and never more
     description: expect.stringMatching(/^Nothing taken since 8:12\sAM$/),
   });
   expect(
-    monitoringLine(delivery({ traces: failing }), address, NOW).description,
+    collectorLine(delivery({ traces: failing }), address, NOW).description,
   ).toContain('Not everything taken since');
   expect(
-    monitoringLine(delivery({ endpointConfigured: false }), undefined, NOW),
+    collectorLine(delivery({ endpointConfigured: false }), undefined, NOW),
   ).toMatchObject({ mark: 'none', value: 'Off' });
 });

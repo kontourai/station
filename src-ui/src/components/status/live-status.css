@@ -434,6 +434,17 @@ button.chat-status-pill {
   border-radius: var(--k-radius-pill, 999px);
   pointer-events: auto;
 }
+
+/* A visible question already asks for the reader's attention. Keep the
+   shortcut for multiple requests, so the others stay reachable. */
+.chat-dock__body:has(> .chat-messages[data-question-visible])
+  > .chat-input
+  .chat-status-pill__island:has([data-chat-status-pill="answer"]):not(
+    :has(.chat-status-pill__count)
+  ) {
+  display: none;
+}
+
 .chat-status-pill__island .chat-status-pill {
   width: auto;
   padding: var(--k-space-1) var(--k-space-2);

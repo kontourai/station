@@ -9,6 +9,10 @@ import {
 
 const root = resolve(import.meta.dirname, '../..');
 const exclusions = {
+  'packages/contracts/src/engine-sign-in.ts:ENGINE_SIGN_IN_REFUSED_CODE': [
+    'engine-sign-in-refused',
+    'Request refusal: the engine sign-in routes answer with this code when Station turns down a sign-in, a sign-out or a key, with the reason for the person in the same answer; no turn, start or engine failure.',
+  ],
   'packages/contracts/src/config.ts:SETTINGS_FILE_CHANGED_CODE': [
     'settings_file_changed',
     'Request refusal: a settings save answers 409 with this code when the settings file was edited meanwhile, and nothing is saved; no turn, start or engine failure.',
@@ -393,6 +397,10 @@ const exclusions = {
       'input_binding_unsupported',
       'Delegation input-request binding validation before provider dispatch.',
     ],
+  'packages/contracts/src/orchestration.ts:SOMEBODY_ELSES_PART_CODE': [
+    'chat-part-somebody-elses',
+    'Request refusal: the owner writes nothing in a chat with a part that is somebody else’s; refused before any provider runs.',
+  ],
   'src-server/services/scheduling/scheduled-conversation-runs.ts:TOO_OLD_CODE':
     [
       'automation_run_too_old',

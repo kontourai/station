@@ -108,6 +108,29 @@ describe('per-session engine TMPDIR (chat-host-images)', () => {
     expect(existsSync(dir!)).toBe(false);
   });
 
+  test('a chat that goes on after a restart gets a new directory, and the old one is cleared', async () => {
+    uninstall = installSessionTmpDirPolicy(() => true);
+    const before = launch('thread-a')!;
+    expect(engineSessionTmpDir('thread-a')).toBe(before);
+    writeFileSync(join(before, 'old.png'), 'x');
+    // Station is ended hard and starts again with the same process number, as
+    // it does in a container.
+    vi.resetModules();
+    const next = await import('../session-tmpdir.js');
+    const uninstallNext = next.installSessionTmpDirPolicy(() => true);
+    try {
+      const after = next.engineSessionTmpDir('thread-a')!;
+      next.commitEngineLaunch('thread-a', { own: after });
+      expect(after).not.toBe(before);
+      expect(readdirSync(after)).toEqual([]);
+      expect(next.reapStaleSessionTmpDirs(home)).toBe(1);
+      expect(existsSync(before)).toBe(false);
+      expect(next.sessionTempRoot('thread-a')).toBe(after);
+    } finally {
+      uninstallNext();
+    }
+  });
+
   test('an existing directory is tightened to 0700; a link in its place is refused', () => {
     uninstall = installSessionTmpDirPolicy(() => true);
     const loose = sessionTmpDirPath('loose', home);
@@ -336,9 +359,10 @@ describe('per-session engine TMPDIR (chat-host-images)', () => {
     const dead = join(root, `session-999999-${'a'.repeat(24)}`);
     const deadCurrent = join(root, `999998-${'d'.repeat(16)}`);
     const alive = join(root, `session-12345-${'b'.repeat(24)}`);
-    const mine = join(root, `${process.pid}-${'c'.repeat(16)}`);
+    uninstall = installSessionTmpDirPolicy(() => true);
+    const mine = launch('thread-mine')!;
     const foreign = join(root, 'not-a-session');
-    for (const dir of [dead, deadCurrent, alive, mine, foreign]) mkdirSync(dir);
+    for (const dir of [dead, deadCurrent, alive, foreign]) mkdirSync(dir);
     writeFileSync(join(dead, 'leftover.png'), 'x');
     const reaped = reapStaleSessionTmpDirs(home, {
       isAlive: (pid) => pid === 12345,

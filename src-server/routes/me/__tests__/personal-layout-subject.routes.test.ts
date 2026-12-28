@@ -268,6 +268,29 @@ test('unknown or hidden plugin renderers cannot bypass policy via missing bindin
   ).toBe(400);
 });
 
+test('a copied Project layout leaves the Project’s folder behind', async () => {
+  const { request, store, source } = await harness();
+  // As an older Station saved it, with its own copy of the folder.
+  await store.createLayout('p', {
+    ...source,
+    id: 'older-layout',
+    slug: 'older',
+    config: { ...source.config, workingDirectory: '/Users/mara/work/pier' },
+  });
+  const clone = await request('/layouts/clone-project', 'POST', {
+    projectSlug: 'p',
+    layoutSlug: 'older',
+    slug: 'mine-too',
+  });
+  expect(clone.status, await clone.clone().text()).toBe(201);
+  expect(await clone.text()).not.toContain('/Users/mara');
+  const copied = store.getOwnedLayout(
+    { kind: 'principal', principal: alice },
+    'mine-too',
+  );
+  expect(copied.config).toEqual(source.config);
+});
+
 test('clone keeps source bytes and identity; save as my layout clears subject; template open binds without writing', async () => {
   const { request, home, store, source, setRole } = await harness();
   const sourcePath = join(home, 'projects/p/layouts/shared.json');

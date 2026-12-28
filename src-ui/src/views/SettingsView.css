@@ -538,6 +538,10 @@
   text-align: left;
   transition: border-color var(--motion-fast);
 }
+/* With Details open the switch stays beside its name. */
+.settings__toggle-row:has(.settings__help-details) {
+  align-items: flex-start;
+}
 .settings__toggle-row:hover {
   border-color: var(--accent-primary);
 }
@@ -821,7 +825,11 @@
   align-items: flex-start;
   gap: 0.75rem;
   padding: 0.75rem 0;
+  /* A row with a line under it, not the box a plain button gets. */
+  border: 0;
   border-bottom: 1px solid var(--border-primary);
+  border-radius: 0;
+  background: none;
   cursor: pointer;
   color: inherit;
   font: inherit;
@@ -1243,21 +1251,6 @@
   > .section-navigation__tools {
   padding-inline-start: 0;
 }
-.settings__help-details {
-  margin-top: var(--k-space-1);
-}
-.settings__help-details summary {
-  width: fit-content;
-  color: var(--k-text-muted);
-  cursor: pointer;
-}
-.settings__help-details summary:focus-visible {
-  outline: var(--k-focus-ring-width) solid var(--k-focus);
-  outline-offset: var(--k-focus-ring-offset);
-}
-.settings__help-details p {
-  margin: var(--k-space-2) 0 0;
-}
 .settings__project-scope select {
   width: auto;
   max-width: 100%;
@@ -1292,6 +1285,14 @@
   margin-top: var(--k-space-4);
   padding-top: var(--k-space-4);
   border-top: 1px solid var(--k-line);
+}
+.settings__engine-list {
+  margin: var(--k-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.settings__subsection > .settings__toggle-row + .settings__field-hint {
+  margin-top: var(--k-space-3);
 }
 .settings__subsection > summary {
   width: fit-content;

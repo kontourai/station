@@ -14,6 +14,7 @@ import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod/v3';
 import { accountCheckNetworkKey } from '../../security/account-session-checks.js';
+import { changesSignedInAccount } from '../../security/device-person.js';
 import {
   attestedProxyPeerAddress,
   getDirectSocketAddress,
@@ -36,6 +37,8 @@ export function createDeploymentAuthenticationRoutes(
   ) => Promise<ProjectMembershipScope>,
   previewInvitation?: (token: string) => Promise<ProjectInvitationPreview>,
   signOutBrowserOrigins: readonly string[] = [],
+  /** Somebody signed in or out where this request came from. */
+  signedInOrOut?: (request: Request) => void,
 ) {
   const app = new Hono();
   const attempts = new RuntimeAuthFailureLimiter({ maxFailures: 120 });
@@ -269,12 +272,24 @@ export function createDeploymentAuthenticationRoutes(
         : undefined,
     ),
   );
-  const forward = (c: Context) => {
+  const forward = async (c: Context) => {
     // The mounted route path is stripped only at its fixed, Station-owned base.
     const path = new URL(c.req.url).pathname.slice(
       DEPLOYMENT_AUTHENTICATION_BASE_PATH.length,
     );
-    return authentication!.service.handle(c.req.raw, path);
+    const { service } = authentication!;
+    const request = c.req.raw;
+    const response = await service.handle(request, path);
+    const { sessionCookies, endpoints } = service.describe();
+    const signsOut = endpoints.some(
+      (endpoint) => endpoint.path === path && endpoint.operation === 'logout',
+    );
+    if (
+      (signsOut && response.ok) ||
+      changesSignedInAccount(request, response, sessionCookies)
+    )
+      signedInOrOut?.(request);
+    return response;
   };
   app.get('/*', forward);
   app.post('/*', forward);

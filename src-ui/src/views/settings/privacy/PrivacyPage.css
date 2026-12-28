@@ -102,6 +102,9 @@
   inline-size: 22rem;
   max-inline-size: 100%;
 }
+.editor-disclosure > .privacy-note {
+  margin-block-end: var(--k-space-3);
+}
 .privacy-counts + .privacy-note {
   margin-top: var(--k-space-2);
 }

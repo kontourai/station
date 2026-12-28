@@ -12,6 +12,7 @@ import {
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -52,7 +53,7 @@ function seed(
     createdAt: iso(0),
     method: 'session.started',
     sessionId: threadId,
-    metadata: { userId: 'local-operator', agentSlug: 'claude' },
+    metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID, agentSlug: 'claude' },
   } as never);
   store.appendEvent({
     eventId: `${threadId}:turn`,
@@ -218,18 +219,21 @@ test('an idle restart waits for preparing work and refuses new starts and sends 
     eventBus: new EventBus(),
     logger: { debug: vi.fn(), warn: vi.fn() },
   });
+  const owner = { userId: LOCAL_OPERATOR_PRINCIPAL_ID };
   const start = (threadId: string) =>
     service.startSessionInternal(
-      { type: 'start-session', input: { threadId, provider: 'claude' } },
-      { userId: 'owner' },
+      {
+        type: 'start-session',
+        input: { threadId, provider: 'claude', metadata: owner },
+      },
+      owner,
       { resourceAdmissionIntent: 'delegated_background' },
     );
-  // The worker sends internally. The test adapter emits no user ownership event.
   const send = () =>
-    service.dispatchWithReceipt({
-      type: 'sendTurn',
-      input: { threadId: 'worker', input: 'continue' },
-    });
+    service.dispatchWithReceipt(
+      { type: 'sendTurn', input: { threadId: 'worker', input: 'continue' } },
+      owner,
+    );
   try {
     const starting = start('worker');
     expect(service.reserveIdleRestart()).toEqual({ turns: 0 });

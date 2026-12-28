@@ -17,7 +17,10 @@ import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../contexts/ApiBaseContext';
-import { useClientBootstrapReadiness } from '../contexts/AuthorityPersistenceContext';
+import {
+  useAuthorityPersistence,
+  useClientBootstrapReadiness,
+} from '../contexts/AuthorityPersistenceContext';
 import { navigationStore } from '../contexts/NavigationContext';
 import { toastStore } from '../contexts/ToastContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
@@ -279,6 +282,8 @@ const EVENT_HANDLERS: Record<string, (queryClient: any) => void> = {
   },
   [SERVER_EVENTS.RUNTIME_HEALTH_CHANGED]: (qc) => {
     qc.invalidateQueries({ queryKey: ['connections'] });
+    // It says which engine waits for a sign-in, under the start boxes.
+    qc.invalidateQueries({ queryKey: ['model-picker-catalog'] });
     qc.invalidateQueries({ queryKey: ['agents'] });
   },
   [SERVER_EVENTS.SYSTEM_STATUS_CHANGED]: (qc) =>
@@ -431,6 +436,7 @@ export function useServerEventsListener(
   );
   const queryClient = useQueryClient();
   const bootstrap = useClientBootstrapReadiness();
+  const { reobserve } = useAuthorityPersistence();
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
 
@@ -459,6 +465,7 @@ export function useServerEventsListener(
         if (!subscriptionAuthority?.isCurrent()) return;
         const event = message.event;
         if (event === GENERAL_EVENTS_RESUMED_EVENT) {
+          reobserve?.();
           invalidateQueriesForMissedServerEvents(queryClient, apiBase);
           return;
         }
@@ -558,6 +565,7 @@ export function useServerEventsListener(
     authorityKey,
     queryClient,
     subscriptionAuthority,
+    reobserve,
     bootstrap.status,
   ]);
 }

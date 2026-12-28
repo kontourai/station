@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -13,6 +12,7 @@ import {
 } from '../browser-specs-by-hand.mjs';
 import BrowserSpecsReporter from '../browser-specs-reporter.mjs';
 import { isPrivateInEither, isPrivateSpec } from '../e2e-public-failures.mjs';
+import { spawnSync } from './helpers/test-process.js';
 
 const makeTempDir = trackTempDirs();
 const SCRIPT = resolve('scripts/browser-specs-by-hand.mjs');

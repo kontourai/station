@@ -54,6 +54,8 @@ export function registerOperatorSignInRoutes(
     credentials: ConsentDecisionCredentialResolver;
     channel: ConsentChannelService;
     logger?: Logger;
+    /** A page saying so while somebody's account is signed in there. */
+    refusalBesideAccount?: (request: Request) => string | undefined;
   },
 ): void {
   const credential = (c: Context) =>
@@ -125,6 +127,11 @@ export function registerOperatorSignInRoutes(
           )
         )
           return c.json({ error: 'navigation_required' }, 403);
+        // A passkey counts for nothing beside an account, so none is asked for.
+        const refusal =
+          path === '/operator/sign-in' &&
+          deps.refusalBesideAccount?.(c.req.raw);
+        if (refusal) return c.html(refusal, 403);
         const nonce = deps.service.renderNonce(who);
         const scriptNonce = randomUUID();
         const signOut = path === '/operator/sign-out';
