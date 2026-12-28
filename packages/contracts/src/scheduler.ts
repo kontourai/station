@@ -238,7 +238,10 @@ export const AUTOMATION_RUN_POLICY = {
    * long intervals) after Station was off.
    */
   latenessCutoffMs: 6 * 60 * 60 * 1000,
-  /** How long a targeted run waits for its turn to finish before settling. */
+  /**
+   * How long a targeted run may wait in its chat's queue, and then how long
+   * its turn may work. Time spent waiting for a person's answer doesn't count.
+   */
   turnDeadlineMs: 30 * 60 * 1000,
 } as const;
 
@@ -488,9 +491,11 @@ export interface SchedulerLogEntry {
   /**
    * `late`: a targeted occurrence Station recorded missed instead of running
    * it, because it was older than `AUTOMATION_RUN_POLICY.latenessCutoffMs`.
-   * Not a failure: it neither notifies nor counts toward fatigue.
+   * `chat-waiting`, `chat-busy`: the run stayed in its chat's queue until its
+   * limit, behind a question nobody answered or behind other work, and was
+   * taken out. Not a failure: none of them notifies or counts toward fatigue.
    */
-  skipped?: 'late';
+  skipped?: 'late' | 'chat-waiting' | 'chat-busy';
 }
 
 export interface AddJobOpts {
@@ -662,6 +667,8 @@ export interface SchedulerEvent {
     | 'job.retrying'
     | 'job.deferred'
     | 'job.missed'
+    /** A run was taken out of its chat's queue: see `SchedulerLogEntry.skipped`. */
+    | 'job.skipped'
     | 'monitor.observed'
     | 'monitor.actionable'
     | 'monitor.blocked'

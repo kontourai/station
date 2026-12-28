@@ -191,6 +191,8 @@ function failureReasons(
 /** Why a targeted occurrence was recorded missed instead of run. */
 const ANNOUNCEMENT_SKIPPED_LATE_OCCURRENCE =
   'announcement skipped: late occurrence recorded missed, not failed';
+/** Why a run that was taken out of its chat's queue is not announced. */
+const ANNOUNCEMENT_SKIPPED_RUN = 'announcement skipped: the run was skipped';
 
 /**
  * How many recent runs the fatigue count reads. Larger than the threshold so
@@ -296,6 +298,8 @@ export type SchedulerDispatchSettlement = Readonly<{
   output?: string;
   error?: string;
   failureCode?: SchedulerLogEntry['failureCode'];
+  /** Nothing ran and nothing failed: recorded, never announced. */
+  skipped?: SchedulerLogEntry['skipped'];
   /** Legacy callers may pass `true`; all generic settlements are terminal. */
   terminal?: true;
 }>;
@@ -4188,8 +4192,15 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           attempt,
           maxAttempts: claim.max_attempts,
           state: settlement.state,
+          ...(settlement.skipped ? { skipped: settlement.skipped } : {}),
         };
         this.insertRunLog(entry, claim.job_id);
+        if (settlement.skipped)
+          this.stampAnnouncement(
+            entry.id,
+            Date.now(),
+            ANNOUNCEMENT_SKIPPED_RUN,
+          );
 
         if (!claim.manual && claim.scheduled_for_ms !== null) {
           this.db
@@ -4263,6 +4274,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
             attempt,
             maxAttempts: claim.max_attempts,
             state: settlement.state,
+            ...(settlement.skipped ? { skipped: settlement.skipped } : {}),
           };
           if (log.data === JSON.stringify(intended)) {
             return { kind: 'applied' };

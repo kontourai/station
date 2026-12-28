@@ -142,7 +142,9 @@ function RunRow({
           </span>
         )}
         {row.outcome === 'skipped' && (
-          <span className="automation-page__muted">{skippedReason()}</span>
+          <span className="automation-page__muted">
+            {skippedReason(row.run)}
+          </span>
         )}
         {row.reason && (
           <span className="automation-page__muted automation-page__run-reason">

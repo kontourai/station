@@ -8,7 +8,11 @@
  * the conversation's own permission rule for the recorded creator, and never
  * stores a full-access grant, so the turn runs under the conversation's
  * normal approval mode. A turn that stops for an approval surfaces as needs-
- * you like any other; the run waits for it up to its deadline.
+ * you like any other. The time it waits for a person doesn't count toward the
+ * run's limit, so the schedule goes on saying that it waits.
+ *
+ * A run that is still queued at its limit is taken out and recorded skipped,
+ * so runs don't pile up behind a question and then all start at once.
  *
  * A dedicated target has no conversation until its first run, which starts
  * one through the foreground execution seam an inbound webhook uses and
@@ -43,6 +47,12 @@ import {
   type StationFramedTurnSubmit,
   submitStationFramedTurn,
 } from '../orchestration/station-turn-handoff.js';
+import { PERSON_WAIT_METHODS } from './monitor-task-supervisor.js';
+import {
+  AUTOMATION_PERSON_WAIT_CEILING_MS,
+  foldPersonWait,
+  type PersonWait,
+} from './person-wait.js';
 
 export type ScheduledConversationRunOutcome =
   | { kind: 'completed'; output: string; conversationId: string }
@@ -56,6 +66,12 @@ export type ScheduledConversationRunOutcome =
       kind: 'definitely-not-invoked';
       error: string;
       failureCode?: SchedulerLogEntry['failureCode'];
+    }
+  /** Taken out of the chat's queue before it was sent: nothing ran. */
+  | {
+      kind: 'skipped';
+      error: string;
+      skipped: NonNullable<SchedulerLogEntry['skipped']>;
     }
   | { kind: 'indeterminate'; error: string; conversationId?: string };
 
@@ -115,6 +131,19 @@ export interface ScheduledConversationRunsPorts {
     conversationId: string,
     clientTurnId: string,
   ): ConversationInboxEntry | undefined;
+  /**
+   * Take a run's entry back. True only when it was still waiting and is
+   * withdrawn for good; an entry on its way to an engine stays.
+   */
+  withdraw(
+    conversationId: string,
+    clientTurnId: string,
+    userId: string,
+  ): boolean;
+  /** How long a Session waited for a person so far, and whether it does now. */
+  personWait(sessionId: string): PersonWait;
+  /** A question in the conversation's current Session is unanswered. */
+  waitsForPerson(conversationId: string): boolean;
   /** The terminal of one turn in one Session, once it has one. */
   turnTerminal(
     sessionId: string,
@@ -184,6 +213,44 @@ export const LEGACY_AUTOMATION_CHAT_TITLE_PREFIXES: readonly string[] = [
 ];
 
 const DEFAULT_POLL_MS = 1_000;
+/** How often a run past its limit looks whether its question is answered. */
+const WAITING_POLL_MS = 15_000;
+
+/**
+ * Longer than any run takes. Working time and the wait for one answer are
+ * limited, but a run may ask again after every answer.
+ */
+export const TARGETED_RUN_MAX_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** What a skipped run records; the page has its own words for each kind. */
+const SKIPPED_ERRORS = {
+  'chat-waiting':
+    'Skipped: its chat was still waiting for an answer, so this run was taken out of the queue.',
+  'chat-busy':
+    'Skipped: its chat was still busy, so this run was taken out of the queue.',
+} as const;
+
+const RUN_KEY = /(?:^|:)scheduler:[^:]+$/;
+const TOO_OLD_CODE = 'automation_run_too_old';
+
+/**
+ * The queue's own check just before it sends a run: one that waited there
+ * past its limit is not sent. Its runner takes it out by itself; this is for
+ * what an earlier process of Station left behind.
+ */
+export function scheduledRunPlacementRefusal(
+  input: { clientTurnId: string; queuedAt: number },
+  now: number,
+): { reasonCode: string; reason: string } | undefined {
+  return RUN_KEY.test(input.clientTurnId) &&
+    now - input.queuedAt > AUTOMATION_RUN_POLICY.turnDeadlineMs
+    ? {
+        reasonCode: TOO_OLD_CODE,
+        reason:
+          'This automation run waited too long in the queue, so Station didn’t send it.',
+      }
+    : undefined;
+}
 
 export class ScheduledConversationRuns implements ScheduledConversationRunner {
   constructor(private readonly ports: ScheduledConversationRunsPorts) {}
@@ -378,7 +445,8 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
     conversationId: string,
     clientTurnId: string,
   ): Promise<ScheduledConversationRunOutcome> {
-    const deadline = this.now() + this.deadlineMs();
+    let deadline = this.now() + this.deadlineMs();
+    let leaving = false;
     for (;;) {
       const entry = this.ports.entry(conversationId, clientTurnId);
       if (entry?.state === 'sent' && entry.sessionId && entry.turnId)
@@ -387,8 +455,9 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
           conversationId,
           entry.sessionId,
           entry.turnId,
-          deadline,
         );
+      if (entry?.state === 'refused' && entry.reasonCode === TOO_OLD_CODE)
+        return this.skipped(conversationId);
       if (entry?.state === 'refused')
         return {
           kind: 'definitely-not-invoked',
@@ -406,16 +475,39 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
           conversationId,
         };
       const waited = await this.wait(input.signal, deadline);
-      if (waited !== 'again')
-        return {
-          kind: 'indeterminate',
-          error:
-            waited === 'stopped'
-              ? 'Scheduler stopped while the run waited in the conversation’s queue.'
-              : 'The run was still waiting in the conversation’s queue at its deadline.',
-          conversationId,
-        };
+      if (waited === 'again') continue;
+      if (waited === 'deadline' && !leaving) {
+        // Read before the entry goes: taking it out moves the queue on.
+        const skipped = this.skipped(conversationId);
+        if (
+          this.ports.withdraw(
+            conversationId,
+            clientTurnId,
+            input.createdBy!.userId,
+          )
+        )
+          return skipped;
+        // It left the queue at this very moment: follow where it goes.
+        leaving = true;
+        deadline = this.now() + this.deadlineMs();
+        continue;
+      }
+      return {
+        kind: 'indeterminate',
+        error:
+          waited === 'stopped'
+            ? 'Scheduler stopped while the run waited in the conversation’s queue.'
+            : 'Station could not see whether the run was sent; open the conversation to check.',
+        conversationId,
+      };
     }
+  }
+
+  private skipped(conversationId: string): ScheduledConversationRunOutcome {
+    const skipped = this.ports.waitsForPerson(conversationId)
+      ? 'chat-waiting'
+      : 'chat-busy';
+    return { kind: 'skipped', skipped, error: SKIPPED_ERRORS[skipped] };
   }
 
   private async awaitTurn(
@@ -423,8 +515,11 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
     conversationId: string,
     sessionId: string,
     turnId: string,
-    deadline = this.now() + this.deadlineMs(),
   ): Promise<ScheduledConversationRunOutcome> {
+    const limit = this.now() + this.deadlineMs();
+    // Earlier turns of this Session may have waited, too.
+    const waitedBefore = this.ports.personWait(sessionId).waitedMs;
+    let deadline = limit;
     const output = JSON.stringify({ conversationId, sessionId, turnId });
     for (;;) {
       const terminal = this.ports.turnTerminal(sessionId, turnId);
@@ -444,7 +539,25 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
             'Station could not record how the run’s turn ended; open the conversation to check.',
           conversationId,
         };
-      const waited = await this.wait(input.signal, deadline);
+      let waited = await this.wait(input.signal, deadline);
+      if (waited === 'deadline') {
+        const { waitedMs, waitingSince } = this.ports.personWait(sessionId);
+        const rest = limit + waitedMs - waitedBefore - this.now();
+        // A question left open this long ends the run; the chat still waits
+        // with it.
+        const abandoned =
+          waitingSince !== undefined &&
+          this.now() - waitingSince >
+            AUTOMATION_PERSON_WAIT_CEILING_MS + this.deadlineMs();
+        if (rest > 0 && !abandoned) {
+          deadline =
+            this.now() +
+            (waitingSince === undefined
+              ? rest
+              : Math.max(this.pollMs(), Math.min(rest, WAITING_POLL_MS)));
+          waited = 'again';
+        }
+      }
       if (waited !== 'again')
         return {
           kind: 'indeterminate',
@@ -473,7 +586,7 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
       const onAbort = () => finish('stopped');
       const timer = setTimeout(
         () => finish('again'),
-        Math.min(this.ports.pollMs ?? DEFAULT_POLL_MS, remaining),
+        Math.min(this.pollMs(), remaining),
       );
       signal.addEventListener('abort', onAbort, { once: true });
     });
@@ -483,6 +596,10 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
     return this.ports.now?.() ?? Date.now();
   }
 
+  private pollMs(): number {
+    return this.ports.pollMs ?? DEFAULT_POLL_MS;
+  }
+
   private deadlineMs(): number {
     return this.ports.deadlineMs ?? AUTOMATION_RUN_POLICY.turnDeadlineMs;
   }
@@ -490,6 +607,23 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
 
 function errorText(error: unknown): string {
   return errorMessage(error);
+}
+
+/** A Session's `PersonWait`, from the events the store kept of it. */
+export function readStoredPersonWait(
+  store: Pick<
+    import('../orchestration/event-store.js').EventStore,
+    'listEventsByMethods'
+  >,
+  sessionId: string,
+  now = Date.now(),
+): PersonWait {
+  return foldPersonWait(
+    store
+      .listEventsByMethods(sessionId, [...PERSON_WAIT_METHODS])
+      .map(({ payload }) => payload),
+    now,
+  );
 }
 
 /**
@@ -622,7 +756,10 @@ export function readScheduledTurnTerminal(
         reason: `The run’s turn stopped: ${event.reason ?? 'aborted'}.`,
       };
     if (event.method === 'session.stop-settled')
-      return { kind: 'failed', reason: 'The run’s turn was stopped.' };
+      return {
+        kind: 'failed',
+        reason: 'The run’s turn was stopped.',
+      };
     if (
       event.method === 'runtime.error' &&
       !isDeferredRetriableTurnError(
