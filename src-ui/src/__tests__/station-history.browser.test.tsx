@@ -63,19 +63,23 @@ import { ShortcutsCheatsheet } from './src-ui/src/components/ShortcutsCheatsheet
 import { KeyboardShortcutsProvider } from './src-ui/src/contexts/KeyboardShortcutsContext';
 import { navigationStore } from './src-ui/src/contexts/navigation-store';
 import { startStationHistory } from './src-ui/src/contexts/station-history';
+import { YouCard } from './src-ui/src/views/settings/YouCard';
 
 startStationHistory();
 function Settings() {
   const [choice,setChoice]=useState("full");
+  const sections = {chat:'chat',appearance:'appearance',permissions:'permissions',general:'General',alerts:'Notifications'};
   const {activeSection,navigateToSection,hrefForSection}=useSectionNavigation(
-    ['chat','appearance','permissions'],'chat',{queryKey:'view',clearHighlightOnNavigate:true}
+    Object.keys(sections),'chat',{queryKey:'view',clearHighlightOnNavigate:true}
   );
   return <>
     <ChoiceMenu fieldId="maximize" label="Maximize" value={choice} onChange={setChoice}
       options={[{id:"full",label:"Fill the screen"},{id:"bar",label:"Keep the bar"}]}/>
     <InlineLink to="/settings?view=appearance">Appearance</InlineLink>
     <SectionNavigation label="Settings section" activeKey={activeSection}
-      onNavigate={navigateToSection} items={['chat','appearance','permissions'].map(key=>({key,label:key,href:hrefForSection(key)}))}/>
+      onNavigate={navigateToSection} items={Object.entries(sections).map(([key,label])=>({key,label,href:hrefForSection(key)}))}/>
+    {activeSection==='general' && <YouCard/>}
+    {activeSection==='alerts' && <h2>Notifications</h2>}
   </>;
 }
 function Phone() {
@@ -83,6 +87,7 @@ function Phone() {
   const {pathname}=useNavigation();
   return <>
     <InlineLink to="/settings?view=chat">Chat settings</InlineLink>
+    <InlineLink to="/settings?view=general">General settings</InlineLink>
     {pathname==='/settings' && <Settings/>}
     <button onClick={() => setOpen(true)}>Shortcuts</button>
     <ShortcutsCheatsheet isOpen={open} onClose={() => setOpen(false)} />
@@ -99,6 +104,79 @@ function Phone() {
 createRoot(document.getElementById('root')).render(
   <NavigationProvider><KeyboardShortcutsProvider><Phone/></KeyboardShortcutsProvider></NavigationProvider>);
 `;
+
+// Choose a section while the browser still owes the profile dialog its Back.
+// Only the account data is a fixture. The card, dialog and URL writer are real.
+test.each([
+  [390, 'Cancel'],
+  [390, 'Escape'],
+  [1440, 'Cancel'],
+  [1440, 'Escape'],
+] as const)(
+  'Notifications survives closing the profile at %ipx with %s',
+  async (width, close) => {
+    const { browser, page, errors } = await scrollBrowserFixture(
+      phone,
+      [
+        {
+          name: 'sample-profile',
+          setup(builder) {
+            builder.onLoad(
+              { filter: /[\\/]header[\\/]AccountIdentity\.tsx$/ },
+              () => ({
+                contents: `export const useAccountIdentity = () => ({
+          key: 'sample', name: 'Sample', avatar: 'S', preferences: { name: 'Sample' }
+        })`,
+              }),
+            );
+          },
+        },
+      ],
+      { viewport: { width, height: 844 }, hasTouch: width === 390 },
+    );
+    try {
+      for (const file of ['index.css', 'views/page-layout.css']) {
+        await page.addStyleTag({
+          content: resolveCssImports(resolve(import.meta.dirname, '..', file)),
+        });
+      }
+      await page.getByRole('link', { name: 'General settings' }).click();
+      await page
+        .getByRole('region', { name: 'You' })
+        .getByRole('button', { name: 'Change…' })
+        .click();
+      const dialog = page.getByRole('dialog', {
+        name: 'Change name and picture',
+      });
+      await browserExpect(dialog).toBeVisible();
+      await page.waitForFunction(() => !!history.state?.__stationDialog);
+      const back = await page.evaluateHandle(holdDialogBack);
+      if (close === 'Escape') await page.keyboard.press('Escape');
+      else await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await browserExpect(dialog).toHaveCount(0);
+      expect(await back.evaluate((step) => step.pending())).toBe(true);
+      if (width === 390)
+        await page
+          .getByRole('combobox', { name: 'Settings section' })
+          .selectOption({ label: 'Notifications' });
+      else await page.getByRole('link', { name: 'Notifications' }).click();
+      const heading = page.getByRole('heading', { name: 'Notifications' });
+      await browserExpect(heading).toBeVisible();
+      await back.evaluate((step) => step.release());
+      await browserExpect(page).toHaveURL(/\/settings\?view=alerts$/);
+      await browserExpect(heading).toBeVisible();
+      await page.goBack();
+      await browserExpect(page).toHaveURL(/\/settings\?view=general$/);
+      await browserExpect(
+        page.getByRole('region', { name: 'You' }),
+      ).toBeVisible();
+      await browserExpect(dialog).toHaveCount(0);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
 
 test.for(['chromium', 'webkit'] as const)(
   'a slow menu Back preserves the link and setting chosen after it (%s)',
