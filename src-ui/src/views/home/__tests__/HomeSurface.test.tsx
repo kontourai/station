@@ -131,6 +131,7 @@ vi.mock('../../../components/InlineLink', () => ({
   ),
 }));
 
+import { navigationStore } from '../../../contexts/NavigationContext';
 import { forgetOpener, peekOpener } from '../../../hooks/sectionFocusIntent';
 import { OVERVIEW_PRODUCT_NAME } from '../../../lib/productNames';
 import {
@@ -272,6 +273,40 @@ describe('HomeSurface composition', () => {
     ).toBeTruthy();
     expect(screen.getByText('Nothing needs you')).toBeTruthy();
     expect(screen.getByText('None of your chats is running')).toBeTruthy();
+  });
+
+  test('Answer opens Devices for a phone connected with a code', async () => {
+    const at = new Date(NOW).toISOString();
+    bell.items = [
+      {
+        id: 'device-owner:phone',
+        kind: 'device-owner',
+        title: 'Is “Phone” your device?',
+        createdAt: at,
+        updatedAt: at,
+        source: {
+          deviceId: 'phone',
+          deviceName: 'Phone',
+          addedAt: NOW,
+          scope: 'orchestration:read',
+        },
+        openHref: '/station/devices',
+      },
+    ];
+    await renderHome();
+    const needs = within(screen.getByRole('region', { name: 'Needs you 1' }));
+    expect(needs.getByText('Connected with a code')).toBeTruthy();
+    const navigate = vi
+      .spyOn(navigationStore, 'navigate')
+      .mockImplementation(() => {});
+    try {
+      fireEvent.click(
+        needs.getByRole('button', { name: 'Answer: Is “Phone” your device?' }),
+      );
+      expect(navigate).toHaveBeenCalledExactlyOnceWith('/station/devices', {});
+    } finally {
+      navigate.mockRestore();
+    }
   });
 
   test('the message box, what needs you, what runs, what finished, the Projects, then the last days', async () => {

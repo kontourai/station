@@ -185,6 +185,7 @@ const ATTENTION_WORDS: Partial<Record<AttentionItem['kind'], string>> = {
   'automations-held': 'Take over what you want to keep',
   'access-tokens-waiting': 'Keep or revoke under People',
   'login-owner': 'A Tailscale sign-in used here',
+  'device-owner': 'Connected with a code',
 };
 
 const KIND_OF_ATTENTION: Partial<Record<AttentionItem['kind'], NeedKind>> = {
@@ -196,6 +197,7 @@ const KIND_OF_ATTENTION: Partial<Record<AttentionItem['kind'], NeedKind>> = {
   'automations-held': 'waiting',
   'access-tokens-waiting': 'waiting',
   'login-owner': 'answer',
+  'device-owner': 'answer',
   'message-delivery': 'failed',
   notice: 'waiting',
 };
