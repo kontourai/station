@@ -82,10 +82,7 @@ export function HeldModelNotice({
                       checked={option.id === model}
                       onChange={() => setPicked(option.id)}
                     />
-                    {/* As the sentence above names models: the version must fit. */}
-                    <span>
-                      {modelOptionLabel(option).replace(/^Claude (?=\S)/, '')}
-                    </span>
+                    <span>{modelOptionLabel(option)}</span>
                     {option === suggested && <small>Suggested</small>}
                   </label>
                 </li>
