@@ -115,7 +115,7 @@
     },
     "src-ui/src/components/status/live-status.css": {
       "count": 1,
-      "reason": "The shared chat status pill owns its actionable 44px touch floor at phone width or on a coarse pointer. The host-qualified selector preserves that floor against the composer button reset. Stacked popup positioning is owned by the composer container rule in chat.css."
+      "reason": "The shared chat status pill writes its reason beside its label only where its own row has the room, which no page primitive knows. The pill's accessible name says it at every width. Its 44px touch floor is the shared --touch-target-min."
     },
     "src-ui/src/components/usage-stats/UsageRollupPanel.css": {
       "count": 1,

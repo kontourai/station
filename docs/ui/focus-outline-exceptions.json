@@ -255,6 +255,11 @@
       "path": "src-ui/src/components/chat-dock/ChatListBar.css",
       "selector": ".chat-list-bar__field > input:focus-visible",
       "reason": "The search field of the chat list (.chat-list-bar__field) is what a person sees as the input, with the filter inside it. It draws the 2px ring and the focus colour while its input has keyboard focus; its buttons keep the global ring."
+    },
+    {
+      "path": "src-ui/src/components/chat/QueuedMessages.css",
+      "selector": ".queued-messages__list[data-unsent]:focus:not(:focus-visible)",
+      "reason": "The list of messages that weren't sent takes focus only from code, when a \"Not sent\" row elsewhere leads to it (tabIndex -1). With the keyboard it keeps the global ring (:focus-visible is left out here)."
     }
   ]
 }
