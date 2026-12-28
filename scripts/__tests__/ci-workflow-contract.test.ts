@@ -539,6 +539,7 @@ describe('CI verification workflow contracts', () => {
       '.github/workflows/daily-driver.yml',
       '.github/workflows/browser-journeys.yml',
       '.github/workflows/engine-compatibility.yml',
+      '.github/workflows/engine-installers.yml',
       '.github/workflows/secret-scan.yml',
       '.github/workflows/android-test.yml',
       '.github/workflows/dependency-advisory.yml',
