@@ -1,5 +1,8 @@
 import { PageRow } from './PageRow';
 import { Toggle } from './Toggle';
+// The row's own styles. New project is a dialog over any page, so no page has
+// loaded them for it, and they would arrive later and move the form.
+import '../views/page-layout.css';
 
 const LABEL = 'Copy chats from other tools';
 

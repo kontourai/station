@@ -133,7 +133,7 @@ import { ProjectTaskRoomConversation } from './ProjectTaskRoomConversation';
 import {
   FencedRelatedPane,
   RelatedPaneStrip,
-  usePhoneChatPreview,
+  useChatFilePreview,
 } from './RelatedPaneStrip';
 import { TaskRoomEditorPane } from './TaskRoomEditorPane';
 import { usePanelFolder } from './usePanelFolder';
@@ -912,7 +912,7 @@ function FilePreviewWorkspacePane(props: BuiltinWorkspacePaneProps) {
 }
 
 function FilePreviewWorkspaceReader({ instance }: BuiltinWorkspacePaneProps) {
-  const phonePreview = usePhoneChatPreview(String(instance.instanceId));
+  const chatPreview = useChatFilePreview(String(instance.instanceId));
   const identity = useResolvedPaneIdentity(instance, false);
   const stateKey = instance.stateKey;
   // SUBSCRIBED, not read at render time (#2085). The read was never stale —
@@ -942,7 +942,7 @@ function FilePreviewWorkspaceReader({ instance }: BuiltinWorkspacePaneProps) {
     );
   return (
     <div className="related-pane">
-      {!phonePreview && (
+      {!chatPreview?.phone && (
         <RelatedPaneStrip instanceId={String(instance.instanceId)} />
       )}
       <Suspense
@@ -951,7 +951,7 @@ function FilePreviewWorkspaceReader({ instance }: BuiltinWorkspacePaneProps) {
         }
       >
         <LazyFilePreviewPane
-          onKeepOpen={phonePreview?.keep}
+          chatPreview={chatPreview}
           projectSlug={identity.project.slug}
           stateKey={instance.stateKey}
           state={state}
