@@ -1,16 +1,13 @@
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import type { AttentionItem } from '@kontourai/station-sdk';
-import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AttentionDecisionReceipt } from '../../components/attention/AttentionCard';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
-import {
-  MessageGlyph,
-  PeopleGlyph,
-  TimeGlyph,
-} from '../../components/icons/Glyph';
+import { TimeGlyph } from '../../components/icons/Glyph';
+import { ForYouRow } from '../../components/notifications/ForYouRow';
+import { useForYouSeen } from '../../components/notifications/for-you-seen';
 import { InboxUpdateRows } from '../../components/notifications/InboxUpdateRows';
 import type {
   InboxUpdate,
@@ -31,7 +28,6 @@ import {
   attentionKindLabel,
   notificationCategoryLabel,
 } from '../../utils/notificationLabels';
-import { formatNotificationTime } from '../../utils/notifications';
 
 /** A list kept to one line until somebody asks for it. */
 export function Folded({
@@ -184,6 +180,8 @@ export function EarlierFailures({
 /** What others wrote to the reader; nothing at all until there is something. */
 export function ForYou() {
   const { available, feed, mentions, open } = usePersonMentions();
+  const list = useRef<HTMLUListElement>(null);
+  useForYouSeen(mentions, list);
   if (!available || (!feed.isError && mentions.length === 0)) return null;
   return (
     <section className="inbox-page__section" aria-labelledby="inbox-for-you">
@@ -204,44 +202,10 @@ export function ForYou() {
           }
         />
       ) : (
-        <ul className="inbox-page__card">
-          {mentions.map((item) => {
-            const unread = !readNotificationEnvelope(item)?.readAt;
-            return (
-              <li key={item.id} className="finished-row">
-                <button
-                  type="button"
-                  className="finished-row__open"
-                  onClick={() => open(item)}
-                >
-                  <span
-                    className="finished-row__mark"
-                    data-unread={unread || undefined}
-                    aria-hidden="true"
-                  >
-                    {!unread &&
-                      (item.category === 'member-joined' ? (
-                        <PeopleGlyph />
-                      ) : (
-                        <MessageGlyph />
-                      ))}
-                  </span>
-                  <span className="need-row__text">
-                    <span className="need-row__title">
-                      {unread && <span className="sr-only">New:</span>}{' '}
-                      {item.title}
-                    </span>
-                    {item.body && (
-                      <span className="need-row__detail">{item.body}</span>
-                    )}
-                  </span>
-                  <time className="need-row__time" dateTime={item.createdAt}>
-                    {formatNotificationTime(item.createdAt)}
-                  </time>
-                </button>
-              </li>
-            );
-          })}
+        <ul className="inbox-page__card" ref={list}>
+          {mentions.map((item) => (
+            <ForYouRow key={item.id} item={item} onOpen={open} />
+          ))}
         </ul>
       )}
     </section>

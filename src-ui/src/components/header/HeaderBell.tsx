@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from 'react';
+import { Component, type ReactNode, useId } from 'react';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
@@ -6,8 +6,13 @@ import { useScopedAttention } from '../../hooks/useScopedAttention';
 import { hasFailedAttention } from '../../utils/attention';
 import { BarCount } from '../BarCount';
 import { BellGlyph } from '../icons/Glyph';
+import { LazyBoundary } from '../LazyBoundary';
 import { needsYouHere, useUnsentHere } from '../notifications/unsent-here';
 import { useBellNews } from './useBellNews';
+
+/** Beside the first paint: what others sent can wait a moment. */
+const loadForYouDot = () =>
+  import('./ForYouDot').then(({ ForYouDot }) => ({ default: ForYouDot }));
 
 /** A fault while the bell draws takes away the bell, not the page around it. */
 class BellBoundary extends Component<
@@ -63,6 +68,7 @@ function Bell({
   }
   const notificationLabel = notificationDestination.label();
   const unsent = useUnsentHere();
+  const forYou = useId();
   const notificationBadge = notificationDestination.badge?.({
     attentionCount: needsYouHere(attention, unsent),
   });
@@ -113,6 +119,7 @@ function Bell({
         className="app-toolbar__icon-btn"
         {...notificationTrigger}
         title={notificationLabel}
+        aria-describedby={forYou}
         // A comma, not parentheses: the visible count must be a word of
         // the name for label-in-name (WCAG 2.5.3), and "(3" is not "3".
         aria-label={`${notificationLabel}${notificationBadge ? `, ${notificationBadge.label}` : ''}${failed ? ', including a failure' : ''}`}
@@ -123,12 +130,20 @@ function Bell({
               `Glyph`); routing them through the one factory is what makes the
               weight a single decision rather than three. */}
         <BellGlyph />
-        {notificationBadge && (
+        {notificationBadge ? (
           <BarCount
             count={notificationBadge.count}
             failed={failed}
             beat={news.beat}
           />
+        ) : (
+          authority && (
+            <LazyBoundary
+              load={loadForYouDot}
+              componentProps={{ id: forYou }}
+              pending={null}
+            />
+          )
         )}
       </button>
       <span className="sr-only" role="status">

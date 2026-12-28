@@ -36,6 +36,7 @@ const feed = vi.hoisted(() => ({
   person: [] as unknown[],
   jobs: [] as unknown[],
 }));
+const decided = vi.hoisted(() => vi.fn());
 const authority = vi.hoisted(() => ({
   apiBase: 'https://station.test',
   authorityKey: 'owner',
@@ -81,6 +82,7 @@ vi.mock('@kontourai/station-sdk', async (original) => {
     // The scheduler's older notices are marked read by their action first.
     useNotificationActionMutation: () => ({
       isPending: false,
+      mutateAsync: async (input: unknown) => decided(input),
       mutate: (_: unknown, { onSuccess }: { onSuccess?: () => void } = {}) =>
         onSuccess?.(),
     }),
@@ -342,7 +344,7 @@ const STORED: Record<string, Way & { data: Partial<Notification> }> = {
     data: scheduled('/automations'),
   },
 };
-/** What others sent this person, listed under "For you" on the page. */
+/** What others sent this person, listed under "For you". */
 const PERSONAL: Record<string, string> = {
   'member-joined': '/projects/harbour/settings?section=people',
   'room-mention': '/projects/harbour?section=room&message=m',
@@ -431,6 +433,8 @@ afterEach(() => {
   cleanup();
   setClientCredentialResolver(undefined);
   Object.assign(feed, { items: [], notifications: [], person: [], jobs: [] });
+  localStorage.clear();
+  decided.mockReset();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -544,9 +548,14 @@ test.each(surfaces(STORED))(
   },
 );
 
-test.each(Object.entries(PERSONAL))(
-  'what others sent as %s leads to its place from the page',
-  async (category, path) => {
+test.each(
+  Object.keys(PERSONAL).flatMap((category) =>
+    (['page', 'bell'] as const).map((surface) => [category, surface] as const),
+  ),
+)(
+  'what others sent as %s leads to its place from the %s',
+  async (category, surface) => {
+    const path = PERSONAL[category]!;
     feed.person = [
       {
         id: 'c1000000-0000-4000-8000-000000000002',
@@ -569,7 +578,7 @@ test.each(Object.entries(PERSONAL))(
         },
       },
     ];
-    await pressOn('page', { press: /Told you/ });
+    await pressOn(surface, { press: /Told you/ });
     expect(gone).toHaveBeenCalledWith(path);
   },
 );
@@ -616,5 +625,38 @@ test.each(['page', 'bell'] as const)(
     await pressOn(surface, { press: /^Sign in to Claude Code/ });
     expect(screen.getAllByText('Claude Code needs a sign-in')).toHaveLength(1);
     expect(screen.queryByText('Failed')).toBeNull();
+  },
+);
+
+// An app's panel or a Kit asks outside any chat, and the Station can't show the
+// whole request: it says so, and offers only what is safe unseen.
+test.each(['page', 'bell'] as const)(
+  'a request no chat shows can only be denied on the %s, and says why',
+  async (surface) => {
+    feed.items = [
+      {
+        id: 'approval:app',
+        kind: 'approval',
+        title: 'Approval needed',
+        body: 'linear wants to use list_issues.',
+        createdAt: time,
+        updatedAt: time,
+        actions: [],
+        allowedDecisions: approvalDecisions({ onceLabel: 'Allow once' }),
+        source: { notificationId: 'app', notificationSource: 'approval-inbox' },
+      },
+    ];
+    const shown = vi.fn();
+    decided.mockImplementation(() => {
+      shown(
+        screen.queryAllByRole('button', { name: /allow/i }).length,
+        Boolean(screen.queryByText(/it can only be denied here/)),
+      );
+    });
+    await pressOn(surface, { press: /^Deny$/ });
+    expect(decided).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'app', actionId: 'decline' }),
+    );
+    expect(shown).toHaveBeenCalledWith(0, true);
   },
 );

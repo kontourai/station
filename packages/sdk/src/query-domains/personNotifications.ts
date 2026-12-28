@@ -132,9 +132,10 @@ export function usePersonNotificationsQuery(
     queryKey: personNotificationsKey(scope),
     retry: false,
     refetchOnMount: 'always',
-    // A failed read comes back by itself; a good one is kept fresh by events.
+    // A failed read comes back by itself. Nothing announces a new entry, so a
+    // page somebody looks at asks once a minute.
     refetchInterval: (query) =>
-      query.state.status === 'error' ? 10_000 : false,
+      query.state.status === 'error' ? 10_000 : 60_000,
     queryFn: ({ signal }) => fetchPersonNotifications(scope, signal),
   });
 }

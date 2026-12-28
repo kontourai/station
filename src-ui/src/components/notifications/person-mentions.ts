@@ -44,12 +44,14 @@ export function usePersonMentions() {
     feed.isError &&
     feed.error instanceof StationHttpError &&
     [403, 404].includes(feed.error.status);
-  const mentions = (base && !refused ? (feed.data ?? []) : []).filter(
-    (item) =>
-      FOR_YOU_CATEGORIES.has(item.category) &&
-      item.status === 'delivered' &&
-      !!targetPath(item),
-  );
+  const mentions = (base && !refused ? (feed.data ?? []) : [])
+    .filter(
+      (item) =>
+        FOR_YOU_CATEGORIES.has(item.category) &&
+        item.status === 'delivered' &&
+        !!targetPath(item),
+    )
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const open = (item: Notification) => {
     const path = targetPath(item);
     if (!path || !base?.isCurrent()) return;
