@@ -113,6 +113,15 @@ const state = vi.hoisted(() => {
     /** The dock, asked to say when the draft's first message is in. */
     firstSend: vi.fn(),
     agents: [] as unknown[],
+    agentUpdatedAt: 0,
+    retryAgents: vi.fn(async () => ({})),
+    agentRead: 'ready' as
+      | 'ready'
+      | 'pending'
+      | 'failed'
+      | 'refreshing'
+      | 'reconciling'
+      | 'placeholder',
     projects: [] as unknown[],
     projectsLoading: false,
     projectsError: false,
@@ -163,11 +172,18 @@ vi.mock('@kontourai/station-sdk', () => ({
     isError: false,
   }),
   useAgentsQuery: () => ({
-    data: state.agents,
-    isFetching: false,
-    error: null,
-    dataUpdatedAt: 0,
-    refetch: async () => ({}),
+    data: state.agentRead === 'pending' ? undefined : state.agents,
+    isSuccess: !['pending', 'failed'].includes(state.agentRead),
+    isFetching: ['pending', 'refreshing'].includes(state.agentRead),
+    fetchStatus: ['pending', 'refreshing'].includes(state.agentRead)
+      ? 'fetching'
+      : 'idle',
+    isPlaceholderData: state.agentRead === 'placeholder',
+    catalogState: state.agentRead === 'reconciling' ? 'reconciling' : undefined,
+    error:
+      state.agentRead === 'failed' ? new Error('Agents unavailable') : null,
+    dataUpdatedAt: state.agentRead === 'pending' ? 0 : state.agentUpdatedAt,
+    refetch: state.retryAgents,
   }),
   // The error shape is the real one: no data, not loading, not success.
   useProjectRunLocationsQuery: () => ({
@@ -416,6 +432,9 @@ beforeEach(() => {
   sessionStorage.clear();
   deviceSettingsStore.set('chatDockProjectSlug', null);
   state.agents = [CLAUDE, CODEX];
+  state.agentRead = 'ready';
+  state.agentUpdatedAt = Date.now();
+  state.retryAgents.mockClear();
   state.projects = [STATION];
   state.projectsLoading = false;
   state.projectsError = false;
@@ -1135,6 +1154,112 @@ describe('an Agent that is not set up is never selected for you', () => {
     within(box).queryByRole('status', {
       name: 'Checking which Agent will start',
     });
+
+  const missing =
+    /Your previous Agent is no longer available|Your last agent isn’t here/;
+  test('the remembered Agent waits for a slow list and survives a failed read and a Station restart', () => {
+    state.config = {};
+    remember('codex');
+    state.agents = [];
+    state.agentRead = 'pending';
+    const ui = renderBoth();
+    try {
+      const boxes = [screen.getByTestId('home'), ui.dock()];
+      const field = within(formOf(boxes[0])).getByRole<HTMLTextAreaElement>(
+        'textbox',
+        { name: 'What would you like done?' },
+      );
+      fireEvent.change(field, { target: { value: 'Keep my draft' } });
+      const quiet = () => {
+        expect(screen.queryAllByText(missing)).toHaveLength(0);
+        expect(remembered()).toBe('codex');
+        expect(field.value).toBe('Keep my draft');
+        for (const box of boxes) expect(looking(box)).toBeTruthy();
+      };
+      quiet();
+      state.agentRead = 'failed';
+      ui.rerender();
+      expect(screen.queryAllByText(missing)).toHaveLength(0);
+      for (const box of boxes) {
+        expect(within(box).queryByRole('alert')).toBeNull();
+        fireEvent.click(
+          within(formOf(box)).getByRole('button', {
+            name: 'Retry loading agents',
+          }),
+        );
+      }
+      expect(state.retryAgents).toHaveBeenCalledTimes(2);
+      act(() => publishStationReachability(false));
+      quiet();
+      expect(screen.queryAllByRole('alert')).toHaveLength(0);
+      act(() => publishStationReachability(true));
+      for (const read of [
+        'placeholder',
+        'refreshing',
+        'reconciling',
+      ] as const) {
+        state.agentRead = read;
+        ui.rerender();
+        quiet();
+      }
+      act(() => publishStationReachability(false));
+      state.agentRead = 'ready';
+      ui.rerender();
+      quiet();
+      act(() => publishStationReachability(true));
+      quiet();
+      state.agentRead = 'refreshing';
+      ui.rerender();
+      quiet();
+      state.agents = [CLAUDE, CODEX];
+      state.agentUpdatedAt++;
+      state.agentRead = 'ready';
+      ui.rerender();
+      expect(screen.queryAllByText(missing)).toHaveLength(0);
+      for (const box of boxes)
+        expect(agentChip(box).textContent).toContain('Codex');
+      expect(field.value).toBe('Keep my draft');
+    } finally {
+      act(() => publishStationReachability(true));
+      ui.cleanupListener();
+    }
+  });
+
+  test('only the visible composer names a confirmed missing Agent beside its controls', () => {
+    state.config = {};
+    remember('writer');
+    state.agentUpdatedAt = performance.timeOrigin - 1;
+    const options = { dockActive: false };
+    const ui = renderBoth(undefined, options);
+    try {
+      const checkOwner = (box: HTMLElement) => {
+        const notice = screen.getByText(
+          'Your last agent isn’t here. Choose another.',
+        );
+        expect(notice.closest('form')).toBe(formOf(box));
+        expect(notice.closest('[role="status"]')).toBeTruthy();
+        expect(within(box).getByTestId('run-setup-trigger')).toBeTruthy();
+      };
+      expect(screen.queryAllByText(missing)).toHaveLength(0);
+      state.agentUpdatedAt = Date.now();
+      ui.rerender();
+      checkOwner(screen.getByTestId('home'));
+      state.dockOpen = true;
+      options.dockActive = true;
+      act(() => publishDockNewChatDraftOpen(true));
+      ui.rerender();
+      checkOwner(ui.dock());
+      state.agents = [
+        ...state.agents,
+        { ...CODEX, slug: 'writer', name: 'Writer' },
+      ];
+      ui.rerender();
+      expect(screen.queryAllByText(missing)).toHaveLength(0);
+      expect(agentChip(ui.dock()).textContent).toContain('Writer');
+    } finally {
+      ui.cleanupListener();
+    }
+  });
 
   test('while Station updates its Agents, both boxes look calmly and start nothing, until the default is back', async () => {
     state.config = { newChatDefault: { agent: 'claude', reason: 'chosen' } };

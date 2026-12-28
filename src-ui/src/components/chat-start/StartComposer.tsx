@@ -196,11 +196,12 @@ function StartAttachButton({
  * Model it will use; a chip never shows a guess (label vs derivation).
  */
 export type StartAgentChip =
-  | { status: 'loading' }
+  | { status: 'loading'; retry?: (() => void) | null }
   | {
       status: 'ready';
       /** Absent when this context has no Agent to offer. */
       agent?: AgentData;
+      previousAgentMissing?: boolean;
       /**
        * The resolver's Model label. The resolver's "no model" literal is a
        * gap, not a Model: the chip then names the Agent alone.
@@ -562,6 +563,7 @@ export function StartComposer({
     };
   }, [compact, fieldRef, nativeContentSizing]);
   const readyAgent = agent.status === 'ready' ? agent : undefined;
+  const retryAgents = agent.status === 'loading' && agent.retry;
   const agentName = readyAgent?.agent?.name;
   const [choiceNeeded, setChoiceNeeded] = useState(false);
   const remote =
@@ -929,7 +931,12 @@ export function StartComposer({
               {firstRun && projectControl}
             </span>
             <StartRunGroup stacked={firstRun}>
-              {!startBlockedReason && (
+              {!startBlockedReason && retryAgents && (
+                <Button variant="ghost" tone="link" onClick={retryAgents}>
+                  Retry loading agents
+                </Button>
+              )}
+              {!startBlockedReason && !retryAgents && (
                 <fieldset
                   className="composer-choices start-composer__chips"
                   data-needs-model={(remote && choiceNeeded) || undefined}
@@ -1066,7 +1073,17 @@ export function StartComposer({
             just happened to Start. A box without that line has the notice over
             its edge instead, so nothing moves there either. */}
         <AttachedNotice
-          notice={notice}
+          notice={
+            notice ??
+            (readyAgent?.previousAgentMissing &&
+            !readyAgent.agent &&
+            !startBlockedReason
+              ? {
+                  tone: 'info',
+                  text: 'Your last agent isn’t here. Choose another.',
+                }
+              : null)
+          }
           place={hasLocation ? 'line' : 'over'}
           className="start-composer__edge"
         >

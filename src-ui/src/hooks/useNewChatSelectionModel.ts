@@ -59,6 +59,7 @@ export {
   stationEligibleModels,
 } from './useAgentModelCatalog';
 
+import { useStationReachable } from './useOwnFailure';
 import { useRecordNewChatDefault } from './useRecordNewChatDefault';
 
 const EMPTY_CONNECTIONS: never[] = [];
@@ -132,9 +133,19 @@ export function useNewChatSelectionModel({
       selectedProjectLayout: state.selectedProjectLayout,
     }));
   const appConfig = useConfig();
-  const { namespace } = useAuthorityPersistence();
+  const { namespace, status } = useAuthorityPersistence();
+  const reachable = useStationReachable();
   const member = useIsStationMember();
   const agentCatalog = useAgentsQuery();
+  // A restored list or the last answer before a disconnect can show a known
+  // Agent, but can't establish that one is gone. Wait for the next answer.
+  const [lastOfflineRead, setLastOfflineRead] = useState(
+    performance.timeOrigin,
+  );
+  useEffect(() => {
+    if (!reachable && agentCatalog.dataUpdatedAt > lastOfflineRead)
+      setLastOfflineRead(agentCatalog.dataUpdatedAt);
+  }, [reachable, agentCatalog.dataUpdatedAt, lastOfflineRead]);
   useReconcilingCatalogRefresh(
     agentCatalog.catalogState,
     agentCatalog.dataUpdatedAt,
@@ -405,6 +416,21 @@ export function useNewChatSelectionModel({
     agentsUpdating,
     lastChosenModelByBinding,
   });
+  const missing = defaultSelection.missingPreferredAgentSlug;
+  const catalogConfirmed =
+    reachable &&
+    status === 'verified' &&
+    agentCatalog.isSuccess &&
+    !agentCatalog.isPlaceholderData &&
+    agentCatalog.fetchStatus === 'idle' &&
+    agentCatalog.dataUpdatedAt > lastOfflineRead &&
+    !agentsUpdating;
+  const previousAgentMissing = Boolean(
+    missing &&
+      catalogConfirmed &&
+      agentCatalog.data &&
+      !agentCatalog.data.some((entry) => entry.slug === missing),
+  );
   const [modelChoices, setModelChoices] = useState<
     Record<string, NewChatModelChoice>
   >({});
@@ -477,6 +503,18 @@ export function useNewChatSelectionModel({
     agentCatalog.error ??
     projectCatalog.error ??
     selectedProjectQuery.error;
+  // Keep the error in the start checks. If only the Agent list failed,
+  // offer its retry in the space already held for the remembered Agent.
+  const retryPreviousAgent =
+    missing &&
+    agentCatalog.error &&
+    setupError === agentCatalog.error &&
+    !projectCatalog.error &&
+    !selectedProjectQuery.error
+      ? reachable && !agentCatalog.isFetching
+        ? () => void agentCatalog.refetch()
+        : null
+      : undefined;
   const setupFetching = Boolean(
     catalogFetching ||
       (!member && acp.isFetching) ||
@@ -524,7 +562,9 @@ export function useNewChatSelectionModel({
     viewModel,
     defaultSelection,
     /** Station is updating its Agents; what nobody picked waits for them. */
-    agentsUpdating,
+    agentsUpdating: agentsUpdating || Boolean(missing && !catalogConfirmed),
+    previousAgentMissing,
+    retryPreviousAgent,
     /** The Agent the Station's default for new chats names, if one is recorded. */
     newChatDefaultSlug,
     /**
