@@ -640,6 +640,11 @@
     "agent-editor": ["src-ui/src/views/AgentsView.tsx"],
     "agent-editor-not-runnable": ["src-ui/src/views/AgentsView.tsx"],
     "mobile-home": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-dark-mobile": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-light-mobile": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-typed-125-320": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-typed-125-360": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-typed-125-390": ["src-ui/src/views/HomeView.tsx"],
     "mobile-agents": [
       "src-ui/src/views/AgentsView.tsx",
       "src-ui/src/views/agent-editor/AgentsListPage.tsx",

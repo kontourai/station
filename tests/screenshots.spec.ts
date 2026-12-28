@@ -2102,6 +2102,166 @@ async function chooseGalleryNewChatProject(
   ).toBeVisible();
 }
 
+async function checkPhoneComposerActions(page: Page, composer: Locator) {
+  const actions = composer.getByRole('button', {
+    name: 'Composer actions',
+    exact: true,
+  });
+  await expect(actions).toBeInViewport({ ratio: 1 });
+  await actions.click();
+  const menu = page.getByRole('menu', {
+    name: 'Composer actions',
+    exact: true,
+  });
+  const first = menu.getByRole('menuitem').first();
+  await expect(first).toHaveAccessibleName('Attach files');
+  await expect(first).toBeEnabled();
+  await expect(first).toBeFocused();
+  await expect(first).toBeInViewport({ ratio: 1 });
+  await page
+    .getByRole('button', { name: 'Close actions menu', exact: true })
+    .click();
+  await expect(menu).toBeHidden();
+  await expect(actions).toHaveAttribute('aria-expanded', 'false');
+  await expect(actions).toBeFocused();
+  return actions;
+}
+
+async function typeOnHomeWithoutAgent(page: Page) {
+  const form = page
+    .locator('#station-main .home-view')
+    .getByRole('form', { name: 'Start work' });
+  const field = form.getByRole('textbox', {
+    name: 'What would you like done?',
+  });
+  await expect(field).toBeEditable();
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty('--st-font-scale', '1.25'),
+  );
+  const setup = form.getByTestId('run-setup-trigger');
+  await expect(setup).toHaveAccessibleName('Choose agent');
+  await expect(field).not.toBeFocused();
+  await expect(page.locator('html')).toHaveCSS('--st-font-scale', '1.25');
+  const heading = page
+    .locator('#station-main .home-board')
+    .getByRole('heading', { name: /^Needs you\b/ });
+  await expect(heading).toBeVisible();
+  const headingY = async () => {
+    await settleLayout(page);
+    return heading.evaluate((el) => el.getBoundingClientRect().y);
+  };
+  const positions: Record<string, number> = { rest: await headingY() };
+  // The modal makes the board inaccessible to role queries while it is open.
+  const motion = await heading.evaluateHandle((el) => {
+    let min = el.getBoundingClientRect().y;
+    let max = min;
+    let loadingFrames = 0;
+    let frame: number;
+    const sample = () => {
+      const y = el.getBoundingClientRect().y;
+      min = Math.min(min, y);
+      max = Math.max(max, y);
+      // The delayed dialog uses a generic loading label. Ignore other panels.
+      if (
+        document.querySelector(
+          '[aria-label="Loading actions"], .late-part-window.composer-actions-menu__panel [aria-label="Loading"]',
+        )
+      )
+        loadingFrames++;
+      frame = requestAnimationFrame(sample);
+    };
+    frame = requestAnimationFrame(sample);
+    return () => {
+      cancelAnimationFrame(frame);
+      return { min, max, loadingFrames };
+    };
+  });
+  const prompt = 'Plan a weekend trip';
+  try {
+    await field.click();
+    await expect(field).toBeFocused();
+    positions.focused = await headingY();
+    await field.fill(prompt);
+    await expect(field).toHaveValue(prompt);
+    positions.typed = await headingY();
+    await expectTypedHomeRow(form);
+    const actions = await checkPhoneComposerActions(page, form);
+    positions.returned = await headingY();
+    await expect(actions).toBeFocused();
+    await expect(field).toHaveValue(prompt);
+    await expect(page.locator('html')).toHaveCSS('--st-font-scale', '1.25');
+  } finally {
+    const { min, max, loadingFrames } = await motion.evaluate((stop) => stop());
+    await motion.dispose();
+    Object.assign(positions, { min, max });
+    const receipt = JSON.stringify({
+      width: page.viewportSize()?.width,
+      ...positions,
+      loadingFrames,
+    });
+    console.log('HOME_HEADING_Y', receipt);
+  }
+  const values = Object.values(positions);
+  expect(
+    Math.max(...values) - Math.min(...values),
+    JSON.stringify(positions),
+  ).toBeLessThanOrEqual(1);
+}
+
+async function expectTypedHomeRow(form: Locator) {
+  const setup = form.getByTestId('run-setup-trigger');
+  await expect(setup).toHaveAccessibleName('Choose agent');
+  await expect(setup).toHaveAttribute('title', 'Choose agent');
+
+  // When the picker shrinks to an icon, the prompt moves outside the button.
+  const cue = form.locator(
+    '[data-testid="run-setup-trigger"] .composer-run-control__agent:visible, .start-composer__start-reason[data-choice]:visible',
+  );
+  await expect(cue).toHaveCount(1);
+  await expect(cue).toHaveText('Choose agent');
+  await expect(cue).toBeInViewport({ ratio: 1 });
+  const row = form.locator('.start-composer__actions');
+  const controls = [
+    'Composer actions',
+    /^(Dictate message|Set up dictation|Microphone unavailable)$/,
+    'Project: No project',
+    'Choose agent',
+    'Start',
+  ];
+  await expect(row.getByRole('button')).toHaveCount(controls.length);
+  const boxes = await Promise.all(
+    controls.map(async (name) => {
+      const button = row.getByRole('button', { name, exact: true });
+      await expect(button).toBeInViewport({ ratio: 1 });
+      const box = (await button.boundingBox())!;
+      expect(box.width, String(name)).toBeGreaterThanOrEqual(44);
+      expect(box.height, String(name)).toBeGreaterThanOrEqual(44);
+      return box;
+    }),
+  );
+  const middle = boxes[0]!.y + boxes[0]!.height / 2;
+  for (const [index, box] of boxes.entries()) {
+    expect(Math.abs(box.y + box.height / 2 - middle)).toBeLessThanOrEqual(1);
+    const previous = boxes[index - 1];
+    if (previous)
+      expect(box.x).toBeGreaterThanOrEqual(previous.x + previous.width - 0.5);
+  }
+  expect(
+    await cue.evaluate(
+      (el) =>
+        el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
+    ),
+  ).toBe(true);
+  expect(
+    await row
+      .locator('.start-composer__project-name')
+      .evaluate((el) => !el.clientWidth || el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+  expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+}
+
 /** Keep selected Project list/detail/layouts fixtures alive until the capture finishes. */
 function withGalleryProjectsList(
   projects: GalleryProjectFixture[],
@@ -11120,6 +11280,93 @@ const SCREENS: Screen[] = [
       }
     },
   },
+  // A Project takes Home past the first-run engine choice. Keep the dock
+  // closed so the photograph shows Home's own start box.
+  ...(['dark', 'light'] as const).map(
+    (theme): Screen => ({
+      name: `home-start-${theme}-mobile`,
+      title: `Home — start work, ${theme}, ${MOBILE.width}px`,
+      path: '/',
+      viewport: MOBILE,
+      captureTheme: theme,
+      ...withGalleryProjectsList(
+        [{ slug: 'demo-project', name: 'Demo Project' }],
+        async (page) => {
+          const form = page
+            .locator('#station-main .home-view')
+            .getByRole('form', { name: 'Start work' });
+          await expect(
+            form.getByRole('textbox', { name: 'What would you like done?' }),
+          ).toBeEditable();
+          const setup = form.getByTestId('run-setup-trigger');
+          await expect(setup).toHaveAccessibleName('Station · Opus 4.1');
+          await expect(setup).toBeInViewport({ ratio: 1 });
+          await expect(
+            setup.locator('[data-brand-key="station"]'),
+          ).toBeVisible();
+          const start = form.getByRole('button', {
+            name: 'Start',
+            exact: true,
+          });
+          await expect(start).toBeInViewport({ ratio: 1 });
+          const picker = (await setup.boundingBox())!;
+          const button = (await start.boundingBox())!;
+          expect(picker.x + picker.width).toBeLessThanOrEqual(button.x);
+          const middle = button.y + button.height / 2;
+          expect(
+            Math.abs(picker.y + picker.height / 2 - middle),
+          ).toBeLessThanOrEqual(1);
+          // Only complete words fit beside the mark. The accessible name
+          // keeps the full selection even when the model gives way.
+          const labels = setup.locator(
+            '.composer-run-control__label > :visible',
+          );
+          expect(['', 'Station', 'Station · Opus 4.1']).toContain(
+            (await labels.allTextContents()).join(''),
+          );
+          for (const part of await labels.all()) {
+            await expect(part).toBeInViewport({ ratio: 1 });
+            const box = (await part.boundingBox())!;
+            expect(
+              Math.abs(box.y + box.height / 2 - middle),
+            ).toBeLessThanOrEqual(1);
+            expect(
+              await part.evaluate((el) => el.scrollWidth <= el.clientWidth),
+            ).toBe(true);
+          }
+        },
+        true,
+        false,
+        'Opus 4.1',
+      ),
+    }),
+  ),
+  ...[320, 360, 390].map((width): Screen => {
+    const hooks = withGalleryProjectsList(
+      [{ slug: 'demo-project', name: 'Demo Project' }],
+      typeOnHomeWithoutAgent,
+    );
+    const cleanups: (() => Promise<void>)[] = [];
+    return {
+      name: `home-start-typed-125-${width}`,
+      title: `Home — typing without an Agent, 125% text, ${width}px`,
+      path: '/',
+      viewport: { width, height: width === 320 ? 568 : MOBILE.height },
+      ...hooks,
+      beforeGoto: async (page) => {
+        cleanups.push(async () => hooks.cleanup?.());
+        await hooks.beforeGoto?.(page);
+        cleanups.push(
+          await withRoute(page, '**/api/agents', (route) =>
+            route.fulfill({ json: { success: true, data: [] } }),
+          ),
+        );
+      },
+      cleanup: async () => {
+        await runCleanups(cleanups.splice(0).reverse());
+      },
+    };
+  }),
   {
     name: 'mobile-agents',
     title: 'Mobile — Agents',
@@ -12126,9 +12373,7 @@ const SCREENS: Screen[] = [
           expect(
             await model.evaluate((el) => el.scrollWidth <= el.clientWidth),
           ).toBe(true);
-          await expect(
-            draft.getByRole('button', { name: /Attach/ }).first(),
-          ).toBeInViewport();
+          await checkPhoneComposerActions(page, draft);
           await expect(
             draft.getByRole('button', { name: 'Start', exact: true }),
           ).toBeInViewport();
