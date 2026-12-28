@@ -954,7 +954,7 @@ describe('install.ps1 installer core: a launcher service in the update path (#26
     },
   );
 
-  it('changes nothing while a service with another data folder runs from the installation', () => {
+  it('changes nothing while a launcher runs from the installation that no service here belongs to', () => {
     const f = serviceInstalled();
     rmSync(join(f.home, 'service'), { recursive: true });
     const lock = join(f.installRoot, 'runtime', 'service-state.lock');
@@ -963,7 +963,7 @@ describe('install.ps1 installer core: a launcher service in the update path (#26
     const upgraded = install(f, next);
     expect(upgraded.status).toBe(1);
     expect(upgraded.stderr).toContain(
-      `with another data folder than ${real(f.home)}`,
+      `another Station launcher runs from this installation, and no service in ${real(f.home)} belongs to it. Nothing was changed.`,
     );
     expect(upgraded.stderr).toContain(
       'choose Check for server updates in Settings > Advanced > System',
