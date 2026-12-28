@@ -1388,10 +1388,11 @@ own preview switch to be on. Turning Developer tools off makes them unavailable
 without clearing those saved choices. These device previews are separate from
 the Station-wide Feature previews above.
 
-**Inbox row actions preview** adds desktop right-click (`ContextMenu` /
-`Shift+F10`) row menus, durable chat/session/task ID copy, a desktop Details
-metadata sheet, mobile selection Pin/Unpin and single-row ID copy, and a Pinned
-shelf at the top of Chats (saved per authority on this browser).
+Right-click a row or press Shift+F10 to open its actions on a computer.
+**Inbox row actions preview** adds pinning, ID copy and a Details sheet
+to this menu. On a phone it adds Pin and Unpin for a selection and ID copy
+for a single row. Pinned rows appear at the top of Chats, saved separately
+for each Station on this browser.
 
 **Linked pull requests preview** shows a chat's linked pull request in Chats
 as a state icon and its number (open, draft, merged or closed, with a dot for

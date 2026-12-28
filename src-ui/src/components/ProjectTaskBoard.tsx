@@ -11,6 +11,7 @@ import type { TaskListRecord } from '@kontourai/station-sdk';
 import {
   type FocusEvent,
   type ReactNode,
+  type Ref,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -29,17 +30,23 @@ import { TaskBoardControl } from '../views/project-page/TaskBoardControls';
 import { TaskPullRequestChip } from '../views/project-page/TaskPullRequestChip';
 import type { TaskStatusPresentation } from '../views/project-page/taskStatusPresentation';
 import type { TaskBoardModel } from '../views/project-page/useTaskBoardModel';
-import { useConfirmTerminalStatus } from '../views/task-workspace/useConfirmTerminalStatus';
-import { useTaskStatusWrite } from '../views/task-workspace/useTaskStatusWrite';
+import {
+  TaskMoveNotice,
+  TaskStatusMover,
+  type TaskStatusMoverHandle,
+  taskStatusMoves,
+  useTaskStatusMove,
+} from '../views/task-workspace/useTaskStatusMove';
 import { Button } from './Button';
+import { type ContextMenuAction } from './ContextMenu';
 import { Count } from './Count';
 import { DisclosureToggle } from './DisclosureToggle';
+import { useItemContextMenu } from './ItemContextMenu';
 import UnconfirmedDeliveryFlag from './inbox-row/UnconfirmedDeliveryFlag';
 import './InlineLink.css';
 import { Empty } from './state';
 import { Tag } from './Tag';
 import { TaskPlanProgressLine, useTaskPlanProgress } from './TaskPlanProgress';
-import { WriteOutcome } from './WriteOutcome';
 import './ProjectTaskBoard.css';
 
 /** A focused element's place on a card, so focus returns to the same one. */
@@ -434,12 +441,72 @@ function TaskCard({
     event.preventDefault();
     onOpenTask(task.id);
   };
+  const markDone = useRef<HTMLButtonElement>(null);
+  const pullRequest = onOpenPullRequest && derivation.evidence.pullRequests[0];
+  // The card's own buttons, and what its Task page offers: Move to, Copy link.
+  const nextAction: ContextMenuAction[] = list
+    ? []
+    : action.kind === 'mark-done'
+      ? [
+          {
+            key: 'mark-done',
+            label: 'Mark done',
+            // The card's own button, so its confirmation and its pending
+            // state are the menu's too.
+            disabled: markDone.current?.disabled,
+            onSelect: () => markDone.current?.click(),
+          },
+        ]
+      : action.kind !== 'open-task' || action.label !== 'Open Task'
+        ? [
+            {
+              key: 'action',
+              label: action.label,
+              disabled: pending || (startBlocked && action.kind === 'dispatch'),
+              onSelect: () => onAction(task.id, action),
+            },
+          ]
+        : [];
+  const mover = useRef<TaskStatusMoverHandle>(null);
+  const [menuUsed, setMenuUsed] = useState(false);
+  // Done is offered once: by the card's own Mark done where it has one.
+  const moves = taskStatusMoves(task).filter(
+    ({ status }) => status !== 'done' || nextAction[0]?.key !== 'mark-done',
+  );
+  const { gesture, menu } = useItemContextMenu({
+    label: `Actions for ${task.title}`,
+    path: href,
+    actions: [
+      { key: 'open', label: 'Open Task', onSelect: () => onOpenTask(task.id) },
+      ...nextAction,
+      ...(pullRequest
+        ? [
+            {
+              key: 'pull-request',
+              label: `Open PR #${pullRequest.ref}`,
+              onSelect: () => onOpenPullRequest(pullRequest),
+            },
+          ]
+        : []),
+      ...moves.map(({ status, label }) => ({
+        key: `move-${status}`,
+        label,
+        group: 'Move to',
+        disabled: mover.current?.disabled,
+        onSelect: () => mover.current?.move(status),
+      })),
+    ],
+  });
+  // The write behind Move to is set up once a card's menu has been opened, not
+  // for every card on the board, and then stays to show how a move ended.
+  if (menu && !menuUsed) setMenuUsed(true);
 
   return (
     <article
       className="task-card"
       data-task-id={task.id}
       data-rung={derivation.rung}
+      {...gesture}
       onKeyDown={(event) => {
         if (
           list ||
@@ -471,6 +538,7 @@ function TaskCard({
       ) : (
         <a
           className="task-card__title"
+          data-item-link=""
           href={href}
           onClick={open}
           aria-describedby={turns?.length ? id : undefined}
@@ -507,6 +575,7 @@ function TaskCard({
       {list ? (
         <a
           className="inline-link"
+          data-item-link=""
           href={href}
           onClick={open}
           aria-label={`Open Task: ${task.title}`}
@@ -525,7 +594,7 @@ function TaskCard({
             {activity}
           </p>
           {action.kind === 'mark-done' ? (
-            <MarkTaskDone task={task} />
+            <MarkTaskDone task={task} buttonRef={markDone} />
           ) : action.kind !== 'open-task' || action.label !== 'Open Task' ? (
             <span className="task-card__action">
               <Button
@@ -542,6 +611,8 @@ function TaskCard({
           ) : null}
         </div>
       )}
+      {menuUsed && <TaskStatusMover task={task} handleRef={mover} />}
+      {menu}
     </article>
   );
 }
@@ -578,33 +649,29 @@ function useWaitingAnnouncement(
   return message;
 }
 
-function MarkTaskDone({ task }: { task: TaskListRecord }) {
-  const status = useTaskStatusWrite(task);
-  const terminal = useConfirmTerminalStatus();
-
+function MarkTaskDone({
+  task,
+  buttonRef,
+}: {
+  task: TaskListRecord;
+  buttonRef: Ref<HTMLButtonElement>;
+}) {
+  const { write: status, modal, move } = useTaskStatusMove(task);
   return (
     <span className="task-card__action">
       <Button
+        ref={buttonRef}
         size="sm"
         tabIndex={-1}
         pending={status.pending}
         disabled={status.state.kind === 'unconfirmed'}
         aria-label={`Mark done ${task.title}`}
-        onClick={() =>
-          terminal.confirmStatusChange(
-            'done',
-            () => void status.run({ from: task.status, to: 'done' }),
-          )
-        }
+        onClick={() => move('done')}
       >
         Mark done
       </Button>
-      <WriteOutcome
-        state={status.state}
-        onCheck={() => void status.check()}
-        onRetry={() => void status.retry()}
-      />
-      {terminal.modal}
+      <TaskMoveNotice write={status} />
+      {modal}
     </span>
   );
 }

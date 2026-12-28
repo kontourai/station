@@ -282,7 +282,7 @@ export function TaskOutputRow({
   const deleteRef = useRef<HTMLButtonElement | null>(null);
   const scope = useHostRequestAuthorityScope();
   return (
-    <li className="task-outputs__item">
+    <li className="task-outputs__item" data-row-menu="">
       <div className="task-outputs__summary">
         <strong>{output.title}</strong>
         <span>{output.materialization.mediaType}</span>
@@ -342,6 +342,7 @@ export function TaskOutputRow({
                   if (deleteRef.current) onDelete?.(deleteRef.current);
                 })
               }
+              data-danger=""
               aria-label={`Delete output ${output.title}`}
             >
               Delete
