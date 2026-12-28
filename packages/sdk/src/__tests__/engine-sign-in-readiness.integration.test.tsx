@@ -10,6 +10,8 @@ import {
   useEngineHostAuthLoginQuery,
   useEngineSignInAttemptQuery,
   useEngineSignInCheckMutation,
+  useEngineSignInMutation,
+  useEngineSignInQuery,
 } from '../engine-sign-in';
 import { useEngineConnectionsQuery } from '../query-domains/workspaceConnections';
 
@@ -132,7 +134,7 @@ function station(routes: Record<string, () => unknown>) {
       });
     for (const [suffix, answer] of Object.entries(routes))
       if (url.endsWith(suffix))
-        return Response.json({ success: true, data: answer() });
+        return Response.json({ success: true, data: await answer() });
     return Response.json(
       { success: false, error: `unexpected ${url}` },
       { status: 404 },
@@ -164,6 +166,115 @@ function view(state: 'authenticated' | 'unauthenticated') {
     allowed: { signIn: true, terminal: true },
   };
 }
+
+test('a confirmed action supersedes earlier reads and checks for the cache and their callers', async () => {
+  let release!: () => void;
+  const slow = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const oldView = {
+    ...view('authenticated'),
+    connectionId: 'kiro',
+    engineName: 'Kiro CLI',
+  };
+  const read = vi.fn(async () => oldView);
+  const delayedView = vi.fn(async () => {
+    await slow;
+    return oldView;
+  });
+  const readAttempt = vi.fn(async () => {
+    await slow;
+    return null;
+  });
+  station({
+    '/sign-in': read,
+    '/sign-in/check': delayedView,
+    '/sign-in/attempt': readAttempt,
+    '/sign-in/start': () => ({
+      ...attempt('succeeded'),
+      methodId: 'station:cli-sign-out',
+      operation: 'sign-out',
+    }),
+  });
+  const hook = renderHook(
+    () => ({
+      view: useEngineSignInQuery('kiro', scope, true),
+      attempt: useEngineSignInAttemptQuery('kiro', scope, false),
+      check: useEngineSignInCheckMutation('kiro', scope),
+      action: useEngineSignInMutation('kiro', scope),
+    }),
+    { wrapper: Wrapper },
+  );
+  const key = ['engine-sign-in', API, scope.authorityKey, 'kiro'];
+  const confirmed = { status: { state: 'unauthenticated' } };
+  try {
+    await waitFor(() => expect(hook.result.current.view.data).toEqual(oldView));
+    read.mockImplementationOnce(delayedView);
+    const earlierView = hook.result.current.view.refetch({
+      throwOnError: true,
+    });
+    const earlierCheck = hook.result.current.check.mutateAsync();
+    const earlierAttempt = hook.result.current.attempt.refetch({
+      throwOnError: true,
+    });
+    await waitFor(() => {
+      expect(delayedView).toHaveBeenCalledTimes(2);
+      expect(readAttempt).toHaveBeenCalledOnce();
+    });
+    const result = await act(() =>
+      hook.result.current.action.mutateAsync({
+        kind: 'sign-out',
+        methodId: 'station:cli-sign-out',
+      }),
+    );
+    expect(client.getQueryData([...key, 'view'])).toMatchObject(confirmed);
+    release();
+    expect((await earlierView).data).toMatchObject(confirmed);
+    expect(await earlierCheck).toMatchObject(confirmed);
+    expect((await earlierAttempt).data).toEqual(result);
+    expect(client.getQueryData([...key, 'attempt'])).toEqual(result);
+    expect(client.getQueryData([...key, 'view'])).toMatchObject(confirmed);
+    // A later independent check can still see a change outside Station.
+    expect(await hook.result.current.check.mutateAsync()).toEqual(oldView);
+    expect(client.getQueryData([...key, 'view'])).toEqual(oldView);
+  } finally {
+    release();
+    hook.unmount();
+    client.clear();
+  }
+});
+
+test('a cancelled read without a replacement remains cancelled', async () => {
+  let release!: () => void;
+  const slow = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const read = vi.fn(async () => {
+    await slow;
+    return {
+      ...view('authenticated'),
+      connectionId: 'kiro',
+      engineName: 'Kiro CLI',
+    };
+  });
+  station({ '/sign-in': read });
+  const hook = renderHook(() => useEngineSignInQuery('kiro', scope, false), {
+    wrapper: Wrapper,
+  });
+  const key = ['engine-sign-in', API, scope.authorityKey, 'kiro', 'view'];
+  try {
+    const waiting = hook.result.current.refetch({ throwOnError: true });
+    const cancelled = expect(waiting).rejects.toThrow('CancelledError');
+    await waitFor(() => expect(read).toHaveBeenCalledOnce());
+    await client.cancelQueries({ queryKey: key });
+    await cancelled;
+    expect(client.getQueryData(key)).toBeUndefined();
+  } finally {
+    release();
+    hook.unmount();
+    client.clear();
+  }
+});
 
 test('a sign-in check that answers authenticated re-reads the engine connections', async () => {
   const stationState = station({

@@ -1,0 +1,9 @@
+{
+  "revision": "2adec7aa6f3f9b6844335d79b2f7b3caff68f0ea",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the shared sign-in panel and the Kiro CLI and Grok Build flows. Checking replaces the status and choices during the action. The confirmed result appears while the follow-up check runs.","inputs":["docs/guides/connections.md","src-ui/src/components/engine-sign-in/EngineSignInPanel.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the connection and authority keys, immediate and polled success, delayed reads and checks, and initial attempt history against the engine sign-in hooks. The documented cancellation and host-auth APIs remain unchanged.","inputs":["docs/reference/sdk.md","packages/sdk/src/engine-sign-in.ts"]}
+  ]
+}
