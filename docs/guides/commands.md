@@ -2,6 +2,8 @@
 
 **A command is a skill you call with “/”.** Turn it on in the skill (**Customize ›
 Skills**, **Runnable as a slash command**), then type `/` and its word in a chat.
+It is offered to every agent; turn **Offer to every agent** off to keep it to the agents you
+add the skill to.
 Station fills in what you typed and sends the finished text, so it works with
 every engine you chat with. A remote task takes no commands.
 
