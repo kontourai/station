@@ -9,7 +9,10 @@
 import { createDecipheriv } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { NATIVE_PUSH_NOTIFICATION_AAD_PREFIX } from '@kontourai/station-contracts/native-push';
+import {
+  NATIVE_PUSH_NOTIFICATION_AAD_PREFIX,
+  NATIVE_PUSH_SEALED_AAD_PREFIX,
+} from '@kontourai/station-contracts/native-push';
 import type {
   Notification,
   NotificationEnvelopeV1,
@@ -28,7 +31,10 @@ import {
   resolvePushGatewayConfig,
   wireAgentActivityPublisher,
 } from '../../agent-activity-publisher.js';
-import type { NativePushRegistration } from '../../native-push-registration-store.js';
+import {
+  getsNotificationPushes,
+  type NativePushRegistration,
+} from '../../native-push-registration-store.js';
 import {
   createNativePushSendFloor,
   NATIVE_PUSH_MIN_SEND_INTERVAL_MS,
@@ -91,6 +97,8 @@ function notification(overrides: Partial<Notification> = {}): Notification {
 async function harness(
   options: {
     answer?: number;
+    /** The gateway's answer by what was sent, and how often before. */
+    answerTo?: (kind: 'card' | 'notification', nth: number) => number;
     canRead?: (sessionId: string) => boolean;
     hideContentOn?: 'first-phone';
     /** Floor waits stay pending until `releaseSleep`, as real time would. */
@@ -143,14 +151,28 @@ async function harness(
       ...(collapseKey ? { collapseKey } : {}),
       ...(priority ? { priority } : {}),
       data,
-      // A card (from the publisher in the shared-floor test) is sealed
-      // under the card's AAD; only its routing is looked at here.
-      plaintext:
+      plaintext: open(
+        data.sealed ?? '',
+        registration,
         data.station_kind === 'agent_activity'
-          ? {}
-          : open(data.sealed ?? '', registration),
+          ? NATIVE_PUSH_SEALED_AAD_PREFIX
+          : NATIVE_PUSH_NOTIFICATION_AAD_PREFIX,
+      ),
     });
-    return new Response('{}', { status: options.answer ?? 200 });
+    const same = sent.filter(
+      (one) =>
+        one.deviceId === deviceId &&
+        one.data.station_kind === data.station_kind,
+    );
+    return new Response('{}', {
+      status:
+        options.answerTo?.(
+          data.station_kind === 'agent_activity' ? 'card' : 'notification',
+          same.length,
+        ) ??
+        options.answer ??
+        200,
+    });
   };
   const fetchImpl = vi.fn((url: string, init: RequestInit) => {
     const response = answer(url, init);
@@ -278,7 +300,11 @@ async function harness(
 }
 
 /** Opens a sealed notification as the phone does. */
-function open(sealed: string, registration: NativePushRegistration) {
+function open(
+  sealed: string,
+  registration: NativePushRegistration,
+  aadPrefix: string,
+) {
   const bytes = Buffer.from(sealed, 'base64url');
   const decipher = createDecipheriv(
     'aes-256-gcm',
@@ -286,10 +312,7 @@ function open(sealed: string, registration: NativePushRegistration) {
     bytes.subarray(0, 12),
   );
   decipher.setAAD(
-    Buffer.from(
-      `${NATIVE_PUSH_NOTIFICATION_AAD_PREFIX}${registration.registrationId}`,
-      'utf8',
-    ),
+    Buffer.from(`${aadPrefix}${registration.registrationId}`, 'utf8'),
   );
   decipher.setAuthTag(bytes.subarray(bytes.length - 16));
   return JSON.parse(
@@ -569,13 +592,9 @@ describe('FcmAlertChannel through the delivery router', () => {
     expect(h.fetchImpl).not.toHaveBeenCalled();
   });
 
-  // #2588/#2589: Android leaves to the card exactly what the shared
-  // `isCardAlerted` does, which reads the `onActivityCard` mark. The records
-  // below are shaped as approval-inbox.ts and turn-completion-notifications.ts
-  // write them. Apart from their ids (and the approval id and request key
-  // built from one), the two orchestration approvals, and the two registry
-  // twins, differ only in the mark, so a rule keyed on category, session kind
-  // or the relay's thread id alone fails here.
+  // The records as approval-inbox.ts and turn-completion-notifications.ts
+  // write them, with and without the mark that the card shows the event. The
+  // mark says where it can be seen; this push is what rings, for all of them.
   const orchestrationApproval = (id: string, onActivityCard: boolean) =>
     notification({
       id,
@@ -636,23 +655,19 @@ describe('FcmAlertChannel through the delivery router', () => {
   test.each([
     {
       label: 'a marked orchestration approval (the card shows it)',
-      alerts: false,
       record: orchestrationApproval('n-approval', true),
     },
     {
       label:
         'an unmarked orchestration approval (an ephemeral session, off the card)',
-      alerts: true,
       record: orchestrationApproval('n-approval-ephemeral', false),
     },
     {
       label: 'a plain registry approval (a managed chat, never on the card)',
-      alerts: true,
       record: registryApproval('n-registry', null),
     },
     {
       label: 'the marked registry twin of a Station-agent approval',
-      alerts: false,
       record: registryApproval('n-twin', {
         orchestrationThreadId: 'session-1',
         onActivityCard: true,
@@ -661,7 +676,6 @@ describe('FcmAlertChannel through the delivery router', () => {
     {
       label:
         'the unmarked registry twin of an ephemeral Station-agent approval',
-      alerts: true,
       record: registryApproval('n-twin-ephemeral', {
         orchestrationThreadId: 'session-1',
         onActivityCard: false,
@@ -669,38 +683,24 @@ describe('FcmAlertChannel through the delivery router', () => {
     },
     {
       label: 'a marked finished turn',
-      alerts: false,
       record: turnTerminal('n-done', 'turn-completed', true),
     },
     {
       label: 'a marked failed turn',
-      alerts: false,
       record: turnTerminal('n-failed', 'turn-failed', true),
     },
     {
       label: 'a stopped turn (folds to canceled, which the card leaves off)',
-      alerts: true,
       record: turnTerminal('n-stopped', 'turn-stopped', false),
     },
-  ])('$label: alerts on Android: $alerts', async ({ record, alerts }) => {
+  ])('$label rings on Android', async ({ record }) => {
     const h = await harness();
     h.eventBus.emit(SERVER_EVENTS.NOTIFICATION_DELIVERED, record as never);
-    // A control the card never carries, so a silent channel cannot pass.
-    h.eventBus.emit(
-      SERVER_EVENTS.NOTIFICATION_DELIVERED,
-      notification({
-        id: 'n-pairing',
-        category: 'pairing-request',
-        source: 'device-pairing',
-        metadata: { sessionId: 'session-1' },
-      }) as never,
-    );
     await h.settle();
     const phoneIds = h.sent
       .filter((s) => s.deviceId === h.phone)
       .map((s) => s.plaintext.id);
-    expect(phoneIds).toContain('n-pairing');
-    expect(phoneIds.includes(record.id)).toBe(alerts);
+    expect(phoneIds).toEqual([record.id]);
   });
 
   test('a send inside the per-phone floor waits for its slot instead of being dropped', async () => {
@@ -1214,6 +1214,125 @@ describe('FcmAlertChannel through the delivery router', () => {
           .filter((s) => s.deviceId === h.phone)
           .map((s) => s.plaintext.kind),
       ).toEqual(['alert', 'retract']);
+    });
+
+    // Whether the person switched the card off, or blocked its channel, is
+    // never told to Station: what it sends must be right without knowing.
+    test.each([
+      ['shown, or switched off on the phone', 200],
+      ['refused', 422],
+    ])('a request rings once when the card is %s', async (_card, status) => {
+      const h = await harness({
+        answerTo: (kind) => (kind === 'card' ? status : 200),
+      });
+      const publisher = wireAgentActivityPublisher({
+        eventBus: h.eventBus,
+        devicePairing: h.pairing,
+        signingKey: h.keys,
+        sendFloor: h.sendFloor,
+        getsNotificationPushes,
+        sessionReaderFor: () => ({
+          principalId: 'reader',
+          listSessions: async () => [
+            {
+              sessionId: 'session-1',
+              title: 'Migration',
+              project: '',
+              lifecycleState: 'review_pending',
+              status: 'running',
+              isLoaded: true,
+              hasActiveTurn: true,
+              pendingReview: true,
+              entry: { key: 'request:r1', at: h.clock.now },
+            } as never,
+          ],
+        }),
+        gateway: GATEWAY,
+        logger: { warn: vi.fn() },
+        fetchImpl: h.fetchImpl as unknown as typeof fetch,
+        now: () => h.clock.now,
+        windowMs: 1,
+        setTimer: () => () => {},
+      });
+      h.eventBus.emit(
+        SERVER_EVENTS.NOTIFICATION_DELIVERED,
+        orchestrationApproval('n-request', true) as never,
+      );
+      await h.settle();
+      for (let i = 0; i < 2; i += 1) {
+        h.clock.now += 10_000;
+        publisher.requestFlush();
+        await publisher.drain();
+        await h.settle();
+      }
+      const toPhone = h.sent.filter((one) => one.deviceId === h.phone);
+      const cards = toPhone.filter(
+        (one) => one.data.station_kind === 'agent_activity',
+      );
+      expect(cards.length).toBeGreaterThan(0);
+      for (const card of cards) {
+        // It shows the request, and nothing in it rings.
+        expect(card.plaintext.activity_line_0).toContain('Migration');
+        expect(
+          Object.keys(card.plaintext).filter((key) => key.startsWith('alert')),
+        ).toEqual([]);
+      }
+      expect(
+        toPhone
+          .filter((one) => one.data.station_kind === 'station_notification')
+          .map((one) => [one.plaintext.kind, one.plaintext.id]),
+      ).toEqual([['alert', 'n-request']]);
+      await publisher.stop();
+    });
+
+    test('a request the gateway could not take is tried again, and the phone can tell the repeat', async () => {
+      const h = await harness({
+        answerTo: (_kind, nth) => (nth < 3 ? 503 : 200),
+      });
+      h.eventBus.emit(
+        SERVER_EVENTS.NOTIFICATION_DELIVERED,
+        orchestrationApproval('n-request', true) as never,
+      );
+      await vi.waitFor(async () => {
+        await h.settle();
+        expect(h.sent.filter((one) => one.deviceId === h.phone)).toHaveLength(
+          3,
+        );
+      });
+      await h.settle();
+      const tries = h.sent.filter((one) => one.deviceId === h.phone);
+      expect(tries).toHaveLength(3);
+      expect(new Set(tries.map((one) => one.plaintext.created_at)).size).toBe(
+        1,
+      );
+      expect(h.sleeps).toEqual(expect.arrayContaining([5_000, 15_000]));
+    });
+
+    test('it stops trying when the request is answered, and a finished turn is not tried again', async () => {
+      const h = await harness({ manualSleep: true, answer: 503 });
+      const request = orchestrationApproval('n-request', true);
+      h.eventBus.emit(SERVER_EVENTS.NOTIFICATION_DELIVERED, request as never);
+      await h.settle();
+      expect(h.heldSleeps.map(({ ms }) => ms)).toEqual([5_000, 5_000]);
+      h.eventBus.emit(SERVER_EVENTS.NOTIFICATION_UPDATED, {
+        ...request,
+        status: 'actioned',
+      } as never);
+      await h.settle();
+      while (h.heldSleeps.length > 0) await h.releaseSleep();
+      expect(
+        h.sent
+          .filter((one) => one.deviceId === h.phone)
+          .map((one) => one.plaintext.kind),
+      ).toEqual(['alert', 'retract']);
+
+      const done = await harness({ manualSleep: true, answer: 503 });
+      done.eventBus.emit(
+        SERVER_EVENTS.NOTIFICATION_DELIVERED,
+        turnTerminal('n-done', 'turn-completed', true) as never,
+      );
+      await done.settle();
+      expect(done.heldSleeps).toEqual([]);
     });
 
     test('the card and the channel over one floor never send to a phone less than an interval apart', async () => {

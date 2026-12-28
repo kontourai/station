@@ -20,13 +20,11 @@
  *   payload carries no title or body, so a future extension cannot reveal
  *   what the surface asked to hide. Urgency (sound, priority) is decided by
  *   the notification's urgency alone; hiding content never quiets it.
- * - What the Live Activity card already alerts on (`isCardAlerted`: the
- *   records their writers marked as on the card, which are orchestration
- *   approvals, the registry twin of a Station-agent approval, and turns that
- *   leave the session Done or Failed, all outside ephemeral sessions) is not
- *   carried, unconditionally: with Live Activities off on the phone those
- *   raise no alert (the inbox keeps them). Everything else, other registry
- *   approvals included, is carried.
+ * - This is what rings, also for approvals, questions and finished or failed
+ *   turns the Live Activity shows: Station cannot know whether Live
+ *   Activities are on, so on a phone listed here the card is sent without an
+ *   alert (`getsNotificationPushes`). A phone without an `alertToken` has only
+ *   the card, which then alerts itself.
  * - Retract: not supported (`capabilities.retract: false`). APNs has no call
  *   that removes a delivered notification; only code on the phone can
  *   (`removeDeliveredNotifications`), which needs the app to run: a
@@ -65,7 +63,6 @@ import {
   osNotificationTitle,
 } from '../os-notification-text.js';
 import type { PushSigningKey } from '../push-signing-key-store.js';
-import { isCardAlerted } from './card-alerted-categories.js';
 import {
   type ChannelTarget,
   type DeliveryChannel,
@@ -157,11 +154,8 @@ export class ApnsAlertChannel implements DeliveryChannel {
     this.#now = options.now ?? Date.now;
   }
 
-  accepts(notification: Notification, envelope: NotificationEnvelopeV1) {
-    return (
-      KIND_BY_URGENCY[envelope.urgency] !== undefined &&
-      !isCardAlerted(notification)
-    );
+  accepts(_notification: Notification, envelope: NotificationEnvelopeV1) {
+    return KIND_BY_URGENCY[envelope.urgency] !== undefined;
   }
 
   registrations(): Array<{ surface: SurfaceId; ref: string }> {

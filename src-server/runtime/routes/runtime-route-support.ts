@@ -60,6 +60,7 @@ import type {
   FocusSource,
   InAppLiveness,
 } from '../../services/notifications/delivery/router.js';
+import { getsNotificationPushes } from '../../services/notifications/native-push-registration-store.js';
 import { createNativePushSendFloor } from '../../services/notifications/native-push-send-floor.js';
 import { NotificationService } from '../../services/notifications/notification-service.js';
 import { registerPluginNotificationProviders } from '../../services/notifications/plugin-notification-providers.js';
@@ -1353,6 +1354,7 @@ export function configureRuntimeSupportServices(
     },
     enabled: webPushEnabled && pushGateway !== null,
     sendFloor: nativePushSendFloor,
+    getsNotificationPushes,
     logger: context.logger,
     // Each phone reads what its own paired device may read (see
     // agent-activity-session-reader.ts); hosted mode never reaches this.

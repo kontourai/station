@@ -592,6 +592,12 @@ export interface AgentActivityPublisherOptions {
    * absent.
    */
   sendFloor?: NativePushSendFloor;
+  /**
+   * Whether a phone also gets notifications as pushes of their own. Those
+   * ring; its card is then sent without an alert, so one event rings once,
+   * whether or not the card can be seen. Absent: every card alerts.
+   */
+  getsNotificationPushes?: (registration: NativePushRegistration) => boolean;
   /** Hosted mode or an invalid gateway URL: do not even subscribe. */
   enabled?: boolean;
   fetchImpl?: typeof fetch;
@@ -1924,9 +1930,17 @@ export function wireAgentActivityPublisher(
       }
       const state = stateFor(deviceId, registration);
       const alerted = alreadyAlerted(registration, state);
-      const pendingAlerts = card.alertables.filter(
+      let pendingAlerts = card.alertables.filter(
         (entry) => !alerted.has(entry.id),
       );
+      if (options.getsNotificationPushes?.(registration)) {
+        // Theirs to announce, also should this phone lose its token later.
+        state.alerted = [
+          ...state.alerted,
+          ...pendingAlerts.map((entry) => entry.id),
+        ].slice(-ALERTED_MEMORY);
+        pendingAlerts = [];
+      }
       let steps: LiveActivityStep[] | undefined;
       let pending: boolean;
       if (registration.platform === 'ios') {
