@@ -3,6 +3,7 @@ import {
   type ContextMenuPoint,
   useContextMenuGesture,
 } from '../../hooks/useContextMenuGesture';
+import { dismissOnEscape } from '../../hooks/useMenuFocus';
 import { relativeTimeAgo } from '../../utils/relativeTime';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
@@ -340,12 +341,7 @@ export default function ChatMap({
           className="chat-map__detail"
           aria-label={current.title}
           tabIndex={-1}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.stopPropagation();
-              close();
-            }
-          }}
+          onKeyDown={(event) => dismissOnEscape(event, close)}
         >
           <Button variant="ghost" aria-label="Close details" onClick={close}>
             <CloseGlyph />

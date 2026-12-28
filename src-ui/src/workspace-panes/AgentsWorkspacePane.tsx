@@ -18,7 +18,7 @@ import {
   backgroundTaskElapsedMs,
   TaskRow,
 } from '../components/chat-dock/backgroundTaskRows';
-import { Empty, ErrorState, SkeletonBlock } from '../components/state';
+import { AttachedNotice, Empty, SkeletonBlock } from '../components/state';
 import type { StationConnection } from '../connections/station-connection';
 import { useAgents } from '../contexts/AgentsContext';
 import { useApiBase } from '../contexts/ApiBaseContext';
@@ -270,26 +270,10 @@ function AgentsPane({
   const nothing = !view.running.length && !view.finished.length;
   const pending = !!chatKey && sessionsQuery.data === undefined;
   const older = Math.max(0, view.finished.length - 3);
-  const retry = (
-    <Button size="sm" onClick={() => void sessionsQuery.refetch()}>
-      Retry
-    </Button>
-  );
   return (
     <div className="agents-pane">
-      {chatKey && sessionsQuery.isError && (
-        <ErrorState
-          variant="compact"
-          title={
-            pending
-              ? "Couldn't load agent work"
-              : 'Could not refresh agent work'
-          }
-          action={retry}
-        />
-      )}
-      {pending && !sessionsQuery.isError && (
-        <SkeletonBlock count={nothing ? 3 : 1} label="Loading agent work" />
+      {nothing && pending && !sessionsQuery.isError && (
+        <SkeletonBlock count={3} label="Loading agent work" />
       )}
       {nothing ? (
         (!chatKey || (!pending && !sessionsQuery.isError)) && (
@@ -331,11 +315,28 @@ function AgentsPane({
                 ? 'Show fewer results'
                 : older === 1
                   ? '1 older result'
-                  : older + ' older results'}
+                  : `${older} older results`}
             </Button>
           )}
         </>
       )}
+      <AttachedNotice
+        notice={
+          chatKey && sessionsQuery.isError
+            ? {
+                tone: 'warning',
+                text: pending
+                  ? "Couldn't load agent work"
+                  : 'Could not refresh agent work',
+                action: {
+                  label: 'Retry',
+                  pending: sessionsQuery.isFetching,
+                  onClick: () => void sessionsQuery.refetch(),
+                },
+              }
+            : null
+        }
+      />
     </div>
   );
 }

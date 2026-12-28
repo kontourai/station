@@ -80,9 +80,7 @@
   overflow-x: auto;
   padding: var(--k-space-2) var(--k-space-4);
   border-block-start: 1px solid var(--k-line);
-  background:
-    radial-gradient(var(--k-line) 1px, transparent 1px) 0 0 / 18px 18px
-    var(--k-bg);
+  background: var(--k-bg);
   border-end-start-radius: inherit;
   border-end-end-radius: inherit;
 }

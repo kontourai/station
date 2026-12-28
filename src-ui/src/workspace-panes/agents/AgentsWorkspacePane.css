@@ -98,12 +98,6 @@
 .agent-line .child-work-row__hint {
   flex-basis: 100%;
 }
-@media (pointer: coarse) {
-  .agent-line > button {
-    min-height: 44px;
-    min-width: 44px;
-  }
-}
 .agents-pane__note {
   margin: 0;
   padding: var(--space-1) var(--space-2);
