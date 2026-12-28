@@ -35,7 +35,7 @@ const PROJECT = {
 };
 
 const LONG_MODEL_NAME =
-  'CODEX (BRIAN-MEDIA PROXY) / GPT 6.1 Sol with an intentionally long display label';
+  'CODEX (ATTIC-MEDIA PROXY) / GPT 6.1 Sol with an intentionally long display label';
 
 const AGENTS = [
   {

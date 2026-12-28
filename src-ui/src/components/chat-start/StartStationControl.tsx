@@ -8,7 +8,7 @@ import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
 import { ArrowDownGlyph, MonitorGlyph } from '../icons/Glyph';
 
 /**
- * Names the Station this start runs on ("Runs on brian-media"). When the
+ * Names the Station this start runs on ("Runs on attic-media"). When the
  * server reports another Station this caller may run on, it is a picker
  * trigger: `onOpen` opens the start menus' Station list, which only chooses
  * the destination — Start still does the starting. Fleet keeps setup reachable

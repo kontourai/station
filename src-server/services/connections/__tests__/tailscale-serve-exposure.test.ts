@@ -15,7 +15,7 @@ import {
   unpublishStationFromTailnet,
 } from '../tailscale-serve-exposure.js';
 
-const HOST = 'anderson.python-smelt.ts.net';
+const HOST = 'studio.example.ts.net';
 const API_PORT = 3481;
 
 /**
@@ -30,10 +30,10 @@ const STATUS = {
   Self: { DNSName: `${HOST}.`, Online: true, TailscaleIPs: TAILSCALE_IPS },
   CurrentTailnet: {
     Name: 'operator@example.test',
-    MagicDNSSuffix: 'python-smelt.ts.net',
+    MagicDNSSuffix: 'example.ts.net',
     MagicDNSEnabled: true,
   },
-  MagicDNSSuffix: 'python-smelt.ts.net',
+  MagicDNSSuffix: 'example.ts.net',
   CertDomains: [HOST],
 };
 const SERVE = {

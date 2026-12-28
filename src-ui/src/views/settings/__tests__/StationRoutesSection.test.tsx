@@ -74,7 +74,7 @@ const lan = endpoint('http://192.168.50.16:3774');
 const tailscale = endpoint('http://100.77.142.114:3774', {
   source: 'advertised',
 });
-const https = endpoint('https://kontour.python-smelt.ts.net', {
+const https = endpoint('https://kontour.example.ts.net', {
   source: 'advertised',
 });
 

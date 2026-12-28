@@ -85,8 +85,8 @@ const fixture = `
         onClearProject={noop}
         workspace={{mode, onChange: setMode, unavailableReason: noCopies}}
         stationControl={
-          <button type="button" className="choice-trigger start-composer__station" aria-haspopup="dialog" aria-label="Runs on brian-media. Choose where this work runs">
-            <MonitorGlyph className="start-composer__station-mark" /><span>Runs on brian-media</span><ArrowDownGlyph className="choice-caret" />
+          <button type="button" className="choice-trigger start-composer__station" aria-haspopup="dialog" aria-label="Runs on attic-media. Choose where this work runs">
+            <MonitorGlyph className="start-composer__station-mark" /><span>Runs on attic-media</span><ArrowDownGlyph className="choice-caret" />
           </button>
         }
         canStart
