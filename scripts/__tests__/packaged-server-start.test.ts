@@ -159,23 +159,31 @@ describe('the Nightly reports it and holds nothing back', () => {
 
   test.each(reports)('%s runs only when every native build is there', (id) => {
     const { if: condition } = workflow('nightly.yml').jobs[id];
-    const runs = (result: string, build: string, stage: string) =>
-      evaluateIf(condition, {
+    const runs = (
+      result: string,
+      stage: string,
+      { attempt = '1', build = 'true' } = {},
+    ) =>
+      evaluateIf(condition.replaceAll('github.run_attempt', `'${attempt}'`), {
         needs: {
           'test-gate': { result: 'success', outputs: {} },
-          'native-stage': { result, outputs: { build } },
-          'native-reservation': { result: 'success', outputs: { stage } },
+          'native-stage': { result, outputs: {} },
+          'native-reservation': { result: 'success', outputs: { stage, build } },
         },
       });
-    expect(runs('success', 'true', 'ready')).toBe(true);
+    expect(runs('success', 'ready')).toBe(true);
     // A later Mac took over, and GitHub lost what the stage reported.
     for (const result of ['', 'abandoned', 'cancelled', 'failure'])
-      expect(runs(result, '', 'recovered')).toBe(true);
-    // Nothing to build, no Mac at all, or a lost build that gets its retry:
-    // a red report there would take the retry away (`nightly-retry.mjs`).
-    expect(runs('success', '', '')).toBe(false);
+      expect(runs(result, 'recovered')).toBe(true);
+    // A rerun has no list of its own to check, and only the stage's result.
+    expect(runs('success', '', { attempt: '2' })).toBe(true);
+    expect(runs('failure', '', { attempt: '2' })).toBe(false);
+    expect(runs('success', '', { build: 'false' })).toBe(false);
+    // No Mac at all, or a lost build that gets its retry, whatever the stage
+    // claims: a red report would take the retry away (`nightly-retry.mjs`).
     for (const stage of ['no-mac', 'incomplete', 'unverified', 'ios', ''])
-      expect(runs('failure', '', stage)).toBe(false);
+      for (const result of ['success', 'failure', 'cancelled', ''])
+        expect(runs(result, stage), `${result}/${stage}`).toBe(false);
   });
 
   test('a red report holds nothing back and can publish nothing', () => {

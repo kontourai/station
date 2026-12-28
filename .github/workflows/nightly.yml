@@ -281,7 +281,7 @@ jobs:
   desktop-server-start:
     name: 3 · The Mac app's server starts
     needs: [test-gate, native-stage, native-reservation]
-    if: ${{ always() && !cancelled() && needs['test-gate'].result == 'success' && ((needs['native-stage'].result == 'success' && needs['native-stage'].outputs.build == 'true') || needs['native-reservation'].outputs.stage == 'recovered') }}
+    if: ${{ always() && !cancelled() && needs['test-gate'].result == 'success' && needs['native-reservation'].outputs.build == 'true' && ((needs['native-stage'].result == 'success' && (github.run_attempt != '1' || needs['native-reservation'].outputs.stage == 'ready')) || needs['native-reservation'].outputs.stage == 'recovered') }}
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     permissions: {}
@@ -307,7 +307,7 @@ jobs:
   desktop-app-start:
     name: 3 · The installed Windows app, ${{ matrix.scene }}
     needs: [test-gate, native-stage, native-reservation]
-    if: ${{ always() && !cancelled() && needs['test-gate'].result == 'success' && ((needs['native-stage'].result == 'success' && needs['native-stage'].outputs.build == 'true') || needs['native-reservation'].outputs.stage == 'recovered') }}
+    if: ${{ always() && !cancelled() && needs['test-gate'].result == 'success' && needs['native-reservation'].outputs.build == 'true' && ((needs['native-stage'].result == 'success' && (github.run_attempt != '1' || needs['native-reservation'].outputs.stage == 'ready')) || needs['native-reservation'].outputs.stage == 'recovered') }}
     runs-on: windows-latest
     # More than all limits of a scene together, or its evidence is lost.
     timeout-minutes: 45
