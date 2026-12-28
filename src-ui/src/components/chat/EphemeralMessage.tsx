@@ -3,8 +3,9 @@ import type { BackgroundTaskNotice } from '../../contexts/active-chats-state';
 import { scaledPx } from '../../lib/font-preferences';
 import type { FullAccessRefusalNotice } from '../../utils/approvalMode';
 import { Button } from '../Button';
-import { CloseGlyph } from '../icons/Glyph';
+import { CloseGlyph, WarningGlyph } from '../icons/Glyph';
 import { Skeleton } from '../state';
+import { LastingState } from '../state/LastingState';
 import { FullAccessRefusalCard } from './FullAccessRefusalCard';
 import { LazyMarkdown } from './LazyMarkdown';
 import { StandaloneTranscriptChild } from './message-bubble/MessageContent';
@@ -28,6 +29,8 @@ const BackgroundTaskNoticeCard = lazy(() =>
 interface EphemeralAction {
   label: string;
   handler: () => void;
+  /** One short line under the button: what pressing it does. */
+  note?: string;
   /** Ask first, with the risk stated (`UnconfirmedDiscardConfirm`). */
   confirm?: 'unconfirmed-discard';
 }
@@ -38,6 +41,8 @@ interface EphemeralMsg {
   contentType?: 'html' | 'markdown';
   action?: EphemeralAction;
   secondAction?: Pick<EphemeralAction, 'label' | 'handler'>;
+  /** A send that failed: it looks like the warning it is. */
+  sendFailure?: boolean;
   contentParts?: { type: string; content?: string }[];
   /** #1796: rendered as a structured card, never as Markdown. */
   fullAccessRefusal?: FullAccessRefusalNotice;
@@ -134,6 +139,9 @@ export function EphemeralMessage({
   // A task settle is one status line; the default notice padding would make
   // it as tall as the multi-paragraph notices this card replaced.
   const compact = Boolean(msg.backgroundTaskNotice);
+  // The full-access card and a task's settle line have a look of their own.
+  const failure =
+    msg.sendFailure && !msg.fullAccessRefusal && !msg.backgroundTaskNotice;
 
   return (
     <div
@@ -141,6 +149,7 @@ export function EphemeralMessage({
       className={[
         'message system ephemeral-message',
         compact && 'ephemeral-message--compact',
+        failure && 'ephemeral-message--failure',
         isRemoving && 'removing',
       ]
         .filter(Boolean)
@@ -158,6 +167,11 @@ export function EphemeralMessage({
       >
         <CloseGlyph />
       </Button>
+      {failure ? (
+        <span className="ephemeral-message__icon" aria-hidden="true">
+          <WarningGlyph />
+        </span>
+      ) : null}
       {msg.fullAccessRefusal ? (
         <FullAccessRefusalCard notice={msg.fullAccessRefusal} />
       ) : msg.backgroundTaskNotice ? (
@@ -179,13 +193,30 @@ export function EphemeralMessage({
         <ConfirmedAction label={msg.action.label} onConfirm={onAction} />
       ) : null}
       {msg.action && onAction && !msg.action.confirm && (
-        <Button
-          size="sm"
-          className="ephemeral-message__action"
-          onClick={onAction}
-        >
-          {msg.action.label}
-        </Button>
+        <div className="ephemeral-message__actions">
+          <Button
+            size="sm"
+            variant={failure ? 'primary' : undefined}
+            className="ephemeral-message__action"
+            onClick={onAction}
+            aria-describedby={
+              msg.action.note ? `${messageId}-action-note` : undefined
+            }
+          >
+            {msg.action.label}
+          </Button>
+          {msg.action.note ? (
+            // Says what the button does, for as long as the button is there.
+            <LastingState>
+              <small
+                id={`${messageId}-action-note`}
+                className="ephemeral-message__action-note"
+              >
+                {msg.action.note}
+              </small>
+            </LastingState>
+          ) : null}
+        </div>
       )}
       {msg.secondAction && onSecondAction ? (
         <Button

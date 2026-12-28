@@ -325,8 +325,12 @@ export type EphemeralMessage = ChatMessage & {
   action?: {
     label: string;
     handler: () => void;
+    /** One short line under the button: what pressing it does. */
+    note?: string;
     /** Ask first with the shared unconfirmed-message discard. */
     confirm?: 'unconfirmed-discard';
+    /** See `ChatMessage.action` in types.ts. */
+    whileInBox?: string;
   };
   /** A lesser way on, drawn after `action`. */
   secondAction?: { label: string; handler: () => void };
@@ -2173,6 +2177,36 @@ export function settleEphemeralMessages(chat: ChatUIState): ChatUIState {
     : { ...chat, ephemeralMessages: kept };
 }
 
+/** Whether `text` stands first in the message box, exactly as it was typed. */
+export const standsFirstInBox = (box: string, text: string) =>
+  box === text || box.startsWith(`${text}\n`);
+
+/**
+ * The chat without the buttons that would send a refused message again although
+ * the person has edited it, or taken it out of the box. The same chat object
+ * when none goes.
+ */
+export function withoutEditedResends(chat: ChatUIState): ChatUIState {
+  const edited = (message: ChatMessage | EphemeralMessage) =>
+    message.action?.whileInBox !== undefined &&
+    !standsFirstInBox(chat.input, message.action.whileInBox);
+  const messages = chat.messages.some(edited)
+    ? chat.messages.map((message) =>
+        edited(message) ? { ...message, action: undefined } : message,
+      )
+    : chat.messages;
+  const notices = chat.ephemeralMessages?.some(edited)
+    ? chat.ephemeralMessages.map((notice) =>
+        edited(notice)
+          ? { ...notice, action: undefined, secondAction: undefined }
+          : notice,
+      )
+    : chat.ephemeralMessages;
+  return messages === chat.messages && notices === chat.ephemeralMessages
+    ? chat
+    : { ...chat, messages, ephemeralMessages: notices };
+}
+
 /**
  * The notices left once the person sends again: every `next-send` notice
  * goes. Undefined when none does, so the caller can leave the field alone.
@@ -2195,8 +2229,12 @@ export function createEphemeralMessageState(
     action?: {
       label: string;
       handler: () => void;
+      /** One short line under the button: what pressing it does. */
+      note?: string;
       /** Ask first with the shared unconfirmed-message discard. */
       confirm?: 'unconfirmed-discard';
+      /** See `ChatMessage.action` in types.ts. */
+      whileInBox?: string;
     };
     secondAction?: { label: string; handler: () => void };
     sendFailure?: boolean;

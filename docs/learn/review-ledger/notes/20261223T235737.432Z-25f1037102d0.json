@@ -1,0 +1,73 @@
+{
+  "revision": "3da6a430d650902ad0081dd28a6a2367b03bbe39",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","docs/reference/session-api.md"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/architecture.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/architecture/abstraction-review.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/architecture/module-map.md","src-server/routes/orchestration/__tests__/thread-inbox.routes.test.ts","src-server/services/orchestration/conversation-lineage.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Re-read the start-again passage against startChatAgain and isRecorded. Added that it works only for a chat Station has a record of, and that a first start that failed goes on in another chat; the route test for a second person covers both.","inputs":["docs/architecture/modules/orchestration.md","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Re-read the start-failure paragraph: when a start is indeterminate and that a failed start was given no message. Start again now skips a chat without a record; no claim here describes that action.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/services/orchestration/conversation-lineage.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/design/channel-home-authority.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/design/connections-onboarding.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/design/event-content-spill.md","docs/architecture/modules/orchestration.md","docs/reference/session-api.md","src-server/services/orchestration/conversation-lineage.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/design/harness-conduit-alignment.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/design/notification-delivery.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/design/orchestration-decomposition-map.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/design/portable-project-identity.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/guides/agent-configuration.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/guides/connections.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/guides/self-configuring-agent.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/learn/walkthroughs.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/reference/api.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/reference/config.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Re-read the session_start_held entry: what it means, that nothing was sent, and where the way on is described. Limiting Start again to recorded chats changes none of it.","inputs":["docs/reference/contracts.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/reference/env-vars.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Re-read the session_start_held paragraph: the same input and key are sent again with startAgain and never automatically. Limiting it to recorded chats changes none of it.","inputs":["docs/reference/sdk.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Re-read 'Start a blocked chat again' against startChatAgain and the /chat route. Added that startAgain does nothing to a chat Station has no record of; the advice to send a failed first message under a new conversationId already matched.","inputs":["docs/reference/session-api.md","src-server/routes/orchestration/__tests__/thread-inbox.routes.test.ts","src-server/services/orchestration/conversation-lineage.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Read how the page describes the shipped bundle. It was regenerated for two edited passages; topics, tools and stable IDs are unchanged.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/reference/usage-telemetry.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/user/getting-started.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["docs/user/workspace-checkpoints.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["packages/monument/CONTEXT.md","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Searched the page for Start again, failed or held engine starts and session_start_held: it makes no claim about them. The source change is one check, that Station has a record of the chat, at the beginning of startChatAgain.","inputs":["packages/monument/README.md","src-server/services/orchestration/conversation-lineage.ts"]}
+  ]
+}

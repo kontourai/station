@@ -41,6 +41,7 @@ import { BranchesLeft } from './BranchesLeft';
 import { SessionScheduledSection } from './SessionScheduledSection';
 import { SESSION_CONTEXT_CARD_WIDTH } from './sessionContextCardModel';
 import { WorktreeDiscardControl } from './WorktreeDiscardControl';
+import '../InlineLink.css';
 import './SessionContextCard.css';
 import { branchHeading, branchLabel } from '../../utils/branchLabel';
 import { worktreePreservationLabel } from '../../utils/worktree-preservation';
@@ -98,6 +99,8 @@ export interface SessionContextCardProps {
    * the More menu.
    */
   origin?: string;
+  /** Opens the chat `origin` names, when it names one this reader can open. */
+  onOpenOrigin?: () => void;
   /**
    * The chat's clipboard commands (Copy chat ID, session ID, folder path).
    * They live here, beside the facts they copy, rather than in the More menu.
@@ -466,6 +469,7 @@ export function SessionContextRows({
   onOpenChatDetails,
   inventory,
   origin,
+  onOpenOrigin,
   copyActions,
   wrap = (action) => action(),
   inventoryTrigger,
@@ -702,8 +706,14 @@ export function SessionContextRows({
       ) : null}
       {details?.runningWork && <li>{details.runningWork}</li>}
       {origin ? (
-        <Row label="From">
-          <span className="session-context-card__primary">{origin}</span>
+        <Row label="From" onSelect={run(onOpenOrigin)} actionHint="Open chat">
+          <span
+            className={
+              onOpenOrigin ? 'inline-link' : 'session-context-card__primary'
+            }
+          >
+            {origin}
+          </span>
         </Row>
       ) : null}
       {conversationId ? (

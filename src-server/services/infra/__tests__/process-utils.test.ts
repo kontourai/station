@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { describe, expect, test, vi } from 'vitest';
-import { terminateProcessTree } from '../process-utils.js';
+import { endProcessTree, terminateProcessTree } from '../process-utils.js';
 
 function processExists(pid: number): boolean {
   try {
@@ -42,6 +42,22 @@ describe('terminateProcessTree', () => {
     ]);
     expect(processHandle.kill).not.toHaveBeenCalled();
   });
+
+  test.each([
+    ['a Windows leader that had already exited', 'win32', 42, 1, false],
+    ['a Windows program that never launched', 'win32', undefined, -2, true],
+    ['a POSIX group with nothing in it', 'linux', 2 ** 30, 1, true],
+  ] as const)(
+    'says whether the whole tree is known to be gone: %s',
+    async (_case, platform, pid, exitCode, known) => {
+      await expect(
+        endProcessTree(
+          { pid, exitCode, signalCode: null, kill: () => true },
+          { processGroup: true, platform },
+        ),
+      ).resolves.toEqual({ treeKnownGone: known });
+    },
+  );
 
   test('bounds a Windows taskkill helper that never settles', async () => {
     const helpers: Array<EventEmitter & { kill: ReturnType<typeof vi.fn> }> =

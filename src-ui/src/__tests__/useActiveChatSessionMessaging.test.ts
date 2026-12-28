@@ -323,6 +323,7 @@ import { activeChatsStore } from '../contexts/active-chats-store';
 import {
   describeStopTurnOutcome,
   type StopTurnOutcome,
+  type TakenComposerText,
   useCancelMessage,
   useSendMessage,
 } from '../hooks/useActiveChatSessionMessaging';
@@ -334,6 +335,7 @@ import {
   outboundDispatch,
   type QueuedOutboundTurn,
 } from '../lib/outboundQueue';
+import type { FileAttachment } from '../types';
 
 const sessionId = 'chat-session-1';
 
@@ -2662,7 +2664,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       const last = chat?.ephemeralMessages?.at(-1);
       expect(last?.content).toMatch(notice);
       expect(last?.content).toContain('Check it before sending again');
-      expect(last?.content).toContain('Your message is back in the composer.');
+      expect(last?.content).toContain('Your message is back in the box below.');
       expect(last?.content).not.toContain('Retrying may help');
       expect(last?.content).not.toContain('Provider session creation');
       expect(last?.action).toBeUndefined();
@@ -2670,6 +2672,175 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       expect(chat?.orchestrationSessionStarted).not.toBe(true);
     },
   );
+
+  it('a chat blocked by a failed start names the cause and starts again with the same message, once', async () => {
+    const held = () =>
+      new CodedOrchestrationError(
+        409,
+        "Kiro is not installed. Station couldn't confirm that this chat's agent stopped after it failed to start. Your message wasn't sent.",
+        'session_start_held',
+      );
+    // Rebuilt from its unsent messages after a reload, a chat has no name yet.
+    activeChatsStore.updateChat(sessionId, { agentName: '' });
+    cachedAgentCatalog = { agents: [{ slug: 'codex', name: 'Build helper' }] };
+    sendExecutionMessageMock.mockRejectedValueOnce(held());
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      await result.current(sessionId, 'codex', undefined, 'continue');
+    });
+
+    const blocked = activeChatsStore.getSnapshot()[sessionId];
+    const notice = blocked?.ephemeralMessages?.at(-1);
+    expect(notice?.content).toContain('**Build helper couldn’t start**');
+    expect(notice?.content).toContain('Kiro is not installed.');
+    expect(notice?.content).toContain('Your message wasn’t sent.');
+    expect(notice?.content).toContain('Your message is back in the box below.');
+    expect(notice?.action).toMatchObject({
+      label: 'Start again',
+      note: 'Continues from this chat’s history',
+    });
+    expect(blocked?.input).toBe('continue');
+    expect(blocked?.status).not.toBe('error');
+    const first = sendExecutionMessageMock.mock.calls.at(-1)![1];
+    expect(first).not.toHaveProperty('startAgain');
+
+    await act(async () => {
+      await notice!.action!.handler();
+    });
+    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(2);
+    expect(sendExecutionMessageMock.mock.calls.at(-1)![1]).toMatchObject({
+      startAgain: true,
+      message: 'continue',
+      clientTurnId: first.clientTurnId,
+    });
+    // This chat never began, so nothing on Station knows it.
+    expect(
+      sendExecutionMessageMock.mock.calls.at(-1)![1].conversationId,
+    ).not.toBe(first.conversationId);
+    expect(activeChatsStore.getSnapshot()[sessionId]?.input).toBe('');
+    expect(
+      activeChatsStore.getSnapshot()[sessionId]?.ephemeralMessages,
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['Start again', 'session_start_held'],
+    ['Retry', 'provider_session_start_failed'],
+  ])(
+    '%s goes through the box’s own text and keeps a file added since',
+    async (label, code) => {
+      const typedSince = 'and list what is open';
+      const setBox = (input: string) =>
+        activeChatsStore.updateChat(sessionId, { input });
+      const takenText = {
+        text: 'continue',
+        left: vi.fn(),
+        giveBack: vi.fn(() => setBox('continue')),
+        resend: vi.fn((send) => {
+          setBox(typedSince);
+          return send({ onDurable: vi.fn(), takenText });
+        }),
+      } as unknown as TakenComposerText;
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        new CodedOrchestrationError(409, 'The engine stopped.', code),
+      );
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result.current(
+          sessionId,
+          'codex',
+          undefined,
+          'continue',
+          undefined,
+          undefined,
+          undefined,
+          { takenText },
+        );
+      });
+      const file = { id: 'later', name: 'notes.md' } as FileAttachment;
+      activeChatsStore.updateChat(sessionId, {
+        input: `continue\n${typedSince}`,
+        attachments: [file],
+      });
+      const { action } = activeChatsStore
+        .getSnapshot()
+        [sessionId]!.ephemeralMessages!.at(-1)!;
+      expect(action?.label).toBe(label);
+      await act(async () => {
+        await action!.handler();
+      });
+      expect(takenText.resend).toHaveBeenCalledTimes(1);
+      expect(sendExecutionMessageMock).toHaveBeenCalledTimes(2);
+      const after = activeChatsStore.getSnapshot()[sessionId];
+      expect(after?.input).toBe(typedSince);
+      expect(after?.attachments).toEqual([file]);
+    },
+  );
+
+  it('a blocked chat still goes on after its refused message was edited: Send, then Start again with the new words', async () => {
+    const held = () =>
+      new CodedOrchestrationError(
+        409,
+        'The engine stopped.',
+        'session_start_held',
+      );
+    const card = () =>
+      activeChatsStore.getSnapshot()[sessionId]?.ephemeralMessages?.at(-1);
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    const send = (text: string) =>
+      act(async () => {
+        await result.current(sessionId, 'codex', undefined, text);
+      });
+    sendExecutionMessageMock.mockRejectedValueOnce(held());
+    await send('continue');
+    expect(card()?.action?.label).toBe('Start again');
+
+    // Typing below it changes nothing; editing it takes the button away.
+    const type = (input: string) =>
+      act(() => activeChatsStore.updateChat(sessionId, { input }));
+    type('continue\nand list what is open');
+    expect(card()?.action?.label).toBe('Start again');
+    type('continue, but briefly');
+    expect(card()?.content).toContain('couldn’t start');
+    expect(card()?.action).toBeUndefined();
+
+    sendExecutionMessageMock.mockRejectedValueOnce(held());
+    await send('continue, but briefly');
+    expect(card()?.action?.label).toBe('Start again');
+    await act(async () => {
+      await card()!.action!.handler();
+    });
+    expect(sendExecutionMessageMock.mock.calls.at(-1)![1]).toMatchObject({
+      startAgain: true,
+      message: 'continue, but briefly',
+    });
+  });
+
+  it('a failed start’s card goes once the person sends again', async () => {
+    sendExecutionMessageMock.mockRejectedValueOnce(
+      new CodedOrchestrationError(
+        400,
+        'Kiro is not installed.',
+        'provider_session_start_failed',
+      ),
+    );
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      await result.current(sessionId, 'codex', undefined, 'continue');
+    });
+    const card = activeChatsStore
+      .getSnapshot()
+      [sessionId]?.ephemeralMessages?.at(-1);
+    expect(card?.content).toContain('Your message is back in the box below.');
+
+    await act(async () => {
+      await result.current(sessionId, 'codex', undefined, 'continue');
+    });
+    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(2);
+    expect(
+      activeChatsStore.getSnapshot()[sessionId]?.ephemeralMessages,
+    ).toEqual([]);
+  });
 
   // archive#3690: the queue path stopped attributing a
   // Station-side refusal to the agent, but the direct composer path still
@@ -3086,6 +3257,21 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       });
     });
 
+    it('both buttons go once the words in the box are others than the refused ones', async () => {
+      activeChatsStore.updateChat(sessionId, {
+        startWorkspaceMode: 'worktree',
+      });
+      refuse();
+      await send();
+      const card = () =>
+        activeChatsStore.getSnapshot()[sessionId]?.ephemeralMessages?.at(-1);
+      expect(card()?.secondAction?.label).toBe('Retry');
+      activeChatsStore.updateChat(sessionId, { input: 'round the moon' });
+      expect(card()?.content).toContain('start without a separate copy');
+      expect(card()?.action).toBeUndefined();
+      expect(card()?.secondAction).toBeUndefined();
+    });
+
     it('set for the Project, names its settings and offers no button that would be refused', async () => {
       refuse();
       const notice = await send();
@@ -3394,7 +3580,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
         /Your earlier message may still be running|Another start is still in progress|The previous agent is still stopping/,
       );
       expect(notice?.content).toContain(
-        'Your message is back in the composer.',
+        'Your message is back in the box below.',
       );
       expect(notice?.action).toBeUndefined();
     },

@@ -14,7 +14,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 type SendOptions = {
   onDurable?: () => void;
-  takenText?: { left(): void; giveBack(): void };
+  takenText?: TakenComposerText;
 };
 /** A send as Station makes it: each step happens when the test says so. */
 interface Leaving {
@@ -23,6 +23,8 @@ interface Leaving {
   refuse(): void;
   store(): void;
   settle(result: boolean | undefined): void;
+  /** The person presses Retry or Start again on its refusal. */
+  resend(): void;
 }
 const sends = vi.hoisted(() => [] as unknown[]) as Leaving[];
 
@@ -78,21 +80,26 @@ vi.mock('../hooks/useActiveChatSessions', () => ({
       _context: unknown,
       _turn: unknown,
       options: SendOptions,
-    ) =>
-      new Promise((settle) => {
-        sends.push({
-          text,
-          leave: () => options.takenText?.left(),
-          refuse: () => options.takenText?.giveBack(),
-          store: () => options.onDurable?.(),
-          settle,
+    ) => {
+      const send = (given: SendOptions) =>
+        new Promise((settle) => {
+          sends.push({
+            text,
+            leave: () => given.takenText?.left(),
+            refuse: () => given.takenText?.giveBack(),
+            store: () => given.onDurable?.(),
+            settle,
+            resend: () => void given.takenText?.resend(send),
+          });
         });
-      }),
+      return send(options);
+    },
   useCancelMessage: () => vi.fn(),
 }));
 
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { chatDraftsStore } from '../contexts/chat-drafts-store';
+import type { TakenComposerText } from '../hooks/useActiveChatSessionMessaging';
 import { useChatInput } from '../hooks/useChatInput';
 
 const CHAT = 'codex:keep-typing';
@@ -139,6 +146,8 @@ const settle = (send: Leaving, result: boolean | undefined) =>
 
 beforeEach(() => {
   sends.length = 0;
+  // The test before may save its box when it unmounts, after its own cleanup.
+  chatDraftsStore.clear(CHAT);
   activeChatsStore.initChat(CHAT, {
     agentSlug: 'codex',
     agentName: 'Codex',
@@ -300,4 +309,92 @@ test('a command keeps its line until it has run', async () => {
   type('/nope');
   enter();
   expect(box()).toBe('/nope');
+});
+
+/** Sent, and refused after it left, with `since` typed meanwhile. */
+async function refused(since: string) {
+  const open = chat();
+  open.type('Alpha note');
+  open.enter();
+  await reaches(1);
+  act(() => sends[0]!.leave());
+  open.type(since);
+  act(() => sends[0]!.refuse());
+  await settle(sends[0]!, false);
+  return open;
+}
+const resend = (send: Leaving) =>
+  act(async () => {
+    send.resend();
+    await Promise.resolve();
+  });
+
+test('sending a refused message again leaves what was typed since, also when it is refused again', async () => {
+  await refused('Bravo');
+  expect(box()).toBe('Alpha note\nBravo');
+  await resend(sends[0]!);
+  await reaches(2);
+  expect(sends[1]!.text).toBe('Alpha note');
+  expect(box()).toBe('Bravo');
+  act(() => sends[1]!.leave());
+  act(() => sends[1]!.refuse());
+  await settle(sends[1]!, false);
+  expect(box()).toBe('Alpha note\nBravo');
+  await resend(sends[1]!);
+  await reaches(3);
+  act(() => {
+    sends[2]!.leave();
+    sends[2]!.store();
+  });
+  await settle(sends[2]!, true);
+  expect(box()).toBe('Bravo');
+  expect(saved()).toBe('Bravo');
+});
+
+test.each([
+  ['before the outbox holds it: both', false, 'Alpha note\nBravo'],
+  ['once the outbox holds it: only what was typed since', true, 'Bravo'],
+])(
+  'a reload right after sending it again, %s',
+  async (_when, stored, expected) => {
+    const { unmount } = await refused('Bravo');
+    await resend(sends[0]!);
+    await reaches(2);
+    if (stored) act(() => sends[1]!.store());
+    unmount();
+    expect(saved()).toBe(expected);
+    // Station answers after the reload: the saved draft does not change.
+    act(() => sends[1]!.leave());
+    if (!stored) act(() => sends[1]!.store());
+    await settle(sends[1]!, true);
+    expect(saved()).toBe('Bravo');
+  },
+);
+
+test('sending the first of several returned messages again leaves the others', async () => {
+  const { type, enter } = chat();
+  type('Alpha note');
+  enter();
+  await reaches(1);
+  act(() => sends[0]!.leave());
+  type('Bravo note');
+  enter();
+  type('Charl');
+  act(() => sends[0]!.refuse());
+  await settle(sends[0]!, false);
+  expect(box()).toBe('Alpha note\nBravo note\nCharl');
+  await resend(sends[0]!);
+  await reaches(2);
+  expect(sends[1]!.text).toBe('Alpha note');
+  expect(box()).toBe('Bravo note\nCharl');
+});
+
+test('a refused message edited in the box is not taken out of it', async () => {
+  const { result } = await refused('');
+  act(() => result.current.handleInputChange('Alpha note, shorter'));
+  await resend(sends[0]!);
+  await reaches(2);
+  act(() => sends[1]!.leave());
+  await settle(sends[1]!, true);
+  expect(box()).toBe('Alpha note, shorter');
 });

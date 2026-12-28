@@ -186,6 +186,11 @@ export interface ChatMessage {
     label: string;
     handler: () => void;
     confirm?: 'unconfirmed-discard';
+    /**
+     * It sends this text again, so it is offered only while the text stands
+     * first in the message box, as it was typed: an edited one goes with Send.
+     */
+    whileInBox?: string;
   };
   /** A lesser way on, drawn after `action`. */
   secondAction?: { label: string; handler: () => void };

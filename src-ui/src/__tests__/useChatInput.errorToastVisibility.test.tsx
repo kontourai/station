@@ -658,8 +658,10 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
       {
         onDurable: expect.any(Function),
         takenText: {
+          text: 'same text',
           left: expect.any(Function),
           giveBack: expect.any(Function),
+          resend: expect.any(Function),
         },
       },
     );

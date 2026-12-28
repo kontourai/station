@@ -1,11 +1,14 @@
-import { terminateProcessTree } from '../../services/infra/process-utils.js';
+import {
+  endProcessTree,
+  type ProcessTreeTermination,
+} from '../../services/infra/process-utils.js';
 import type { CodexProcessLike } from './codex-adapter-types.js';
 
 export async function terminateCodexProcess(
   processHandle: CodexProcessLike,
-): Promise<void> {
+): Promise<ProcessTreeTermination> {
   try {
-    await terminateProcessTree(processHandle, {
+    return await endProcessTree(processHandle, {
       graceMs: 100,
       killConfirmMs: 1_000,
       processGroup: true,
