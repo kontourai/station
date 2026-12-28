@@ -23,6 +23,7 @@ export function useOpenChatInView(
   shown: boolean,
 ) {
   const follows = useRef(true);
+  const pointerInside = useRef(false);
   const find = useCallback(() => {
     const list = root.current?.querySelector<HTMLElement>(
       '.chat-dock-inbox__scroll',
@@ -41,7 +42,7 @@ export function useOpenChatInView(
       if (!at) return;
       const { list, height, above, below } = at;
       const inUse =
-        list.matches(':hover') || list.contains(document.activeElement);
+        pointerInside.current || list.contains(document.activeElement);
       const gone = above >= height || below >= height;
       if (inUse && because !== 'room' && !(because === 'opened' && gone))
         return;
@@ -58,38 +59,66 @@ export function useOpenChatInView(
     follows.current = true;
     keep('opened');
   }, [chat, keep, shown]);
-  // Every render: the order is the list's own, made from what it is given.
-  useLayoutEffect(() => keep('order'));
   useEffect(() => {
     const list = shown
       ? root.current?.querySelector('.chat-dock-inbox__scroll')
       : null;
     if (!list) return;
+    // Where the row stands among the rows. When rows move, the browser shifts
+    // the list so that what is being read stays put: nobody scrolled then.
+    let place: number | undefined;
     const scrolled = () => {
       const at = find();
-      if (at) follows.current = at.above <= 1 && at.below <= 1;
+      if (!at) return;
+      const now = Math.round(at.list.scrollTop - at.above);
+      if (now === place) follows.current = at.above <= 1 && at.below <= 1;
+      place = now;
     };
+    scrolled();
     // Only once the pointer or the keyboard is really out of the list.
     let frame = 0;
-    const left = (event: Event) => {
-      const to = event instanceof FocusEvent ? event.relatedTarget : null;
-      if (to instanceof Node && list.contains(to)) return;
+    const settle = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => keep('order'));
     };
+    const entered = () => {
+      pointerInside.current = true;
+    };
+    const pointerLeft = () => {
+      pointerInside.current = false;
+      settle();
+    };
+    const focusLeft = (event: Event) => {
+      const to = event instanceof FocusEvent ? event.relatedTarget : null;
+      if (!(to instanceof Node && list.contains(to))) settle();
+    };
     list.addEventListener('scroll', scrolled, { passive: true });
-    list.addEventListener('pointerleave', left);
-    list.addEventListener('focusout', left);
+    list.addEventListener('pointerenter', entered);
+    // A list opened under the pointer is told so by its first move.
+    list.addEventListener('pointermove', entered);
+    list.addEventListener('pointerleave', pointerLeft);
+    list.addEventListener('focusout', focusLeft);
     const size =
       typeof ResizeObserver === 'undefined'
         ? null
         : new ResizeObserver(() => keep('room'));
     size?.observe(list);
+    // The order is the list's own; it can change without a word to its host.
+    const order = new MutationObserver(() => keep('order'));
+    order.observe(list, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ['aria-current'],
+    });
     return () => {
       list.removeEventListener('scroll', scrolled);
-      list.removeEventListener('pointerleave', left);
-      list.removeEventListener('focusout', left);
+      list.removeEventListener('pointerenter', entered);
+      list.removeEventListener('pointermove', entered);
+      list.removeEventListener('pointerleave', pointerLeft);
+      list.removeEventListener('focusout', focusLeft);
+      pointerInside.current = false;
       size?.disconnect();
+      order.disconnect();
       cancelAnimationFrame(frame);
     };
   }, [find, keep, root, shown]);

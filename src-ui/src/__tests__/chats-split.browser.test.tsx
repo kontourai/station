@@ -151,6 +151,7 @@ test('the open chat stays in sight when a panel takes height, until somebody scr
       `items[0].updatedAt = now - 1_200_000;
 for (let i = 1; i <= 9; i += 1)
   items.push({ ...items[0], id: 'other-' + i, chatSessionId: 'other-' + i, title: 'Other chat ' + i, updatedAt: now - i * 60_000 });
+items.push(items.shift());
 const activity =`,
     );
   expect(many).not.toBe(fixture);
@@ -187,7 +188,6 @@ const activity =`,
 
     // It starts to work and moves up to Working. While somebody is in the
     // list, the list waits until they leave.
-    const before = await list.evaluate((node) => node.scrollTop);
     await list.hover();
     await page.evaluate(() => {
       const shown = window as unknown as {
@@ -198,7 +198,8 @@ const activity =`,
       shown.draw();
     });
     await expectBrowser.poll(outside).toBeGreaterThan(1);
-    expect(await list.evaluate((node) => node.scrollTop)).toBe(before);
+    await page.waitForTimeout(300);
+    expect(await outside()).toBeGreaterThan(1);
     await page.getByRole('article').hover();
     await expectBrowser.poll(outside).toBeLessThanOrEqual(1);
 
