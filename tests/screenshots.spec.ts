@@ -47,8 +47,9 @@ import { OPEN_CONNECTIONS_MODAL_EVENT } from '../src-ui/src/lib/connectionModalE
 import { buildLongSessionTurns } from './fixtures/long-session';
 import { assertGalleryScreenSourcesCover } from './gallery-screen-sources.mjs';
 import {
-  openDesktopChatInventory,
-  phoneChatInventoryControls,
+  desktopChatDetailsTrigger,
+  openChatDetailsInputs,
+  phoneChatDetailsControls,
 } from './helpers/chat-inventory';
 import { contrastRatio } from './helpers/color-contrast';
 import {
@@ -1350,6 +1351,8 @@ async function withRoute(
 function orchestrationSessionFixture(session: {
   threadId: string;
   cwd?: string;
+  /** Where a delegated chat came from (its Details' From line). */
+  inputOrigin?: { kind: 'delegation'; taskId: string };
 }): (route: Route) => Promise<void> {
   return (route) =>
     route.fulfill({
@@ -1367,6 +1370,9 @@ function orchestrationSessionFixture(session: {
             isPersisted: true,
             eventCount: 1,
             cwd: session.cwd,
+            ...(session.inputOrigin
+              ? { inputOrigin: session.inputOrigin }
+              : {}),
             createdAt: new Date(0).toISOString(),
             updatedAt: new Date(0).toISOString(),
           },
@@ -1956,22 +1962,38 @@ function overlayDockProjectMismatchHooks(
         page.locator('.chat-dock-inbox__item').first(),
       ).toContainText('Mismatch demo chat', { timeout: 10_000 });
       // Choosing the next chat's Project must not reassign the open chat.
-      const context = page.locator(
-        '.session-context-card:not(.session-context-card--sheet)',
-      );
+      const details = page.getByRole('button', { name: /^Details(?:$| —)/ });
+      const context = page.getByRole('dialog', {
+        name: 'Details',
+        exact: true,
+      });
+      const closeDetails = context.getByRole('button', {
+        name: 'Close details',
+      });
+      await details.click();
       await expect(
         context.getByText('Project B', { exact: true }),
       ).toBeVisible();
+      await closeDetails.click();
+      await expect(context).toBeHidden();
       const draft = await openGalleryNewChatDraft(page);
       await chooseGalleryNewChatProject(page, draft, 'Project A');
-      await draft.press('Escape');
+      // The picker hands focus back into the draft a frame after it closes;
+      // Escape reaches the draft only from there (the region takes no focus).
+      await expect
+        .poll(() => draft.evaluate((el) => el.contains(document.activeElement)))
+        .toBe(true);
+      await page.keyboard.press('Escape');
       await expect(draft).toBeHidden();
+      await details.click();
       await expect(
         context.getByText('Project B', { exact: true }),
       ).toBeVisible();
       await expect(context.getByText('Project A', { exact: true })).toHaveCount(
         0,
       );
+      await closeDetails.click();
+      await expect(context).toBeHidden();
       await expect(page.locator('.chat-dock__project-badge')).toHaveCount(0);
       await expect(
         page.getByRole('button', {
@@ -2482,7 +2504,10 @@ const galleryInventory = JSON.parse(
     join(process.cwd(), 'tests/fixtures/gallery-session-inventory.json'),
     'utf8',
   ),
-) as { inventory: unknown; input: { input: { prompt: string } } };
+) as {
+  inventory: { scope: unknown; groups: { id: string }[] };
+  input: { input: { prompt: string } };
+};
 
 /**
  * Chat inventory's item drill-down (#4169) at 390 and 1440, dark and light,
@@ -2581,6 +2606,35 @@ function inventoryDrilldownScreens(): Screen[] {
                 `**/api/orchestration/sessions/${INVENTORY_CONVERSATION}/inventory?**`,
                 json(galleryInventory.inventory),
               ),
+              // Details' Usage reads the execution group page beside Work. The
+              // live server does not know this fixture chat and would answer
+              // 404, which the client treats as lost authority over the whole
+              // inventory; serve the fixture's own group, as the server would.
+              await withRoute(
+                page,
+                `**/api/orchestration/sessions/${INVENTORY_CONVERSATION}/inventory/groups/**`,
+                async (route) => {
+                  if (route.request().method() !== 'GET')
+                    return rejectUnexpectedFixtureRequest(route);
+                  const id = new URL(route.request().url()).pathname
+                    .split('/')
+                    .at(-1);
+                  const group = galleryInventory.inventory.groups.find(
+                    (candidate) => candidate.id === id,
+                  );
+                  if (!group) return rejectUnexpectedFixtureRequest(route);
+                  await route.fulfill({
+                    json: {
+                      success: true,
+                      data: {
+                        version: 'station.session-inventory/v1',
+                        scope: galleryInventory.inventory.scope,
+                        group,
+                      },
+                    },
+                  });
+                },
+              ),
               await withRoute(
                 page,
                 `**/api/orchestration/sessions/${INVENTORY_CONVERSATION}/inputs/**`,
@@ -2606,20 +2660,15 @@ function inventoryDrilldownScreens(): Screen[] {
             await expect(
               page.getByText('Inventory fixture answered.', { exact: true }),
             ).toBeVisible({ timeout: 20_000 });
-            // Both layouts open the full reader through conversation overflow;
-            // the context card's button opens compact answer inspection.
             if (viewport === MOBILE) {
-              const { chatActions, inventoryRow } =
-                phoneChatInventoryControls(page);
+              const { chatActions, detailsRow } =
+                phoneChatDetailsControls(page);
               await chatActions.click();
-              await inventoryRow.click();
+              await detailsRow.click();
             } else {
-              await openDesktopChatInventory(page);
+              await desktopChatDetailsTrigger(page).click();
             }
-            const reader = page.getByRole('dialog', {
-              name: 'Chat inventory',
-              exact: true,
-            });
+            const reader = await openChatDetailsInputs(page);
             await expect(reader).toBeVisible();
             const toggle = reader.getByRole('button', {
               name: /^Authored message (View|Hide) details$/,
@@ -2656,6 +2705,119 @@ function inventoryDrilldownScreens(): Screen[] {
             // The drawer must have finished opening before the shot.
             await expect
               .poll(async () => (await reader.boundingBox())?.x ?? -1)
+              .toBeGreaterThanOrEqual(0);
+          },
+          cleanup: async () => {
+            await runCleanups(cleanups.splice(0));
+          },
+        };
+      }),
+    ),
+  );
+}
+
+/**
+ * #6791: chat Details on its first screen for three kinds of chat: a normal
+ * chat, a delegated chat (its From line says where it came from) and
+ * somebody else's chat, which this person can read but not continue. At 390
+ * and 1440 in both themes, opened the way a person opens it: the header's
+ * Details control on a computer, Chat actions › Details on a phone.
+ */
+function chatDetailsCasesScreens(): Screen[] {
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      (['normal', 'delegated', 'someone-else'] as const).map((kind): Screen => {
+        let cleanups: (() => Promise<void>)[] = [];
+        const device = viewport === MOBILE ? 'mobile' : 'desktop';
+        const json = (data: unknown) => async (route: Route) => {
+          if (route.request().method() !== 'GET')
+            return rejectUnexpectedFixtureRequest(route);
+          await route.fulfill({ json: { success: true, data } });
+        };
+        return {
+          name: `chat-details-${kind}-${theme}-${device}`,
+          title: `Chat Details — ${kind}, ${theme} (${device})`,
+          path: `/?dock=open&chat=${INVENTORY_CONVERSATION}`,
+          viewport,
+          expectedTheme: theme,
+          beforeGoto: async (page) => {
+            await clearDockGalleryStorage(page);
+            await seedActiveChatSession(page, {
+              conversationId: INVENTORY_CONVERSATION,
+              agentSlug: 'demo-agent',
+              title: 'Details demo chat',
+            });
+            await mockRuntimeConversation(page, {
+              id: INVENTORY_CONVERSATION,
+              agentSlug: 'demo-agent',
+              title: 'Details demo chat',
+              provider: 'claude',
+              model: 'test-model',
+              // Somebody else's chat: readable here, not continued here.
+              canContinue: kind !== 'someone-else',
+              turns: () =>
+                buildLongSessionTurns({
+                  threadId: INVENTORY_CONVERSATION,
+                  provider: 'claude',
+                  turnCount: 1,
+                  replyText: () => 'Details fixture answered.',
+                }),
+            });
+            cleanups = [
+              await withRoute(
+                page,
+                '**/api/orchestration/sessions/read-model',
+                orchestrationSessionFixture({
+                  threadId: INVENTORY_CONVERSATION,
+                  ...(kind === 'delegated'
+                    ? {
+                        inputOrigin: {
+                          kind: 'delegation',
+                          taskId: INVENTORY_CONVERSATION,
+                        },
+                      }
+                    : {}),
+                }),
+              ),
+              await withRoute(
+                page,
+                `**/api/orchestration/sessions/${INVENTORY_CONVERSATION}/inventory?**`,
+                json(galleryInventory.inventory),
+              ),
+              await withRoute(page, '**/.well-known/station/v1', (route) =>
+                fulfillGalleryStationHandshake(route, true, {}),
+              ),
+            ];
+          },
+          afterGoto: async (page) => {
+            await applyScreenTheme(page, theme);
+            await expect(
+              page.getByText('Details fixture answered.', { exact: true }),
+            ).toBeVisible({ timeout: 20_000 });
+            if (viewport === MOBILE) {
+              const { chatActions, detailsRow } =
+                phoneChatDetailsControls(page);
+              await chatActions.click();
+              await detailsRow.click();
+            } else {
+              await desktopChatDetailsTrigger(page).click();
+            }
+            const details = page.getByRole('dialog', {
+              name: 'Details',
+              exact: true,
+            });
+            await expect(details).toBeVisible();
+            // Details opens short: its sections start folded.
+            await expect(
+              details.getByRole('button', { name: 'Setup', exact: true }),
+            ).toHaveAttribute('aria-expanded', 'false');
+            if (kind === 'delegated')
+              await expect(
+                details.getByText('Driven from a delegated task'),
+              ).toBeVisible();
+            // The sheet must have finished opening before the shot.
+            await expect
+              .poll(async () => (await details.boundingBox())?.y ?? -1)
               .toBeGreaterThanOrEqual(0);
           },
           cleanup: async () => {
@@ -12163,6 +12325,7 @@ const SCREENS: Screen[] = [
     } satisfies Screen;
   })(),
   ...inventoryDrilldownScreens(),
+  ...chatDetailsCasesScreens(),
   ...childChatScreens(),
   ...agentsSheetScreens(),
   ...stationSwitcherScreens(),

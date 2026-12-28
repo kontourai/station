@@ -85,10 +85,6 @@
       "heavy-weight": 1,
       "radius-literal": 3
     },
-    "src-ui/src/components/chat-dock/SessionInventoryCompact.css": {
-      "heavy-weight": 1,
-      "radius-literal": 2
-    },
     "src-ui/src/components/chat-start/ChatStart.css": {
       "numeric-z-index": 1
     },

@@ -418,7 +418,7 @@ test('an authorized sender follows up on a completed peer task from Chats withou
   await expect(transcript).toContainText(answer);
   await expect(composer).toBeEditable();
   const checkTaskDetails = async () => {
-    const sheet = page.getByRole('dialog', { name: 'This chat' });
+    const sheet = page.getByRole('dialog', { name: 'Details' });
     const evidence = sheet.getByRole('region', { name: 'Task', exact: true });
     await expect(
       evidence.getByRole('status').filter({ hasText: 'Done' }),
@@ -437,7 +437,7 @@ test('an authorized sender follows up on a completed peer task from Chats withou
     await expect(composer).toBeEditable();
   };
   await page.getByRole('button', { name: 'Chat actions', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'This chat', exact: true }).click();
+  await page.getByRole('menuitem', { name: /^Details(?: — |$)/ }).click();
   await checkTaskDetails();
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(composer).toBeEditable();
@@ -448,7 +448,7 @@ test('an authorized sender follows up on a completed peer task from Chats withou
   await expect(
     page.getByText('Task on Receiver', { exact: true }),
   ).toBeVisible();
-  const context = page.getByRole('button', { name: 'This chat', exact: true });
+  const context = page.getByRole('button', { name: /^Details(?: — |$)/ });
   await context.click();
   await checkTaskDetails();
   // The same sender can still read the conversation after losing write access.

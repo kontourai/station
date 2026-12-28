@@ -98,7 +98,7 @@ interface ChatDockContentAreaProps {
   agentHandoffTriggerRef?: ComponentProps<
     typeof ChatDockBody
   >['agentHandoffTriggerRef'];
-  onToggleStatsPanel: (show: boolean) => void;
+  onOpenUsage: () => void;
   onForkFromTurn?: (source: ForkTurnSource) => void;
   onResendFromMessage?: (request: MessageResendRequest) => void;
   /** Starts a chat from a conversation or recovery action. */
@@ -148,7 +148,7 @@ function ChatDockContentAreaImpl({
   onOpenAgentHandoff,
   modelAgentChoices,
   agentHandoffTriggerRef,
-  onToggleStatsPanel,
+  onOpenUsage,
   onForkFromTurn,
   onResendFromMessage,
   onNewChat,
@@ -215,7 +215,7 @@ function ChatDockContentAreaImpl({
               onOpenAgentHandoff={onOpenAgentHandoff}
               modelAgentChoices={modelAgentChoices}
               agentHandoffTriggerRef={agentHandoffTriggerRef}
-              setShowStatsPanel={onToggleStatsPanel}
+              onOpenUsage={onOpenUsage}
               onOpenBackgroundTasks={onOpenBackgroundTasks}
               // #5869: a new chat from a held chat's message would carry its
               // content out of the one conversation the rule's approval

@@ -67,10 +67,6 @@
     "portals": 1,
     "escape": 1
   },
-  "components/chat-dock/SessionInventoryCompact.tsx": {
-    "portals": 0,
-    "escape": 1
-  },
   "components/chat-start/ContextPickerOptions.tsx": {
     "portals": 0,
     "escape": 1
@@ -98,10 +94,6 @@
   "components/coding-layout/FileTreePanel.tsx": {
     "portals": 1,
     "escape": 0
-  },
-  "components/conversation-stats/ConversationStats.tsx": {
-    "portals": 0,
-    "escape": 1
   },
   "components/DetailHeader.tsx": {
     "portals": 1,

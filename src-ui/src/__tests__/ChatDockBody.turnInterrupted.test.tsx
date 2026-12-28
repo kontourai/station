@@ -232,12 +232,10 @@ function renderDock(session: ChatSession) {
         activeSession={session}
         chatFontSize={14}
         dockHeight={400}
-        showStatsPanel={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
         chatInput={buildChatInput() as any}
-        setShowStatsPanel={vi.fn()}
       />
     </QueryClientProvider>,
   );
@@ -384,12 +382,10 @@ describe('ChatDockBody Continue after a restart', () => {
           activeSession={current}
           chatFontSize={14}
           dockHeight={400}
-          showStatsPanel={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}
           chatInput={chatInput as any}
-          setShowStatsPanel={vi.fn()}
         />
       </QueryClientProvider>
     );

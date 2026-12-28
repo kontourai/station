@@ -25,10 +25,6 @@ import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { buildBasisPanelViewModel } from '@kontourai/surface/basis/view';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  releaseSessionInventoryLiveBinding,
-  useSessionInventoryLiveBinding,
-} from '../components/chat-dock/sessionInventoryLiveBinding';
-import {
   sessionInventoryLiveItems,
   useSessionInventoryLive,
 } from '../components/chat-dock/useSessionInventoryLive';
@@ -158,25 +154,10 @@ function ConnectedSessionInventorySurface({
   }, [initial, initialScope, selectionKey, storedSelection]);
   const [focusGroupToken, setFocusGroupToken] = useState(0);
   const inventory = useSessionInventoryQuery(selection.scope, { requestScope });
-  const registryBinding = useSessionInventoryLiveBinding(
-    requestScope,
-    sessionId,
-  );
-  useEffect(() => {
-    if (!registryBinding?.hostId.startsWith('hosted:')) return;
-    return () =>
-      releaseSessionInventoryLiveBinding(
-        requestScope.apiBase,
-        requestScope.authorityKey,
-        sessionId,
-        registryBinding,
-      );
-  }, [registryBinding, requestScope, sessionId]);
-  const live = useSessionInventoryLive(
-    requestScope,
-    sessionId,
-    registryBinding?.chatStoreId,
-  );
+  // The dock's chat inventory hosts that registered a live chat binding are
+  // retired (Details › Work replaced them), so the pane reads the session's
+  // live items by its session alone.
+  const live = useSessionInventoryLive(requestScope, sessionId);
   const [nextPage, setNextPage] = useState<{
     groupId: SessionInventoryV2GroupId;
     continuation: string;
@@ -387,7 +368,7 @@ function currentAnswerStandingIdentity(
   ]);
 }
 
-export function InventoryAction(props: {
+function InventoryAction(props: {
   action: SessionInventoryAction;
   item: SessionInventoryViewItem;
   scope: SessionInventoryScope;

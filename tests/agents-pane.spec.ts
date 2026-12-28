@@ -913,15 +913,17 @@ test.describe('Agents pane child work (#2459)', () => {
             },
           });
 
-          // The wide dock shows Activity on the inline This chat card. Its
-          // More menu deliberately drops the duplicate background task row.
+          // #6791 retired the inline This chat card, so both widths reach
+          // Background tasks from the dock's menu: Chat actions on a phone,
+          // More dock actions on a wide dock. Escape returns to that trigger.
           const phone = width === 390;
           const trigger = phone
             ? page.getByRole('button', { name: 'Chat actions', exact: true })
-            : page.getByRole('button', {
-                name: /^Activity .*Background tasks — 1 running Open background tasks$/,
-              });
-          const activate = async (button: Locator) => {
+            : page.getByRole('button', { name: /^More dock actions/ });
+          const activate = async (
+            button: Locator,
+            key: 'Tab' | 'ArrowDown',
+          ) => {
             await expect(button).toBeVisible();
             await expect(button).toBeEnabled();
             for (
@@ -930,23 +932,23 @@ test.describe('Agents pane child work (#2459)', () => {
               !(await button.evaluate((el) => el === document.activeElement));
               i++
             ) {
-              await page.keyboard.press('Tab');
+              await page.keyboard.press(key);
             }
             await expect(button).toBeFocused();
             await page.keyboard.press('Enter');
           };
-          await activate(trigger);
+          await activate(trigger, 'Tab');
+          const row = page.getByRole('menuitem', {
+            name: 'Background tasks — 1 running',
+            exact: true,
+          });
+          await expect(row).toBeVisible();
           if (phone) {
-            const row = page.getByRole('menuitem', {
-              name: 'Background tasks — 1 running',
-              exact: true,
-            });
-            await expect(row).toBeVisible();
             const box = await row.boundingBox();
             expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-            await activate(row);
-            await expect(row).toBeHidden();
           }
+          await activate(row, phone ? 'Tab' : 'ArrowDown');
+          await expect(row).toBeHidden();
           // The sheet is the Agents pane itself, scoped to this chat.
           const sheet = page.getByRole('dialog', { name: 'Agents' });
           await expect(sheet).toBeVisible();

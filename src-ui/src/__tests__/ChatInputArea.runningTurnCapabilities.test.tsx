@@ -28,10 +28,6 @@ vi.mock('../components/chat/FileAttachmentInput', () => ({
     />
   ),
 }));
-vi.mock('../components/conversation-stats/ConversationStats', () => ({
-  ContextPercentage: () => null,
-}));
-
 let phone = false;
 // The composer loads the paperclip lazily; load it once up front so a slow
 // first import does not decide the first test.

@@ -681,7 +681,7 @@ test.describe('Default agent workflow', () => {
     );
     // At this width the chat's inspector lies over the chat, as a dialog.
     const usage = page
-      .getByRole('dialog', { name: 'This chat', exact: true })
+      .getByRole('dialog', { name: 'Details', exact: true })
       .getByRole('region', { name: 'Usage', exact: true });
     await expect(
       usage.getByRole('heading', { name: 'This chat used', exact: true }),

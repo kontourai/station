@@ -1,0 +1,13 @@
+{
+  "revision": "7248bb6e337aaadf4c2d634974842e531856f04c",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"The change also serves the inventory drill-down screens' group pages from their fixture, as a Station would; checked each citing page, none describes those screens' fixtures or the mismatch screen's steps.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The change also serves the inventory drill-down screens' group pages from their fixture, as a Station would; checked each citing page, none describes those screens' fixtures or the mismatch screen's steps.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The change also serves the inventory drill-down screens' group pages from their fixture, as a Station would; checked each citing page, none describes those screens' fixtures or the mismatch screen's steps.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The change also serves the inventory drill-down screens' group pages from their fixture, as a Station would; checked each citing page, none describes those screens' fixtures or the mismatch screen's steps.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

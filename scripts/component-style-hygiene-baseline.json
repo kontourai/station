@@ -727,15 +727,6 @@
       "legacy-token:--success-text": 1,
       "legacy-token:--status-error": 1
     },
-    "src-ui/src/components/chat-dock/SessionInventoryCompact.css": {
-      "legacy-token:--text-muted": 1,
-      "legacy-token:--text-secondary": 2,
-      "legacy-token:--border-primary": 2,
-      "legacy-token:--accent-primary": 2
-    },
-    "src-ui/src/components/chat-dock/SessionInventoryCompact.tsx": {
-      "loose-message:p": 3
-    },
     "src-ui/src/components/chat-dock/SessionScheduledSection.css": {
       "legacy-token:--bg-tertiary": 1
     },
@@ -824,9 +815,6 @@
     },
     "src-ui/src/components/chat/ChatMessageList.tsx": {
       "bespoke-action:\"button button--secondary session-history-controls__more\"": 1
-    },
-    "src-ui/src/components/chat/ChatSettingsPanel.tsx": {
-      "raw-select:select": 2
     },
     "src-ui/src/components/chat/CheckpointRestoreButton.tsx": {
       "bespoke-action:\"button button--secondary\"": 2,
@@ -1220,9 +1208,6 @@
     "src-ui/src/components/coding-layout/ChatInspectorOpenIn.tsx": {
       "inserted-notice:ErrorState": 1
     },
-    "src-ui/src/components/coding-layout/ChatInspectorSetup.tsx": {
-      "loose-message:p": 1
-    },
     "src-ui/src/components/coding-layout/ChatInspectorTurnPatch.tsx": {
       "inserted-notice:ErrorState": 1
     },
@@ -1438,9 +1423,6 @@
     "src-ui/src/components/conversation-stats/ContextCompactionControl.tsx": {
       "raw-checkbox:input": 1,
       "inserted-notice:ErrorState": 2
-    },
-    "src-ui/src/components/conversation-stats/ConversationStatsModal.tsx": {
-      "loose-message:div": 1
     },
     "src-ui/src/components/conversation-stats/ConversationUsage.tsx": {
       "inserted-notice:ErrorState": 1

@@ -8,6 +8,7 @@ import {
   type AcceptedConversationHandoff,
   useConversationHandoffRun,
 } from '../../hooks/useConversationHandoffRun';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import type { FileAttachment } from '../../types';
 import type { DraftQuote } from '../../utils/answer-quotes';
 import {
@@ -15,6 +16,13 @@ import {
   updateModelRuntimeOption,
 } from '../../utils/modelCapabilities';
 import { Button } from '../Button';
+import {
+  ACCOUNT_ADMIN_ONLY,
+  ACCOUNT_UNBOUND,
+  allowanceLeftText,
+  tightestWindow,
+  useChatAccountUsage,
+} from '../conversation-stats/ChatUsageAccount';
 import { DisclosureToggle } from '../DisclosureToggle';
 import {
   ResponsiveDialogCloseButton,
@@ -101,6 +109,48 @@ export const HANDOFF_KEEPS_SUMMARY =
 export const HANDOFF_STARTS_FRESH_SUMMARY =
   "The previous engine's own session and tools, approvals given in this chat, its task links, and anything queued or running.";
 
+/**
+ * The selected target's account limits. Drawn only with Chat workspace on, so
+ * the preview-off dialog reads no authority or account usage; the read is for
+ * the chosen target alone, once it is chosen (lane O, O-SQ1 item 5). Before
+ * a target is chosen the section is not drawn at all.
+ */
+function HandoffAccountLimits({
+  connectionId,
+  profileRef,
+}: {
+  connectionId?: string;
+  profileRef?: string | null;
+}) {
+  const account = useChatAccountUsage(connectionId, profileRef);
+  const limit = tightestWindow(account.windows);
+  return (
+    <section aria-label="Account limits">
+      <h3>Account</h3>
+      {account.status === 'error' ? (
+        <p>
+          Couldn’t read account limits.{' '}
+          <Button variant="ghost" tone="link" onClick={account.retry}>
+            Retry
+          </Button>
+        </p>
+      ) : (
+        <p>
+          {account.status === 'unbound'
+            ? ACCOUNT_UNBOUND
+            : account.status === 'restricted'
+              ? ACCOUNT_ADMIN_ONLY
+              : account.status === 'loading'
+                ? 'Reading account limits…'
+                : [account.planLabel, limit && allowanceLeftText(limit)]
+                    .filter(Boolean)
+                    .join(' · ') || 'Account limits not reported'}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export function ConversationHandoffDialog({
   apiBase,
   conversationId,
@@ -127,6 +177,7 @@ export function ConversationHandoffDialog({
   returnFocusTarget,
 }: ConversationHandoffDialogProps) {
   const chatWorkspace = useChatWorkspacePreview().enabled;
+  const chatDetails = useSurfaceVisibilityFlags().has('chat-workspace');
   const restoredIntent = useRef(
     readPendingHandoffIntent(apiBase, conversationId),
   ).current;
@@ -143,7 +194,7 @@ export function ConversationHandoffDialog({
   );
   const currentAgent = agents.find((agent) => agent.slug === currentAgentId);
   // With another Station chosen the chat moves there, it does not switch Agent.
-  const dialogTitle =
+  const basicDialogTitle =
     stationOffered && where !== 'current'
       ? 'Continue elsewhere'
       : executionPreset && !chatWorkspace
@@ -277,6 +328,10 @@ export function ConversationHandoffDialog({
     targetModels,
   ]);
 
+  const dialogTitle =
+    chatDetails && where === 'current' && targetId && targetName
+      ? `Switch this chat to ${targetName}?`
+      : basicDialogTitle;
   const showConfirmation =
     where === 'current' &&
     (targetId || (chatWorkspace && candidates.length > 0));
@@ -405,15 +460,51 @@ export function ConversationHandoffDialog({
                       ? 'Your draft is sent as the first message.'
                       : 'Starts with a short catch-up turn.'}
             </span>
-            <DisclosureToggle
-              expanded={disclosureOpen}
-              onToggle={() => setDisclosureOpen((open) => !open)}
-              controls={disclosureId}
-            >
-              Details
-            </DisclosureToggle>
+            {!chatDetails && (
+              <DisclosureToggle
+                expanded={disclosureOpen}
+                onToggle={() => setDisclosureOpen((open) => !open)}
+                controls={disclosureId}
+              >
+                Details
+              </DisclosureToggle>
+            )}
           </div>
-          {disclosureOpen && (
+          {chatDetails && (
+            <>
+              {where === 'current' && targetId && (
+                <HandoffAccountLimits
+                  connectionId={executionTarget?.execution?.agentConnectionId}
+                  profileRef={executionTarget?.execution?.credentialProfileRef}
+                />
+              )}
+              <div className="page-columns">
+                <section>
+                  <h3>Carries over</h3>
+                  <ul>
+                    <li>Recent messages (up to about 8K tokens)</li>
+                    <li>The folder</li>
+                    <li>The agent and model you chose</li>
+                    <li>The whole chat on screen</li>
+                  </ul>
+                </section>
+                <section>
+                  <h3>Starts fresh</h3>
+                  <ul>
+                    <li>
+                      Approvals given to{' '}
+                      {currentAgent?.name ?? 'the current agent'}
+                    </li>
+                    <li>Tool-server setup</li>
+                    <li>Queued messages</li>
+                    <li>The previous engine’s memory of older messages</li>
+                  </ul>
+                </section>
+              </div>
+              <p>Usage is shown per engine.</p>
+            </>
+          )}
+          {!chatDetails && disclosureOpen && (
             <dl
               id={disclosureId}
               className="conversation-handoff-dialog__disclosure"
@@ -479,7 +570,9 @@ export function ConversationHandoffDialog({
                       ? 'Retry safely'
                       : executionPreset
                         ? `Switch to ${engineLabel ?? 'default engine'}`
-                        : `Continue with ${targetName}`}
+                        : chatDetails
+                          ? `Switch to ${targetName}`
+                          : `Continue with ${targetName}`}
               </Button>
             </ResponsiveSurfaceActions>
           )}

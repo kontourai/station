@@ -1,0 +1,13 @@
+{
+  "revision": "fd88a0afc76f6e59cf4bebdaa82791f293112e06",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"The change only types the drill-down screens' inventory fixture (groups and scope); checked each citing page, none describes that fixture.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The change only types the drill-down screens' inventory fixture (groups and scope); checked each citing page, none describes that fixture.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The change only types the drill-down screens' inventory fixture (groups and scope); checked each citing page, none describes that fixture.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The change only types the drill-down screens' inventory fixture (groups and scope); checked each citing page, none describes that fixture.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

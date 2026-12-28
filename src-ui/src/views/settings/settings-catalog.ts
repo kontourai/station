@@ -965,7 +965,6 @@ const SETTINGS_CATALOG_SOURCE = [
     id: 'chat-return-behavior',
     title: 'Return in chat',
     section: 'chat',
-    conditional: 'chat-workspace',
     keywords: ['enter key', 'send message', 'newline'],
     configKeys: ['chatReturnBehavior'],
   },

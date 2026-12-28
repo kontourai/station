@@ -33,15 +33,6 @@
   animation: session-context-chip-enter var(--motion-base) var(--ease-standard);
 }
 
-/* Leaving because the card has room again: it fades where it stands for one
-   motion beat (`SESSION_CONTEXT_EXIT`). It is the last item of the bar's
-   leading cluster, so nothing beside it moves when it finally unmounts. */
-.session-context-chip--exiting {
-  pointer-events: none;
-  animation: session-context-chip-exit var(--motion-base) var(--ease-standard)
-    forwards;
-}
-
 @keyframes session-context-chip-enter {
   from {
     opacity: 0;
@@ -50,17 +41,6 @@
   to {
     opacity: 1;
     transform: scale(1);
-  }
-}
-
-@keyframes session-context-chip-exit {
-  from {
-    opacity: 1;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(0.92);
   }
 }
 
