@@ -5034,6 +5034,9 @@ function projectRepositorySourceScreens(): Screen[] {
                     .locator('details[open] > summary')
                     .filter({ hasText: label }),
                 ).toHaveCount(1);
+                // Pressing the line itself scrolls nothing, and it may lie partly
+                // under the chat bar. "Review checkout" below does scroll.
+                await summary.scrollIntoViewIfNeeded();
                 await expect(summary).toBeInViewport({ ratio: 1 });
                 if (label === 'Add a repository') {
                   await expect(
@@ -9250,9 +9253,11 @@ function pairingRequesterScreens(): Screen[] {
           viewport,
           captureTheme: theme,
           connectionAccessibleName:
-            state !== 'waiting'
-              ? undefined
-              : `${GALLERY_CONNECTION_NAME}, Waiting for approval. Your number is 4 8 2, 9 1 3., Station menu`,
+            state === 'waiting'
+              ? `${GALLERY_CONNECTION_NAME}, Waiting for approval. Your number is 4 8 2, 9 1 3., needs a look, Station menu`
+              : state === 'legacy-pending' || state === 'chrome-mismatch'
+                ? `${GALLERY_CONNECTION_NAME}, needs a look, Station menu`
+                : undefined,
           beforeGoto: async (page) => {
             const {
               origin,
@@ -9875,7 +9880,7 @@ function shareAnswerPairingScreens(): Screen[] {
         path: `/?dock=open&chat=${sessionId}`,
         viewport,
         captureTheme: theme,
-        connectionAccessibleName: `${GALLERY_CONNECTION_NAME}, Waiting for approval. Your number is 4 8 2, 9 1 3., Station menu`,
+        connectionAccessibleName: `${GALLERY_CONNECTION_NAME}, Waiting for approval. Your number is 4 8 2, 9 1 3., needs a look, Station menu`,
         beforeGoto: async (page) => {
           const {
             origin,
