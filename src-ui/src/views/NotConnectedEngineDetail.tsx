@@ -150,7 +150,7 @@ export function NotConnectedEngineDetail({
               />
             ) : (
               <Button onClick={() => onRepairingChange('recheck')}>
-                Retry check
+                Connect again
               </Button>
             )
           }
@@ -176,7 +176,7 @@ export function NotConnectedEngineDetail({
       <div className="page-columns">
         <div className="page-columns__main">
           {/* The verdict is the page's filled callout, as on a connected
-              engine that is failing. Retry check is in the header. */}
+              engine that is failing. Connect again is in the header. */}
           <PageCallout
             calloutId="engine-not-connected"
             tone={slow ? 'warning' : 'error'}

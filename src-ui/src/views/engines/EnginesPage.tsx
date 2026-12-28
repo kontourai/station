@@ -3,8 +3,6 @@ import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provi
 import {
   useEngineConnectionsQuery,
   useModelConnectionsQuery,
-  useReconnectACPConnectionMutation,
-  useTestAgentConnectionMutation,
 } from '@kontourai/station-sdk';
 import {
   useEngineAccountsQuery,
@@ -55,6 +53,7 @@ import {
   subscriptionName,
 } from '../providers/provider-rows';
 import { everyAddedEngineOff } from './added-engines';
+import { CHECK_SENDS, REPAIR_LABEL } from './engine-repair';
 import {
   buildEngineRows,
   ENGINE_GROUP_ORDER,
@@ -65,6 +64,7 @@ import {
   type RunsThrough,
   rowsInGroup,
 } from './engine-rows';
+import { useEngineRepair } from './useEngineRepair';
 import '../customize/customize.css';
 import './EnginesPage.css';
 
@@ -235,8 +235,7 @@ function EngineRow({
   onAdd: (row: EngineRowModel) => void;
   policyLocked: boolean;
 }) {
-  const reconnect = useReconnectACPConnectionMutation({ requestScope: scope });
-  const recheck = useTestAgentConnectionMutation({ requestScope: scope });
+  const repairing = useEngineRepair(scope);
   const { setEnabled, pendingId, error } = useSetEngineEnabled();
   const policyReasonId = useId();
   const policyReason = row.policy
@@ -245,9 +244,8 @@ function EngineRow({
       ? 'Managed by your organization.'
       : undefined;
   const found = row.group === 'found';
-  const pending = reconnect.isPending || recheck.isPending;
+  const { pending } = repairing;
   const tried = triedAt(row.lastTriedAt);
-  const retryFailed = reconnect.isError || recheck.isError;
   const facts =
     row.group === 'attention'
       ? [row.reason, tried ? `Last tried ${tried}.` : null]
@@ -257,6 +255,7 @@ function EngineRow({
         ? row.reason
         : engineFacts(row);
   const retry = row.attention?.retry;
+  const repair = retry === 'check' ? 'check' : 'connect';
   const signIn = row.connection
     ? asksForSignIn(row.connection)
     : row.signInNeeded === true;
@@ -331,14 +330,13 @@ function EngineRow({
               <Button
                 size="sm"
                 disabled={pending || !scope}
-                aria-label={`Retry check, ${row.name}`}
-                onClick={() => {
-                  if (!scope?.isCurrent()) return;
-                  if (retry === 'acp') reconnect.mutate(row.id);
-                  else if (row.connection) recheck.mutate(row.connection.id);
-                }}
+                aria-label={`${REPAIR_LABEL[repair]}, ${row.name}`}
+                title={repair === 'check' ? CHECK_SENDS : undefined}
+                onClick={() =>
+                  repairing.run(repair, { id: row.id, acp: retry === 'acp' })
+                }
               >
-                {pending ? 'Checking…' : 'Retry check'}
+                {pending ? 'Checking…' : REPAIR_LABEL[repair]}
               </Button>
             )}
             {row.group === 'attention' && (
@@ -383,7 +381,7 @@ function EngineRow({
           {describeStationFailure(error.cause).body}
         </p>
       )}
-      {retryFailed && (
+      {repairing.failed && (
         <p className="page-row__facts">Station couldn't run the check.</p>
       )}
     </PageRow>

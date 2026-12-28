@@ -37,6 +37,7 @@ import {
   useSetCredentialRecoveryAutomaticPolicyMutation,
   useSkillsQuery,
   useSmokeAgentConnectionMutation,
+  useTestAgentConnectionMutation,
   useUpdateACPConnectionMutation,
   useUpsertCredentialProfileMutation,
 } from '@kontourai/station-sdk';
@@ -112,12 +113,14 @@ import { useCustomizeDetailHeader } from './CustomizeSectionFrame';
 import {
   deriveConnectionHealth,
   engineHealthInput,
+  UNCLEAR_ANSWER,
 } from './connections-hub/connection-health';
 import { CustomizeDetailTitle } from './customize/CustomizeDetailTitle';
 import { EngineAccountCard, EngineActivity } from './EngineAccountOverview';
 import { EngineAddFlow, type NotConnectedEngine } from './EngineAddFlow';
 import { EngineAbout } from './engines/EngineAbout';
 import { EngineAccountsRunOut } from './engines/EngineAccountsRunOut';
+import { EngineCheckHelp } from './engines/EngineCheckHelp';
 import { EngineDetails } from './engines/EngineDetails';
 import { EngineModels } from './engines/EngineModels';
 import { EnginePrerequisites } from './engines/EnginePrerequisites';
@@ -129,6 +132,11 @@ import {
   proxyFormatRefusalWords,
   routeConfig,
 } from './engines/engine-proxy-format';
+import {
+  CHECK_SENDS,
+  engineRepair,
+  REPAIR_LABEL,
+} from './engines/engine-repair';
 import { describeEngine } from './engines/engine-rows';
 import { NotConnectedEngineDetail } from './NotConnectedEngineDetail';
 import type { ProviderConnection } from './provider-settings/types';
@@ -350,9 +358,25 @@ function EngineConnectionPage({
   const testMutation = useSmokeAgentConnectionMutation({
     requestScope: hostScope,
   });
+  const connectMutation = useTestAgentConnectionMutation({
+    requestScope: hostScope,
+  });
+  // Two presses before the button is drawn as busy would send two messages.
+  const checkRunning = useRef(false);
+  const sendCheck = (id: string) => {
+    if (checkRunning.current || !hostScope?.isCurrent()) return;
+    checkRunning.current = true;
+    testMutation.mutate(
+      { id: engineConnectionId(id), confirmed: true },
+      {
+        onSettled: () => {
+          checkRunning.current = false;
+        },
+      },
+    );
+  };
 
-  // Retry the saved ACP connection, including one without a live probe.
-  // Native engines retain their own connection check.
+  // Connect the saved ACP connection again, including one without a live probe.
   const { data: acpBridgeConnections } = useACPConnections();
   const reconnectMutation = useReconnectACPConnectionMutation({
     requestScope: hostScope,
@@ -377,14 +401,18 @@ function EngineConnectionPage({
   const selectedAcpConnectionId = selectedAcpConnection?.id ?? null;
   const updateAcp = useUpdateACPConnectionMutation({ requestScope: hostScope });
   // The sign-in options are read by the sign-in check, not by the reconnect:
-  // Retry check asks for both, so the line under it that says the options
+  // Connect again asks for both, so the line under it that says the options
   // could not be listed is answered by the control it names.
   const signInCheck = useEngineSignInCheckMutation(
     selectedAcpConnectionId ?? '',
     hostScope as NonNullable<typeof hostScope>,
   );
-  const retryEngineCheck = (id: string) => {
+  const connectAgain = (id: string) => {
     if (!hostScope?.isCurrent()) return;
+    if (id !== selectedAcpConnectionId) {
+      connectMutation.mutate(engineConnectionId(id));
+      return;
+    }
     reconnectMutation.mutate(id);
     signInCheck.mutate();
   };
@@ -547,7 +575,7 @@ function EngineConnectionPage({
         : undefined;
 
   // The row's verdict, read again for the selected engine: the Status tile,
-  // the Ready step, Retry check and the readiness notice cannot say Ready
+  // the Ready step, the repair button and the readiness notice cannot say Ready
   // where the row (and dispatch) say otherwise.
   const health = form
     ? deriveConnectionHealth(engineHealthInput(form), {
@@ -626,14 +654,25 @@ function EngineConnectionPage({
   const mayNotSignIn = useMayNotSignIn(form?.id, wantsSignIn);
   const onSavedAccount = useRunsOnSavedAccount(form?.id, wantsSignIn);
   const signsInAtTop = wantsSignIn && !mayNotSignIn && !onSavedAccount;
-  // "Retry check" repairs a check that failed. A ready engine is checked with
-  // Check connection and an off one by the sign-in panel's own Check again, so
-  // each engine is offered one check, not two; a policy refusal has no repair.
-  const offersRetryCheck =
+  // "Check again" repeats a check that failed or was unclear, "Connect again"
+  // only asks one that can't be reached, or an added one with any other trouble.
+  // A ready engine is checked with
+  // Check connection; a policy refusal has no repair.
+  const troubled =
     health !== null &&
-    health.verdict !== 'ready' &&
     health.verdict !== 'off' &&
+    (health.verdict !== 'ready' || health.label === UNCLEAR_ANSWER) &&
     !selectedManagedState?.disallowed;
+  const offered = troubled
+    ? (engineRepair(health.action) ??
+      (selectedAcpConnectionId ? 'connect' : undefined))
+    : undefined;
+  const checked =
+    form &&
+    testMutation.data?.smoke.testedAt !== undefined &&
+    testMutation.data.smoke.testedAt === form.readinessEvidence?.smoke.testedAt
+      ? testMutation.data.smoke
+      : undefined;
   // New chat opens on a ready engine only: an off, failing or policy-refused
   // engine (policy reads as off) has nothing to chat with yet. It selects the
   // engine's Agent in New chat through the same path as Add engine's
@@ -665,6 +704,8 @@ function EngineConnectionPage({
       ? advancedChoice?.open === true
       : programNotFound;
   const advancedId = useId();
+  const advancedToggleId = useId();
+  const modelsId = useId();
   // Claude Code, Codex and Muse have accounts of their own to show, unless the
   // engine goes through a saved provider's key instead.
   const accountEngine: 'claude' | 'codex' | 'muse' | undefined =
@@ -710,7 +751,12 @@ function EngineConnectionPage({
   const statusLabel =
     form?.config.signInRefused === true ? 'Sign-in expired' : pageStatus?.label;
   const statusTone = pageStatus?.tone;
-  const formDescription = form?.description?.trim() || undefined;
+  // One kind of engine has something a person must know at once: its work leaves
+  // this computer. Any other line here was written for the program.
+  const formDescription =
+    engineIdOfForm === 'remote-task'
+      ? form?.description?.trim() || undefined
+      : undefined;
   const notConnectedName = selectedNotConnected?.connection.name;
   const detailHeader = useMemo(
     () => ({
@@ -730,6 +776,11 @@ function EngineConnectionPage({
             status={
               statusLabel && statusTone ? (
                 <StatusChip tone={statusTone}>{statusLabel}</StatusChip>
+              ) : undefined
+            }
+            tag={
+              engineIdOfForm === 'copilot-sdk' ? (
+                <Tag>Feature Preview</Tag>
               ) : undefined
             }
           />
@@ -798,14 +849,26 @@ function EngineConnectionPage({
                     engineId={form.id}
                     engineName={form.name}
                   />
-                ) : offersRetryCheck && selectedAcpConnectionId ? (
+                ) : offered === 'connect' ? (
                   <Button
-                    onClick={() => retryEngineCheck(selectedAcpConnectionId)}
+                    onClick={() => connectAgain(form.id)}
                     pending={
-                      reconnectMutation.isPending || signInCheck.isPending
+                      reconnectMutation.isPending ||
+                      signInCheck.isPending ||
+                      connectMutation.isPending
                     }
+                    pendingLabel="Connecting…"
                   >
-                    <RefreshGlyph /> Retry check
+                    <RefreshGlyph /> {REPAIR_LABEL.connect}
+                  </Button>
+                ) : offered === 'check' ? (
+                  <Button
+                    onClick={() => sendCheck(form.id)}
+                    pending={testMutation.isPending}
+                    pendingLabel="Checking…"
+                    title={CHECK_SENDS}
+                  >
+                    <RefreshGlyph /> {REPAIR_LABEL.check}
                   </Button>
                 ) : engineOn && health?.verdict !== 'off' ? (
                   <Button
@@ -834,15 +897,11 @@ function EngineConnectionPage({
           <div className="page-columns">
             <div className="page-columns__main">
               {/* The one place a check's answer is said. */}
-              {testMutation.data &&
-                testMutation.data.smoke.testedAt ===
-                  form.readinessEvidence?.smoke.testedAt && (
-                  <p className="engine-page__status" role="status">
-                    {testMutation.data.smoke.status === 'passed'
-                      ? `Connected. ${form.name} answered.`
-                      : `${form.name} didn't answer. Check its settings under Advanced, then try again.`}
-                  </p>
-                )}
+              {checked?.status === 'passed' && (
+                <p className="engine-page__status" role="status">
+                  Connected. {form.name} answered.
+                </p>
+              )}
               {startChat.notice ? (
                 <p className="engine-page__status" role="status">
                   {startChat.notice}
@@ -889,11 +948,11 @@ function EngineConnectionPage({
               <ManagedEngineNotice state={selectedManagedState} />
               {/* #4520: a policy-disallowed engine is explained by the managed
                   notice; "turn this on" would offer a fix the policy refuses. */}
-              {health?.verdict !== 'ready' &&
-                health?.verdict !== 'off' &&
+              {troubled &&
+                // While it is asked again, the old answer says nothing.
+                !testMutation.isPending &&
                 // The state beside the name and the button say it all.
-                !signsInAtTop &&
-                !selectedManagedState?.disallowed && (
+                !signsInAtTop && (
                   <ConnectionReadinessNotice
                     variant="callout"
                     failing={health?.verdict === 'failing'}
@@ -903,7 +962,20 @@ function EngineConnectionPage({
                     kind="agent"
                     prerequisites={form.prerequisites}
                     devicePresentation={devicePresentation}
-                  />
+                  >
+                    {offered === 'check' && (
+                      <EngineCheckHelp
+                        key={form.readinessEvidence?.smoke.testedAt}
+                        reason={health?.reason ?? ''}
+                        detail={checked?.detail}
+                        modelsId={modelsId}
+                        advancedId={advancedToggleId}
+                        onOpenAdvanced={() =>
+                          setAdvancedChoice({ id: form.id, open: true })
+                        }
+                      />
+                    )}
+                  </ConnectionReadinessNotice>
                 )}
               {/* A saved program that cannot run is still reported with the preview
                   off, but the field to change it is the preview's. */}
@@ -952,9 +1024,9 @@ function EngineConnectionPage({
                   variant="section"
                   connectionId={selectedAcpConnectionId}
                   // A turned-off engine's page runs nothing and starts no
-                  // sign-in; its "Check again" runs the check.
+                  // sign-in; its "Check sign-in" runs the check.
                   engineOn={engineOn}
-                  repairedByPage={offersRetryCheck}
+                  repairedByPage={offered === 'connect'}
                   onSignedIn={() =>
                     reconnectMutation.mutate(selectedAcpConnectionId)
                   }
@@ -984,18 +1056,20 @@ function EngineConnectionPage({
                   }}
                 />
               ) : null}
-              <EngineModels
-                key={form.id}
-                connection={form}
-                engineOn={engineOn}
-                disabled={controlsDisabled}
-                onModelChange={(defaultModel) =>
-                  void saveField('models', {
-                    config: { defaultModel },
-                  })
-                }
-                feedback={commitFeedback('models')}
-              />
+              <div id={modelsId} tabIndex={-1}>
+                <EngineModels
+                  key={form.id}
+                  connection={form}
+                  engineOn={engineOn}
+                  disabled={controlsDisabled}
+                  onModelChange={(defaultModel) =>
+                    void saveField('models', {
+                      config: { defaultModel },
+                    })
+                  }
+                  feedback={commitFeedback('models')}
+                />
+              </div>
               {selectedAcpConnectionId ? (
                 <EngineStationTools
                   variant="section"
@@ -1005,6 +1079,7 @@ function EngineConnectionPage({
               <EngineAbout connection={form} />
               <div className="page-disclosure">
                 <DisclosureToggle
+                  id={advancedToggleId}
                   expanded={advancedOpen}
                   onToggle={() =>
                     setAdvancedChoice({ id: form.id, open: !advancedOpen })
@@ -1166,11 +1241,7 @@ function EngineConnectionPage({
             onCancel={() => setCheckOpen(false)}
             onConfirm={() => {
               setCheckOpen(false);
-              if (!hostScope?.isCurrent() || testMutation.isPending) return;
-              testMutation.mutate({
-                id: engineConnectionId(form.id),
-                confirmed: true,
-              });
+              sendCheck(form.id);
             }}
           />
         </>

@@ -298,6 +298,7 @@ function failure(c: Context, error: unknown) {
         success: false,
         code: ENGINE_SIGN_IN_REFUSED_CODE,
         error: error.message,
+        ...(error.runningAt ? { data: { runningAt: error.runningAt } } : {}),
       },
       error.status,
     );

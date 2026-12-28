@@ -993,7 +993,7 @@ export function createACPRoutes(
     return c.json({ success: true, data });
   });
 
-  // Retry check for a saved connection, registered or not, whether or not
+  // Connect again for a saved connection, registered or not, whether or not
   // the bridge holds a probe for it (after a restart it does not hold
   // unregistered ones): the same probe-then-register as a repeated add, from
   // the saved config, so it chooses no command.
@@ -1773,7 +1773,7 @@ export function createACPRoutes(
     if (!connection || persisted) {
       // A saved connection can outlive its probe (failed first contact or a
       // restart). Recover through the same serialized probe/register path as
-      // Retry check, preserving the saved command and authored Agent.
+      // Connect again, preserving the saved command and authored Agent.
       return configurationMutationResponse(
         await captureConfigurationMutation(
           ctx.applyAgentConfigurationMutation,
@@ -1846,7 +1846,7 @@ export function createACPRoutes(
       c.json(
         {
           success: false,
-          // Retry check's own words; the engine's name, never the protocol.
+          // Connect again's own words; the engine's name, never the protocol.
           error: `Could not check ${connection.name || id}.`,
           ...(phase ? { phase } : {}),
           ...(detail ? { detail: sanitizeFreeText(detail) } : {}),

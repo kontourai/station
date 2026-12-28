@@ -3,7 +3,7 @@ import { ACPCommandNotFoundError } from './acp-process.js';
 
 /**
  * Why an engine check failed, as people read it: the setup dialog, the
- * engine card and Retry check show `lastError.message`. Names the engine,
+ * engine card and Connect again show `lastError.message`. Names the engine,
  * says what happened in plain words, and never says "ACP" (the protocol is
  * not a user concept). The raw error stays in the server log.
  */

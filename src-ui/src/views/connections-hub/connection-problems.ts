@@ -7,6 +7,7 @@
  */
 
 import { ACP_SLOW_LABEL } from '../../components/acp-connections/utils';
+import { type EngineRepair, engineRepair } from '../engines/engine-repair';
 import type { ProviderReadiness } from '../provider-settings/providerCatalog';
 import type { ConnectionHealth } from './connection-health';
 
@@ -23,7 +24,9 @@ export interface ConnectionProblem {
   fix: {
     label: string;
     route: string;
-    check?: { kind: 'engine' | 'provider' | 'tool'; id: string };
+    check?:
+      | { kind: 'engine'; id: string; repair: EngineRepair }
+      | { kind: 'provider' | 'tool'; id: string };
   };
 }
 
@@ -51,6 +54,7 @@ const PROBLEM_WORDS: Record<
     kind === 'engine' ? `${name} couldn't start` : `${name} can't be reached`,
   Limited: (name) => `${name} is limited`,
   Ready: null,
+  'Unclear answer': null,
   // Added with the slow-check change. Both raise attention through
   // `connection-health.ts` (Unavailable is failing; a slow engine is
   // degraded), so each needs its own words, not the generic "needs you".
@@ -64,8 +68,8 @@ const PROBLEM_WORDS: Record<
 };
 
 /**
- * The fix's label and whether it runs on the card. An engine's repair for a
- * failed check or a failed start is "Retry check", as on its own page; a
+ * The fix's label and whether it runs on the card. An engine's repair is
+ * "Check again" or "Connect again", as on its own page; a
  * provider's "Reconnect" runs its connection test. Anything else (a key, a
  * sign-in, an install) needs the person, so it opens the connection's page
  * under the label that page uses.
@@ -75,14 +79,12 @@ function problemFix(
   subject: { kind: SubjectKind; id: string; route: string },
 ): ConnectionProblem['fix'] {
   const label = health.action?.label ?? 'Open';
-  if (
-    subject.kind === 'engine' &&
-    (label === 'Check connection' || label === 'Reconnect')
-  )
+  const repair = engineRepair(health.action);
+  if (subject.kind === 'engine' && repair)
     return {
-      label: 'Retry check',
+      label,
       route: subject.route,
-      check: { kind: 'engine', id: subject.id },
+      check: { kind: 'engine', id: subject.id, repair },
     };
   if (subject.kind === 'provider' && label === 'Reconnect')
     return {

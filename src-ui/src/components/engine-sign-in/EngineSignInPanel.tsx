@@ -24,7 +24,10 @@ import { PageSection } from '../PageSection';
 import { StatusChip } from '../StatusChip';
 import { SkeletonBlock } from '../state';
 import { EngineHostAuthSection } from './EngineHostAuthSection';
-import { describeEngineSignInFailure } from './engineSignInFailure';
+import {
+  describeEngineSignInFailure,
+  signInRunningAt,
+} from './engineSignInFailure';
 import './EngineSignInPanel.css';
 
 const loadSignOutConfirmation = () =>
@@ -84,7 +87,7 @@ function statusDetail(view: EngineSignInView, engineOff: boolean): string {
     default:
       // Off: Station has not asked, which is not the same as not being able to tell.
       if (engineOff)
-        return `${engineName} is off, so Station has not checked its sign-in. Check again checks it now.`;
+        return `${engineName} is off, so Station has not checked its sign-in. Check sign-in checks it now.`;
       return status.checkable
         ? `Station could not tell whether ${engineName} is signed in.`
         : `${engineName} has no sign-in check Station can run. A chat will say if it needs a sign-in.`;
@@ -303,12 +306,12 @@ export function EngineSignInPanel({
    * False for an engine that is turned off. A check runs the engine's
    * program, so nothing here runs it on its own then (not on open, not for an
    * earlier finished sign-in), and no sign-in or key can be started: only the
-   * person's "Check again" runs it.
+   * person's "Check sign-in" runs it.
    */
   engineOn?: boolean;
   /**
-   * The page already offers the check that repairs this engine ("Retry
-   * check"), so this panel does not offer a second one beside it.
+   * The page already offers the check that repairs this engine ("Connect
+   * again"), so this panel does not offer a second one beside it.
    */
   repairedByPage?: boolean;
 }) {
@@ -350,7 +353,7 @@ function ScopedEngineSignInPanel({
   // allowed; a device that is not allowed still gets its own explanation.
   const canStart = signInAllowed && engineOn;
   // An engine that is off keeps the one read of an earlier attempt and never
-  // polls it; "Check again" is how a person asks for its status then.
+  // polls it; "Check sign-in" is how a person asks for its status then.
   const attempt = useEngineSignInAttemptQuery(
     connectionId,
     scope,
@@ -394,6 +397,17 @@ function ScopedEngineSignInPanel({
       if (current.operation !== 'sign-out') onSignedIn?.();
     }
   }, [current, check, onSignedIn, engineOn]);
+
+  // Another window has this sign-in running: it is shown, not the refusal, and
+  // the refusal doesn't come back once it has ended.
+  const startOvertaken =
+    current?.state === 'running' &&
+    signIn.isError &&
+    signIn.variables?.kind !== 'cancel';
+  const forgetRefusal = signIn.reset;
+  useEffect(() => {
+    if (startOvertaken) forgetRefusal();
+  }, [startOvertaken, forgetRefusal]);
 
   useBackgroundStatusReconciliation({
     active: Boolean(
@@ -447,7 +461,9 @@ function ScopedEngineSignInPanel({
 
   const data = view.data;
   const running = current?.state === 'running';
-  const error = check.error || signIn.error || credential.error;
+  const error =
+    check.error || (startOvertaken ? null : signIn.error) || credential.error;
+  const elsewhere = signInRunningAt(error);
   const signOut = data.methods?.find(
     (method) => method.operation === 'sign-out',
   );
@@ -472,7 +488,9 @@ function ScopedEngineSignInPanel({
     (current.operation === 'sign-out'
       ? state === 'authenticated'
       : state === 'unauthenticated');
-  const showAttempt = running || (!signIn.isPending && !superseded);
+  // What became of an earlier try ends with the next press, refused or not.
+  const showAttempt =
+    running || (!signIn.isPending && !signIn.error && !superseded);
   const maySignOut =
     canStart && data.allowed.terminal && !running && !signIn.isPending;
   const methods = (data.methods ?? []).filter(
@@ -487,7 +505,7 @@ function ScopedEngineSignInPanel({
     methods.length > 1 && methods.every((method) => method.kind === 'terminal');
 
   // Match the account card when the panel manages a shared CLI login.
-  const checkLabel = signOut ? 'Refresh' : 'Check again';
+  const checkLabel = signOut ? 'Refresh' : 'Check sign-in';
   const checkAgain = repairedByPage ? null : (
     <Button
       size="sm"
@@ -654,7 +672,7 @@ function ScopedEngineSignInPanel({
       {data.methodsError && (
         <small role="alert">
           {data.engineName} didn't list its sign-in options. Choose{' '}
-          {repairedByPage ? 'Retry check' : checkLabel} to ask once more.
+          {repairedByPage ? 'Connect again' : checkLabel} to ask once more.
         </small>
       )}
       {showMethods && methods.length === 0 && data.signInHint && (
@@ -691,7 +709,17 @@ function ScopedEngineSignInPanel({
       )}
       {error && (
         <p role="alert" className="engine-sign-in__error">
-          {describeEngineSignInFailure(error)}
+          {describeEngineSignInFailure(error)}{' '}
+          {elsewhere && (
+            <Button
+              size="sm"
+              onClick={() =>
+                navigate(`/customize/engines/${encodeURIComponent(elsewhere)}`)
+              }
+            >
+              Show it
+            </Button>
+          )}
         </p>
       )}
     </>,

@@ -1634,7 +1634,7 @@ describe('ACP Routes', () => {
     expect(failed.agent).toBeUndefined();
     expect((await json(await app.request('/connections'))).data).toEqual([]);
 
-    // Retry check re-posts the same entry; once the probe handshakes the
+    // Connect again re-posts the same entry; once the probe handshakes the
     // engine registers, its Agent materializes, and the list serves it.
     outcome.ok = true;
     const retried = await json(

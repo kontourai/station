@@ -246,7 +246,7 @@ describe.runIf(posix)('engine sign-in through a live handshake', () => {
     expect(terminal.opened[0].launch.args).toEqual(['logout']);
     await expect(
       service.startTerminal(kas, 'station:device-login'),
-    ).rejects.toThrow('already running');
+    ).rejects.toThrow('signing out of');
     await terminal.exit(terminal.opened[0], 0);
     expect(await settle(service, cli.id)).toMatchObject({
       operation: 'sign-out',
@@ -272,6 +272,22 @@ describe.runIf(posix)('engine sign-in through a live handshake', () => {
       'google',
       '--use-device-flow',
     ]);
+    // The other way to the same account learns where the sign-in runs, and
+    // neither refusal disturbs it.
+    await expect(
+      service.startTerminal(kas, 'station:device-login'),
+    ).rejects.toMatchObject({
+      status: 409,
+      message: `A sign-in for this account is already running at ${cli.name}.`,
+      runningAt: { connectionId: cli.id, engineName: cli.name },
+    });
+    await expect(
+      service.startTerminal(cli, 'station:device-login'),
+    ).rejects.toMatchObject({
+      message: 'A sign-in for this engine is already running.',
+      runningAt: undefined,
+    });
+    expect(service.attempt(cli.id)?.state).toBe('running');
     await terminal.exit(terminal.opened[2], 1);
     expect(await settle(service, cli.id)).toMatchObject({ state: 'failed' });
     await service.startTerminal(cli, 'station:github-sign-in');

@@ -121,7 +121,7 @@ export class ACPManager {
   /**
    * The person signed this engine in: contact it now, and register a saved
    * one that never answered before, so its Agent is there without anybody
-   * pressing Retry check.
+   * pressing Connect again.
    */
   async contactAfterSignIn(config: ACPConnectionConfig): Promise<void> {
     const known = this.probes.get(config.id);
