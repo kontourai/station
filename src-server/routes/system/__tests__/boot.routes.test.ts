@@ -35,6 +35,21 @@ describe('boot routes', () => {
       },
     });
   });
+  test.each(['auth'] as const)(
+    'an App that never answers for %s holds up nothing and vouches for nobody',
+    async (name) => {
+      const startedAt = performance.now();
+      const response = await createBootRoutes({
+        ...providers(),
+        [name]: () => new Promise<never>(() => undefined),
+      }).request('/');
+      expect(performance.now() - startedAt).toBeLessThan(2_500);
+      const { sections } = await json(response);
+      // Not "signed out" and not the last person: nothing is said at all.
+      expect(sections[name]).toEqual({ error: true });
+      expect(sections.projects).toEqual({ data: { success: true, data: [] } });
+    },
+  );
   test('isolates one provider failure', async () => {
     const response = await createBootRoutes({
       ...providers(),
