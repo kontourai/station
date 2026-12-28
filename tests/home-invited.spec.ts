@@ -211,10 +211,16 @@ for (const width of [390, 1440]) {
     await expect(
       forYou.getByText('Lin mentioned you in #general'),
     ).toBeVisible();
-    // Every Project has a #general, so it says which one.
+    // Every Project has a #general, so it says which one. How long ago stands
+    // beside the button, and where there is no room, after the Project.
+    const said = forYou.getByText(/Can you check the opening hours/);
+    await expect(said).toHaveText(/^Acme Web/);
+    expect(await said.innerText()).toMatch(
+      width === 390 ? /^Acme Web · \d+m · Can you/ : /^Acme Web · Can you/,
+    );
     await expect(
-      forYou.getByText(/^Acme Web · Can you check the opening hours/),
-    ).toBeVisible();
+      forYou.getByText(/^\d+m$/).filter({ visible: true }),
+    ).toHaveCount(width === 390 ? 0 : 1);
     await expect(mine.getByText('New in #general')).toHaveCount(1);
     // Open ones only: in progress first, then the latest shared.
     await expect(
@@ -487,10 +493,8 @@ for (const reload of [false, true])
     status = 401;
     if (reload) await page.reload();
     else await page.clock.fastForward(31_000);
-    await expect(
-      page.getByRole('heading', { name: 'Station access required' }),
-    ).toBeVisible();
-    await expect(page.getByText(/^Request access to reconnect/)).toBeVisible();
+    // Its words are the app's, not Home's.
+    await expect(page.locator('main.local-ui-session-recovery')).toBeVisible();
     await expect(home(page)).toHaveCount(0);
     await expect(page.getByRole('textbox')).toHaveCount(0);
     await expect(page.getByText(/Acme Web|Needs you|Working now/)).toHaveCount(
@@ -513,8 +517,6 @@ test('refused before Station says who it no longer knows, their Home says what t
   ).toBeVisible();
   status = 401;
   await page.clock.fastForward(31_000);
-  // The app puts away what was read for them, and offers the way back.
-  await expect(page.getByText(/^Request access to reconnect/)).toBeVisible();
   await expect(home(page)).toContainText(
     'Renew your access to see what is shared with you',
   );

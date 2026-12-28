@@ -90,6 +90,7 @@ export function InvitedHome() {
       <ul className="invited-home__card">
         {rows.map((item) => {
           const project = nameOf(item.metadata?.projectSlug);
+          const since = relativeTime(Date.parse(item.createdAt), Date.now());
           return (
             <li key={item.id} className="invited-home__mention">
               <span className="invited-home__mark" aria-hidden="true">
@@ -99,13 +100,16 @@ export function InvitedHome() {
                 <span className="need-row__title">{item.title}</span>
                 {(project || item.body) && (
                   <span className="need-row__detail">
-                    {[project, item.body].filter(Boolean).join(' · ')}
+                    {project}
+                    <span className="invited-home__since">
+                      {project ? ` · ${since}` : `${since} · `}
+                    </span>
+                    {project && item.body && ' · '}
+                    {item.body}
                   </span>
                 )}
               </span>
-              <span className="need-row__time">
-                {relativeTime(Date.parse(item.createdAt), Date.now())}
-              </span>
+              <span className="need-row__time">{since}</span>
               <Button
                 size="sm"
                 aria-label={`Open: ${item.title}`}

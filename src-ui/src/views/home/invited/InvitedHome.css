@@ -83,10 +83,17 @@
   justify-content: center;
   min-inline-size: 5rem;
 }
+/* Beside the button, or on a narrow page after the Project. */
+.invited-home__since {
+  display: none;
+}
 /* A narrow page: two lines each, and the room goes to the words. */
 @container (inline-size < 30rem) {
   .invited-home__mention > .need-row__time {
     display: none;
+  }
+  .invited-home__since {
+    display: inline;
   }
   .invited-home__words > :is(.need-row__title, .need-row__detail) {
     display: -webkit-box;
