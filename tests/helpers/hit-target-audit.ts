@@ -30,6 +30,7 @@
  * pseudo-element is assumed centred on its control unless it fills a
  * positioned ancestor, as stretched row links do.
  */
+import { OPEN_POPUP_SOURCE } from './open-popup';
 import { STABLE_ANCHOR_SOURCE } from './stable-anchor';
 
 export interface OverlapDiagnostics {
@@ -75,9 +76,10 @@ export interface HitTargetAudit {
   /**
    * `overlaps` as data: the two controls' names, in document order;
    * `checkable` when both centres are on screen to hit-test, and `layered`
-   * when a third element is topmost at either centre, or when one control is
-   * in a sheet that covers the other (content behind a modal or the expanded
-   * chat dock).
+   * when a third element is topmost at either centre, when one control is in
+   * a sheet that covers the other (content behind a modal or the expanded chat
+   * dock), or when one is in an open list that takes every press where the two
+   * overlap.
    */
   overlapPairs: Array<{
     first: string;
@@ -86,8 +88,8 @@ export interface HitTargetAudit {
     secondAnchor: string;
     checkable: boolean;
     layered: boolean;
-    /** Which rule layered the pair: a third element on top, or a covering sheet. */
-    layeredBy: 'third' | 'sheet' | null;
+    /** Which rule layered the pair: a third element, a covering sheet or an open list. */
+    layeredBy: 'third' | 'sheet' | 'list' | null;
     diagnostics?: OverlapDiagnostics;
   }>;
 }
@@ -102,6 +104,7 @@ export const COVERING_SHEET_SELECTOR =
 
 export const HIT_TARGET_AUDIT = `(() => {
   ${STABLE_ANCHOR_SOURCE}
+  ${OPEN_POPUP_SOURCE}
   const root = document.getElementById('root');
   const clips = (value) => value === 'hidden' || value === 'clip';
   const scrolls = (value) => value === 'auto' || value === 'scroll';
@@ -253,6 +256,24 @@ export const HIT_TARGET_AUDIT = `(() => {
     const covered = (hit) => hit !== null && sheet.contains(hit);
     return covered(c.hit) || covered(meet) ? 'sheet' : null;
   };
+  // A control under an open list competes with nothing there: the list lies
+  // on top and takes every press. Exactly one of the two may be in a list,
+  // and the list must be hit across the whole visible overlap (every 4px, or
+  // 40 steps an axis when it is larger), not just at its middle: a control
+  // that shows through at an edge is still reported.
+  const steps = (lo, hi) => {
+    const count = Math.min(40, Math.ceil((hi - lo) / 4));
+    return Array.from({ length: count + 1 }, (_, index) => lo + ((hi - lo) * index) / count);
+  };
+  const listOver = (a, b) => {
+    const inA = openPopupAround(a.el, 'listbox'), inB = openPopupAround(b.el, 'listbox');
+    if ((inA === null) === (inB === null)) return null;
+    const list = inA || inB;
+    const l = Math.max(a.painted.l, b.painted.l, 0) + 0.5, r = Math.min(a.painted.r, b.painted.r, innerWidth) - 0.5;
+    const t = Math.max(a.painted.t, b.painted.t, 0) + 0.5, bottom = Math.min(a.painted.b, b.painted.b, innerHeight) - 0.5;
+    if (r <= l || bottom <= t) return null;
+    return steps(l, r).every((x) => steps(t, bottom).every((y) => list.contains(document.elementFromPoint(x, y)))) ? 'list' : null;
+  };
   const overlaps = [];
   const overlapPairs = [];
   const overlapDiagnostics = { admittedOverlapOccurrences: 0, diagnosticOccurrencesStored: 0, omittedInvalid: 0, omittedLimit: 0 };
@@ -270,7 +291,7 @@ export const HIT_TARGET_AUDIT = `(() => {
       const third = (z) => z.hit !== null && !a.el.contains(z.hit) && !b.el.contains(z.hit);
       const mx = (Math.max(a.painted.l, b.painted.l) + Math.min(a.painted.r, b.painted.r)) / 2, my = (Math.max(a.painted.t, b.painted.t) + Math.min(a.painted.b, b.painted.b)) / 2;
       const meet = mx >= 0 && my >= 0 && mx < innerWidth && my < innerHeight ? document.elementFromPoint(mx, my) : null;
-      const layeredBy = third(a) || third(b) ? 'third' : pinnedOver(a, b, meet) || pinnedOver(b, a, meet);
+      const layeredBy = third(a) || third(b) ? 'third' : pinnedOver(a, b, meet) || pinnedOver(b, a, meet) || listOver(a, b);
       let diagnostics;
       if (a.hit !== null && b.hit !== null && layeredBy === null) {
         overlapDiagnostics.admittedOverlapOccurrences += 1;
