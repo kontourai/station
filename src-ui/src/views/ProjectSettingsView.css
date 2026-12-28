@@ -252,6 +252,7 @@
 
 .project-settings__back.inline-link {
   display: inline-flex;
+  justify-self: start;
   align-items: center;
   min-block-size: 44px;
   gap: var(--k-space-1);

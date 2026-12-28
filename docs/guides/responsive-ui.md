@@ -309,6 +309,10 @@ launcher and mobile task context also portal to the dialog layer. A menu opened 
 toolbar's right end opens into their column; its dismiss backdrop stays below
 them. A modal dialog supersedes notification chrome. A notice clears the
 app toolbar and a full-screen Chat bar (`--notice-chat-bar-clearance`).
+Keep page header actions reachable even when hovering pauses a toast. In
+Project settings, measure the first row below the Project bar. A toast sits
+below Save and Discard on desktop and beside the Settings link on a phone
+when the browser can measure it. Approval panels keep the full width.
 When an open bottom dock covers the toolbar on a short touch screen,
 measure from the bottom of the Chat bar alone (`--notice-chat-edge`).
 If the [notification stack](../design/notification-delivery.md) fails to
