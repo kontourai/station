@@ -159,6 +159,10 @@ export function stationParts(pauses) {
       throw failed(url, { lost: true });
   };
 
+  const knowsModulePreload = () =>
+    document.createElement('link').relList?.supports?.('modulepreload') ??
+    false;
+
   /** Where a stylesheet that failed stood: the order of styles decides. */
   const places = new Map();
 
@@ -225,7 +229,11 @@ export function stationParts(pauses) {
               // Chromium hands a failed preload to the next one who asks, once
               // for each; a `modulepreload` takes it away and then loads the
               // file. WebKit is content with a second preload.
-              const again = () => link(url, 'modulepreload');
+              // Safari knows it since 17. Before that, nobody would answer.
+              const again = () =>
+                knowsModulePreload()
+                  ? link(url, 'modulepreload')
+                  : Promise.reject();
               await link(url)
                 .catch(again)
                 .catch(again)

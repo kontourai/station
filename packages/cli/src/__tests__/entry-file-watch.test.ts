@@ -33,7 +33,6 @@ function startPage() {
         window.addEventListener(type, listener, capture);
       },
       removeEventListener: window.removeEventListener.bind(window),
-      dispatchEvent: window.dispatchEvent.bind(window),
     },
     ask,
   );
@@ -88,6 +87,24 @@ test('the network coming back asks at once, and once', async () => {
     new URL('/assets/index-1.js', page.document.baseURI).href,
     'http://station.test/',
   ]);
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+test('a request that hangs ends, and the network coming back asks again', async () => {
+  ask.mockImplementation(
+    (_address, { signal }) =>
+      new Promise((_, reject) =>
+        signal.addEventListener('abort', () => reject(new Error('late'))),
+      ),
+  );
+  startPage();
+  entryIsLost();
+  await pass(500);
+  expect(ask).toHaveBeenCalledTimes(1);
+  await pass(10_000);
+  ask.mockResolvedValue({ ok: true, status: 200 });
+  page.window.dispatchEvent(new page.Event('online'));
+  await pass(0);
   expect(reload).toHaveBeenCalledTimes(1);
 });
 
@@ -152,6 +169,46 @@ test('without storage to count in, it reloads once and never a second round', as
   expect(reload).toHaveBeenCalledTimes(1);
   expect(text()).toContain('although the connection works.');
 });
+
+test('a press on the waiting sentence does not stop it: nothing can be lost there', async () => {
+  startPage();
+  entryIsLost();
+  for (const type of ['pointerdown', 'click', 'keydown'])
+    page.document
+      .querySelector('[role=status]')
+      .dispatchEvent(new page.Event(type, { bubbles: true }));
+  ask.mockResolvedValue({ ok: true, status: 200 });
+  await pass(500);
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ['before its next request', 0],
+  ['while it asks for the page', 1],
+])(
+  'an app that starts after all, %s, is never reloaded by the watch',
+  async (_when, answered) => {
+    let answer = (_: unknown) => {};
+    ask.mockImplementation(() =>
+      ask.mock.calls.length > 1
+        ? new Promise((resolve) => {
+            answer = resolve;
+          })
+        : Promise.resolve({ ok: true, status: 200 }),
+    );
+    startPage();
+    entryIsLost();
+    if (answered) await pass(500);
+    expect(ask).toHaveBeenCalledTimes(answered * 2);
+    page.window.dispatchEvent(new page.Event('stationEntryRuns'));
+    answer({ ok: true, status: 200 });
+    await pass(60_000);
+    page.window.dispatchEvent(new page.Event('online'));
+    await pass(60_000);
+    expect(ask).toHaveBeenCalledTimes(answered * 2);
+    expect(reload).not.toHaveBeenCalled();
+  },
+);
 
 test('once the app runs, the page leaves every failure to it', async () => {
   startPage();

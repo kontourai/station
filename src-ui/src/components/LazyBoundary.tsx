@@ -15,12 +15,12 @@ import {
   useState,
 } from 'react';
 import { useOwnFailure, useStationReachable } from '../hooks/useOwnFailure';
+import { offerReload, reloadStation, whyReload } from '../lib/reload-station';
 import {
-  offerReload,
-  reloadStation,
-  STATION_UPDATED,
-} from '../lib/reload-station';
-import { missingFile } from '../lib/startup-wait';
+  missingFile,
+  type NeedsReload,
+  needsReload,
+} from '../lib/startup-wait';
 import { ActionOverflowMenu } from './ActionOverflowMenu';
 import { Button } from './Button';
 import { markTranscriptPhase } from './chat/transcriptLayoutTrace';
@@ -65,8 +65,8 @@ export const failedLazyBoundaries = new Set<{
     load: LazyBoundaryLoad;
     retry: () => void;
   };
-  /** The file turned out to be gone: say so, and offer the reload. */
-  readonly onGone: () => void;
+  /** Only a reload helps, as it turned out: say so, and offer it. */
+  readonly onNeedsReload: (needs: NeedsReload) => void;
 }>();
 
 /** How long to wait before each try for what is missing; the last repeats. */
@@ -207,6 +207,24 @@ function forgetLazy(load: AnyLoad, component: AnyLazy) {
 }
 
 /**
+ * What the message of a missing part offers. The boundary decides, so that no
+ * message can go on offering Retry where only a reload helps.
+ */
+export interface PartAction {
+  label: 'Retry' | 'Reload Station';
+  onClick: () => void;
+  /** Whether only a reload helps, and why (`whyReload`). */
+  needs: NeedsReload;
+  /** Asks for the file once more without a word: for a press on something else. */
+  again: () => void;
+}
+
+const partAction = (needs: NeedsReload, again: () => void): PartAction =>
+  needs
+    ? { label: 'Reload Station', onClick: reloadStation, needs, again }
+    : { label: 'Retry', onClick: again, needs, again };
+
+/**
  * The chunk-failure row the boundary renders by default. Exported so a
  * consumer with its own chrome around a lazy surface (the conversation
  * history's header and close button) renders the same row in its
@@ -238,14 +256,11 @@ export const LazyBoundaryPlacementProvider =
 const LostPartContext = createContext(false);
 
 export function LazyBoundaryError({
-  onRetry,
+  action,
   onClose,
   surface,
-  gone = false,
 }: {
-  onRetry: () => void;
-  /** The file belongs to an older version, so only a reload helps. */
-  gone?: boolean;
+  action: PartAction;
   /** For a message that floats over the page. */
   onClose?: () => void;
   surface?: LazySurface;
@@ -253,7 +268,7 @@ export function LazyBoundaryError({
   const placement = useContext(LazyBoundaryPlacementContext);
   // The sidebar's parts load by themselves, so nobody is waiting on one.
   const quiet = placement !== 'page';
-  const lost = useContext(LostPartContext) && !gone;
+  const lost = useContext(LostPartContext) && !action.needs;
   const own = useOwnFailure(quiet || lost);
   const reachable = useStationReachable();
   if (quiet && !own) return null;
@@ -278,9 +293,9 @@ export function LazyBoundaryError({
         // The rail's one failed-read mark, shared with the Projects list.
         className="sidebar__projects-failed-rail"
         data-lazy-surface={surface?.id}
-        aria-label={`Couldn't load ${thing}. Retry`}
-        title={`Couldn't load ${thing} · Retry`}
-        onClick={onRetry}
+        aria-label={`Couldn't load ${thing}. ${action.label}`}
+        title={`Couldn't load ${thing} · ${action.label}`}
+        onClick={action.onClick}
       >
         <WarningGlyph />
       </Button>
@@ -298,22 +313,29 @@ export function LazyBoundaryError({
           mark="glyph"
           title={`Couldn't load ${thing}`}
           // The family's own action slot holds both: Retry, then the overflow
-          // with Reload behind it.
+          // with Reload behind it. Where only the reload helps, it is alone.
           action={
             <>
-              <Button variant="ghost" tone="link" size="sm" onClick={onRetry}>
-                Retry
+              <Button
+                variant="ghost"
+                tone="link"
+                size="sm"
+                onClick={action.onClick}
+              >
+                {action.label}
               </Button>
-              <ActionOverflowMenu
-                label={`More options for ${thing}`}
-                actions={[
-                  {
-                    key: 'reload',
-                    label: 'Reload Station',
-                    onSelect: reloadStation,
-                  },
-                ]}
-              />
+              {!action.needs && (
+                <ActionOverflowMenu
+                  label={`More options for ${thing}`}
+                  actions={[
+                    {
+                      key: 'reload',
+                      label: 'Reload Station',
+                      onSelect: reloadStation,
+                    },
+                  ]}
+                />
+              )}
             </>
           }
         />
@@ -327,16 +349,16 @@ export function LazyBoundaryError({
       role="alert"
     >
       <span className={onClose && 'lazy-boundary__closable'}>
-        Couldn't load {thing}.{gone && ` ${STATION_UPDATED}`}
+        Couldn't load {thing}.{action.needs && ` ${whyReload(action.needs)}`}
       </span>
-      {!gone && (
-        <button type="button" onClick={onRetry}>
-          Retry
+      <button type="button" onClick={action.onClick}>
+        {action.label}
+      </button>
+      {!action.needs && (
+        <button type="button" onClick={reloadStation}>
+          Reload Station
         </button>
       )}
-      <button type="button" onClick={reloadStation}>
-        Reload Station
-      </button>
       {onClose && (
         <button
           type="button"
@@ -361,22 +383,20 @@ export function MissingPart({
   description,
   retryLabel = 'Retry',
   variant,
-  gone,
-  onRetry,
+  action,
 }: Pick<ComponentProps<typeof ErrorState>, 'title' | 'variant'> & {
   description?: string;
   retryLabel?: string;
-  gone: boolean;
-  onRetry: () => void;
+  action: PartAction;
 }) {
   return (
     <ErrorState
       variant={variant}
       title={title}
-      description={gone ? STATION_UPDATED : description}
+      description={action.needs ? whyReload(action.needs) : description}
       action={
-        <Button onClick={gone ? reloadStation : onRetry}>
-          {gone ? 'Reload Station' : retryLabel}
+        <Button onClick={action.onClick}>
+          {action.needs ? action.label : retryLabel}
         </Button>
       }
     />
@@ -388,17 +408,22 @@ class LazyImportErrorBoundary extends Component<
     children: ReactNode;
     load: LazyBoundaryLoad;
     onError: () => void;
-    renderError: (gone: boolean, broken: boolean) => ReactNode;
+    renderError: (action: PartAction, broken: boolean) => ReactNode;
     retry: () => void;
   },
-  { failed: boolean; gone: boolean; lost: boolean; broken: boolean }
+  { failed: boolean; gone: NeedsReload; lost: boolean; broken: boolean }
 > {
-  state = { failed: false, gone: false, lost: false, broken: false };
+  state = {
+    failed: false,
+    gone: false as NeedsReload,
+    lost: false,
+    broken: false,
+  };
 
   static getDerivedStateFromError(error: unknown) {
     return {
       failed: true,
-      gone: missingFile(error) === 'gone',
+      gone: needsReload(error),
       lost: missingFile(error) === 'lost',
       broken: !failedImport(error),
     };
@@ -413,14 +438,14 @@ class LazyImportErrorBoundary extends Component<
     failedLazyBoundaries.delete(this);
   }
 
-  onGone = () => this.setState({ gone: true });
+  onNeedsReload = (gone: NeedsReload) => this.setState({ gone });
 
   render() {
     const { failed, gone, lost, broken } = this.state;
     if (!failed) return this.props.children;
     return (
       <LostPartContext.Provider value={lost}>
-        {this.props.renderError(gone, broken)}
+        {this.props.renderError(partAction(gone, this.props.retry), broken)}
       </LostPartContext.Provider>
     );
   }
@@ -454,15 +479,11 @@ export interface LazyBoundaryProps<Props extends object> {
   /** Nobody asked for this part: while its code is missing, only it is. */
   quiet?: boolean;
   /**
-   * Rendered when the import rejects, with a retry that re-runs it. `gone`
-   * tells that the file belongs to an older version: only a reload helps.
+   * Rendered when the import rejects, with what it has to offer: Retry, or the
+   * reload where only that helps.
    * `broken` tells that the part is here but failed: nothing asks again.
    */
-  unavailable?: (
-    onRetry: () => void,
-    gone: boolean,
-    broken: boolean,
-  ) => ReactNode;
+  unavailable?: (action: PartAction, broken: boolean) => ReactNode;
   /**
    * Share one lazy component with every boundary on the same (module-level)
    * `load`, so a mount after the chunk has loaded renders in the same commit.
@@ -509,17 +530,17 @@ export function LazyBoundary<Props extends object>({
       load={load}
       retry={retry}
       onError={() => forgetLazy(load, component)}
-      renderError={(gone, broken) =>
+      renderError={(action, broken) =>
         opened ? (
           <LatePartWindow
             {...(opened as WaitingWindow)}
-            gone={gone}
-            onRetry={broken ? retry : undefined}
+            action={action}
+            broken={broken}
           />
         ) : (quiet && !broken) || opens === null ? null : unavailable ? (
-          unavailable(retry, gone, broken)
+          unavailable(action, broken)
         ) : (
-          <LazyBoundaryError onRetry={retry} surface={surface} gone={gone} />
+          <LazyBoundaryError action={action} surface={surface} />
         )
       }
     >
@@ -560,8 +581,7 @@ export function latePart<T extends ComponentType<any>>(
     pending?: (props: ComponentProps<T>) => ReactNode;
     missing?: (
       props: ComponentProps<T>,
-      gone: boolean,
-      retry: () => void,
+      action: PartAction,
       broken: boolean,
     ) => ReactNode;
   } = {},
@@ -572,7 +592,7 @@ export function latePart<T extends ComponentType<any>>(
       componentProps={props}
       shareAcrossMounts
       pending={pending(props)}
-      unavailable={(retry, gone, broken) => missing(props, gone, retry, broken)}
+      unavailable={(action, broken) => missing(props, action, broken)}
     />
   );
 }
@@ -582,28 +602,29 @@ const nothing = () => null;
 /**
  * How a `latePart` somebody needs says that it is missing:
  * - a lost file is asked for again by itself;
- * - one that belongs to an older version comes only with a reload;
+ * - one that belongs to an older version, or that the browser keeps refusing,
+ *   comes with a reload;
  * - code that is here but failed runs again only when it is pressed.
  *
  * `what` names it where no title above does.
  */
 export const missingNotice =
   (what = 'this') =>
-  (_props: unknown, gone: boolean, retry: () => void, broken: boolean) => {
+  (_props: unknown, action: PartAction, broken: boolean) => {
     const notice: AttachedNoticeMessage = broken
       ? {
           tone: 'warning',
           text: `Couldn't open ${what}.`,
-          action: { label: 'Retry', onClick: retry },
+          action,
         }
-      : gone
+      : action.needs
         ? {
             tone: 'info',
-            text: STATION_UPDATED,
-            action: {
-              label: 'Reload Station',
-              onClick: reloadStation,
-            },
+            text:
+              action.needs === 'stuck'
+                ? `Couldn't load ${what}. ${whyReload(action.needs)}`
+                : whyReload(action.needs),
+            action,
           }
         : { tone: 'warning', text: `Couldn't load ${what}. Trying again.` };
     return <AttachedNotice notice={notice} />;
@@ -634,27 +655,26 @@ function LatePartWindow({
   anchor,
   frame = 'late-part',
   subtitle,
-  gone,
-  onRetry,
+  action,
+  broken = false,
   ...window
 }: WaitingWindow & {
-  /** Set once the contents are missing: whether only a reload brings them. */
-  gone?: boolean;
-  /** Set when the contents are here but failed: nothing asks again. */
-  onRetry?: () => void;
+  /** Set once the contents are missing. */
+  action?: PartAction;
+  /** The contents are here but failed: nothing asks again. */
+  broken?: boolean;
 }) {
-  const loading = gone === undefined;
-  const [shown, setShown] = useState(!loading);
+  const [shown, setShown] = useState(Boolean(action));
   useEffect(() => {
     const timer = setTimeout(() => setShown(true), NEARLY_HERE_MS);
     return () => clearTimeout(timer);
   }, []);
   const anchorRef = useRef(anchor ?? null);
   if (!shown) return null;
-  const notice = loading ? (
-    <SkeletonList count={3} withIcon={false} label="Loading" />
+  const notice = action ? (
+    missingNotice()(window, action, broken)
   ) : (
-    missingNotice()(window, gone, onRetry ?? (() => {}), Boolean(onRetry))
+    <SkeletonList count={3} withIcon={false} label="Loading" />
   );
   if (!anchor) return <Dialog {...window}>{notice}</Dialog>;
   return (
@@ -670,7 +690,7 @@ function LatePartWindow({
     >
       <ResponsiveDialogHeader
         title={window.title}
-        subtitle={gone ? undefined : subtitle}
+        subtitle={action?.needs ? undefined : subtitle}
         closeLabel={window.closeLabel ?? 'Close'}
         onClose={window.onClose}
       />
@@ -686,21 +706,10 @@ function LatePartWindow({
 export function inItsWindow<Props>(
   open: (props: Props) => WaitingWindow | null,
 ) {
-  const draw = (
-    props: Props,
-    gone?: boolean,
-    retry?: () => void,
-    broken?: boolean,
-  ) => {
+  const draw = (props: Props, action?: PartAction, broken?: boolean) => {
     const window = open(props);
     return (
-      window && (
-        <LatePartWindow
-          {...window}
-          gone={gone}
-          onRetry={broken ? retry : undefined}
-        />
-      )
+      window && <LatePartWindow {...window} action={action} broken={broken} />
     );
   };
   return { pending: (props: Props) => draw(props), missing: draw };
@@ -716,10 +725,9 @@ export function inItsPlace(
 ) {
   return {
     pending: () => pending,
-    missing: (_props: unknown, gone: boolean, retry: () => void) => (
+    missing: (_props: unknown, action: PartAction) => (
       <LazyBoundaryError
-        onRetry={retry}
-        gone={gone}
+        action={action}
         surface={{ id: label.toLowerCase().replaceAll(' ', '-'), label }}
       />
     ),

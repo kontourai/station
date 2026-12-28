@@ -360,6 +360,14 @@ test.describe('a part whose file does not arrive', () => {
     test(`updated meanwhile (${answer}): the reload is offered and helps`, async ({
       page,
     }) => {
+      // The last pack of the start is missing as well: what asks before a
+      // reload must not be in it.
+      let withoutLast = true;
+      await page.route(/\/assets\/start-rest-[^/]*\.js/, (route) =>
+        withoutLast
+          ? route.abort('connectionreset')
+          : route.continue().catch(() => {}),
+      );
       const { box, file, press, reload, search, station } =
         await openHome(page);
       station.updated = true;
@@ -378,8 +386,17 @@ test.describe('a part whose file does not arrive', () => {
       // may still hold the stranger's page under the file's address.
       file.answer = 'here';
       station.updated = false;
-      const loaded = page.waitForEvent('load');
+      withoutLast = false;
       await reload.click();
+      const question = page.getByRole('alertdialog');
+      await question.getByRole('button', { name: 'Cancel' }).click();
+      await expect(question).toHaveCount(0);
+      await expect(box).toHaveValue(WORDS);
+      await reload.click();
+      const loaded = page.waitForEvent('load');
+      await question
+        .getByRole('button', { name: 'Reload', exact: true })
+        .click();
       await loaded;
       await expect(box).toBeVisible({ timeout: 30_000 });
       await press();

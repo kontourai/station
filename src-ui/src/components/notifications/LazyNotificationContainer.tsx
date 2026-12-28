@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react';
 import { useNotificationHistory } from '../../contexts/ToastContext';
 import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { retryableUiChunk } from '../../lib/retryableUiChunk';
-import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
+import {
+  LazyBoundary,
+  LazyBoundaryError,
+  type PartAction,
+} from '../LazyBoundary';
 import { OPEN_APPROVAL_QUEUE_EVENT } from '../status/approvalReveal';
 import './LazyNotificationContainer.css';
 
@@ -41,12 +45,8 @@ export function LazyNotificationContainer() {
       load={loadNotificationContainer}
       pending={null}
       componentProps={{ openRequest }}
-      unavailable={(onRetry, gone) => (
-        <NotificationsUnavailable
-          request={openRequest}
-          onRetry={onRetry}
-          gone={gone}
-        />
+      unavailable={(action) => (
+        <NotificationsUnavailable request={openRequest} action={action} />
       )}
     />
   );
@@ -59,20 +59,17 @@ export function LazyNotificationContainer() {
  */
 function NotificationsUnavailable({
   request,
-  onRetry,
-  gone,
+  action,
 }: {
   request: number;
-  onRetry: () => void;
-  gone: boolean;
+  action: PartAction;
 }) {
   const [closedAt, setClosedAt] = useState<number>();
   const own = useOwnFailure(true);
   if (closedAt === request || !own) return null;
   return (
     <LazyBoundaryError
-      onRetry={onRetry}
-      gone={gone}
+      action={action}
       onClose={() => setClosedAt(request)}
       surface={{ id: 'notifications', label: 'notifications' }}
     />

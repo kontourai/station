@@ -1614,9 +1614,9 @@ export function InboxRow({
           shareAcrossMounts
           pending={unconfirmedInWords(flagId, flagCheckable)}
           // The words are the message here; only Check needs the file.
-          unavailable={(onRetry, _gone, broken) =>
+          unavailable={(action, broken) =>
             broken ? (
-              <LazyBoundaryError onRetry={onRetry} />
+              <LazyBoundaryError action={action} />
             ) : (
               unconfirmedInWords(flagId, flagCheckable)
             )

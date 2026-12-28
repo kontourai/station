@@ -6,7 +6,7 @@ const MINUTE = 60_000;
 const load = vi.fn();
 const answer = vi.fn();
 let storage: Pick<Storage, 'getItem' | 'setItem'>;
-let visit: string;
+let visit: string | undefined;
 let listeners: [EventTarget, string, EventListener, boolean | undefined][];
 
 /** The next document of the same tab, with its own memory. */
@@ -27,28 +27,17 @@ function nextPage() {
       },
     },
     location: { href: 'https://station.test/account', reload: load },
-    performance: { getEntriesByType: () => [{ type: visit }] },
+    performance: {
+      getEntriesByType: () => (visit ? [{ type: visit }] : []),
+    },
     sessionStorage: storage as Storage,
-    localStorage,
-    dispatchEvent: window.dispatchEvent.bind(window),
   });
 }
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
-const field = (html: string) => {
-  document.body.innerHTML = html;
-  return document.body.firstElementChild as HTMLInputElement;
-};
-const type = (into: HTMLElement, text: string) => {
-  if (into instanceof HTMLInputElement || into instanceof HTMLTextAreaElement)
-    into.value = text;
-  else into.textContent = text;
-  into.dispatchEvent(new Event('input', { bubbles: true }));
-};
 
 beforeEach(() => {
   vi.useFakeTimers();
   sessionStorage.clear();
-  localStorage.clear();
   storage = sessionStorage;
   visit = 'navigate';
   listeners = [];
@@ -99,6 +88,38 @@ describe('how often a page loads itself anew', () => {
     await chance;
     expect(await page.reload()).toBe('reloading');
     expect(await nextPage().reload()).toBe('used-up');
+  });
+
+  test('a server that keeps sending an old page gets one more for every ten minutes, never three', async () => {
+    for (let time = 0; time < 3; time += 1) await nextPage().reload();
+    for (let round = 0; round < 4; round += 1) {
+      await pass(10 * MINUTE);
+      expect(await nextPage().reload()).toBe('reloading');
+      expect(await nextPage().reload()).toBe('used-up');
+    }
+    expect(load).toHaveBeenCalledTimes(7);
+  });
+
+  test.each([
+    ['far ahead', 365 * 24 * 60 * MINUTE, 'reloading'],
+    ['back', -365 * 24 * 60 * MINUTE, 'used-up'],
+  ])('a clock that jumps %s gives back one at most', async (_way, by, next) => {
+    for (let time = 0; time < 3; time += 1) await nextPage().reload();
+    vi.setSystemTime(Date.now() + by);
+    expect(await nextPage().reload()).toBe(next);
+    expect(await nextPage().reload()).toBe('used-up');
+  });
+
+  test('without storage and without a word on how the page came, it never reloads by itself', async () => {
+    storage = {
+      getItem() {
+        throw new Error('blocked');
+      },
+      setItem() {},
+    };
+    visit = undefined;
+    expect(await nextPage().reload()).toBe('used-up');
+    expect(load).not.toHaveBeenCalled();
   });
 
   test('a hidden page rests until it is seen', async () => {
@@ -192,113 +213,19 @@ describe('the page itself', () => {
   });
 });
 
-describe('what somebody has begun', () => {
-  test.each([
-    ['a field', '<input type="text">'],
-    ['a password field', '<input type="password">'],
-    ['an editor', '<div contenteditable></div>'],
-  ])('holds the reload while text stands in %s', async (_what, html) => {
-    const page = nextPage();
-    const box = field(html);
-    type(box, 'https://my-station');
-    expect(page.unsent()).toBe(true);
-    expect(await page.reload()).toBe('held');
-    // Sent, or taken back.
-    type(box, '');
-    expect(await page.reload()).toBe('reloading');
+describe('the caller', () => {
+  test('who says no holds it, and it costs neither a request nor a reload', async () => {
+    expect(await nextPage().reload(() => true)).toBe('held');
+    expect(answer).not.toHaveBeenCalled();
+    expect(sessionStorage.length).toBe(0);
   });
 
-  test.each([
-    ['behind another tab', '<div hidden><textarea></textarea></div>'],
-    [
-      'in a closed dock',
-      '<aside style="display:none" aria-hidden="true"><textarea></textarea></aside>',
-    ],
-    ['under a second dialog', '<div inert><textarea></textarea></div>'],
-  ])(
-    'that nobody can see just now, %s, holds the reload',
-    async (_where, html) => {
-      const page = nextPage();
-      type(field(html).querySelector('textarea')!, 'half a sentence');
-      expect(page.unsent()).toBe(true);
-      expect(await page.reload()).toBe('held');
-    },
-  );
-
-  test.each([
-    ['as it is', (text: string) => text],
-    [
-      'inside a list of drafts',
-      (text: string) => JSON.stringify({ a: { text } }),
-    ],
-  ])(
-    'that is saved %s comes back, so it holds nothing',
-    async (_how, write) => {
-      const page = nextPage();
-      const words = 'Which departures\nstill have "space"?';
-      const box = field('<div></div>').appendChild(
-        document.createElement('textarea'),
-      );
-      type(box, words);
-      expect(page.unsent()).toBe(true);
-      localStorage.setItem('drafts', write(words));
-      expect(page.unsent()).toBe(false);
-      // Typed further, and not saved yet.
-      type(box, `${words} And back?`);
-      expect(page.unsent()).toBe(true);
-    },
-  );
-
-  test('that its owner guards holds it, whatever it is', async () => {
-    const page = nextPage();
-    const guard = (event: Event) => event.preventDefault();
-    window.addEventListener('beforeunload', guard);
-    expect(await page.reload()).toBe('held');
-    window.removeEventListener('beforeunload', guard);
-    expect(await page.reload()).toBe('reloading');
-  });
-
-  test('that is typed while the page is asked for holds it as well', async () => {
-    const page = nextPage();
-    const box = field('<input type="text">');
-    const asked = page.reload();
-    type(box, 'half a word');
+  test('is asked again once the page has answered', async () => {
+    let begun = false;
+    const asked = nextPage().reload(() => begun);
+    begun = true;
     expect(await asked).toBe('held');
     expect(load).not.toHaveBeenCalled();
-  });
-
-  test.each([
-    ['change', undefined],
-    ['drop', 'dataTransfer'],
-    ['paste', 'clipboardData'],
-  ])(
-    'a file that came by %s holds it, though its field is empty again',
-    async (kind, carrier) => {
-      const page = nextPage();
-      const box = field('<input type="file">');
-      const files = [{ name: 'plan.pdf' }];
-      const event = new Event(kind, { bubbles: true });
-      if (carrier) Object.assign(event, { [carrier]: { files } });
-      else
-        Object.defineProperty(box, 'files', {
-          value: files,
-          configurable: true,
-        });
-      box.dispatchEvent(event);
-      if (!carrier)
-        Object.defineProperty(box, 'files', { value: [], configurable: true });
-      expect(await page.reload()).toBe('held');
-    },
-  );
-
-  test('a choice or a press holds nothing by itself, and is known', async () => {
-    const page = nextPage();
-    expect(page.touched()).toBe(false);
-    for (const html of ['<input type="checkbox">', '<input role="combobox">'])
-      type(field(html), 'on');
-    expect(page.touched()).toBe(true);
-    expect(page.unsent()).toBe(false);
-    expect(await page.reload(page.touched)).toBe('held');
-    expect(await page.reload()).toBe('reloading');
+    expect(sessionStorage.length).toBe(0);
   });
 });

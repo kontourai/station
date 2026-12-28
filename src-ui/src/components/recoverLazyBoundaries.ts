@@ -1,9 +1,5 @@
 import { offerReload } from '../lib/reload-station';
-import {
-  missingFile,
-  pageWasTouched,
-  reloadForStart,
-} from '../lib/startup-wait';
+import { missingFile, reloadForStart } from '../lib/startup-wait';
 import { failedLazyBoundaries, type LazyBoundaryLoad } from './LazyBoundary';
 
 /** Long enough for a loaded surface to mount and run its effects. */
@@ -70,10 +66,7 @@ export async function recoverLazyBoundaries(): Promise<void> {
       if (pass !== latest) return;
       // Where only a new document helps, it costs nothing while nobody has
       // touched this one; after that the card offers the reload.
-      if (
-        missing === 'stuck' &&
-        (await reloadForStart(error, pageWasTouched)) === 'reloading'
-      )
+      if (missing === 'stuck' && (await reloadForStart(error)) === 'reloading')
         return;
       const waiting = [...failedLazyBoundaries].filter(
         (part) => part.props.load === load,
@@ -82,10 +75,15 @@ export async function recoverLazyBoundaries(): Promise<void> {
       // A file that is gone does not come back; the others wait their turn.
       if (missing === 'gone') {
         offerReload();
-        for (const part of waiting) part.onGone();
+        for (const part of waiting) part.onNeedsReload(true);
         continue;
       }
       for (const part of waiting) failedLazyBoundaries.add(part);
+      // Station answered. The part offers the reload, and is still asked for.
+      if (missing === 'stuck') {
+        for (const part of waiting) part.onNeedsReload(missing);
+        continue;
+      }
       unanswered += 1;
       if (unanswered >= GIVE_UP_AFTER) return;
       continue;

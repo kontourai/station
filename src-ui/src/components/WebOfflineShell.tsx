@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { reloadStation } from '../lib/reload-station';
 import {
   afterInitialStartup,
   initialStartupIsActive,
@@ -73,9 +74,7 @@ export function WebOfflineShell() {
   return (
     updateReady && (
       <aside className="offline-reading-launcher" role="status">
-        <Button onClick={() => window.location.reload()}>
-          Reload to update
-        </Button>
+        <Button onClick={reloadStation}>Reload to update</Button>
       </aside>
     )
   );

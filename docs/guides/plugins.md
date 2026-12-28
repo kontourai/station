@@ -249,7 +249,7 @@ selection before the plugin registry opens. Code that fails or an unavailable
 default opens Safe mode at once; its own code is in a file that holds nothing of
 Home or Inbox/Chat. A file that did not arrive does not: the start
 screen waits for the connection and opens by itself. When an update removed the
-file, the page reloads by itself, unless something typed or chosen would be lost,
+file, the page reloads by itself, unless somebody has used it already,
 and at most three times in a run; after that
 Home or the chat says so in its own place and offers **Reload Station**. When
 somebody on the way answers without having the file, such as a sign-in page,

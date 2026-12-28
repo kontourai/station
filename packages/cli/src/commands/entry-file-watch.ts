@@ -37,6 +37,9 @@ export interface Page extends ReloadingPage {
  * page passes its own `window`.
  */
 export function watchEntryFile(page: Page, reloads: PageReloads): void {
+  // Nothing can be typed or lost here before the app runs. From then on this
+  // does nothing any more.
+  let over = false;
   const root = () => page.document.getElementById('root') ?? page.document.body;
   const say = (text: string) => {
     const line = page.document.createElement('p');
@@ -69,13 +72,20 @@ export function watchEntryFile(page: Page, reloads: PageReloads): void {
       pause = Math.min(pause * 2, 30_000);
     };
     const ask = async () => {
-      if (asking) return;
+      if (asking || over) return;
       asking = true;
       clearTimeout(timer);
-      const response = await fetch(file, { cache: 'reload' }).catch(() => null);
+      // A request that hangs would keep every later try from asking.
+      const stop = new AbortController();
+      const limit = setTimeout(() => stop.abort(), 10_000);
+      const response = await fetch(file, {
+        cache: 'reload',
+        signal: stop.signal,
+      }).catch(() => null);
+      clearTimeout(limit);
       // Gone means a newer version is there, and the page itself is old.
       if (!response?.ok && response?.status !== 404) return later();
-      const answer = await reloads.reload();
+      const answer = await reloads.reload(() => over);
       if (answer === 'reloading') return;
       if (answer === 'used-up') {
         offerReload();
@@ -87,7 +97,8 @@ export function watchEntryFile(page: Page, reloads: PageReloads): void {
     later();
   };
   page.addEventListener('error', lost, true);
-  page.addEventListener('stationEntryRuns', () =>
-    page.removeEventListener('error', lost, true),
-  );
+  page.addEventListener('stationEntryRuns', () => {
+    over = true;
+    page.removeEventListener('error', lost, true);
+  });
 }

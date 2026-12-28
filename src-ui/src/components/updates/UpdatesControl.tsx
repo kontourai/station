@@ -156,14 +156,13 @@ export function UpdatesControl({
                 )
               : null
           }
-          unavailable={(retry, gone) =>
+          unavailable={(action) =>
             open
               ? loadingDialog(
                   <MissingPart
                     variant="compact"
                     title="Couldn't load updates"
-                    gone={gone}
-                    onRetry={retry}
+                    action={action}
                   />,
                 )
               : null

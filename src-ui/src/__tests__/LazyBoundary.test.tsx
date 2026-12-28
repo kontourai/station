@@ -230,8 +230,8 @@ describe('LazyBoundary', () => {
         load={load}
         componentProps={{}}
         pending={null}
-        unavailable={(onRetry) => (
-          <button type="button" onClick={onRetry}>
+        unavailable={(action) => (
+          <button type="button" onClick={action.onClick}>
             Try the chunk again
           </button>
         )}

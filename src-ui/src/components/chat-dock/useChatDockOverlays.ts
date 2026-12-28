@@ -23,7 +23,6 @@ import {
   type NewChatIntent,
   newChatIntentCarriesPayload,
 } from '../../lib/newChatIntent';
-import { keepsUnsent } from '../../lib/startup-wait';
 import type { ActiveWorkPanel } from './ActiveWorkContextFrame';
 import { CHAT_DOCK_INBOX_EXIT } from './chat-dock-utils';
 
@@ -218,7 +217,6 @@ export function useChatDockOverlays({
   // opened hands its text back to that sender instead. It lives as long as
   // this dock does.
   const keptNewChatText = useRef(new Map<string, string>());
-  useEffect(() => keepsUnsent(() => keptNewChatText.current.size > 0), []);
   const startingDraftTexts = useRef(new Map<string, Set<string>>());
   const activeDraftStart = useRef<{ text: string } | undefined>(undefined);
   const keptNewChatTextFor = useCallback((scope: string) => {

@@ -24,6 +24,16 @@ export function missingFile(
   );
 }
 
+/**
+ * Whether only a reload brings a part that failed. `stuck` is asked for again
+ * all the same, as some browsers let go of the failure.
+ */
+export type NeedsReload = boolean | 'stuck';
+export function needsReload(error: unknown): NeedsReload {
+  const missing = missingFile(error);
+  return missing === 'stuck' ? missing : missing === 'gone';
+}
+
 /** How long to wait before each try for the start; the last repeats. */
 const WAITS_MS = [500, 2_000, 5_000, 15_000, 30_000] as const;
 
@@ -87,24 +97,33 @@ function nextTry(ms: number): Promise<void> {
   });
 }
 
+let used = false;
+/**
+ * Somebody pressed, typed, pasted, dropped or scrolled here, or another app
+ * handed something over. From then on Station never reloads this page by itself:
+ * nobody has to know who holds what, as there is always one more who does. It
+ * stays so until the page is left.
+ */
+export const pageIsUsed = () => {
+  used = true;
+};
+export const pageWasUsed = () => used;
+for (const type of [
+  'pointerdown',
+  'keydown',
+  'click',
+  'input',
+  'paste',
+  'drop',
+  'wheel',
+])
+  globalThis.window?.addEventListener(type, pageIsUsed, {
+    capture: true,
+    passive: true,
+  });
+
 /** Decides about every reload for a missing file that nobody pressed. */
 const reloads = globalThis.window && pageReloads(window);
-/** Whether somebody has begun something here that a reload could lose. */
-export const pageWasTouched = () => reloads?.touched() ?? false;
-const keepers = new Set<() => boolean>();
-/**
- * For text that waits in memory after its field has closed: only its owner
- * knows it is there. Returns the function that ends it.
- */
-export function keepsUnsent(has: () => boolean): () => void {
-  keepers.add(has);
-  return () => {
-    keepers.delete(has);
-  };
-}
-/** Whether a reload would lose typed text or chosen files. */
-export const hasUnsentWork = () =>
-  [...keepers].some((has) => has()) || (reloads?.unsent() ?? false);
 
 /**
  * Loads the page anew where only a new document can help: a file that is gone
@@ -117,7 +136,7 @@ export async function reloadForStart(
   held?: () => boolean,
 ): Promise<ReloadAnswer | undefined> {
   if (!['gone', 'stuck'].includes(missingFile(error)!)) return undefined;
-  return reloads?.reload(() => hasUnsentWork() || Boolean(held?.()));
+  return reloads?.reload(() => used || Boolean(held?.()));
 }
 
 /**

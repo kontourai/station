@@ -280,7 +280,6 @@ import {
 } from '../../workspace-panes/agents/childWorkSelectors';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
-import { LandscapeSlot } from '../CustomAppearanceBridge';
 import {
   ConversationCompanionContext,
   useDockCompanion,
@@ -303,6 +302,7 @@ import {
 } from '../conversation/ConversationConnectionContext';
 import { chatUsageSource } from '../conversation-stats/chatUsageSource';
 import { FlowGatedChip } from '../flow/FlowGatedChip';
+import { LandscapeSlot } from '../LandscapeSlot';
 import { LazyBoundary } from '../LazyBoundary';
 import { GLOBAL_CONTEXT } from '../modals/new-chat-modal-utils';
 import { WorkspaceStationState } from '../notifications/StationConditions';

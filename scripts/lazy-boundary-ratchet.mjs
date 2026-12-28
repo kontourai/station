@@ -55,7 +55,7 @@ const BARE_SUSPENSE = /<Suspense\b[^>]*\bfallback\s*=\s*\{\s*null\s*\}[^>]*>/g;
 
 export function listScannedFiles() {
   return gitLsFiles(['--', ...SCAN_PATHSPECS])
-    .filter((line) => line.endsWith('.tsx'))
+    .filter((line) => /\.tsx?$/.test(line))
     .filter((line) => !line.includes('__tests__'));
 }
 

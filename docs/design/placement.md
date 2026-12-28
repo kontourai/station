@@ -1608,7 +1608,7 @@ lazy. Its cost is stated where
 it is taken (`ProjectLayoutChipMenu.tsx`): the first right-click fetches the
 chunk, and a fetch that fails renders nothing rather than planting an error
 card in a 240px rail that nothing there could dismiss. Because that choice
-discards `LazyBoundary`'s own `onRetry`, the retry cannot be the boundary's:
+discards `LazyBoundary`'s own Retry, the retry cannot be the boundary's:
 the call site gives it a `key` each gesture bumps, so a failed fetch is retried
 by the next right-click instead of latching the menu off for the life of the
 row.

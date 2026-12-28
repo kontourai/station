@@ -1,11 +1,5 @@
 // @vitest-environment jsdom
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { reloadStation } from '../../lib/reload-station';
 import { ReloadQuestion } from '../ReloadQuestion';
@@ -15,6 +9,17 @@ const press = (name: string) =>
   fireEvent.click(screen.getByRole('button', { name }));
 const typed = (text: string) =>
   fireEvent.input(screen.getByRole('textbox'), { target: { value: text } });
+
+const openPage = (asksItself = true) =>
+  render(
+    <>
+      <textarea />
+      <button type="button" onClick={reloadStation}>
+        Reload Station
+      </button>
+      {asksItself && <ReloadQuestion />}
+    </>,
+  );
 
 beforeEach(() => {
   // As a browser does before it leaves the page.
@@ -30,48 +35,40 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('Reload Station asks in the app, with the text still there', () => {
-  render(
-    <>
-      <textarea />
-      <button type="button" onClick={reloadStation}>
-        Reload Station
-      </button>
-      <ReloadQuestion />
-    </>,
-  );
+test('it asks in the app, with the text still there', () => {
+  openPage();
   typed('Which departures still have space?');
   press('Reload Station');
-  expect(screen.getByRole('alertdialog').textContent).toContain(
-    'may not be sent yet',
+  const question = screen.getByRole('alertdialog', { name: 'Reload Station?' });
+  expect(question.textContent).toContain('Text you haven’t sent may be lost.');
+  // The safe answer has the focus.
+  expect(document.activeElement).toBe(
+    screen.getByRole('button', { name: 'Cancel' }),
   );
-  press('Not yet');
+  press('Cancel');
   expect(screen.queryByRole('alertdialog')).toBeNull();
   expect(reload).not.toHaveBeenCalled();
+  expect(screen.getByRole('textbox')).toHaveProperty(
+    'value',
+    'Which departures still have space?',
+  );
 
   press('Reload Station');
-  press('Reload anyway');
+  press('Reload');
   // Not held up by the browser once more.
   expect(reload.mock.results.map(({ value }) => value)).toEqual([true]);
 });
 
-test('with nothing unsent it reloads at once', () => {
-  render(
-    <>
-      <textarea />
-      <ReloadQuestion />
-    </>,
-  );
-  typed('sent');
-  typed('');
-  act(reloadStation);
-  expect(reload).toHaveBeenCalledTimes(1);
-  expect(screen.queryByRole('alertdialog')).toBeNull();
+test('it asks on a page with nothing in it as well: it does not claim to know', () => {
+  openPage();
+  press('Reload Station');
+  expect(screen.getByRole('alertdialog')).toBeTruthy();
+  expect(reload).not.toHaveBeenCalled();
 });
 
 test('while the app is not there to ask, the browser is told to', () => {
-  render(<textarea />);
+  openPage(false);
   typed('https://my-station');
-  reloadStation();
+  press('Reload Station');
   expect(reload.mock.results[0]!.value).toBe(false);
 });

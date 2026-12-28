@@ -82,6 +82,7 @@ import type {
   OutboundDispatchClaim,
   OutboundDispatchTransportResult,
 } from '../lib/outboundQueue';
+import { reloadStation } from '../lib/reload-station';
 import { loadSendPart, SendPartMissingError } from '../lib/send-parts';
 import type { SkillExperienceDraft } from '../lib/skill-experience-draft';
 import { TASK_SHAPING_INSTRUCTION } from '../lib/task-shaping';
@@ -1314,7 +1315,7 @@ export function useSendMessage(
             ? {
                 action: {
                   label: 'Reload',
-                  handler: () => window.location.reload(),
+                  handler: reloadStation,
                 },
               }
             : {}),

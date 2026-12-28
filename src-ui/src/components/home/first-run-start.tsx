@@ -430,12 +430,11 @@ export function FirstRunStartProvider({
         <LazyBoundary
           load={loadAccountSignIn}
           pending={signInDialog(`Loading sign-in for ${row.name}`, loading)}
-          unavailable={(onRetry, gone) =>
+          unavailable={(action) =>
             signInDialog(
               `Sign in to ${row.name}`,
               <LazyBoundaryError
-                onRetry={onRetry}
-                gone={gone}
+                action={action}
                 surface={{
                   id: 'home-account-sign-in',
                   label: 'sign-in options',

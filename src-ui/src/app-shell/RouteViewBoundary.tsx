@@ -169,7 +169,8 @@ class RouteErrorBoundary extends Component<
     if (!failed) return;
     this.recovery = {
       props: { load: failed.load, retry: this.retry },
-      onGone: () => this.setState({ gone: true }),
+      // Its message offers the reload for any other reason as well.
+      onNeedsReload: (needs) => this.setState({ gone: needs === true }),
     };
     addFailedPart(this.recovery, error);
   }

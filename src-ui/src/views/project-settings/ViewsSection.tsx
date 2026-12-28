@@ -215,12 +215,8 @@ export default function ViewsSection({
             load={loadAddViewMenu}
             componentProps={{ project, mode: 'apps-only', onClose: close }}
             pending={<SkeletonBlock count={1} label="Loading apps" />}
-            unavailable={(retry, gone) => (
-              <MissingPart
-                title="Couldn't open views"
-                gone={gone}
-                onRetry={retry}
-              />
+            unavailable={(action) => (
+              <MissingPart title="Couldn't open views" action={action} />
             )}
           />
         </AppViewPickerSurface>

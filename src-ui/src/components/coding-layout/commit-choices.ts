@@ -3,7 +3,6 @@ import type {
   GitReadLocation,
 } from '@kontourai/station-sdk';
 import { useCallback, useSyncExternalStore } from 'react';
-import { keepsUnsent } from '../../lib/startup-wait';
 
 /**
  * Which files the person ticked or unticked, for as long as the page is open.
@@ -17,7 +16,6 @@ const NONE: Choices = {};
 const choicesByFolder = new Map<string, Choices>();
 /** A message somebody began is for the folder it was written above. */
 const messageByFolder = new Map<string, string>();
-keepsUnsent(() => messageByFolder.size > 0);
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {

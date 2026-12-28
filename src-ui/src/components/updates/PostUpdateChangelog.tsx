@@ -36,13 +36,12 @@ export function PostUpdateChangelog({
           <SkeletonBlock count={1} label="Loading what’s new" />
         </Dialog>
       }
-      unavailable={(retry, gone) => (
+      unavailable={(action) => (
         <Dialog title={title} closeLabel="Close what’s new" onClose={onClose}>
           <MissingPart
             title="Couldn't load the changelog"
             retryLabel="Retry changelog"
-            gone={gone}
-            onRetry={retry}
+            action={action}
           />
         </Dialog>
       )}

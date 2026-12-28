@@ -361,7 +361,8 @@ Chat dock start below both rows. On a short phone screen, the dock can cover
 the notices while the keyboard is open to keep the composer visible.
 
 A page loaded from the anonymous fallback reloads on reconnect to obtain the
-current runtime bootstrap. Ordinary navigations always request fresh HTML.
+current runtime bootstrap. Once somebody has used it, it says **Online
+again** instead, with **Reload** beside it. Ordinary navigations always request fresh HTML.
 
 The web build also links a web app manifest, so a phone can install Station.
 Native shells and the dev server load the same document under a policy without

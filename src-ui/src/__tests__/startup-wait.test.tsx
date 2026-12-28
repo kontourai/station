@@ -49,12 +49,8 @@ const useUp = () =>
     'station-page-reloads',
     JSON.stringify({ count: 3, last: Date.now() }),
   );
-const type = (text: string) => {
-  const box = document.createElement('input');
-  document.body.append(box);
-  box.value = text;
-  box.dispatchEvent(new Event('input', { bubbles: true }));
-};
+const happens = (type: string) =>
+  document.body.dispatchEvent(new Event(type, { bubbles: true }));
 
 /** A file that arrives only once `state.up` is set. */
 function late(error: () => Error = lost) {
@@ -146,7 +142,7 @@ describe('a start that needs a new document', () => {
   });
 
   test.each([
-    ['typed text would be lost', () => type('my-station.example')],
+    ['somebody has used the page', () => happens('keydown')],
     ['its reloads are used up', () => useUp()],
   ])('hands a gone file on when %s', async (_why, before) => {
     before();
@@ -197,15 +193,18 @@ describe('a start that needs a new document', () => {
     const { load } = late(gone);
     const part = {
       props: { load: load as never, retry: vi.fn() },
-      onGone: vi.fn(),
+      onNeedsReload: vi.fn(),
     };
     boundary.addFailedPart(
       part,
       Object.assign(new Error('cut'), { lost: true }),
     );
     await pass(boundary.RECOVERY_WAITS_MS[0] + 100);
-    await vi.waitFor(() => expect(part.onGone).toHaveBeenCalled(), 20_000);
-    expect(part.onGone).toHaveBeenCalledTimes(1);
+    await vi.waitFor(
+      () => expect(part.onNeedsReload).toHaveBeenCalled(),
+      20_000,
+    );
+    expect(part.onNeedsReload.mock.calls).toEqual([[true]]);
     expect(part.props.retry).not.toHaveBeenCalled();
     expect(boundary.failedLazyBoundaries.size).toBe(0);
   });
@@ -219,17 +218,62 @@ describe('a start that needs a new document', () => {
       Object.assign(new Error('refused'), { lost: true, stuck: true });
     const { load } = late(stuck);
     const retry = vi.fn();
-    const part = { props: { load: load as never, retry }, onGone: vi.fn() };
-    if (touched)
-      document.body.dispatchEvent(new Event(touched, { bubbles: true }));
+    const part = {
+      props: { load: load as never, retry },
+      onNeedsReload: vi.fn(),
+    };
+    if (touched) happens(touched);
     boundary.addFailedPart(part, stuck());
     await pass(boundary.RECOVERY_WAITS_MS[0] + 100);
     // The recovery is loaded late itself, and no simulated clock hurries that.
     await vi.waitFor(() => expect(load).toHaveBeenCalled(), 20_000);
     await pass(100);
     expect(reload).toHaveBeenCalledTimes(touched ? 0 : 1);
-    // Its card stays, with the reload on it.
+    // Its card stays and gets the reload; the file is still asked for.
     expect(retry).not.toHaveBeenCalled();
+    expect(part.onNeedsReload.mock.calls).toEqual(touched ? [['stuck']] : []);
+    expect(boundary.failedLazyBoundaries.size).toBe(1);
     boundary.failedLazyBoundaries.clear();
+  });
+});
+
+describe('a page somebody has used', () => {
+  test.each([
+    ['a press or a touch', ['pointerdown', 'click']],
+    ['a key', ['keydown']],
+    ['a press by assistive technology, a click alone', ['click']],
+    ['dictated or filled in text', ['input']],
+    ['something pasted', ['paste']],
+    ['a file dropped from another window', ['drop']],
+    ['scrolling', ['wheel']],
+  ])('never reloads by itself after %s', async (_what, events) => {
+    events.forEach(happens);
+    expect(await start.reloadForStart(gone())).toBe('held');
+    // However long ago: nobody can tell what is still held.
+    await pass(24 * 60 * 60_000);
+    expect(await start.reloadForStart(gone())).toBe('held');
+    expect(online).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  test('is seen even where the app stops the event', async () => {
+    const box = document.body.appendChild(document.createElement('textarea'));
+    box.addEventListener('keydown', (event) => event.stopPropagation());
+    box.dispatchEvent(new Event('keydown', { bubbles: true }));
+    expect(await start.reloadForStart(gone())).toBe('held');
+  });
+
+  test('is not reloaded either when the use begins while the page is asked for', async () => {
+    let answer = (_: Response) => {};
+    online.mockReturnValue(
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const asked = start.reloadForStart(gone());
+    happens('pointerdown');
+    answer(new Response('page'));
+    expect(await asked).toBe('held');
+    expect(reload).not.toHaveBeenCalled();
   });
 });

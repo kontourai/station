@@ -1,9 +1,7 @@
 import {
   createContext,
   createElement,
-  lazy,
   type ReactNode,
-  Suspense,
   useContext,
   useMemo,
   useState,
@@ -14,6 +12,7 @@ import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags
 import type { SnoozeMap } from '../../utils/activity-snooze-store';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFacts, WorkFactsById } from '../../views/home/work-facts';
+import { latePart } from '../LazyBoundary';
 
 const EMPTY_SETTLED: Readonly<Record<string, string>> = Object.freeze({});
 export interface WorkState {
@@ -72,7 +71,8 @@ const inactive: WorkState = {
   scopeKey: null,
 };
 const WorkStateContext = createContext(inactive);
-const LiveWorkState = lazy(() => import('./LiveConversationWorkState'));
+// Without its file the app around it goes on; only settling and hiding wait.
+const LiveWorkState = latePart(() => import('./LiveConversationWorkState'));
 
 export function ConversationWorkStateProvider({
   children,
@@ -103,18 +103,14 @@ export function ConversationWorkStateProvider({
     children,
     activation &&
       scope &&
-      createElement(
-        Suspense,
-        { fallback: null },
-        createElement(LiveWorkState, {
-          key: activation,
-          activation,
-          scope,
-          namespace,
-          settlePreview: flags.has('settle-when-done'),
-          publish,
-        }),
-      ),
+      createElement(LiveWorkState, {
+        key: activation,
+        activation,
+        scope,
+        namespace,
+        settlePreview: flags.has('settle-when-done'),
+        publish,
+      }),
   );
 }
 export function useConversationWorkState(): WorkState {

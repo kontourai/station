@@ -54,6 +54,7 @@ beforeAll(async () => {
     import {createRoot} from 'react-dom/client';
     import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
     import {OfflineReadingBoundary} from '${ROOT}/src-ui/src/components/OfflineReadingBoundary';
+    import {ReloadQuestion} from '${ROOT}/src-ui/src/components/ReloadQuestion';
     import {WebOfflineShell} from '${ROOT}/src-ui/src/components/WebOfflineShell';
     import {Button} from '${ROOT}/src-ui/src/components/Button';
     import '${ROOT}/src-ui/src/index.css';
@@ -86,7 +87,7 @@ beforeAll(async () => {
         <Button style={{marginTop:'auto',alignSelf:'end'}}>Link chat</Button>
       </main>;
     }
-    function App(){return <><WebOfflineShell/><OfflineReadingBoundary><QueryClientProvider client={new QueryClient()}>
+    function App(){return <><WebOfflineShell/><ReloadQuestion/><OfflineReadingBoundary><QueryClientProvider client={new QueryClient()}>
       <Workspace/>
     </QueryClientProvider></OfflineReadingBoundary></>}
     createRoot(document.getElementById('root')).render(<ConnectionsProvider defaultUrl={location.origin}><Probe/><App/></ConnectionsProvider>);
@@ -265,6 +266,13 @@ const hitTarget = (button: Element) => {
   );
 };
 
+/** A reload that somebody presses is always asked about. */
+const agreeToReload = (page: Page) =>
+  page
+    .getByRole('alertdialog', { name: 'Reload Station?' })
+    .getByRole('button', { name: 'Reload', exact: true })
+    .click();
+
 /** Install a new build's worker behind an open page. */
 async function offerUpdate(page: Page) {
   await page.goto(origin);
@@ -326,6 +334,7 @@ test('a real worker update and offline-reading action coexist and reload the new
     await context.setOffline(false);
     await read.waitFor({ state: 'hidden' });
     await reload.click();
+    await agreeToReload(page);
     await page.waitForFunction(
       () => document.documentElement.dataset.fixtureBuild === 'updated',
     );
@@ -436,6 +445,7 @@ test('an open dock on a phone turned sideways keeps both notices usable and give
     await context.setOffline(false);
     await read.waitFor({ state: 'hidden' });
     await reload.click();
+    await agreeToReload(page);
     await page.waitForFunction(
       () =>
         document.documentElement.dataset.fixtureBuild === 'updated' &&
@@ -1019,6 +1029,7 @@ test.each(['disconnect', 'unavailable'] as const)(
       await page.getByText('Route offline copy', { exact: true }).waitFor();
       navigationFailure = undefined;
       await page.getByRole('button', { name: 'Reconnect' }).click();
+      await agreeToReload(page);
       await page.getByRole('heading', { name: 'Live app' }).waitFor();
       expect(
         await page.getByText('Route offline copy', { exact: true }).count(),

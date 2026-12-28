@@ -71,7 +71,12 @@ describe('the pieces of a late part', () => {
     {
       keepsFailedLinks = false,
       entry = 'same',
-    }: { keepsFailedLinks?: boolean; entry?: Entry } = {},
+      knowsModulePreload = true,
+    }: {
+      keepsFailedLinks?: boolean;
+      entry?: Entry;
+      knowsModulePreload?: boolean;
+    } = {},
   ) {
     vi.useFakeTimers();
     const asked: string[] = [];
@@ -85,6 +90,7 @@ describe('the pieces of a late part', () => {
     interface Node {
       href?: string;
       rel?: string;
+      relList?: { supports(rel: string): boolean };
       onload?: (() => void) | null;
       onerror?: (() => void) | null;
       remove(): void;
@@ -92,6 +98,9 @@ describe('the pieces of a late part', () => {
     }
     const head: Node[] = [];
     const node = (): Node => ({
+      relList: {
+        supports: (rel) => rel !== 'modulepreload' || knowsModulePreload,
+      },
       remove() {
         head.splice(head.indexOf(this), 1);
       },
@@ -102,6 +111,8 @@ describe('the pieces of a late part', () => {
     });
     const request = (link: Node) => {
       if (!link.href || !link.rel) return;
+      // Safari before 17: nobody asks, and nobody answers.
+      if (link.rel === 'modulepreload' && !knowsModulePreload) return;
       const refused = keepsFailedLinks && failed.delete(link.href);
       const answer = refused ? 'cut' : next(link.rel, link.href);
       if (answer === 'none') return;
@@ -360,6 +371,18 @@ describe('the pieces of a late part', () => {
     const { asked, pieces } = parts(['cut', 'ok'], { keepsFailedLinks: true });
     await expect(pieces.piece(url)).resolves.toBeUndefined();
     expect(asked).toEqual(['preload', 'fetch', 'modulepreload']);
+  });
+
+  it('does not wait for a request that the browser does not know', async () => {
+    const { asked, pieces } = parts(['cut', 'ok'], {
+      keepsFailedLinks: true,
+      knowsModulePreload: false,
+    });
+    const here = vi.fn();
+    void pieces.piece(url).then(here);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(here).toHaveBeenCalled();
+    expect(asked).toEqual(['preload', 'fetch']);
   });
 
   it('never goes on without a stylesheet', async () => {

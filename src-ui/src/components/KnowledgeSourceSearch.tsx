@@ -194,14 +194,8 @@ function WorkspaceSearch({
             onClose: close,
           }}
           pending={frame(<SkeletonBlock count={1} label="Opening search" />)}
-          unavailable={(retry, gone) =>
-            frame(
-              <MissingPart
-                title="Search unavailable"
-                gone={gone}
-                onRetry={retry}
-              />,
-            )
+          unavailable={(action) =>
+            frame(<MissingPart title="Search unavailable" action={action} />)
           }
         />
       )}

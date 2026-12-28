@@ -136,6 +136,56 @@ describe('a part inside something people are using', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
+  test('offers the reload when the browser keeps refusing the file, and goes on asking', async () => {
+    let up = false;
+    const load = vi.fn(async () => {
+      if (!up)
+        throw Object.assign(new TypeError('Failed to fetch'), {
+          lost: true,
+          stuck: true,
+        });
+      return {
+        default: ({ name }: MenuProps) => <div role="menu">{name}</div>,
+      };
+    });
+    const Menu = latePart(load, itsWindow);
+    // Somebody opened it, so Station does not reload by itself.
+    fireEvent.pointerDown(document.body);
+    render(<Menu name="Models" onClose={() => {}} />);
+    expect(
+      await screen.findByText("Couldn't load this. A reload brings it back."),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reload Station' })).toBeTruthy();
+    await wait(RECOVERY_WAITS_MS[0] + 100);
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2), 20_000);
+    expect(screen.getByRole('button', { name: 'Reload Station' })).toBeTruthy();
+    up = true;
+    await wait(RECOVERY_WAITS_MS[1] + 100);
+    expect(await screen.findByRole('menu')).toBeTruthy();
+  });
+
+  test('gets the reload when the file turns out to be refused only later', async () => {
+    let stuck = false;
+    const load = vi.fn(
+      async (): Promise<{ default: (props: MenuProps) => null }> => {
+        throw Object.assign(new TypeError('Failed to fetch'), {
+          lost: true,
+          stuck,
+        });
+      },
+    );
+    const Menu = latePart(load, itsWindow);
+    fireEvent.pointerDown(document.body);
+    const view = render(<Menu name="Models" onClose={() => {}} />);
+    await screen.findByText("Couldn't load this. Trying again.");
+    stuck = true;
+    await wait(RECOVERY_WAITS_MS[0] + 100);
+    expect(
+      await screen.findByRole('button', { name: 'Reload Station' }),
+    ).toBeTruthy();
+    view.unmount();
+  });
+
   test('waits a moment before a window that only says it is loading', async () => {
     const Menu = latePart<(props: MenuProps) => null>(
       () => new Promise(() => {}),

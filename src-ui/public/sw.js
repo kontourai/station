@@ -10,19 +10,61 @@ const OFFLINE_BUILD = /* STATION_OFFLINE_BUILD */ null;
 const SHELL_CACHE = `station-shell-${OFFLINE_BUILD?.version}`;
 const IMMUTABLE_ASSET = OFFLINE_BUILD && new RegExp(OFFLINE_BUILD.immutable);
 
-async function anonymousResponse(url, signal) {
+// How long a download may stand still. A page without its first script has no
+// code that could notice, so it has to end in an error here.
+const STILL_MS = 30_000;
+
+/**
+ * The one way this worker downloads a file. From the question to the last byte
+ * a download that stands still is ended, whoever reads it and whatever it
+ * answers. `whole` is a complete copy, or rejects; `stop` ends the download for
+ * whoever throws its answer away.
+ */
+async function download(request, options, given) {
+  const end = new AbortController();
+  const stop = () => end.abort();
+  let still;
+  const moved = () => {
+    clearTimeout(still);
+    still = setTimeout(stop, STILL_MS);
+  };
+  given?.addEventListener('abort', stop);
+  if (given?.aborted) stop();
+  moved();
+  try {
+    const response = await fetch(request, { ...options, signal: end.signal });
+    moved();
+    // Read beside the answer: a page that reads slowly is no standstill.
+    const whole = wholeBody(response.clone(), moved).finally(() =>
+      clearTimeout(still),
+    );
+    whole.catch(() => {});
+    return { response, whole, stop };
+  } catch (error) {
+    clearTimeout(still);
+    throw error;
+  }
+}
+
+/** One of this build's own files, without cookies or bearer headers. */
+async function anonymousDownload(url, given) {
   const asset = IMMUTABLE_ASSET.test(
     new URL(url, self.location.origin).pathname.slice(1),
   );
-  const response = await fetch(url, {
-    credentials: 'omit',
-    cache: asset ? 'default' : 'no-cache',
-    redirect: 'error',
-    signal,
-  });
-  if (response.type === 'opaque' || !isWhole(response, asset))
+  const file = await download(
+    url,
+    {
+      credentials: 'omit',
+      cache: asset ? 'default' : 'no-cache',
+      redirect: 'error',
+    },
+    given,
+  );
+  if (file.response.type === 'opaque' || !isWhole(file.response, asset)) {
+    file.stop();
     throw new Error('Offline shell unavailable');
-  return response;
+  }
+  return file;
 }
 
 /**
@@ -44,7 +86,7 @@ self.addEventListener('install', (event) => {
         // Each stored response is fetched without cookies, bearer headers or a query.
         await Promise.all(
           OFFLINE_BUILD.precache.map(async (url) => {
-            const response = await anonymousResponse(url);
+            const response = await (await anonymousDownload(url)).whole;
             if (url === '/offline-shell.json') {
               const headers = new Headers({
                 'Content-Type': 'text/html; charset=utf-8',
@@ -87,7 +129,7 @@ async function warmWorkspace() {
     await Promise.allSettled(
       urls.slice(i, i + 4).map(async (url) => {
         if (!(await cache.match(url)))
-          await cache.put(url, await anonymousResponse(url));
+          await cache.put(url, await (await anonymousDownload(url)).whole);
       }),
     );
   }
@@ -138,18 +180,26 @@ const firstFound = (readings) =>
       });
   });
 
-/** An answer with all of its file; a body that breaks off rejects. */
-async function wholeBody(response) {
+/**
+ * An answer with all of its file; a body that breaks off rejects. `moved`, if
+ * given, hears of every piece.
+ */
+async function wholeBody(response, moved) {
+  if (response.type === 'error') return response;
+  const pieces = [];
+  const reader = response.body?.getReader();
+  for (;;) {
+    const { done, value } = (await reader?.read()) ?? { done: true };
+    if (done) break;
+    moved?.();
+    pieces.push(value);
+  }
   const headers = new Headers(response.headers);
   // The body is unpacked by now.
   headers.delete('content-encoding');
   headers.delete('content-length');
   const { status, statusText } = response;
-  return new Response(await response.arrayBuffer(), {
-    status,
-    statusText,
-    headers,
-  });
+  return new Response(new Blob(pieces), { status, statusText, headers });
 }
 
 /** One of this build's own files. */
@@ -166,30 +216,44 @@ async function serveAsset(event, url) {
   // whichever has the whole file first answers, and the other one is let go.
   const stop = new AbortController();
   const network = fromNetwork(event, url, reading, stop.signal)
-    .then(wholeBody)
-    .catch(() => within(reading, LAST_WAIT_MS));
+    .then((response) => wholeBody(response))
+    // It always ends in an answer: storage that hangs never gives one.
+    .catch(
+      async () => (await within(reading, LAST_WAIT_MS)) ?? Response.error(),
+    );
   event.waitUntil(network);
   const first = await firstFound([reading, network]);
   stop.abort();
-  return first ?? Response.error();
+  return first;
 }
 
 /**
- * Always answers, if only with a failure. Saving a copy is a favour for later:
- * it runs beside the answer, and one that is refused or never ends costs nobody
- * the page.
+ * Always answers, if only with a failure. A save that is refused or never ends
+ * costs nobody the page.
  */
-async function fromNetwork(event, url, reading, signal) {
-  let response;
+async function fromNetwork(event, url, reading, given) {
+  // Keeps the worker awake until the file has ended.
+  const beside = ({ whole }, save) =>
+    event.waitUntil(whole.then(save).catch(() => {}));
   try {
-    response = await anonymousResponse(url.href, signal);
+    const first = await anonymousDownload(url.href, given);
+    beside(first, async (whole) =>
+      (await caches.open(SHELL_CACHE)).put(url.pathname, whole),
+    );
+    return first.response;
   } catch {
     // Asked once more, as the page itself would have.
-    const second = await fetch(event.request, { signal }).catch(
+    const second = await download(event.request, {}, given).catch(
       () => undefined,
     );
-    if (second && isWhole(second, IMMUTABLE_ASSET.test(url.pathname.slice(1))))
-      return second;
+    const answer = second?.response;
+    if (
+      answer &&
+      isWhole(answer, IMMUTABLE_ASSET.test(url.pathname.slice(1)))
+    ) {
+      beside(second);
+      return answer;
+    }
     // Anything else is no better than no answer: a slow copy beats it.
     // The first reading goes on, and a new one runs beside it: the first may
     // hang, and another tab may have saved the file since.
@@ -197,18 +261,14 @@ async function fromNetwork(event, url, reading, signal) {
       firstFound([reading, savedCopy(url.pathname)]),
       LAST_WAIT_MS,
     );
-    if (late) return late;
     // The page may read why, but never run a piece of a file.
-    return second && second.status !== 206 ? second : Response.error();
+    if (late || !answer || answer.status === 206) {
+      second?.stop();
+      return late ?? Response.error();
+    }
+    beside(second);
+    return answer;
   }
-  const copy = response.clone();
-  event.waitUntil(
-    (async () =>
-      (await caches.open(SHELL_CACHE)).put(url.pathname, copy))().catch(
-      () => {},
-    ),
-  );
-  return response;
 }
 
 self.addEventListener('fetch', (event) => {

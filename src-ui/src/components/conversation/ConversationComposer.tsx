@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { reloadStation, STATION_UPDATED } from '../../lib/reload-station';
+import { STATION_UPDATED } from '../../lib/reload-station';
 import { Button } from '../Button';
 import type { ChatInputArea } from '../chat/ChatInputArea';
 import { LazyBoundary } from '../LazyBoundary';
@@ -51,19 +51,27 @@ export function ConversationComposer(
           </div>
         </div>
       }
-      unavailable={(retry, gone) => (
+      unavailable={(action) => (
         <div className="chat-input">
-          {gone ? (
+          {action.needs ? (
             <ErrorState
-              title={STATION_UPDATED}
-              description="Your text is kept."
-              action={<Button onClick={reloadStation}>Reload Station</Button>}
+              title={
+                action.needs === 'stuck'
+                  ? "Couldn't load the composer"
+                  : STATION_UPDATED
+              }
+              description={
+                action.needs === 'stuck'
+                  ? 'Your text is kept. Reload to go on writing.'
+                  : 'Your text is kept.'
+              }
+              action={<Button onClick={action.onClick}>{action.label}</Button>}
             />
           ) : (
             <ErrorState
               title="Couldn't load the composer"
               description="Your text and files are kept. Retry to go on writing."
-              action={<Button onClick={retry}>Retry composer</Button>}
+              action={<Button onClick={action.onClick}>Retry composer</Button>}
             />
           )}
           {pendingControls}

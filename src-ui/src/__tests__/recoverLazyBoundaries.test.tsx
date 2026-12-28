@@ -310,7 +310,7 @@ describe('parts that nobody announces are back', () => {
     expect(load).not.toHaveBeenCalled();
   });
 
-  test('parts that can only offer Retry: one notice for the page brings the reload', async () => {
+  test('one notice for the page says that Station was updated, however many parts are gone', async () => {
     let updated = false;
     const load = vi.fn(async (): Promise<Module> => {
       throw Object.assign(new TypeError('Failed to fetch'), {
@@ -321,9 +321,9 @@ describe('parts that nobody announces are back', () => {
       <LazyBoundary
         load={from}
         componentProps={{}}
-        unavailable={(retry) => (
-          <button type="button" onClick={retry}>
-            Retry search
+        unavailable={(action) => (
+          <button type="button" onClick={action.onClick}>
+            {action.label} search
           </button>
         )}
       />
@@ -340,10 +340,7 @@ describe('parts that nobody announces are back', () => {
     updated = true;
     await pass(60_000);
     expect(offered()).toHaveLength(1);
-    // Pressed all the same: still the one notice, not one for each press.
-    fireEvent.click(screen.getAllByText('Retry search')[0]!);
-    await pass(50);
-    expect(offered()).toHaveLength(1);
+    expect(screen.getAllByText('Reload Station search')).toHaveLength(2);
     const reload = vi.fn();
     vi.stubGlobal('location', { ...window.location, reload });
     offered()[0]?.actions?.[0]?.onClick();

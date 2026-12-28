@@ -96,15 +96,9 @@ export function CommandPaletteHost() {
       pending={
         request && frame(<SkeletonBlock count={1} label="Opening search" />)
       }
-      unavailable={(retry, gone) =>
+      unavailable={(action) =>
         request &&
-        frame(
-          <MissingPart
-            title="Couldn't load search"
-            gone={gone}
-            onRetry={retry}
-          />,
-        )
+        frame(<MissingPart title="Couldn't load search" action={action} />)
       }
     />
   );

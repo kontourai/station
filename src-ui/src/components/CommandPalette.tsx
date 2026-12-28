@@ -165,14 +165,13 @@ export function WorkspaceSearchBoundary({
       load={load}
       componentProps={props}
       pending={frame(<SkeletonBlock count={1} label="Opening search" />)}
-      unavailable={(retry, gone) =>
+      unavailable={(action) =>
         frame(
           <MissingPart
             title="Search unavailable"
             description="Couldn't load search."
             retryLabel="Retry search"
-            gone={gone}
-            onRetry={retry}
+            action={action}
           />,
         )
       }

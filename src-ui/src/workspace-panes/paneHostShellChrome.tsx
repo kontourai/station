@@ -18,7 +18,6 @@ import { createPortal } from 'react-dom';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { reloadStation } from '../lib/reload-station';
 
 const loadPrompt = () => import('../components/modals/PromptModal');
 
@@ -300,15 +299,15 @@ export function usePanePromptChrome(
               onConfirm: (value) => settle(promptRequest.id, value),
               onCancel: () => settle(promptRequest.id, null),
             }}
-            unavailable={(retry, gone) => (
+            unavailable={(action) => (
               <ConfirmModal
                 isOpen
                 title={promptRequest.title}
                 message="Couldn't load the prompt."
                 requester={requester}
                 returnFocusTarget={promptRequest.origin}
-                confirmLabel={gone ? 'Reload Station' : 'Retry'}
-                onConfirm={gone ? reloadStation : retry}
+                confirmLabel={action.label}
+                onConfirm={action.onClick}
                 onCancel={() => settle(promptRequest.id, null)}
               />
             )}

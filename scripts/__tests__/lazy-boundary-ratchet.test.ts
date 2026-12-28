@@ -4,6 +4,7 @@ import {
   countBareMounts,
   countPlainLazy,
   countUnansweredQuietParts,
+  listScannedFiles,
   sum,
 } from '../lazy-boundary-ratchet.mjs';
 
@@ -54,6 +55,12 @@ describe('late parts that do not come back by themselves', () => {
       plain('lazy(() => load())', 'src-ui/src/components/LazyBoundary.tsx'),
     ).toBe(0);
   });
+});
+
+test('reads the files without markup as well', () => {
+  expect(listScannedFiles()).toContain(
+    'src-ui/src/components/chat-dock/useConversationWorkState.ts',
+  );
 });
 
 describe('a part that shows nothing while it loads', () => {

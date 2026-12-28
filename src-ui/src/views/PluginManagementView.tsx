@@ -383,18 +383,14 @@ export function PluginManagementView() {
               <SkeletonBlock count={1} label="Loading projects" />
             </AppViewPickerSurface>
           }
-          unavailable={(retry, gone) => (
+          unavailable={(action) => (
             <AppViewPickerSurface
               title="Add to a project"
               closeLabel="Close projects"
               anchorRef={pickerAnchor}
               onClose={closePicker}
             >
-              <MissingPart
-                title="Couldn't open projects"
-                gone={gone}
-                onRetry={retry}
-              />
+              <MissingPart title="Couldn't open projects" action={action} />
             </AppViewPickerSurface>
           )}
         />

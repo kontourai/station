@@ -128,12 +128,8 @@ function OperatorProjectFrame(props: ProjectFrameProps) {
                   }),
               }}
               pending={<SkeletonBlock count={2} label="Loading views" />}
-              unavailable={(retry, gone) => (
-                <MissingPart
-                  title="Couldn't open views"
-                  gone={gone}
-                  onRetry={retry}
-                />
+              unavailable={(action) => (
+                <MissingPart title="Couldn't open views" action={action} />
               )}
             />
           </AppViewPickerSurface>

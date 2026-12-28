@@ -58,13 +58,9 @@ export function ProjectSearch({
               <SkeletonBlock label="Opening search" />
             </Dialog>
           }
-          unavailable={(retry, gone) => (
+          unavailable={(action) => (
             <Dialog {...dialog}>
-              <MissingPart
-                title="Search unavailable"
-                gone={gone}
-                onRetry={retry}
-              />
+              <MissingPart title="Search unavailable" action={action} />
             </Dialog>
           )}
         />

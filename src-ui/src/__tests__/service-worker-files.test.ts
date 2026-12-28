@@ -19,7 +19,7 @@ const SOURCE = readFileSync(
   JSON.stringify({
     version: 'test',
     precache: ['/offline-shell.json'],
-    warm: [],
+    warm: ['/assets/ahead-1-12345678.js', '/assets/ahead-2-12345678.js'],
     immutable: '^assets/',
     csp: '',
   }),
@@ -67,6 +67,8 @@ function worker({
   runInNewContext(SOURCE, {
     self: {
       location: { origin: ORIGIN },
+      navigator: {},
+      skipWaiting: async () => {},
       addEventListener: (type: string, handler: (event: unknown) => void) =>
         handlers.set(type, handler),
     },
@@ -74,6 +76,7 @@ function worker({
     URL,
     Response,
     Headers,
+    Blob,
     fetch,
     console,
     setTimeout,
@@ -102,7 +105,22 @@ function worker({
       beside,
     };
   }
-  return { ask, fetch, store };
+  /** What the browser waits for while the worker installs or fetches ahead. */
+  const waitedFor = (type: string, event: object = {}) => {
+    const work: Promise<unknown>[] = [];
+    handlers.get(type)!({
+      ...event,
+      waitUntil: (promise: Promise<unknown>) => work.push(promise),
+    });
+    return Promise.all(work);
+  };
+  return {
+    ask,
+    fetch,
+    store,
+    install: () => waitedFor('install'),
+    warm: () => waitedFor('message', { data: 'station:warm-workspace' }),
+  };
 }
 
 describe('the web worker and this build’s files', () => {
@@ -177,7 +195,11 @@ describe('the web worker and this build’s files', () => {
 
   /** Headers at once, then half of the file; the rest breaks off or never comes. */
   const half =
-    (breaksOff: boolean, signals: (AbortSignal | undefined)[] = []) =>
+    (
+      breaksOff: boolean,
+      signals: (AbortSignal | undefined)[] = [],
+      status = 200,
+    ) =>
     async (_request?: unknown, init?: { signal?: AbortSignal }) => {
       signals.push(init?.signal);
       return new Response(
@@ -185,8 +207,13 @@ describe('the web worker and this build’s files', () => {
           start(controller) {
             controller.enqueue(new TextEncoder().encode('half a fi'));
             if (breaksOff) controller.error(new TypeError('cut'));
+            // As a browser does with a request that is given up.
+            init?.signal?.addEventListener('abort', () =>
+              controller.error(new Error('given up')),
+            );
           },
         }),
+        { status },
       );
     };
 
@@ -218,6 +245,138 @@ describe('the web worker and this build’s files', () => {
     const { response } = ask(FILE);
     await vi.advanceTimersByTimeAsync(10_000);
     expect((await response).type).toBe('error');
+  });
+
+  test.each([
+    ['breaks off', true, 6_100],
+    ['never sends the rest', false, 41_100],
+  ])(
+    'storage that hangs and a network that %s end in a failure, not in a wait for ever',
+    async (_what, breaksOff, limit) => {
+      const { ask } = worker({ match: never, network: [half(breaksOff)] });
+      const answered = vi.fn();
+      void ask(FILE).response.then(({ type }) => answered(type));
+      await vi.advanceTimersByTimeAsync(limit);
+      expect(answered).toHaveBeenCalledWith('error');
+    },
+  );
+
+  /** As a browser does: a request that is given up rejects. */
+  const silent = async (_request?: unknown, init?: { signal?: AbortSignal }) =>
+    new Promise((_, reject) =>
+      init?.signal?.addEventListener('abort', () =>
+        reject(new Error('given up')),
+      ),
+    );
+
+  test('with nothing saved, a network that never answers ends in a failure', async () => {
+    const { ask, fetch } = worker({ network: [silent, silent] });
+    const answered = vi.fn();
+    void ask(FILE).response.then(({ type }) => answered(type));
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    // The second try has a time of its own.
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(answered).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(6_100);
+    expect(answered).toHaveBeenCalledWith('error');
+  });
+
+  test.each([
+    ['the first try', () => [half(false)]],
+    ['the second try', () => [broken, half(false)]],
+  ])(
+    'a file that stops halfway in %s breaks off for the page, and is not kept',
+    async (_which, network) => {
+      const { ask, store } = worker({ network: network() });
+      const { text, beside } = ask(FILE);
+      const ended = vi.fn();
+      void text.catch(ended);
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(ended).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1_100);
+      expect(ended).toHaveBeenCalledTimes(1);
+      await Promise.all(beside);
+      expect(store.size).toBe(0);
+    },
+  );
+
+  test('a refusal that stops halfway ends as well, with storage that hangs', async () => {
+    const { ask } = worker({
+      match: never,
+      network: [broken, half(false, [], 503)],
+    });
+    const answered = vi.fn();
+    void ask(FILE).response.then(({ type }) => answered(type));
+    await vi.advanceTimersByTimeAsync(41_100);
+    expect(answered).toHaveBeenCalledWith('error');
+  });
+
+  test('an answer that is thrown away is not downloaded to its end', async () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    let looks = 0;
+    const { ask } = worker({
+      // Another tab saves the file while this one is refused.
+      match: async () => (looks++ ? new Response('saved') : undefined),
+      network: [half(false, signals, 503), half(false, signals, 503)],
+    });
+    const { text } = ask(FILE);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await text).toBe('saved');
+    expect(signals.map((signal) => signal?.aborted)).toEqual([true, true]);
+  });
+
+  test.each([
+    ['never answers', () => silent],
+    ['stops halfway', () => half(false)],
+  ])(
+    'installing ends when the network %s, so that it can be tried again',
+    async (_how, network) => {
+      const { install } = worker({ network: [network()] });
+      const ended = vi.fn();
+      void install().catch(ended);
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(ended).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test('fetching ahead goes on past a file that stands still', async () => {
+    const { warm, store } = worker({ network: [half(false), 'fresh'] });
+    const ended = vi.fn();
+    void warm().then(ended);
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(ended).toHaveBeenCalledTimes(1);
+    expect([...store.keys()]).toEqual(['/assets/ahead-2-12345678.js']);
+  });
+
+  test('a slow file that keeps moving is waited for, however long it takes', async () => {
+    const pieces = ['one ', 'two ', 'three ', 'four'];
+    const slow = async (_request?: unknown, init?: { signal?: AbortSignal }) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            init?.signal?.addEventListener('abort', () =>
+              controller.error(new Error('given up')),
+            );
+            pieces.forEach((piece, at) => {
+              setTimeout(
+                () => {
+                  controller.enqueue(new TextEncoder().encode(piece));
+                  if (at === pieces.length - 1) controller.close();
+                },
+                (at + 1) * 25_000,
+              );
+            });
+          },
+        }),
+      );
+    const { ask, store } = worker({ network: [slow] });
+    const { text, beside } = ask(FILE);
+    await vi.advanceTimersByTimeAsync(101_000);
+    expect(await text).toBe(pieces.join(''));
+    await Promise.all(beside);
+    expect(store.get(FILE)).toBe(pieces.join(''));
   });
 
   test('the network answers while storage hangs, and its file is saved', async () => {

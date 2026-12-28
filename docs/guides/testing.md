@@ -2911,8 +2911,8 @@ the work:
   ([routeLazy](../../src-ui/src/app-shell/route-lazy.ts)) recovers the same way.
 - A start cannot go on without its first files, the shell, Home and Chat.
   `untilHere` waits for them with one sentence on the start screen. For a file
-  that is `refused`, or when the reloads below are used up or would lose
-  something, the start screen offers **Reload Station** instead. `lookAgain` goes on behind it: after 5, 10,
+  that is `refused`, or when the reloads below are used up or somebody has used the
+  page, the start screen offers **Reload Station** instead. `lookAgain` goes on behind it: after 5, 10,
   then every 30 seconds, not while the window is hidden, and it opens Station by
   itself. If not even
   the entry file arrives, a few lines in the page itself do that
@@ -2926,17 +2926,28 @@ Station reloads the page only where nothing else helps (`gone`, `stuck`). One
 module decides about every such reload, for the app and for the few lines that
 watch the entry file
 ([page-reload.ts](../../packages/shared/src/page-reload.ts)): only once the page
-itself can be fetched, never while typed text or a chosen file would be lost, and
-three times in a run. After that it takes ten minutes, or the network or the
-person coming back, for one more. A running app is reloaded only for `stuck`, and
-not once somebody has pressed anything in it. Where it isn't reloaded, the message offers
-**Reload Station**, which asks first when something would be lost. The first part
+itself can be fetched, and three times in a run. After that it takes ten minutes,
+or the network or the person coming back, for one more.
+
+Station never reloads a page by itself once somebody has used it: pressed,
+touched, typed, pasted, dropped or scrolled anything, or handed something over
+from another app (`pageIsUsed` in
+[startup-wait.ts](../../src-ui/src/lib/startup-wait.ts)). That lasts until the
+page is left, so no part has to say what it holds. A running app nobody has used
+is reloaded only for `stuck`. Everywhere else the message offers
+**Reload Station**, which always asks first; a `stuck` part is still asked for
+beside it. The first part
 found `gone` also says so once for the whole page (`offerReload` in
-[reload-station.ts](../../src-ui/src/lib/reload-station.ts)), because many parts
-can only offer **Retry**, which no longer helps. That notice lies behind an open
+[reload-station.ts](../../src-ui/src/lib/reload-station.ts)), because some parts
+show nothing while they are missing. That notice lies behind an open
 window, so a part whose failure stands in a window of its own uses
 `MissingPart`. Reload a page for a missing part
 with that file's `reloadStation`, never with `window.location.reload()`.
+
+A place that writes its own message gets one finished `action` from
+`LazyBoundary` (`unavailable`): **Retry**, or **Reload Station** where only that
+helps. Use its `label` and `onClick` for the button. `again` asks for the file
+without a word, and is only for a press on something else.
 
 While Station cannot be reached, a part nobody answered for shows one quiet
 line, "Comes back with Station.", instead of **Retry** and **Reload Station**,
