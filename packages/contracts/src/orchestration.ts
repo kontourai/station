@@ -952,6 +952,11 @@ export interface OrchestrationDelegationContext {
    * `environmentId`, never by a local `respondToRequest`.
    */
   peerPendingRequest?: OrchestrationPeerPendingRequest;
+  /**
+   * On a delegator-side peer record: the paired Station didn't answer the last
+   * reads of this task, so its state is the last known.
+   */
+  statusUnavailable?: true;
 }
 
 /** See `OrchestrationDelegationContext.peerPendingRequest`. */
