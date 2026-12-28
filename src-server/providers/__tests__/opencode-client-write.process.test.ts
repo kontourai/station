@@ -9,8 +9,7 @@
  * drives the real `AcpAdapter` against the real `opencode` binary with a
  * local OpenAI-compatible model that answers with one scripted `apply_patch`
  * call, with fresh HOME/XDG directories and Station's working directory
- * moved to an empty one, under Auto. Hosts without an OpenCode 1.x
- * `opencode` skip loudly.
+ * moved to an empty one, under Auto. Skips without STATION_TEST_OPENCODE_1_BINARY.
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -25,14 +24,17 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { ACPConnectionConfig } from '@kontourai/station-contracts/acp';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import {
+  realOpenCode1,
+  warnSkipped,
+} from '../../__test-utils__/real-engine-program.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import type { CanonicalRuntimeEvent } from '../adapter-shape.js';
 import { AcpAdapter } from '../adapters/acp-adapter.js';
-import { realOpenCode1, warnSkipped } from './opencode-real-binary.js';
 
 // OpenCode 1.x only: 2.x has neither the ACP launch overlay nor `debug
 // agent` this probe relies on (its native transport has its own process
-// test), so a 2.x on PATH skips it, loudly, as a missing binary does.
+// test). A configured 2.x fails the version check.
 const real = await realOpenCode1();
 warnSkipped('#3957', real);
 const opencodeBinary = real.binary;

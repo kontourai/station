@@ -56,6 +56,8 @@ export interface TaskResumeRouteDeps {
    * person, not an agent, with a current principal; otherwise undefined.
    */
   inPersonPrincipal(request: Request): string | undefined;
+  /** Their paired device, for the Task's history. */
+  cameFrom?(request: Request): string | undefined;
   /** Current Task read + execution + dispatch-route authority. Synchronous. */
   authorizeTask(
     request: Request,
@@ -217,8 +219,13 @@ export function createTaskResumeRoutes(deps: TaskResumeRouteDeps) {
     const request = body as TaskResumeRequest;
     try {
       const clientOrigin = deps.clientOrigin(c.req.raw);
+      const cameFrom = deps.cameFrom?.(c.req.raw);
       const data = await deps.service
-        .by({ kind: 'person', person: { id: principalId } })
+        .by({
+          kind: 'person',
+          person: { id: principalId },
+          ...(cameFrom ? { cameFrom } : {}),
+        })
         .resumeTask({
           taskId: c.req.param('taskId'),
           request,

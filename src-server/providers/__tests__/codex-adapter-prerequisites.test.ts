@@ -53,7 +53,7 @@ describe('codex connection readiness auth state', () => {
           route: {
             connectionId: 'proxy-connection',
             label: 'CLI Proxy',
-            endpoint: 'https://bmedia.example:8317',
+            endpoint: 'https://studio.example:8317',
           },
         }),
         findBinary: () => '/usr/bin/codex',

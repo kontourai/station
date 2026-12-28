@@ -81,7 +81,7 @@ export function useChatStatusPill({
   catchingUp?: boolean;
   streamStatus: ChatStreamStatus | undefined;
   turnLive: boolean;
-  stopping?: boolean;
+  stopping?: ChatStatusInput['stopping'];
   enabled: boolean;
   windowRequests?: readonly (RevealApprovalDetail & {
     requestKind?: 'input' | 'approval';

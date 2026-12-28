@@ -2379,6 +2379,65 @@ describe('archive installs with a Station user service (#2675 slice C)', {
     );
 
     it.each([
+      ['this data folder', true],
+      ['no data folder that it tells', false],
+    ])(
+      'claims no other data folder when the launcher runs with %s',
+      (_name, tells) => {
+        const { harness, installRoot, firstVersion } = launcherElsewhere(
+          'station-launcher-unlisted-',
+          0,
+        );
+        const child = spawn(
+          process.execPath,
+          [
+            '-e',
+            'setInterval(() => {}, 1000)',
+            '--',
+            ...(tells
+              ? [
+                  'service',
+                  'run',
+                  '--instance=stable',
+                  `--base=${harness.stationHome}`,
+                  '--port=43141',
+                ]
+              : []),
+          ],
+          { stdio: 'ignore', windowsHide: true },
+        );
+        processes.push(child);
+        writeFileSync(
+          join(installRoot, 'runtime', 'service-state.lock'),
+          JSON.stringify({ pid: child.pid }),
+        );
+        for (const [result, nothing, helps] of [
+          [
+            upgradeTo(harness),
+            'Nothing was changed',
+            'choose Check for server updates in Settings > Advanced > System',
+          ],
+          [
+            runArchiveInstaller(harness, '', ['uninstall']),
+            'Nothing was removed',
+            'service uninstall --instance=<name> --base=<its data folder>',
+          ],
+        ] as const) {
+          expect(result.status).toBe(1);
+          expect(result.stderr).toMatch(
+            new RegExp(
+              `another Station launcher runs from this installation, and no service in .+ belongs to it\\. ${nothing}\\. Stop it and try again\\.`,
+            ),
+          );
+          expect(result.stderr).toContain(helps);
+          expect(result.stderr).not.toContain('with another data folder than');
+        }
+        expect(cliCalls(harness)).toEqual([]);
+        expect(readlinkSync(join(installRoot, 'current'))).toBe(firstVersion);
+      },
+    );
+
+    it.each([
       ['empty', ''],
       ['cut off', '{"pid":'],
       ['without a process', '{"pid":0}'],

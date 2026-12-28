@@ -13,22 +13,25 @@ import type { BackgroundTaskEntry } from '../../contexts/background-tasks-store'
 import { markdownPreviewLine } from '../../utils/markdownPreviewLine';
 import { sessionFailureText } from '../../utils/sessionFailure';
 import { latestReplyText } from './chatRollup';
+import { DelegateKeptWork } from './DelegateKeptWork';
 
 /**
- * What a delegate brought back, inside its row: a preview of its last reply
- * (or why it failed), and its linked pull request with the check state. Only
- * visible, settled delegates need a read of their last activity.
+ * A visible delegate's last reply or failure and its linked pull request.
+ * Only closed sessions on the current host can show why a copy was kept.
  */
 export function DelegateOutcome({
   entry,
   session,
   station,
   pullRequests,
+  readsHost = true,
 }: {
   entry: BackgroundTaskEntry;
   session?: OrchestrationSessionSummary;
   station?: StationConnection;
   pullRequests?: readonly ConversationPullRequestLinkObservation[];
+  /** False for a chat of another Station, whose copies stay on that Station. */
+  readsHost?: boolean;
 }) {
   const activity = useOrchestrationSessionActivityQuery(
     entry.delegateThreadId ?? entry.id,
@@ -82,6 +85,9 @@ export function DelegateOutcome({
   return (
     <>
       {result && <span className="agents-pane__result">{result}</span>}
+      {readsHost && session?.status === 'closed' && (
+        <DelegateKeptWork session={session} />
+      )}
       {primary && (
         <span
           className="agents-pane__pull-request"

@@ -34,6 +34,7 @@ import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { usePromptLinkActions } from '../../hooks/usePromptLinkActions';
 import {
+  canStartAgent,
   useHomeStartProject,
   useStartSelection,
 } from '../../hooks/useStartSelection';
@@ -672,10 +673,12 @@ export function HomeStartComposer({
       !(viewModel.scopedAgents ?? []).some(
         (entry) => agentRunnability(entry).runnable,
       ))
-      ? { status: 'loading' }
+      ? { status: 'loading', retry: selection.retryPreviousAgent }
       : {
           status: 'ready',
           agent,
+          previousAgentMissing:
+            selection.previousAgentMissing && !dockHoldsComposer,
           modelLabel,
           offeredModels: effectiveChoice?.offered,
           effortLabel: effectiveChoice?.effortLabel,
@@ -861,9 +864,26 @@ export function HomeStartComposer({
       window.removeEventListener(MANAGE_FLEET_EVENT, takeDraftToFleet);
   }, []);
 
+  const stationChoice = useStartStationChoice({
+    environmentId: agent
+      ? start.modelChoiceFor(agent)?.environmentId
+      : undefined,
+    defaultEnvironment: viewModel.selectedProject?.defaultEnvironment,
+    canChoose: Boolean(agent),
+    offerConnected:
+      !projectSlug &&
+      !onShapeTask &&
+      previews.has('paired-station-chats') &&
+      !!viewModel.scopedAgents?.length &&
+      (chooseEngineFirst || addFirst),
+    projectSelected: Boolean(viewModel.selectedProject),
+  });
+  const pairedChat =
+    stationChoice.paired && previews.has('paired-station-chats');
+  const needsEngine = chooseEngineFirst && !pairedChat;
   const ready =
     !worktreeBaseNote &&
-    !chooseEngineFirst &&
+    !needsEngine &&
     !preparing &&
     !addFirst &&
     !choosingAgent &&
@@ -875,17 +895,11 @@ export function HomeStartComposer({
     !modelsFetching &&
     (Boolean(signInTarget) ||
       needsChoice ||
-      (agent ? agentRunnability(agent).runnable : canHandOffSetup));
+      (agent
+        ? canStartAgent(agent, start.modelChoiceFor(agent), pairedChat)
+        : canHandOffSetup));
   const canStart = ready && hasMessage;
 
-  const stationChoice = useStartStationChoice({
-    environmentId: agent
-      ? start.modelChoiceFor(agent)?.environmentId
-      : undefined,
-    defaultEnvironment: viewModel.selectedProject?.defaultEnvironment,
-    canChoose: Boolean(agent),
-    projectSelected: Boolean(viewModel.selectedProject),
-  });
   /**
    * Start the message in the chat dock, on `target` (the chip's Agent unless a
    * sign-in just made another ready). A start held for a sign-in carries what it
@@ -1195,22 +1209,30 @@ export function HomeStartComposer({
         }
         menuOpen={menu !== null}
         hideLocation={
-          Boolean(projectSlug) || (firstSession && !stationChoice.choosable)
+          Boolean(projectSlug) ||
+          (firstSession &&
+            !stationChoice.choosable &&
+            !stationChoice.offers.length)
         }
         startLabel={onShapeTask ? 'Create task' : 'Start'}
         heading={firstHeading}
         headingLevel={firstSession ? 1 : 2}
         hideHeading={chooseEngineFirst || Boolean(projectPrompt)}
         startBlockedReason={
-          chooseEngineFirst
-            ? 'Choose an engine above to start'
-            : preparing
-              ? `Getting ${preparing} ready…`
-              : addFirst
-                ? 'Add an engine below to start'
-                : undefined
+          stationChoice.offers.length
+            ? undefined
+            : needsEngine
+              ? 'Choose an engine above to start'
+              : preparing
+                ? `Getting ${preparing} ready…`
+                : addFirst
+                  ? 'Add an engine below to start'
+                  : undefined
         }
-        startUnavailableReason={worktreeBaseNote}
+        startUnavailableReason={
+          worktreeBaseNote ??
+          (stationChoice.offers.length ? 'No engine is ready here.' : undefined)
+        }
         workspace={
           stationFor(agent) === 'current' ? workspace.control : undefined
         }
@@ -1231,10 +1253,28 @@ export function HomeStartComposer({
         }
         stationControl={
           <StationChoiceTrigger
+            key={JSON.stringify([namespace, context, agent?.slug])}
             {...stationChoice}
+            onSetup={() => handOff({ kind: 'connections' })}
+            onUnavailable={setFeedback}
+            onUse={(station, trigger) => {
+              setFeedback(null);
+              if (agent) start.setExecutionEnvironment(agent, station.id);
+              else setMenu({ kind: 'agents', trigger, forStation: station });
+            }}
+            onBack={
+              pairedChat && agent
+                ? () => start.setExecutionEnvironment(agent, 'current')
+                : undefined
+            }
             disabled={stationChoiceDisabled}
-            onOpen={(trigger) =>
-              setMenu({ kind: 'station', trigger, agentSlug: agent?.slug })
+            onOpen={(trigger, offer) =>
+              setMenu({
+                kind: 'station',
+                offer,
+                trigger,
+                agentSlug: agent?.slug,
+              })
             }
           />
         }
@@ -1321,12 +1361,6 @@ export function HomeStartComposer({
             reopen the Project before starting.
           </p>
         )}
-        {defaultSelection?.missingPreferredAgentSlug && !agent && (
-          <p role="alert">
-            Your previous Agent is no longer available in this workspace. Choose
-            an Agent to continue.
-          </p>
-        )}
         <p className="sr-only" aria-live="polite">
           {held.length > 0 ? heldAnnouncement : ''}
         </p>
@@ -1366,22 +1400,27 @@ export function HomeStartComposer({
             </div>
           </fieldset>
         )}
-        {!feedback && setupError && !setupInLine && (
-          // A failed setup read offers its own retry beside the sentence; it
-          // used to be bare text under the composer with no way forward.
-          <p role="alert" className="start-composer__alert">
-            <span>{describeReadFailure(setupError)}</span>
-            <Button
-              variant="link"
-              // A retry that fails again leaves `setupError` saying so; the
-              // rethrown error's own message is the parser text this
-              // alert exists to hide.
-              onClick={() => void refreshSetup().catch(() => undefined)}
-            >
-              Retry
-            </Button>
-          </p>
-        )}
+        {!feedback &&
+          setupError &&
+          !setupInLine &&
+          !(
+            agentChip.status === 'loading' && agentChip.retry !== undefined
+          ) && (
+            // A failed setup read offers its own retry beside the sentence; it
+            // used to be bare text under the composer with no way forward.
+            <p role="alert" className="start-composer__alert">
+              <span>{describeReadFailure(setupError)}</span>
+              <Button
+                variant="link"
+                // A retry that fails again leaves `setupError` saying so; the
+                // rethrown error's own message is the parser text this
+                // alert exists to hide.
+                onClick={() => void refreshSetup().catch(() => undefined)}
+              >
+                Retry
+              </Button>
+            </p>
+          )}
         {!loading && setupAgent && (
           <LazyBoundary
             load={loadHomeChatSetupHelper}

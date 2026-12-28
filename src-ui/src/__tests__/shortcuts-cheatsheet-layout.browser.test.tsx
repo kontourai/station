@@ -165,7 +165,10 @@ test('shortcut settings captures Space, reloads the binding, and honors the regi
       });
     }
     await expect.poll(() => binding.textContent()).toMatch(/Space$/);
-    const advanced = page.locator('summary', { hasText: 'Advanced' });
+    const advanced = page
+      .getByRole('article')
+      .filter({ hasText: 'Preview note' })
+      .locator('summary', { hasText: 'Advanced' });
     await advanced.click();
     await page
       .getByText('"composerFocused"', { exact: true })

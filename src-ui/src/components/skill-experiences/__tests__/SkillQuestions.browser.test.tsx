@@ -27,7 +27,7 @@ const fixture: Plugin = {
   setup(build) {
     build.onResolve({ filter: /./ }, ({ path, importer }) => {
       if (
-        !/(SkillExperienceWorkspace|SkillExperiencePanel|InputRequestRequest)\.tsx$/.test(
+        !/(SkillExperienceWorkspace|SkillExperiencePanel|InputRequestRequest|useInputRequestConnection)\.tsx?$/.test(
           importer,
         )
       )

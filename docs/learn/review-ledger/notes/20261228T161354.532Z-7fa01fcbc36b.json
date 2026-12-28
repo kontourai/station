@@ -1,0 +1,37 @@
+{
+  "revision": "c2016d5b2e23c82a6b9525ab8818c367210b62aa",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"The hook still invokes repository proof. Local text checks and the change to host matching in freshness explanations leave the Veritas rules and evidence requirements intact.","inputs":[".veritas/README.md",".githooks/pre-push","scripts/lib/documentation-freshness.mjs"]},
+
+    {"path":"AGENTS.md","note":"Checked the hook and gate:for together. The existing push-range command now checks example names. The hook installation and contributor commands are unchanged.","inputs":["AGENTS.md",".githooks/pre-push","scripts/gate-for.mjs"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"The push-range description in gate:for changed. The fixture policy selector and verification coordinator are unchanged.","inputs":["docs/architecture/modules/verification-and-evidence.md","scripts/gate-for.mjs"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The sidebar test uses an invented Project name. The Board routing and sidebar ownership described here are unchanged.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/__tests__/ProjectSidebar.test.tsx"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"The hook description in gate:for now lists local names. The Veritas engine call and the selectors described here are unchanged.","inputs":["docs/guides/code-hygiene.md","scripts/gate-for.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Traced the hook into the pushed diff, local name sources, line exception and refusal status. The guide covers what is checked and the limits. The separate change to host patterns in freshness explanations leaves the review gate and its exit policy intact.","inputs":["docs/guides/code-quality.md",".githooks/pre-push","scripts/lib/documentation-freshness.mjs","scripts/check-prepush-push-range.mjs","scripts/lib/local-names.mjs","scripts/__tests__/prepush-push-range.process.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"The push-range step now checks local names. Commit subjects, transfer baselines and the recorded pass still use the same commands and inputs.","inputs":["docs/guides/development.md",".githooks/pre-push"]},
+
+    {"path":"docs/guides/documentation-review-ledger.md","note":"Checked the coordinate filter in freshness explanations. It still filters private DNS suffixes and addresses and excludes note prose. The scoped policy and append-only checks are unchanged.","inputs":["docs/guides/documentation-review-ledger.md","scripts/lib/documentation-freshness.mjs"]},
+
+    {"path":"docs/guides/documentation.md","note":"Examined the public text patterns and freshness output. The generic hostname checks, public promise comparison and review workflow still apply.","inputs":["docs/guides/documentation.md","scripts/lib/documentation-freshness.mjs","scripts/public-docs-hygiene.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Verified the new check runs inside the existing push-range step. Pure merges and the conditions for reusing a recorded pass are unchanged.","inputs":["docs/guides/testing.md",".githooks/pre-push"]},
+
+    {"path":"docs/learn/README.md","note":"The change to the explanation filter leaves media inputs, review commands and capture checks unchanged.","inputs":["docs/learn/README.md","scripts/lib/documentation-freshness.mjs"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"The hook still invokes scoped static checks for plugin files. The added text check runs earlier and does not change the plugin check.","inputs":["docs/reference/agent-plugins.md",".githooks/pre-push"]},
+
+    {"path":"docs/strategy/differentiators.md","note":"The public hygiene change affects hostname matching. The public promise and its comparison against published surfaces are unchanged.","inputs":["docs/strategy/differentiators.md","scripts/public-docs-hygiene.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the updated hook guide. Its push-range guidance does not change script ownership, resource classification or code-health review.","inputs":["scripts/AGENTS.md","docs/guides/code-quality.md"]},
+
+    {"path":"scripts/README.md","note":"The gate:for description includes local names. Its invocation and purpose as a guide to applicable checks remain accurate.","inputs":["scripts/README.md","scripts/gate-for.mjs"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"The gate:for wording changed. Native and mobile verification commands and their scope are unchanged.","inputs":["src-desktop/AGENTS.md","scripts/gate-for.mjs"]}
+  ]
+}

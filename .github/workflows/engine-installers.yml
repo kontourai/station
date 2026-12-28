@@ -12,6 +12,9 @@ on:
 permissions:
   contents: read
 
+# The installer jobs have no use for caches, even on the default branch.
+cache-mode: none
+
 concurrency:
   group: engine-installers
   cancel-in-progress: false

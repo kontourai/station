@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   SUPPORTED_NODE_MAJOR as SHARED_SUPPORTED_NODE_MAJOR,
@@ -52,8 +52,10 @@ describe('Node runtime contract', () => {
       'Node.js 24.x',
     );
 
-    // brian-media deployment is external-host authority, not Station source.
-    expect(existsSync('deploy/brian-media')).toBe(false);
+    // Host-specific media deployments live outside Station source.
+    expect(readdirSync('deploy')).not.toContainEqual(
+      expect.stringMatching(/-media$/i),
+    );
 
     for (const workflow of [
       '.github/workflows/ci.yml',

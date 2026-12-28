@@ -1,7 +1,10 @@
 import { basename } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
-import type { ProjectWorktreesRead } from '@kontourai/station-contracts/workspace-isolation';
+import type {
+  ProjectWorktreesRead,
+  WorktreeCleanupPreservation,
+} from '@kontourai/station-contracts/workspace-isolation';
 import {
   mapWithConcurrency,
   withinDeadline,
@@ -242,6 +245,15 @@ async function checkFolder(
     : 'missing';
 }
 
+function cleanupPreservation(kept: WorktreeCleanupPreservation | undefined) {
+  return kept
+    ? {
+        cleanupPreservedReason: kept.reason,
+        ...(kept.unsaved ? { cleanupUnsaved: kept.unsaved } : {}),
+      }
+    : {};
+}
+
 export function createProjectKeptWorktreeReader(deps: {
   filesystemBudget: WorktreeFilesystemBudget;
   orchestrationService: Pick<
@@ -426,8 +438,8 @@ export function createProjectKeptWorktreeReader(deps: {
           canonicalPath: state === 'present' ? path : undefined,
           row: {
             ...row,
-            cleanupPreservedReason: deps.settlements.readCleanupPreservation(
-              row.conversationId,
+            ...cleanupPreservation(
+              deps.settlements.readCleanupPreservation(row.conversationId),
             ),
             folderState: state,
             canDiscard:

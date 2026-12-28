@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Pre-push: three checks on the commit being pushed, run on every push the
- * hook does not classify as a pure merge of main. Whitespace and the ratchet
+ * Pre-push: checks on the commit being pushed, run on every push the
+ * hook does not classify as a pure merge of main. Local names, whitespace and the ratchet
  * can refuse (exit PREPUSH_FINDING_EXIT); the export check only warns.
  *
  * - The merge queue's whitespace check (scripts/diff-whitespace-gate.mjs, the
@@ -16,7 +16,7 @@
  *
  * Measured over 732 pull-request CI runs (2026-11-13 to 15), these failed up
  * to 35 runs between them, each costing a push and a CI round trip, while they
- * cost about 1-5 s here (measured on a loaded host). All three are judged against the pushed commit
+ * cost about 1-5 s here (measured on a loaded host). All are judged against the pushed commit
  * itself, never the working tree: the whitespace and export checks compare
  * `<merge base with origin/main>...<pushed sha>` and search that commit's
  * tree, and the ratchet reads the files and the baseline from it (`--rev`),
@@ -30,6 +30,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { runDiffWhitespaceGate } from './diff-whitespace-gate.mjs';
+import { checkLocalNames } from './lib/local-names.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { newUnnamedExports } from './lib/new-export-check.mjs';
 import { describeUnusableBase, resolvePushBase } from './lib/prepush-base.mjs';
@@ -201,6 +202,23 @@ function reportNewExports(update, base) {
   );
 }
 
+function localNamesPass(update, { base }) {
+  if (!base) {
+    console.warn('WARNING: no base for the local name check.');
+    return true;
+  }
+  try {
+    const findings = checkLocalNames(base, update.sha);
+    for (const finding of findings) console.error(finding);
+    return findings.length === 0;
+  } catch {
+    console.warn(
+      'WARNING: could not check for local names in the pushed lines.',
+    );
+    return true;
+  }
+}
+
 function main(stdinText) {
   const failed = [];
   for (const update of pushedUpdates(stdinText)) {
@@ -210,6 +228,8 @@ function main(stdinText) {
       console.log(
         `NOTE: ${update.ref}: ${describeUnusableBase(MAIN_REF, base.resolved)}. Whitespace and the temp-dir ratchet are still judged (they need only the pushed commits); new exports are not checked, and CI will judge them.`,
       );
+    // git diff --check can echo a matching line.
+    if (!localNamesPass(update, base)) return PREPUSH_FINDING_EXIT;
     if (!whitespacePasses(update, base))
       failed.push(
         `git diff --check ${base.base}...${update.sha}   # whitespace`,

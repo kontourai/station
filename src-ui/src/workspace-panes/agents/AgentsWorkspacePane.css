@@ -153,3 +153,9 @@
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
+
+.agent-line > .agents-pane__branches {
+  flex-basis: 100%;
+  min-width: 0;
+  padding: 0 var(--k-space-3) var(--k-space-2);
+}

@@ -39,6 +39,7 @@ import {
   subagentNoticeFor,
   threadInChat,
 } from './agents/childWorkSelectors';
+import { DelegateBranches } from './agents/DelegateKeptWork';
 import { DelegateOutcome } from './agents/DelegateOutcome';
 import { useOpenChildWork } from './agents/useOpenChildWork';
 import './agents/AgentsWorkspacePane.css';
@@ -197,6 +198,8 @@ function AgentsPane({
     const conversation = delegated
       ? inventoryByConversation.get(session?.conversationId ?? row.item.childId)
       : undefined;
+    const readsHost =
+      !station || (station.routeKind === 'host' && station.isCurrent());
     const result = delegated && !runningFor && (
       <DelegateOutcome
         entry={
@@ -208,6 +211,7 @@ function AgentsPane({
         }
         session={session}
         station={station}
+        readsHost={readsHost}
         pullRequests={conversation?.pullRequests}
       />
     );
@@ -220,6 +224,11 @@ function AgentsPane({
         branch={conversation?.observedWorkspace?.branch}
         compact={!runningFor}
         outcome={result}
+        footer={
+          !runningFor &&
+          readsHost &&
+          session?.status === 'closed' && <DelegateBranches session={session} />
+        }
         showProvenance={false}
         inChatPanel={!!runningFor}
         onOpenSession={(threadId) => showSurface('chat', { session: threadId })}

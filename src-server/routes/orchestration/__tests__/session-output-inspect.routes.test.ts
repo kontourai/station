@@ -9,6 +9,12 @@ test.each([
     503,
     'session-output-changed',
   ],
+  [
+    'in a folder that is gone',
+    { status: 'unavailable', folderGone: true },
+    503,
+    'session-output-folder-gone',
+  ],
   ['not readable now', { status: 'unavailable' }, 503, undefined],
   ['not for this reader', { status: 'not-found' }, 404, undefined],
 ])(

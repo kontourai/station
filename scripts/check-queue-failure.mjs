@@ -38,6 +38,7 @@ export async function failedQueueCheck(env, request = fetch) {
           'diff',
           'fast-checks plan',
           'fast-checks statics',
+          'fast-checks journeys',
         ].includes(job.name),
     );
     return failed?.name ?? null;

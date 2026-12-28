@@ -650,7 +650,7 @@ test('a remote start from the picker closes it, refreshes sessions, and names it
   act(() =>
     props.onTaskStarted(
       { sessionId: 'session:remote', activityThreadId: 'activity:local' },
-      'brian-media',
+      'attic-media',
     ),
   );
 
@@ -664,7 +664,7 @@ test('a remote start from the picker closes it, refreshes sessions, and names it
   });
   const toast = toastStore
     .getSnapshot()
-    .find((entry) => entry.message === 'Task started on brian-media.');
+    .find((entry) => entry.message === 'Task started on attic-media.');
   expect(toast?.sessionId).toBe('activity:local');
   expect(toast?.actions?.map((action) => action.label)).toEqual(['Open task']);
 });

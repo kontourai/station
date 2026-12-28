@@ -1,5 +1,9 @@
 import type { AgentStreamEvent } from '@strands-agents/sdk';
-import { projectToolServerResult } from '../../services/plugins/tool-server-oauth.js';
+import {
+  lostToolReply,
+  projectToolServerResult,
+  TOOL_OUTCOME_UNKNOWN,
+} from '../../services/plugins/tool-server-oauth.js';
 import type { IStreamChunk } from '../types.js';
 import { GENERIC_TOOL_FAILURE_MESSAGE } from '../types.js';
 
@@ -153,7 +157,9 @@ export function mapStrandsStreamEvent(
         ? {
             error: stationComposed
               ? resultError!.message
-              : GENERIC_TOOL_FAILURE_MESSAGE,
+              : lostToolReply(resultError)
+                ? TOOL_OUTCOME_UNKNOWN
+                : GENERIC_TOOL_FAILURE_MESSAGE,
             ...(policyDenied ? { policyDenied: true } : {}),
           }
         : {}),

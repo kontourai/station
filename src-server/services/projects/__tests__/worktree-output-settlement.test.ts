@@ -4,6 +4,8 @@
  * the only fake: a pull request provider answering by identity.
  */
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import type { Dirent } from 'node:fs';
 import {
   chmodSync,
   existsSync,
@@ -13,9 +15,11 @@ import {
   renameSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import type { OwnerIdentity } from '@kontourai/monument';
 import type {
   IPullRequestProvider,
@@ -30,6 +34,7 @@ import {
 import { exactProcessIdentity } from '@kontourai/station-shared/process-identity';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { gitPath } from '../../../__test-utils__/git-path.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createWorktreeOutputSettlementRoutes } from '../../../routes/orchestration/worktree-output-settlement.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
@@ -45,6 +50,27 @@ import {
   WorktreeProvisioningService,
   WorktreeRemovalError,
 } from '../worktree-provisioning-service.js';
+import { leftRefs, namedRefs } from '../worktree-unsaved-work.js';
+
+// Windows lists a folder that a cloud drive keeps as a link (libuv's
+// `fs__scandir` says so of every special folder). No test can make one, so
+// here the listing says it of any folder with this name.
+const CLOUD_FOLDER = 'kept-by-a-cloud-drive';
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof import('node:fs/promises')>();
+  return {
+    ...real,
+    readdir: async (...args: Parameters<typeof real.readdir>) => {
+      const entries = (await real.readdir(...args)) as unknown as Dirent[];
+      for (const entry of entries)
+        if (typeof entry === 'object' && entry.name === CLOUD_FOLDER) {
+          entry.isSymbolicLink = () => true;
+          entry.isDirectory = () => false;
+        }
+      return entries;
+    },
+  };
+});
 
 const makeTempDir = trackTempDirs();
 const closers: Array<() => Promise<void>> = [];
@@ -351,7 +377,9 @@ describe('automatic worktree operations with local submodule commits', () => {
     expect(existsSync(gitDir)).toBe(true);
     expect(git(sub, 'rev-parse', 'refs/heads/keepme')).toBe(head);
     expect(service.read('session-a')).toBeUndefined();
-    expect(service.readCleanupPreservation('session-a')).toBe('submodules');
+    expect(service.readCleanupPreservation('session-a')).toEqual({
+      reason: 'submodules',
+    });
     expect(await settlementRoute(service, a.metadata).inspect()).toMatchObject({
       state: 'present',
       containsSubmodules: true,
@@ -405,7 +433,9 @@ describe('automatic worktree operations with local submodule commits', () => {
     const firstRecord = git(plain, 'rev-parse', '--absolute-git-dir');
     const { gitDir, head } = initializeSubmodule(metadata.path);
     const listed = git(repo, 'worktree', 'list', '--porcelain');
-    expect(listed.indexOf(plain)).toBeLessThan(listed.indexOf(metadata.path));
+    expect(listed.indexOf(gitPath(plain))).toBeLessThan(
+      listed.indexOf(gitPath(metadata.path)),
+    );
     rmSync(plain, { recursive: true });
     rmSync(metadata.path, { recursive: true });
 
@@ -441,6 +471,7 @@ describe('automatic worktree operations with local submodule commits', () => {
     const record = git(metadata.path, 'rev-parse', '--absolute-git-dir');
     const index = readFileSync(join(record, 'index'));
     const branch = git(metadata.path, 'rev-parse', 'HEAD');
+    const readme = readFileSync(join(metadata.path, 'README.md'));
     const offline = join(parent, 'offline');
     renameSync(previous, offline);
 
@@ -449,13 +480,13 @@ describe('automatic worktree operations with local submodule commits', () => {
       worktreePath: metadata.path,
     });
     expect(git(repo, 'worktree', 'list', '--porcelain')).toContain(
-      metadata.path,
+      gitPath(metadata.path),
     );
     expect(git(repo, 'rev-parse', metadata.branch)).toBe(branch);
     expect(readFileSync(join(record, 'index'))).toEqual(index);
     expect(
-      readFileSync(join(offline, basename(metadata.path), 'README.md'), 'utf8'),
-    ).toBe('project\n');
+      readFileSync(join(offline, basename(metadata.path), 'README.md')),
+    ).toEqual(readme);
   });
 
   test.each([false, true])(
@@ -488,7 +519,7 @@ describe('automatic worktree operations with local submodule commits', () => {
           worktreePath: metadata.path,
         });
         expect(git(repo, 'worktree', 'list', '--porcelain')).toContain(
-          metadata.path,
+          gitPath(metadata.path),
         );
         expect(
           recordFiles.map((file) => readFileSync(join(record, file))),
@@ -504,8 +535,8 @@ describe('automatic worktree operations with local submodule commits', () => {
         metadata.branch,
       );
       const records = git(repo, 'worktree', 'list', '--porcelain');
-      expect(records).not.toContain(metadata.path);
-      expect(records).toContain(result.metadata.path);
+      expect(records).not.toContain(gitPath(metadata.path));
+      expect(records).toContain(gitPath(result.metadata.path));
       expect(records).not.toContain('locked');
     },
   );
@@ -571,7 +602,9 @@ describe('automatic worktree operations with local submodule commits', () => {
       }),
     ).rejects.toThrow(/already exists|not an empty directory/);
     expect(readFileSync(file, 'utf8')).toBe('keep this folder');
-    expect(git(repo, 'worktree', 'list', '--porcelain')).not.toContain(path);
+    expect(git(repo, 'worktree', 'list', '--porcelain')).not.toContain(
+      gitPath(path),
+    );
   });
 
   test.each(['previous', 'current'])(
@@ -1062,7 +1095,9 @@ describe('discard through the Session route (#6049)', () => {
       // A stale record belonging to another chat must survive this discard.
       rmSync(other.metadata.path, { recursive: true });
       expect(
-        git(repo, 'worktree', 'list', '--porcelain').includes(a.metadata.path),
+        git(repo, 'worktree', 'list', '--porcelain').includes(
+          gitPath(a.metadata.path),
+        ),
       ).toBe(registered);
       const route = settlementRoute(service, a.metadata);
       expect(await route.inspect()).toMatchObject({
@@ -1091,8 +1126,8 @@ describe('discard through the Session route (#6049)', () => {
       expect(record?.evidence).not.toHaveProperty('ignoredEntries');
       expect(branchExists(repo, a.metadata.branch)).toBe(false);
       const remaining = git(repo, 'worktree', 'list', '--porcelain');
-      expect(remaining).not.toContain(a.metadata.path);
-      expect(remaining).toContain(other.metadata.path);
+      expect(remaining).not.toContain(gitPath(a.metadata.path));
+      expect(remaining).toContain(gitPath(other.metadata.path));
       expect(branchExists(repo, other.metadata.branch)).toBe(true);
     },
   );
@@ -1152,7 +1187,7 @@ describe('discard through the Session route (#6049)', () => {
         });
         expect(existsSync(a.metadata.path)).toBe(false);
         expect(git(repo, 'worktree', 'list', '--porcelain')).toContain(
-          a.metadata.path,
+          gitPath(a.metadata.path),
         );
         expect(await route.inspect()).toMatchObject({
           state: 'missing',
@@ -1173,7 +1208,7 @@ describe('discard through the Session route (#6049)', () => {
         },
       });
       expect(git(repo, 'worktree', 'list', '--porcelain')).not.toContain(
-        a.metadata.path,
+        gitPath(a.metadata.path),
       );
     },
   );
@@ -2040,7 +2075,7 @@ describe('a crash between the Git effect and the record converges (#4771)', () =
           expect(await first.json()).toMatchObject({ code: 'removal-failed' });
           expect(store.read('session-a')?.record.state).toBe('pending');
           expect(git(repo, 'worktree', 'list', '--porcelain')).not.toContain(
-            a.metadata.path,
+            gitPath(a.metadata.path),
           );
           const retry = settlementRoute(service, a.metadata, OTHER);
           expect(await retry.inspect()).toMatchObject({
@@ -2296,10 +2331,1268 @@ describe('a crash between the Git effect and the record converges (#4771)', () =
   });
 });
 
+/** A copy whose work is in its base branch: nothing goes with it. */
+async function finishedWorktree(repo: string) {
+  const a = await sessionWorktree(repo, 'session-a', { cleanup: true });
+  git(repo, 'merge', '--quiet', '--ff-only', a.metadata.branch);
+  return a;
+}
+
+describe('without a decision by a person nothing is lost', () => {
+  const IGNORES =
+    '.env*\nbuild/\nnode_modules/\nnotes/\n*.log\ntools/target\n.build/\n/out/\n/vendor/\n';
+  const lost = {
+    'a report in an ignored folder called out': (path: string) => {
+      mkdirSync(join(path, 'out'));
+      writeFileSync(join(path, 'out', 'report.pdf'), 'report\n');
+      return { ignored: 1, names: ['out/report.pdf'] };
+    },
+    'a package written by hand in vendor': (path: string) => {
+      mkdirSync(join(path, 'vendor', 'patched'), { recursive: true });
+      writeFileSync(join(path, 'vendor', 'patched', 'index.js'), 'own\n');
+      return { ignored: 1, names: ['vendor/patched/index.js'] };
+    },
+    'a changed file': (path: string) => {
+      writeFileSync(join(path, 'README.md'), 'changed\n');
+      return { names: ['README.md'] };
+    },
+    'a new file': (path: string) => {
+      writeFileSync(join(path, 'notes.txt'), 'new\n');
+      return { names: ['notes.txt'] };
+    },
+    'a deleted file': (path: string) => {
+      rmSync(join(path, 'README.md'));
+      return { names: ['README.md'] };
+    },
+    'a changed .env that Git ignores': (path: string) => {
+      writeFileSync(join(path, '.env'), 'KEY=changed\n');
+      return { ignored: 1, names: ['.env'] };
+    },
+    'an .envrc in a build folder': (path: string) => {
+      mkdirSync(join(path, 'app', 'out'), { recursive: true });
+      writeFileSync(join(path, 'app', 'out', '.envrc'), 'export KEY=1\n');
+      return { ignored: 1, names: ['app/out/.envrc'] };
+    },
+    'a written file in a folder Git ignores': (path: string) => {
+      mkdirSync(join(path, 'notes', 'deep'), { recursive: true });
+      writeFileSync(join(path, 'notes', 'deep', 'plan.md'), 'plan\n');
+      return { ignored: 1, names: ['notes/deep/plan.md'] };
+    },
+    'a change hidden by assume-unchanged': (path: string) => {
+      git(path, 'update-index', '--assume-unchanged', 'README.md');
+      writeFileSync(join(path, 'README.md'), 'hidden\n');
+      return { names: ['README.md'] };
+    },
+    'a deletion hidden by skip-worktree': (path: string) => {
+      git(path, 'update-index', '--skip-worktree', 'README.md');
+      rmSync(join(path, 'README.md'));
+      return { names: ['README.md'] };
+    },
+    'a change with the old size and time': (path: string) => {
+      const file = join(path, 'README.md');
+      const before = new Date('2026-01-01T00:00:00Z');
+      git(path, 'config', 'core.trustctime', 'false');
+      git(path, 'config', 'core.checkStat', 'minimal');
+      utimesSync(file, before, before);
+      git(path, 'update-index', '--refresh');
+      writeFileSync(file, 'PROJECT\n');
+      utimesSync(file, before, before);
+      return { names: ['README.md'] };
+    },
+    'a deletion hidden by assume-unchanged': (path: string) => {
+      git(path, 'update-index', '--assume-unchanged', 'README.md');
+      rmSync(join(path, 'README.md'));
+      return { names: ['README.md'] };
+    },
+    'an ignored file that is only called target': (path: string) => {
+      mkdirSync(join(path, 'tools'));
+      writeFileSync(join(path, 'tools', 'target'), 'by hand\n');
+      return { ignored: 1, names: ['tools/target'] };
+    },
+    'a repository somebody made among the packages': (path: string) => {
+      const local = join(path, 'app', 'node_modules', '@own', 'local');
+      mkdirSync(local, { recursive: true });
+      git(local, 'init', '--quiet');
+      return {
+        repositories: 1,
+        names: ['app/node_modules/@own/local/'],
+      };
+    },
+    'a repository in an ignored folder of notes, counted once': (
+      path: string,
+    ) => {
+      const local = join(path, 'notes', 'local');
+      mkdirSync(local, { recursive: true });
+      git(local, 'init', '--quiet');
+      writeFileSync(join(local, 'draft.md'), 'draft\n');
+      return { repositories: 1, names: ['notes/local/'] };
+    },
+    'a repository in a folder that a cloud drive keeps': (path: string) => {
+      const local = join(path, 'node_modules', CLOUD_FOLDER, 'local');
+      mkdirSync(local, { recursive: true });
+      git(local, 'init', '--quiet');
+      return {
+        repositories: 1,
+        names: [`node_modules/${CLOUD_FOLDER}/local/`],
+      };
+    },
+    'a repository whose .git is a file': (path: string) => {
+      const local = join(path, 'build', 'deep', 'local');
+      mkdirSync(local, { recursive: true });
+      writeFileSync(join(local, '.git'), 'gitdir: ../elsewhere\n');
+      return {
+        repositories: 1,
+        names: ['build/deep/local/'],
+      };
+    },
+    'a change hidden by skip-worktree': (path: string) => {
+      git(path, 'update-index', '--skip-worktree', 'README.md');
+      writeFileSync(join(path, 'README.md'), 'hidden\n');
+      return { names: ['README.md'] };
+    },
+  };
+
+  async function ended(
+    options: Parameters<typeof fixture>[0] = {},
+    { ownCommit = false } = {},
+  ) {
+    const { parent, repo, service, store } = fixture(options);
+    writeFileSync(join(repo, '.gitignore'), IGNORES);
+    writeFileSync(join(repo, '.env'), 'KEY=project\n');
+    git(repo, 'add', '.gitignore');
+    git(repo, 'commit', '--quiet', '-m', 'ignore');
+    const a = ownCommit
+      ? await sessionWorktree(repo, 'session-a', { cleanup: true })
+      : await finishedWorktree(repo);
+    return {
+      parent,
+      repo,
+      service,
+      store,
+      ...a,
+      path: a.metadata.path,
+      end: (
+        terminalState: 'completed' | 'cancelled' | 'failed' = 'completed',
+        metadata = a.metadata,
+      ) =>
+        service.finalizeSessionExit({
+          sessionId: 'session-a',
+          metadata,
+          terminalState,
+        }),
+      expectKept: (kept: object, head = a.head) => {
+        expect(existsSync(a.metadata.path)).toBe(true);
+        expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(head);
+        expect(service.read('session-a')).toBeUndefined();
+        expect(service.readCleanupPreservation('session-a')).toEqual(kept);
+      },
+      /** The folder is gone; these branches have each this one commit more. */
+      expectBranches: (branches: Record<string, string>) => {
+        expect(existsSync(a.metadata.path)).toBe(false);
+        for (const [branch, commit] of Object.entries(branches))
+          expect(git(repo, 'rev-parse', `refs/heads/${branch}`)).toBe(commit);
+        expect(service.read('session-a')?.evidence.branchesLeft).toEqual(
+          Object.entries(branches).map(([branch, commit]) => ({
+            branch,
+            commits: 1,
+            at: git(repo, 'show', '--no-patch', '--format=%cI', commit),
+          })),
+        );
+      },
+    };
+  }
+
+  test.each(
+    (['completed', 'cancelled', 'failed'] as const).flatMap((terminalState) =>
+      Object.keys(lost).map(
+        (what) => [terminalState, what as keyof typeof lost] as const,
+      ),
+    ),
+  )('%s, %s: the copy stays and says so', async (terminalState, what) => {
+    const copy = await ended();
+    const named = lost[what](copy.path);
+    // Kept for its failure or for its work, the person hears what is in it.
+    expect(await copy.end(terminalState)).toBe('preserved');
+    copy.expectKept({
+      reason: 'unsaved-work',
+      unsaved: { files: 1, commits: 0, ...named },
+    });
+  });
+
+  test('a clean copy with its own commit goes, and its branch stays', async () => {
+    const copy = await ended({}, { ownCommit: true });
+    expect(await copy.end()).toBe('removed');
+    copy.expectBranches({ [copy.metadata.branch]: copy.head });
+    expect(copy.service.readCleanupPreservation('session-a')).toBeUndefined();
+  });
+
+  test.each([
+    ['.build/checkouts/parser', 'Package.swift', 'removed'],
+    ['.build/checkouts/parser', undefined, 'preserved'],
+    ['.build/checkouts/parser/own', 'Package.swift', 'removed'],
+    ['.build/local', 'Package.swift', 'preserved'],
+    ['build/_deps/json-src', 'build/CMakeCache.txt', 'removed'],
+    ['build/_deps/json-src', undefined, 'preserved'],
+    ['build/_deps/json', 'build/CMakeCache.txt', 'preserved'],
+    ['build/_deps/a/json-src', 'build/CMakeCache.txt', 'preserved'],
+  ] as const)(
+    'a repository in %s, beside %s: %s',
+    async (place, beside, result) => {
+      const copy = await ended();
+      if (beside === 'Package.swift') {
+        writeFileSync(join(copy.path, beside), 'x\n');
+        git(copy.path, 'add', beside);
+        git(copy.path, 'commit', '--quiet', '-m', 'package');
+      }
+      mkdirSync(join(copy.path, place, '.git'), { recursive: true });
+      if (beside?.startsWith('build/'))
+        writeFileSync(join(copy.path, beside), 'x\n');
+      expect(await copy.end()).toBe(result);
+    },
+  );
+
+  test.each([
+    ['ignored, with a tracked file in it', 'build', true],
+    ['tracked', 'app', false],
+  ])(
+    'a repository in a folder that is %s is seen, whatever Git says',
+    async (_what, folder, ignored) => {
+      const copy = await ended();
+      const inside = join(copy.path, folder);
+      mkdirSync(inside, { recursive: true });
+      writeFileSync(join(inside, '.gitkeep'), '');
+      git(copy.path, 'add', ...(ignored ? ['--force'] : []), folder);
+      git(copy.path, 'commit', '--quiet', '-m', 'keep the folder');
+      const head = git(copy.path, 'rev-parse', 'HEAD');
+      git(inside, 'init', '--quiet');
+      git(inside, 'commit', '--quiet', '--allow-empty', '-m', 'only here');
+      expect(git(copy.path, 'status', '--porcelain')).toBe('');
+      expect(await copy.end()).toBe('preserved');
+      copy.expectKept(
+        {
+          reason: 'unsaved-work',
+          unsaved: {
+            files: 1,
+            commits: 0,
+            repositories: 1,
+            names: [`${folder}/`],
+          },
+        },
+        head,
+      );
+    },
+  );
+
+  test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'packages Station cannot look through keep the copy, and it says so',
+    async () => {
+      const copy = await ended();
+      const closed = join(copy.path, 'node_modules', 'closed');
+      mkdirSync(closed, { recursive: true });
+      chmodSync(closed, 0o000);
+      try {
+        expect(await copy.end()).toBe('preserved');
+        copy.expectKept({ reason: 'status-unavailable' });
+      } finally {
+        chmodSync(closed, 0o755);
+      }
+    },
+  );
+
+  /** Changes a file so that Git's index can't tell: same size, same time. */
+  const rewriteUnseen = (path: string, file: string) => {
+    const at = join(path, file);
+    const before = new Date('2026-01-01T00:00:00Z');
+    utimesSync(at, before, before);
+    git(path, 'update-index', '--refresh');
+    writeFileSync(at, readFileSync(at, 'utf8').toUpperCase());
+    utimesSync(at, before, before);
+  };
+
+  async function endedWith(files: Record<string, string>) {
+    const copy = await ended();
+    for (const [file, text] of Object.entries(files))
+      writeFileSync(join(copy.path, file), text);
+    git(copy.path, 'add', '.');
+    git(copy.path, 'commit', '--quiet', '-m', 'files');
+    git(copy.repo, 'merge', '--quiet', '--ff-only', copy.metadata.branch);
+    return copy;
+  }
+
+  test('a rule for a filter proves nothing: the changed file stays, and Discard names it', async () => {
+    const copy = await endedWith({
+      '.gitattributes': 'data.bin filter=lfs\n',
+      'data.bin': 'base\n',
+    });
+    rewriteUnseen(copy.path, 'data.bin');
+    expect(await copy.end()).toBe('preserved');
+    expect(
+      await settlementRoute(copy.service, copy.metadata).inspect(),
+    ).toMatchObject({ unsaved: { files: 1, names: ['data.bin'] } });
+  });
+
+  test.each([
+    'saved',
+    'changed',
+    'not in the store',
+    'broken in the store',
+    'stored in what goes',
+  ])(
+    'a file that Git LFS manages goes only when the store has it: %s',
+    async (what) => {
+      const content = 'large content\n';
+      const oid = createHash('sha256').update(content).digest('hex');
+      // Another name than `lfs`, which this computer may have set up itself.
+      const copy = await endedWith({
+        '.gitattributes': 'big.bin filter=large-files\n',
+      });
+      // As Git LFS leaves it: the content in the folder, the pointer in Git,
+      // and an index that knows the file by its size and time.
+      const pointer = join(copy.parent, 'pointer');
+      writeFileSync(
+        pointer,
+        `version https://git-lfs.github.com/spec/v1\noid sha256:${oid}\nsize ${content.length}\n`,
+      );
+      const file = join(copy.path, 'big.bin');
+      writeFileSync(file, content);
+      const before = new Date('2026-01-01T00:00:00Z');
+      utimesSync(file, before, before);
+      git(
+        copy.path,
+        '-c',
+        `filter.large-files.clean=cat '${pointer.replaceAll('\\', '/')}'`,
+        'add',
+        'big.bin',
+      );
+      git(copy.path, 'commit', '--quiet', '-m', 'big');
+      git(copy.repo, 'merge', '--quiet', '--ff-only', copy.metadata.branch);
+      expect(git(copy.path, 'show', 'HEAD:big.bin')).toContain(oid);
+      expect(git(copy.path, 'status', '--porcelain')).toBe('');
+      let objects = join(copy.repo, '.git/lfs/objects');
+      if (what === 'stored in what goes') {
+        const inside = join(
+          git(copy.path, 'rev-parse', '--absolute-git-dir'),
+          'lfs',
+        );
+        const config = join(copy.parent, 'gitconfig');
+        git(copy.repo, 'config', '--file', config, 'lfs.storage', inside);
+        vi.stubEnv('GIT_CONFIG_GLOBAL', config);
+        objects = join(inside, 'objects');
+      }
+      if (what !== 'not in the store') {
+        const store = join(objects, oid.slice(0, 2), oid.slice(2, 4));
+        mkdirSync(store, { recursive: true });
+        writeFileSync(
+          join(store, oid),
+          what === 'broken in the store' ? content.toUpperCase() : content,
+        );
+      }
+      if (what === 'changed') {
+        writeFileSync(file, content.toUpperCase());
+        utimesSync(file, before, before);
+      }
+      try {
+        expect(await copy.end()).toBe(
+          what === 'saved' ? 'removed' : 'preserved',
+        );
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+
+  /** A file as it was added through this filter, in a copy that ended. */
+  async function endedWithFilter(
+    content: string,
+    filter: { clean: string; smudge?: string },
+    end: (copy: Awaited<ReturnType<typeof endedWith>>) => Promise<void>,
+    driver = 'own',
+    encoding: BufferEncoding = 'utf8',
+  ) {
+    const copy = await endedWith({
+      '.gitattributes': `data.txt filter=${driver}\n`,
+    });
+    // The operator's own setting, where Station doesn't refuse it.
+    const config = join(copy.parent, 'gitconfig');
+    writeFileSync(config, '');
+    for (const [name, program] of Object.entries(filter))
+      git(
+        copy.repo,
+        'config',
+        '--file',
+        config,
+        `filter.${driver}.${name}`,
+        program,
+      );
+    for (const names of [config, join(copy.path, '.gitattributes')])
+      writeFileSync(names, readFileSync(names, 'utf8'), encoding);
+    const file = join(copy.path, 'data.txt');
+    writeFileSync(file, content);
+    const before = new Date('2026-01-01T00:00:00Z');
+    utimesSync(file, before, before);
+    execFileSync('git', ['add', '.'], {
+      cwd: copy.path,
+      env: { ...ENV, GIT_CONFIG_GLOBAL: config },
+      windowsHide: true,
+    });
+    git(copy.path, 'commit', '--quiet', '-m', 'data');
+    git(copy.repo, 'merge', '--quiet', '--ff-only', copy.metadata.branch);
+    expect(git(copy.path, 'show', 'HEAD:data.txt')).not.toBe(content.trim());
+    vi.stubEnv('GIT_CONFIG_GLOBAL', config);
+    try {
+      await end(copy);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  }
+
+  test.each<[string, { smudge?: string }, string, BufferEncoding?]>([
+    ['cleaning', {}, 'own'],
+    // Git runs it in the copy, so it can give back what is about to go.
+    ['checking out', { smudge: 'cat %f' }, 'own'],
+    ['its name has an equals sign', { smudge: 'cat %f' }, 'own=v2'],
+    ['its name is not in UTF-8', {}, 'r\u00e9daction', 'latin1'],
+  ])(
+    'a filter that replaces a part of the file is no answer when %s',
+    (_when, smudge, driver, encoding) =>
+      endedWithFilter(
+        'token=localkey\n',
+        { clean: "sed 's/^token=.*/token=REDACTED/'", ...smudge },
+        async (copy) => expect(await copy.end()).toBe('preserved'),
+        driver,
+        encoding,
+      ),
+  );
+
+  test('a filter program never runs for the look at the content', () =>
+    endedWithFilter(
+      'the whole text\n',
+      { clean: 'tr a-z A-Z', smudge: 'echo ran >> ran.txt; tr A-Z a-z' },
+      async (copy) => {
+        expect(await copy.end()).toBe('preserved');
+        expect(existsSync(join(copy.path, 'ran.txt'))).toBe(false);
+      },
+    ));
+
+  test('a pointer longer than its file is no answer: the copy stays', () => {
+    const content = 'the only copy\n';
+    const oid = createHash('sha256').update(content).digest('hex');
+    return endedWithFilter(
+      content,
+      {
+        clean: `printf 'version https://git-lfs.github.com/spec/v1\\noid sha256:${oid}\\nsize ${content.length}\\n'`,
+        // Git LFS would read it from a store that goes with the folder.
+        smudge: `printf 'the only copy\\n'`,
+      },
+      async (copy) => expect(await copy.end()).toBe('preserved'),
+    );
+  });
+
+  test.each([
+    ['as Git wrote it', 'removed'],
+    ['a note', 'preserved'],
+    ['a marked note', 'preserved'],
+  ] as const)('a file whose Id line is %s', async (what, result) => {
+    const copy = await endedWith({
+      '.gitattributes': 'notes.txt ident\n',
+      'notes.txt': '$Id$\ntext\n',
+    });
+    const file = join(copy.path, 'notes.txt');
+    unlinkSync(file);
+    git(copy.path, 'checkout', '--', 'notes.txt');
+    expect(readFileSync(file, 'utf8')).toMatch(/^\$Id: [0-9a-f]{40} \$/);
+    if (what !== 'as Git wrote it') {
+      if (what === 'a marked note')
+        git(copy.path, 'update-index', '--skip-worktree', 'notes.txt');
+      writeFileSync(
+        file,
+        readFileSync(file, 'utf8').replace(
+          /[0-9a-f]{40}/,
+          'ask about the tide tables'.padEnd(40, '.'),
+        ),
+      );
+      // Git itself sees nothing.
+      expect(git(copy.path, 'status', '--porcelain')).toBe('');
+    }
+    expect(await copy.end()).toBe(result);
+  });
+
+  test.skipIf(process.platform === 'win32')(
+    'a file whose name starts with a quote is read as itself',
+    async () => {
+      const copy = await endedWith({ file: 'base\n', '"file"': 'base\n' });
+      rewriteUnseen(copy.path, '"file"');
+      expect(await copy.end()).toBe('preserved');
+      expect(copy.service.readCleanupPreservation('session-a')).toMatchObject({
+        unsaved: { files: 1, names: ['"file"'] },
+      });
+    },
+  );
+
+  test('packages, build output, logs and an untouched .env keep nothing', async () => {
+    const copy = await ended();
+    const write = (file: string, text: string) => {
+      mkdirSync(dirname(join(copy.path, file)), { recursive: true });
+      writeFileSync(join(copy.path, file), text);
+    };
+    write('package.json', '{}\n');
+    git(copy.path, 'add', 'package.json');
+    git(copy.path, 'commit', '--quiet', '-m', 'package');
+    write('build/app.js', 'built\n');
+    write('node_modules/pkg/.env.example', 'KEY=\n');
+    write('app/node_modules/pkg/index.js', 'package\n');
+    write('app/server.log', 'started\n');
+    write('.env', 'KEY=project\n');
+    expect(await copy.end()).toBe('removed');
+    expect(existsSync(copy.path)).toBe(false);
+  });
+
+  // `build` or `out` can be anybody's folder: a build's own files show whose.
+  test.each([
+    ['build/app.js', undefined, 'preserved'],
+    ['build/app.js', 'package.json', 'removed'],
+    ['app/build/app.js', 'package.json', 'preserved'],
+    ['build/app.bin', 'build/CMakeCache.txt', 'removed'],
+    ['build/deep/report.pdf', 'package.json', 'preserved'],
+    ['out/Shot.PNG', 'package.json', 'preserved'],
+    ['out/.env', 'package.json', 'preserved'],
+    ['vendor/patched/index.js', 'composer.json', 'preserved'],
+    ['vendor/a/manual.pdf', 'vendor/composer/installed.json', 'removed'],
+    ['vendor/a/a.go', 'vendor/modules.txt', 'removed'],
+  ] as const)('%s, with %s: %s', async (file, proof, result) => {
+    const copy = await ended();
+    const write = (name: string) => {
+      mkdirSync(dirname(join(copy.path, name)), { recursive: true });
+      writeFileSync(join(copy.path, name), `${name}\n`);
+    };
+    if (proof) write(proof);
+    if (proof && !proof.includes('/')) {
+      git(copy.path, 'add', proof);
+      git(copy.path, 'commit', '--quiet', '-m', 'project file');
+    }
+    write(file);
+    expect(await copy.end()).toBe(result);
+    if (result === 'preserved')
+      expect(copy.service.readCleanupPreservation('session-a')).toMatchObject({
+        reason: 'unsaved-work',
+        unsaved: { files: 1, ignored: 1, names: [file] },
+      });
+  });
+
+  test('a picture that a build copied from the commit is no work, a changed one is', async () => {
+    const copy = await ended();
+    writeFileSync(join(copy.path, 'package.json'), '{}\n');
+    writeFileSync(join(copy.path, 'logo.png'), 'picture\r\n');
+    writeFileSync(join(copy.path, 'guide.md'), 'one\ntwo\n');
+    git(copy.path, 'add', '.');
+    git(copy.path, 'commit', '--quiet', '-m', 'site');
+    mkdirSync(join(copy.path, 'build', 'assets'), { recursive: true });
+    writeFileSync(
+      join(copy.path, 'build', 'assets', 'logo-1a2b.png'),
+      'picture\r\n',
+    );
+    // As a checkout on Windows has it.
+    writeFileSync(join(copy.path, 'build', 'guide.md'), 'one\r\ntwo\r\n');
+    const changed = join(copy.path, 'build', 'shot.png');
+    writeFileSync(changed, 'another\n');
+    expect(
+      await new WorktreeProvisioningService().readUnsavedWork(copy.metadata),
+    ).toMatchObject({
+      files: 1,
+      names: ['build/shot.png'],
+      buildFolders: ['build'],
+    });
+    rmSync(changed);
+    expect(await copy.end()).toBe('removed');
+  });
+
+  // Only the chat tells that a build's file is somebody's result.
+  test.each([
+    ['out/report.html', 'preserved'],
+    ['node_modules/pkg/patched.js', 'preserved'],
+    ['coverage/index.html', 'preserved'],
+    // A build's copy of a committed file, an empty folder's name, and nothing.
+    ['out/page.html', 'removed'],
+    ['out', 'removed'],
+    [`out/${'x'.repeat(5000)}`, 'removed'],
+    ['out/missing.html', 'removed'],
+    [undefined, 'removed'],
+  ] as const)('a chat that names %s: %s', async (named, result) => {
+    const copy = await ended({
+      worktrees: new WorktreeProvisioningService(undefined, undefined, {
+        namedFiles: () => (named ? [named] : []),
+      }),
+    });
+    writeFileSync(join(copy.path, 'package.json'), '{}\n');
+    writeFileSync(join(copy.path, 'page.html'), '<p>page</p>');
+    git(copy.path, 'add', '.');
+    git(copy.path, 'commit', '--quiet', '-m', 'site');
+    writeFileSync(join(copy.repo, '.git', 'info', 'exclude'), '/coverage/\n');
+    for (const [file, text] of [
+      ['out/report.html', '<p>report</p>'],
+      ['out/page.html', '<p>page</p>'],
+      ['node_modules/pkg/patched.js', 'patched'],
+      ['coverage/index.html', '<p>covered</p>'],
+    ] as const) {
+      mkdirSync(dirname(join(copy.path, file)), { recursive: true });
+      writeFileSync(join(copy.path, file), text);
+    }
+    expect(await copy.end()).toBe(result);
+    if (result === 'preserved')
+      expect(copy.service.readCleanupPreservation('session-a')).toMatchObject({
+        reason: 'unsaved-work',
+        unsaved: { files: 1, ignored: 1, names: [named] },
+      });
+  });
+
+  test.each([
+    [
+      'the chat cannot be read',
+      () => {
+        throw new Error('unreadable');
+      },
+      { reason: 'status-unavailable' },
+    ],
+    [
+      'the chat names more build files than Station compares',
+      () => Array.from({ length: 201 }, (_, at) => `out/${at}.js`),
+      { reason: 'unsaved-work', unsaved: { files: 1, names: ['out/200.js'] } },
+    ],
+  ])('the copy stays when %s', async (_what, namedFiles, kept) => {
+    const copy = await ended({
+      worktrees: new WorktreeProvisioningService(undefined, undefined, {
+        namedFiles,
+      }),
+    });
+    writeFileSync(join(copy.path, 'package.json'), '{}\n');
+    writeFileSync(join(copy.path, 'same.js'), 'same\n');
+    git(copy.path, 'add', '.');
+    git(copy.path, 'commit', '--quiet', '-m', 'site');
+    mkdirSync(join(copy.path, 'out'));
+    for (let at = 0; at < 201; at += 1)
+      writeFileSync(join(copy.path, 'out', `${at}.js`), 'same\n');
+    expect(await copy.end()).toBe('preserved');
+    expect(copy.service.readCleanupPreservation('session-a')).toMatchObject(
+      kept,
+    );
+  });
+
+  test('a discard hears which build folders go with it, but no empty or installed ones', async () => {
+    const copy = await ended();
+    for (const file of [
+      'package.json',
+      'app/package.json',
+      'app/build/a.js',
+      'out/b.js',
+      'node_modules/pkg/index.js',
+    ]) {
+      mkdirSync(dirname(join(copy.path, file)), { recursive: true });
+      writeFileSync(join(copy.path, file), '{}\n');
+    }
+    mkdirSync(join(copy.path, 'build'));
+    git(copy.path, 'add', '.');
+    git(copy.path, 'commit', '--quiet', '-m', 'site');
+    expect(
+      await new WorktreeProvisioningService().readUnsavedWork(copy.metadata),
+    ).toEqual({
+      files: 0,
+      commits: 1,
+      buildFolders: ['app/build', 'out'],
+    });
+  });
+
+  test('an ignored file is compared only inside the Project, never through a link', async () => {
+    const copy = await ended();
+    const outside = join(copy.parent, 'outside');
+    mkdirSync(outside);
+    writeFileSync(join(outside, 'plan.md'), 'same\n');
+    symlinkSync(outside, join(copy.repo, 'notes'), 'junction');
+    mkdirSync(join(copy.path, 'notes'));
+    writeFileSync(join(copy.path, 'notes', 'plan.md'), 'same\n');
+    expect(await copy.end()).toBe('preserved');
+    copy.expectKept({
+      reason: 'unsaved-work',
+      unsaved: { files: 1, commits: 0, ignored: 1, names: ['notes/plan.md'] },
+    });
+  });
+
+  test.each([
+    // Git's own look before a removal is the last chance to see this one,
+    ['late.txt', 'worktree remove', 'normal', {}],
+    ['late.txt', 'worktree remove', 'no', {}],
+    // and it doesn't mind this one, so Station looks again before it.
+    ['.env.local', 'status --porcelain', 'normal', { ignored: 1 }],
+  ])(
+    'a late %s, written before %s, stays (showUntrackedFiles %s)',
+    async (file, command, shown, ignored) => {
+      const runner = new SpawnGitCommandRunner();
+      const [verb, option] = command.split(' ') as [string, string];
+      let late: (() => void) | undefined;
+      const copy = await ended({
+        worktrees: new WorktreeProvisioningService({
+          run: (args, options) => {
+            // Station's first look asks with `-z`, the later one without.
+            if (
+              args.includes(verb) &&
+              args.includes(option) &&
+              !args.includes('-z')
+            ) {
+              late?.();
+              late = undefined;
+            }
+            return runner.run(args, options);
+          },
+        }),
+      });
+      git(copy.repo, 'config', 'status.showUntrackedFiles', shown);
+      late = () => writeFileSync(join(copy.path, file), 'late\n');
+      expect(await copy.end()).toBe('preserved');
+      expect(late).toBeUndefined();
+      copy.expectKept({
+        reason: 'unsaved-work',
+        unsaved: { files: 1, commits: 0, names: [file], ...ignored },
+      });
+    },
+  );
+
+  test('the changes of a branch it left can be read, and of no other', async () => {
+    const copy = await ended({}, { ownCommit: true });
+    await copy.end();
+    const { branch } = copy.metadata;
+    const read = (name: string) =>
+      copy.service.readBranchChanges({
+        sessionId: 'session-a',
+        metadata: copy.metadata,
+        branch: name,
+      });
+    const changes = await read(branch);
+    expect(changes?.baseBranch).toBe('main');
+    expect(changes?.diff).toContain('+session-a');
+    expect(await read('main')).toBeUndefined();
+    // A tag called like the branch's full name is not the branch.
+    git(copy.repo, 'update-ref', '-d', `refs/heads/${branch}`);
+    git(copy.repo, 'tag', `refs/heads/${branch}`, 'main');
+    expect(await read(branch)).toBeUndefined();
+  });
+
+  test('a base branch that moves in the last moment keeps the branch', async () => {
+    const runner = new SpawnGitCommandRunner();
+    let late: (() => void) | undefined;
+    const copy = await ended({
+      worktrees: new WorktreeProvisioningService({
+        run: (args, options) => {
+          if (args.includes('update-ref') && args.includes('--stdin')) {
+            late?.();
+            late = undefined;
+          }
+          return runner.run(args, options);
+        },
+      }),
+    });
+    late = () => git(copy.repo, 'reset', '--quiet', '--hard', 'HEAD~1');
+    expect(await copy.end()).toBe('removed');
+    expect(late).toBeUndefined();
+    copy.expectBranches({ [copy.metadata.branch]: copy.head });
+  });
+
+  test('two copies on one commit, ended by two Stations at once, both leave it', async () => {
+    const { repo, service, dbPath } = fixture();
+    const a = await sessionWorktree(repo, 'session-a', { cleanup: true });
+    const b = await sessionWorktree(repo, 'session-b', { cleanup: true });
+    git(b.metadata.path, 'reset', '--quiet', '--hard', a.head);
+    const other = new WorktreeOutputSettlementService({
+      store: storeAt(dbPath),
+      worktrees: new WorktreeProvisioningService(),
+      pullRequestProviders: pullRequests(() => undefined),
+    });
+    const results = await Promise.all([
+      service.finalizeSessionExit({
+        sessionId: 'session-a',
+        metadata: a.metadata,
+        terminalState: 'completed',
+      }),
+      other.finalizeSessionExit({
+        sessionId: 'session-b',
+        metadata: b.metadata,
+        terminalState: 'completed',
+      }),
+    ]);
+    expect(results).toEqual(['removed', 'removed']);
+    for (const { metadata } of [a, b])
+      expect(git(repo, 'rev-parse', metadata.branch)).toBe(a.head);
+  });
+
+  test('a base that becomes a pointer to the branch in the last moment keeps it', async () => {
+    const runner = new SpawnGitCommandRunner();
+    let late: (() => void) | undefined;
+    const { repo, service } = fixture({
+      worktrees: new WorktreeProvisioningService({
+        run: (args, options) => {
+          if (args.includes('update-ref') && args.includes('--stdin')) {
+            late?.();
+            late = undefined;
+          }
+          return runner.run(args, options);
+        },
+      }),
+    });
+    const a = await sessionWorktree(repo, 'session-a', { cleanup: true });
+    const own = `refs/heads/${a.metadata.branch}`;
+    git(repo, 'branch', 'base', a.head);
+    late = () => git(repo, 'symbolic-ref', 'refs/heads/base', own);
+    expect(
+      await service.finalizeSessionExit({
+        sessionId: 'session-a',
+        metadata: { ...a.metadata, baseRef: 'base' },
+        terminalState: 'completed',
+      }),
+    ).toBe('removed');
+    expect(late).toBeUndefined();
+    expect(git(repo, 'rev-parse', own)).toBe(a.head);
+  });
+
+  test('a pushed commit stays on its branch: the remote can lose it unheard', async () => {
+    const copy = await ended({}, { ownCommit: true });
+    const remote = join(copy.parent, 'remote.git');
+    git(copy.repo, 'init', '--quiet', '--bare', remote);
+    git(copy.repo, 'remote', 'add', 'origin', remote);
+    git(copy.path, 'push', '--quiet', 'origin', 'HEAD:refs/heads/work');
+    expect(await copy.end()).toBe('removed');
+    copy.expectBranches({ [copy.metadata.branch]: copy.head });
+  });
+
+  test('a base that only points at the branch of the copy keeps the branch', async () => {
+    const copy = await ended({}, { ownCommit: true });
+    const branch = `refs/heads/${copy.metadata.branch}`;
+    git(copy.repo, 'symbolic-ref', 'refs/heads/alias', branch);
+    expect(
+      await copy.end('completed', { ...copy.metadata, baseRef: 'alias' }),
+    ).toBe('removed');
+    expect(git(copy.repo, 'rev-parse', branch)).toBe(copy.head);
+  });
+
+  describe('a commit made while no branch was checked out', () => {
+    async function detached() {
+      const copy = await ended();
+      const commit = (file: string, message: string) => {
+        writeFileSync(join(copy.path, file), `${file}\n`);
+        git(copy.path, 'add', '.');
+        git(copy.path, 'commit', '--quiet', '-m', message);
+        return git(copy.path, 'rev-parse', 'HEAD');
+      };
+      const back = () =>
+        git(copy.path, 'checkout', '--quiet', copy.metadata.branch);
+      git(copy.path, 'checkout', '--quiet', '--detach');
+      return { ...copy, commit, back };
+    }
+
+    test('gets a branch of its own, with a free number', async () => {
+      const copy = await detached();
+      git(copy.repo, 'branch', `${copy.metadata.branch}-1`);
+      const taken = git(copy.repo, 'rev-parse', 'HEAD');
+      const loose = copy.commit('loose.txt', 'loose');
+      copy.back();
+      expect(await copy.end()).toBe('removed');
+      copy.expectBranches({ [`${copy.metadata.branch}-2`]: loose });
+      expect(git(copy.repo, 'rev-parse', `${copy.metadata.branch}-1`)).toBe(
+        taken,
+      );
+    });
+
+    test('is found after a rebase that was finished', async () => {
+      const copy = await detached();
+      const first = copy.commit('README.md', 'one side');
+      git(copy.repo, 'branch', 'original', first);
+      git(copy.repo, 'checkout', '--quiet', '-b', 'side', 'HEAD~1');
+      writeFileSync(join(copy.repo, 'README.md'), 'other side\n');
+      git(copy.repo, 'commit', '--quiet', '-am', 'other side');
+      git(copy.repo, 'checkout', '--quiet', 'main');
+      expect(() => git(copy.path, 'rebase', '--quiet', 'side')).toThrow();
+      writeFileSync(join(copy.path, 'README.md'), 'both\n');
+      git(copy.path, 'add', '.');
+      git(copy.path, '-c', 'core.editor=true', 'rebase', '--continue');
+      const resolved = git(copy.path, 'rev-parse', 'HEAD');
+      copy.back();
+      expect(await copy.end()).toBe('removed');
+      expect(git(copy.repo, 'rev-parse', `${copy.metadata.branch}-1`)).toBe(
+        resolved,
+      );
+    });
+
+    test('is never gone, whatever the history of Git says about it', async () => {
+      const copy = await detached();
+      const make = (...message: string[]) => {
+        const commit = git(
+          copy.path,
+          'commit-tree',
+          'HEAD^{tree}',
+          '-p',
+          'HEAD',
+          '-m',
+          `by hand ${message.length}`,
+        );
+        git(copy.path, 'update-ref', ...message, 'HEAD', commit);
+        return commit;
+      };
+      // No words at all, and words that sound like only going somewhere.
+      const silent = make();
+      git(copy.path, 'checkout', '--quiet', '--detach', copy.head);
+      const misleading = make('-m', 'checkout: moving from here to there');
+      git(copy.path, 'checkout', '--quiet', '--detach', copy.head);
+      const named = copy.commit('named.txt', 'feature: Fast-forward');
+      copy.back();
+      expect(await copy.end()).toBe('removed');
+      const kept = git(
+        copy.repo,
+        'for-each-ref',
+        '--format=%(objectname)',
+        'refs/heads/station',
+        'refs/station',
+      );
+      expect(new Set([silent, misleading, named]).size).toBe(3);
+      for (const commit of [silent, misleading, named])
+        expect(kept).toContain(commit);
+    });
+
+    test('is still named when only the second try removes the folder', async () => {
+      const runner = new SpawnGitCommandRunner();
+      let late: (() => void) | undefined;
+      const copy = await ended({
+        worktrees: new WorktreeProvisioningService({
+          run: async (args, options) => {
+            const result = await runner.run(args, options);
+            if (args.includes('station: commit of a removed copy')) {
+              late?.();
+              late = undefined;
+            }
+            return result;
+          },
+        }),
+      });
+      git(copy.path, 'checkout', '--quiet', '--detach');
+      git(copy.path, 'commit', '--quiet', '--allow-empty', '-m', 'loose');
+      const loose = git(copy.path, 'rev-parse', 'HEAD');
+      git(copy.path, 'checkout', '--quiet', copy.metadata.branch);
+      // Somebody's own branch with such a name is nothing Station left.
+      git(
+        copy.repo,
+        'checkout',
+        '--quiet',
+        '-b',
+        `${copy.metadata.branch}-999`,
+      );
+      git(copy.repo, 'commit', '--quiet', '--allow-empty', '-m', 'own');
+      git(copy.repo, 'checkout', '--quiet', 'main');
+      late = () => writeFileSync(join(copy.path, '.env.local'), 'late\n');
+      expect(await copy.end()).toBe('preserved');
+      rmSync(join(copy.path, '.env.local'));
+      // It is Station's also after a person went on with it.
+      const rescued = `${copy.metadata.branch}-1`;
+      expect(git(copy.repo, 'rev-parse', rescued)).toBe(loose);
+      git(copy.repo, 'checkout', '--quiet', rescued);
+      git(copy.repo, 'commit', '--quiet', '--allow-empty', '-m', 'further');
+      git(copy.repo, 'checkout', '--quiet', 'main');
+      expect(await copy.end()).toBe('removed');
+      expect(
+        copy.service.read('session-a')?.evidence.branchesLeft,
+      ).toMatchObject([{ branch: rescued, commits: 2 }]);
+    });
+
+    test('is not named over another one that is kept there', async () => {
+      const copy = await detached();
+      const loose = copy.commit('loose.txt', 'loose');
+      copy.back();
+      const ref = `${leftRefs(copy.metadata.branch)}/${loose}`;
+      git(copy.repo, 'update-ref', ref, copy.head);
+      await expect(copy.end()).rejects.toThrow('Another commit is kept');
+      expect(git(copy.repo, 'rev-parse', ref)).toBe(copy.head);
+      expect(existsSync(copy.path)).toBe(true);
+    });
+
+    test('is kept out of sight by a discard, which does not count it as lost', async () => {
+      const copy = await detached();
+      const loose = copy.commit('loose.txt', 'loose');
+      copy.back();
+      const route = settlementRoute(copy.service, copy.metadata);
+      expect(await route.inspect()).toMatchObject({
+        unsaved: { files: 0, commits: 0 },
+      });
+      // Also when Git is in the middle of something by then.
+      git(copy.repo, 'checkout', '--quiet', '-b', 'side');
+      git(copy.repo, 'commit', '--quiet', '--allow-empty', '-m', 'side');
+      git(copy.repo, 'checkout', '--quiet', 'main');
+      git(copy.path, 'merge', '--quiet', '--no-commit', '--no-ff', 'side');
+      expect((await route.discard('discard-1', copy.head)).status).toBe(201);
+      expect(
+        git(
+          copy.repo,
+          'for-each-ref',
+          '--format=%(objectname)',
+          'refs/station',
+        ),
+      ).toBe(loose);
+    });
+
+    test('shows the changes only of the commit it checked', async () => {
+      const runner = new SpawnGitCommandRunner();
+      let late: (() => void) | undefined;
+      const copy = await ended({
+        worktrees: new WorktreeProvisioningService({
+          run: (args, options) => {
+            if (args.some((arg) => arg.startsWith('refs/station/named/'))) {
+              late?.();
+              late = undefined;
+            }
+            return runner.run(args, options);
+          },
+        }),
+      });
+      git(copy.path, 'checkout', '--quiet', '--detach');
+      git(copy.path, 'commit', '--quiet', '--allow-empty', '-m', 'loose');
+      const loose = git(copy.path, 'rev-parse', 'HEAD');
+      git(copy.path, 'checkout', '--quiet', copy.metadata.branch);
+      expect(await copy.end()).toBe('removed');
+      const branch = `${copy.metadata.branch}-1`;
+      // Somebody's own work under the old name, put back between two reads.
+      git(copy.repo, 'checkout', '--quiet', '-B', branch, 'main');
+      writeFileSync(join(copy.repo, 'own.txt'), 'own\n');
+      git(copy.repo, 'add', '.');
+      git(copy.repo, 'commit', '--quiet', '-m', 'own');
+      git(copy.repo, 'checkout', '--quiet', 'main');
+      late = () => git(copy.repo, 'branch', '--force', branch, loose);
+      expect(
+        await copy.service.readBranchChanges({
+          sessionId: 'session-a',
+          metadata: copy.metadata,
+          branch,
+        }),
+      ).toBeUndefined();
+      expect(late).toBeUndefined();
+    });
+
+    test('is not counted by Discard once an earlier try has kept it', async () => {
+      const { repo, service } = fixture();
+      const a = await sessionWorktree(repo, 'session-a', { cleanup: true });
+      const { path, branch } = a.metadata;
+      git(path, 'checkout', '--quiet', '--detach');
+      git(path, 'commit', '--quiet', '--allow-empty', '-m', 'loose');
+      const loose = git(path, 'rev-parse', 'HEAD');
+      git(path, 'checkout', '--quiet', branch);
+      git(repo, 'update-ref', `${leftRefs(branch)}/${loose}`, loose);
+      expect(
+        await settlementRoute(service, a.metadata).inspect(),
+      ).toMatchObject({ unsaved: { files: 0, commits: 0 } });
+    });
+
+    test('leaves a branch and a mark that others have under its name', async () => {
+      const copy = await detached();
+      const loose = copy.commit('loose.txt', 'loose');
+      copy.back();
+      const { branch } = copy.metadata;
+      git(copy.repo, 'update-ref', `${namedRefs(branch)}/1`, copy.head);
+      // A person renamed Station's second one and uses its name for their own.
+      git(copy.repo, 'update-ref', `${namedRefs(branch)}/2`, loose);
+      git(copy.repo, 'branch', 'rescued', loose);
+      git(copy.repo, 'checkout', '--quiet', '-b', `${branch}-2`);
+      git(copy.repo, 'commit', '--quiet', '--allow-empty', '-m', 'own');
+      git(copy.repo, 'checkout', '--quiet', 'main');
+      git(copy.repo, 'branch', '-D', 'rescued');
+      // A name that only points to nothing is taken as well.
+      git(
+        copy.repo,
+        'symbolic-ref',
+        `refs/heads/${branch}-3`,
+        'refs/heads/someone',
+      );
+      expect(await copy.end()).toBe('removed');
+      copy.expectBranches({ [`${branch}-4`]: loose });
+      expect(branchExists(copy.repo, 'someone')).toBe(false);
+      const changes = () =>
+        copy.service.readBranchChanges({
+          sessionId: 'session-a',
+          metadata: copy.metadata,
+          branch: `${branch}-4`,
+        });
+      expect((await changes())?.diff).toContain('+loose.txt');
+      git(copy.repo, 'branch', '-m', `${branch}-4`, 'mine');
+      git(copy.repo, 'branch', `${branch}-4`, `${branch}-2`);
+      expect(await changes()).toBeUndefined();
+      expect(git(copy.repo, 'rev-parse', `${namedRefs(branch)}/1`)).toBe(
+        copy.head,
+      );
+    });
+
+    test('is shown when it is a merge', async () => {
+      const copy = await detached();
+      git(copy.repo, 'checkout', '--quiet', '-b', 'side', 'HEAD~1');
+      git(copy.repo, 'commit', '--quiet', '--allow-empty', '-m', 'side');
+      git(copy.repo, 'checkout', '--quiet', 'main');
+      git(copy.path, 'merge', '--quiet', '--no-ff', '--no-edit', 'side');
+      const merged = git(copy.path, 'rev-parse', 'HEAD');
+      copy.back();
+      expect(await copy.end()).toBe('removed');
+      expect(git(copy.repo, 'rev-parse', `${copy.metadata.branch}-1`)).toBe(
+        merged,
+      );
+    });
+
+    test('keeps the folder when Git wrote no history of it', async () => {
+      const copy = await ended();
+      const record = git(copy.path, 'rev-parse', '--absolute-git-dir');
+      rmSync(join(record, 'logs'), { recursive: true });
+      expect(await copy.end()).toBe('preserved');
+      copy.expectKept({ reason: 'status-unavailable' });
+    });
+
+    test('keeps the folder when it cannot be named', async () => {
+      const runner = new SpawnGitCommandRunner();
+      const copy = await ended({
+        worktrees: new WorktreeProvisioningService({
+          run: (args, options) =>
+            args.some((arg) => arg.startsWith('station: '))
+              ? Promise.reject(new Error('fixture: no new branch'))
+              : runner.run(args, options),
+        }),
+      });
+      git(copy.path, 'checkout', '--quiet', '--detach');
+      git(copy.path, 'commit', '--quiet', '--allow-empty', '-m', 'loose');
+      git(copy.path, 'checkout', '--quiet', copy.metadata.branch);
+      await expect(copy.end()).rejects.toThrow('no new branch');
+      expect(existsSync(copy.path)).toBe(true);
+    });
+  });
+
+  test('the copy of a failed agent stays and says so when nothing in it is unsaved', async () => {
+    const copy = await ended();
+    expect(await copy.end('failed')).toBe('preserved');
+    copy.expectKept({ reason: 'agent-failed' });
+  });
+
+  test('a merge that is not finished stays: it can hold the only copy of an edit', async () => {
+    const copy = await ended();
+    git(copy.path, 'checkout', '--quiet', '-b', 'side', 'HEAD~1');
+    writeFileSync(join(copy.path, 'side.txt'), 'side\n');
+    git(copy.path, 'add', '.');
+    git(copy.path, 'commit', '--quiet', '-m', 'side');
+    git(copy.path, 'checkout', '--quiet', copy.metadata.branch);
+    writeFileSync(join(copy.path, 'README.md'), 'edited\n');
+    git(copy.path, 'merge', '--autostash', '--no-ff', '--no-commit', 'side');
+    expect(await copy.end()).toBe('preserved');
+    copy.expectKept({ reason: 'unfinished-operation' });
+  });
+
+  test('commits the branch itself gave up get no branch', async () => {
+    const copy = await ended({}, { ownCommit: true });
+    git(copy.path, 'commit', '--quiet', '--amend', '-m', 'better');
+    git(copy.path, 'commit', '--quiet', '--allow-empty', '-m', 'more');
+    git(copy.path, 'rebase', '--quiet', '--force-rebase', 'main');
+    git(copy.repo, 'merge', '--quiet', '--ff-only', copy.metadata.branch);
+    expect(await copy.end()).toBe('removed');
+    expect(git(copy.repo, 'branch', '--list', 'station/*')).toBe('');
+    expect(copy.service.read('session-a')?.evidence).not.toHaveProperty(
+      'branchesLeft',
+    );
+  });
+
+  test('a bisect that is not finished stays', async () => {
+    const copy = await ended();
+    git(copy.path, 'bisect', 'start', 'HEAD', 'HEAD~2');
+    await expect(copy.end()).rejects.toThrow(/not registered/);
+    copy.expectKept({ reason: 'unfinished-operation' });
+  });
+
+  test('files in a submodule folder that was never set up stay', async () => {
+    const copy = await ended();
+    const commit = git(copy.path, 'rev-parse', 'HEAD');
+    git(
+      copy.path,
+      'update-index',
+      '--add',
+      '--cacheinfo',
+      `160000,${commit},lib`,
+    );
+    git(copy.path, 'commit', '--quiet', '-m', 'submodule');
+    git(copy.repo, 'merge', '--quiet', '--ff-only', copy.metadata.branch);
+    const head = git(copy.path, 'rev-parse', 'HEAD');
+    mkdirSync(join(copy.path, 'lib'), { recursive: true });
+    writeFileSync(join(copy.path, 'lib', 'plan.md'), 'plan\n');
+    expect(await copy.end()).toBe('preserved');
+    expect(existsSync(join(copy.path, 'lib', 'plan.md'))).toBe(true);
+    expect(git(copy.repo, 'rev-parse', copy.metadata.branch)).toBe(head);
+    expect(copy.service.readCleanupPreservation('session-a')).toMatchObject({
+      unsaved: { files: 1, names: ['lib'] },
+    });
+    // A file in its place is hidden just as well.
+    rmSync(join(copy.path, 'lib'), { recursive: true });
+    git(copy.path, 'update-index', '--skip-worktree', 'lib');
+    writeFileSync(join(copy.path, 'lib'), 'plan\n');
+    expect(await copy.end()).toBe('preserved');
+    rmSync(join(copy.path, 'lib'));
+    git(copy.path, 'update-index', '--no-skip-worktree', 'lib');
+    mkdirSync(join(copy.path, 'lib'));
+    git(
+      copy.path,
+      'update-index',
+      '--cacheinfo',
+      `160000,${git(copy.repo, 'rev-parse', 'main')},lib`,
+    );
+    expect(await copy.end()).toBe('preserved');
+    git(copy.path, 'reset', '--quiet');
+    expect(await copy.end()).toBe('removed');
+  });
+
+  test('staged work stays when the folder itself is gone', async () => {
+    const copy = await ended();
+    writeFileSync(join(copy.path, 'staged.txt'), 'staged\n');
+    git(copy.path, 'add', '.');
+    rmSync(copy.path, { recursive: true });
+    expect(await copy.end()).toBe('preserved');
+    expect(git(copy.repo, 'worktree', 'list', '--porcelain')).toContain(
+      copy.metadata.branch,
+    );
+    expect(copy.service.readCleanupPreservation('session-a')).toEqual({
+      reason: 'unsaved-work',
+      unsaved: { files: 1, commits: 0, names: ['staged.txt'] },
+    });
+  });
+
+  test('a copy on another branch stays and says so', async () => {
+    const copy = await ended();
+    git(copy.path, 'checkout', '--quiet', '-b', 'own-idea');
+    await expect(copy.end()).rejects.toThrow(/not registered/);
+    copy.expectKept({ reason: 'other-branch' });
+  });
+
+  test('a stash belongs to the repository and outlives the copy', async () => {
+    const copy = await ended();
+    writeFileSync(join(copy.path, 'README.md'), 'stashed\n');
+    git(copy.path, 'stash');
+    expect(await copy.end()).toBe('removed');
+    expect(git(copy.repo, 'stash', 'show', '-p')).toContain('+stashed');
+  });
+
+  test('a discard is told the same, with the names', async () => {
+    const copy = await ended({}, { ownCommit: true });
+    lost['a changed .env that Git ignores'](copy.path);
+    lost['a new file'](copy.path);
+    expect(
+      await settlementRoute(copy.service, copy.metadata).inspect(),
+    ).toMatchObject({
+      state: 'present',
+      unsaved: {
+        files: 2,
+        commits: 1,
+        ignored: 1,
+        names: ['.env', 'notes.txt'],
+      },
+    });
+  });
+});
+
 describe('cleanup policy without a decision (#4771)', () => {
   test('is recorded as exactly that, distinct from a person discarding', async () => {
     const { repo, service } = fixture();
-    const a = await sessionWorktree(repo, 'session-a', { cleanup: true });
+    const a = await finishedWorktree(repo);
 
     expect(
       await service.finalizeSessionExit({
@@ -2332,7 +3625,7 @@ describe('cleanup policy without a decision (#4771)', () => {
     ).toMatchObject({ kind: 'refused', reason: 'already-settled' });
   });
 
-  test.each(['clean', 'dirty', 'new branch head'] as const)(
+  test.each(['clean', 'new branch head'] as const)(
     'Session cleanup starts without force and preserves a moved branch (%s)',
     async (state) => {
       const runner = new SpawnGitCommandRunner();
@@ -2349,9 +3642,7 @@ describe('cleanup policy without a decision (#4771)', () => {
         },
       });
       const { repo, service } = fixture({ worktrees });
-      const a = await sessionWorktree(repo, 'session-a', { cleanup: true });
-      if (state === 'dirty')
-        writeFileSync(join(a.metadata.path, 'uncommitted.txt'), 'change');
+      const a = await finishedWorktree(repo);
       let moved: string | undefined;
       if (state === 'new branch head') {
         exactlyBeforeRemoval = () => {
@@ -2367,9 +3658,7 @@ describe('cleanup policy without a decision (#4771)', () => {
         }),
       ).toBe('removed');
       expect(existsSync(a.metadata.path)).toBe(false);
-      expect(removals.map((args) => args.includes('--force'))).toEqual(
-        state === 'dirty' ? [false, true] : [false],
-      );
+      expect(removals.map((args) => args.includes('--force'))).toEqual([false]);
       expect(branchExists(repo, a.metadata.branch)).toBe(
         state === 'new branch head',
       );
@@ -2729,7 +4018,7 @@ describe('cleanup records what is actually gone (#4771)', () => {
           terminalState: 'completed',
         }),
       ).toBe('preserved');
-      expect(store.readCleanupPreservation('session-a')).toBe(reason);
+      expect(store.readCleanupPreservation('session-a')).toEqual({ reason });
       expect(existsSync(a.metadata.path)).toBe(true);
       expect(git(repo, 'rev-parse', a.metadata.branch)).toBe(a.head);
       expect(service.read('session-a')).toBeUndefined();
@@ -3301,7 +4590,7 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
       'work in progress in the other repository',
     );
     expect(git(repo, 'worktree', 'list', '--porcelain')).toContain(
-      a.metadata.path,
+      gitPath(a.metadata.path),
     );
     const route = settlementRoute(service, a.metadata);
     expect(await route.inspect()).toMatchObject({

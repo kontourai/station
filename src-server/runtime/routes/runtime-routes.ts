@@ -440,7 +440,11 @@ import {
 } from './project-room-setup.js';
 import { createProjectRoomTaskContext } from './project-room-task-context.js';
 import { createProjectSharingStepUp } from './project-sharing-step-up.js';
-import { createRequestChangeAuthor } from './request-change-author.js';
+import {
+  createRequestChangeAuthor,
+  forgetDeletedDevices,
+  pairedDeviceOf,
+} from './request-change-author.js';
 import { bindWorkFollowUp } from './runtime-work-follow-up.js';
 import { createTaskInboxProjection } from './task-inbox-projection.js';
 import { runtimeToolLibraryDependencies } from './tool-library-runtime.js';
@@ -510,6 +514,7 @@ import {
   pairingScopeIncludes,
   parsePairingScope,
   STATION_PROOF_PROTOCOL_VERSION,
+  unchosenApprovalScope,
 } from '@kontourai/station-contracts/environment-security';
 import type { ConfinementPreflight } from '@kontourai/station-contracts/execution-confinement';
 import {
@@ -4830,6 +4835,33 @@ export function configureRuntimeRoutes(
   // acting for no one.
   const sessionOwnerForRequest = (principalId: string, request: Request) =>
     sessionOwnerStampFor(principalId, resolveAgentDispatchActor(request));
+  // The person's paired device, as Station verified it. Kept with a Task's
+  // history and named in no answer. Changes to a Plan from two devices stay two
+  // lines there, which tells that the device changed, not which one it was.
+  const deviceCameFrom = (request: Request): string | undefined =>
+    // At the computer Station runs on, there is no other device.
+    isOperatorAtHostNotAgent(request)
+      ? undefined
+      : pairedDeviceOf(
+          getRuntimeAuthenticatedRequestPrincipal(request),
+          context.environmentSecurityService.devicePairing.listDevices(),
+        );
+  const forgetDevices = (deleted?: string) => {
+    try {
+      const record = context.orchestrationEventStore?.recordedChangesStore();
+      if (record)
+        forgetDeletedDevices(
+          record,
+          context.environmentSecurityService.devicePairing,
+          deleted,
+        );
+    } catch (error) {
+      // The next start does it.
+      context.logger.warn('A deleted device is still named in the record', {
+        error,
+      });
+    }
+  };
   // Who a change made by a request is recorded for.
   const changeAuthorOf = createRequestChangeAuthor({
     principalOf: (request) => {
@@ -4846,6 +4878,7 @@ export function configureRuntimeRoutes(
       context.orchestrationService.firstStartedMetadataOfThread(sessionId),
     recordedOwner: (sessionId) =>
       context.orchestrationService.sessionRecordedOwnerId(sessionId),
+    cameFrom: deviceCameFrom,
     deviceOf: (request) => {
       const signedIn = getRuntimeAuthenticatedRequestPrincipal(request);
       if (signedIn?.kind !== 'credential' || !signedIn.deviceId)
@@ -5143,6 +5176,7 @@ export function configureRuntimeRoutes(
     context.app,
     context.environmentSecurityService.devicePairing,
     {
+      deviceRecordRemoved: forgetDevices,
       grantStillActive: (grant) => grantStillActive?.(grant) ?? true,
       operatorCli: () =>
         operatorCliCommand(context.buildProvenanceSnapshot?.channel),
@@ -8534,6 +8568,7 @@ export function configureRuntimeRoutes(
             enabled: () => true,
             disabled: () => false,
           }),
+        cameFrom: deviceCameFrom,
         inPersonPrincipal: (request) => {
           try {
             if (
@@ -19064,6 +19099,7 @@ export function configureRuntimeRoutes(
       idle: async () => {},
     });
   }
+  forgetDevices();
   // A deletion that Station didn't finish before it stopped.
   void projectDeletion.cleanup.finishAll().catch((error: unknown) =>
     context.logger.warn('Finishing earlier Project deletions failed', {
@@ -22044,6 +22080,8 @@ export function configureDevicePairingHostRoutes(
   app: HonoApp,
   pairing: DevicePairingService,
   options: {
+    /** After the record of a device was deleted. */
+    deviceRecordRemoved?: (deviceId: string) => void;
     /**
      * The operator CLI command on this Station's host (`npx
      * @kontourai/station-cli@nightly` on a nightly), named in every remedy
@@ -22558,6 +22596,7 @@ export function configureDevicePairingHostRoutes(
     if (input.op === 'remove-record') {
       const device = pairing.removeRevokedDevice(input.deviceId, actor);
       auditDeviceAccess(request, approval, 'remove', device);
+      options.deviceRecordRemoved?.(device.id);
       return { ...device };
     }
     if (input.op === 'owner') {
@@ -23210,6 +23249,10 @@ export function configureDevicePairingHostRoutes(
             ? { offersLoadSharing: true as const }
             : {}),
           ...(deviceOwner ? { deviceOwner } : {}),
+          ...(request.kind !== 'delegation' &&
+          pairing.scopeGivesOwnerStanding(request.scope)
+            ? { ownDeviceActsAsOwner: true as const }
+            : {}),
           ...(decision?.ownerHostLogin
             ? { ownerHostLogin: true as const }
             : {}),
@@ -23354,7 +23397,8 @@ export function configureDevicePairingHostRoutes(
         pairing.isRelayEnrollmentRequest(requestId)
       )
         return c.json({ error: 'request_not_found' }, 404);
-      const scope = (body.scope as string | undefined) ?? pending.scope;
+      const scope =
+        (body.scope as string | undefined) ?? unchosenApprovalScope(pending);
       const requested = parsePairingScope(pending.scope);
       const kept = parsePairingScope(scope);
       if (
@@ -23439,7 +23483,7 @@ export function configureDevicePairingHostRoutes(
         | undefined;
       let relayConfirmation: DevicePairingRequest | undefined;
       // What the approver keeps of the requested scope (the approval
-      // surfaces' Limit access list); omitted keeps all of it.
+      // surfaces' Change list); omitted leaves the elevated extras out.
       let grantedScope: string | undefined;
       let loginAnswer: 'owners' | 'anothers' | undefined;
       let matchNumber: unknown;
@@ -23626,6 +23670,8 @@ export function configureDevicePairingHostRoutes(
         if (requested?.kind === 'delegation' && isHostBrowser(c.req.raw)) {
           throw new DevicePairingError('approval_requires_operator');
         }
+        // Judged by what was asked for: leaving the extras out by default
+        // must not admit an approver this refused before.
         const kept = grantedScope ?? requested?.scope ?? '';
         if (
           isHostBrowser(c.req.raw) &&

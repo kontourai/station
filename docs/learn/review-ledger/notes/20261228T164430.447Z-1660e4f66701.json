@@ -1,0 +1,13 @@
+{
+  "revision": "e044a8995509a5e90a491af92c1d12c3ba2acecf",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"The change adds two approval scenes (elevated permissions off, and an own device) to pairingReviewScreens, each in two themes and two sizes, with their request data. How screens are named, selected, frozen, awaited and compared, which testing.md describes, is unchanged. The usage-data scenes that usage-telemetry.md counts are untouched, and motion.md and shared.md say nothing about the approval scenes.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The change adds two approval scenes (elevated permissions off, and an own device) to pairingReviewScreens, each in two themes and two sizes, with their request data. How screens are named, selected, frozen, awaited and compared, which testing.md describes, is unchanged. The usage-data scenes that usage-telemetry.md counts are untouched, and motion.md and shared.md say nothing about the approval scenes.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The change adds two approval scenes (elevated permissions off, and an own device) to pairingReviewScreens, each in two themes and two sizes, with their request data. How screens are named, selected, frozen, awaited and compared, which testing.md describes, is unchanged. The usage-data scenes that usage-telemetry.md counts are untouched, and motion.md and shared.md say nothing about the approval scenes.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The change adds two approval scenes (elevated permissions off, and an own device) to pairingReviewScreens, each in two themes and two sizes, with their request data. How screens are named, selected, frozen, awaited and compared, which testing.md describes, is unchanged. The usage-data scenes that usage-telemetry.md counts are untouched, and motion.md and shared.md say nothing about the approval scenes.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

@@ -111,6 +111,7 @@ export function ChildWorkRow({
   branch,
   compact,
   outcome,
+  footer,
   inChatPanel,
 }: {
   /** The chat's Station when the list is that chat's sheet (see the pane). */
@@ -121,6 +122,7 @@ export function ChildWorkRow({
   branch?: string;
   compact?: boolean;
   outcome?: ReactNode;
+  footer?: ReactNode;
   inChatPanel?: boolean;
   now: number;
   showProvenance: boolean;
@@ -309,6 +311,7 @@ export function ChildWorkRow({
         </button>
         {stopControl}
         {stopHint}
+        {footer}
       </li>
     );
   }

@@ -1,0 +1,19 @@
+{
+  "revision": "cd6f221ed2651870a3d89b7d22d97509955aabe8",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Compared the change: it replaces example names of computers and Stations in the cited test or comment, and nothing in behavior, wording on screen or commands. The page makes no claim that rests on such a name.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-start/StartStationControl.tsx","src-ui/src/components/chat-start/__tests__/StartStationControl.test.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Compared the change: it replaces example names of computers and Stations in the cited test or comment, and nothing in behavior, wording on screen or commands. The page makes no claim that rests on such a name.","inputs":["docs/design/placement.md","src-ui/src/components/chat/__tests__/ChatMarkdownAnchor.test.tsx"]},
+
+    {"path":"docs/design/station-routes.md","note":"Compared the change: it replaces example names of computers and Stations in the cited test or comment, and nothing in behavior, wording on screen or commands. The page makes no claim that rests on such a name.","inputs":["docs/design/station-routes.md","src-ui/src/views/settings/__tests__/StationRoutesSection.test.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Compared the change: it replaces example names of computers and Stations in the cited test or comment, and nothing in behavior, wording on screen or commands. The page makes no claim that rests on such a name.","inputs":["docs/guides/desktop-build.md","src-ui/src/components/updates/__tests__/UpdatesControl.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the change: it replaces example names of computers and Stations in the cited test or comment, and nothing in behavior, wording on screen or commands. The page makes no claim that rests on such a name.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"examples/product-workshop/README.md","note":"Compared the change: it replaces example names of computers and Stations in the cited test or comment, and nothing in behavior, wording on screen or commands. The page makes no claim that rests on such a name.","inputs":["examples/product-workshop/README.md","src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared the change: it removes two pictures of a replaced Updates layout from the media list. This page neither shows nor links them.","inputs":["docs/guides/starter-work.md","docs/learn/media.json"]}
+  ]
+}

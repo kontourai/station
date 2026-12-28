@@ -1215,6 +1215,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // station#2822: shells out to the packaging dry-run and the publish
   // boundary script, so it spawns children like its install-script sibling.
   'scripts/__tests__/ecosystem-manifest.test.ts',
+  // Asks Node for its version, in the place of an engine, and Git once for the
+  // list of files.
+  'scripts/__tests__/no-installed-engines.test.ts',
   // #2675: runs the manifest signer CLI (sign, verify, assemble) as bounded
   // single-shot children for each golden vector.
   'scripts/__tests__/release-manifest-vectors.test.ts',
@@ -1642,10 +1645,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // that starts a grandchild in its group, then sweeps and terminates it.
   // Same process-tree shape as owned-process-reaping.test.ts.
   'src-server/providers/__tests__/codex-app-server-owned-process.test.ts',
-  // #3800: starts the real `codex app-server` (when this host has one) with a
+  // #3800: starts the real `codex app-server` (one a setting names) with a
   // fresh CODEX_HOME to read the sandbox it reports over a planted workspace
   // config, and runs short `codex sandbox` probes of Station's permission
-  // profile on macOS; skips loudly where no codex binary resolves.
+  // profile on macOS; skips loudly without the setting.
   'src-server/providers/__tests__/codex-project-config.process.test.ts',
   // #3800: builds small real Git repositories (init, add, commit) in temp
   // directories to check which nested `.codex` a non-host start refuses.
@@ -1715,16 +1718,16 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // The fake ACP agent, driven by the recorded Antigravity profile, through
   // the real adapter and ACPProcess: what session and prompt answers carry.
   'src-server/providers/__tests__/acp-session-answers.process.test.ts',
-  // #3924: runs the real `opencode` (when this host has a 1.x one) with fresh
+  // #3924: runs the real OpenCode 1.x a setting names, with fresh
   // XDG directories against a planted project plugin; skips loudly where no
-  // OpenCode 1.x binary resolves.
+  // setting names one.
   'src-server/providers/__tests__/opencode-project-config.process.test.ts',
-  // #3957: runs the real `opencode` (when this host has a 1.x one) against a
-  // local mock model; skips loudly where no OpenCode 1.x binary resolves.
+  // #3957: runs the real OpenCode 1.x a setting names against a local mock
+  // model; skips loudly without it.
   'src-server/providers/__tests__/opencode-client-write.process.test.ts',
-  // Runs a real OpenCode 2.x `opencode serve` (STATION_TEST_OPENCODE_2_BINARY
-  // or PATH, a verified version only) through the real server pool against a
-  // local mock model; skips loudly otherwise.
+  // Runs a real OpenCode 2.x `opencode serve` (STATION_TEST_OPENCODE_2_BINARY)
+  // through the real server pool against a local mock model; skips loudly
+  // without it.
   'src-server/providers/__tests__/opencode-native.process.test.ts',
   // One case stops a real detached node child (the `opencode serve --stdio`
   // stand-in) by process group, so the process boundary is the claim.

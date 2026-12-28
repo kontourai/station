@@ -12,6 +12,8 @@
  * - `recorded_change_texts` and `recorded_change_names`: the old and new
  *   values, and what people were called then. They stand beside the row, so
  *   they can go without changing it.
+ * - `recorded_change_devices`: the paired device a person's change came from.
+ *   Beside the row for the same reason. Nothing answers with it.
  * - `recorded_people`: which signed-in id a number stands for. A row above
  *   holds only the number: an id can be a person's login, and the row stays.
  *   This table never leaves the Station.
@@ -111,6 +113,11 @@ CREATE INDEX IF NOT EXISTS idx_recorded_change_texts_change
 CREATE TABLE IF NOT EXISTS recorded_plans_given (
   chain TEXT PRIMARY KEY,
   through_seq INTEGER NOT NULL
+) STRICT;
+-- By entry, not by change: who took a text away has a device of their own.
+CREATE TABLE IF NOT EXISTS recorded_change_devices (
+  seq INTEGER PRIMARY KEY,
+  device_id TEXT NOT NULL CHECK (length(device_id) BETWEEN 1 AND 256)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS recorded_change_names (
   change_id TEXT NOT NULL,

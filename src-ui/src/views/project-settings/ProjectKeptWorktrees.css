@@ -16,6 +16,16 @@
 
 .project-kept-worktrees .page-row__status {
   flex-wrap: wrap;
+  min-inline-size: 0;
+}
+
+/* Why a copy is kept is a sentence. On a phone it takes two lines. */
+.project-kept-worktrees .status-pill {
+  height: auto;
+  min-height: var(--st-chip-h);
+  padding-block: calc(var(--k-space-1) * 0.75);
+  line-height: 1.3;
+  white-space: normal;
 }
 
 .project-kept-worktrees__notice {
@@ -35,7 +45,7 @@
 }
 
 .project-kept-worktrees__measure > .status-pill {
-  height: 1.5em;
+  min-height: 1.5em;
 }
 
 .project-kept-worktrees__size {

@@ -384,7 +384,7 @@ function explanationCoordinate(value) {
     value.startsWith('/') ||
     value.split('#')[0].includes(':') ||
     value.split('/').includes('..') ||
-    /\b(?:localhost|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:internal|corp|local|lan|home\.arpa)(?![a-z0-9-]|\.[a-z0-9-])|(?:[a-z0-9-]+\.)?ts\.net|desktop-win)\b|brian(?:[-_.\s\u2013]|%20|%2d)*media|\b(?:127|10|192\.168|169\.254|172\.(?:1[6-9]|2\d|3[01])|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d/i.test(
+    /\b(?:localhost|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:internal|corp|local|lan|home\.arpa)(?![a-z0-9-]|\.[a-z0-9-])|(?:[a-z0-9-]+\.)?ts\.net)\b|\b(?:127|10|192\.168|169\.254|172\.(?:1[6-9]|2\d|3[01])|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d/i.test(
       value,
     ) ||
     /@[a-z0-9.-]+\.(?:com|net|org)\b/i.test(value) ||
