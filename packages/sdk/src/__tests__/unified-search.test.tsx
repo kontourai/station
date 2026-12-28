@@ -354,7 +354,7 @@ test('malformed typed search hits cannot enter the SDK query cache', async () =>
     kind: 'unavailable',
   });
 });
-test('search accepts a result\'s linked pull request forge only as text (#4834)', async () => {
+test("search accepts a result's linked pull request forge only as text (#4834)", async () => {
   const withProvider = (await response().json()) as any;
   withProvider.data.results[0].provider = 'gitlab';
   const fetch = vi
@@ -362,9 +362,7 @@ test('search accepts a result\'s linked pull request forge only as text (#4834)'
     .mockResolvedValue(new Response(JSON.stringify(withProvider)));
   vi.stubGlobal('fetch', fetch);
   const accepted = await searchStation(scopeA.apiBase, request, options);
-  expect(String(fetch.mock.calls[0]![0])).toBe(
-    `${scopeA.apiBase}/api/search`,
-  );
+  expect(String(fetch.mock.calls[0]![0])).toBe(`${scopeA.apiBase}/api/search`);
   expect(accepted.results[0]?.provider).toBe('gitlab');
 
   withProvider.data.results[0].provider = 7;
