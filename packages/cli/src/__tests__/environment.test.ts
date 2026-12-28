@@ -531,7 +531,8 @@ describe('environment CLI commands', () => {
       }),
     );
 
-    // Without --scope, the device gets what it asked for: the number is the only approval field.
+    // Without --scope the elevated grant is left out, said, and sent in full,
+    // because an older Station grants a bodyless approval everything.
     const plain = makeAccessApi([pending], { ...pending, status: 'confirmed' });
     await runEnvironmentCommand(
       ['access', 'approve', 'request-scoped', '--number=731904', '--force'],
@@ -542,7 +543,13 @@ describe('environment CLI commands', () => {
     )!;
     expect(plainConfirm[2]).toHaveProperty(
       'body',
-      JSON.stringify({ matchNumber: '731904' }),
+      JSON.stringify({
+        scope: 'orchestration:read orchestration:operate terminal:operate',
+        matchNumber: '731904',
+      }),
+    );
+    expect(stdout).toHaveBeenCalledWith(
+      'Left out unless you name them with --scope: Skip approval prompts.',
     );
 
     // It only narrows: a scope the device did not ask for is refused before
@@ -832,6 +839,41 @@ describe('environment CLI commands', () => {
         );
     },
   );
+
+  test('says that your own device with a terminal needs neither elevated grant', async () => {
+    const request = makeAccessApi([
+      {
+        requestId: 'request-own',
+        deviceName: 'Tablet',
+        source: 'same-origin',
+        deviceOwner: 'operator',
+        ownDeviceActsAsOwner: true,
+        scope:
+          'orchestration:read orchestration:operate terminal:operate coding:exec',
+        createdAt: 10,
+        expiresAt: 20,
+        status: 'pending',
+      },
+    ]);
+    await runEnvironmentCommand(
+      ['access', 'approve', 'request-own', '--number=731904'],
+      {
+        createService: () => makeService(),
+        projectHome: 'test-station',
+        request,
+        stdout,
+        stderr,
+        isInteractive: true,
+        confirm: vi.fn().mockResolvedValue(false),
+      },
+    );
+    expect(stdout).toHaveBeenCalledWith(
+      expect.stringContaining('As your own device it can do everything'),
+    );
+    expect(stdout).not.toHaveBeenCalledWith(
+      expect.stringContaining('Left out unless'),
+    );
+  });
 
   test('Enter cancels interactive approval and five digits in a flag are refused', async () => {
     const request = makeAccessApi([
