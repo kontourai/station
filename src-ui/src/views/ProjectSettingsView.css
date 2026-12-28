@@ -371,6 +371,18 @@
   scroll-padding-block: var(--k-space-2);
 }
 
+/* Tab can land on a field already inside the scrollport but behind a
+   wrapped toast. Leave two touch rows and their gutters for the warning
+   without taking space from the form or moving it when a toast arrives. */
+:root:has(.toast-stack:not([data-exit-only]))
+  .project-settings__editor--phone
+  .project-settings__scroll {
+  scroll-padding-block-start: min(
+    50%,
+    calc(2 * var(--st-touch) + var(--k-space-6))
+  );
+}
+
 .project-settings__editor > .section-navigation {
   inline-size: 13.75rem;
 }
