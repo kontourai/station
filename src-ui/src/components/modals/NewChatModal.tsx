@@ -143,6 +143,7 @@ import {
   type CodingChatContextDraft,
   composeStartMessage,
 } from '../coding-layout/chatContextDraft';
+import { engineSignInLine } from '../engine-sign-in/engine-sign-in-line';
 import { LazyBoundary } from '../LazyBoundary';
 import '../chat-start/ChatStart.css';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
@@ -653,6 +654,16 @@ export function NewChatModal({
   const draftAgent = start.agent;
   // Several engines are ready and nobody chose one: Start asks.
   const needsChoice = !draftAgent && defaultSelection?.needsChoice === true;
+  // Nobody picked an Agent, and the list is not whole yet: neither an Agent nor
+  // an engine to set up is named before every Agent is back.
+  const choosingAgent =
+    !draftAgent && !needsChoice && selectionModel.agentsUpdating === true;
+  // A saved default stays selected while it can't start; nothing may start by
+  // itself then, on it or on another Agent.
+  const defaultCanStart = Boolean(
+    defaultSelection?.agent &&
+      agentRunnability(defaultSelection.agent).runnable,
+  );
   const promptLinkActions = usePromptLinkActions({
     prompt,
     context: selectedContext,
@@ -715,7 +726,7 @@ export function NewChatModal({
                   (resolveNewChatAgentEnable(agent) &&
                     agentFixRoute(agent) === 'enable')),
             )
-          : defaultSelection?.agent,
+          : defaultCanStart,
       ),
     onCancel: onClose,
     onLeave,
@@ -1720,6 +1731,13 @@ export function NewChatModal({
       else refusePinnedStart();
       return;
     }
+    if (!defaultSelection?.agent && selectionModel.agentsUpdating) return;
+    if (defaultSelection?.agent && !defaultCanStart) {
+      automaticStartAttempted.current = true;
+      // The draft names it, with what it needs and the button that helps.
+      setShowChatOptions(true);
+      return;
+    }
     const ready =
       defaultSelection?.agent ??
       // Several are ready, and this is the one the person just set up here.
@@ -1769,6 +1787,8 @@ export function NewChatModal({
     selectedProject,
     projectsLoaded,
     defaultSelection?.agent,
+    defaultCanStart,
+    selectionModel.agentsUpdating,
     defaultSelection?.needsChoice,
     preparedEngineId,
     flatList,
@@ -1828,11 +1848,20 @@ export function NewChatModal({
   const accents = projectAccentBySlug;
   const draftModel = draftAgent ? start.modelFor(draftAgent) : undefined;
   const draftModelLabel = draftModel && startModelLabel(draftModel);
+  const needsLocalSetup = Boolean(
+    draftAgent &&
+      stationIdForEnvironment(startEnvironmentId) === 'current' &&
+      !agentRunnability(draftAgent).runnable,
+  );
   const agentChip: StartAgentChip =
     runtimeLoading ||
     modelsLoading ||
     contextPending ||
-    !selectedContextResolved
+    !selectedContextResolved ||
+    // One that is ready can still be picked meanwhile, whatever the menu's
+    // search shows.
+    (choosingAgent &&
+      !scopedAgents.some((agent) => agentRunnability(agent).runnable))
       ? { status: 'loading' }
       : {
           status: 'ready',
@@ -1850,9 +1879,8 @@ export function NewChatModal({
           environmentId: draftAgent
             ? start.modelChoiceFor(draftAgent)?.environmentId
             : undefined,
-          needsSetup: draftAgent
-            ? !agentRunnability(draftAgent).runnable
-            : false,
+          onChooseModel: start.chooseOnlyModel,
+          needsSetup: needsLocalSetup,
           modelNote: draftAgent
             ? newChatProjectModelNote({
                 projectChatDefaults: selectionModel.projectChatDefaults,
@@ -1973,6 +2001,16 @@ export function NewChatModal({
     ),
   );
   const worktreeBaseNote = worktreeBaseNoteForEnvironment(startEnvironmentId);
+  const signInLine =
+    !targetStart.active &&
+    draftAgent &&
+    stationIdForEnvironment(startEnvironmentId) === 'current'
+      ? engineSignInLine(
+          agentConnections,
+          draftAgent.execution?.agentConnectionId,
+          Boolean(prompt.trim()),
+        )
+      : undefined;
   useWorktreeBaseRefresh(
     showStart && historyActive && Boolean(worktreeBaseNote),
     selectionModel.refetchProjectChatDefaults,
@@ -2186,6 +2224,7 @@ export function NewChatModal({
               !preparing &&
               !canEnableAgent &&
               !defaultSelection?.agent &&
+              !choosingAgent &&
               !automaticStartAttempted.current) ? (
             <AutomaticEnginePreparation
               agents={scopedAgents}
@@ -2209,6 +2248,7 @@ export function NewChatModal({
           ) : preparing ||
             canEnableAgent ||
             defaultSelection?.agent ||
+            choosingAgent ||
             automaticStartAttempted.current ? (
             <SkeletonList
               count={1}
@@ -2668,8 +2708,11 @@ export function NewChatModal({
             )}
             {runtimeLoading || modelsLoading ? (
               <SkeletonList count={1} label="Checking chat setup" />
-            ) : needsChoice || homeAsks ? null : !draftAgent ||
-              !agentRunnability(draftAgent).runnable ? (
+            ) : needsChoice ||
+              homeAsks ||
+              choosingAgent ||
+              // The line with its "Sign in" is all that is needed then.
+              signInLine ? null : !draftAgent || needsLocalSetup ? (
               <React.Suspense
                 fallback={
                   <SkeletonList count={1} label="Loading setup options" />
@@ -2934,7 +2977,9 @@ export function NewChatModal({
               submitting && sendingAnother.current ? undefined : startVoice
             }
             note={
-              worktreeBaseNote ? undefined : startSeveral && draftAgent ? (
+              // Nothing else can happen before the sign-in, so it comes first.
+              signInLine ??
+              (worktreeBaseNote ? undefined : startSeveral && draftAgent ? (
                 <SeveralModelStartNote
                   blocked={addedModelBlocked}
                   hasPrompt={Boolean(prompt.trim())}
@@ -2952,7 +2997,7 @@ export function NewChatModal({
                 />
               ) : !prompt.trim() && contextSelected && !experience ? (
                 'With no message, Start puts this context in the new chat’s composer for you to send.'
-              ) : undefined
+              ) : undefined)
             }
           >
             {(skillsOpen || experience) && (
