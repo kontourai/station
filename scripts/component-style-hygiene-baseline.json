@@ -139,8 +139,7 @@
       "legacy-token:--success-text": 1
     },
     "src-ui/src/components/ActionOverflowMenu.tsx": {
-      "bespoke-action:{`${triggerClassName} ${triggerText ? 'button button--secondary button--small action-overflow__trigger--labelled' : ''}${open ? ' is-active' : ''}`}": 1,
-      "bespoke-action:{`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}${explained ? ' action-overflow__row--explained' : ''}`}": 1
+      "bespoke-action:{`${triggerClassName} ${triggerText ? 'button button--secondary button--small action-overflow__trigger--labelled' : ''}${open ? ' is-active' : ''}`}": 1
     },
     "src-ui/src/components/ActionRow.css": {
       "legacy-token:--space-4": 1
@@ -188,9 +187,6 @@
     },
     "src-ui/src/components/ComposerRunControl.tsx": {
       "loose-message:span": 1
-    },
-    "src-ui/src/components/ContextMenu.tsx": {
-      "bespoke-action:{`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}${action.disabledReason || action.unavailable ? ' action-overflow__row--explained' : ''}`}": 1
     },
     "src-ui/src/components/CreatePlusButton.css": {
       "legacy-token:--radius-pill": 1
@@ -309,6 +305,10 @@
     },
     "src-ui/src/components/LocalUiSessionGate.tsx": {
       "literal-alert:p": 2
+    },
+    "src-ui/src/components/MenuPanels.tsx": {
+      "bespoke-action:{`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}${explained ? ' action-overflow__row--explained' : ''}`}": 1,
+      "bespoke-action:{`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}${action.disabledReason || action.unavailable ? ' action-overflow__row--explained' : ''}`}": 1
     },
     "src-ui/src/components/MobileWelcomeBoundary.tsx": {
       "literal-alert:p": 1,

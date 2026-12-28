@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { warmMenus } from '../components/menu-loader';
 import {
   isTouchContextMenu,
   onInnerLink,
@@ -208,6 +209,7 @@ export function useContextMenuGesture({
       if (!enabled || !touchHold) return;
       if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
       if (event.button !== 0) return;
+      warmMenus();
       cancel();
       const item = event.currentTarget;
       if (touchDown.current && !wantsNativeContextMenu(event)) {
@@ -224,6 +226,7 @@ export function useContextMenuGesture({
       }, HOLD_MS);
     },
     onPointerMove: (event) => {
+      if (enabled && event.pointerType === 'mouse') warmMenus();
       const start = origin.current;
       if (!start || timer.current === null || !inItem(event)) return;
       if (
