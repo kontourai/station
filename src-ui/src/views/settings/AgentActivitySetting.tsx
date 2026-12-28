@@ -143,7 +143,7 @@ function AgentActivityControl({
     on && android?.liveUpdatesSupported === true && !android.promotionAllowed;
   const liveActivitiesOff =
     outcome === 'live-activities-disabled' ||
-    (on && ios?.liveActivitiesEnabled === false);
+    (!iosUnavailable && ios?.liveActivitiesEnabled === false);
 
   return (
     <div className="settings__notif-subscribe" data-testid="agent-activity">
@@ -203,7 +203,8 @@ function AgentActivityControl({
       {liveActivitiesOff && (
         <div className="settings__notif-subscribed">
           <span className="settings__toggle-desc">
-            Live Activities are off for Station. Turn them on in Settings.
+            Alerts need Live Activities on this iPhone for now. Turn them on in
+            the iPhone's Settings.
           </span>
           <Button
             size="sm"
