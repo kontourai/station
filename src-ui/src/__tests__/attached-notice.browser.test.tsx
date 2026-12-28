@@ -225,7 +225,9 @@ for (const width of [390, 1440])
         await expectNothingMoves(page, {
           control: page.locator(says),
           action: () => page.locator(control).click(),
-          message: page.getByText(text),
+          message: page
+            .locator(`${says} .attached-notice__text`)
+            .filter({ hasText: text }),
         });
         const over = await box(`${says} .attached-notice__strip`);
         if (text === TWO_LINES && width === 390)

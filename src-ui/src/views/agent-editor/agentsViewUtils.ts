@@ -441,10 +441,13 @@ export function agentSaveErrorMessage(error: unknown): string {
   ) {
     return STATION_ENGINE_SETTING_SAVE_MESSAGE;
   }
+  // A refusal before anything was stored says why in the Station's own words.
+  // Those of a field check name the schema's key, so they are put plainly below.
   if (
     error instanceof StationHttpError &&
     error.persisted === false &&
-    error.code === 'AGENT_TOOL_SETTINGS_REFUSED'
+    error.message &&
+    !error.message.startsWith('Validation failed')
   )
     return error.message;
   return error instanceof Error

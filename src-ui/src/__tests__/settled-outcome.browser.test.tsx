@@ -55,7 +55,11 @@ const fixture = `
   createRoot(document.getElementById('root')).render(<Page />);
 `;
 
-async function open(width: number) {
+/** As tall as the fonts of other systems: its letters reach out of a line. */
+const TALL =
+  '@font-face { font-family: Tall; src: local("Verdana"), local("DejaVu Sans"); ascent-override: 110%; descent-override: 40%; } * { font-family: Tall, sans-serif !important; }';
+
+async function open(width: number, tall = false) {
   const view = await scrollBrowserFixture(fixture, [], {
     viewport: { width, height: 1100 },
     reducedMotion: 'reduce',
@@ -70,6 +74,7 @@ async function open(width: number) {
     await view.page.addStyleTag({
       content: resolveCssImports(resolve('src-ui/src', sheet)),
     });
+  if (tall) await view.page.addStyleTag({ content: TALL });
   return {
     ...view,
     end: (name: string) =>
@@ -100,7 +105,10 @@ for (const width of [390, 1440]) {
         await expectNothingMoves(page, {
           control: page.locator('#switch .page-row__label'),
           action: () => end(name),
-          message: page.locator('#switch').getByText(says),
+          // The box that shows it: a cut text itself reaches further down.
+          message: page
+            .locator('#switch .attached-notice__text')
+            .filter({ hasText: says }),
         });
         for (const place of PLACES) {
           const strip = page.locator(`${place} .attached-notice__strip`);
@@ -160,50 +168,51 @@ for (const width of [390, 1440]) {
     }
   });
 
-  test(`the reason is in the sentence at ${width}px, a technical one behind Details, and red has no second try`, async () => {
-    const { page, browser, end } = await open(width);
-    try {
-      const row = page.locator('#switch');
-      await end('short');
-      await row.getByText(`Not saved: ${SHORT}.`).waitFor();
-      expect(await row.locator('[data-tone="warning"]').count()).toBe(1);
-      expect(
-        await row.getByRole('button', { name: 'Save again' }).count(),
-      ).toBe(1);
-      expect(await row.getByRole('button', { name: 'Details' }).count()).toBe(
-        0,
-      );
+  for (const tall of [false, true])
+    test(`the reason is in the sentence at ${width}px${tall ? ' in a tall font' : ''}, a technical one behind Details, and red has no second try`, async () => {
+      const { page, browser, end } = await open(width, tall);
+      try {
+        const row = page.locator('#switch');
+        await end('short');
+        await row.getByText(`Not saved: ${SHORT}.`).waitFor();
+        expect(await row.locator('[data-tone="warning"]').count()).toBe(1);
+        expect(
+          await row.getByRole('button', { name: 'Save again' }).count(),
+        ).toBe(1);
+        expect(await row.getByRole('button', { name: 'Details' }).count()).toBe(
+          0,
+        );
 
-      await end('raw');
-      await row.getByText('Not saved.', { exact: true }).waitFor();
-      expect(await row.getByText(RAW).count()).toBe(0);
-      await expectNothingMoves(page, {
-        control: row,
-        action: () => row.getByRole('button', { name: 'Details' }).click(),
-        message: row.getByText(RAW),
-      });
-      await row.getByRole('button', { name: 'Less' }).click();
-      await expect.poll(() => row.getByText(RAW).count()).toBe(0);
+        await end('raw');
+        await row.getByText('Not saved.', { exact: true }).waitFor();
+        expect(await row.getByText(RAW).count()).toBe(0);
+        await expectNothingMoves(page, {
+          control: row,
+          action: () => row.getByRole('button', { name: 'Details' }).click(),
+          message: row.getByText(RAW),
+        });
+        await row.getByRole('button', { name: 'Less' }).click();
+        await expect.poll(() => row.getByText(RAW).count()).toBe(0);
 
-      await end('long');
-      await row.getByText('Not saved: This setting').waitFor();
-      expect(await row.locator('[data-tone="danger"]').count()).toBe(1);
-      expect(
-        await row.getByRole('button', { name: 'Save again' }).count(),
-      ).toBe(0);
-      // It is cut after two lines on a phone, and whole behind Details.
-      if (width === 390) {
-        await row.getByRole('button', { name: 'Details' }).click();
-        await expect
-          .poll(() =>
-            row
-              .locator('.attached-notice__text')
-              .evaluate((text) => text.scrollHeight <= text.clientHeight + 1),
-          )
-          .toBe(true);
+        await end('long');
+        await row.getByText('Not saved: This setting').waitFor();
+        expect(await row.locator('[data-tone="danger"]').count()).toBe(1);
+        expect(
+          await row.getByRole('button', { name: 'Save again' }).count(),
+        ).toBe(0);
+        // It is cut after two lines on a phone, and whole behind Details.
+        if (width === 390) {
+          await row.getByRole('button', { name: 'Details' }).click();
+          await expect
+            .poll(() =>
+              row
+                .locator('.attached-notice__text')
+                .evaluate((text) => text.scrollHeight <= text.clientHeight + 6),
+            )
+            .toBe(true);
+        }
+      } finally {
+        await browser.close();
       }
-    } finally {
-      await browser.close();
-    }
-  });
+    });
 }

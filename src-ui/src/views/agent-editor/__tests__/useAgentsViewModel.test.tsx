@@ -15,6 +15,7 @@
  * is why no skill could be attached to anything on a fresh home.
  */
 
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AgentData } from '../../../contexts/AgentsContext';
@@ -1505,6 +1506,35 @@ describe('the built-in Station Agent saves its fields, not its resolved engine (
       said: 'Name must not be empty.',
     });
   });
+
+  test.each([
+    [409, 'Another device changed it', true],
+    [403, 'This Agent is managed by your organization.', false],
+  ])(
+    'a %i before anything was stored keeps the Station’s own reason',
+    async (status, reason, retryable) => {
+      state.selectedId = 'writer';
+      state.detail = { slug: 'writer', name: 'Writer' };
+      updateAgent.mockRejectedValue(
+        new StationHttpError(status, reason, { persisted: false }),
+      );
+      const { result } = render();
+      act(() => {
+        result.current.setForm((form) => ({
+          ...form,
+          description: 'Trigger save',
+        }));
+      });
+      await act(async () => {
+        await result.current.handleSave();
+      });
+      expect(result.current.saveState).toMatchObject({
+        kind: 'refused',
+        said: reason,
+        retryable,
+      });
+    },
+  );
 
   test.each([
     {

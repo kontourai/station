@@ -139,7 +139,7 @@ test('with no room at all it keeps every line that its own height holds', async 
     expect(
       await strip
         .getByRole('status')
-        .evaluate((words) => words.scrollHeight <= words.clientHeight + 1),
+        .evaluate((words) => words.scrollHeight <= words.clientHeight + 6),
     ).toBe(true);
     expect(await strip.getByRole('button', { name: 'Details' }).count()).toBe(
       0,
@@ -199,7 +199,7 @@ for (const width of [320, 390, 1440]) {
           const said = strip.getByRole('status');
           const whole = () =>
             said.evaluate(
-              (element) => element.scrollHeight <= element.clientHeight + 1,
+              (element) => element.scrollHeight <= element.clientHeight + 6,
             );
           const details = strip.getByRole('button', { name: 'Details' });
           // Only a first sentence without other room takes the place of Details.

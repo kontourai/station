@@ -80,10 +80,14 @@ function frame(element: Element) {
   return up;
 }
 
+/** Whether a line is hidden. Tall letters alone reach a little out of theirs. */
+const isCut = (words: HTMLElement) =>
+  words.scrollHeight > words.clientHeight + 6;
+
 /** Whether the end of the first sentence, or of "Not saved:", is cut off. */
 function cutsFirst(words: HTMLElement) {
   const text = words.querySelector('span')?.firstChild;
-  if (!text || words.scrollHeight <= words.clientHeight + 1) return false;
+  if (!text || !isCut(words)) return false;
   const all = text.textContent ?? '';
   const end = all.search(/[.!?…:](?=\s)/) + 1 || all.length;
   const last = document.createRange();
@@ -91,10 +95,11 @@ function cutsFirst(words: HTMLElement) {
   last.setEnd(text, end);
   const at = last.getBoundingClientRect();
   const box = words.getBoundingClientRect();
+  const middle = at.top + at.height / 2;
   // The "…" takes the end of the last line.
-  const onLast = at.bottom + at.height / 2 > box.bottom;
   return (
-    at.bottom > box.bottom + 1 || (onLast && at.right + at.height > box.right)
+    middle > box.bottom ||
+    (middle + at.height > box.bottom && at.right + at.height > box.right)
   );
 }
 
@@ -191,7 +196,7 @@ function useRoom(
         element.setAttribute('data-short', '');
         while (shown < MOST_LINES && cutsFirst(words)) show(++shown);
       }
-      setCut(words.scrollHeight > words.clientHeight + 1);
+      setCut(isCut(words));
     };
     measure();
     if (typeof ResizeObserver === 'undefined' || !element.parentElement) return;
